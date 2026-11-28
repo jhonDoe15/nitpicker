@@ -329,6 +329,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     *state = plain(UNKNOWN);
                 }
             }
+            Effect::MayBeNull(path) => {
+                if matches!(store[*path].tag, ABSENT | UNKNOWN | NULLABLE) {
+                    let named = &paths[copies::named(store, *path)];
+                    let origin = self.origin(step.id(), Kind::Tested, Some(&named.shown));
+                    copies::set(store, *path, State::of(SOME_PATH, origin));
+                }
+            }
         }
     }
 

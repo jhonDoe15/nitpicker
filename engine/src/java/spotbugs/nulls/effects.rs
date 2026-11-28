@@ -45,6 +45,9 @@ pub enum Effect<'a> {
     Checked(usize, Check),
     /// An `assert` was passed: SpotBugs reports nothing later for a value that only may be null here.
     Asserted,
+    /// A non-short-circuit `== null` test inside `|` in a loop condition: after it, the path may be null on one
+    /// of the paths that meet before the right-hand side runs.
+    MayBeNull(usize),
 }
 
 /// How much a body is worked out for.
@@ -520,6 +523,10 @@ impl<'c, 'a> Unit<'c, 'a> {
             _ => {
                 let mut start: HashSet<usize> = (0..self.finder.all.len()).filter(|path| self.finder.all[*path].checked).collect();
                 start.extend(self.tests.iter().flatten().map(|test| test.path));
+                start.extend(self.effects.iter().flatten().flatten().filter_map(|effect| match effect {
+                    Effect::MayBeNull(path) => Some(*path),
+                    _ => None,
+                }));
                 start
             }
         };
@@ -757,6 +764,11 @@ impl<'c, 'a> Unit<'c, 'a> {
                     found.extend(self.finder.of(side).map(|path| Effect::Checked(path, check)));
                 }
             }
+            "binary_expression" => {
+                if let Some(path) = self.loop_or_null_test(step) {
+                    found.push(Effect::MayBeNull(path));
+                }
+            }
             _ => {}
         }
         let lock = parent(step).filter(|above| above.kind() == "synchronized_statement" && step.kind() == "parenthesized_expression");
@@ -770,6 +782,26 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
         }
         found
+    }
+
+    /// A `x == null` (or `null == x`) comparison inside a non-short-circuit `|` in a loop condition
+    /// (`while`, `for`, `do`): SpotBugs reports `NP_NULL_ON_SOME_PATH` if `x` is dereferenced afterwards.
+    fn loop_or_null_test(&mut self, node: Node<'a>) -> Option<usize> {
+        if node.child_by_field_name("operator")?.kind() != "==" {
+            return None;
+        }
+        let (left, right) = (strip(node.child_by_field_name("left")?), strip(node.child_by_field_name("right")?));
+        let other = match (left.kind(), right.kind()) {
+            ("null_literal", _) => right,
+            (_, "null_literal") => left,
+            _ => return None,
+        };
+        if !in_loop_non_short_circuit_or(node) {
+            return None;
+        }
+        let tested = if other.kind() == "assignment_expression" { other.child_by_field_name("left")? } else { other };
+        let path = self.finder.of(tested)?;
+        (!self.finder.all[path].volatile).then_some(path)
     }
 
     /// The values an `assert` condition holds only when they are not null: `x != null`, also inside `&&`.
@@ -849,4 +881,29 @@ impl<'c, 'a> Unit<'c, 'a> {
             _ => false,
         }
     }
+}
+
+/// Whether `node` sits inside a non-short-circuit `|` expression in the condition of a `while`, `for` or `do` loop.
+fn in_loop_non_short_circuit_or(node: Node) -> bool {
+    let mut seen_or = false;
+    let mut current = node;
+    while let Some(above) = parent(current) {
+        match above.kind() {
+            "parenthesized_expression" | "unary_expression" => {}
+            "binary_expression" => {
+                let operator = above.child_by_field_name("operator").map(|operator| operator.kind());
+                if operator == Some("|") {
+                    seen_or = true;
+                } else if !matches!(operator, Some("&&" | "||" | "&" | "^")) {
+                    return false;
+                }
+            }
+            "while_statement" | "for_statement" | "do_statement" => {
+                return seen_or && above.child_by_field_name("condition") == Some(current);
+            }
+            _ => return false,
+        }
+        current = above;
+    }
+    false
 }
