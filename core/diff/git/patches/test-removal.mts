@@ -1,10 +1,9 @@
-import path from 'node:path';
-import { normalizeGitPath } from '../normalize.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { committedFiles } from '../../../../shared/hygiene/tracked-files.mts';
 import { repositoryPath } from '../paths.mts';
 import { readBlobTexts } from '../repository/blobs.mts';
 import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
+import { removedTestTargetsOf } from './test-removal-targets.mts';
 
 const NUL = String.fromCodePoint(0);
 const NUMSTAT_ENTRY = new RegExp(
@@ -69,75 +68,6 @@ export type TestRemoval = {
   readonly removedTestTargets: ReadonlySet<string> | undefined;
 };
 
-const IMPORT_SPECIFIER =
-  /(?:\bfrom|\bimport|\brequire|\bmock|\bimportActual|\bdoMock)\s*(?:\(\s*)?(['"`])([^'"`\n]+)\1/gu;
-const RELATIVE_SPECIFIER = /^\.\.?\//u;
-const UNRESOLVABLE_SPECIFIER = /^(?:[#~/]|@\/)|\$\{|(?:^|\/)(?:\.\.?|index(?:\.[^/]*)?)\/?$/u;
-const TEST_DATA =
-  /\.(?:json|jsonc|json5|snap|txt|md|ya?ml|csv|tsv|xml|html|svg|png|jpe?g|gif|sql)$/iu;
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
-const TYPESCRIPT_TWINS: Readonly<Record<string, readonly string[]>> = {
-  '.js': ['.ts', '.tsx'],
-  '.jsx': ['.tsx'],
-  '.mjs': ['.mts'],
-  '.cjs': ['.cts'],
-};
-
-function candidatesOf(target: string): string[] {
-  const extension = path.posix.extname(target);
-  if (SOURCE_EXTENSIONS.includes(extension)) {
-    const stem = target.slice(0, -extension.length);
-    return [target, ...(TYPESCRIPT_TWINS[extension] ?? []).map((twin) => `${stem}${twin}`)];
-  }
-  return [
-    target,
-    ...SOURCE_EXTENSIONS.map((each) => `${target}${each}`),
-    ...SOURCE_EXTENSIONS.map((each) => `${target}/index${each}`),
-  ];
-}
-
-export function importedTargets(testFile: string, text: string): string[] | undefined {
-  const directory = path.posix.dirname(testFile);
-  const specifiers = [...text.matchAll(IMPORT_SPECIFIER)].map(([, , specifier]) =>
-    textOf(specifier).split('?', 1).join(''),
-  );
-  if (specifiers.some((specifier) => UNRESOLVABLE_SPECIFIER.test(specifier))) {
-    return undefined;
-  }
-  return specifiers
-    .filter((specifier) => RELATIVE_SPECIFIER.test(specifier))
-    .flatMap((specifier) => candidatesOf(normalizeGitPath(path.posix.join(directory, specifier))));
-}
-
-function insideProject(file: string, project: string): string | undefined {
-  if (project === '') {
-    return file.startsWith('../') ? undefined : file;
-  }
-  return file.startsWith(`${project}/`) ? file.slice(project.length + 1) : undefined;
-}
-
-export function removedTestTargetsOf(
-  testFiles: readonly string[],
-  texts: ReadonlyMap<string, string>,
-  baseProject: string,
-): ReadonlySet<string> | undefined {
-  const targets = new Set<string>();
-  const sources = testFiles.filter((file) => !TEST_DATA.test(file));
-  for (const file of sources) {
-    const text = texts.get(file);
-    const imported = text === undefined ? undefined : importedTargets(file, text);
-    const found = (imported ?? []).map((target) => insideProject(target, baseProject));
-    const inside = found.filter((target) => target !== undefined);
-    if (inside.length === 0 || inside.length < found.length) {
-      return undefined;
-    }
-    for (const target of inside) {
-      targets.add(target);
-    }
-  }
-  return targets;
-}
-
 export function readTestRemoval(range: DiffRange): TestRemoval {
   const removed = readNumstat(range)
     .filter(removesTest)
@@ -146,15 +76,20 @@ export function readTestRemoval(range: DiffRange): TestRemoval {
     return { testsRemoved: false, removedTestTargets: undefined };
   }
   const prefix = `${range.mergeBaseSha}:`;
-  const blobs = readBlobTexts(
-    range.repositoryRoot,
-    removed.map((file) => `${prefix}${file}`),
-  );
-  const texts = new Map([...blobs].map(([spec, text]) => [spec.slice(prefix.length), text]));
   const baseProject = repositoryPath(range.baseProjectRelativePath ?? range.projectRelativePath);
   return {
     testsRemoved: true,
-    removedTestTargets: removedTestTargetsOf(removed, texts, baseProject),
+    removedTestTargets: removedTestTargetsOf(removed, {
+      project: baseProject,
+      files: new Set(committedFiles(range.repositoryRoot, range.mergeBaseSha)),
+      read: (files) => {
+        const blobs = readBlobTexts(
+          range.repositoryRoot,
+          files.map((file) => `${prefix}${file}`),
+        );
+        return new Map([...blobs].map(([spec, text]) => [spec.slice(prefix.length), text]));
+      },
+    }),
   };
 }
 
