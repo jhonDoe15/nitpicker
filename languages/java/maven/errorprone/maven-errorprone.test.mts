@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { jdkHomes } from './jdk-probe.mts';
 import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
 
 const NOW = 1_000_000;
@@ -65,7 +66,7 @@ describe('runErrorProne', () => {
 
     runErrorProne(context);
 
-    expect(probes).toHaveLength(3);
+    expect(probes).toHaveLength(1 + jdkHomes({ env: context.environment }).length);
     expect(existsSync(path.join(context.reportDir, 'errorprone-skipped.txt'))).toBe(true);
     expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
   });
