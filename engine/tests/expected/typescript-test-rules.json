@@ -1485,6 +1485,42 @@
   18
  ],
  [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  1,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  17
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  15,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  31
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
   "no-node-process-per-test/03.ts",
   "nitpicker/no-partial-output-assertion",
   4,
