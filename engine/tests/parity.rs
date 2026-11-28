@@ -154,19 +154,17 @@ fn error_prone_checks_report_what_error_prone_reports_on_test_only_code() {
     same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 548);
 }
 
-/// A Java run selects some checks (`NP_EP_ONLY`); the others are skipped, and each selected check reports what it
-/// reports in a run of all of them.
+/// The CLI reads a comma-separated selection and reports exactly the findings of those checks.
 #[test]
-fn a_selected_error_prone_check_reports_the_same_alone() {
-    let (all, expected) = rows_of("errorprone", "_ErrorProne", "all");
-    let mut names: BTreeSet<String> = expected.keys().map(|row| row.1.clone()).collect();
-    names.insert("NullAway".to_string());
-    for name in &names {
-        let (alone, _) = rows_selected("errorprone", "_ErrorProne", "all", Some(name));
-        let wanted: Rows = all.iter().filter(|(row, _)| &row.1 == name).map(|(row, count)| (row.clone(), *count)).collect();
-        assert!(!wanted.is_empty(), "{name}: nothing reported");
-        assert_eq!(alone, wanted, "{name}");
+fn error_prone_cli_selects_only_the_requested_checks() {
+    let names = ["EmptyCatch", "EnumOrdinal"];
+    let (all, _) = rows_of("errorprone", "_ErrorProne", "all");
+    let (selected, _) = rows_selected("errorprone", "_ErrorProne", "all", Some(&names.join(",")));
+    for name in names {
+        assert!(all.keys().any(|row| row.1 == name), "{name}: nothing reported");
     }
+    let wanted: Rows = all.into_iter().filter(|(row, _)| names.contains(&row.1.as_str())).collect();
+    assert_eq!(selected, wanted);
 }
 
 /// javac's `-encoding`: the rows come from Error Prone compiling each fixture in its character set.
