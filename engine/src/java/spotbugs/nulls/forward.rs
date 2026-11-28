@@ -6,7 +6,7 @@ use super::must::{self, Bits};
 use super::paths::strip;
 use crate::engine::source::{children, parent};
 use crate::java::flow::cfg::Exit;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use tree_sitter::Node;
 
 /// A field not read yet since the method started or since something could have changed it.
@@ -29,7 +29,11 @@ pub struct State {
 
 impl State {
     pub const fn of(tag: u8, origin: u32) -> State {
-        State { tag, origin, same: copies::NONE }
+        State {
+            tag,
+            origin,
+            same: copies::NONE,
+        }
     }
 }
 
@@ -86,12 +90,29 @@ fn merge(a: State, b: State) -> State {
     if a == b {
         return a;
     }
-    let same = if a.same == b.same { a.same } else { copies::NONE };
-    State { same, ..merge_values(a, b) }
+    let same = if a.same == b.same {
+        a.same
+    } else {
+        copies::NONE
+    };
+    State {
+        same,
+        ..merge_values(a, b)
+    }
 }
 
 fn merge_values(a: State, b: State) -> State {
-    let first = |tag: u8| State::of(tag, [a, b].iter().filter(|side| side.tag == tag).map(|side| side.origin).min().unwrap_or(u32::MAX));
+    let first = |tag: u8| {
+        State::of(
+            tag,
+            [a, b]
+                .iter()
+                .filter(|side| side.tag == tag)
+                .map(|side| side.origin)
+                .min()
+                .unwrap_or(u32::MAX),
+        )
+    };
     let any = |tag: u8| a.tag == tag || b.tag == tag;
     if any(ABSENT) {
         plain(ABSENT)
@@ -130,15 +151,40 @@ fn join(target: &mut Option<Store>, from: &Store) -> bool {
 
 /// What crosses into an exception handler: nothing that could be reported there.
 fn quiet(store: &Store) -> Store {
-    store.iter().map(|state| if matches!(state.tag, NULLABLE | NULL | SOME_PATH) { State { same: state.same, ..plain(UNKNOWN) } } else { *state }).collect()
+    store
+        .iter()
+        .map(|state| {
+            if matches!(state.tag, NULLABLE | NULL | SOME_PATH) {
+                State {
+                    same: state.same,
+                    ..plain(UNKNOWN)
+                }
+            } else {
+                *state
+            }
+        })
+        .collect()
 }
 
 /// A `switch` statement of the old form without `default`: SpotBugs takes the way past every case as one that
 /// does not happen.
 fn open_switch(file: &crate::engine::source::SourceFile, last: Option<&Node>) -> bool {
-    let Some(switch) = last.and_then(|last| parent(*last)).filter(|above| above.kind() == "switch_expression") else { return false };
-    let cases = switch.child_by_field_name("body").map(children).unwrap_or_default();
-    let labels = |case: &Node| children(*case).into_iter().filter(|part| part.kind() == "switch_label").any(|label| file.text_of(label).contains("default"));
+    let Some(switch) = last
+        .and_then(|last| parent(*last))
+        .filter(|above| above.kind() == "switch_expression")
+    else {
+        return false;
+    };
+    let cases = switch
+        .child_by_field_name("body")
+        .map(children)
+        .unwrap_or_default();
+    let labels = |case: &Node| {
+        children(*case)
+            .into_iter()
+            .filter(|part| part.kind() == "switch_label")
+            .any(|label| file.text_of(label).contains("default"))
+    };
     !cases.iter().any(|case| case.kind() == "switch_rule") && !cases.iter().any(labels)
 }
 
@@ -157,10 +203,16 @@ pub struct Flow<'u, 'c, 'a> {
     pub read_counts: HashMap<usize, (u32, u32)>,
     /// Tests of a local variable with what was known of it there: block, test node, state.
     pub checks: Vec<(usize, Node<'a>, State)>,
+    /// Last resource of an empty try-with-resources: resource/ref node, path, try body, state.
+    pub resource_checks: Vec<(Node<'a>, usize, Node<'a>, State)>,
     /// Where each `Dereferenced` origin was dereferenced.
     pub dereferenced: HashMap<u32, Node<'a>>,
     /// Blocks reached that end in a branch with no test of a variable or field (calls compared with `null` among them).
     pub call_checks: Vec<(usize, Node<'a>)>,
+    /// The store at the normal end of the body, if reachable.
+    pub end_store: Option<Store>,
+    /// Whether any reachable block invalidated fields of `this`.
+    pub invalidated: bool,
     collecting: bool,
     settled: bool,
     copy: usize,
@@ -168,9 +220,29 @@ pub struct Flow<'u, 'c, 'a> {
 
 impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     pub fn new(unit: &'u Unit<'c, 'a>, starts: &'u [Bits], ends: &'u [Bits]) -> Self {
-        let (loads, checks, dereferenced, read_counts) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
+        let (loads, checks, dereferenced, read_counts) =
+            (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
         let values = HashMap::new();
-        Flow { unit, starts, ends, values, origins: Vec::new(), keys: HashMap::new(), sites: Vec::new(), loads, read_counts, checks, dereferenced, call_checks: Vec::new(), collecting: false, settled: false, copy: 0 }
+        Flow {
+            unit,
+            starts,
+            ends,
+            values,
+            origins: Vec::new(),
+            keys: HashMap::new(),
+            sites: Vec::new(),
+            loads,
+            read_counts,
+            checks,
+            resource_checks: Vec::new(),
+            dereferenced,
+            call_checks: Vec::new(),
+            end_store: None,
+            invalidated: false,
+            collecting: false,
+            settled: false,
+            copy: 0,
+        }
     }
 
     fn origin(&mut self, node: usize, kind: Kind, name: Option<&str>) -> u32 {
@@ -178,8 +250,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             return *known;
         }
         let value = self.origins.len() as u32;
-        self.origins.push(Origin { kind, name: name.map(String::from), value });
-        self.keys.insert((node, kind), self.origins.len() as u32 - 1);
+        self.origins.push(Origin {
+            kind,
+            name: name.map(String::from),
+            value,
+        });
+        self.keys
+            .insert((node, kind), self.origins.len() as u32 - 1);
         self.origins.len() as u32 - 1
     }
 
@@ -201,13 +278,22 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         }
         !returned.is_empty()
             && returned.into_iter().all(|statement| {
-                let value = children(statement).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment"));
+                let value = children(statement)
+                    .into_iter()
+                    .find(|part| part.is_named() && !part.kind().ends_with("comment"));
                 value.is_some_and(|value| self.value(value).tag == NONNULL)
             })
     }
 
+    pub fn value_of(&self, node: Node) -> State {
+        self.value(node)
+    }
+
     fn value(&self, node: Node) -> State {
-        let known = self.values.get(&(node.id(), self.copy)).or_else(|| self.values.get(&(node.id(), 0)));
+        let known = self
+            .values
+            .get(&(node.id(), self.copy))
+            .or_else(|| self.values.get(&(node.id(), 0)));
         known.copied().unwrap_or(plain(UNKNOWN))
     }
 
@@ -215,13 +301,20 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         let info = &self.unit.finder.all[path];
         let mut state = store[path];
         if info.checked && (info.volatile || state.tag == ABSENT) {
-            state = State::of(NULLABLE, self.origin(node.id(), Kind::Field, Some(&info.shown)));
+            state = State::of(
+                NULLABLE,
+                self.origin(node.id(), Kind::Field, Some(&info.shown)),
+            );
             if !info.volatile {
                 copies::leave(store, &self.unit.finder.all, path);
                 store[path] = state;
             }
         }
-        if state.tag == ABSENT { plain(UNKNOWN) } else { state }
+        if state.tag == ABSENT {
+            plain(UNKNOWN)
+        } else {
+            state
+        }
     }
 
     fn own(&mut self, step: Node<'a>, store: &mut Store) -> State {
@@ -236,32 +329,63 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             },
             "null_literal" => {
                 // `null` stored by a statement of its own takes the variable's name in a message; anywhere else it is "null".
-                let stored = parent(step).is_some_and(|above| matches!(above.kind(), "variable_declarator" | "assignment_expression"));
-                State::of(NULL, self.origin(step.id(), Kind::Constant, if stored { None } else { Some("null") }))
+                let stored = parent(step).is_some_and(|above| {
+                    matches!(
+                        above.kind(),
+                        "variable_declarator" | "assignment_expression"
+                    )
+                });
+                State::of(
+                    NULL,
+                    self.origin(
+                        step.id(),
+                        Kind::Constant,
+                        if stored { None } else { Some("null") },
+                    ),
+                )
             }
-            "method_invocation" if self.unit.nonnull_calls.contains_key(&step.id()) => self.created(step),
+            "method_invocation" if self.unit.nonnull_calls.contains_key(&step.id()) => {
+                self.created(step)
+            }
             "method_invocation" if self.unit.nullable_calls.contains(&step.id()) => {
-                let called = step.child_by_field_name("name").map(|name| self.unit.finder.context.file.text_of(name));
+                let called = step
+                    .child_by_field_name("name")
+                    .map(|name| self.unit.finder.context.file.text_of(name));
                 let origin = self.origin(step.id(), Kind::Returned, called);
                 State::of(NULLABLE, origin)
             }
             "parenthesized_expression" | "cast_expression" => {
                 let inner = strip(step);
-                if inner == step { plain(UNKNOWN) } else { self.value(inner) }
+                if inner == step {
+                    plain(UNKNOWN)
+                } else {
+                    self.value(inner)
+                }
             }
             "ternary_expression" => {
-                let arm = |name: &str| step.child_by_field_name(name).map_or(plain(UNKNOWN), |arm| self.value(arm));
+                let arm = |name: &str| {
+                    step.child_by_field_name(name)
+                        .map_or(plain(UNKNOWN), |arm| self.value(arm))
+                };
                 merge(arm("consequence"), arm("alternative"))
             }
             "assignment_expression" => {
-                let plain_store = step.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=");
-                step.child_by_field_name("right").filter(|_| plain_store).map_or(plain(UNKNOWN), |right| self.value(right))
+                let plain_store = step
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| operator.kind() == "=");
+                step.child_by_field_name("right")
+                    .filter(|_| plain_store)
+                    .map_or(plain(UNKNOWN), |right| self.value(right))
             }
             "lambda_expression" => {
                 self.captures(step, store);
                 self.created(step)
             }
-            "this" | "object_creation_expression" | "array_creation_expression" | "string_literal" | "class_literal" => self.created(step),
+            "this"
+            | "object_creation_expression"
+            | "array_creation_expression"
+            | "string_literal"
+            | "class_literal" => self.created(step),
             _ => plain(UNKNOWN),
         }
     }
@@ -271,9 +395,20 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         match effect {
             Effect::Deref { of, path, at, how } => {
                 let value = self.value(*of);
-                let handled = value.tag == NULL && self.origins.get(value.origin as usize).is_some_and(|origin| origin.kind == Kind::TestedHandled);
+                let handled = value.tag == NULL
+                    && self
+                        .origins
+                        .get(value.origin as usize)
+                        .is_some_and(|origin| origin.kind == Kind::TestedHandled);
                 if self.collecting && value.tag >= NULLABLE && !handled {
-                    self.sites.push(Site { origin: value.origin, tag: value.tag, of: *of, path: *path, at: *at, how: *how });
+                    self.sites.push(Site {
+                        origin: value.origin,
+                        tag: value.tag,
+                        of: *of,
+                        path: *path,
+                        at: *at,
+                        how: *how,
+                    });
                 }
                 if let Some(path) = path {
                     self.dereferences(*path, *at, store);
@@ -281,17 +416,37 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             }
             Effect::Assign { to, from, sources } => {
                 let mut value = from.map_or(plain(UNKNOWN), |from| self.value(from));
-                let read = from.is_some_and(|from| matches!(strip(from).kind(), "identifier" | "field_access"));
-                let kept = value.tag == NULLABLE && self.origins[value.origin as usize].kind == Kind::Field && !paths[*to].field;
-                if let Some(from) = from.filter(|_| kept && read && sources.len() == 1 && paths[sources[0]].field) {
+                let read = from.is_some_and(|from| {
+                    matches!(strip(from).kind(), "identifier" | "field_access")
+                });
+                let kept = value.tag == NULLABLE
+                    && self.origins[value.origin as usize].kind == Kind::Field
+                    && !paths[*to].field;
+                if let Some(from) =
+                    from.filter(|_| kept && read && sources.len() == 1 && paths[sources[0]].field)
+                {
                     value.origin = self.origin(from.id(), Kind::Kept, Some(&paths[*to].shown));
                 }
                 copies::leave(store, paths, *to);
-                store[*to] = State { same: copies::NONE, ..if paths[*to].volatile { plain(ABSENT) } else { value } };
-                let copied = from.filter(|_| read && sources.len() == 1 && !paths[*to].volatile && !paths[sources[0]].volatile);
+                store[*to] = State {
+                    same: copies::NONE,
+                    ..if paths[*to].volatile {
+                        plain(ABSENT)
+                    } else {
+                        value
+                    }
+                };
+                let copied = from.filter(|_| {
+                    read && sources.len() == 1
+                        && !paths[*to].volatile
+                        && !paths[sources[0]].volatile
+                });
                 if copied.is_some() && sources[0] != *to {
                     if store[sources[0]].tag == ABSENT {
-                        store[sources[0]] = State { same: store[sources[0]].same, ..plain(UNKNOWN) };
+                        store[sources[0]] = State {
+                            same: store[sources[0]].same,
+                            ..plain(UNKNOWN)
+                        };
                     }
                     copies::copy(store, paths, *to, sources[0]);
                 }
@@ -301,6 +456,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 }
             }
             Effect::Invalidate => {
+                if self.collecting {
+                    self.invalidated = true;
+                }
                 for path in &self.unit.of_this {
                     if store[*path].tag == ABSENT {
                         continue;
@@ -309,7 +467,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     copies::leave(store, paths, *path);
                     store[*path] = match paths[*path].checked {
                         true => {
-                            let origin = self.origin(step.id() ^ (*path << 40), Kind::Field, Some(&paths[*path].shown));
+                            let origin = self.origin(
+                                step.id() ^ (*path << 40),
+                                Kind::Field,
+                                Some(&paths[*path].shown),
+                            );
                             State::of(NULLABLE, origin)
                         }
                         false => plain(ABSENT),
@@ -319,13 +481,20 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             Effect::Checked(path, Check::Required) => self.dereferences(*path, step, store),
             Effect::Checked(path, check) => {
                 if store[*path].tag != NONNULL {
-                    let kind = if *check == Check::Implied { Kind::Proved } else { Kind::Asserted };
+                    let kind = if *check == Check::Implied {
+                        Kind::Proved
+                    } else {
+                        Kind::Asserted
+                    };
                     let state = State::of(NONNULL, self.origin(step.id(), kind, None));
                     copies::set(store, *path, state);
                 }
             }
             Effect::Asserted => {
-                for state in store.iter_mut().filter(|state| matches!(state.tag, NULLABLE | SOME_PATH)) {
+                for state in store
+                    .iter_mut()
+                    .filter(|state| matches!(state.tag, NULLABLE | SOME_PATH))
+                {
                     *state = plain(UNKNOWN);
                 }
             }
@@ -337,10 +506,24 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     fn handled(&mut self, store: &Store) -> Store {
         let mut out = quiet(store);
         for (slot, state) in out.iter_mut().zip(store) {
-            let origin = self.origins.get(state.origin as usize).filter(|_| state.tag == NULL);
-            let Some(origin) = origin.filter(|origin| matches!(origin.kind, Kind::Tested | Kind::TestedHandled)) else { continue };
+            let origin = self
+                .origins
+                .get(state.origin as usize)
+                .filter(|_| state.tag == NULL);
+            let Some(origin) =
+                origin.filter(|origin| matches!(origin.kind, Kind::Tested | Kind::TestedHandled))
+            else {
+                continue;
+            };
             let name = origin.name.clone();
-            *slot = State::of(NULL, self.origin(state.origin as usize | 1 << 50, Kind::TestedHandled, name.as_deref()));
+            *slot = State::of(
+                NULL,
+                self.origin(
+                    state.origin as usize | 1 << 50,
+                    Kind::TestedHandled,
+                    name.as_deref(),
+                ),
+            );
         }
         out
     }
@@ -360,7 +543,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     fn note_load(&mut self, path: usize, at: Node<'a>, state: State) {
-        let tested = state.tag == NULL && self.origins.get(state.origin as usize).is_some_and(|origin| matches!(origin.kind, Kind::Tested | Kind::TestedHandled));
+        let tested = state.tag == NULL
+            && self
+                .origins
+                .get(state.origin as usize)
+                .is_some_and(|origin| matches!(origin.kind, Kind::Tested | Kind::TestedHandled));
         if !self.collecting || self.unit.finder.all[path].field {
             return;
         }
@@ -374,17 +561,29 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
 
     /// The local variables a lambda captures are read where the lambda is made.
     fn captures(&mut self, lambda: Node<'a>, store: &mut Store) {
-        let Some(body) = lambda.child_by_field_name("body") else { return };
+        let Some(body) = lambda.child_by_field_name("body") else {
+            return;
+        };
         let mut found = Vec::new();
         crate::engine::source::walk(body, |node| {
-            let named = node.kind() == "identifier" && parent(node).is_none_or(|above| above.kind() != "field_access" || above.child_by_field_name("field") != Some(node));
+            let named = node.kind() == "identifier"
+                && parent(node).is_none_or(|above| {
+                    above.kind() != "field_access"
+                        || above.child_by_field_name("field") != Some(node)
+                });
             if named {
                 found.push(node);
             }
         });
         for node in found {
             let name = self.unit.finder.context.file.text_of(node);
-            if let Some(path) = self.unit.finder.all.iter().position(|path| !path.field && path.key == name) {
+            if let Some(path) = self
+                .unit
+                .finder
+                .all
+                .iter()
+                .position(|path| !path.field && path.key == name)
+            {
                 let state = store[path];
                 self.note_load(path, node, state);
             }
@@ -411,6 +610,12 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 let value = self.own(*step, store);
                 self.values.insert((step.id(), self.copy), value);
             }
+            if self.collecting {
+                if let Some(&(path, try_body)) = unit.resource_checks.get(&step.id()) {
+                    self.resource_checks
+                        .push((*step, path, try_body, store[path]));
+                }
+            }
             for (slot, now) in thrown.iter_mut().zip(store.iter()) {
                 *slot = merge(*slot, *now);
             }
@@ -423,7 +628,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     fn fade(&self, block: usize, store: &mut Store) {
         for (path, state) in store.iter_mut().enumerate() {
             if matches!(state.tag, NULLABLE | SOME_PATH) && !must::has(&self.ends[block], path) {
-                *state = State { same: state.same, ..plain(UNKNOWN) };
+                *state = State {
+                    same: state.same,
+                    ..plain(UNKNOWN)
+                };
             }
         }
     }
@@ -433,19 +641,34 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     fn unnamed(&mut self, block: usize, store: &mut Store) {
         for path in 0..store.len() {
             let state = store[path];
-            let constant = state.tag == NULL && self.origins[state.origin as usize].kind == Kind::Constant && !self.unit.cfg.blocks[block].steps.is_empty();
-            if constant && self.origins[state.origin as usize].name.is_none() && must::has(&self.starts[block], path) {
-                store[path].origin = self.origin(state.origin as usize, Kind::Unnamed, Some("null"));
+            let constant = state.tag == NULL
+                && self.origins[state.origin as usize].kind == Kind::Constant
+                && !self.unit.cfg.blocks[block].steps.is_empty();
+            if constant
+                && self.origins[state.origin as usize].name.is_none()
+                && must::has(&self.starts[block], path)
+            {
+                store[path].origin =
+                    self.origin(state.origin as usize, Kind::Unnamed, Some("null"));
             }
         }
     }
 
     pub fn run(&mut self) {
+        self.run_with(&HashSet::new());
+    }
+
+    pub fn run_with(&mut self, null_fields: &HashSet<String>) {
         let unit = self.unit;
         let blocks = &unit.cfg.blocks;
         let mut start = vec![plain(ABSENT); unit.finder.all.len()];
         for parameter in &unit.parameters {
             start[*parameter] = plain(UNKNOWN);
+        }
+        for (path, info) in unit.finder.all.iter().enumerate() {
+            if info.field && !info.volatile && null_fields.contains(&info.key) {
+                start[path] = State::of(NULL, self.origin(path | (1 << 52), Kind::Constant, None));
+            }
         }
         // What each block last sent along each of its ways out. A block starts from all that reaches it, worked
         // out again whenever one of them changes: a value can become less certain as well as more.
@@ -456,7 +679,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         let mut pending = VecDeque::from([0]);
         let mut budget = blocks.len() * 40 + 200;
         while let Some(block) = pending.pop_front() {
-            let Some(mut store) = inputs[block].clone() else { continue };
+            let Some(mut store) = inputs[block].clone() else {
+                continue;
+            };
             copies::normalize(&mut store, &unit.finder.all);
             if budget == 0 {
                 // Not settled: better nothing than findings from a half-worked state.
@@ -472,19 +697,31 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     self.fade(block, &mut store);
                     let known = unit.tests[block]
                         .as_ref()
-                        .filter(|test| store[test.path].tag == NONNULL && !unit.finder.all[test.path].volatile)
+                        .filter(|test| {
+                            store[test.path].tag == NONNULL && !unit.finder.all[test.path].volatile
+                        })
                         .and_then(|test| test.null_holds);
                     let (mut held, mut failed) = (store.clone(), store);
                     if let Some(test) = &unit.tests[block] {
                         let named = &unit.finder.all[copies::named(&held, test.path)];
                         let (shown, full) = (&named.shown, &named.full);
-                        let kind = if test.compared { Kind::Tested } else { Kind::TestedByCall };
+                        let kind = if test.compared {
+                            Kind::Tested
+                        } else {
+                            Kind::TestedByCall
+                        };
                         let null = State::of(NULL, self.origin(test.node, kind, Some(shown)));
                         let before = store_tag(&held, test.path);
-                        let created = self.origins.get(held[test.path].origin as usize).filter(|origin| origin.kind == Kind::Created).map(|origin| origin.value);
+                        let created = self
+                            .origins
+                            .get(held[test.path].origin as usize)
+                            .filter(|origin| origin.kind == Kind::Created)
+                            .map(|origin| origin.value);
                         let proved = match before {
                             NONNULL if created.is_none() => held[test.path],
-                            _ => State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full))),
+                            _ => {
+                                State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)))
+                            }
                         };
                         if let (NONNULL, Some(value)) = (before, created) {
                             self.origins[proved.origin as usize].value = value;
@@ -507,7 +744,15 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     let open = open_switch(unit.finder.context.file, blocks[block].steps.last());
                     for (position, to) in all.iter().enumerate() {
                         split[*to] = true;
-                        sent.push((*to, if open && position + 1 == all.len() { quiet(&store) } else { store.clone() }, true));
+                        sent.push((
+                            *to,
+                            if open && position + 1 == all.len() {
+                                quiet(&store)
+                            } else {
+                                store.clone()
+                            },
+                            true,
+                        ));
                     }
                 }
             }
@@ -533,7 +778,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 for (_, store) in &arriving[to] {
                     join(&mut input, store);
                 }
-                if let Some(input) = input.as_mut().filter(|_| split[to] && arriving[to].len() == 1) {
+                if let Some(input) = input
+                    .as_mut()
+                    .filter(|_| split[to] && arriving[to].len() == 1)
+                {
                     self.unnamed(to, input);
                 }
                 if input == inputs[to] {
@@ -559,8 +807,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         for block in 0..blocks.len() {
             if let Some(mut store) = inputs[block].clone() {
                 self.steps(block, &mut store);
+                if block == unit.cfg.end {
+                    self.end_store = Some(store.clone());
+                }
                 match (&blocks[block].exit, &unit.tests[block]) {
-                    (Exit::Branch(node, ..), Some(test)) if test.compared => self.checks.push((block, *node, store[test.path])),
+                    (Exit::Branch(node, ..), Some(test)) if test.compared => {
+                        self.checks.push((block, *node, store[test.path]))
+                    }
                     (Exit::Branch(node, ..), None) => self.call_checks.push((block, *node)),
                     _ => {}
                 }

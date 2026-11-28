@@ -42,7 +42,9 @@ fn successors(cfg: &Cfg, block: usize) -> Vec<usize> {
 }
 
 fn passes_on(cfg: &Cfg, block: usize) -> bool {
-    cfg.blocks[block].steps.is_empty() && matches!(cfg.blocks[block].exit, Exit::Jump(_)) && block != cfg.end
+    cfg.blocks[block].steps.is_empty()
+        && matches!(cfg.blocks[block].exit, Exit::Jump(_))
+        && block != cfg.end
 }
 
 /// The first block on the way that does something, past blocks that only pass on.
@@ -60,7 +62,10 @@ pub fn first_doing(cfg: &Cfg, mut block: usize) -> usize {
 fn joins(cfg: &Cfg, target: usize) -> bool {
     let mut from = HashSet::new();
     for block in (0..cfg.blocks.len()).filter(|block| !passes_on(cfg, *block)) {
-        if successors(cfg, block).into_iter().any(|next| first_doing(cfg, next) == target) {
+        if successors(cfg, block)
+            .into_iter()
+            .any(|next| first_doing(cfg, next) == target)
+        {
             from.insert(block);
         }
     }
@@ -72,7 +77,8 @@ fn throws(cfg: &Cfg, mut block: usize) -> bool {
         let current = &cfg.blocks[block];
         if let Some(first) = current.steps.first() {
             const THROWING: &[&str] = &["throw_statement", "assert_statement"];
-            return THROWING.contains(&first.kind()) || crate::engine::source::ancestor(*first, THROWING).is_some();
+            return THROWING.contains(&first.kind())
+                || crate::engine::source::ancestor(*first, THROWING).is_some();
         }
         match current.exit {
             Exit::Jump(to) => block = to,
@@ -108,7 +114,9 @@ fn returned(node: Node) -> bool {
     while let Some(above) = parent(inner) {
         match above.kind() {
             "parenthesized_expression" | "cast_expression" => inner = above,
-            "ternary_expression" if above.child_by_field_name("condition") != Some(inner) => inner = above,
+            "ternary_expression" if above.child_by_field_name("condition") != Some(inner) => {
+                inner = above
+            }
             "return_statement" => return true,
             _ => return false,
         }
@@ -117,9 +125,22 @@ fn returned(node: Node) -> bool {
 }
 
 const STATEMENTS: &[&str] = &[
-    "expression_statement", "local_variable_declaration", "return_statement", "throw_statement", "if_statement", "while_statement",
-    "for_statement", "enhanced_for_statement", "do_statement", "switch_expression", "assert_statement", "yield_statement",
-    "explicit_constructor_invocation", "field_declaration", "lambda_expression", "synchronized_statement",
+    "expression_statement",
+    "local_variable_declaration",
+    "return_statement",
+    "throw_statement",
+    "if_statement",
+    "while_statement",
+    "for_statement",
+    "enhanced_for_statement",
+    "do_statement",
+    "switch_expression",
+    "assert_statement",
+    "yield_statement",
+    "explicit_constructor_invocation",
+    "field_declaration",
+    "lambda_expression",
+    "synchronized_statement",
 ];
 
 /// Where the condition of a `?:` or a loop starts and the line the compiler marks for it: the line of its
@@ -130,7 +151,10 @@ fn condition_mark(context: &Context, part: Node) -> Option<(usize, usize)> {
         _ => return None,
     };
     let condition = paths::strip(part.child_by_field_name(field)?);
-    let marked = condition.child_by_field_name("operator").filter(|_| condition.kind() == "binary_expression").unwrap_or(condition);
+    let marked = condition
+        .child_by_field_name("operator")
+        .filter(|_| condition.kind() == "binary_expression")
+        .unwrap_or(condition);
     Some((condition.start_byte(), context.line(marked)))
 }
 
@@ -143,13 +167,25 @@ fn load_line(context: &Context, node: Node) -> usize {
 
 /// The line the compiled code gives an instruction that runs at `offset` inside the statement around `node`.
 pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
-    let Some(statement) = crate::engine::source::ancestor(node, STATEMENTS) else { return context.line(node) };
+    let Some(statement) = crate::engine::source::ancestor(node, STATEMENTS) else {
+        return context.line(node);
+    };
     let mut last = (statement.start_byte(), context.line(statement));
     crate::engine::source::walk(statement, |part| {
-        let inside = crate::engine::source::ancestor(part, &["class_body", "lambda_expression"]).filter(|nested| nested.start_byte() >= statement.start_byte());
-        let elsewhere = inside.is_some_and(|nested| !(nested.start_byte() <= node.start_byte() && node.end_byte() <= nested.end_byte()));
+        let inside = crate::engine::source::ancestor(part, &["class_body", "lambda_expression"])
+            .filter(|nested| nested.start_byte() >= statement.start_byte());
+        let elsewhere = inside.is_some_and(|nested| {
+            !(nested.start_byte() <= node.start_byte() && node.end_byte() <= nested.end_byte())
+        });
         let call = part.kind() == "method_invocation" && part.end_byte() <= offset && !elsewhere;
-        let mark = if call { Some((part.end_byte(), context.line(part.child_by_field_name("name").unwrap_or(part)))) } else { condition_mark(context, part) };
+        let mark = if call {
+            Some((
+                part.end_byte(),
+                context.line(part.child_by_field_name("name").unwrap_or(part)),
+            ))
+        } else {
+            condition_mark(context, part)
+        };
         if let Some((at, line)) = mark.filter(|(at, _)| *at <= offset && *at >= last.0) {
             last = (at, line);
         }
@@ -171,10 +207,23 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
     let mut ways: HashMap<usize, (Node<'a>, Node<'a>, bool)> = HashMap::new();
     let mut order = Vec::new();
     for (block, node) in &flow.call_checks {
-        let Exit::Branch(_, holds, fails) = unit.cfg.blocks[*block].exit else { continue };
-        let Some(operator) = node.child_by_field_name("operator").filter(|_| node.kind() == "binary_expression") else { continue };
-        let sides = [node.child_by_field_name("left"), node.child_by_field_name("right")].map(|side| side.map(paths::strip));
-        let [Some(left), Some(right)] = sides else { continue };
+        let Exit::Branch(_, holds, fails) = unit.cfg.blocks[*block].exit else {
+            continue;
+        };
+        let Some(operator) = node
+            .child_by_field_name("operator")
+            .filter(|_| node.kind() == "binary_expression")
+        else {
+            continue;
+        };
+        let sides = [
+            node.child_by_field_name("left"),
+            node.child_by_field_name("right"),
+        ]
+        .map(|side| side.map(paths::strip));
+        let [Some(left), Some(right)] = sides else {
+            continue;
+        };
         let call = match (left.kind(), right.kind()) {
             ("null_literal", _) => right,
             (_, "null_literal") => left,
@@ -183,7 +232,11 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
         if !unit.nonnull_calls.contains_key(&call.id()) {
             continue;
         }
-        let dead = if operator.kind() == "==" { holds } else { fails };
+        let dead = if operator.kind() == "==" {
+            holds
+        } else {
+            fails
+        };
         let own = way(&unit.cfg, dead) == Way::Own;
         let entry = ways.entry(node.id()).or_insert_with(|| {
             order.push(node.id());
@@ -195,13 +248,19 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
         let (node, call, own) = ways[&id];
         if own {
             let name = &unit.nonnull_calls[&call.id()];
-            let message = format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
+            let message =
+                format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
             context.report(NONNULL_CHECK, node, load_line(context, node), message);
         }
     }
 }
 
-pub fn report<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>, label: &str) {
+pub fn report<'a>(
+    context: &Context<'a>,
+    unit: &Unit<'_, 'a>,
+    flow: &Flow<'_, '_, 'a>,
+    label: &str,
+) {
     calls(context, unit, flow, label);
     let cfg = &unit.cfg;
     let mut seen = HashSet::new();
@@ -215,51 +274,143 @@ pub fn report<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_
         if copies[&node.id()].iter().any(|tag| *tag != state.tag) {
             continue;
         }
-        let Some(test) = unit.tests[*block].as_ref() else { continue };
-        let Exit::Branch(_, holds, fails) = cfg.blocks[*block].exit else { continue };
+        let Some(test) = unit.tests[*block].as_ref() else {
+            continue;
+        };
+        let Exit::Branch(_, holds, fails) = cfg.blocks[*block].exit else {
+            continue;
+        };
         if !seen.insert(node.id()) || !matches!(state.tag, NONNULL | NULL) {
             continue;
         }
-        let Some(null_holds) = test.null_holds else { continue };
+        let Some(null_holds) = test.null_holds else {
+            continue;
+        };
         let null_dead = state.tag == NONNULL;
-        let dead = if null_holds == null_dead { holds } else { fails };
+        let dead = if null_holds == null_dead {
+            holds
+        } else {
+            fails
+        };
         let way = way(cfg, dead);
-        let named = &unit.finder.all[if state.same == copies::NONE { test.path } else { state.same as usize }];
+        let named = &unit.finder.all[if state.same == copies::NONE {
+            test.path
+        } else {
+            state.same as usize
+        }];
         let (name, full) = (&named.shown, &named.full);
         let line = load_line(context, *node);
         if state.tag == NULL {
             if way == Way::Own {
-                context.report(NULL_CHECK, *node, line, format!("Redundant nullcheck of {full} which is known to be null in {label}"));
+                context.report(
+                    NULL_CHECK,
+                    *node,
+                    line,
+                    format!("Redundant nullcheck of {full} which is known to be null in {label}"),
+                );
             }
             continue;
         }
-        let Some(origin) = flow.origins.get(state.origin as usize) else { continue };
+        let Some(origin) = flow.origins.get(state.origin as usize) else {
+            continue;
+        };
         let fresh_static = origin.kind == Kind::Created && named.static_field;
-        let Some(rank) = priority(origin.kind, &way).filter(|_| !fresh_static) else { continue };
-        let candidate = Candidate { rank, node: *node, line, name: name.clone(), full: full.clone() };
-        if found.get(&origin.value).is_none_or(|(_, known)| (rank, node.start_byte()) < (known.rank, known.node.start_byte())) {
+        let Some(rank) = priority(origin.kind, &way).filter(|_| !fresh_static) else {
+            continue;
+        };
+        let candidate = Candidate {
+            rank,
+            node: *node,
+            line,
+            name: name.clone(),
+            full: full.clone(),
+        };
+        if found.get(&origin.value).is_none_or(|(_, known)| {
+            (rank, node.start_byte()) < (known.rank, known.node.start_byte())
+        }) {
             found.insert(origin.value, (state.origin, candidate));
         }
     }
     let mut chosen: Vec<_> = found.into_values().collect();
     chosen.sort_by_key(|(_, candidate)| candidate.node.start_byte());
-    for (key, Candidate { node, line, name, full, .. }) in chosen {
+    for (
+        key,
+        Candidate {
+            node,
+            line,
+            name,
+            full,
+            ..
+        },
+    ) in chosen
+    {
         let origin = &flow.origins[key as usize];
         if origin.kind == Kind::Dereferenced {
             let at = flow.dereferenced.get(&key).copied().unwrap_or(node);
-            let message = format!("Nullcheck of {name} at line {line} of value previously dereferenced in {label}");
+            let message = format!(
+                "Nullcheck of {name} at line {line} of value previously dereferenced in {label}"
+            );
             context.report(WOULD_THROW, at, context.line(at), message);
         } else {
-            context.report(NONNULL_CHECK, node, line, format!("Redundant nullcheck of {full}, which is known to be non-null in {label}"));
+            context.report(
+                NONNULL_CHECK,
+                node,
+                line,
+                format!("Redundant nullcheck of {full}, which is known to be non-null in {label}"),
+            );
         }
     }
-    let everywhere = |node: &Node| flow.read_counts.get(&node.id()).is_some_and(|(read, known)| read == known);
-    let mut loads: Vec<&(usize, Node)> = flow.loads.iter().filter(|(_, node)| everywhere(node) && !returned(*node)).collect();
+    let mut resource_copies: HashMap<usize, Vec<u8>> = HashMap::new();
+    for (node, _, _, state) in &flow.resource_checks {
+        resource_copies
+            .entry(node.id())
+            .or_default()
+            .push(state.tag);
+    }
+    let mut seen_resources = HashSet::new();
+    for (node, path, try_body, state) in &flow.resource_checks {
+        if state.tag != NULL
+            || resource_copies[&node.id()].iter().any(|tag| *tag != NULL)
+            || !seen_resources.insert(node.id())
+        {
+            continue;
+        }
+        let named = &unit.finder.all[if state.same == copies::NONE {
+            *path
+        } else {
+            state.same as usize
+        }];
+        let line = context.line_at(try_body.end_byte().saturating_sub(1));
+        context.report(
+            NULL_CHECK,
+            *node,
+            line,
+            format!(
+                "Redundant nullcheck of {} which is known to be null in {label}",
+                named.full
+            ),
+        );
+    }
+    let everywhere = |node: &Node| {
+        flow.read_counts
+            .get(&node.id())
+            .is_some_and(|(read, known)| read == known)
+    };
+    let mut loads: Vec<&(usize, Node)> = flow
+        .loads
+        .iter()
+        .filter(|(_, node)| everywhere(node) && !returned(*node))
+        .collect();
     loads.sort_by_key(|(_, node)| node.start_byte());
     let mut named = HashSet::new();
     for (origin, node) in loads {
         if named.insert(*origin) {
-            context.report(KNOWN_NULL, *node, load_line(context, *node), format!("Load of known null value in {label}"));
+            context.report(
+                KNOWN_NULL,
+                *node,
+                load_line(context, *node),
+                format!("Load of known null value in {label}"),
+            );
         }
     }
 }
