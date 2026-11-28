@@ -34,10 +34,10 @@ function optionsFor(snapshot: 'base' | 'head', preparedTestResults: string | und
   });
 }
 
-function recorded(report: object): string {
+function recorded(report: object, coverage: object = {}): string {
   return tree({
     'results/test-report.json': JSON.stringify({ ...report, testResults: [] }),
-    'results/coverage-final.json': '{}',
+    'results/coverage-final.json': JSON.stringify(coverage),
   });
 }
 
@@ -67,6 +67,26 @@ describe('coverage from test results recorded before the run', () => {
 
     expect(findings.filter(({ classification }) => classification === 'tool-error')).toEqual([]);
     expect(projectRun.calls).toBe(0);
+  });
+
+  it('reports negative branch counts as a tool error for coverage and CRAP', async () => {
+    const options = optionsFor('head', undefined);
+    const file = path.join(options.projectRoot, 'src/a.ts');
+    const results = recorded(
+      { numTotalTests: 1 },
+      { [file]: { b: { '0': [1, -1] }, branchMap: { '0': { loc: { start: { line: 1 } } } } } },
+    );
+    const coverage = await runCoverage(
+      { ...options, preparedTestResults: path.join(results, 'results') },
+      output,
+    );
+    const error = expect.objectContaining({
+      classification: 'tool-error',
+      path: 'src/a.ts',
+      message: expect.stringContaining('negative branch count'),
+    });
+    expect(coverage).toEqual([error]);
+    expect(runCrap({ ...options, analyzerName: 'crap' })).toEqual([error]);
   });
 
   it('runs the project tests when no results are recorded', async () => {

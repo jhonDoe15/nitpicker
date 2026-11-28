@@ -7,6 +7,7 @@ import { rm } from 'node:fs/promises';
 import {
   COVERAGE_REPORT_PATH,
   coverageFailureFindings,
+  coverageReportProblem,
   readCoverageFindings,
   toolErrorFinding,
 } from '../reporting/test-report.mts';
@@ -76,11 +77,11 @@ export async function runCoverage(
     await rm(path.join(options.projectRoot, COVERAGE_REPORT_PATH), { force: true });
     return [noTestsRanFinding(options, run.runnerName)];
   }
-  keepCoverageReport(options);
-  return [
-    ...readCoverageFindings(options, run.report),
-    ...(await readSlowTestFindings(options, run.report)),
-  ];
+  const coverage = readCoverageFindings(options, run.report);
+  if (coverage.every(({ classification }) => classification !== 'tool-error')) {
+    keepCoverageReport(options);
+  }
+  return [...coverage, ...(await readSlowTestFindings(options, run.report))];
 }
 
 function keepCoverageReport(options: QualityAreaOptions): void {
@@ -121,10 +122,13 @@ function crapSkipMessage(options: QualityAreaOptions): string {
 }
 
 export function runCrap(options: QualityAreaOptions): Finding[] {
-  if (
-    !existsSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH)) &&
-    hasRunnableTests(options)
-  ) {
+  const hasCoverage = existsSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH));
+  if (hasCoverage) {
+    const problem = coverageReportProblem(options);
+    if (problem !== undefined) {
+      return [problem];
+    }
+  } else if (hasRunnableTests(options)) {
     return [
       toolErrorFinding(options, {
         rule: TESTS_FAILED_SKIPPED_RULE,
