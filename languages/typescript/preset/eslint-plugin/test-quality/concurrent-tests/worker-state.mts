@@ -95,7 +95,10 @@ export function workerStateCall(
     return undefined;
   }
   const method = propertyName(callee) ?? '';
-  if (RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '') && method in WORKER_CALLS) {
+  if (
+    RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '') &&
+    Object.hasOwn(WORKER_CALLS, method)
+  ) {
     return method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner)
       ? undefined
       : WORKER_CALLS[method];

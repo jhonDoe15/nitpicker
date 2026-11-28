@@ -2149,5 +2149,14 @@
   "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
   4,
   43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/07.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  10,
+  5,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  10,
+  23
  ]
 ]
