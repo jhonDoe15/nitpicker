@@ -262,10 +262,9 @@ function timeoutSettings<T extends object>(test: T) {
 export async function layeredConfig(root = process.cwd()): Promise<ViteUserConfig> {
   const projectRoot = path.resolve(root);
   const projectConfigFile = configIn(projectRoot) ?? workspaceConfig(projectRoot);
-  const config =
-    projectConfigFile === undefined
-      ? configWithoutProjectConfig
-      : await layeredOnProjectConfig(projectConfigFile, projectRoot);
+  const config = await (projectConfigFile === undefined
+    ? configWithoutProjectConfig
+    : layeredOnProjectConfig(projectConfigFile, projectRoot));
   if (!process.env['NITPICKER_TEST_TIMEOUT_SETUP']) {
     return config;
   }
