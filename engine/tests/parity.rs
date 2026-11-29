@@ -154,17 +154,24 @@ fn error_prone_checks_report_what_error_prone_reports_on_test_only_code() {
     same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 548);
 }
 
-/// The CLI reads a comma-separated selection and reports exactly the findings of those checks.
+/// The CLI accepts single and comma-separated selections and reports exactly the requested findings.
 #[test]
 fn error_prone_cli_selects_only_the_requested_checks() {
     let names = ["EmptyCatch", "EnumOrdinal"];
     let (all, _) = rows_of("errorprone", "_ErrorProne", "all");
-    let (selected, _) = rows_selected("errorprone", "_ErrorProne", "all", Some(&names.join(",")));
     for name in names {
         assert!(all.keys().any(|row| row.1 == name), "{name}: nothing reported");
     }
-    let wanted: Rows = all.into_iter().filter(|(row, _)| names.contains(&row.1.as_str())).collect();
-    assert_eq!(selected, wanted);
+    for only in [&names[..1], names.as_slice()] {
+        let value = only.join(",");
+        let (selected, _) = rows_selected("errorprone", "_ErrorProne", "all", Some(&value));
+        let wanted: Rows = all
+            .iter()
+            .filter(|(row, _)| only.contains(&row.1.as_str()))
+            .map(|(row, count)| (row.clone(), *count))
+            .collect();
+        assert_eq!(selected, wanted, "NP_EP_ONLY={value}");
+    }
 }
 
 /// javac's `-encoding`: the rows come from Error Prone compiling each fixture in its character set.
