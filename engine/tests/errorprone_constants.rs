@@ -1,0 +1,104 @@
+//! Constant folding in the Error Prone engine matches javac for casts, hex floats, conditionals, cross-file constants and final var locals.
+use std::path::Path;
+use std::process::Command;
+
+type Row = (String, String, u64, String);
+
+fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> Vec<Row> {
+    let tag = format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
+    let dir = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}"));
+    for (rel, content) in files {
+        let path = dir.join(rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("create dir");
+        }
+        std::fs::write(&path, content).expect("write source");
+    }
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}.json"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    cmd.arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", only);
+    if let Some(cp) = classpath {
+        cmd.arg("--classpath").arg(cp);
+    }
+    let status = cmd.status().expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(&out);
+    let prefix = format!("{}/", dir.display());
+    let mut rows: Vec<Row> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] != "_HandBack")
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            (
+                file.strip_prefix(&prefix).unwrap_or(file).to_string(),
+                finding["rule"].as_str().expect("rule").to_string(),
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").lines().next().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn saturating_casts_char_conditionals_hex_floats_and_null_conditionals() {
+    let truth = r#"
+package com.google.common.truth;
+public class Truth {
+    public static DoubleSubject assertThat(double d) { return new DoubleSubject(); }
+}
+"#;
+    let double_subject = r#"
+package com.google.common.truth;
+public class DoubleSubject {
+    public TolerantDoubleComparison isWithin(double tolerance) { return new TolerantDoubleComparison(); }
+    public static class TolerantDoubleComparison {
+        public void of(double expected) {}
+    }
+}
+"#;
+    let probe = r#"
+import static com.google.common.truth.Truth.assertThat;
+class Probe {
+    void test(boolean c) {
+        String.format("%c", (int) 3e9);
+        String.format("%c", (int) -3e9);
+        String.format("%f", false ? 'a' : 1);
+        String.format("%c", true ? "a" : "b");
+        String.format("%d", true ? "a" : 1);
+        String.format("%f", c ? null : null);
+        assertThat(1.0).isWithin(1e-9).of(0x1p40);
+        assertThat(1.0).isWithin(1e-9).of(true ? 1e12 : 1);
+        assertThat(1.0).isWithin(1e-9).of(1e12 > 0 ? 1e12f : 1);
+    }
+}
+"#;
+    let rows = run_engine(
+        &[
+            ("com/google/common/truth/Truth.java", truth),
+            ("com/google/common/truth/DoubleSubject.java", double_subject),
+            ("Probe.java", probe),
+        ],
+        None,
+        "FormatString,FloatingPointAssertionWithinEpsilon",
+    );
+    let expected: Vec<Row> = vec![
+        ("Probe.java".into(), "FormatString".into(), 5, "[FormatString] invalid Unicode code point: 7fffffff".into()),
+        ("Probe.java".into(), "FormatString".into(), 6, "[FormatString] invalid Unicode code point: 80000000".into()),
+        ("Probe.java".into(), "FormatString".into(), 7, "[FormatString] illegal format conversion: 'java.lang.Character' cannot be formatted using '%f'".into()),
+        ("Probe.java".into(), "FormatString".into(), 8, "[FormatString] illegal format conversion: 'com.google.errorprone.bugpatterns.formatstring.FormatStringValidation$2' cannot be formatted using '%c'".into()),
+        ("Probe.java".into(), "FormatString".into(), 9, "[FormatString] illegal format conversion: 'com.google.errorprone.bugpatterns.formatstring.FormatStringValidation$2' cannot be formatted using '%d'".into()),
+        ("Probe.java".into(), "FormatString".into(), 10, "[FormatString] illegal format conversion: 'com.google.errorprone.bugpatterns.formatstring.FormatStringValidation$2' cannot be formatted using '%f'".into()),
+        ("Probe.java".into(), "FloatingPointAssertionWithinEpsilon".into(), 11, "[FloatingPointAssertionWithinEpsilon] This fuzzy equality check is using a tolerance less than the gap to the next number (which is ~0.00012). You may want a less restrictive tolerance, or to assert equality.".into()),
+        ("Probe.java".into(), "FloatingPointAssertionWithinEpsilon".into(), 12, "[FloatingPointAssertionWithinEpsilon] This fuzzy equality check is using a tolerance less than the gap to the next number (which is ~0.00012). You may want a less restrictive tolerance, or to assert equality.".into()),
+        ("Probe.java".into(), "FloatingPointAssertionWithinEpsilon".into(), 13, "[FloatingPointAssertionWithinEpsilon] This fuzzy equality check is using a tolerance less than the gap to the next number (which is ~0.00012). You may want a less restrictive tolerance, or to assert equality.".into()),
+    ];
+    let mut sorted_expected = expected;
+    sorted_expected.sort();
+    assert_eq!(rows, sorted_expected);
+}

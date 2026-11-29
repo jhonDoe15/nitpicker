@@ -2094,6 +2094,7 @@ impl<'a> Resolver<'a> {
         });
         let branches = [first.clone(), second.clone()];
         let joined = match (first, second) {
+            (Some(Type::Null), Some(Type::Null)) => Some(Type::class(OBJECT)),
             (Some(Type::Null), other) | (other, Some(Type::Null)) => other,
             (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)),
             (Some(a), Some(b)) if a.erased() == b.erased() => Some(a),
