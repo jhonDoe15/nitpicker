@@ -102,3 +102,61 @@ class Probe {
     sorted_expected.sort();
     assert_eq!(rows, sorted_expected);
 }
+
+#[test]
+fn cross_file_primitive_constants_and_final_var_locals() {
+    let tag = format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
+    let lib_src = std::env::temp_dir().join(format!("nitpicker-engine-consts-lib-src-{tag}"));
+    let lib_classes = std::env::temp_dir().join(format!("nitpicker-engine-consts-lib-cls-{tag}"));
+    std::fs::create_dir_all(&lib_src).expect("create lib src");
+    std::fs::create_dir_all(&lib_classes).expect("create lib classes");
+    let compiled_src = lib_src.join("Compiled.java");
+    std::fs::write(
+        &compiled_src,
+        "public class Compiled {\n    public static final int CI = 2;\n    public static final char C = 'a';\n}\n",
+    )
+    .expect("write Compiled.java");
+    let javac = std::env::var("JAVA_HOME").map(|home| Path::new(&home).join("bin").join("javac")).unwrap_or_else(|_| Path::new("javac").to_path_buf());
+    assert!(Command::new(javac).arg("-d").arg(&lib_classes).arg(&compiled_src).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs").success());
+    let _ = std::fs::remove_dir_all(&lib_src);
+
+    let other = r#"
+public class Other {
+    public static final int CI = 2;
+    public static final char C = 'a';
+}
+"#;
+    let probe = r#"
+import java.util.regex.Pattern;
+class Probe {
+    static final String VIAI = "(" + Other.CI;
+    void test() {
+        Pattern.compile("(", Other.CI);
+        Pattern.compile("" + Other.C + "(");
+        Pattern.compile(VIAI);
+        final var fv = "(";
+        Pattern.compile(fv);
+        final var fvi = 2;
+        Pattern.compile("(", fvi);
+        Pattern.compile("(", Compiled.CI);
+        Pattern.compile("" + Compiled.C + "(");
+        var nonFinal = "(";
+        Pattern.compile(nonFinal);
+    }
+}
+"#;
+    let rows = run_engine(&[("Other.java", other), ("Probe.java", probe)], Some(&lib_classes), "InvalidPatternSyntax");
+    let _ = std::fs::remove_dir_all(&lib_classes);
+    let expected: Vec<Row> = vec![
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 6, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 7, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 8, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 10, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 12, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 13, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 14, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
+    ];
+    let mut sorted_expected = expected;
+    sorted_expected.sort();
+    assert_eq!(rows, sorted_expected);
+}

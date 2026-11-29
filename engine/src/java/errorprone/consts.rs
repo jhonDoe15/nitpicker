@@ -408,10 +408,20 @@ fn field_value(context: &Context, class: &str, name: &str, declared: &Type, dept
     }
 }
 
-/// A final String field of another class whose initializer is made of literals.
-fn string_constant(field: &crate::java::types::model::Field) -> Option<Eval> {
-    let text = field.constant.as_ref()?;
-    matches!(&field.kind, Type::Class(name, _) if name == "java.lang.String").then(|| Eval::plain(Const::Str(text.clone())))
+/// A final primitive or String field of another source file or a class file.
+fn indexed_field(context: &Context, owner: &str, field: &crate::java::types::model::Field) -> Option<Eval> {
+    use crate::java::types::constant::Constant;
+    use crate::java::types::guards::Value;
+    Some(match context.resolver.index.field_value(owner, field)? {
+        Value::Str(text) => Eval::plain(Const::Str(text)),
+        Value::Small(number) => Eval { value: Const::Int(number), small: true },
+        Value::Num(Constant::Int(number)) => Eval::plain(Const::Int(number)),
+        Value::Num(Constant::Long(number)) => Eval::plain(Const::Long(number)),
+        Value::Num(Constant::Float(number)) => Eval::plain(Const::Float(number)),
+        Value::Num(Constant::Double(number)) => Eval::plain(Const::Double(number)),
+        Value::Num(Constant::Char(number)) => Eval::plain(Const::Char(number)),
+        Value::Num(Constant::Bool(flag)) => Eval::plain(Const::Bool(flag)),
+    })
 }
 
 fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
@@ -420,7 +430,7 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
     }
     match node.kind() {
         "identifier" => match context.resolver.binding(node, context.text(node))? {
-            Binding::Field(_, info, field) => field_value(context, &info.name, &field.name, &field.kind, depth).or_else(|| string_constant(field)),
+            Binding::Field(_, info, field) => field_value(context, &info.name, &field.name, &field.kind, depth).or_else(|| indexed_field(context, &info.name, field)),
             Binding::Local(_) => local_value(context, node, depth),
         },
         "field_access" => {
@@ -428,7 +438,7 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
             match context.resolver.receiver(node.child_by_field_name("object")?)? {
                 Receiver::Static(owner) => {
                     let (info, field) = context.resolver.index.field(&owner, name)?;
-                    field_value(context, &info.name, name, &field.kind, depth).or_else(|| string_constant(field))
+                    field_value(context, &info.name, name, &field.kind, depth).or_else(|| indexed_field(context, &info.name, field))
                 }
                 _ => None,
             }
@@ -448,8 +458,11 @@ fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
                     if !has_modifier(statement, "final") {
                         return None;
                     }
-                    let kind = context.resolver.declared_type(statement, Some(declarator))?;
                     let value = evaluate(context, declarator.child_by_field_name("value")?, depth + 1)?;
+                    if statement.child_by_field_name("type").is_some_and(|written| context.resolver.inferred_local(context.text(written))) {
+                        return Some(value);
+                    }
+                    let kind = context.resolver.declared_type(statement, Some(declarator))?;
                     return match kind {
                         Type::Primitive(own) => Eval::typed(own, value.value),
                         Type::Class(own, _) if own == "java.lang.String" => matches!(value.value, Const::Str(_)).then_some(value),
