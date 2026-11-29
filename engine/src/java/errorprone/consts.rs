@@ -251,6 +251,13 @@ fn binary(operator: &str, left: Const, right: Const) -> Option<Const> {
     if operator == "+" && (matches!(left, Const::Str(_)) || matches!(right, Const::Str(_))) {
         return Some(Const::Str(left.shown() + &right.shown()));
     }
+    if let (Const::Str(a), Const::Str(b)) = (&left, &right) {
+        return Some(Const::Bool(match operator {
+            "==" => a == b,
+            "!=" => a != b,
+            _ => return None,
+        }));
+    }
     if let (Const::Bool(a), Const::Bool(b)) = (&left, &right) {
         return Some(Const::Bool(match operator {
             "&&" | "&" => *a && *b,
@@ -378,12 +385,28 @@ fn library_value(class: &str, name: &str) -> Option<Const> {
         ("java.lang.Byte", "BYTES") => Const::Int(1),
         ("java.lang.Character", "MAX_VALUE") => Const::Char(u16::MAX),
         ("java.lang.Character", "MIN_VALUE") => Const::Char(0),
+        ("java.lang.Character", "MIN_RADIX") => Const::Int(2),
+        ("java.lang.Character", "MAX_RADIX") => Const::Int(36),
         ("java.lang.Character", "SIZE") => Const::Int(16),
         ("java.lang.Character", "BYTES") => Const::Int(2),
         ("java.lang.Float", "MAX_VALUE") => Const::Float(f32::MAX),
+        ("java.lang.Float", "MIN_VALUE") => Const::Float(f32::from_bits(1)),
+        ("java.lang.Float", "MIN_NORMAL") => Const::Float(f32::MIN_POSITIVE),
+        ("java.lang.Float", "MIN_EXPONENT") => Const::Int(-126),
+        ("java.lang.Float", "MAX_EXPONENT") => Const::Int(127),
+        ("java.lang.Float", "NaN") => Const::Float(f32::NAN),
+        ("java.lang.Float", "POSITIVE_INFINITY") => Const::Float(f32::INFINITY),
+        ("java.lang.Float", "NEGATIVE_INFINITY") => Const::Float(f32::NEG_INFINITY),
         ("java.lang.Float", "SIZE") => Const::Int(32),
         ("java.lang.Float", "BYTES") => Const::Int(4),
         ("java.lang.Double", "MAX_VALUE") => Const::Double(f64::MAX),
+        ("java.lang.Double", "MIN_VALUE") => Const::Double(f64::from_bits(1)),
+        ("java.lang.Double", "MIN_NORMAL") => Const::Double(f64::MIN_POSITIVE),
+        ("java.lang.Double", "MIN_EXPONENT") => Const::Int(-1022),
+        ("java.lang.Double", "MAX_EXPONENT") => Const::Int(1023),
+        ("java.lang.Double", "NaN") => Const::Double(f64::NAN),
+        ("java.lang.Double", "POSITIVE_INFINITY") => Const::Double(f64::INFINITY),
+        ("java.lang.Double", "NEGATIVE_INFINITY") => Const::Double(f64::NEG_INFINITY),
         ("java.lang.Double", "SIZE") => Const::Int(64),
         ("java.lang.Double", "BYTES") => Const::Int(8),
         ("java.lang.Math", "PI") => Const::Double(std::f64::consts::PI),
@@ -447,14 +470,38 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
     }
 }
 
+fn shadows_local(context: &Context, scope: Node, name: &str) -> bool {
+    let matches_param = |param: Node| match param.kind() {
+        "identifier" => context.text(param) == name,
+        "formal_parameter" | "catch_formal_parameter" => param.child_by_field_name("name").is_some_and(|written| context.text(written) == name),
+        "spread_parameter" => children(param)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+            .and_then(|decl| decl.child_by_field_name("name"))
+            .is_some_and(|written| context.text(written) == name),
+        _ => false,
+    };
+    match scope.kind() {
+        "lambda_expression" => scope.child_by_field_name("parameters").is_some_and(|params| {
+            matches_param(params) || children(params).into_iter().any(matches_param)
+        }),
+        "method_declaration" | "constructor_declaration" => scope
+            .child_by_field_name("parameters")
+            .is_some_and(|params| children(params).into_iter().any(matches_param)),
+        "catch_clause" => children(scope).into_iter().any(matches_param),
+        "enhanced_for_statement" => scope.child_by_field_name("name").is_some_and(|written| context.text(written) == name),
+        _ => false,
+    }
+}
+
 /// A final local variable with a constant initializer.
 fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
     let name = context.text(usage);
     let mut inner = usage;
     while let Some(scope) = crate::engine::source::parent(inner) {
-        for statement in children(scope).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte()) {
+        for statement in children(scope).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < usage.start_byte()) {
             for declarator in declarators(statement) {
-                if declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
+                if declarator.end_byte() <= usage.start_byte() && declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
                     if !has_modifier(statement, "final") {
                         return None;
                     }
@@ -471,8 +518,19 @@ fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
                 }
             }
         }
-        if matches!(scope.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+        if shadows_local(context, scope, name) {
             return None;
+        }
+        if scope.kind() == "class_body" {
+            let enclosing = crate::engine::source::parent(scope);
+            let local_or_anon = enclosing.is_some_and(|owner| {
+                owner.kind() == "object_creation_expression"
+                    || (owner.kind() == "class_declaration"
+                        && crate::engine::source::parent(owner).is_some_and(|holder| !matches!(holder.kind(), "program" | "class_body" | "interface_body" | "enum_body_declarations")))
+            });
+            if !local_or_anon {
+                return None;
+            }
         }
         inner = scope;
     }

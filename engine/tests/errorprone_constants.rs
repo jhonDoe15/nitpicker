@@ -160,3 +160,49 @@ class Probe {
     sorted_expected.sort();
     assert_eq!(rows, sorted_expected);
 }
+
+#[test]
+fn always_throws_string_equality_jdk_float_constants_and_captured_locals() {
+    let probe = r#"
+import java.time.LocalDate;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+class Probe {
+    void test() {
+        LocalDate.parse("x" + (true ? 1 : 2L));
+        LocalDate.parse("x" + (int) Float.NaN);
+        LocalDate.parse("x" + (true ? "a" : 1));
+        LocalDate.parse("x" + ("a" == "a"));
+        LocalDate.parse("x" + ("a" != "b"));
+        LocalDate.parse("x" + Character.MIN_RADIX);
+        LocalDate.parse("x" + 0x1p3);
+        final String a = "(", b = a;
+        Pattern.compile(b);
+        Runnable r = () -> Pattern.compile(a);
+        Runnable anon = new Runnable() {
+            public void run() { Pattern.compile(a); }
+        };
+        class Local {
+            void run() { Pattern.compile(a); }
+        }
+        Consumer<String> shadowed = a -> Pattern.compile(a);
+    }
+}
+"#;
+    let rows = run_engine(&[("Probe.java", probe)], None, "AlwaysThrows,InvalidPatternSyntax");
+    let expected: Vec<Row> = vec![
+        ("Probe.java".into(), "AlwaysThrows".into(), 7, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'x1' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "AlwaysThrows".into(), 8, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'x0' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "AlwaysThrows".into(), 10, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'xtrue' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "AlwaysThrows".into(), 11, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'xtrue' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "AlwaysThrows".into(), 12, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'x2' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "AlwaysThrows".into(), 13, "[AlwaysThrows] This call will fail at runtime with a DateTimeParseException: Text 'x8.0' could not be parsed at index 0".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 15, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 16, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 18, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+        ("Probe.java".into(), "InvalidPatternSyntax".into(), 21, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
+    ];
+    let mut sorted_expected = expected;
+    sorted_expected.sort();
+    assert_eq!(rows, sorted_expected);
+}
