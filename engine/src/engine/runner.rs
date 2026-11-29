@@ -70,6 +70,13 @@ pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option
     Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names })
 }
 
+pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
+    let Some(text) = language.outline(&file) else { return Some(file) };
+    let tree = parse_text(&text, language)?;
+    let names = language.names(&text, &tree);
+    Some(SourceFile { path: file.path, text, tree, names })
+}
+
 pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {
     let rules: Vec<_> = language
         .rules()
@@ -82,17 +89,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let outlines: Vec<SourceFile> = if needed {
         files
             .par_iter()
-            .filter_map(|path| {
-                let file = parse_in(path, language, options.encoding)?;
-                match language.outline(&file) {
-                    Some(text) => {
-                        let tree = parse_text(&text, language)?;
-                        let names = language.names(&text, &tree);
-                        Some(SourceFile { path: file.path, text, tree, names })
-                    }
-                    None => Some(file),
-                }
-            })
+            .filter_map(|path| project_outline(parse_in(path, language, options.encoding)?, language))
             .collect()
     } else {
         Vec::new()

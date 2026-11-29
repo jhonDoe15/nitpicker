@@ -10,12 +10,6 @@ const MOCK_SETTERS: [&str; 8] = [
     "mockImplementation", "mockImplementationOnce", "mockReturnValue", "mockReturnValueOnce", "mockResolvedValue",
     "mockResolvedValueOnce", "mockRejectedValue", "mockRejectedValueOnce",
 ];
-/// The members of `Object.prototype` that `method in WORKER_CALLS` also finds; the message then shows the
-/// function as text.
-const PROTOTYPE_METHODS: [&str; 11] = [
-    "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
-    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
-];
 
 fn worker_call(method: &str) -> Option<String> {
     let what = match method {
@@ -24,11 +18,6 @@ fn worker_call(method: &str) -> Option<String> {
         "spyOn" => "a spy",
         "stubGlobal" => "a stubbed global",
         "stubEnv" => "a stubbed environment variable",
-        "__proto__" => "[object Object]",
-        _ if PROTOTYPE_METHODS.contains(&method) => {
-            let name = if method == "constructor" { "Object" } else { method };
-            return Some(format!("function {name}() {{ [native code] }}"));
-        }
         _ => return None,
     };
     Some(what.to_string())

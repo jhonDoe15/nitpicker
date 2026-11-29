@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { jdkHomes } from './jdk-probe.mts';
 import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
 
 const NOW = 1_000_000;
@@ -44,6 +43,10 @@ const MODULAR = {
 const UNREADABLE = 'no version here';
 
 describe('runErrorProne', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('tries a modular project again on the class path once, and a plain one only once', () => {
     const modular = contextFor(MODULAR, UNREADABLE);
     const plain = contextFor(
@@ -62,11 +65,22 @@ describe('runErrorProne', () => {
   });
 
   it('skips a modular project without trying again when no JDK fits', () => {
-    const { context, probes } = contextFor(MODULAR, 'openjdk version "11.0.2" 2019-01-15');
+    const { context, probes } = contextFor(
+      { ...MODULAR, 'project-jdk/bin/java': '', 'installed-jdk/bin/java': '' },
+      'openjdk version "11.0.2" 2019-01-15',
+    );
+    const projectJdk = path.join(context.module.basedir, 'project-jdk');
+    const installedJdk = path.join(context.module.basedir, 'installed-jdk');
+    vi.stubEnv('JAVA_HOME', projectJdk);
 
-    runErrorProne(context);
+    runErrorProne({
+      ...context,
+      environment: { ...context.environment, JAVA_HOME_11_X64: installedJdk },
+    });
 
-    expect(probes).toHaveLength(1 + jdkHomes({ env: context.environment }).length);
+    const projectJava = path.join(projectJdk, 'bin', 'java');
+    expect(probes.filter((command) => command === projectJava)).toEqual([projectJava]);
+    expect(probes).toContain(path.join(installedJdk, 'bin', 'java'));
     expect(existsSync(path.join(context.reportDir, 'errorprone-skipped.txt'))).toBe(true);
     expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
   });
@@ -95,24 +109,26 @@ describe('runnerFlags', () => {
 });
 
 describe('processorOutput', () => {
-  const module = { basedir: '/work/app', outputDirectory: '/work/app/target/classes' };
+  const work = path.resolve('work');
+  const basedir = path.join(work, 'app');
+  const module = { basedir, outputDirectory: path.join(basedir, 'target', 'classes') };
 
   it("takes the compiler plugin's folders, relative ones from the module folder", () => {
     const compiler = {
-      generatedSources: '/work/gen',
+      generatedSources: path.join(work, 'gen'),
       test: { compilerArgs: [], ...LEVEL, generatedSources: 'gen-tests' },
     };
 
-    expect(processorOutput(module, compiler, false)).toBe('/work/gen');
-    expect(processorOutput(module, compiler, true)).toBe('/work/app/gen-tests');
+    expect(processorOutput(module, compiler, false)).toBe(compiler.generatedSources);
+    expect(processorOutput(module, compiler, true)).toBe(path.join(basedir, 'gen-tests'));
   });
 
   it("falls back to Maven's default folders next to the class folder", () => {
     expect(processorOutput(module, { test: undefined }, false)).toBe(
-      '/work/app/target/generated-sources/annotations',
+      path.join(basedir, 'target', 'generated-sources', 'annotations'),
     );
     expect(processorOutput(module, { test: undefined }, true)).toBe(
-      '/work/app/target/generated-test-sources/test-annotations',
+      path.join(basedir, 'target', 'generated-test-sources', 'test-annotations'),
     );
   });
 });
