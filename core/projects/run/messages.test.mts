@@ -110,40 +110,19 @@ describe('writeUndeclaredProjects', () => {
 });
 
 describe('derivedLayoutHint', () => {
-  it('returns empty when no packages derived their layout', () => {
-    expect(derivedLayoutHint([{ path: 'packages/std' }])).toEqual([]);
-  });
-
-  it('describes a single derived package with its derived sourceRoots', () => {
-    expect(derivedLayoutHint([{ path: 'static/app', derivedSourceRoots: ['.'] }])).toEqual([
-      'static/app has no src/ folder, so this run derived "layout.sourceRoots": ["."]. ' +
-        'Pin "layout.sourceRoots" in its nitpicker.config.json to keep it explicit.',
-    ]);
-  });
-
-  it('lists multiple derived packages and truncates after three', () => {
+  it('names the projects whose source roots were derived', () => {
     expect(
       derivedLayoutHint([
-        { path: 'static/app', derivedSourceRoots: ['.'] },
-        { path: 'api-docs', derivedSourceRoots: ['lib'] },
+        { path: 'packages/app', derivedSourceRoots: ['.'] },
+        { path: 'packages/lib' },
       ]),
     ).toEqual([
-      '2 packages have no src/ folder, so this run derived "layout.sourceRoots": ' +
-        'static/app (["."]), api-docs (["lib"]). Pin "layout.sourceRoots" in nitpicker.config.json ' +
-        'to keep it explicit.',
+      'No src folder in packages/app (["."]), so their source roots come from tsconfig.json, ' +
+        'package.json or the package root. Set "layout.sourceRoots" in each project config to pin them.',
     ]);
-    expect(
-      derivedLayoutHint([
-        { path: 'p1', derivedSourceRoots: ['.'] },
-        { path: 'p2', derivedSourceRoots: ['.'] },
-        { path: 'p3', derivedSourceRoots: ['lib'] },
-        { path: 'p4', derivedSourceRoots: ['.'] },
-        { path: 'p5', derivedSourceRoots: ['.'] },
-      ]),
-    ).toEqual([
-      '5 packages have no src/ folder, so this run derived "layout.sourceRoots": ' +
-        'p1 (["."]), p2 (["."]), p3 (["lib"]), and 2 more. Pin "layout.sourceRoots" in ' +
-        'nitpicker.config.json to keep it explicit.',
-    ]);
+  });
+
+  it('says nothing when every project has its source roots', () => {
+    expect(derivedLayoutHint([{ path: 'packages/lib' }])).toEqual([]);
   });
 });

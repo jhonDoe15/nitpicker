@@ -10,11 +10,11 @@ import { combinedSummary, exitCodeOf, writeCombinedReports } from '../report/com
 import { renderPlan, renderSummary } from '../report/console.mts';
 import { analyzersByProject, unlistedFolders } from './context.mts';
 import {
-  derivedLayoutHint,
   rejectPathScope,
   rejectWholeRunOptions,
   submoduleHint,
   undeclaredHint,
+  derivedLayoutHint,
   unlistedHint,
   writeUndeclaredProjects,
 } from './messages.mts';
@@ -47,11 +47,8 @@ const memberOf: (plan: MonorepoPlan, directory: string | undefined) => PlanProje
   memberProjectOf;
 
 function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): string[] {
-  const { outputRoot, comparison, rows } = prepared;
+  const { outputRoot, comparison } = prepared;
   const listFile = writeUndeclaredProjects(outputRoot, plan.undeclared, plan.root);
-  const selectedProjects = rows
-    .filter(({ selection }) => selection.selected)
-    .map(({ project }) => project);
   const notices: string[] = [
     ...undeclaredHint(
       plan.undeclared,
@@ -60,7 +57,9 @@ function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): st
     ),
     ...unlistedHint(unlistedFolders(plan, comparison.changed)),
     ...submoduleHint(submodulePaths(plan).filter((folder) => comparison.changed.includes(folder))),
-    ...derivedLayoutHint(selectedProjects),
+    ...derivedLayoutHint(
+      prepared.rows.filter(({ selection }) => selection.selected).map(({ project }) => project),
+    ),
   ];
   for (const notice of notices) {
     cli.stderr.write(`nitpicker: ${notice}\n`);

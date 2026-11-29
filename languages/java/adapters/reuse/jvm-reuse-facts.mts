@@ -21,17 +21,27 @@ import {
 import { readJvmUnits as untypedReadJvmUnits } from '../near-duplicates/jvm-trees.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
-import { collectSourceFacts, parseJvmSource } from './source/jvm-source-facts.mts';
+import { definitionKey } from './jvm-definition-keys.mts';
+import { importFacts } from './jvm-reference-uses.mts';
+import { fileBindings, projectIndex, referenceScope } from './jvm-references.mts';
+import { readJvmDefinitions } from './source/jvm-definitions.mts';
 import {
   type BaselineEntry,
   type BaselinePolicy,
+  type BoundEntry,
+  type Definition,
+  type Parsed,
   type ReuseFacts,
   type ReuseFactsOptions,
   type ReuseOptions,
   type ReusePart,
   type ReuseProject,
 } from './jvm-reuse-types.mts';
-import { kotlinEntryPointFindings } from './kotlin-type-aliases.mts';
+import {
+  aliasEntryFields,
+  kotlinEntryPointFindings,
+  typeAliasReexports,
+} from './kotlin-type-aliases.mts';
 
 const baselinePathsOf: (options: {
   snapshot: string;
@@ -90,6 +100,10 @@ function projectSourceFiles(
   );
 }
 
+function parse(text: string, file: string): Parsed {
+  return readJvmDefinitions(text, { kotlin: file.endsWith('.kt') });
+}
+
 export function publishedOf(reportRoot: string | undefined): boolean {
   if (reportRoot === undefined) {
     return false;
@@ -105,16 +119,62 @@ function isPublished(project: ReuseProject): boolean {
   return typeof published === 'boolean' ? published : publishedOf(project.reportRoot);
 }
 
-export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
+function neutralDefinition(
+  file: string,
+  definition: Definition,
+  context: BoundEntry,
+): { file: string; key: string; [field: string]: unknown } {
+  const { start, end, owner, supertypes, ...rest } = definition;
+  return { file, ...rest, key: definitionKey(definition, context) };
+}
+
+function parsedFacts(
+  projectRoot: string,
+  options: ReuseFactsOptions,
+): Omit<ReuseFacts, 'nearDuplicateUnits'> {
   const owners = projectSourceFiles(projectRoot, options);
-  const sourceFacts = collectSourceFacts(projectRoot, owners);
+  const files = [...owners].map(([file, project]) => ({
+    file,
+    module: project.qualifier ?? '',
+    parsed: parse(readFileSync(pathInside(projectRoot, file), 'utf8'), file),
+  }));
+  const index = projectIndex(files);
+  const bound = files.map((entry) => ({
+    ...entry,
+    bindings: fileBindings(index, entry),
+    scope: referenceScope(index, entry),
+  }));
+  const aliases = bound.flatMap((entry) => typeAliasReexports(index, entry));
   return {
-    ...sourceFacts,
+    modules: bound.map((entry) => ({
+      file: entry.file,
+      role: 'production',
+      ...(entry.parsed.definitions.some(({ entry: isEntry }) => isEntry === true)
+        ? { entry: true }
+        : {}),
+      ...aliasEntryFields(entry, aliases),
+    })),
     packages: options.projects.map((project) => ({
       root: project.qualifier ?? '',
       published: isPublished(project),
     })),
-    nearDuplicateUnits: unitFacts(projectRoot, [...owners.keys()]),
+    definitions: bound.flatMap((entry) =>
+      entry.parsed.definitions.map((definition) =>
+        neutralDefinition(entry.file, definition, entry),
+      ),
+    ),
+    imports: [...bound.flatMap((entry) => importFacts(index, entry)), ...aliases],
+  };
+}
+
+export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
+  const facts = parsedFacts(projectRoot, options);
+  return {
+    ...facts,
+    nearDuplicateUnits: unitFacts(
+      projectRoot,
+      facts.modules.map(({ file }) => file),
+    ),
   };
 }
 
@@ -149,7 +209,7 @@ function baselineReader(
     }
     return {
       unchanged: false,
-      definitions: parseJvmSource(before, file).definitions.map(
+      definitions: parse(before, file).definitions.map(
         ({ kind, name, qualifier, tokens, text }) => ({
           kind,
           name,

@@ -17,7 +17,10 @@ function finishedModules(
 ): ReportModules | undefined {
   try {
     return readFinishedModules(reportBase, preset, failedProjects(failedTools));
-  } catch {
+  } catch (error) {
+    if (failedTools.stoppedAfterMinutes === undefined) {
+      throw error;
+    }
     return undefined;
   }
 }

@@ -22,30 +22,28 @@ export type SkippedModule = { readonly path: string; readonly dir: string };
 
 const MODULE_BUILD_FAILED_RULE: string = SHARED_MODULE_BUILD_FAILED_RULE;
 const WENT_WRONG = /\* What went wrong:\n(?<first>[^\n]*)(?<rest>(?:\n(?:> | {2})[^\n]*)*)/gu;
+const CONFIGURATION_PROBLEM =
+  '(?:A problem was|Some problems were) found with the configuration of';
 const FAILED_TOOL_TASK = new RegExp(
-  [
-    '^(?:Execution failed for',
-    '|Some problems were found with the configuration of',
-    '|A problem was found with the configuration of',
-    '|Could not determine the dependencies of',
-    '|Could not create',
-    '|A problem occurred configuring',
-    '|(?:Failed to (?:calculate|query)|Cannot query) the value of)',
-    String.raw` task '(?<project>(?::[\w.-]+)*):(?<task>nitpicker\w+)'`,
-  ].join(''),
+  String.raw`^(?:Execution failed for|${CONFIGURATION_PROBLEM}) task '(?<project>(?::[\w.-]+)*):(?<task>nitpicker\w+)'`,
   'u',
 );
+const VALIDATION_REASON = /^Reason:\s*/u;
 const ROOT_PROJECT = ':';
 const MAX_REASON_LENGTH = 600;
 const MAX_NAMED_PROJECTS = 10;
 const DEADLINE_IDENTITY = 'deadline';
 
 function reasonOf(first: string, rest: string): string {
-  const detail = rest
+  const configuration = !first.startsWith('Execution failed for');
+  const lines = rest
     .split('\n')
-    .map((line) => line.trim().replace(/^(?:>|-)\s*/u, ''))
-    .filter((line) => line !== '')
-    .join(' ');
+    .map((line) => line.replace(/^>\s*/u, '').trim())
+    .filter((line) => line !== '');
+  const validation = configuration ? lines.filter((line) => VALIDATION_REASON.test(line)) : [];
+  const detail = (
+    validation.length > 0 ? validation.map((line) => line.replace(VALIDATION_REASON, '')) : lines
+  ).join(' ');
   const reason = detail === '' ? first : detail;
   const characters = Array.from(reason);
   return characters.length > MAX_REASON_LENGTH
@@ -125,39 +123,6 @@ function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number)
   };
 }
 
-function skippedProjectFinding(
-  { path: project, dir }: SkippedModule,
-  tasks: readonly FailedToolTask[],
-  failedNames: string,
-): JavaFinding {
-  const own = tasks.filter((task) => task.project === project);
-  const cause =
-    own.length === 0
-      ? `it was not checked because a project it depends on failed (${failedNames})`
-      : own.map(({ task, reason }) => `${task} failed: ${reason}`).join('; ');
-  return {
-    tool: 'gradle',
-    rule: MODULE_BUILD_FAILED_RULE,
-    path: dir === '' ? '.' : dir,
-    identity: `${MODULE_BUILD_FAILED_RULE}:${project}`,
-    message:
-      `A nitpicker tool task failed in Gradle project ${project}, so its checks did not run; ` +
-      `the other projects were checked. Gradle: ${cause}`,
-    classification: 'tool-error',
-  };
-}
-
-function unlistedFailedModules(
-  skipped: readonly SkippedModule[],
-  tasks: readonly FailedToolTask[],
-): SkippedModule[] {
-  const listed = new Set(skipped.map(({ path: project }) => project));
-  const unseen = [...new Set(tasks.map(({ project }) => project))].filter(
-    (project) => !listed.has(project),
-  );
-  return unseen.map((project) => ({ path: project, dir: '' }));
-}
-
 export function skippedModuleFindings(
   skipped: readonly SkippedModule[],
   { tasks, stoppedAfterMinutes }: FailedToolTasks,
@@ -166,6 +131,21 @@ export function skippedModuleFindings(
     return [stoppedBuildFinding(skipped, stoppedAfterMinutes)];
   }
   const failedNames = [...new Set(tasks.map(({ project }) => project))].join(', ');
-  const targets = [...skipped, ...unlistedFailedModules(skipped, tasks)];
-  return targets.map((module) => skippedProjectFinding(module, tasks, failedNames));
+  return skipped.map(({ path: project, dir }) => {
+    const own = tasks.filter((task) => task.project === project);
+    const cause =
+      own.length === 0
+        ? `it was not checked because a project it depends on failed (${failedNames})`
+        : own.map(({ task, reason }) => `${task} failed: ${reason}`).join('; ');
+    return {
+      tool: 'gradle',
+      rule: MODULE_BUILD_FAILED_RULE,
+      path: dir === '' ? '.' : dir,
+      identity: `${MODULE_BUILD_FAILED_RULE}:${project}`,
+      message:
+        `A nitpicker tool task failed in Gradle project ${project}, so its checks did not run; ` +
+        `the other projects were checked. Gradle: ${cause}`,
+      classification: 'tool-error',
+    };
+  });
 }
