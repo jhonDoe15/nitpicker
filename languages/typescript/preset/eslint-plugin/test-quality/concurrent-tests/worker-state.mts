@@ -11,13 +11,13 @@ import {
   type SourceCode,
 } from '../../rules/typed/node-views.mts';
 
-const WORKER_CALLS: Readonly<Record<string, string>> = {
-  useFakeTimers: 'fake timers',
-  setSystemTime: 'the fake clock',
-  spyOn: 'a spy',
-  stubGlobal: 'a stubbed global',
-  stubEnv: 'a stubbed environment variable',
-};
+const WORKER_CALLS = new Map([
+  ['useFakeTimers', 'fake timers'],
+  ['setSystemTime', 'the fake clock'],
+  ['spyOn', 'a spy'],
+  ['stubGlobal', 'a stubbed global'],
+  ['stubEnv', 'a stubbed environment variable'],
+]);
 const RUNNER_KINDS = new Set(['vitest', 'jest']);
 const MOCK_SETTERS = new Set([
   'mockImplementation',
@@ -85,6 +85,18 @@ function spiesOnLocalObject(
   return definition !== undefined && contains(owner, definition.name);
 }
 
+function runnerMethodState(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  owner: TSESTree.Node,
+  method: string | undefined,
+): string | undefined {
+  if (method === undefined || (method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner))) {
+    return undefined;
+  }
+  return WORKER_CALLS.get(method);
+}
+
 export function workerStateCall(
   apis: RunnerApis,
   sourceCode: SourceCode,
@@ -94,14 +106,11 @@ export function workerStateCall(
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
-  const method = propertyName(callee) ?? '';
-  if (
-    RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '') &&
-    Object.hasOwn(WORKER_CALLS, method)
-  ) {
-    return method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner)
-      ? undefined
-      : WORKER_CALLS[method];
+  if (RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '')) {
+    const state = runnerMethodState(sourceCode, call, owner, propertyName(callee));
+    if (state !== undefined) {
+      return state;
+    }
   }
   if (isProcessMember(sourceCode, callee, 'chdir')) {
     return 'the working directory change';
