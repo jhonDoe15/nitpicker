@@ -85,10 +85,11 @@ function spiesOnLocalObject(
   return definition !== undefined && contains(owner, definition.name);
 }
 
+type TestCall = { readonly call: TSESTree.CallExpression; readonly owner: TSESTree.Node };
+
 function runnerMethodState(
   sourceCode: SourceCode,
-  call: TSESTree.CallExpression,
-  owner: TSESTree.Node,
+  { call, owner }: TestCall,
   method: string | undefined,
 ): string | undefined {
   if (method === undefined || (method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner))) {
@@ -100,14 +101,15 @@ function runnerMethodState(
 export function workerStateCall(
   apis: RunnerApis,
   sourceCode: SourceCode,
-  { call, owner }: { readonly call: TSESTree.CallExpression; readonly owner: TSESTree.Node },
+  testCall: TestCall,
 ): string | undefined {
+  const { call, owner } = testCall;
   const { callee } = call;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
   if (RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '')) {
-    const state = runnerMethodState(sourceCode, call, owner, propertyName(callee));
+    const state = runnerMethodState(sourceCode, testCall, propertyName(callee));
     if (state !== undefined) {
       return state;
     }
