@@ -324,6 +324,7 @@ mod truth_checks;
 mod three_letter_zones;
 mod wakelock;
 mod may_report;
+mod deep;
 mod restricted;
 mod reach;
 mod reach_checks;
@@ -354,7 +355,7 @@ pub struct Context<'a> {
     pub project: &'a JavaProject,
     pub file: &'a SourceFile,
     line_starts: Vec<usize>,
-    selected: Option<Vec<String>>,
+    selected: Option<&'a [String]>,
     out: std::cell::RefCell<Vec<Finding>>,
     /// The checks that leave this file to Error Prone: the engine cannot tell what they report here.
     handed: std::cell::RefCell<Vec<&'static str>>,
@@ -1036,6 +1037,7 @@ const CHECKS: &[(&[&str], Check)] = &[
 /// leave the resolver with answers found in a different order.
 const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["FloggerRequiredModifiers"], flogger_modifiers::flogger_required_modifiers),
+    (&["DeeplyNested"], deep::deeply_nested),
     (&["StronglyTypeByteString"], strong_byte_string::strongly_type_byte_string),
     (&["UnnecessaryBoxedVariable"], boxed::unnecessary_boxed_variable),
     (&["UnusedMethod"], unused_methods::unused_method),
@@ -1124,6 +1126,13 @@ impl FileRule for ErrorProne {
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        Self::check_selected(file, project, selected.as_deref(), out);
+    }
+}
+
+impl ErrorProne {
+    fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
         if paths_of("NP_EP_CONTEXT_ROOTS").iter().any(|root| std::path::Path::new(&file.path).starts_with(root)) {
             return;
         }
@@ -1147,7 +1156,6 @@ impl FileRule for ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let selected = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
         let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()) };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
@@ -1198,7 +1206,7 @@ impl FileRule for ErrorProne {
         }
         if let Ok(asked) = std::env::var("NP_EP_MAY_REPORT") {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
-            let found = may_report::may_report(&asked, &file.text, file.tree.root_node(), &project.index);
+            let found = may_report::may_report(&asked, &file.text, &project.index);
             out.push(Finding {
                 file: file.path.clone(),
                 line: 1,
@@ -1212,3 +1220,6 @@ impl FileRule for ErrorProne {
         }
     }
 }
+
+#[cfg(test)]
+mod selection_tests;

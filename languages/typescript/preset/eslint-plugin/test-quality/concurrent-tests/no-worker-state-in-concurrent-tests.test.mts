@@ -71,6 +71,14 @@ tester.run('no-worker-state-in-concurrent-tests', rule, {
       OTHER,
       '});',
     ),
+    lines(
+      IMPORTS,
+      "describe.concurrent('x', () => {",
+      "  it('a', async () => { vi.toString(); vi.constructor(); vi.hasOwnProperty('a'); vi.valueOf(); vi['__proto__'](); });",
+      "  it('b', async () => { vi[methodName()](); });",
+      OTHER,
+      '});',
+    ),
   ],
   invalid: [
     {

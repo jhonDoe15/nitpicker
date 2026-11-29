@@ -11,13 +11,13 @@ import {
   type SourceCode,
 } from '../../rules/typed/node-views.mts';
 
-const WORKER_CALLS: Readonly<Record<string, string>> = {
-  useFakeTimers: 'fake timers',
-  setSystemTime: 'the fake clock',
-  spyOn: 'a spy',
-  stubGlobal: 'a stubbed global',
-  stubEnv: 'a stubbed environment variable',
-};
+const WORKER_CALLS = new Map([
+  ['useFakeTimers', 'fake timers'],
+  ['setSystemTime', 'the fake clock'],
+  ['spyOn', 'a spy'],
+  ['stubGlobal', 'a stubbed global'],
+  ['stubEnv', 'a stubbed environment variable'],
+]);
 const RUNNER_KINDS = new Set(['vitest', 'jest']);
 const MOCK_SETTERS = new Set([
   'mockImplementation',
@@ -85,20 +85,34 @@ function spiesOnLocalObject(
   return definition !== undefined && contains(owner, definition.name);
 }
 
+type TestCall = { readonly call: TSESTree.CallExpression; readonly owner: TSESTree.Node };
+
+function runnerMethodState(
+  sourceCode: SourceCode,
+  { call, owner }: TestCall,
+  method: string | undefined,
+): string | undefined {
+  if (method === undefined || (method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner))) {
+    return undefined;
+  }
+  return WORKER_CALLS.get(method);
+}
+
 export function workerStateCall(
   apis: RunnerApis,
   sourceCode: SourceCode,
-  { call, owner }: { readonly call: TSESTree.CallExpression; readonly owner: TSESTree.Node },
+  testCall: TestCall,
 ): string | undefined {
+  const { call, owner } = testCall;
   const { callee } = call;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
-  const method = propertyName(callee) ?? '';
-  if (RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '') && method in WORKER_CALLS) {
-    return method === 'spyOn' && spiesOnLocalObject(sourceCode, call, owner)
-      ? undefined
-      : WORKER_CALLS[method];
+  if (RUNNER_KINDS.has(kindOfObject(apis, callee.object) ?? '')) {
+    const state = runnerMethodState(sourceCode, testCall, propertyName(callee));
+    if (state !== undefined) {
+      return state;
+    }
   }
   if (isProcessMember(sourceCode, callee, 'chdir')) {
     return 'the working directory change';
