@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
-import { COVERAGE_REPORT_PATH } from '../../reporting/test-report.mts';
+import { COVERAGE_REPORT_PATH } from '../../reporting/source-files/coverage-report.mts';
 import { runCoverage, runCrap } from '../tests.mts';
 
 const projectRun = vi.hoisted(() => ({ calls: 0 }));
@@ -80,13 +80,16 @@ describe('coverage from test results recorded before the run', () => {
       { ...options, preparedTestResults: path.join(results, 'results') },
       output,
     );
-    const error = expect.objectContaining({
+    const error = {
+      rule: 'tool-error',
+      identity: 'tool-error',
       classification: 'tool-error',
       path: 'src/a.ts',
-      message: expect.stringContaining('negative branch count'),
-    });
-    expect(coverage).toEqual([error]);
-    expect(runCrap({ ...options, analyzerName: 'crap' })).toEqual([error]);
+      message:
+        'The coverage report contains a negative branch count. Check the coverage provider and regenerate the report.',
+    };
+    expect(coverage).toEqual([{ ...error, tool: options.analyzerName }]);
+    expect(runCrap({ ...options, analyzerName: 'crap' })).toEqual([{ ...error, tool: 'crap' }]);
   });
 
   it('runs the project tests when no results are recorded', async () => {

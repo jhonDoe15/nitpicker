@@ -6,11 +6,10 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import {
   COVERAGE_REPORT_PATH,
-  coverageFailureFindings,
   coverageReportProblem,
   readCoverageFindings,
-  toolErrorFinding,
-} from '../reporting/test-report.mts';
+} from '../reporting/source-files/coverage-report.mts';
+import { coverageFailureFindings, toolErrorFinding } from '../reporting/test-report.mts';
 import { normalizeCrap } from '../reporting/tests.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
 import { readLayout } from '../../typed/head-policy.mts';

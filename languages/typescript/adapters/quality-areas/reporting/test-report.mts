@@ -13,7 +13,6 @@ import type {
   TestReport,
 } from '../../test-runners/typed/runner-types.mts';
 import {
-  type CoverageReport,
   type Failure,
   type FailureContext,
   type ProcessOutput,
@@ -23,16 +22,9 @@ import {
   testsFailHeadline,
   testsFailOnBase,
 } from '../typed/reporting.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-
-export const COVERAGE_REPORT_PATH = 'reports/quality/coverage/coverage-final.json';
+import { listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export const TEST_CONSOLE_REPORT_PATH = 'reports/quality/test-console/report.json';
-
-import { sourceFilesCoverage } from './source-files/source-coverage.mts';
-import { normalizeCoverage } from './tests.mts';
-
-import { withBranchSourceHashes } from './source-hashes.mts';
 
 import {
   type ReportedAssertion,
@@ -57,10 +49,6 @@ function notLoaded(failures: readonly Failure[]): Failure[] {
 
 function hasEntries<T>(list: readonly T[]): list is readonly [T, ...T[]] {
   return list.length > 0;
-}
-
-function isCoverageReport(value: unknown): value is CoverageReport {
-  return typeof value === 'object' && value !== null;
 }
 
 type MockPin = { readonly mockPin?: RerunVerdict };
@@ -103,53 +91,6 @@ export function coverageFailureFindings(
       anchor: testsFailAnchor(options.snapshot),
     }),
   ];
-}
-
-function readCoverageReport(options: QualityAreaOptions): CoverageReport {
-  const report: unknown = JSON.parse(
-    readFileSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH), 'utf8'),
-  );
-  if (!isCoverageReport(report)) {
-    throw new TypeError('The coverage report is not an object');
-  }
-  return report;
-}
-
-export function coverageReportProblem(
-  options: QualityAreaOptions,
-  report = readCoverageReport(options),
-): Finding | undefined {
-  const broken = Object.entries(report).find(([, fileCoverage]) =>
-    Object.values(fieldsOf(fieldOf(fileCoverage, 'b'))).some((counts) =>
-      listOf(counts).some((count) => typeof count === 'number' && count < 0),
-    ),
-  );
-  if (broken === undefined) {
-    return undefined;
-  }
-  return toolErrorFinding(options, {
-    rule: 'tool-error',
-    path: findingPath(projectFile(options.projectRoot, broken[0])),
-    anchor: undefined,
-    message:
-      'The coverage report contains a negative branch count. Check the coverage provider and regenerate the report.',
-  });
-}
-
-export function readCoverageFindings(
-  options: QualityAreaOptions,
-  testReport: TestReport,
-): Finding[] {
-  const report = readCoverageReport(options);
-  const problem = coverageReportProblem(options, report);
-  if (problem !== undefined) {
-    return [problem];
-  }
-  return normalizeCoverage(
-    withBranchSourceHashes(sourceFilesCoverage(report, options.projectRoot), options.projectRoot),
-    options.analyzerName,
-    { projectRoot: options.projectRoot, testCount: testReport.numTotalTests },
-  );
 }
 
 export function readTestReport(
@@ -231,7 +172,7 @@ function absoluteFile(projectRoot: string, name: unknown): string | undefined {
   return typeof name === 'string' ? path.resolve(projectRoot, name) : undefined;
 }
 
-function projectFile(projectRoot: string, name: unknown): string {
+export function projectFile(projectRoot: string, name: unknown): string {
   if (typeof name !== 'string') {
     return '<unknown test file>';
   }
@@ -239,7 +180,7 @@ function projectFile(projectRoot: string, name: unknown): string {
   return relativePath.startsWith('..') || path.isAbsolute(relativePath) ? name : relativePath;
 }
 
-function findingPath(file: string): string {
+export function findingPath(file: string): string {
   return file.startsWith('<') || file.startsWith('..') || path.isAbsolute(file) ? '.' : file;
 }
 

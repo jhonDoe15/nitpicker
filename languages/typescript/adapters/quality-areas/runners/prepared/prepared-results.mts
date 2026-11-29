@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import type { TestReport } from '../../../test-runners/typed/runner-types.mts';
-import { COVERAGE_REPORT_PATH, toolErrorFinding } from '../../reporting/test-report.mts';
+import { COVERAGE_REPORT_PATH } from '../../reporting/source-files/coverage-report.mts';
+import { toolErrorFinding } from '../../reporting/test-report.mts';
 import {
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_FAILED_RULE,
