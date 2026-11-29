@@ -8,5 +8,7 @@
 ["Patterns.java", "SystemPrintln", 31, 66],
 ["Patterns.java", "SystemPrintln", 32, 43],
 ["Patterns.java", "SystemPrintln", 35, 35],
-["Patterns.java", "SystemPrintln", 36, 37]
+["Patterns.java", "SystemPrintln", 36, 37],
+["Retries.java", "RetryInTest", 6, 29],
+["Retries.java", "RetryInTest", 8, 32]
 ]

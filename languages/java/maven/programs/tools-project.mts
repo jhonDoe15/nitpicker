@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const POM = 'pom.xml';
+const REPOSITORY = '<repository>';
 
 export function toolPath(directory: string, ...parts: readonly string[]): string {
   const base = path.resolve(directory);
@@ -27,18 +28,22 @@ function pom(artifactId: string, body: string): string {
 export function writeToolsProject(
   directory: string,
   tools: Readonly<Record<string, readonly string[]>>,
-  repositoriesXml = '',
 ): void {
-  const extra = repositoriesXml === '' ? '' : `${repositoriesXml}\n`;
-  for (const [name, dependencies] of Object.entries(tools)) {
+  for (const [name, entries] of Object.entries(tools)) {
+    const repositories = entries.filter((entry) => entry.startsWith(REPOSITORY));
+    const dependencies = entries.filter((entry) => !entry.startsWith(REPOSITORY));
     mkdirSync(toolPath(directory, name), { recursive: true });
     writeFileSync(
       toolPath(directory, name, POM),
-      pom(name, `${extra}<dependencies>${dependencies.join('')}</dependencies>`),
+      pom(
+        name,
+        (repositories.length === 0 ? '' : `<repositories>${repositories.join('')}</repositories>`) +
+          `<dependencies>${dependencies.join('')}</dependencies>`,
+      ),
     );
   }
   const modules = Object.keys(tools)
     .map((name) => `<module>${name}</module>`)
     .join('');
-  writeFileSync(path.join(directory, POM), pom('tools', `${extra}<modules>${modules}</modules>`));
+  writeFileSync(path.join(directory, POM), pom('tools', `<modules>${modules}</modules>`));
 }

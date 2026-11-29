@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../../../../shared/ingest/report-records.mts';
 import { defined } from '../../builds/test-support/defined.mts';
-import { compilerOf } from './compiler-types.mts';
 import { compilerSettings } from './maven-compiler.mts';
 import { processorTool } from './maven-errorprone.mts';
 
@@ -80,6 +79,43 @@ describe('compilerSettings', () => {
     ]);
   });
 
+  it('reads the default compile includes and excludes, and each extra compile execution with its own level', () => {
+    const settings = compilerSettings(
+      project(`<properties><maven.compiler.release>8</maven.compiler.release></properties>
+        <build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <excludes><exclude>org/example/jwk/EdEcKeys.java</exclude></excludes>
+          <testExcludes><testExclude>**/Slow*.java</testExclude></testExcludes>
+        </configuration>
+        <executions>
+          <execution><id>compile-java15</id><goals><goal>compile</goal></goals><configuration>
+            <includes><include>org/example/jwk/EdEcKeys.java</include></includes>
+            <excludes combine.self="override" />
+            <release>15</release>
+          </configuration></execution>
+          <execution><id>java9-module</id><goals><goal>compile</goal></goals><configuration>
+            <compileSourceRoots><compileSourceRoot>src/main/java9</compileSourceRoot></compileSourceRoots>
+          </configuration></execution>
+          <execution><id>off</id><phase>none</phase><goals><goal>compile</goal></goals></execution>
+        </executions></plugin></plugins></build>`),
+    );
+
+    expect([settings.sources, settings.test?.sources, settings.executions]).toStrictEqual([
+      { includes: [], excludes: ['org/example/jwk/EdEcKeys.java'] },
+      { includes: [], excludes: ['**/Slow*.java'] },
+      [
+        {
+          id: 'compile-java15',
+          release: '15',
+          source: undefined,
+          target: undefined,
+          compilerArgs: [],
+          sources: { includes: ['org/example/jwk/EdEcKeys.java'], excludes: [] },
+        },
+      ],
+    ]);
+  });
+
   it("treats an empty release as missing and falls back to the plugin's own default level", () => {
     const level = (body: string) => {
       const { release, source, target } = compilerSettings(project(body));
@@ -148,6 +184,29 @@ describe('compilerSettings', () => {
     expect([settings.release, settings.compilerArgs]).toStrictEqual(['11', ['-Aquiet=true']]);
   });
 
+  it('reads the processor output folders from default-compile, default-testCompile or the plugin', () => {
+    const settings = compilerSettings(
+      project(`<build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
+        <configuration><generatedSourcesDirectory> /work/gen </generatedSourcesDirectory></configuration>
+        <executions><execution><id>default-testCompile</id><configuration>
+          <generatedTestSourcesDirectory>gen-tests</generatedTestSourcesDirectory>
+        </configuration></execution></executions></plugin></plugins></build>`),
+    );
+    const unresolved = compilerSettings(
+      project(`<build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId><configuration>
+        <generatedSourcesDirectory>\${gen}</generatedSourcesDirectory></configuration></plugin></plugins></build>`),
+    );
+
+    expect([settings.generatedSources, settings.test?.generatedSources]).toStrictEqual([
+      '/work/gen',
+      'gen-tests',
+    ]);
+    expect([unresolved.generatedSources, unresolved.test?.generatedSources]).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('names the coordinate when a processor path has no version the effective POM resolves', () => {
     const withPath = (path: string, managed = '') =>
       project(`<dependencyManagement><dependencies>${managed}</dependencies></dependencyManagement>
@@ -174,113 +233,44 @@ describe('compilerSettings', () => {
       ),
     ).toThrow(message('${lombok.version}'));
   });
+});
 
-  it('reads excludes on default compile and extra multi-release executions with combine.self="override"', () => {
+describe('processorRepositories', () => {
+  it('carries the repositories the project declares, without central, into the processor tool', () => {
     const settings = compilerSettings(
-      project(`<build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
-        <configuration>
-          <release>8</release>
-          <excludes><exclude>org/keycloak/jose/jwk/EdECUtilsImpl.java</exclude></excludes>
-        </configuration>
-        <executions>
-          <execution>
-            <id>default-compile</id><phase>compile</phase><goals><goal>compile</goal></goals>
-          </execution>
-          <execution>
-            <id>compile-java15</id><phase>compile</phase><goals><goal>compile</goal></goals>
-            <configuration>
-              <release>15</release>
-              <includes><include>org/keycloak/jose/jwk/EdECUtilsImpl.java</include></includes>
-              <excludes combine.self="override" />
-            </configuration>
-          </execution>
-          <execution>
-            <id>disabled-compile</id><phase>none</phase><goals><goal>compile</goal></goals>
-            <configuration><release>21</release></configuration>
-          </execution>
-        </executions></plugin></plugins></build>`),
+      project(`<repositories>
+          <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
+          <repository><id>plugins</id><url>https://repo.example.org/public/?a=1&amp;b=2</url>
+            <snapshots><enabled>false</enabled></snapshots></repository>
+        </repositories>${SPRING_STYLE}`),
     );
+    const plain = defined(processorTool(compilerSettings(project(SPRING_STYLE))));
+    const tool = defined(processorTool(settings));
 
-    expect(settings.release).toBe('8');
-    expect(settings.excludes).toStrictEqual(['org/keycloak/jose/jwk/EdECUtilsImpl.java']);
-    expect(settings.executions).toStrictEqual([
-      {
-        id: 'compile-java15',
-        test: false,
-        release: '15',
-        source: undefined,
-        target: undefined,
-        compilerArgs: [],
-        includes: ['org/keycloak/jose/jwk/EdECUtilsImpl.java'],
-      },
+    expect(settings.processorRepositories).toEqual([
+      '<repository><id>plugins</id><url>https://repo.example.org/public/?a=1&amp;b=2</url>' +
+        '<snapshots><enabled>false</enabled></snapshots></repository>',
     ]);
-    expect(compilerOf(settings)).toStrictEqual(settings);
+    expect(tool.repositories).toEqual(settings.processorRepositories);
+    expect(tool.name).not.toBe(plain.name);
+    expect(plain.repositories).toBeUndefined();
   });
 
-  it('reads testIncludes, testExcludes, combine.children="append", and extra testCompile executions', () => {
+  it('names an extra compile without an id and a repository without an id by its url', () => {
     const settings = compilerSettings(
-      project(`<build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
-        <configuration>
-          <release>17</release>
-          <excludes><exclude>legacy/**</exclude></excludes>
-          <testIncludes><testInclude>**/*Test.java</testInclude></testIncludes>
-          <testExcludes><testExclude>**/SlowTest.java</testExclude></testExcludes>
-        </configuration>
-        <executions>
-          <execution>
-            <id>compile-extra</id><goals><goal>compile</goal></goals>
-            <configuration>
-              <excludes combine.children="append"><exclude>extra/**</exclude></excludes>
-            </configuration>
-          </execution>
-          <execution>
-            <id>compile-inherit</id><goals><goal>compile</goal></goals>
-            <configuration><excludes /></configuration>
-          </execution>
-          <execution>
-            <id>test-compile-java21</id><goals><goal>testCompile</goal></goals>
-            <configuration>
-              <release>21</release>
-              <testIncludes><testInclude>**/SlowTest.java</testInclude></testIncludes>
-              <testExcludes combine.self="override" />
-            </configuration>
-          </execution>
+      project(`<repositories>
+          <repository><url>https://repo.example.org/m2</url><layout>default</layout></repository>
+        </repositories>
+        <build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId><executions>
+          <execution><goals><goal>compile</goal></goals></execution>
         </executions></plugin></plugins></build>`),
     );
 
-    expect(settings.test?.includes).toStrictEqual(['**/*Test.java']);
-    expect(settings.test?.excludes).toStrictEqual(['**/SlowTest.java']);
-    expect(
-      (settings.executions ?? []).map(({ id, test, release, includes, excludes }) => ({
-        id,
-        test,
-        release,
-        includes,
-        excludes,
-      })),
-    ).toStrictEqual([
-      {
-        id: 'compile-extra',
-        test: false,
-        release: '17',
-        includes: undefined,
-        excludes: ['legacy/**', 'extra/**'],
-      },
-      {
-        id: 'compile-inherit',
-        test: false,
-        release: '17',
-        includes: undefined,
-        excludes: ['legacy/**'],
-      },
-      {
-        id: 'test-compile-java21',
-        test: true,
-        release: '21',
-        includes: ['**/SlowTest.java'],
-        excludes: undefined,
-      },
+    expect(settings.processorRepositories).toEqual([
+      '<repository><id>https://repo.example.org/m2</id><url>https://repo.example.org/m2</url>' +
+        '<layout>default</layout></repository>',
     ]);
+    expect(settings.executions?.map(({ id }) => id)).toEqual(['default']);
   });
 });
 

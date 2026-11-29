@@ -84,7 +84,7 @@ function staysOpen(variable: TSESLint.Scope.Variable): boolean {
     });
 }
 
-export function declaredHandle(
+function declaredHandle(
   sourceCode: SourceCode,
   node: TSESTree.Node,
 ): TSESLint.Scope.Variable | undefined {

@@ -25,23 +25,19 @@ function writeReport(reportDir: string, name: string, content: string): void {
   writeFileSync(full, content);
 }
 
-export function writeSkipReport(
+export function skipWithoutJdk(
   { reportDir, file, placeholders = {} }: SkipRequest,
-  reason: string,
+  action: () => void,
 ): void {
-  writeReport(reportDir, file, `${reason}\n`);
-  for (const [name, content] of Object.entries(placeholders)) {
-    writeReport(reportDir, name, content);
-  }
-}
-
-export function skipWithoutJdk(request: SkipRequest, action: () => void): void {
   try {
     action();
   } catch (error) {
     if (!isNoFittingJdk(error)) {
       throw error;
     }
-    writeSkipReport(request, messageOf(error));
+    writeReport(reportDir, file, `${messageOf(error)}\n`);
+    for (const [name, content] of Object.entries(placeholders)) {
+      writeReport(reportDir, name, content);
+    }
   }
 }

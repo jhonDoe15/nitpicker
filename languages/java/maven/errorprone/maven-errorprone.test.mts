@@ -1,43 +1,90 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { parseXml } from '../../../../shared/ingest/report-records.mts';
-import { compilerSettings } from './maven-compiler.mts';
-import { compileArgumentFiles, runnerFlags } from './maven-errorprone.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
 
 const NOW = 1_000_000;
-const tempDirs: string[] = [];
+const LEVEL = { release: undefined, source: undefined, target: undefined };
+const projectWith = useTempProjects('nitpicker-maven-errorprone-');
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-function workspace(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-errorprone-unit-'));
-  tempDirs.push(root);
-  for (const [relative, content] of Object.entries(files)) {
-    const file = path.join(root, relative);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content, 'utf8');
-  }
-  return root;
-}
-
-function readArgs(file: string): { readonly lines: string[]; readonly sources: string[] } {
-  const lines = readFileSync(file, 'utf8').trim().split('\n');
-  const index = lines.indexOf('--sources');
-  return {
-    lines: index === -1 ? lines : lines.slice(0, index),
-    sources: index === -1 ? [] : lines.slice(index + 1),
+function contextFor(files: Readonly<Record<string, string>>, version: string) {
+  const basedir = projectWith(files);
+  const probes: string[] = [];
+  const spawn: JavaSpawn = (command) => {
+    probes.push(command);
+    return spawnResult({ status: 0, stdout: '', stderr: version });
   };
+  const context = {
+    module: {
+      basedir,
+      outputDirectory: path.join(basedir, 'target/classes'),
+      testOutputDirectory: path.join(basedir, 'target/test-classes'),
+      sourceRoots: [path.join(basedir, 'src/main/java')],
+      testSourceRoots: [],
+      compiler: {},
+    },
+    reportDir: path.join(basedir, 'target/nitpicker'),
+    tools: { errorprone: [] },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
+    configs: {},
+    spawn,
+    environment: { PATH: '' },
+  };
+  return { context, probes };
 }
 
-function projectCompiler(body: string) {
-  return compilerSettings(parseXml(`<project><artifactId>app</artifactId>${body}</project>`));
-}
+const MODULAR = {
+  'src/main/java/module-info.java': 'module demo {}',
+  'src/main/java/demo/A.java': 'package demo; class A {}',
+};
+const UNREADABLE = 'no version here';
+
+describe('runErrorProne', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('tries a modular project again on the class path once, and a plain one only once', () => {
+    const modular = contextFor(MODULAR, UNREADABLE);
+    const plain = contextFor(
+      { 'src/main/java/demo/A.java': 'package demo; class A {}' },
+      UNREADABLE,
+    );
+
+    expect(() => {
+      runErrorProne(modular.context);
+    }).toThrow(/could not read the version/u);
+    expect(() => {
+      runErrorProne(plain.context);
+    }).toThrow(/could not read the version/u);
+    expect(plain.probes).toHaveLength(1);
+    expect(modular.probes).toHaveLength(2 * plain.probes.length);
+  });
+
+  it('skips a modular project without trying again when no JDK fits', () => {
+    const { context, probes } = contextFor(
+      { ...MODULAR, 'project-jdk/bin/java': '', 'installed-jdk/bin/java': '' },
+      'openjdk version "11.0.2" 2019-01-15',
+    );
+    const projectJdk = path.join(context.module.basedir, 'project-jdk');
+    const installedJdk = path.join(context.module.basedir, 'installed-jdk');
+    vi.stubEnv('JAVA_HOME', projectJdk);
+
+    runErrorProne({
+      ...context,
+      environment: { ...context.environment, JAVA_HOME_11_X64: installedJdk },
+    });
+
+    const projectJava = path.join(projectJdk, 'bin', 'java');
+    expect(probes.filter((command) => command === projectJava)).toEqual([projectJava]);
+    expect(probes).toContain(path.join(installedJdk, 'bin', 'java'));
+    expect(existsSync(path.join(context.reportDir, 'errorprone-skipped.txt'))).toBe(true);
+    expect(readFileSync(path.join(context.reportDir, 'errorprone.json'), 'utf8')).toBe('[]\n');
+  });
+});
 
 describe('runnerFlags', () => {
   it('runs a worker per tool slot on the memory of two slots, until half a minute before the limit', () => {
@@ -61,172 +108,27 @@ describe('runnerFlags', () => {
   );
 });
 
-describe('compileArgumentFiles', () => {
-  it('splits excluded files into their own multi-release execution argument file (Keycloak pattern)', () => {
-    const root = workspace({
-      'src/main/java/org/keycloak/jose/jwk/JWK.java': 'package org.keycloak.jose.jwk; class JWK {}',
-      'src/main/java/org/keycloak/jose/jwk/EdECUtilsImpl.java':
-        'package org.keycloak.jose.jwk; class EdECUtilsImpl {}',
-    });
-    const compiler = projectCompiler(`<build><plugins><plugin>
-      <artifactId>maven-compiler-plugin</artifactId>
-      <configuration>
-        <release>8</release>
-        <excludes><exclude>org/keycloak/jose/jwk/EdECUtilsImpl.java</exclude></excludes>
-      </configuration>
-      <executions>
-        <execution>
-          <id>compile-java15</id><phase>compile</phase><goals><goal>compile</goal></goals>
-          <configuration>
-            <release>15</release>
-            <includes><include>org/keycloak/jose/jwk/EdECUtilsImpl.java</include></includes>
-            <excludes combine.self="override" />
-          </configuration>
-        </execution>
-      </executions>
-    </plugin></plugins></build>`);
-    const work = path.join(root, 'work');
-    const files = compileArgumentFiles(
-      {
-        module: {
-          basedir: root,
-          outputDirectory: path.join(root, 'target/classes'),
-          testOutputDirectory: path.join(root, 'target/test-classes'),
-          sourceRoots: [path.join(root, 'src/main/java')],
-          testSourceRoots: [path.join(root, 'src/test/java')],
-          compiler,
-        },
-        tools: { errorprone: [] },
-        classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
-        configs: {},
-      },
-      work,
-      false,
-    );
+describe('processorOutput', () => {
+  const work = path.resolve('work');
+  const basedir = path.join(work, 'app');
+  const module = { basedir, outputDirectory: path.join(basedir, 'target', 'classes') };
 
-    expect(files.map((file) => path.basename(file))).toStrictEqual([
-      'main.args',
-      'main-compile-java15.args',
-    ]);
-    const main = readArgs(files[0] ?? '');
-    const java15 = readArgs(files[1] ?? '');
-    expect(main.lines).toContain('--release=8');
-    expect(main.sources).toStrictEqual([
-      path.join(root, 'src/main/java/org/keycloak/jose/jwk/JWK.java'),
-    ]);
-    expect(java15.lines).toContain('--release=15');
-    expect(java15.sources).toStrictEqual([
-      path.join(root, 'src/main/java/org/keycloak/jose/jwk/EdECUtilsImpl.java'),
-    ]);
+  it("takes the compiler plugin's folders, relative ones from the module folder", () => {
+    const compiler = {
+      generatedSources: path.join(work, 'gen'),
+      test: { compilerArgs: [], ...LEVEL, generatedSources: 'gen-tests' },
+    };
+
+    expect(processorOutput(module, compiler, false)).toBe(compiler.generatedSources);
+    expect(processorOutput(module, compiler, true)).toBe(path.join(basedir, 'gen-tests'));
   });
 
-  it('honors testExcludes and extra testCompile executions without affecting main sources', () => {
-    const root = workspace({
-      'src/main/java/demo/App.java': 'package demo; class App {}',
-      'src/test/java/demo/FastTest.java': 'package demo; class FastTest {}',
-      'src/test/java/demo/SlowTest.java': 'package demo; class SlowTest {}',
-    });
-    const compiler = projectCompiler(`<build><plugins><plugin>
-      <artifactId>maven-compiler-plugin</artifactId>
-      <configuration>
-        <release>17</release>
-        <testExcludes><testExclude>**/SlowTest.java</testExclude></testExcludes>
-      </configuration>
-      <executions>
-        <execution>
-          <id>test-compile-java21</id><goals><goal>testCompile</goal></goals>
-          <configuration>
-            <release>21</release>
-            <testIncludes><testInclude>**/SlowTest.java</testInclude></testIncludes>
-            <testExcludes combine.self="override" />
-          </configuration>
-        </execution>
-      </executions>
-    </plugin></plugins></build>`);
-    const files = compileArgumentFiles(
-      {
-        module: {
-          basedir: root,
-          outputDirectory: path.join(root, 'target/classes'),
-          testOutputDirectory: path.join(root, 'target/test-classes'),
-          sourceRoots: [path.join(root, 'src/main/java')],
-          testSourceRoots: [path.join(root, 'src/test/java')],
-          compiler,
-        },
-        tools: { errorprone: [] },
-        classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
-        configs: {},
-      },
-      path.join(root, 'work'),
-      false,
+  it("falls back to Maven's default folders next to the class folder", () => {
+    expect(processorOutput(module, { test: undefined }, false)).toBe(
+      path.join(basedir, 'target', 'generated-sources', 'annotations'),
     );
-
-    expect(files.map((file) => path.basename(file))).toStrictEqual([
-      'main.args',
-      'test.args',
-      'test-test-compile-java21.args',
-    ]);
-    expect(readArgs(files[1] ?? '').sources).toStrictEqual([
-      path.join(root, 'src/test/java/demo/FastTest.java'),
-    ]);
-    const extraTest = readArgs(files[2] ?? '');
-    expect(extraTest.lines).toContain('--release=21');
-    expect(extraTest.lines).toContain('--test-only');
-    expect(extraTest.sources).toStrictEqual([path.join(root, 'src/test/java/demo/SlowTest.java')]);
-  });
-
-  it('passes --module-path only for the execution whose filtered sources include module-info.java', () => {
-    const root = workspace({
-      'src/main/java/demo/App.java': 'package demo; class App {}',
-      'src/main/java/module-info.java': 'module demo {}',
-      'libs/dep.jar': '',
-    });
-    const compiler = projectCompiler(`<build><plugins><plugin>
-      <artifactId>maven-compiler-plugin</artifactId>
-      <configuration>
-        <release>8</release>
-        <excludes><exclude>module-info.java</exclude></excludes>
-      </configuration>
-      <executions>
-        <execution>
-          <id>compile-java9</id><goals><goal>compile</goal></goals>
-          <configuration>
-            <release>9</release>
-            <includes><include>module-info.java</include></includes>
-            <excludes combine.self="override" />
-          </configuration>
-        </execution>
-      </executions>
-    </plugin></plugins></build>`);
-    const files = compileArgumentFiles(
-      {
-        module: {
-          basedir: root,
-          outputDirectory: path.join(root, 'target/classes'),
-          testOutputDirectory: path.join(root, 'target/test-classes'),
-          sourceRoots: [path.join(root, 'src/main/java')],
-          testSourceRoots: [],
-          compiler,
-        },
-        tools: { errorprone: [] },
-        classpaths: {
-          mainCompile: [path.join(root, 'libs/dep.jar')],
-          mainRuntime: [],
-          testCompile: [],
-          testRuntime: [],
-        },
-        configs: {},
-      },
-      path.join(root, 'work'),
-      'all',
+    expect(processorOutput(module, { test: undefined }, true)).toBe(
+      path.join(basedir, 'target', 'generated-test-sources', 'test-annotations'),
     );
-
-    const main = readArgs(files[0] ?? '');
-    const java9 = readArgs(files[1] ?? '');
-    expect(main.lines).not.toContain('--module-path');
-    expect(main.sources).toStrictEqual([path.join(root, 'src/main/java/demo/App.java')]);
-    expect(java9.lines).toContain('--release=9');
-    expect(java9.lines).toContain('--module-path');
-    expect(java9.sources).toStrictEqual([path.join(root, 'src/main/java/module-info.java')]);
   });
 });
