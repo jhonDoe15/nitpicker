@@ -355,7 +355,7 @@ pub struct Context<'a> {
     pub project: &'a JavaProject,
     pub file: &'a SourceFile,
     line_starts: Vec<usize>,
-    selected: Option<Vec<String>>,
+    selected: Option<&'a [String]>,
     out: std::cell::RefCell<Vec<Finding>>,
     /// The checks that leave this file to Error Prone: the engine cannot tell what they report here.
     handed: std::cell::RefCell<Vec<&'static str>>,
@@ -1126,6 +1126,13 @@ impl FileRule for ErrorProne {
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        Self::check_selected(file, project, selected.as_deref(), out);
+    }
+}
+
+impl ErrorProne {
+    fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
         if paths_of("NP_EP_CONTEXT_ROOTS").iter().any(|root| std::path::Path::new(&file.path).starts_with(root)) {
             return;
         }
@@ -1149,7 +1156,6 @@ impl FileRule for ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let selected = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
         let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()) };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
@@ -1214,3 +1220,6 @@ impl FileRule for ErrorProne {
         }
     }
 }
+
+#[cfg(test)]
+mod selection_tests;
