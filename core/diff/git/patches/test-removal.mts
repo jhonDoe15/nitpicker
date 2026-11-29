@@ -3,7 +3,7 @@ import { repositoryPath } from '../paths.mts';
 import { readBlobTexts } from '../repository/blobs.mts';
 import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
-import { removedTestTargetsOf } from './test-removal-targets.mts';
+import { removedTestTargetsOf } from './test-removal/targets.mts';
 
 const NUL = String.fromCodePoint(0);
 const NUMSTAT_ENTRY = new RegExp(

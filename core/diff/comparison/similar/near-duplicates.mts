@@ -19,6 +19,18 @@ function unitsOf(finding: TrackedFinding) {
   }));
 }
 
+function indexByUnit(baseFindings: readonly TrackedFinding[]) {
+  const byUnit = new Map<string, Set<TrackedFinding>>();
+  for (const base of baseFindings) {
+    for (const { key } of unitsOf(base)) {
+      const findings = byUnit.get(key) ?? new Set<TrackedFinding>();
+      findings.add(base);
+      byUnit.set(key, findings);
+    }
+  }
+  return byUnit;
+}
+
 export function matchNearDuplicatePairs({
   baseFindings,
   headFindings,
@@ -31,26 +43,22 @@ export function matchNearDuplicatePairs({
   if (touchedCode === undefined) {
     return [];
   }
-  const byUnit = new Map<string, Set<TrackedFinding>>();
-  for (const base of baseFindings) {
-    for (const { key } of unitsOf(base)) {
-      const findings = byUnit.get(key) ?? new Set<TrackedFinding>();
-      findings.add(base);
-      byUnit.set(key, findings);
-    }
-  }
+  const byUnit = indexByUnit(baseFindings);
   const pairs: FindingPair[] = [];
   for (const head of headFindings) {
     const units = unitsOf(head);
-    if (units.some(({ path }) => touchedCode.changedLines.has(path))) continue;
+    if (units.some(({ path }) => touchedCode.changedLines.has(path))) {
+      continue;
+    }
     const base = units
       .map(({ key }) => byUnit.get(key)?.values().next().value)
       .find((finding) => finding !== undefined);
-    if (base !== undefined) {
-      pairs.push({ head, base });
-      for (const { key } of unitsOf(base)) {
-        byUnit.get(key)?.delete(base);
-      }
+    if (base === undefined) {
+      continue;
+    }
+    pairs.push({ head, base });
+    for (const { key } of unitsOf(base)) {
+      byUnit.get(key)?.delete(base);
     }
   }
   return pairs;

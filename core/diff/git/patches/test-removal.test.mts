@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commit, fixtureGit } from '../test-support/git-repository.mts';
 import { writeFiles } from '../test-support/fixture-files.mts';
-import { removedTestTargetsOf } from './test-removal-targets.mts';
+import { removedTestTargetsOf } from './test-removal/targets.mts';
 import { isTestFile, parseNumstat, readTestRemoval, removesTests } from './test-removal.mts';
 
 const roots: string[] = [];

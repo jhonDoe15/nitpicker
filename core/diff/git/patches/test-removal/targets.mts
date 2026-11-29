@@ -1,0 +1,109 @@
+import path from 'node:path';
+import { aliasTestOf, importedTargets, type AliasTest } from './import-targets.mts';
+
+const TEST_DATA =
+  /\.(?:json|jsonc|json5|snap|txt|md|ya?ml|csv|tsv|xml|html|svg|png|jpe?g|gif|sql)$/iu;
+const MAX_FILES = 512;
+const MAX_DEPTH = 32;
+const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'];
+
+type BaseTree = {
+  readonly project: string;
+  readonly files: ReadonlySet<string>;
+  readonly read: (files: readonly string[]) => ReadonlyMap<string, string>;
+};
+
+function configFor(file: string, files: ReadonlySet<string>): string | undefined {
+  const directories = [path.posix.dirname(file)];
+  for (const directory of directories) {
+    const config = CONFIG_NAMES.map((name) => path.posix.join(directory, name)).find((candidate) =>
+      files.has(candidate),
+    );
+    if (config !== undefined || directory === '.') {
+      return config;
+    }
+    directories.push(path.posix.dirname(directory));
+  }
+  return undefined;
+}
+
+type ImportBatch = {
+  readonly files: readonly string[];
+  readonly tests: ReadonlySet<string>;
+  readonly configs: Map<string, AliasTest>;
+};
+
+type CoverageScope = {
+  readonly targets: Set<string>;
+  readonly visited: Set<string>;
+};
+
+function importsForBatch(
+  { files, tests, configs }: ImportBatch,
+  tree: BaseTree,
+): string[] | undefined {
+  const active = files.map((file) => ({ file, config: configFor(file, tree.files) }));
+  const unread = new Set(
+    active.flatMap(({ config }) => (config === undefined || configs.has(config) ? [] : [config])),
+  );
+  const texts = tree.read([...files, ...unread]);
+  for (const config of unread) {
+    configs.set(config, aliasTestOf(texts.get(config)));
+  }
+  const imported: string[] = [];
+  for (const { file, config } of active) {
+    const text = texts.get(file);
+    const isAlias = config === undefined ? undefined : configs.get(config);
+    const imports =
+      text === undefined ? undefined : importedTargets(file, text, { ...tree, isAlias });
+    if (imports === undefined || (tests.has(file) && imports.length === 0)) {
+      return undefined;
+    }
+    for (const target of imports) {
+      imported.push(target);
+    }
+  }
+  return imported;
+}
+
+function nextBatch(
+  imports: readonly string[],
+  prefixLength: number,
+  { targets, visited }: CoverageScope,
+): string[] {
+  const pending: string[] = [];
+  for (const target of imports) {
+    targets.add(target.slice(prefixLength));
+    if (visited.has(target) || TEST_DATA.test(target)) {
+      continue;
+    }
+    visited.add(target);
+    pending.push(target);
+  }
+  return pending;
+}
+
+export function removedTestTargetsOf(
+  testFiles: readonly string[],
+  tree: BaseTree,
+): ReadonlySet<string> | undefined {
+  const tests = new Set(testFiles.filter((file) => !TEST_DATA.test(file)));
+  const scope = { targets: new Set<string>(), visited: new Set(tests) };
+  const configs = new Map<string, AliasTest>();
+  const batches = tests.size === 0 ? [] : [[...tests]];
+  const prefixLength = tree.project === '' ? 0 : tree.project.length + 1;
+  for (const files of batches) {
+    if (batches.length > MAX_DEPTH || scope.visited.size > MAX_FILES) {
+      return undefined;
+    }
+    const imports = importsForBatch({ files, tests, configs }, tree);
+    if (imports === undefined) {
+      return undefined;
+    }
+    const pending = nextBatch(imports, prefixLength, scope);
+    if (pending.length > 0) {
+      batches.push(pending);
+    }
+  }
+  return scope.targets;
+}
