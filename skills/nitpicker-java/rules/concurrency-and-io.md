@@ -129,9 +129,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Futures: never start and wait in the same step: `map(id -> supplyAsync(...)).map(CompletableFuture::join)`
   and `supplyAsync(...).join()` run one task at a time. Collect the futures with `toList()` first, then join
   them in a second pipeline (`pmd/FutureJoinedWhereStarted`).
-- Clear every `ThreadLocal` value and `MDC` key a servlet filter sets: call `remove()` or `MDC.remove(key)` in a
-  `finally` around `chain.doFilter`, or use `MDC.putCloseable`, because pooled server threads carry the value into
-  the next request (`pmd/RequestThreadLocalNotCleared`).
+- Clear every `ThreadLocal` value and `MDC` key a servlet filter, interceptor, message listener, `@Scheduled` or
+  `@Async` method, or `Runnable`/`Callable` sets: call `remove()` or `MDC.remove(key)` in a `finally` around the
+  work (`chain.doFilter`, the task body), or use `MDC.putCloseable`, because pooled threads carry the value into
+  the next request or task (`pmd/RequestThreadLocalNotCleared`).
 - Wrap the body of a task given to `scheduleAtFixedRate` or `scheduleWithFixedDelay` in a try that catches and logs
   `RuntimeException`, because one failed database or remote call otherwise cancels every later run without a log
   line (`pmd/ScheduledTaskStopsOnFailure`).
