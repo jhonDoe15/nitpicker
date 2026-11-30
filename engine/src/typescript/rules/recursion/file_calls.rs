@@ -19,7 +19,7 @@ pub fn descendants<'v>(root: Node<'v>) -> Vec<Node<'v>> {
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
         found.push(node);
-        pending.extend(node.estree_children().into_iter().rev());
+        pending.extend(node.children().into_iter().rev());
     }
     found
 }

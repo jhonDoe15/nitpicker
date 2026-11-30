@@ -441,22 +441,13 @@ impl<'v> Node<'v> {
         self.get(key) == Value::Bool(true)
     }
 
-    /// `nodeChildren` of the ESLint helpers: every field that is a node, and the nodes of every list field.
+    /// `nodeChildren` of the ESLint helpers: every field that is a node, and the nodes of every list field, in the key
+    /// order of typescript-estree's nodes (fields sorted by name, lists in order). oxc emits fields in its own order,
+    /// so a rule that reports the first node found must walk this order to pick the node its JS original picks.
     pub fn children(&self) -> Vec<Node<'v>> {
-        self.children_in(false)
-    }
-
-    /// The children in the key order of typescript-estree's nodes (fields sorted by name, lists in order).
-    pub fn estree_children(&self) -> Vec<Node<'v>> {
-        self.children_in(true)
-    }
-
-    fn children_in(&self, by_key: bool) -> Vec<Node<'v>> {
         let (start, end) = self.data().fields;
         let mut fields: Vec<&Field> = self.view.fields[start as usize..end as usize].iter().collect();
-        if by_key {
-            fields.sort_by_key(|field| self.view.slice(field.key.0, field.key.1));
-        }
+        fields.sort_by_key(|field| self.view.slice(field.key.0, field.key.1));
         let mut found = Vec::new();
         for field in fields {
             match field.value {
@@ -472,21 +463,12 @@ impl<'v> Node<'v> {
         found
     }
 
-    /// The node and everything under it, parents before children.
+    /// The node and everything under it, parents before children, in `children` order.
     pub fn descendants(&self) -> Vec<Node<'v>> {
-        self.descendants_in(false)
-    }
-
-    /// `descendants` in the key order of typescript-estree's nodes.
-    pub fn estree_descendants(&self) -> Vec<Node<'v>> {
-        self.descendants_in(true)
-    }
-
-    fn descendants_in(&self, by_key: bool) -> Vec<Node<'v>> {
         let mut found = vec![*self];
         let mut index = 0;
         while index < found.len() {
-            let children = found[index].children_in(by_key);
+            let children = found[index].children();
             found.splice(index + 1..index + 1, children);
             index += 1;
         }
@@ -515,6 +497,20 @@ mod tests {
         assert!(!has_valid_escapes(r"\xZ"));
         assert!(!has_valid_escapes(r"\\x"));
         assert!(!has_valid_escapes(r"a\u"));
+    }
+
+    #[test]
+    fn children_follow_typescript_estree_key_order() {
+        // Keys are written in oxc's order (block, handler, finalizer); typescript-estree sorts them.
+        let json = r#"{"type":"Program","start":0,"end":9,"body":[{"type":"TryStatement","start":0,"end":9,"block":{"type":"BlockStatement","start":0,"end":1,"body":[]},"handler":{"type":"CatchClause","start":2,"end":3,"param":null,"body":{"type":"BlockStatement","start":2,"end":3,"body":[]}},"finalizer":{"type":"BlockStatement","start":4,"end":5,"body":[]}}]}"#;
+        let view = View::of(json.to_string(), Halves::of("x"));
+        let statement = view.program().nodes("body")[0];
+        let kinds = |nodes: Vec<Node>| nodes.iter().map(|node| (node.kind().to_string(), node.start())).collect::<Vec<_>>();
+        let expected = vec![("BlockStatement".to_string(), 0), ("BlockStatement".to_string(), 4), ("CatchClause".to_string(), 2)];
+        assert_eq!(kinds(statement.children()), expected);
+        let walked = kinds(statement.descendants());
+        assert_eq!(walked[0], ("TryStatement".to_string(), 0));
+        assert_eq!(walked[1..4], expected[..]);
     }
 
     #[test]

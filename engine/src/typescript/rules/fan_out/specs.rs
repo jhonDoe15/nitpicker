@@ -228,7 +228,7 @@ fn add_loaded(entry: &mut Entry, declarator: Node) {
 
 pub fn module_entries(program: Node, spec_of: SpecOf) -> Vec<Entry> {
     let declarators: Vec<(Node, Option<String>)> =
-        program.estree_descendants().into_iter().filter(|node| node.is("VariableDeclarator")).map(|node| (node, loaded_module(node.node("init")))).collect();
+        program.descendants().into_iter().filter(|node| node.is("VariableDeclarator")).map(|node| (node, loaded_module(node.node("init")))).collect();
     let imports = program.nodes("body").into_iter().filter(|statement| statement.is("ImportDeclaration")).filter_map(|statement| statement.node("source")?.text("value").map(|text| text.into_owned()));
     let mut sources: Vec<String> = Vec::new();
     for source in imports.chain(declarators.iter().filter_map(|(_, source)| source.clone())) {

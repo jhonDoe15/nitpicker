@@ -77,7 +77,7 @@ pub fn calls_of<'v>(worker: &Worker<'v>) -> Vec<Invocation<'v>> {
         return vec![Invocation::Callee(callee)];
     }
     let Some(body) = worker.function.and_then(|function| function.node("body")) else { return Vec::new() };
-    body.estree_descendants().into_iter().filter(|node| node.is("CallExpression") && runs_inside(*node, body)).map(Invocation::Call).collect()
+    body.descendants().into_iter().filter(|node| node.is("CallExpression") && runs_inside(*node, body)).map(Invocation::Call).collect()
 }
 
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
