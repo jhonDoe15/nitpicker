@@ -19,12 +19,15 @@ import javax.tools.*;
  * it splits each source set into up to N slices, compiled at once against the project's own classes. An arguments file
  * with {@code --narrowed} lists only part of its source set, which is compiled against the project's own classes too;
  * the engine step that wrote it has turned off, with project flags, the checks that do not need to run, Immutable among
- * them when the runner would not run it on the whole source set.
+ * them when the runner would not run it on the whole source set. The file lists the whole source set too, in
+ * {@code --whole-source=} lines; a narrowed compile that reports an error is compiled again over all of it, since
+ * processors that need the whole round may fail or write other files on a subset.
  */
 public final class ErrorProneReport {
   private static final String SOURCES = "--sources";
   private static final String TEST_ONLY = "--test-only";
   private static final String NARROWED = "--narrowed";
+  private static final String WHOLE_SOURCE = "--whole-source=";
   private static final String OWN_CLASSES = "--own-classes=";
   private static final String PROJECT_ARG = "--project-arg=";
   private static final String PROJECT_FLAG = "--errorprone-flag=";
@@ -63,7 +66,7 @@ public final class ErrorProneReport {
 
   record ClassSpan(long start, long end, List<String> annotations) {}
 
-  private record Job(Path argumentsFile, List<String> options, List<String> sources, long size) {}
+  private record Job(Path argumentsFile, List<String> options, List<String> sources, long size, List<Job> whole) {}
 
   private record Outcome(List<String> entries, List<String> errors, Map<String, String> crashes) {}
 
@@ -277,7 +280,7 @@ public final class ErrorProneReport {
         level.put(form.group(1), form.group(2));
       } else if (!line.equals(TEST_ONLY) && !line.equals(NARROWED) && !line.equals(SKIP_GENERATED)
           && !line.startsWith(GENERATED_ROOT) && !line.startsWith(PROCESSOR_OUTPUT)
-          && !line.startsWith(OWN_CLASSES) && !line.startsWith(PROJECT_FLAG)) {
+          && !line.startsWith(OWN_CLASSES) && !line.startsWith(PROJECT_FLAG) && !line.startsWith(WHOLE_SOURCE)) {
         options.add(line);
       }
     }
@@ -346,11 +349,28 @@ public final class ErrorProneReport {
     return false;
   }
 
+  /** The sources of the whole source set that a narrowed arguments file names, or none for any other file. */
+  static List<String> wholeSources(List<String> head) {
+    return head.contains(NARROWED)
+        ? head.stream().filter(line -> line.startsWith(WHOLE_SOURCE)).map(line -> line.substring(WHOLE_SOURCE.length()))
+            .toList()
+        : List.of();
+  }
+
   private static List<Job> jobs(JavaCompiler compiler, Path argumentsFile, String checks) throws IOException {
     List<String> lines = Files.readAllLines(argumentsFile, StandardCharsets.UTF_8);
     int separator = lines.indexOf(SOURCES);
     List<String> head = lines.subList(0, separator);
     List<String> sources = lines.subList(separator + 1, lines.size());
+    List<String> whole = wholeSources(head);
+    List<Job> wholeJobs = whole.isEmpty() ? List.of()
+        : jobs(compiler, argumentsFile, checks, head.stream().filter(line -> !line.equals(NARROWED)).toList(), whole,
+            List.of());
+    return jobs(compiler, argumentsFile, checks, head, sources, wholeJobs);
+  }
+
+  private static List<Job> jobs(JavaCompiler compiler, Path argumentsFile, String checks, List<String> head,
+      List<String> sources, List<Job> wholeJobs) throws IOException {
     String ownClasses = head.stream().filter(line -> line.startsWith(OWN_CLASSES)).findFirst()
         .orElse(OWN_CLASSES).substring(OWN_CLASSES.length());
     Path fixChecks = fixChecks(compiler, head, FIX_CHECK_CLASSES);
@@ -383,7 +403,7 @@ public final class ErrorProneReport {
             + (group == unsuppressed ? "-lombok" : "") + (slices.size() > 1 ? "-" + slice : "");
         options.add(pluginArgument(checks, ownPackages(ownClasses), head.contains(TEST_ONLY),
             group == unsuppressed, withoutGenerated(head, projectLines(head, patchDirectory)), immutable));
-        jobs.add(new Job(argumentsFile, options, files, bytes(files)));
+        jobs.add(new Job(argumentsFile, options, files, bytes(files), wholeJobs));
       }
     }
     return jobs;
@@ -519,6 +539,21 @@ public final class ErrorProneReport {
   }
 
   private static Outcome outcome(Job job) throws IOException {
+    Outcome narrowed = compiled(job);
+    if (narrowed.errors().isEmpty() || job.whole().isEmpty()) {
+      return narrowed;
+    }
+    Outcome whole = new Outcome(new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>());
+    for (Job part : job.whole()) {
+      Outcome outcome = compiled(part);
+      whole.entries().addAll(outcome.entries());
+      whole.errors().addAll(outcome.errors());
+      outcome.crashes().forEach(whole.crashes()::putIfAbsent);
+    }
+    return whole;
+  }
+
+  private static Outcome compiled(Job job) throws IOException {
     Outcome outcome = new Outcome(new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>());
     if (failedSilently(ToolProvider.getSystemJavaCompiler(), job.options(), job.sources(), outcome.entries(),
         outcome.errors(), outcome.crashes())) {
