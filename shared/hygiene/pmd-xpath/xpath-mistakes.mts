@@ -1,4 +1,5 @@
 import { escapeRegExp } from '../../paths/glob.mts';
+import { PMD_JAVA_NODE_NAMES } from './pmd-node-names.mts';
 import { textOf } from '../../values/readers.mts';
 
 const SINGLE_ITEM_FUNCTIONS =
@@ -147,4 +148,14 @@ export function severalNodeUses(xpath: string): string[] {
     ...comparisonOperands(xpath),
   ].filter((operand) => PATH_CHARACTERS.test(operand));
   return [...new Set(operands.flatMap((operand) => unguardedSteps(operand, xpath)))];
+}
+
+// An element name PMD has no node type for selects nothing and raises no message, so the branch is
+// dead. Capitalised names after `$`, `@`, a word or a single `:` are variables, attributes or
+// prefixed names, and a name before `(` is a function or a kind test.
+const ELEMENT_NAME = /(?<![\w$@.-])(?<!(?<!:):)([A-Z]\w*)(?![\w(:-])/gu;
+
+export function unknownNodeNames(xpath: string): string[] {
+  const names = [...xpath.matchAll(ELEMENT_NAME)].map(({ 1: name }) => textOf(name));
+  return [...new Set(names.filter((name) => !PMD_JAVA_NODE_NAMES.has(name)))];
 }

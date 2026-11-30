@@ -5,7 +5,10 @@ import { pmdXPathMistakeFindings } from './xpath-findings.mts';
 
 const { createGitRepository } = useGitFixtures();
 
-function reported(xpaths: Record<string, string>, before = ''): string[] {
+const NO_NODE_TYPE = 'has no node type for';
+
+// The shorthand fixtures below use placeholder node names, so only the node-name tests ask for them.
+function reported(xpaths: Record<string, string>, before = '', nodeNames = false): string[] {
   const rules = Object.entries(xpaths)
     .map(
       ([name, xpath]) =>
@@ -18,7 +21,9 @@ function reported(xpaths: Record<string, string>, before = ''): string[] {
   return pmdXPathMistakeFindings('repository-hygiene', {
     projectRoot: root,
     files: trackedFiles(root),
-  }).map(({ identity }) => identity.split('|').at(-1) ?? '');
+  })
+    .filter(({ message }) => nodeNames || !message.includes(NO_NODE_TYPE))
+    .map(({ identity }) => identity.split('|').at(-1) ?? '');
 }
 
 describe('pmd-xpath-rule-mistake', () => {
@@ -89,6 +94,37 @@ describe('pmd-xpath-rule-mistake', () => {
         Single: '//M[lower-case(@Name) = "a"][starts-with(Block/@Image, "x")]',
         Counting: '//M[string(count(FormalParameters/FormalParameter)) = "1"]',
       }),
+    ).toEqual([]);
+  });
+});
+
+describe('pmd-xpath-rule-mistake node names', () => {
+  it('reports a node name the PMD 7 Java tree does not have', () => {
+    expect(
+      reported(
+        {
+          OldName: '//MethodCallExpression[@MethodName = "close"]',
+          InPredicate: '//MethodDeclaration[ancestor::ClassOrInterfaceDeclaration]',
+          InAxis: '//MethodCall[ancestor::ClassOrInterfaceBody]',
+        },
+        '',
+        true,
+      ),
+    ).toEqual(['OldName', 'InPredicate', 'InAxis']);
+  });
+
+  it('leaves current names, attributes, variables, functions and strings alone', () => {
+    expect(
+      reported(
+        {
+          Current:
+            '//MethodDeclaration[ancestor::ClassDeclaration]/Block//MethodCall[@MethodName = "Close"]',
+          Names: 'let $Local := //FieldDeclaration return //ClassBody[@Image = $Local/@Name]',
+          Functions: '//MethodCall[Q:Fn(@Image) and fn:exists(ArgumentList)]',
+        },
+        '',
+        true,
+      ),
     ).toEqual([]);
   });
 });
