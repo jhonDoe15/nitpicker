@@ -1,11 +1,4 @@
-import {
-  FILE_RULE_IDS,
-  SIZE_HELD_MESSAGES,
-  SIZE_RULE_IDS,
-  sizeGrewMessages,
-  sizeMessages,
-  sizeRules,
-} from './project-rules/size-rules.mts';
+import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
 import {
@@ -15,12 +8,7 @@ import {
   testConsoleRule,
 } from './project-rules/test-runtime-rules.mts';
 import { BOUNDARY_RULE_IDS, domainRules } from './project-rules/domain/domain-rules.mts';
-import {
-  docCommentRule,
-  SOURCE_RULE_IDS,
-  sourceRuleMessages,
-  sourceRules,
-} from './project-rules/source-rules.mts';
+import { docCommentRule, SOURCE_RULE_IDS, sourceRules } from './project-rules/source-rules.mts';
 import {
   HISTORY_EXCEPTION_RULES,
   HISTORY_RULES,
@@ -31,14 +19,7 @@ import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/f
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
 
-import {
-  BASE_GREW_MESSAGES,
-  BASE_HELD_MESSAGES,
-  BASE_MESSAGES,
-  EXCEPTION_HINT,
-  allowedForm,
-} from './messages/messages.mts';
-
+export { GREW_MESSAGES, HELD_MESSAGES, MESSAGES } from './messages/policy-messages.mts';
 export { EXCEPTION_HINT, allowedForm, messageFields, renderMessage } from './messages/messages.mts';
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
@@ -159,19 +140,6 @@ export const TOUCHED_CODE_RULES = [
   { rule: RULE_IDS.changedBranchCoverage, tools: ['jacoco'] },
   { rule: RULE_IDS.changedBranchCoverage, tools: ['coverage-py'] },
 ];
-
-export const MESSAGES = {
-  ...BASE_MESSAGES,
-  ...sizeMessages(EXCEPTION_HINT, allowedForm),
-  ...sourceRuleMessages(EXCEPTION_HINT, allowedForm),
-};
-
-export const GREW_MESSAGES = {
-  ...BASE_GREW_MESSAGES,
-  ...sizeGrewMessages(EXCEPTION_HINT, allowedForm),
-};
-
-export const HELD_MESSAGES = { ...BASE_HELD_MESSAGES, ...SIZE_HELD_MESSAGES };
 
 const STRUCTURE_CHECK = 'structure';
 const ALL: LanguageColumns = { typescript: true, java: true, python: true };
