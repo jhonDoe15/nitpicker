@@ -123,3 +123,44 @@ public class A {
     assert_eq!(lines, vec![3, 4], "got {found:?}");
     assert!(found[0].1.ends_with("5") && found[1].1.ends_with("4"), "got {found:?}");
 }
+
+fn run_rule(name: &str, rule: &str, java: &str) -> Vec<(u64, String)> {
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-ranges-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    std::fs::write(dir.join("A.java"), java).expect("write java");
+    let out = dir.join("out.json");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"].as_str() == Some(rule))
+        .map(|finding| (finding["line"].as_u64().expect("line"), finding["symbol"].as_str().expect("symbol").to_string()))
+        .collect()
+}
+
+/// #2721: a field stored with a more specific class is called on that class, so the finding names `PrintStream`.
+#[test]
+fn issue_2721_field_stored_type_names_called_class() {
+    let java = r#"
+import java.io.IOException;
+import java.io.OutputStream;
+
+public class A {
+    static OutputStream out = System.out;
+    void receiver() throws IOException { byte[] b = new byte[4]; out.write(b, 0, 9); }
+}
+"#;
+    let found = run_rule("issue_2721", "RANGE_ARRAY_LENGTH", java);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].1.contains("java.io.PrintStream.write(byte[], int, int)"), "{found:?}");
+}
