@@ -1,10 +1,13 @@
 //! Rules about calls to varargs methods.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit;
+use crate::java::pmd::coded::message::{TypePrinter, receiver};
+use crate::java::pmd::coded::written::write_varargs_component;
+use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 
 /// The last formal of a varargs method a call reaches without spreading its arguments into the array.
-fn array_passed(ctx: &Ctx, call: u32) -> Option<Type> {
+fn array_passed(ctx: &Ctx, call: u32) -> Option<(Call, Type)> {
     let (resolved, formals) = ctx.resolved(call)?;
     if !resolved.method.varargs {
         return None;
@@ -25,7 +28,44 @@ fn array_passed(ctx: &Ctx, call: u32) -> Option<Type> {
         return None;
     }
     let passed = ctx.type_of(*arguments.last()?)?;
-    ctx.machine.resolver.assignable(&passed, &last, false).then_some(last)
+    ctx.machine.resolver.assignable(&passed, &last, false).then_some((resolved, last))
+}
+
+fn declaration(ctx: &Ctx, resolved: &Call) -> Option<u32> {
+    let kind = if resolved.method.name == "<init>" { "ConstructorDeclaration" } else { "MethodDeclaration" };
+    ctx.all(kind).iter().copied().find(|&member| {
+        let owner = ctx.enclosing_type(member).and_then(|owner| ctx.class_name(owner)).unwrap_or_default();
+        let same_name = kind == "ConstructorDeclaration" || ctx.text(member, "Name") == resolved.method.name;
+        let parameters = ctx.tree.nodes[member as usize]
+            .source
+            .map(|source| ctx.machine.resolver.parameters(source.child_by_field_name("parameters")).0);
+        owner == resolved.declaring && same_name && parameters.as_ref() == Some(&resolved.method.parameters)
+    })
+}
+
+/// The varargs component type as written in the source, when the method is declared in this file and the component
+/// type is not substituted by the call.
+fn written_component(ctx: &Ctx, call: u32, resolved: &Call) -> Option<String> {
+    let Type::Array(raw_component) = resolved.method.generic_parameters.last()? else { return None };
+    if raw_component.mentions_variable() {
+        if resolved.raw {
+            return None;
+        }
+        let source = ctx.tree.nodes[call as usize].source?;
+        let symbolic = ctx.machine.resolver.symbolic();
+        let sym_call = symbolic.resolve_call(source)?;
+        let map = symbolic.call_map(&sym_call, source, true);
+        if raw_component.substitute(&map) != **raw_component {
+            return None;
+        }
+    }
+    let member = declaration(ctx, resolved)?;
+    let list = ctx.kid(member, "FormalParameters")?;
+    let formal = ctx.kids_named(list, "FormalParameter").filter(|formal| !receiver(ctx, *formal)).last()?;
+    let kind = ctx.kids(formal).iter().copied().find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableId"))?;
+    let mut printer = TypePrinter::new(ctx.machine.resolver.index, false);
+    let mut out = String::new();
+    write_varargs_component(ctx, &mut printer, formal, kind, ctx.kid(formal, "VariableId"), &mut out).then_some(out)
 }
 
 fn subtype(ctx: &Ctx, passed: &Type, of: &Type) -> bool {
@@ -79,13 +119,16 @@ pub fn confusing_argument_to_varargs_method(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &list in ctx.all("ArgumentList") {
         let Some(last) = ctx.kids(list).last().copied() else { continue };
         let Some(call) = ctx.parent(list) else { continue };
-        let Some(Type::Array(component)) = array_passed(ctx, call) else { continue };
+        let Some((resolved, Type::Array(component))) = array_passed(ctx, call) else { continue };
         let Some(passed) = ctx.type_of(last) else { continue };
         if !subtype(ctx, &passed, &component) || passed == Type::Array(component.clone()) {
             continue;
         }
-        let mut shown = String::new();
-        simple(&component, &mut shown);
+        let shown = written_component(ctx, call, &resolved).unwrap_or_else(|| {
+            let mut text = String::new();
+            simple(&component, &mut text);
+            text
+        });
         let initialized = ctx.is(last, "ArrayAllocation") && ctx.kid(last, "ArrayInitializer").is_some();
         let advice = if initialized { ", or pass varargs parameters separately" } else { "" };
         let start = "Unclear if a varargs or non-varargs call is intended.";
@@ -103,7 +146,7 @@ pub fn unnecessary_varargs_array_creation(ctx: &Ctx, out: &mut Vec<Hit>) {
         if ctx.kids(list).last() != Some(&array) {
             continue;
         }
-        let Some(last) = ctx.parent(list).and_then(|call| array_passed(ctx, call)) else { continue };
+        let Some((_, last)) = ctx.parent(list).and_then(|call| array_passed(ctx, call)) else { continue };
         if ctx.type_of(array) == Some(last) {
             out.push(hit(array));
         }

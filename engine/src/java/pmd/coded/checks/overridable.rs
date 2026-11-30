@@ -37,11 +37,9 @@ fn calls(ctx: &Ctx, body: Option<u32>) -> Vec<u32> {
 fn declaration(ctx: &Ctx, step: &Step) -> Option<u32> {
     ctx.all("MethodDeclaration").iter().copied().find(|&method| {
         let owner = ctx.enclosing_type(method).and_then(|owner| ctx.class_name(owner)).unwrap_or_default();
-        let parameters: Option<Vec<Type>> = ctx.kid(method, "FormalParameters").map(|list| {
-            ctx.kids_named(list, "FormalParameter")
-                .filter_map(|formal| ctx.kid(formal, "VariableId").and_then(|id| ctx.type_of(id)).map(|kind| kind.erased()))
-                .collect()
-        });
+        let parameters = ctx.tree.nodes[method as usize]
+            .source
+            .map(|source| ctx.machine.resolver.parameters(source.child_by_field_name("parameters")).0);
         owner == step.declaring && ctx.text(method, "Name") == step.method.name && parameters.as_ref() == Some(&step.method.parameters)
     })
 }
