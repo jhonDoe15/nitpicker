@@ -140,58 +140,6 @@ pub fn self_assigns(context: &Context, assignment: Node) -> bool {
     on_this(left) && on_this(right) && key(left).is_some() && key(left) == key(right)
 }
 
-/// Whether a store is a double assignment of the same field, `f = f = expr` (or `this.f = this.f = expr`).
-pub fn double_assigns(context: &Context, assignment: Node) -> bool {
-    let plain = |node: Node| {
-        node.kind() == "assignment_expression"
-            && node
-                .child_by_field_name("operator")
-                .is_some_and(|operator| operator.kind() == "=")
-    };
-    if !plain(assignment) {
-        return false;
-    }
-    let (Some(left), Some(right)) = (
-        assignment.child_by_field_name("left"),
-        assignment.child_by_field_name("right"),
-    ) else {
-        return false;
-    };
-    let inner = crate::java::types::expr::unwrap(right);
-    if !plain(inner) {
-        return false;
-    }
-    let Some(inner_left) = inner.child_by_field_name("left") else {
-        return false;
-    };
-    let (left, inner_left) = (
-        crate::java::types::expr::unwrap(left),
-        crate::java::types::expr::unwrap(inner_left),
-    );
-    let key = |side: Node| super::super::fields::field_key(context, side);
-    let same_receiver = match (left.kind(), inner_left.kind()) {
-        ("identifier", "identifier") => true,
-        ("identifier", "field_access") => inner_left
-            .child_by_field_name("object")
-            .is_some_and(|object| object.kind() == "this"),
-        ("field_access", "identifier") => left
-            .child_by_field_name("object")
-            .is_some_and(|object| object.kind() == "this"),
-        ("field_access", "field_access") => {
-            let (Some(a), Some(b)) = (
-                left.child_by_field_name("object"),
-                inner_left.child_by_field_name("object"),
-            ) else {
-                return false;
-            };
-            context.text(crate::java::types::expr::unwrap(a))
-                == context.text(crate::java::types::expr::unwrap(b))
-        }
-        _ => false,
-    };
-    same_receiver && key(left).is_some() && key(left) == key(inner_left)
-}
-
 /// The member of a class body that holds a node, and whether a lambda lies in between.
 fn member_of(node: Node) -> Option<(Node, bool)> {
     let mut lambda = false;

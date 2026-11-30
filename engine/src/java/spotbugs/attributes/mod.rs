@@ -44,7 +44,6 @@ pub struct Write {
     /// A load or store that only copies the field into itself on the same object, `this.f = this.f`.
     pub copy: bool,
     /// A double assignment of the same field, `f = f = expr`.
-    pub double_assign: bool,
     pub file: String,
     pub line: usize,
     /// The stored value is an array with no elements.
@@ -158,7 +157,6 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
             } else {
                 writes::copies_itself(context, node)
             };
-            let double_assign = store && writes::double_assigns(context, node);
             notes.writes.push(Write {
                 store,
                 package: context.resolver.scope.package.clone(),
@@ -167,7 +165,6 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 order,
                 code,
                 copy,
-                double_assign,
                 file: path.clone(),
                 line,
                 empty,
@@ -303,7 +300,6 @@ fn written_accesses(context: &Context, names: &HashSet<String>, notes: &mut Note
                     order: order(at),
                     code: (false, usize::MAX - 1, 1, place * 65_536 + at),
                     copy: false,
-                    double_assign: false,
                     file: path.clone(),
                     line: access.line,
                     empty: false,
