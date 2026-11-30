@@ -7934,6 +7934,7 @@
 ["dead_stores28/p/D.java", "SA_LOCAL_SELF_ASSIGNMENT", 22, "Self assignment of y in p.D.s19()"],
 ["dead_stores28/p/D.java", "SA_LOCAL_SELF_ASSIGNMENT", 23, "Self assignment of y in p.D.s20(boolean)"],
 ["dead_stores28/p/D.java", "SA_LOCAL_SELF_ASSIGNMENT", 24, "Self assignment of y in p.D.s21()"],
+["dumb_bits4/p/A.java", "BIT_IOR_OF_SIGNED_BYTE", 6, "Bitwise OR of signed byte value computed in p.A.n3(byte)"],
 ["dumb_bits1/p/A.java", "BIT_IOR_OF_SIGNED_BYTE", 7, "Bitwise OR of signed byte value computed in p.A.ior1(byte[], int)"],
 ["dumb_bits1/p/A.java", "BIT_IOR_OF_SIGNED_BYTE", 8, "Bitwise OR of signed byte value computed in p.A.ior2(byte, int)"],
 ["dumb_bits1/p/A.java", "BIT_IOR_OF_SIGNED_BYTE", 9, "Bitwise OR of signed byte value computed in p.A.ior3(byte[])"],
