@@ -191,7 +191,8 @@ fn constructor_outer(resolver: &Resolver, creation: Node) -> Option<String> {
     instance_around(resolver, crate::engine::source::ancestor(around, TYPE_DECLARATIONS)?)
 }
 
-/// Whether a class declaration stands among statements rather than among the members of a class or at the top of a file.
+/// Whether a class declaration stands among statements rather than among the members of a class or at the top of a
+/// file. A constructor's body holds statements like a block does.
 pub fn declared_locally(declaration: Node) -> bool {
-    parent(declaration).is_some_and(|holder| !holder.kind().ends_with("_body") && !matches!(holder.kind(), "program" | "enum_body_declarations"))
+    parent(declaration).is_some_and(|holder| (holder.kind() == "constructor_body" || !holder.kind().ends_with("_body")) &&!matches!(holder.kind(), "program" | "enum_body_declarations"))
 }
