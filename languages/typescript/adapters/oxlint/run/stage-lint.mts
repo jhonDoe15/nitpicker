@@ -59,28 +59,57 @@ function stageLinter(
   return (files) => lintStage({ ...run, configPath, files, typeAware });
 }
 
+async function lintConfig(
+  run: StageRun,
+  config: StageConfig,
+): Promise<{ typeAware: boolean; results: LintResult[] }> {
+  const lintFiles = stageLinter(run, config);
+  const reports = await Promise.allSettled(
+    config.typeAware
+      ? [lintInPrograms({ ...run, files: config.files }, lintFiles)]
+      : fileSlices(config.files).map(lintFiles),
+  );
+  const failed = reports.find(
+    (report): report is PromiseRejectedResult => report.status === 'rejected',
+  );
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
+  return {
+    typeAware: config.typeAware,
+    results: reports.flatMap((report) => (report.status === 'fulfilled' ? report.value : [])),
+  };
+}
+
+/**
+ * Lints the stage configs. When the memory admission of `settledBeside` allows it, the
+ * type-aware config starts beside the plain one instead of after it, so the wall time is
+ * the longest pass rather than the sum; each config keeps its own slice count, so the
+ * number of processes per config does not change. Otherwise the configs run one by one.
+ * Every pass is awaited before a failure is thrown, so no process outlives the call.
+ */
 export async function lintConfigs({
   configs,
+  memory = machineMemory(),
   ...run
-}: StageRun & { readonly configs: readonly StageConfig[] }): Promise<LintResult[]> {
+}: StageRun & {
+  readonly configs: readonly StageConfig[];
+  readonly memory?: number;
+}): Promise<LintResult[]> {
+  const fileCount = new Set(configs.flatMap(({ files }) => files)).size;
   const passes: { typeAware: boolean; results: LintResult[] }[] = [];
-  for (const config of configs) {
-    const lintFiles = stageLinter(run, config);
-    const reports = await Promise.allSettled(
-      config.typeAware
-        ? [lintInPrograms({ ...run, files: config.files }, lintFiles)]
-        : fileSlices(config.files).map(lintFiles),
-    );
-    const failed = reports.find(
-      (report): report is PromiseRejectedResult => report.status === 'rejected',
-    );
-    if (failed !== undefined) {
-      throw failed.reason;
+  if (runsBesideTypeChecks(fileCount, memory)) {
+    const settled = await Promise.allSettled(configs.map((config) => lintConfig(run, config)));
+    for (const outcome of settled) {
+      if (outcome.status === 'rejected') {
+        throw outcome.reason;
+      }
+      passes.push(outcome.value);
     }
-    passes.push({
-      typeAware: config.typeAware,
-      results: reports.flatMap((report) => (report.status === 'fulfilled' ? report.value : [])),
-    });
+  } else {
+    for (const config of configs) {
+      passes.push(await lintConfig(run, config));
+    }
   }
   return mergedPassResults(passes);
 }
