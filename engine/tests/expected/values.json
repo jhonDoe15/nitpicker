@@ -146,6 +146,10 @@
 ["schedules/Refreshers.java", "AvoidCatchingGenericException", 54, 22],
 ["schedules/Refreshers.java", "AvoidCatchingGenericException", 61, 22],
 ["schedules/Refreshers.java", "AvoidCatchingGenericException", 98, 18],
+["schedules/Refreshers.java", "AvoidCatchingGenericException", 115, 26],
 ["schedules/Refreshers.java", "ScheduledTaskStopsOnFailure", 46, 9],
-["schedules/Refreshers.java", "SpringDataNoFlush", 46, 45]
+["schedules/Refreshers.java", "ScheduledTaskStopsOnFailure", 104, 9],
+["schedules/Refreshers.java", "SpringDataNoFlush", 46, 45],
+["schedules/Refreshers.java", "SpringDataNoFlush", 107, 17],
+["schedules/Refreshers.java", "SpringDataNoFlush", 114, 21]
 ]

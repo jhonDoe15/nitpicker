@@ -4542,6 +4542,9 @@ return
                 else if ($a/self::MethodReference[*[1][self::ThisExpression]])
                 then (let $ms := $a/ancestor::ClassBody[1]/MethodDeclaration[@Name = $a/@MethodName]
                       return $ms[count($ms) = 1][FormalParameters/@Size = 0]/Block)
+                else if ($a/self::ConstructorCall[AnonymousClassDeclaration])
+                then (let $ms := $a/AnonymousClassDeclaration/ClassBody/MethodDeclaration[@Name = 'run'][FormalParameters/@Size = 0]
+                      return $ms[count($ms) = 1]/Block)
                 else ()
    return exists($body) and not($broad($body))
           and (some $c in $body/descendant-or-self::MethodCall satisfies $unprotected($c, $body) and $isIo($c))]
