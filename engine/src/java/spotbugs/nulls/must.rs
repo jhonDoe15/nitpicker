@@ -142,6 +142,7 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
                         }
                         Effect::Checked(path, _) => set(&mut now, *path, false),
                         Effect::Asserted => now.iter_mut().for_each(|word| *word = 0),
+                        Effect::MayBeNull(_) => {}
                     }
                 }
             }

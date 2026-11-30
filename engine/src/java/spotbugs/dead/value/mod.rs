@@ -70,10 +70,16 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>
         "binary_expression" | "unary_expression" if tests(context, value) == Some(true) => Value::Other,
         "binary_expression" if operator.is_some_and(|operator| BOOLEAN.contains(&operator)) => Value::Constant { wide: false },
         "unary_expression" if operator == Some("!") => Value::Constant { wide: false },
-        "ternary_expression" | "switch_expression" => match last_arm(value).map(|last| of(context, layout, last, target)) {
-            Some(Value::Copy(_) | Value::Field) | None => Value::Other,
-            Some(last) => last,
-        },
+        "ternary_expression" | "switch_expression" => {
+            let null_test = value.kind() == "ternary_expression"
+                && boolean_arms(value)
+                && value.child_by_field_name("condition").is_some_and(|condition| tests(context, condition) == Some(true));
+            match last_arm(value).map(|last| of(context, layout, last, target)) {
+                Some(Value::Copy(_) | Value::Field) | None => Value::Other,
+                Some(Value::Constant { wide: false }) if null_test => Value::Other,
+                Some(last) => last,
+            }
+        }
         "cast_expression" => {
             let Some(inner) = value.child_by_field_name("value") else { return Value::Other };
             if dropped(context, value, inner) { of(context, layout, inner, target) } else { Value::Other }
@@ -174,8 +180,14 @@ fn field(context: &Context, layout: &Layout, node: Node) -> Value {
     };
     match found {
         Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0 => Value::Field,
+        Some(Binding::Local(_)) => Value::Field,
         _ => Value::Other,
     }
+}
+
+fn boolean_arms(node: Node) -> bool {
+    let arms = (node.child_by_field_name("consequence").map(unwrap), node.child_by_field_name("alternative").map(unwrap));
+    matches!(arms, (Some(a), Some(b)) if matches!((a.kind(), b.kind()), ("true", "false") | ("false", "true")))
 }
 
 /// The value under the casts the compiler writes no instruction for.
