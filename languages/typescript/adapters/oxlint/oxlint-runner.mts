@@ -18,7 +18,7 @@ import { residualResults, residualRun } from './run/residual-run.mts';
 import { withTreeFile } from './stage/tree-file.mts';
 import { type LintTiming, type StageRun, lintConfigs, settledBeside } from './run/stage-lint.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { seedRepositoryTree } from '../../../../shared/project-files/seeded/seeded-trees.mts';
+import { seedRepositoryTree } from '../../../../shared/project-files/project-files.mts';
 import { oxlintBinary, spawnJson } from './oxlint-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {

@@ -3,11 +3,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
 import { useProjectFixtures } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
-import { projectFilePaths } from '../project-files.mts';
+import { projectFilePaths, seedRepositoryTree } from '../project-files.mts';
 import { loadTree } from '../repository-listing.mts';
 import {
   SEEDED_TREE_VARIABLE,
-  seedRepositoryTree,
   seedTreesFrom,
   seededTree,
 } from './seeded-trees.mts';
@@ -37,6 +36,23 @@ describe('seeded repository trees', () => {
     seedTreesFrom(file);
     expect(seededTree(root)).toEqual(loadTree(root));
     expect(seededTree(path.join(root, 'src'))).toBeUndefined();
+  });
+
+  it('seeds many stages of one run from a single git listing', () => {
+    const root = gitProject(SOURCES);
+    const logFile = path.join(temporaryRoot(), 'git.log');
+    writeFileSync(logFile, '');
+    tracedGit(logFile);
+    seedRepositoryTree(path.join(root, 'src'), path.join(temporaryRoot(), 'first.json'));
+    const afterFirst = gitCalls(logFile).length;
+
+    const second = path.join(temporaryRoot(), 'second.json');
+    seedRepositoryTree(path.join(root, 'src', 'deep'), second);
+
+    expect(afterFirst).toBeGreaterThan(0);
+    expect(gitCalls(logFile)).toHaveLength(afterFirst);
+    seedTreesFrom(second);
+    expect(seededTree(root)?.files).toEqual(['README.md', 'src/a.ts', 'src/deep/b.ts']);
   });
 
   it('seeds nothing outside a repository', () => {
