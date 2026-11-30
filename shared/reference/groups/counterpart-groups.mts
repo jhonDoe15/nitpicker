@@ -17,6 +17,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'JvmHeapWithoutGoal',
     typescript: 'nitpicker/require-jvm-heap-goal',
+    python: 'jvm-heap-without-goal',
   },
   {
     java: 'WholeListJsonText',

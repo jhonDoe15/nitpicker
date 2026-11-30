@@ -1,0 +1,7 @@
+[
+  {
+    "tool": "python-rules",
+    "rule": "jvm-heap-without-goal",
+    "mention": "GCTimeRatio"
+  }
+]

@@ -2917,6 +2917,7 @@ t)`, `asyncio.timeout(t)`, `fail_after(t)`, `wait(t)`) inside `pytest.raises` or
   conversion error (or typed route converter / serializer / pydantic model). Test files are skipped.
 - Subprocess rules: `growing-process-arguments` (project-sized listings or joined paths passed as command arguments),
   `unguarded-option-list` (filtered/discovered list passed to a `--flag` without an emptiness guard),
+  `jvm-heap-without-goal` (`java` started in a loop or pool with a heap ceiling and no heap goal),
   `status-only-spawn-check` (`Popen.poll()` or unwaited `proc.returncode` treated as success when `None`),
   `stderr-as-failure` (failing on non-empty `stderr` instead of `returncode != 0`), `head-cut-error-output`
   (truncating subprocess output to its front in an error or log), and `wrapper-only-timeout` (a timeout on a shell or
