@@ -71,8 +71,24 @@ fn chain_messages(node: Node, source: &str) -> Vec<String> {
     chain_slips(node, &operator, source, in_boolean_context(node)).into_iter().map(|slip| slip_message(slip, &operator)).collect()
 }
 
+/// Operator expressions nested this deep never come from a person. Every chain head and operand is normalized from
+/// its whole subtree, so cost grows faster than linearly with depth (minutes at 1,500 levels) and the recursive
+/// walks approach the stack limit; a file nested past this is skipped, as typescript-estree refuses such input.
+const MAX_NESTING: usize = 200;
+
+fn is_operator_expression(node: Node) -> bool {
+    matches!(node.kind(), "BinaryExpression" | "LogicalExpression" | "AssignmentExpression")
+}
+
+fn nested_too_deep(node: Node) -> bool {
+    is_operator_expression(node) && node.ancestors().filter(|ancestor| is_operator_expression(*ancestor)).nth(MAX_NESTING).is_some()
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
+    if view.nodes().any(nested_too_deep) {
+        return;
+    }
     let source = context.file.text;
     let mut found = Vec::new();
     for node in view.nodes() {
