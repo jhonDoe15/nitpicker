@@ -1,16 +1,41 @@
 //! The questions the rule asks about a catch clause, a logger call and the caught value, in the order of the JS rule.
+use super::super::caught_variables::variable_ranges;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub const ERROR_FIELD: &str = "err-field";
 const LOG_METHODS: [&str; 6] = ["trace", "debug", "info", "warn", "error", "fatal"];
 
+/// One catch clause's state. The reference positions of the variables are collected as the variables are added, so each
+/// question about a node is a lookup, not a rescan of every reference.
 pub struct Catch<'v> {
-    pub variables: Vec<SymbolId>,
-    pub caught: Vec<SymbolId>,
+    variables: BTreeSet<(u32, u32)>,
+    caught: HashSet<u32>,
     pub initializers: HashMap<String, Node<'v>>,
+}
+
+impl Catch<'_> {
+    pub fn new(scopes: &Scopes, declared: &[SymbolId]) -> Self {
+        let mut state = Catch { variables: BTreeSet::new(), caught: HashSet::new(), initializers: HashMap::new() };
+        state.add_variables(scopes, declared);
+        state.add_caught(scopes, declared);
+        state
+    }
+
+    pub fn add_variables(&mut self, scopes: &Scopes, symbols: &[SymbolId]) {
+        self.variables.extend(variable_ranges(scopes, symbols));
+    }
+
+    pub fn add_caught(&mut self, scopes: &Scopes, symbols: &[SymbolId]) {
+        self.caught.extend(symbols.iter().flat_map(|symbol| scopes.references(*symbol)).map(|reference| reference.identifier.start()));
+    }
+
+    pub fn references_caught(&self, node: Node) -> bool {
+        // Identifier ranges never overlap, so the first one at or after the node start has the smallest end.
+        self.variables.range((node.start(), 0)..).next().is_some_and(|(_, end)| *end <= node.end())
+    }
 }
 
 pub fn is_logger_call(call: Node) -> bool {
@@ -21,10 +46,6 @@ pub fn is_logger_call(call: Node) -> bool {
                 property.is("Identifier") && property.name().is_some_and(|name| LOG_METHODS.contains(&name.as_ref()))
             })
     })
-}
-
-pub fn references_caught(scopes: &Scopes, node: Node, variables: &[SymbolId]) -> bool {
-    variables.iter().any(|variable| scopes.references(*variable).iter().any(|reference| node.contains(reference.identifier)))
 }
 
 fn unwrap(node: Option<Node>) -> Option<Node> {
@@ -38,19 +59,18 @@ fn unwrap(node: Option<Node>) -> Option<Node> {
     Some(current)
 }
 
-pub fn is_caught_value(scopes: &Scopes, node: Option<Node>, caught: &[SymbolId]) -> bool {
-    let Some(inner) = unwrap(node).filter(|inner| inner.is("Identifier")) else { return false };
-    caught.iter().any(|variable| scopes.references(*variable).iter().any(|reference| reference.identifier == inner))
+pub fn is_caught_value(node: Option<Node>, state: &Catch) -> bool {
+    unwrap(node).filter(|inner| inner.is("Identifier")).is_some_and(|inner| state.caught.contains(&inner.start()))
 }
 
-pub fn has_caught_argument(scopes: &Scopes, call: Node, caught: &[SymbolId]) -> bool {
+pub fn has_caught_argument(call: Node, state: &Catch) -> bool {
     call.nodes("arguments").into_iter().any(|argument| {
-        is_caught_value(scopes, Some(argument), caught)
+        is_caught_value(Some(argument), state)
             || (argument.is("ObjectExpression")
                 && argument
                     .nodes("properties")
                     .into_iter()
-                    .any(|property| property.is("Property") && is_caught_value(scopes, property.node("value"), caught)))
+                    .any(|property| property.is("Property") && is_caught_value(property.node("value"), state)))
     })
 }
 
@@ -87,13 +107,13 @@ pub fn follow<'v>(first: Option<Node<'v>>, initializers: &HashMap<String, Node<'
     }
 }
 
-pub fn has_error_field(scopes: &Scopes, call: Node, state: &Catch) -> bool {
+pub fn has_error_field(call: Node, state: &Catch) -> bool {
     let arguments = call.nodes("arguments");
     let fields = follow(arguments.first().copied(), &state.initializers);
     let Some(property) = error_property(fields) else { return false };
     let Some(value) = property.node("value") else { return false };
     !value.is("MemberExpression")
-        && references_caught(scopes, value, &state.variables)
+        && state.references_caught(value)
         && arguments.len() == 2
         && has_message_argument(call)
 }
