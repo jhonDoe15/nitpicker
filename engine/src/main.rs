@@ -60,6 +60,10 @@ fn main() {
         java::cpd::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("java-structure") {
+        java::structure::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-structure") {
         typescript_structure(&args[1..]);
         return;

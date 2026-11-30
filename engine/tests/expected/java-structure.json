@@ -1,0 +1,512 @@
+[
+ {
+  "file": "src/main/java/demo/Flow.java",
+  "name": "Flow.chain",
+  "start": 8,
+  "end": 25,
+  "lines": 18,
+  "statements": 11,
+  "maxControlNesting": 3,
+  "parameters": 1,
+  "complexity": 7,
+  "signature": "Flow.chain(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Flow.java",
+  "name": "Flow.resources",
+  "start": 27,
+  "end": 35,
+  "lines": 9,
+  "statements": 4,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Flow.resources(String)",
+  "parameterTypes": [
+   "String"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Flow.java",
+  "name": "Flow.loops",
+  "start": 37,
+  "end": 52,
+  "lines": 16,
+  "statements": 12,
+  "maxControlNesting": 2,
+  "parameters": 1,
+  "complexity": 4,
+  "signature": "Flow.loops(List<String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Flow.java",
+  "name": "Flow.nestedControl",
+  "start": 54,
+  "end": 70,
+  "lines": 17,
+  "statements": 10,
+  "maxControlNesting": 4,
+  "parameters": 1,
+  "complexity": 5,
+  "signature": "Flow.nestedControl(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.SUPPLIER",
+  "start": 18,
+  "end": 24,
+  "lines": 7,
+  "statements": 4,
+  "maxControlNesting": 1,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.SUPPLIER",
+  "lambda": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.LENGTH",
+  "start": 25,
+  "end": 25,
+  "lines": 1,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Shapes.LENGTH",
+  "lambda": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.PICK",
+  "start": 26,
+  "end": 26,
+  "lines": 1,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.PICK",
+  "initializer": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.<clinit>",
+  "start": 30,
+  "end": 34,
+  "lines": 5,
+  "statements": 2,
+  "maxControlNesting": 1,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.<clinit>",
+  "initializer": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.<init>",
+  "start": 36,
+  "end": 38,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.<init>",
+  "initializer": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Shapes",
+  "start": 43,
+  "end": 45,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.Shapes()",
+  "parameterTypes": [],
+  "privateEmptyConstructor": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Shapes",
+  "start": 47,
+  "end": 49,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Shapes.Shapes(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.largest",
+  "start": 51,
+  "end": 71,
+  "lines": 21,
+  "statements": 4,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 2,
+  "signature": "Shapes.largest(List<? extends U>, U[], int[][], T)",
+  "parameterTypes": [
+   "List",
+   "Number[]",
+   "int[][]",
+   "Comparable"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.largest.order",
+  "start": 52,
+  "end": 52,
+  "lines": 1,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "Shapes.largest.order",
+  "lambda": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.largest.task",
+  "start": 53,
+  "end": 56,
+  "lines": 4,
+  "statements": 2,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.largest.task",
+  "lambda": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.largest.task.inner",
+  "start": 54,
+  "end": 54,
+  "lines": 1,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.largest.task.inner",
+  "lambda": true
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.<anonymous>.toString",
+  "start": 58,
+  "end": 61,
+  "lines": 4,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.<anonymous>.toString()",
+  "parameterTypes": []
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Local.run",
+  "start": 64,
+  "end": 68,
+  "lines": 5,
+  "statements": 2,
+  "maxControlNesting": 1,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.Local.run()",
+  "parameterTypes": []
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.generic",
+  "start": 73,
+  "end": 74,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 4,
+  "complexity": 1,
+  "signature": "Shapes.generic(Map<String, List<Integer>>, Map.Entry<String, Integer>, java.util.List<String>, String[])",
+  "parameterTypes": [
+   "Map",
+   "Entry",
+   "List",
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.annotated",
+  "start": 76,
+  "end": 77,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 3,
+  "complexity": 1,
+  "signature": "Shapes.annotated(List<@Tag String>, int, int[])",
+  "parameterTypes": [
+   "List",
+   "int",
+   "int[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.erase",
+  "start": 79,
+  "end": 80,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 3,
+  "complexity": 1,
+  "signature": "Shapes.erase(E, List<E>, E[])",
+  "parameterTypes": [
+   "Object",
+   "List",
+   "Object[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Derived.make",
+  "start": 90,
+  "end": 93,
+  "lines": 4,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.Derived.make()",
+  "parameterTypes": []
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Limits.twice",
+  "start": 99,
+  "end": 101,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Shapes.Limits.twice(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Level.<anonymous>.weight",
+  "start": 109,
+  "end": 112,
+  "lines": 4,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 2,
+  "signature": "Shapes.Level.<anonymous>.weight()",
+  "parameterTypes": []
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Level.Level",
+  "start": 117,
+  "end": 119,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Shapes.Level.Level(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Level.weight",
+  "start": 121,
+  "end": 123,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 0,
+  "complexity": 1,
+  "signature": "Shapes.Level.weight()",
+  "parameterTypes": []
+ },
+ {
+  "file": "src/main/java/demo/Shapes.java",
+  "name": "Shapes.Pair.Pair",
+  "start": 127,
+  "end": 131,
+  "lines": 5,
+  "statements": 2,
+  "maxControlNesting": 1,
+  "parameters": 2,
+  "complexity": 2,
+  "signature": "Shapes.Pair.Pair(String, int)",
+  "parameterTypes": [
+   "String",
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.oldStyle",
+  "start": 15,
+  "end": 25,
+  "lines": 11,
+  "statements": 8,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 4,
+  "signature": "Switches.oldStyle(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.arrow",
+  "start": 27,
+  "end": 33,
+  "lines": 7,
+  "statements": 4,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Switches.arrow(Kind)",
+  "parameterTypes": [
+   "Kind"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.arrowStatement",
+  "start": 35,
+  "end": 40,
+  "lines": 6,
+  "statements": 5,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 3,
+  "signature": "Switches.arrowStatement(Kind)",
+  "parameterTypes": [
+   "Kind"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.arrowBlock",
+  "start": 42,
+  "end": 49,
+  "lines": 8,
+  "statements": 4,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Switches.arrowBlock(Kind)",
+  "parameterTypes": [
+   "Kind"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.area",
+  "start": 51,
+  "end": 57,
+  "lines": 7,
+  "statements": 7,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 3,
+  "signature": "Switches.area(Shape)",
+  "parameterTypes": [
+   "Shape"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.describe",
+  "start": 59,
+  "end": 64,
+  "lines": 6,
+  "statements": 4,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 5,
+  "signature": "Switches.describe(Object)",
+  "parameterTypes": [
+   "Object"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.yielding",
+  "start": 66,
+  "end": 74,
+  "lines": 9,
+  "statements": 5,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Switches.yielding(int)",
+  "parameterTypes": [
+   "int"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.nullDefault",
+  "start": 76,
+  "end": 80,
+  "lines": 5,
+  "statements": 2,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "Switches.nullDefault(Object)",
+  "parameterTypes": [
+   "Object"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.pick",
+  "start": 82,
+  "end": 84,
+  "lines": 3,
+  "statements": 1,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 3,
+  "signature": "Switches.pick(List<Integer>, boolean)",
+  "parameterTypes": [
+   "List",
+   "boolean"
+  ]
+ }
+]
