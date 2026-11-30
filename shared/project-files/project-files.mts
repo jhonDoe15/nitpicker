@@ -42,8 +42,6 @@ function listedPaths(
   return inside.filter((file) => !isSkipped(path.posix.dirname(file)));
 }
 
-// Seeds a child process with the listing this process already holds. The listing comes from the
-// in-process cache, so the many stages of one run share one `git ls-files` instead of one each.
 export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
   const repository = repositoryOf(path.resolve(directory));
   return repository === undefined ? {} : writeTreeSeed(repository.top, repository.tree, file);

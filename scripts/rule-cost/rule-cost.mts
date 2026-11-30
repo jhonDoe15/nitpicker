@@ -1,7 +1,7 @@
 import { globSync } from 'node:fs';
 import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../languages/typescript/preset/eslint-plugin/index.mts';
 import { warmTypes } from './type-warmup.mts';
 import { evenSample, ruleCosts, ruleTimes, unexpectedCosts } from './costly-rules.mts';
@@ -35,7 +35,7 @@ function sampledFiles(requested: number): string[] {
 }
 
 function ownRulesConfig(): Linter.Config[] {
-  const parser: Linter.Parser = tseslint.parser;
+  const parser: Linter.Parser = typescriptParser;
   const plugin: ESLint.Plugin = nitpickerRules;
   return [
     {

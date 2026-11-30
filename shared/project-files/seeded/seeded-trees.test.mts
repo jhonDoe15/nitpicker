@@ -2,14 +2,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
-import { useProjectFixtures } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
+import {
+  ageTree,
+  useProjectFixtures,
+} from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { projectFilePaths, seedRepositoryTree } from '../project-files.mts';
 import { loadTree } from '../repository-listing.mts';
-import {
-  SEEDED_TREE_VARIABLE,
-  seedTreesFrom,
-  seededTree,
-} from './seeded-trees.mts';
+import { SEEDED_TREE_VARIABLE, seedTreesFrom, seededTree } from './seeded-trees.mts';
 
 const { temporaryRoot, outsideGit, gitProject, tracedGit } = useProjectFixtures();
 
@@ -40,6 +39,7 @@ describe('seeded repository trees', () => {
 
   it('seeds many stages of one run from a single git listing', () => {
     const root = gitProject(SOURCES);
+    ageTree(root);
     const logFile = path.join(temporaryRoot(), 'git.log');
     writeFileSync(logFile, '');
     tracedGit(logFile);

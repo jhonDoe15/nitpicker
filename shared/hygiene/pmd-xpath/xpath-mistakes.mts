@@ -150,9 +150,6 @@ export function severalNodeUses(xpath: string): string[] {
   return [...new Set(operands.flatMap((operand) => unguardedSteps(operand, xpath)))];
 }
 
-// An element name PMD has no node type for selects nothing and raises no message, so the branch is
-// dead. Capitalised names after `$`, `@`, a word or a single `:` are variables, attributes or
-// prefixed names, and a name before `(` is a function or a kind test.
 const ELEMENT_NAME = /(?<![\w$@.-])(?<!(?<!:):)([A-Z]\w*)(?![\w(:-])/gu;
 
 export function unknownNodeNames(xpath: string): string[] {

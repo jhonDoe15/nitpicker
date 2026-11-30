@@ -1,5 +1,3 @@
-// Concrete node types of PMD 7.16.0's Java tree, the element names an XPath rule can select.
-// Generated from the PMD jar; the engine keeps the same list in tests/rules/pmd-node-names.txt.
 export const PMD_JAVA_NODE_NAMES: ReadonlySet<string> = new Set([
   'AmbiguousName',
   'Annotation',

@@ -63,8 +63,11 @@ function writeRecords(handle: number, top: string, tree: TreeListing): void {
   }
 }
 
-// Writes an already listed repository tree for a child process to read back through seededTree.
-export function writeTreeSeed(top: string, tree: TreeListing, file: string): Record<string, string> {
+export function writeTreeSeed(
+  top: string,
+  tree: TreeListing,
+  file: string,
+): Record<string, string> {
   const handle = openSync(file, 'w');
   try {
     writeRecords(handle, top, tree);
