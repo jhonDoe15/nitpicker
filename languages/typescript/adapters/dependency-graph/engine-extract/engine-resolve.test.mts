@@ -12,17 +12,7 @@ const POLICY_TSCONFIG = path.resolve(
   '../../../preset/defaults/tsconfig.quality.json',
 );
 const CRUISER = new URL('../', import.meta.resolve('dependency-cruiser'));
-const NAMES = [
-  './b',
-  './c',
-  './d',
-  './e.js',
-  './f.json',
-  '../up/g',
-  './h',
-  './i',
-  './missing',
-];
+const NAMES = ['./b', './c', './d', './e.js', './f.json', '../up/g', './h', './i', './missing'];
 const ANSWERED = ['./b', './c', './f.json', '../up/g', './h', './i'];
 
 const FILES: Readonly<Record<string, string>> = {
@@ -53,12 +43,16 @@ afterAll(() => {
 
 type Call = (...args: unknown[]) => unknown;
 
+function callable(value: unknown): value is Call {
+  return typeof value === 'function';
+}
+
 function callOf(module: unknown, name: string): Call {
   const member = fieldOf(module, name);
-  if (typeof member !== 'function') {
+  if (!callable(member)) {
     throw new Error(`dependency-cruiser has no ${name} function`);
   }
-  return (...args) => Reflect.apply(member, undefined, args);
+  return member;
 }
 
 async function cruiserResolve(extensions: readonly string[], name: string): Promise<string> {
@@ -66,7 +60,10 @@ async function cruiserResolve(extensions: readonly string[], name: string): Prom
     await import(new URL('main/resolve-options/normalize.mjs', CRUISER).href),
     'default',
   );
-  const resolve = callOf(await import(new URL('extract/resolve/resolve.mjs', CRUISER).href), 'resolve');
+  const resolve = callOf(
+    await import(new URL('extract/resolve/resolve.mjs', CRUISER).href),
+    'resolve',
+  );
   const options = await normalize(
     {},
     {
@@ -80,16 +77,20 @@ async function cruiserResolve(extensions: readonly string[], name: string): Prom
 }
 
 describe('relative name resolution on the engine', () => {
-  it.skipIf(!hasEngine)('answers the names it can and each answer is what enhanced-resolve finds', async () => {
-    const extensions = ['.ts', '.tsx', '.js', '.json'];
-    const answers = engineExtraction(
-      { baseDirectory: folder, files: ['src/a.ts'], extensions },
-      { ...process.env, [ENGINE_SWITCH]: 'required' },
-    ).get('src/a.ts')?.resolved;
+  it.skipIf(!hasEngine)(
+    'answers the names it can and each answer is what enhanced-resolve finds',
+    async () => {
+      const extensions = ['.ts', '.tsx', '.js', '.json'];
+      const answers = engineExtraction(
+        { baseDirectory: folder, files: ['src/a.ts'], extensions },
+        { ...process.env, [ENGINE_SWITCH]: 'required' },
+      ).get('src/a.ts')?.resolved;
 
-    expect([...(answers?.keys() ?? [])].sort()).toEqual([...ANSWERED].sort());
-    for (const [name, file] of answers ?? []) {
-      expect(file, name).toBe(await cruiserResolve(extensions, name));
-    }
-  });
+      expect([...(answers?.keys() ?? [])].sort()).toEqual([...ANSWERED].sort());
+      const matches = await Promise.all(
+        ANSWERED.map(async (name) => [name, await cruiserResolve(extensions, name)] as const),
+      );
+      expect(answers).toEqual(new Map(matches));
+    },
+  );
 });
