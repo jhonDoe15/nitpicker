@@ -1918,7 +1918,7 @@ runs first gave it one (a field initializer or initializer block before the use,
   value's local (a postfix `x++` is not named, `Character.valueOf(c)` is `c`), field or called method, else the
   method; a local captured by an anonymous class is placed at the variable, not at `val$` (#2693).
 - RV_ABSOLUTE_VALUE_OF_HASHCODE: `Math.abs(int)` or `StrictMath.abs(int)` of `hashCode()` (any receiver, not
-  `super.`, a string constant or a receiver typed by an interface) or `System.identityHashCode`, directly or
+  `super.`, a string constant, also a concatenation javac folds such as `"x" + 1`, or a receiver typed by an interface, except a type variable bounded by several types, whose first bound may be an interface) or `System.identityHashCode`, directly or
   through a local holding only those; not `Objects.hashCode`,
   `Objects.hash` or `Arrays.hashCode`. RV_ABSOLUTE_VALUE_OF_RANDOM_INT: the same of `nextInt()` or `nextLong()`
   written against `java.util.Random` or `java.security.SecureRandom` (not a subclass, `ThreadLocalRandom` or

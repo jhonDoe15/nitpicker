@@ -6160,6 +6160,8 @@
 ["dumb_randoms2/p/A.java", "RV_REM_OF_RANDOM_INT", 7, "function:p.A.c3(Random, int)"],
 ["dumb_randoms2/p/A.java", "RV_REM_OF_RANDOM_INT", 8, "function:p.A.c4(Random)"],
 ["dumb_randoms2/p/A.java", "PREDICTABLE_RANDOM", 4, "function:new p.A$R()"],
+["dumb_hash_receivers/p/A.java", "RV_ABSOLUTE_VALUE_OF_HASHCODE", 6, "function:p.A.h3(int)"],
+["dumb_hash_receivers/p/A.java", "RV_ABSOLUTE_VALUE_OF_HASHCODE", 7, "function:p.A.h4(Shape)"],
 ["dumb_randoms3/p/A.java", "DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE", 22, "function:java.math.BigDecimal.valueOf(double)"],
 ["dumb_randoms3/p/A.java", "DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE", 26, "function:java.math.BigDecimal.valueOf(double)"],
 ["dumb_randoms3/p/A.java", "DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE", 31, "function:java.math.BigDecimal.valueOf(double)"],

@@ -8377,6 +8377,8 @@
 ["dumb_randoms2/p/A.java", "INT_BAD_REM_BY_1", 26, "Integer remainder modulo 1 computed in p.A.c22(Object, int[])"],
 ["dumb_randoms2/p/A.java", "RV_REM_OF_HASHCODE", 26, "Remainder of hashCode could be negative in p.A.c22(Object, int[])"],
 ["dumb_randoms2/p/A.java", "RV_REM_OF_RANDOM_INT", 27, "Remainder of 32-bit signed random integer computed in p.A.c23(Random, int[])"],
+["dumb_hash_receivers/p/A.java", "RV_ABSOLUTE_VALUE_OF_HASHCODE", 6, "Bad attempt to compute absolute value of signed 32-bit hashcode in p.A.h3(int)"],
+["dumb_hash_receivers/p/A.java", "RV_ABSOLUTE_VALUE_OF_HASHCODE", 7, "Bad attempt to compute absolute value of signed 32-bit hashcode in p.A.h4(Shape)"],
 ["dumb_randoms3/p/A.java", "URF_UNREAD_FIELD", 8, "Unread field: p.A.fi"],
 ["dumb_randoms3/p/A.java", "RV_REM_OF_HASHCODE", 9, "Remainder of hashCode could be negative in p.A.c5(Object, int)"],
 ["dumb_randoms3/p/A.java", "RV_REM_OF_HASHCODE", 17, "Remainder of hashCode could be negative in p.A.c13(Object, int)"],
