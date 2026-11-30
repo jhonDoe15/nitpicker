@@ -27,15 +27,22 @@ const ELISION_OPTIONS = [
   'emitDecoratorMetadata',
 ];
 
-const { scannableExtensions } = (await import(
-  new URL('../extract/transpile/meta.mjs', import.meta.resolve('dependency-cruiser')).href
-)) as { scannableExtensions: readonly string[] };
+const extractionMetadata = URL.parse(
+  '../extract/transpile/meta.mjs',
+  import.meta.resolve('dependency-cruiser'),
+);
+if (extractionMetadata === null) {
+  throw new Error('Cannot locate dependency-cruiser extraction metadata');
+}
+const metadata: unknown = await import(extractionMetadata.href);
+function stringExtensions(value: unknown): string[] {
+  return listOf(value).filter((extension): extension is string => typeof extension === 'string');
+}
 
+const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
 const extracted = new Map<string, EngineExtraction>();
-// Relative module names the engine resolved, keyed by the directory of the file and the name, with the extension
-// list the engine used: dependency-cruiser's own options must match it before an answer is used.
 const resolvedByDirectory = new Map<string, string>();
-let resolvedExtensions: readonly string[] = [];
+const resolution = { extensions: scannableExtensions };
 const RESOLVE_PLUGIN = 'TsconfigPathsPlugin';
 
 function isEngineFile(fileName: string): boolean {
@@ -64,28 +71,25 @@ export function transpilesLikeEngine(transpileOptions: unknown): boolean {
 
 function resolveExtensionsOf(options: CruiseOptions): readonly string[] {
   const configured = listOf(fieldOf(options['enhancedResolveOptions'], 'extensions'));
-  return configured.length > 0
-    ? configured.filter((extension): extension is string => typeof extension === 'string')
-    : scannableExtensions;
+  return configured.length > 0 ? stringExtensions(configured) : scannableExtensions;
 }
 
 function isTsconfigPathsPlugin(plugin: unknown): boolean {
   return plugin instanceof Object && plugin.constructor.name === RESOLVE_PLUGIN;
 }
 
-function isEmpty(value: unknown): boolean {
-  return value === undefined || value === null || Object.keys(fieldsOf(value)).length === 0;
-}
-
 /** Whether enhanced-resolve, as configured by these options, resolves a relative name the way the engine does. */
 export function resolvesLikeEngine(options: CruiseOptions, cachingContext: unknown): boolean {
   const mainFiles = listOf(options['mainFiles']);
+  if (path.sep !== '/' || (cachingContext !== undefined && cachingContext !== 'cruise')) {
+    return false;
+  }
   return (
-    path.sep === '/' &&
-    (cachingContext === undefined || cachingContext === 'cruise') &&
     options['symlinks'] === false &&
-    isDeepStrictEqual(options['extensions'], resolvedExtensions) &&
-    ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every((name) => isEmpty(options[name])) &&
+    isDeepStrictEqual(options['extensions'], resolution.extensions) &&
+    ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
+      (name) => Object.keys(fieldsOf(options[name])).length === 0,
+    ) &&
     (mainFiles.length === 0 || isDeepStrictEqual(mainFiles, ['index'])) &&
     !options['enforceExtension'] &&
     !options['fullySpecified'] &&
@@ -101,12 +105,25 @@ type Resolve = (
 ) => string;
 
 export function withEngineResolve(resolve: Resolve): Resolve {
-  return (moduleName, fileDirectory, resolveOptions, cachingContext) => {
+  return (...argumentsForResolve) => {
+    const [moduleName, fileDirectory, resolveOptions, cachingContext] = argumentsForResolve;
     const answer = resolvesLikeEngine(resolveOptions, cachingContext)
       ? resolvedByDirectory.get(`${path.resolve(fileDirectory)}\0${moduleName}`)
       : undefined;
-    return answer ?? resolve(moduleName, fileDirectory, resolveOptions, cachingContext);
+    return answer ?? resolve(...argumentsForResolve);
   };
+}
+
+function rememberExtraction(
+  file: string,
+  extraction: EngineExtraction,
+  baseDirectory: string,
+): void {
+  extracted.set(file, extraction);
+  const directory = path.dirname(path.resolve(baseDirectory, file));
+  for (const [specifier, resolved] of extraction.resolved) {
+    resolvedByDirectory.set(`${directory}\0${specifier}`, resolved);
+  }
 }
 
 export function withEngineSources(gather: Gather): Gather {
@@ -114,22 +131,19 @@ export function withEngineSources(gather: Gather): Gather {
     const sources = gather(fileAndDirectoryArray, options);
     extracted.clear();
     resolvedByDirectory.clear();
-    if (readsLikeEngine(options)) {
-      const baseDir = options['baseDir'];
-      const baseDirectory = typeof baseDir === 'string' ? baseDir : process.cwd();
-      const extensions = resolveExtensionsOf(options);
-      const found = engineExtraction(
-        { baseDirectory, files: sources.filter(isEngineFile), extensions },
-        process.env,
-      );
-      resolvedExtensions = extensions;
-      for (const [file, extraction] of found) {
-        extracted.set(file, extraction);
-        const directory = path.dirname(path.resolve(baseDirectory, file));
-        for (const [specifier, resolved] of extraction.resolved) {
-          resolvedByDirectory.set(`${directory}\0${specifier}`, resolved);
-        }
-      }
+    if (!readsLikeEngine(options)) {
+      return sources;
+    }
+    const baseDir = options['baseDir'];
+    const baseDirectory = typeof baseDir === 'string' ? baseDir : process.cwd();
+    const extensions = resolveExtensionsOf(options);
+    const found = engineExtraction(
+      { baseDirectory, files: sources.filter(isEngineFile), extensions },
+      process.env,
+    );
+    resolution.extensions = extensions;
+    for (const [file, extraction] of found) {
+      rememberExtraction(file, extraction, baseDirectory);
     }
     return sources;
   };

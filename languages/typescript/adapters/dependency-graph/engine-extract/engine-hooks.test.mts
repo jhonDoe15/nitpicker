@@ -1,4 +1,6 @@
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { EngineExtraction } from './engine-dependencies.mts';
 
 const engine = vi.hoisted(() => ({
@@ -22,12 +24,17 @@ const {
   withEngineTypeScriptExtract,
 } = await import('./engine-hooks.mts');
 
-const { scannableExtensions } = (await import(
-  new URL('../extract/transpile/meta.mjs', import.meta.resolve('dependency-cruiser')).href
-)) as { scannableExtensions: string[] };
-
-class TsconfigPathsPlugin {}
-class ForeignPlugin {}
+const metadataUrl = URL.parse(
+  '../extract/transpile/meta.mjs',
+  import.meta.resolve('dependency-cruiser'),
+);
+if (metadataUrl === null) {
+  throw new Error('Cannot locate dependency-cruiser extraction metadata');
+}
+const metadata: unknown = await import(metadataUrl.href);
+const scannableExtensions = listOf(fieldOf(metadata, 'scannableExtensions'));
+const tsconfigPlugin = { constructor: { name: 'TsconfigPathsPlugin' } };
+const foreignPlugin = { constructor: { name: 'ForeignPlugin' } };
 
 const READ_OPTIONS = {
   moduleSystems: ['es6', 'cjs', 'tsd', 'amd'],
@@ -96,6 +103,13 @@ describe('gathering sources for the engine', () => {
     ]);
   });
 
+  it('passes custom extensions to the engine', () => {
+    gathered({ ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } });
+    expect(engine.calls).toEqual([
+      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'] },
+    ]);
+  });
+
   it('uses the working directory when there is no base directory', () => {
     gathered({ ...READ_OPTIONS, baseDir: undefined });
     expect(engine.calls).toEqual([
@@ -148,7 +162,7 @@ describe('resolving relative names with the engine', () => {
   const RESOLVE_OPTIONS = {
     symlinks: false,
     extensions: scannableExtensions,
-    plugins: [new TsconfigPathsPlugin()],
+    plugins: [tsconfigPlugin],
   };
   const original = vi.fn(() => 'from enhanced-resolve');
 
@@ -157,13 +171,16 @@ describe('resolving relative names with the engine', () => {
     gathered(READ_OPTIONS);
   });
 
-  it('answers a name the engine resolved from the directory of the file', () => {
-    const resolve = withEngineResolve(original);
+  it.skipIf(path.sep !== '/')(
+    'answers a name the engine resolved from the directory of the file',
+    () => {
+      const resolve = withEngineResolve(original);
 
-    expect(resolve('./b', '/project', RESOLVE_OPTIONS, 'cruise')).toBe('/project/b.ts');
-    expect(resolve('./b', '/project/', RESOLVE_OPTIONS)).toBe('/project/b.ts');
-    expect(original).not.toHaveBeenCalled();
-  });
+      expect(resolve('./b', '/project', RESOLVE_OPTIONS, 'cruise')).toBe('/project/b.ts');
+      expect(resolve('./b', '/project/', RESOLVE_OPTIONS)).toBe('/project/b.ts');
+      expect(original).not.toHaveBeenCalled();
+    },
+  );
 
   it('asks enhanced-resolve about names the engine did not answer', () => {
     const resolve = withEngineResolve(original);
@@ -176,8 +193,10 @@ describe('resolving relative names with the engine', () => {
     ['other extensions', { ...RESOLVE_OPTIONS, extensions: ['.ts'] }],
     ['symlinks followed', { ...RESOLVE_OPTIONS, symlinks: true }],
     ['an alias', { ...RESOLVE_OPTIONS, alias: { '@': '/project/src' } }],
-    ['a foreign plugin', { ...RESOLVE_OPTIONS, plugins: [new ForeignPlugin()] }],
+    ['a foreign plugin', { ...RESOLVE_OPTIONS, plugins: [foreignPlugin] }],
     ['another caching context', RESOLVE_OPTIONS, 'manifest'],
+    ['custom main files', { ...RESOLVE_OPTIONS, mainFiles: ['entry'] }],
+    ['explicit extensions', { ...RESOLVE_OPTIONS, enforceExtension: true }],
   ])('asks enhanced-resolve with %s', (_name, options, context?: string) => {
     expect(withEngineResolve(original)('./b', '/project', options, context)).toBe(
       'from enhanced-resolve',

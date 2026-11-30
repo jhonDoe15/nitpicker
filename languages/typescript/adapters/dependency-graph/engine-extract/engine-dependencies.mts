@@ -99,7 +99,6 @@ function checkNotRequired(environment: Environment, reason: string): void {
 type Extraction = {
   readonly baseDirectory: string;
   readonly files: readonly string[];
-  /** When given, the engine also resolves relative module names against these extensions. */
   readonly extensions?: readonly string[];
 };
 
