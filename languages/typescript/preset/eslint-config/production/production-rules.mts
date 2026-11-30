@@ -102,6 +102,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-scan-per-call-over-fixed-collection': 'error',
   'nitpicker/no-cache-per-inner-unit': 'error',
   'nitpicker/no-unreleased-solver': 'error',
+  'nitpicker/no-parse-held-across-project-read': 'error',
   'nitpicker/no-aggregate-package-for-one-member': 'error',
   'nitpicker/require-client-timeout': 'error',
   'nitpicker/time-unit-mismatch': 'error',

@@ -245,6 +245,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-scan-per-call-over-fixed-collection',
   'nitpicker/no-cache-per-inner-unit',
   'nitpicker/no-unreleased-solver',
+  'nitpicker/no-parse-held-across-project-read',
   'nitpicker/no-aggregate-package-for-one-member',
   'nitpicker/require-promise-reject',
   'nitpicker/require-test-process-timeout',

@@ -795,6 +795,11 @@ rebuilt from the same input without its caches, is left to review.
 or before each return, when the function runs in a loop, a parallel map, a message or event handler, or is called from
 one in the same file. A solver that escapes the function is not reported.
 
+`nitpicker/no-parse-held-across-project-read` (production source, in `eslint-lint`) reports a local built by mapping a
+named file list with a parse or read call per item (`parse*`, `read*`, `JSON.parse`) that is not used from a later
+whole-list read or parse of the same list (`parse*`, `read*`, `load*`, `scan*`, `exec*`, `spawn*`) onward. The parse
+stays reachable during the second read, so the two peaks add up; the fix is a separate function for the parse.
+
 Per-item I/O: `nitpicker/no-io-in-loop` (production source, in `eslint-lint`, type-aware) reports a
 database query once per item of a loop or iteration callback (also inside `Promise.all(items.map(...))`, a
 `for await` loop or a comparator, where running them concurrently still sends one query per item) and a

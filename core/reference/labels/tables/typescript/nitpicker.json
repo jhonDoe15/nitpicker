@@ -23,6 +23,7 @@
   "eslint/nitpicker/no-btoa-on-runtime-text": ["bug", "reliability"],
   "eslint/nitpicker/no-cache-per-inner-unit": ["performance"],
   "eslint/nitpicker/no-unreleased-solver": ["reliability", "performance"],
+  "eslint/nitpicker/no-parse-held-across-project-read": ["performance", "reliability"],
   "eslint/nitpicker/no-cached-rejection": ["bug", "async"],
   "eslint/nitpicker/no-case-mixed-header-merge": ["bug"],
   "eslint/nitpicker/no-case-sensitive-path-compare": ["bug"],

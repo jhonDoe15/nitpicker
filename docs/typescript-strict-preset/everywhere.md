@@ -2467,6 +2467,14 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   or `addEventListener` (or assigned to `onmessage`), or a function of the same file called from one. Not reported: a
   solver kept in a field or a module cache, returned, or passed to another function. Call `release()` in a `finally`
   after the check.
+- A whole-project parse is not kept alive while the same files are read again
+  (`nitpicker/no-parse-held-across-project-read`, production files). A local built by `files.map` or `files.flatMap`
+  with a `parse*`, `read*` or `JSON.parse` call per item stays reachable until the function ends, so a second
+  whole-project read below it (a `parse*`, `read*`, `load*`, `scan*`, `exec*` or `spawn*` call that is given the same
+  file list) adds its peak on top of the parse's. Reported: that local, when the second call does not use it and
+  nothing reads it from the second call on. Not reported: a second read that needs the parse, a different file list, or
+  a literal list. Move the parse and the facts taken from it into their own function and run the second read after
+  it returns.
 - A whole tool package is not loaded to use one member that ships as its own package
   (`nitpicker/no-aggregate-package-for-one-member`, production files). `typescript-eslint` loads its parser, its
   plugin and every rule definition; loading it to use only the parser costs about 0.5 CPU seconds more than

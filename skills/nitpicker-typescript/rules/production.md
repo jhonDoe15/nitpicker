@@ -206,6 +206,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Release a z3 `Solver`, `Optimize` or `Fixedpoint` created for one check in a `finally` after the check, when the
   code runs in a loop, a message handler or per item: its native memory is freed only when the JavaScript object is
   collected, which a small worker heap rarely does (`nitpicker/no-unreleased-solver`).
+- Keep a per-file parse of the whole project in its own function, so it is dropped before a second whole-project read
+  of the same files starts, not alive beside it (`nitpicker/no-parse-held-across-project-read`).
 - Load `@typescript-eslint/parser` or `@typescript-eslint/eslint-plugin` when only the parser or only the plugin is
   used, not the whole `typescript-eslint` package with every rule definition
   (`nitpicker/no-aggregate-package-for-one-member`).
