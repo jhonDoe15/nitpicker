@@ -343,7 +343,7 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
         return Some(unparsed(display, "!parse"));
     }
     let semantic = built.semantic;
-    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true)));
+    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
     let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };

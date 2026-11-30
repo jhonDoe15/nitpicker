@@ -15,7 +15,8 @@ const PLACEMENTS: [&str; 5] = [
     "Cannot use `yield` as an identifier in a generator context",
 ];
 
-const CHECKED_PLACEMENTS: [&str; 7] = [
+const CHECKED_PLACEMENTS: [&str; 8] = [
+    "'using' declarations are not allowed at the top level of a script",
     "The keyword 'await' is reserved",
     "The keyword 'yield' is reserved",
     "await expression not allowed in formal parameter",
