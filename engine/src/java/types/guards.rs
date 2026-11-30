@@ -31,7 +31,7 @@ pub enum Expr {
 }
 
 #[derive(Clone, Debug)]
-enum Value {
+pub enum Value {
     Str(String),
     Num(Constant),
     /// A `byte` or `short` value: an `int` for arithmetic, but not an `int` constant beside a `char` (JLS 15.25).
@@ -330,6 +330,11 @@ impl TypeIndex {
         places
     }
 
+    /// The compile-time constant value of a field from its source initializer or class-file ConstantValue attribute.
+    pub fn field_value(&self, owner: &str, field: &super::model::Field) -> Option<Value> {
+        self.field_constant(owner, field, 0)
+    }
+
     fn field_constant(&self, owner: &str, field: &super::model::Field, depth: usize) -> Option<Value> {
         let kind = field.kind.name();
         if !matches!(field.kind, Type::Primitive(_)) && kind != "java.lang.String" {
@@ -337,9 +342,12 @@ impl TypeIndex {
         }
         if let Some(found) = field.folded.as_ref().and_then(|expr| self.constant(expr, owner, depth + 1)) {
             return match (&field.kind, found) {
-                (Type::Primitive(primitive), Value::Num(value)) => small(primitive, cast(primitive, value).unwrap_or(value)),
+                (Type::Primitive("boolean"), Value::Num(Constant::Bool(flag))) => Some(Value::Num(Constant::Bool(flag))),
+                (Type::Primitive("boolean"), _) => None,
+                (Type::Primitive(primitive), Value::Num(value)) => small(primitive, cast(primitive, value)?),
                 (Type::Primitive(primitive), Value::Small(value)) => small(primitive, cast(primitive, Constant::Int(value))?),
-                (_, found) => Some(found),
+                (Type::Class(own, _), Value::Str(text)) if own == "java.lang.String" => Some(Value::Str(text)),
+                _ => None,
             };
         }
         let number = field.number;
@@ -350,7 +358,7 @@ impl TypeIndex {
             (Type::Primitive("double"), _) => number.map(|n| Value::Num(Constant::Double(f64::from_bits(n as u64)))),
             (Type::Primitive("long"), _) => number.map(|n| Value::Num(Constant::Long(n))),
             (Type::Primitive(primitive), _) => number.and_then(|n| small(primitive, Constant::Int(n as i32))),
-            (_, Some(text)) => Some(Value::Str(text.to_string())),
+            (Type::Class(own, _), Some(text)) if own == "java.lang.String" => Some(Value::Str(text.to_string())),
             _ => None,
         }
     }

@@ -18,6 +18,25 @@ pub enum Const {
     Str(String),
 }
 
+#[derive(Clone, Debug)]
+struct Eval {
+    value: Const,
+    small: bool,
+}
+
+impl Eval {
+    fn plain(value: Const) -> Self {
+        Self { value, small: false }
+    }
+    fn typed(kind: &str, value: Const) -> Option<Self> {
+        if kind == "boolean" {
+            return matches!(value, Const::Bool(_)).then_some(Self::plain(value));
+        }
+        let cast = value.cast(kind)?;
+        Some(Self { value: cast, small: matches!(kind, "byte" | "short") })
+    }
+}
+
 impl Const {
     fn rank(&self) -> Option<u8> {
         Some(match self {
@@ -25,6 +44,16 @@ impl Const {
             Const::Long(_) => 1,
             Const::Float(_) => 2,
             Const::Double(_) => 3,
+            _ => return None,
+        })
+    }
+    fn as_i32(&self) -> Option<i32> {
+        Some(match self {
+            Const::Int(value) => *value,
+            Const::Long(value) => *value as i32,
+            Const::Char(value) => i32::from(*value),
+            Const::Float(value) => *value as i32,
+            Const::Double(value) => *value as i32,
             _ => return None,
         })
     }
@@ -38,6 +67,13 @@ impl Const {
             _ => return None,
         })
     }
+    fn as_f32(&self) -> Option<f32> {
+        Some(match self {
+            Const::Float(value) => *value,
+            Const::Double(value) => *value as f32,
+            other => other.as_i64()? as f32,
+        })
+    }
     fn as_f64(&self) -> Option<f64> {
         Some(match self {
             Const::Float(value) => f64::from(*value),
@@ -47,20 +83,13 @@ impl Const {
     }
     /// The number as the primitive type of the name, for a cast.
     fn cast(&self, to: &str) -> Option<Const> {
-        let whole = |value: &Const| -> Option<i64> {
-            match value {
-                Const::Float(number) => Some(*number as i64),
-                Const::Double(number) => Some(*number as i64),
-                other => other.as_i64(),
-            }
-        };
         Some(match to {
-            "int" => Const::Int(whole(self)? as i32),
-            "long" => Const::Long(whole(self)?),
-            "short" => Const::Int(whole(self)? as i16 as i32),
-            "byte" => Const::Int(whole(self)? as i8 as i32),
-            "char" => Const::Char(whole(self)? as u16),
-            "float" => Const::Float(self.as_f64()? as f32),
+            "int" => Const::Int(self.as_i32()?),
+            "long" => Const::Long(self.as_i64()?),
+            "short" => Const::Int(i32::from(self.as_i32()? as i16)),
+            "byte" => Const::Int(i32::from(self.as_i32()? as i8)),
+            "char" => Const::Char(self.as_i32()? as u16),
+            "float" => Const::Float(self.as_f32()?),
             "double" => Const::Double(self.as_f64()?),
             _ => return None,
         })
@@ -102,15 +131,77 @@ fn integer(text: &str) -> Option<Const> {
     Some(Const::Int(value as u32 as i32))
 }
 
-fn floating(text: &str) -> Option<Const> {
-    let clean: String = text.chars().filter(|character| *character != '_').collect();
-    if clean.starts_with("0x") || clean.starts_with("0X") {
+fn hex_floating(body: &str, float: bool) -> Option<Const> {
+    let (digits, exponent) = body.split_once(['p', 'P'])?;
+    let mut bit_exp: i64 = exponent.parse().ok()?;
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    if whole.is_empty() && fraction.is_empty() {
         return None;
     }
-    if clean.ends_with(['f', 'F']) {
-        return clean[..clean.len() - 1].parse().ok().map(Const::Float);
+    if !whole.bytes().chain(fraction.bytes()).all(|b| b.is_ascii_hexdigit()) {
+        return None;
     }
-    clean.trim_end_matches(['d', 'D']).parse().ok().map(Const::Double)
+    let mut mantissa: u64 = 0;
+    let mut kept = 0usize;
+    let mut sticky = false;
+    let mut started = false;
+    for (in_fraction, byte) in whole.bytes().map(|b| (false, b)).chain(fraction.bytes().map(|b| (true, b))) {
+        let nibble = u64::from((byte as char).to_digit(16)?);
+        if !started {
+            if nibble == 0 {
+                if in_fraction {
+                    bit_exp = bit_exp.saturating_sub(4);
+                }
+                continue;
+            }
+            started = true;
+        }
+        if kept < 15 {
+            mantissa = (mantissa << 4) | nibble;
+            kept += 1;
+            if in_fraction {
+                bit_exp = bit_exp.saturating_sub(4);
+            }
+        } else {
+            if nibble != 0 {
+                sticky = true;
+            }
+            if !in_fraction {
+                bit_exp = bit_exp.saturating_add(4);
+            }
+        }
+    }
+    if !started {
+        return Some(if float { Const::Float(0.0) } else { Const::Double(0.0) });
+    }
+    if sticky {
+        mantissa |= 1;
+    }
+    let mut value = mantissa as f64;
+    while bit_exp > 0 {
+        let step = bit_exp.min(1022);
+        value *= f64::from_bits(((1023 + step) as u64) << 52);
+        bit_exp -= step;
+    }
+    while bit_exp < 0 {
+        let step = (-bit_exp).min(1022);
+        value *= f64::from_bits(((1023 - step) as u64) << 52);
+        bit_exp += step;
+    }
+    Some(if float { Const::Float(value as f32) } else { Const::Double(value) })
+}
+
+fn floating(text: &str) -> Option<Const> {
+    let clean: String = text.chars().filter(|character| *character != '_').collect();
+    let float = clean.ends_with(['f', 'F']);
+    let body = clean.trim_end_matches(['f', 'F', 'd', 'D']);
+    if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        return hex_floating(hex, float);
+    }
+    if float {
+        return body.parse().ok().map(Const::Float);
+    }
+    body.parse().ok().map(Const::Double)
 }
 
 fn character(text: &str) -> Option<Const> {
@@ -159,6 +250,13 @@ fn promoted(value: Const) -> Const {
 fn binary(operator: &str, left: Const, right: Const) -> Option<Const> {
     if operator == "+" && (matches!(left, Const::Str(_)) || matches!(right, Const::Str(_))) {
         return Some(Const::Str(left.shown() + &right.shown()));
+    }
+    if let (Const::Str(a), Const::Str(b)) = (&left, &right) {
+        return Some(Const::Bool(match operator {
+            "==" => a == b,
+            "!=" => a != b,
+            _ => return None,
+        }));
     }
     if let (Const::Bool(a), Const::Bool(b)) = (&left, &right) {
         return Some(Const::Bool(match operator {
@@ -287,12 +385,28 @@ fn library_value(class: &str, name: &str) -> Option<Const> {
         ("java.lang.Byte", "BYTES") => Const::Int(1),
         ("java.lang.Character", "MAX_VALUE") => Const::Char(u16::MAX),
         ("java.lang.Character", "MIN_VALUE") => Const::Char(0),
+        ("java.lang.Character", "MIN_RADIX") => Const::Int(2),
+        ("java.lang.Character", "MAX_RADIX") => Const::Int(36),
         ("java.lang.Character", "SIZE") => Const::Int(16),
         ("java.lang.Character", "BYTES") => Const::Int(2),
         ("java.lang.Float", "MAX_VALUE") => Const::Float(f32::MAX),
+        ("java.lang.Float", "MIN_VALUE") => Const::Float(f32::from_bits(1)),
+        ("java.lang.Float", "MIN_NORMAL") => Const::Float(f32::MIN_POSITIVE),
+        ("java.lang.Float", "MIN_EXPONENT") => Const::Int(-126),
+        ("java.lang.Float", "MAX_EXPONENT") => Const::Int(127),
+        ("java.lang.Float", "NaN") => Const::Float(f32::NAN),
+        ("java.lang.Float", "POSITIVE_INFINITY") => Const::Float(f32::INFINITY),
+        ("java.lang.Float", "NEGATIVE_INFINITY") => Const::Float(f32::NEG_INFINITY),
         ("java.lang.Float", "SIZE") => Const::Int(32),
         ("java.lang.Float", "BYTES") => Const::Int(4),
         ("java.lang.Double", "MAX_VALUE") => Const::Double(f64::MAX),
+        ("java.lang.Double", "MIN_VALUE") => Const::Double(f64::from_bits(1)),
+        ("java.lang.Double", "MIN_NORMAL") => Const::Double(f64::MIN_POSITIVE),
+        ("java.lang.Double", "MIN_EXPONENT") => Const::Int(-1022),
+        ("java.lang.Double", "MAX_EXPONENT") => Const::Int(1023),
+        ("java.lang.Double", "NaN") => Const::Double(f64::NAN),
+        ("java.lang.Double", "POSITIVE_INFINITY") => Const::Double(f64::INFINITY),
+        ("java.lang.Double", "NEGATIVE_INFINITY") => Const::Double(f64::NEG_INFINITY),
         ("java.lang.Double", "SIZE") => Const::Int(64),
         ("java.lang.Double", "BYTES") => Const::Int(8),
         ("java.lang.Math", "PI") => Const::Double(std::f64::consts::PI),
@@ -301,32 +415,45 @@ fn library_value(class: &str, name: &str) -> Option<Const> {
     })
 }
 
-fn field_value(context: &Context, class: &str, name: &str, declared: &Type, depth: usize) -> Option<Const> {
+fn field_value(context: &Context, class: &str, name: &str, declared: &Type, depth: usize) -> Option<Eval> {
     if let Some(found) = library_value(class, name) {
-        return Some(found);
+        return match declared {
+            Type::Primitive(kind) => Eval::typed(kind, found),
+            _ => Some(Eval::plain(found)),
+        };
     }
     let value = field_initializer(context, class, name)?;
     let result = evaluate(context, value, depth + 1)?;
     match declared {
-        Type::Primitive(kind) => result.cast(kind).or(Some(result).filter(|_| *kind == "boolean")),
-        Type::Class(own, _) if own == "java.lang.String" => matches!(result, Const::Str(_)).then_some(result),
+        Type::Primitive(kind) => Eval::typed(kind, result.value),
+        Type::Class(own, _) if own == "java.lang.String" => matches!(result.value, Const::Str(_)).then_some(result),
         _ => None,
     }
 }
 
-/// A final String field of another class whose initializer is made of literals.
-fn string_constant(field: &crate::java::types::model::Field) -> Option<Const> {
-    let text = field.constant.as_ref()?;
-    matches!(&field.kind, Type::Class(name, _) if name == "java.lang.String").then(|| Const::Str(text.clone()))
+/// A final primitive or String field of another source file or a class file.
+fn indexed_field(context: &Context, owner: &str, field: &crate::java::types::model::Field) -> Option<Eval> {
+    use crate::java::types::constant::Constant;
+    use crate::java::types::guards::Value;
+    Some(match context.resolver.index.field_value(owner, field)? {
+        Value::Str(text) => Eval::plain(Const::Str(text)),
+        Value::Small(number) => Eval { value: Const::Int(number), small: true },
+        Value::Num(Constant::Int(number)) => Eval::plain(Const::Int(number)),
+        Value::Num(Constant::Long(number)) => Eval::plain(Const::Long(number)),
+        Value::Num(Constant::Float(number)) => Eval::plain(Const::Float(number)),
+        Value::Num(Constant::Double(number)) => Eval::plain(Const::Double(number)),
+        Value::Num(Constant::Char(number)) => Eval::plain(Const::Char(number)),
+        Value::Num(Constant::Bool(flag)) => Eval::plain(Const::Bool(flag)),
+    })
 }
 
-fn name_value(context: &Context, node: Node, depth: usize) -> Option<Const> {
+fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
     if depth > 20 {
         return None;
     }
     match node.kind() {
         "identifier" => match context.resolver.binding(node, context.text(node))? {
-            Binding::Field(_, info, field) => field_value(context, &info.name, &field.name, &field.kind, depth).or_else(|| string_constant(field)),
+            Binding::Field(_, info, field) => field_value(context, &info.name, &field.name, &field.kind, depth).or_else(|| indexed_field(context, &info.name, field)),
             Binding::Local(_) => local_value(context, node, depth),
         },
         "field_access" => {
@@ -334,7 +461,7 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Const> {
             match context.resolver.receiver(node.child_by_field_name("object")?)? {
                 Receiver::Static(owner) => {
                     let (info, field) = context.resolver.index.field(&owner, name)?;
-                    field_value(context, &info.name, name, &field.kind, depth).or_else(|| string_constant(field))
+                    field_value(context, &info.name, name, &field.kind, depth).or_else(|| indexed_field(context, &info.name, field))
                 }
                 _ => None,
             }
@@ -343,79 +470,145 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Const> {
     }
 }
 
+fn shadows_local(context: &Context, scope: Node, name: &str) -> bool {
+    let matches_param = |param: Node| match param.kind() {
+        "identifier" => context.text(param) == name,
+        "formal_parameter" | "catch_formal_parameter" => param.child_by_field_name("name").is_some_and(|written| context.text(written) == name),
+        "spread_parameter" => children(param)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+            .and_then(|decl| decl.child_by_field_name("name"))
+            .is_some_and(|written| context.text(written) == name),
+        _ => false,
+    };
+    match scope.kind() {
+        "lambda_expression" => scope.child_by_field_name("parameters").is_some_and(|params| {
+            matches_param(params) || children(params).into_iter().any(matches_param)
+        }),
+        "method_declaration" | "constructor_declaration" => scope
+            .child_by_field_name("parameters")
+            .is_some_and(|params| children(params).into_iter().any(matches_param)),
+        "catch_clause" => children(scope).into_iter().any(matches_param),
+        "enhanced_for_statement" => scope.child_by_field_name("name").is_some_and(|written| context.text(written) == name),
+        _ => false,
+    }
+}
+
 /// A final local variable with a constant initializer.
-fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Const> {
+fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
     let name = context.text(usage);
     let mut inner = usage;
     while let Some(scope) = crate::engine::source::parent(inner) {
-        for statement in children(scope).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte()) {
+        for statement in children(scope).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < usage.start_byte()) {
             for declarator in declarators(statement) {
-                if declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
+                if declarator.end_byte() <= usage.start_byte() && declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
                     if !has_modifier(statement, "final") {
                         return None;
                     }
-                    let kind = context.resolver.declared_type(statement, Some(declarator))?;
                     let value = evaluate(context, declarator.child_by_field_name("value")?, depth + 1)?;
+                    if statement.child_by_field_name("type").is_some_and(|written| context.resolver.inferred_local(context.text(written))) {
+                        return Some(value);
+                    }
+                    let kind = context.resolver.declared_type(statement, Some(declarator))?;
                     return match kind {
-                        Type::Primitive(own) => value.cast(own).or(Some(value).filter(|_| own == "boolean")),
-                        Type::Class(own, _) if own == "java.lang.String" => matches!(value, Const::Str(_)).then_some(value),
+                        Type::Primitive(own) => Eval::typed(own, value.value),
+                        Type::Class(own, _) if own == "java.lang.String" => matches!(value.value, Const::Str(_)).then_some(value),
                         _ => None,
                     };
                 }
             }
         }
-        if matches!(scope.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+        if shadows_local(context, scope, name) {
             return None;
+        }
+        if scope.kind() == "class_body" {
+            let enclosing = crate::engine::source::parent(scope);
+            let local_or_anon = enclosing.is_some_and(|owner| {
+                owner.kind() == "object_creation_expression"
+                    || (owner.kind() == "class_declaration"
+                        && crate::engine::source::parent(owner).is_some_and(|holder| !matches!(holder.kind(), "program" | "class_body" | "interface_body" | "enum_body_declarations")))
+            });
+            if !local_or_anon {
+                return None;
+            }
         }
         inner = scope;
     }
     None
 }
 
-fn evaluate(context: &Context, node: Node, depth: usize) -> Option<Const> {
+fn conditional_value(context: &Context, node: Node, left: Eval, right: Eval, take_left: bool) -> Option<Eval> {
+    let chosen = if take_left { &left } else { &right };
+    match (&left.value, &right.value) {
+        (Const::Bool(_), Const::Bool(_)) => Some(chosen.clone()),
+        (Const::Str(_), Const::Str(_)) => {
+            if context.resolver.type_of(node).is_some_and(|kind| kind.name() != "java.lang.String") {
+                return None;
+            }
+            Some(chosen.clone())
+        }
+        _ if left.value.rank().is_some() && right.value.rank().is_some() => {
+            let fits_char = |operand: &Eval| !operand.small && matches!(operand.value, Const::Int(number) if u16::try_from(number).is_ok());
+            if matches!((&left.value, &right.value), (Const::Char(_), Const::Char(_)))
+                || (matches!(left.value, Const::Char(_)) && fits_char(&right))
+                || (matches!(right.value, Const::Char(_)) && fits_char(&left))
+            {
+                return chosen.value.cast("char").map(Eval::plain);
+            }
+            if left.small && right.small {
+                return Some(chosen.clone());
+            }
+            let target = match left.value.rank()?.max(right.value.rank()?) {
+                0 => "int",
+                1 => "long",
+                2 => "float",
+                _ => "double",
+            };
+            chosen.value.cast(target).map(Eval::plain)
+        }
+        _ => None,
+    }
+}
+
+fn evaluate(context: &Context, node: Node, depth: usize) -> Option<Eval> {
     let node = unwrap(node);
     let text = context.text(node);
     match node.kind() {
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => integer(text),
-        "decimal_floating_point_literal" | "hex_floating_point_literal" => floating(text),
-        "true" => Some(Const::Bool(true)),
-        "false" => Some(Const::Bool(false)),
-        "character_literal" => character(text),
-        "string_literal" => literal_text(context.file, node).map(Const::Str),
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => integer(text).map(Eval::plain),
+        "decimal_floating_point_literal" | "hex_floating_point_literal" => floating(text).map(Eval::plain),
+        "true" => Some(Eval::plain(Const::Bool(true))),
+        "false" => Some(Eval::plain(Const::Bool(false))),
+        "character_literal" => character(text).map(Eval::plain),
+        "string_literal" => literal_text(context.file, node).map(Const::Str).map(Eval::plain),
         "unary_expression" => {
             let operator = context.text(node.child_by_field_name("operator")?);
             let operand = node.child_by_field_name("operand")?;
             if operator == "-" && matches!(operand.kind(), "decimal_integer_literal") {
                 let negated = format!("-{}", context.text(operand));
                 if let Ok(value) = negated.trim_end_matches(['l', 'L']).replace('_', "").parse::<i64>() {
-                    return Some(if negated.ends_with(['l', 'L']) { Const::Long(value) } else { Const::Int(value as i32) });
+                    return Some(Eval::plain(if negated.ends_with(['l', 'L']) { Const::Long(value) } else { Const::Int(value as i32) }));
                 }
             }
-            unary(operator, evaluate(context, operand, depth)?)
+            unary(operator, evaluate(context, operand, depth)?.value).map(Eval::plain)
         }
         "binary_expression" => {
             let operator = context.text(node.child_by_field_name("operator")?);
-            let left = evaluate(context, node.child_by_field_name("left")?, depth)?;
-            let right = evaluate(context, node.child_by_field_name("right")?, depth)?;
-            binary(operator, left, right)
+            let left = evaluate(context, node.child_by_field_name("left")?, depth)?.value;
+            let right = evaluate(context, node.child_by_field_name("right")?, depth)?.value;
+            binary(operator, left, right).map(Eval::plain)
         }
         "ternary_expression" => {
-            let Const::Bool(test) = evaluate(context, node.child_by_field_name("condition")?, depth)? else { return None };
-            let chosen = if test { "consequence" } else { "alternative" };
-            let other = if test { "alternative" } else { "consequence" };
-            let (a, b) = (evaluate(context, node.child_by_field_name(chosen)?, depth)?, evaluate(context, node.child_by_field_name(other)?, depth)?);
-            if a.rank().is_some() && b.rank().is_some() && a.rank() != b.rank() {
-                return None;
-            }
-            Some(a)
+            let Eval { value: Const::Bool(test), .. } = evaluate(context, node.child_by_field_name("condition")?, depth)? else { return None };
+            let left = evaluate(context, node.child_by_field_name("consequence")?, depth)?;
+            let right = evaluate(context, node.child_by_field_name("alternative")?, depth)?;
+            conditional_value(context, node, left, right, test)
         }
         "cast_expression" => {
             let kind = node.child_by_field_name("type")?;
-            let value = evaluate(context, node.child_by_field_name("value")?, depth)?;
+            let value = evaluate(context, node.child_by_field_name("value")?, depth)?.value;
             match context.text(kind) {
-                "String" | "java.lang.String" => matches!(value, Const::Str(_)).then_some(value),
-                "boolean" => matches!(value, Const::Bool(_)).then_some(value),
-                primitive => value.cast(primitive),
+                "String" | "java.lang.String" => matches!(value, Const::Str(_)).then_some(Eval::plain(value)),
+                primitive => Eval::typed(primitive, value),
             }
         }
         "identifier" | "field_access" => name_value(context, node, depth),
@@ -425,5 +618,5 @@ fn evaluate(context: &Context, node: Node, depth: usize) -> Option<Const> {
 
 /// The constant an expression stands for, when javac would fold it.
 pub fn constant(context: &Context, node: Node) -> Option<Const> {
-    evaluate(context, node, 0)
+    evaluate(context, node, 0).map(|found| found.value)
 }
