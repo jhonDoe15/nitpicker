@@ -1641,6 +1641,14 @@ impl<'a> Resolver<'a> {
         kind
     }
 
+    /// The anonymous class a `new X() { ... }` expression declares, by the name the file's classes are numbered with.
+    fn anonymous_class(&self, creation: Node) -> Option<Type> {
+        if creation.kind() != "object_creation_expression" || !children(creation).iter().any(|part| part.kind() == "class_body") {
+            return None;
+        }
+        self.scope.names.get(&creation.id()).map(|name| Type::class(name))
+    }
+
     fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> HashMap<String, Type> {
         let mut map = self.index.member_map(&resolved.receiver, &resolved.declaring);
         let method = &resolved.method;
@@ -1685,6 +1693,9 @@ impl<'a> Resolver<'a> {
             }
             let actual = if self.is_busy(argument) {
                 None
+            } else if let Some(anonymous) = self.anonymous_class(argument) {
+                // javac infers a type variable from a `new X() { }` argument as the anonymous class itself.
+                Some(anonymous)
             } else if nested {
                 self.settled(argument)
             } else {
