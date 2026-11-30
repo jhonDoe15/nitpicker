@@ -83,7 +83,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     let (fields, statics) = (named(false), named(true));
     let outer = || {
         let nest = crate::java::types::scope::enclosing_types(context.resolver.scope, class);
-        nest.get(1).filter(|_| inner(class) && parent(class).is_some_and(|holder| holder.kind() == "class_body")).cloned()
+        nest.get(1).filter(|_| inner(class)).cloned()
     };
     let mut units = Vec::new();
     let mut fixed_blocks = Vec::new();
