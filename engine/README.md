@@ -2187,6 +2187,12 @@ class files `javac` writes for `tests/fixtures/javac`; `tests/expected/javac.jso
 them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the names of a source list, and
 `parity/javac/compare.py report.json <classes dir> [-v]` compares them with compiled classes.
 
+`--rules _JavacLint` is the start of reporting the `-Xlint` warnings from the type index instead of a second
+compile (#2430). It reports `rawtypes` alone for now, as `found raw type: List` at the line of the name, without
+honoring `@SuppressWarnings`, and nothing in the TypeScript side reads it yet. `tests/javac_lint.rs` compares it
+with the warnings `javac` 21 gives for `tests/fixtures/javac-lint`; `parity/javac/lint.sh` writes
+`tests/expected/javac-lint.json` again.
+
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then
   the plain arguments, then the arguments whose meaning depends on the chosen method (a lambda, a parenthesized
