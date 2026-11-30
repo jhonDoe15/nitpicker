@@ -148,6 +148,13 @@ impl<'a, 's> Scopes<'a, 's> {
         })
     }
 
+    /// The variable a name is declared as, values or types, as `findVariable` finds it by name: oxc resolves a
+    /// value use only to a value binding, so a name that only an interface or type alias declares has no
+    /// reference symbol, and is found along the scope chain instead.
+    pub fn declared_named(&self, identifier: Node) -> Option<SymbolId> {
+        self.variable_named(identifier).or_else(|| self.variable_by_name(&identifier.name()?, identifier.start()))
+    }
+
     pub fn name(&self, symbol: SymbolId) -> &str {
         self.semantic.scoping().symbol_name(symbol)
     }
@@ -291,5 +298,39 @@ impl<'a, 's> Scopes<'a, 's> {
         let nodes = self.semantic.nodes();
         let unresolved = scoping.root_unresolved_references().iter().filter(|(found, _)| found.as_str() == name);
         unresolved.flat_map(|(_, references)| references.iter()).filter_map(|reference| self.identifier_at(nodes.kind(scoping.get_reference(*reference).node_id()).span().start)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::typescript::rules::support::view::View;
+    use oxc_semantic::SemanticBuilder;
+
+    /// What `variable_named` and `declared_named` answer for the last identifier written as `name` in `text`.
+    fn answers(path: &str, text: &str, name: &str) -> (bool, bool) {
+        crate::typescript::with_parsed(path, text, |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let identifier = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name)).last().expect("identifier");
+            (scopes.variable_named(identifier).is_some(), scopes.declared_named(identifier).is_some())
+        })
+    }
+
+    #[test]
+    fn a_value_use_of_a_name_only_a_type_declares_is_still_declared() {
+        assert_eq!(answers("a.ts", "interface Math { tau: number }\ndeclare const xs: number[];\nMath.max(...xs);", "Math"), (false, true));
+        assert_eq!(answers("a.ts", "export type load = { cached: boolean };\nexport const run = () => load(1);", "load"), (false, true));
+    }
+
+    #[test]
+    fn a_name_nothing_declares_is_not_declared() {
+        assert_eq!(answers("a.ts", "declare const xs: number[];\nMath.max(...xs);", "Math"), (false, false));
+    }
+
+    #[test]
+    fn a_value_declaration_is_found_either_way() {
+        assert_eq!(answers("a.ts", "declare function load(id: string): number;\ninterface load { cached: boolean }\nload('a');", "load"), (true, true));
     }
 }

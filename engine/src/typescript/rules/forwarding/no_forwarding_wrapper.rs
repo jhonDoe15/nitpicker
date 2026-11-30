@@ -73,13 +73,14 @@ fn exported_name(statement: Node, name: &str) -> Option<String> {
     }
 }
 
+/// `findVariable` also finds a name that only an interface or type alias declares, so such a callee is importable.
 fn is_importable(scopes: &Scopes, callee: Node) -> bool {
-    let Some(symbol) = scopes.variable_named(callee) else { return false };
+    let Some(symbol) = scopes.declared_named(callee) else { return false };
     !scopes.defs(symbol).is_empty() && scopes.scope_of(symbol).is_some_and(|(scope, _)| matches!(scope, ScopeKind::Module | ScopeKind::Global))
 }
 
 fn has_overloads(scopes: &Scopes, function: Node) -> bool {
-    function.node("id").and_then(|id| scopes.variable_named(id)).is_some_and(|symbol| scopes.defs(symbol).len() > 1)
+    function.node("id").and_then(|id| scopes.declared_named(id)).is_some_and(|symbol| scopes.defs(symbol).len() > 1)
 }
 
 fn function_kind(function: Node) -> u32 {
@@ -153,5 +154,33 @@ pub fn check(context: &mut Context) {
     }
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::typescript::rules::support::view::View;
+    use oxc_semantic::SemanticBuilder;
+
+    fn importable(text: &str) -> bool {
+        crate::typescript::with_parsed("a.ts", text, |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let callee = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some("load")).last().expect("callee");
+            is_importable(&scopes, callee)
+        })
+    }
+
+    #[test]
+    fn a_callee_only_a_type_declares_is_importable_as_the_plugin_rule_finds_it() {
+        assert!(importable("export type load = { cached: boolean };\nexport const run = (id: string) => load(id);"));
+        assert!(importable("export interface load { cached: boolean }\nexport const run = (id: string) => load(id);"));
+    }
+
+    #[test]
+    fn a_callee_nothing_declares_is_not_importable() {
+        assert!(!importable("export const run = (id: string) => load(id);"));
     }
 }

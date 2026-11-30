@@ -21,24 +21,6 @@ struct Facts<'c, 'a, 's> {
     types: &'c RefCell<Types>,
 }
 
-const TYPE_DECLARATIONS: [&str; 2] = ["TSInterfaceDeclaration", "TSTypeAliasDeclaration"];
-
-fn declares_type(statement: Node, name: &str) -> bool {
-    let declaration = if statement.is("ExportNamedDeclaration") { statement.node("declaration") } else { Some(statement) };
-    declaration.is_some_and(|declaration| {
-        TYPE_DECLARATIONS.contains(&declaration.kind())
-            && declaration.node("id").and_then(|id| id.name()).is_some_and(|found| found == name)
-    })
-}
-
-fn declares_type_named(identifier: Node) -> bool {
-    let Some(name) = identifier.name() else { return false };
-    identifier.ancestors().any(|scope| {
-        matches!(scope.kind(), "Program" | "BlockStatement" | "TSModuleBlock" | "StaticBlock")
-            && scope.nodes("body").into_iter().any(|statement| declares_type(statement, &name))
-    })
-}
-
 impl Facts<'_, '_, '_> {
     fn is_rest_parameter(&self, node: Node) -> bool {
         if !node.is("Identifier") {
@@ -62,7 +44,7 @@ impl Facts<'_, '_, '_> {
         if !object.is("Identifier") {
             return Some(format!(".{property}"));
         }
-        let local = self.scopes.variable_named(object).is_some() || declares_type_named(object);
+        let local = self.scopes.declared_named(object).is_some();
         Some(if local { format!(".{property}") } else { format!("{}.{property}", object.name()?) })
     }
 
