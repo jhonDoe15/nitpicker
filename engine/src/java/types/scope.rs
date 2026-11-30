@@ -807,7 +807,7 @@ impl<'a> Resolver<'a> {
             immutable_parameters,
             setter_like: false,
             null_nicknames: Vec::new(),
-            incompatible: if kind == "annotation_type_declaration" { self.listed_modifiers(declaration, INCOMPATIBLE, &["value", "modifier"]) } else { Vec::new() },
+            incompatible: if kind == "annotation_type_declaration" { [self.listed_modifiers(declaration, INCOMPATIBLE, &["value"]), self.listed_modifiers(declaration, INCOMPATIBLE, &["modifier"])].concat() } else { Vec::new() },
             required: if kind == "annotation_type_declaration" {
                 [self.listed_modifiers(declaration, REQUIRED, &["value"]), self.listed_modifiers(declaration, REQUIRED, &["modifier"])].concat()
             } else {

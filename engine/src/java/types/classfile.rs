@@ -208,8 +208,8 @@ struct Attributes<'a> {
     marks: u32,
     /// Constant pool entries of the strings in `containerOf` of `@Immutable`.
     held: Vec<u16>,
-    /// Constant names listed by `@IncompatibleModifiers`.
-    incompatible: Vec<&'a [u8]>,
+    /// Constant names listed by `@IncompatibleModifiers`: those of `value`, then those of `modifier`.
+    incompatible: [Vec<&'a [u8]>; 2],
     /// Constant names listed by `@RequiredModifiers`: those of `value`, then those of `modifier`.
     required: [Vec<&'a [u8]>; 2],
     /// Positions of the type parameters with `@ImmutableTypeParameter`.
@@ -469,8 +469,11 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
                 if kind == b"Lcom/google/errorprone/annotations/IncompatibleModifiers;" {
                     reader.at = begin + 2;
                     for _ in 0..reader.u2()? {
-                        reader.skip(2)?;
-                        enum_names(reader, utf8, &mut found.incompatible)?;
+                        match utf8(reader.u2()?) {
+                            Some(b"value") => enum_names(reader, utf8, &mut found.incompatible[0])?,
+                            Some(b"modifier") => enum_names(reader, utf8, &mut found.incompatible[1])?,
+                            _ => skip_element(reader)?,
+                        }
                     }
                 }
                 if kind == b"Lcom/google/errorprone/annotations/RequiredModifiers;" {
@@ -1071,7 +1074,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         targets: found.targets,
         setter_like,
         null_nicknames,
-        incompatible: found.incompatible.iter().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
+        incompatible: found.incompatible.iter().flatten().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
         required: found.required.iter().flatten().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
         class_annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
         outer_instance: Some(own_inner),
