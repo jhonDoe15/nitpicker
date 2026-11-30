@@ -14816,6 +14816,7 @@
 ["e/f45/F45Sm4Use.java", "DirectInvocationOnMock", 12, 16],
 ["e/f45/F45Sm4Use.java", "MultipleTopLevelClasses", 5, 1],
 ["e/f45/F45Sm4Use.java", "MultipleTopLevelClasses", 16, 1],
+["e/f45/F45Sm4Use.java", "StaticQualifiedUsingExpression", 11, 6],
 ["e/f45/F45Sm4Use.java", "WildcardImport", 3, 1],
 ["e/f45/F45Sm5.java", "ClassCanBeStatic", 9, 3],
 ["e/f45/F45Sm5.java", "MultipleTopLevelClasses", 5, 1],

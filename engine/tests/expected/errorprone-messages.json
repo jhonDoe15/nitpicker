@@ -15411,6 +15411,7 @@
 ["e/f45/F45Sm4Use.java", "DirectInvocationOnMock", 12, 16, "[DirectInvocationOnMock] Methods should not be directly invoked on the mock `starred`. Should this be part of a verify(..) call?\n  Did you mean 'verify(starred).run();' or ';'?"],
 ["e/f45/F45Sm4Use.java", "MultipleTopLevelClasses", 5, 1, "[MultipleTopLevelClasses] Expected at most one top-level class declaration, instead found: F45Sm4Use, F45Sm4Sub"],
 ["e/f45/F45Sm4Use.java", "MultipleTopLevelClasses", 16, 1, "[MultipleTopLevelClasses] Expected at most one top-level class declaration, instead found: F45Sm4Use, F45Sm4Sub"],
+["e/f45/F45Sm4Use.java", "StaticQualifiedUsingExpression", 11, 6, "[StaticQualifiedUsingExpression] Static variable viaInstance should not be accessed from an object instance; instead use viaInstance\n  Did you mean 'viaInstance.run();'?"],
 ["e/f45/F45Sm4Use.java", "WildcardImport", 3, 1, "[WildcardImport] Wildcard imports, static or otherwise, should not be used"],
 ["e/f45/F45Sm5.java", "ClassCanBeStatic", 9, 3, "[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class\n  Did you mean 'static class In {'?"],
 ["e/f45/F45Sm5.java", "MultipleTopLevelClasses", 5, 1, "[MultipleTopLevelClasses] Expected at most one top-level class declaration, instead found: F45Sm5, F45Sm5Sub"],
