@@ -823,7 +823,9 @@ impl<'a> Resolver<'a> {
             (Shape::Typed(kind), _) => self.assignable(kind, formal, strict),
             (Shape::Function(..), Type::Class(name, _)) if name == "?" || name == OBJECT || !self.index.has(name) => true,
             (Shape::Function(arity, plain, valued, primitive), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
-                let unboxed = strict && *primitive && !matches!(method.returns, Type::Primitive(_));
+                // A result that is a type variable (`Callable<T>`) takes the boxed value in the first phase too, so `submit(this::count)`
+                // with an `int` result picks `submit(Callable<T>)`; only a concrete boxed result (`Supplier<Integer>`) waits.
+                let unboxed = strict && *primitive && !matches!(method.returns, Type::Primitive(_)) && !matches!(method.generic_returns, Type::Variable(_));
                 let fitting = if method.returns == Type::Primitive("void") { *plain } else { *valued && !unboxed };
                 fitting && (arity.is_empty() || arity.contains(&method.parameters.len()))
             }),
