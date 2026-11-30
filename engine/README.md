@@ -351,6 +351,19 @@ classes (javac adds the captured variables to them). `tests/errorprone_processor
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
 of their source (`errorprone-processors-shapes`); the Lombok fixture passes the comparison with no row.
 
+### Auditing call resolution (`--audit-calls`)
+
+A development mode that cross-checks the engine's type answers without Error Prone. `--audit-calls <class dirs>` (a file
+or a `:`/newline list, like `--classes`) runs only the `_CallAudit` rule: for every method call in a source file it
+compares the method the engine resolves with the invoke instructions (`invokevirtual`, `invokespecial`, `invokestatic`,
+`invokeinterface`) javac wrote on the same line of the file's class files (javac puts a call at its opening parenthesis).
+Methods match by name and erased descriptor; owners are not compared, since javac writes the qualifying type and the
+engine the declaring one, and a `MethodHandle` or `VarHandle` call matches by name. A row is a call that differs, that
+the engine left unresolved or that has no instruction on its line, or a file with no class file; the report also gets
+`callAudit` with `compared`, `matched`, `differ`, `unresolved` and `unmatched`. Constructors, method references and
+`invokedynamic` are not audited. `tests/call_audit.rs` runs it over `tests/fixtures/call-audit`, compiled with
+`javac --release 17` together with `call-audit-context` (not given to the engine) into `call-audit-classes`.
+
 ### Error Prone on code Lombok rewrote
 
 Error Prone sees the tree after Lombok has rewritten it. Its findings positioned only on code Lombok generated are

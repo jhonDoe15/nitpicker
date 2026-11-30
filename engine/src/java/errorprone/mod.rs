@@ -340,6 +340,7 @@ mod flogger_args;
 mod no_allocation;
 mod must_be_closed;
 mod must_be_closed_fix;
+pub mod call_audit;
 mod processor_audit;
 mod processor_shapes;
 mod lombok_rewrites;

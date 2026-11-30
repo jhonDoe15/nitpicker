@@ -26,12 +26,14 @@ pub struct Access {
     pub line: usize,
 }
 
-/// A call in a method's code: the class the instruction names, the method's name and descriptor.
+/// A call in a method's code: the class the instruction names, the method's name and descriptor, and the line of
+/// its instruction (0 until `code` sets it).
 #[derive(Clone, Debug)]
 pub struct Call {
     pub owner: String,
     pub name: String,
     pub descriptor: String,
+    pub line: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -162,7 +164,7 @@ impl<'a> Pool<'a> {
     fn call(&self, index: u16) -> Option<Call> {
         let Constant::Call(class, pair) = *self.0.get(index as usize)? else { return None };
         let Constant::Pair(name, descriptor) = *self.0.get(pair as usize)? else { return None };
-        Some(Call { owner: self.class(class)?, name: self.text(name)?, descriptor: self.text(descriptor)? })
+        Some(Call { owner: self.class(class)?, name: self.text(name)?, descriptor: self.text(descriptor)?, line: 0 })
     }
 }
 
@@ -304,7 +306,7 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod) -> Option
             method.loads_this = true;
         } else if (0xb6..=0xb9).contains(&opcode) {
             let index = u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]);
-            method.calls.extend(pool.call(index));
+            method.calls.extend(pool.call(index).map(|call| Call { line: line_at(&lines, pc), ..call }));
         }
         pc += width(bytes, pc)?;
     }

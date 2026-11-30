@@ -87,7 +87,7 @@ pub fn rewritten(file: &SourceFile, scope: &FileScope, directories: &[PathBuf], 
 }
 
 /// The binary name of a class the type index names `package.Outer.1Local`: `package.Outer$1Local`.
-fn binary_name(package: &str, name: &str) -> String {
+pub(super) fn binary_name(package: &str, name: &str) -> String {
     match name.strip_prefix(package).and_then(|rest| rest.strip_prefix('.')).filter(|_| !package.is_empty()) {
         Some(rest) => format!("{package}.{}", rest.replace('.', "$")),
         None => name.replace('.', "$"),
