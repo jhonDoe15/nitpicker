@@ -1,175 +1,126 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import { resolveLayoutFor } from '../../layout.mts';
-import { projectProgramInputs } from '../program.mts';
-import type { PackagesInfo } from '../workspace/workspace-types.mts';
-import { engineRegistry } from './engine-registry.mts';
+import type TypeScript from 'typescript';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
+import { analyzeTypedStructure } from '../../design/typed-structure.mts';
 import { engineProjectConfig } from './project-inputs.mts';
 
-type ProjectFiles = Readonly<Record<string, string>>;
-type CompilerOptions = Readonly<Record<string, unknown>>;
+const engine = findEngine(process.env);
+const hasEngine =
+  engine !== undefined && nativeCompilerPath() !== undefined && process.platform !== 'win32';
 
-const EMPTY_PACKAGES: PackagesInfo = {
-  packages: [],
-  packageOf: () => undefined,
-};
+let root: string;
 
-function withProject<T>(
-  compilerOptions: CompilerOptions,
-  files: ProjectFiles,
-  run: (projectRoot: string, configPath: string) => T,
-): T {
-  const projectRoot = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-inputs-')));
-  try {
-    const configPath = path.join(projectRoot, 'tsconfig.json');
-    writeFileSync(configPath, JSON.stringify({ compilerOptions, include: ['src'] }));
-    for (const [relative, content] of Object.entries(files)) {
-      mkdirSync(path.dirname(path.join(projectRoot, relative)), { recursive: true });
-      writeFileSync(path.join(projectRoot, relative), content);
-    }
-    return run(projectRoot, configPath);
-  } finally {
-    rmSync(projectRoot, { recursive: true, force: true });
+beforeAll(() => {
+  root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-legacy-')));
+  const files = {
+    'package.json': JSON.stringify({ name: 'fixture', private: true }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        target: 'ES5',
+        module: 'commonjs',
+        moduleResolution: 'node',
+        esModuleInterop: false,
+        types: [],
+        lib: ['ES2022'],
+        baseUrl: 'src',
+        paths: { '@app/*': ['app/*'] },
+      },
+      include: ['src'],
+    }),
+    'src/lib/options.ts':
+      'export function render(options: { title: string; verbose?: boolean }): string {\n' +
+      "  return options.verbose === true ? options.title : '';\n}\n",
+    'src/app/name.ts': "export const name = 'app';\n",
+    'src/use.ts':
+      "import { render } from 'lib/options';\nimport { name } from '@app/name';\n\n" +
+      'export const shown = render({ title: name });\n',
+  };
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), text);
   }
+});
+
+function statusLoggingEngine(): { readonly binary: string; readonly statuses: () => string[] } {
+  const log = path.join(root, 'statuses.log');
+  const binary = path.join(root, 'engine');
+  writeFileSync(log, '');
+  writeFileSync(
+    binary,
+    `#!/bin/sh\n'${engine ?? ''}' "$@"\nstatus=$?\necho $status >> '${log}'\nexit $status\n`,
+  );
+  chmodSync(binary, 0o755);
+  return { binary, statuses: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };
 }
 
-function generatedCompilerOptions(
-  compilerOptions: CompilerOptions,
-  files: ProjectFiles = { 'src/index.ts': 'export const value = 1;\n' },
-): { readonly projectRoot: string; readonly options: Readonly<Record<string, unknown>> } {
-  return withProject(compilerOptions, files, (projectRoot, configPath) => {
-    const layout = resolveLayoutFor({ layout: {} });
-    const inputs = projectProgramInputs({
-      projectRoot,
-      configPath,
-      packagesInfo: EMPTY_PACKAGES,
-      layout,
-    });
-    const generated = engineProjectConfig(inputs, { configPath, projectRoot });
-    return { projectRoot, options: fieldsOf(fieldOf(generated, 'compilerOptions')) };
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function typedStructure(environment: NodeJS.ProcessEnv): ReturnType<typeof analyzeTypedStructure> {
+  return analyzeTypedStructure({
+    projectRoot: root,
+    configPath: path.join(root, 'tsconfig.json'),
+    environment: { ...process.env, ...environment },
+    analyzerName: 'structure',
   });
 }
 
-describe('engineProjectConfig TypeScript 7 option translation', () => {
-  it('translates baseUrl to absolute paths with bare lookup and unsets baseUrl', () => {
-    const { projectRoot, options } = generatedCompilerOptions({
-      strict: true,
-      baseUrl: 'src',
-      paths: { '@app/*': ['app/*'] },
+it.runIf(hasEngine)(
+  'keeps a project with options TypeScript 7 removed on the engine and reports what Node reports',
+  () => {
+    const logged = statusLoggingEngine();
+    const viaEngine = typedStructure({
+      NITPICKER_ENGINE: logged.binary,
+      NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(options['baseUrl']).toBeNull();
-    expect(options['paths']).toEqual({
-      '@app/*': [`${projectRoot}/src/app/*`],
-      '*': [`${projectRoot}/src/*`],
-    });
-  });
+    expect(logged.statuses()).toEqual(['0']);
+    expect(viaEngine).toEqual(typedStructure({ NITPICKER_TYPED_ENGINE: 'off' }));
+    const unused = viaEngine['unused-api'];
+    expect(
+      Array.isArray(unused) ? unused.map(({ rule, identity }) => [rule, identity]) : unused,
+    ).toEqual([['unused-option', 'render.verbose']]);
+  },
+);
 
-  it('preserves existing wildcard paths when appending baseUrl bare lookup', () => {
-    const { projectRoot, options } = generatedCompilerOptions({
-      baseUrl: 'src',
-      paths: { '*': ['types/*'] },
-    });
-
-    expect(options['baseUrl']).toBeNull();
-    expect(options['paths']).toEqual({
-      '*': [`${projectRoot}/src/types/*`, `${projectRoot}/src/*`],
-    });
-  });
-
-  it('raises ES5 target to ES2015', () => {
-    const { options } = generatedCompilerOptions({ target: 'es5' });
-
-    expect(options['target']).toBe('ES2015');
-  });
-
-  it('unsets node10 and classic moduleResolution', () => {
-    const node10 = generatedCompilerOptions({ moduleResolution: 'node10' });
-    const classic = generatedCompilerOptions({ moduleResolution: 'classic' });
-
-    expect(node10.options['moduleResolution']).toBeNull();
-    expect(classic.options['moduleResolution']).toBeNull();
-  });
-
-  it('unsets other removed TypeScript 7 options', () => {
-    const { options } = generatedCompilerOptions({
-      module: 'amd',
-      esModuleInterop: false,
-      allowSyntheticDefaultImports: false,
-      alwaysStrict: false,
-      downlevelIteration: true,
-      outFile: 'dist/out.js',
-    });
-
-    expect(options).toMatchObject({
-      module: null,
-      esModuleInterop: null,
-      allowSyntheticDefaultImports: null,
-      alwaysStrict: null,
-      downlevelIteration: null,
-      outFile: null,
-    });
-  });
-
-  it('keeps modern configs without adding removed-option overrides', () => {
-    const { projectRoot, options } = generatedCompilerOptions({
-      strict: true,
-      target: 'ES2022',
-      module: 'NodeNext',
-      moduleResolution: 'NodeNext',
-      paths: { '@app/*': ['src/app/*'] },
-    });
-
-    expect(options).not.toHaveProperty('baseUrl');
-    expect(options).not.toHaveProperty('target');
-    expect(options).not.toHaveProperty('module');
-    expect(options).not.toHaveProperty('moduleResolution');
-    expect(options['paths']).toEqual({ '@app/*': [path.join(projectRoot, 'src/app/*')] });
-  });
-
-  it('runs the typed engine on a project using baseUrl, es5 target, and node10 resolution', () => {
-    const legacy = {
-      strict: true,
-      noEmit: true,
-      skipLibCheck: true,
-      types: [],
-      lib: ['ES2022'],
-      module: 'commonjs',
-      target: 'es5',
-      moduleResolution: 'node10',
-      esModuleInterop: false,
-      baseUrl: 'src',
-      paths: { '@app/*': ['app/*'] },
-    };
-    const files = {
-      'src/lib/helper.ts':
-        'export function greet(options: { name: string; title?: string }): string { return options.name; }\n',
-      'src/app/name.ts':
-        'export function label(options: { text: string }): string { return options.text; }\n',
-      'src/main.ts':
-        "import { greet } from 'lib/helper';\nimport { label } from '@app/name';\n\n" +
-        "export const message = greet({ name: label({ text: 'world' }) });\n",
-    };
-
-    const result = withProject(legacy, files, (projectRoot, configPath) =>
-      engineRegistry({
-        projectRoot,
-        configPath,
-        packagesInfo: EMPTY_PACKAGES,
-        layout: resolveLayoutFor({ layout: {} }),
-        react: false,
-        environment: process.env,
-      }),
+describe('the project config the engine reads', () => {
+  const projectRoot = path.resolve('/project');
+  const configOf = (options: TypeScript.CompilerOptions, parsed: TypeScript.CompilerOptions = {}) =>
+    engineProjectConfig(
+      { parsed: { options: parsed, fileNames: [], errors: [] }, options, rootNames: ['a.ts'] },
+      { configPath: path.join(projectRoot, 'tsconfig.json'), projectRoot },
     );
+  const compilerOptionsOf = (config: unknown) => Object(Object(config).compilerOptions);
 
-    expect(result).toBeDefined();
-    const called = result?.registry.targets
-      .filter(({ refs }) => refs.some(({ kind }) => kind === 'call'))
-      .map(({ name }) => name)
-      .sort();
-    expect(called).toEqual(['greet', 'label']);
+  it.each([
+    ['the base URL', { baseUrl: path.resolve('/base') }, path.resolve('/base')],
+    ['the folder of the paths', { pathsBasePath: path.resolve('/paths') }, path.resolve('/paths')],
+    ['the project root', {}, projectRoot],
+  ])('resolves the paths against %s', (_name, base, folder) => {
+    const options = compilerOptionsOf(configOf({ ...base, paths: { '@app/*': ['app/*'] } }));
+
+    expect(Object(options.paths)['@app/*']).toEqual([path.resolve(folder, 'app/*')]);
+  });
+
+  it('keeps the JSX setting of the project and maps no paths when it has none', () => {
+    const options = compilerOptionsOf(configOf({}, { jsx: 4 }));
+
+    expect(options.paths).toEqual({});
+    expect(options.jsx).toBeUndefined();
+    expect(compilerOptionsOf(configOf({})).jsx).toBe('react-jsx');
   });
 });

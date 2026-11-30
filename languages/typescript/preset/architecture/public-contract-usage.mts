@@ -276,8 +276,9 @@ export function analyzePublicContractUsage(
   if (!hasImplementingClass(parsed.fileNames, ownRoot)) {
     return [];
   }
+  const narrower = ownRoot === configRoot ? undefined : ownRoot;
   const { sourceRoot, findings } =
-    engineUnusedMethods(absoluteConfig, environment, ownRoot) ??
+    engineUnusedMethods(absoluteConfig, environment, narrower) ??
     nodeUnusedMethods(parsed, { sourceRoot: configRoot, ownRoot });
   if (displayRoot === undefined) {
     return findings;

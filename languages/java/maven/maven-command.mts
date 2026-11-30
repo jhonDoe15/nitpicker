@@ -169,12 +169,11 @@ export function runMaven({
   }
   if (result.status !== 0) {
     const output = `${result.stdout}\n${result.stderr}`;
-    const failure = withCompileErrors(
+    throw withCompileErrors(
       new Error(mavenFailureMessage(result, projectRoot, output)),
       output,
       projectRoot,
     );
-    throw Object.defineProperty(failure, 'output', { value: output });
   }
   return result.stdout;
 }

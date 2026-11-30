@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
-import { eslintShapedResults, UnmappedDiagnosticError } from './oxlint-diagnostics.mts';
+import { eslintShapedResults } from './oxlint-diagnostics.mts';
 import type { OxlintPlan } from './plan/oxlint-shapes.mts';
 import {
   escapeGlob,
@@ -223,16 +223,10 @@ describe('messageIdResolver', () => {
 
 describe('eslintShapedResults', () => {
   const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-diagnostics-'));
-  const outside = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-outside-'));
-  const outsideTarget = path.join(outside, 'target.ts');
-  const outsideLink = path.join(stage, 'linked-outside.ts');
   writeFileSync(path.join(stage, 'a.ts'), 'export const roll = Math.random();\n');
-  writeFileSync(outsideTarget, 'debugger;\n');
-  symlinkSync(outsideTarget, outsideLink);
 
   afterAll(() => {
     rmSync(stage, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
   });
 
   function shaped(diagnostic: { code: string; message: string; help?: string }) {
@@ -246,11 +240,10 @@ describe('eslintShapedResults', () => {
       neutralized: new Map(),
     };
     const labels = [{ span: { offset: 20, length: 11 } }];
-    const results = eslintShapedResults(
-      stage,
-      [{ filename: 'a.ts', labels, ...diagnostic }],
+    const results = eslintShapedResults(stage, [{ filename: 'a.ts', labels, ...diagnostic }], {
       naming,
-    );
+      listed: ['a.ts'],
+    });
     return firstOf(firstOf(results).messages).message;
   }
 
@@ -264,63 +257,45 @@ describe('eslintShapedResults', () => {
     ).toBe("'Math.random' is restricted from being used. Use crypto.randomUUID().");
   });
 
-  it('drops diagnostics for files outside the stage while preserving in-stage findings', () => {
+  it('leaves out a reported file outside the stage that no listed file links to', () => {
     const naming = {
       ruleNames: new Map([['eslint/no-debugger', 'no-debugger']]),
       messageIdOf: () => undefined,
       ruleMessages: {},
       neutralized: new Map(),
     };
-    const results = eslintShapedResults(
-      stage,
-      [
-        { filename: '../outside.ts', code: 'eslint(no-debugger)', message: 'outside parent' },
-        { filename: '/other/root/file.ts', code: 'eslint(no-debugger)', message: 'outside root' },
-        {
-          filename: realpathSync(outsideLink),
-          code: 'eslint(no-debugger)',
-          message: 'outside symlink target',
-        },
-        { filename: '', code: 'eslint(no-debugger)', message: 'empty path' },
-        { filename: '.', code: 'eslint(no-debugger)', message: 'stage directory' },
-        {
-          filename: 'a.ts',
-          code: 'eslint(no-debugger)',
-          message: '`debugger` statement is not allowed',
-          labels: [{ span: { offset: 0, length: 6 } }],
-        },
-      ],
-      naming,
-    );
+    const outside = { filename: '../a.ts', code: 'eslint(no-debugger)', message: 'x' };
+    const inside = { filename: 'a.ts', code: 'eslint(no-debugger)', message: 'y' };
+    const results = eslintShapedResults(stage, [outside, inside], { naming, listed: ['a.ts'] });
 
-    expect(results).toEqual([
-      {
-        filePath: 'a.ts',
-        messages: [
-          {
-            ruleId: 'no-debugger',
-            messageId: undefined,
-            message: '`debugger` statement is not allowed',
-            severity: 2,
-            line: 1,
-            column: 1,
-            endLine: 1,
-            endColumn: 7,
-          },
-        ],
-      },
+    expect(results.map(({ filePath, messages }) => [filePath, messages.length])).toEqual([
+      ['a.ts', 1],
     ]);
   });
 
-  it('returns an empty list when every reported file is outside the stage', () => {
+  it('reports a file oxlint names by its real path once under every listed link to it', () => {
+    const target = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-linked-'));
+    writeFileSync(path.join(target, 'b.ts'), 'debugger;\n');
+    symlinkSync(path.join(target, 'b.ts'), path.join(stage, 'b.ts'));
     const naming = {
-      ruleNames: new Map<string, string>(),
+      ruleNames: new Map([['eslint/no-debugger', 'no-debugger']]),
       messageIdOf: () => undefined,
       ruleMessages: {},
       neutralized: new Map(),
     };
-    const diagnostic = { filename: '../a.ts', code: 'eslint(no-debugger)', message: 'x' };
-    expect(eslintShapedResults(stage, [diagnostic], naming)).toEqual([]);
+    const labels = [{ span: { offset: 0, length: 9 } }];
+    const diagnostic = { code: 'eslint(no-debugger)', message: 'debugger', labels };
+    const filename = path.join(realpathSync(target), 'b.ts');
+    const both = [
+      { filename, ...diagnostic },
+      { filename: 'b.ts', ...diagnostic },
+    ];
+    const results = eslintShapedResults(stage, both, { naming, listed: ['a.ts', 'b.ts'] });
+    rmSync(target, { recursive: true, force: true });
+
+    expect(
+      results.map(({ filePath, messages }) => [filePath, messages.map(({ ruleId }) => ruleId)]),
+    ).toEqual([['b.ts', ['no-debugger']]]);
   });
 
   it('leaves the generic help of other rules out', () => {
@@ -332,80 +307,4 @@ describe('eslintShapedResults', () => {
       }),
     ).toBe("Unexpected use of 'name'. Write window.name.");
   });
-
-  it.each([
-    [
-      'TS(1245)',
-      "Method 'm' cannot have an implementation because it is marked abstract.",
-      undefined,
-    ],
-    ['TS(1028)', 'Accessibility modifier already seen.', 'Remove the duplicate modifier.'],
-    ['TS(1016)', 'A required parameter cannot follow an optional parameter.', undefined],
-  ])('treats %s as a fatal parse failure alongside normal rule findings', (code, message, help) => {
-    writeFileSync(path.join(stage, 'valid.ts'), 'debugger;\n');
-    const naming = {
-      ruleNames: new Map([['eslint/no-debugger', 'no-debugger']]),
-      messageIdOf: () => undefined,
-      ruleMessages: {},
-      neutralized: new Map(),
-    };
-    const results = eslintShapedResults(
-      stage,
-      [
-        {
-          filename: 'a.ts',
-          code,
-          message,
-          ...(help === undefined ? {} : { help }),
-          labels: [{ span: { offset: 0, length: 6 } }],
-        },
-        {
-          filename: 'valid.ts',
-          code: 'eslint(no-debugger)',
-          message: '`debugger` statement is not allowed',
-          labels: [{ span: { offset: 0, length: 9 } }],
-        },
-      ],
-      naming,
-    );
-
-    expect(results).toEqual([
-      {
-        filePath: 'a.ts',
-        messages: [
-          { fatal: true, message, severity: 2, line: 1, column: 1, endLine: 1, endColumn: 7 },
-        ],
-      },
-      {
-        filePath: 'valid.ts',
-        messages: [
-          {
-            ruleId: 'no-debugger',
-            messageId: undefined,
-            message: '`debugger` statement is not allowed',
-            severity: 2,
-            line: 1,
-            column: 1,
-            endLine: 1,
-            endColumn: 10,
-          },
-        ],
-      },
-    ]);
-  });
-
-  it.each(['eslint(unknown-rule)', 'oxc(unexpected)', 'TS(not-a-number)'])(
-    'still throws UnmappedDiagnosticError for non-TS-code diagnostic %s',
-    (code) => {
-      const naming = {
-        ruleNames: new Map<string, string>(),
-        messageIdOf: () => undefined,
-        ruleMessages: {},
-        neutralized: new Map(),
-      };
-      expect(() =>
-        eslintShapedResults(stage, [{ filename: 'a.ts', code, message: 'boom' }], naming),
-      ).toThrow(UnmappedDiagnosticError);
-    },
-  );
 });

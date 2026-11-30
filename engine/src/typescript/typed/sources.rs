@@ -13,14 +13,6 @@ pub fn is_declaration_file(path: &str) -> bool {
     path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts")
 }
 
-pub fn relative_to<'p>(root: &str, path: &'p str) -> Option<&'p str> {
-    if root == "/" {
-        path.strip_prefix('/')
-    } else {
-        path.strip_prefix(root)?.strip_prefix('/')
-    }
-}
-
 impl Sources {
     pub fn of(session: &Session) -> Sources {
         let tests = Regex::new(r"(?:^|/)(?:__tests__|tests|fixtures)/|\.(?:test|spec)\.[cm]?tsx?$").expect("pattern");
@@ -33,8 +25,10 @@ impl Sources {
         self.is_production_under(&session.root, path)
     }
 
+    /// Whether a file is production code of the folder `root`: inside it, not a declaration, test or fixture.
     pub fn is_production_under(&self, root: &str, path: &str) -> bool {
-        !is_declaration_file(path) && relative_to(root, path).is_some_and(|relative| !self.tests.is_match(relative))
+        let relative = path.strip_prefix(root.trim_end_matches('/')).and_then(|rest| rest.strip_prefix('/'));
+        !is_declaration_file(path) && relative.is_some_and(|relative| !self.tests.is_match(relative))
     }
 }
 

@@ -64,7 +64,7 @@ describe('a Maven reactor where one module fails', () => {
     expect(failedModules(compile, { work: workWith([CORE]), modules })).toBe(undefined);
   });
 
-  it('summarizes skipped dependents under the failed module tool error and points at exclude for a non-Java step', () => {
+  it('reports each failed module as a tool error and points at exclude for a non-Java step', () => {
     const findings = failedModuleFindings(
       [
         {
@@ -88,137 +88,64 @@ describe('a Maven reactor where one module fails', () => {
           'Maven: Failed to execute goal com.github.eirslett:frontend-maven-plugin:1.15.0:npm (npm install) ' +
           'on project ui: npm failed. The failing step (frontend-maven-plugin) does not build Java classes: ' +
           'add the module to "exclude" in nitpicker.config.json, or run nitpicker on the other modules, ' +
-          'to check the rest without it. 1 dependent module was skipped because ui failed: app.',
+          'to check the rest without it.',
         classification: 'tool-error',
       },
-    ]);
-  });
-
-  it('emits one tool error with error lines and skipped summary when 1 root module fails and 35 dependents are skipped', () => {
-    const failedRoot = module('keycloak-server-spi');
-    const dependents = Array.from({ length: 35 }, (_, index) => module(`dep-${String(index + 1)}`));
-    const work = workWith([CORE]);
-    const reactorOutput = [
-      '[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile (default-compile) on project keycloak-server-spi: Compilation failure',
-      '[ERROR] /repo/keycloak-server-spi/src/main/java/Spi.java:[12,5] cannot find symbol',
-      '[ERROR]   symbol:   variable missing',
-      '[ERROR] -> [Help 1]',
-    ].join('\n');
-
-    const failed = failedModules(new Error(reactorOutput), {
-      work,
-      modules: [CORE, failedRoot, ...dependents],
-    });
-    const findings = failedModuleFindings(failed ?? [], ROOT);
-
-    expect(findings).toEqual([
-      {
-        tool: 'maven',
-        rule: MODULE_BUILD_FAILED_RULE,
-        path: 'keycloak-server-spi',
-        identity: `${MODULE_BUILD_FAILED_RULE}:keycloak-server-spi`,
-        message:
-          'Maven could not build module keycloak-server-spi, so its checks did not run; the other modules were checked. ' +
-          'Maven: Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile (default-compile) ' +
-          'on project keycloak-server-spi: Compilation failure | ' +
-          '/repo/keycloak-server-spi/src/main/java/Spi.java:[12,5] cannot find symbol | symbol:   variable missing. ' +
-          '35 dependent modules were skipped because keycloak-server-spi failed: ' +
-          'dep-1, dep-2, dep-3, dep-4, dep-5, dep-6, dep-7, dep-8, dep-9, dep-10 and 25 more.',
-        classification: 'tool-error',
-      },
-    ]);
-  });
-
-  it('finds a root-cause module from raw output past 40 error lines even when it is outside the reported modules', () => {
-    const upstream = module('upstream-spi');
-    const work = workWith([CORE]);
-    const noise = Array.from({ length: 50 }, (_, index) => `[ERROR] prior error ${String(index)}`);
-    const fullOutput = [
-      ...noise,
-      '[ERROR] Failed to execute goal on project upstream-spi: Could not resolve dependencies for project demo:upstream-spi:jar:1.0',
-      '[ERROR] -> [Help 1]',
-    ].join('\n');
-    const error = Object.defineProperty(
-      new Error('Maven failed in /repo:\n[ERROR] prior error 0'),
-      'output',
-      {
-        value: fullOutput,
-      },
-    );
-
-    const failed = failedModules(error, {
-      work,
-      modules: [CORE, UI, APP],
-      reactor: [CORE, upstream, UI, APP],
-    });
-    const findings = failedModuleFindings(failed ?? [], ROOT);
-
-    expect(findings).toEqual([
-      {
-        tool: 'maven',
-        rule: MODULE_BUILD_FAILED_RULE,
-        path: 'upstream-spi',
-        identity: `${MODULE_BUILD_FAILED_RULE}:upstream-spi`,
-        message:
-          'Maven could not build module upstream-spi, so its checks did not run; the other modules were checked. ' +
-          'Maven: Failed to execute goal on project upstream-spi: Could not resolve dependencies for project demo:upstream-spi:jar:1.0. ' +
-          '2 dependent modules were skipped because upstream-spi failed: ui, app.',
-        classification: 'tool-error',
-      },
-    ]);
-  });
-
-  it('keeps one tool error per root-cause module and attaches the skipped summary once', () => {
-    const other = module('api');
-    const findings = failedModuleFindings(
-      [
-        {
-          module: UI,
-          reason:
-            'Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile on project ui: compile failed',
-        },
-        {
-          module: other,
-          reason:
-            'Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile on project api: compile failed',
-        },
-        { module: APP, reason: undefined },
-      ],
-      ROOT,
-    );
-
-    expect(findings.map(({ identity }) => identity)).toEqual([
-      `${MODULE_BUILD_FAILED_RULE}:ui`,
-      `${MODULE_BUILD_FAILED_RULE}:api`,
-    ]);
-    expect(findings[0]?.message).toContain(
-      '1 dependent module was skipped because ui, api failed: app.',
-    );
-    expect(findings[1]?.message).not.toContain('skipped');
-  });
-
-  it('emits a single summary error instead of N vague errors when no failed module is identified', () => {
-    const work = workWith([CORE]);
-    const failed = failedModules(
-      new Error('[ERROR] Could not transfer artifact demo:bom:pom:1.0'),
-      {
-        work,
-        modules: [CORE, UI, APP],
-      },
-    );
-    const findings = failedModuleFindings(failed ?? [], ROOT);
-
-    expect(findings).toEqual([
       {
         tool: 'maven',
         rule: MODULE_BUILD_FAILED_RULE,
         path: '.',
-        identity: `${MODULE_BUILD_FAILED_RULE}:skipped`,
+        identity: `${MODULE_BUILD_FAILED_RULE}:dependents`,
         message:
-          'Maven skipped 2 dependent modules because an upstream module failed (ui, app); ' +
-          'their checks did not run while the other modules were checked. ' +
-          'Maven: Could not transfer artifact demo:bom:pom:1.0',
+          'Maven did not build 1 module (app), so its checks did not run; the other modules were checked. ' +
+          'It was skipped because a module it depends on failed (ui)',
         classification: 'tool-error',
+      },
+    ]);
+  });
+
+  it('names a failed module that nitpicker does not report, and reports its dependents once', () => {
+    const resolution =
+      'Maven failed in /repo:\n' +
+      '[ERROR] Failed to execute goal on project test-tools: Could not resolve dependencies for project ' +
+      'demo:test-tools:jar:1.0 -> [Help 1]';
+    const modules = Array.from({ length: 12 }, (_, index) => module(`m${String(index)}`));
+    const failed = failedModules(new Error(resolution), {
+      work: workWith([CORE]),
+      modules: [CORE, ...modules],
+    });
+
+    expect(failed?.map(({ reason, cause }) => [reason, cause])).toEqual(
+      modules.map(() => [
+        undefined,
+        'Failed to execute goal on project test-tools: Could not resolve dependencies for project ' +
+          'demo:test-tools:jar:1.0',
+      ]),
+    );
+    expect(
+      failedModuleFindings(failed ?? [], ROOT).map(({ path: where, message }) => [where, message]),
+    ).toEqual([
+      [
+        '.',
+        'Maven did not build 12 modules (m0, m1, m2, m3, m4, m5, m6, m7, m8, m9 and 2 more), so their checks ' +
+          'did not run; the other modules were checked. They were skipped because a module they depend on ' +
+          'failed. Maven: Failed to execute goal on project test-tools: Could not resolve dependencies for ' +
+          'project demo:test-tools:jar:1.0',
+      ],
+    ]);
+  });
+
+  it('reads a dependency resolution failure of a reported module without a plugin in the goal', () => {
+    const resolution =
+      '[ERROR] Failed to execute goal on project ui: Could not resolve dependencies for project demo:ui:jar:1.0';
+
+    expect(
+      failedModules(new Error(resolution), { work: workWith([CORE]), modules: [CORE, UI] }),
+    ).toEqual([
+      {
+        module: UI,
+        reason:
+          'Failed to execute goal on project ui: Could not resolve dependencies for project demo:ui:jar:1.0',
       },
     ]);
   });
@@ -250,5 +177,30 @@ describe('a Maven reactor where one module fails', () => {
     );
 
     expect(report.findings).toEqual(findings);
+  });
+
+  it('takes the cause from the error lines when Maven names no failed goal, and says so when it has none', () => {
+    const modules = [CORE, UI];
+    const crashed = failedModules(
+      new Error('Maven failed:\n[ERROR] The JVM crashed\n[INFO] Done'),
+      {
+        work: workWith([CORE]),
+        modules,
+      },
+    );
+    const silent = failedModules(new Error('Maven failed'), { work: workWith([CORE]), modules });
+
+    expect(crashed).toEqual([{ module: UI, reason: undefined, cause: '[ERROR] The JVM crashed' }]);
+    expect(silent).toEqual([{ module: UI, reason: undefined }]);
+    expect(failedModuleFindings(silent ?? [], ROOT).map(({ message }) => message)).toEqual([
+      'Maven did not build 1 module (ui), so its checks did not run; the other modules were checked. ' +
+        'It was skipped because a module it depends on failed. Maven: see the Maven output',
+    ]);
+  });
+
+  it('places a failed root module at the project root', () => {
+    const root = { ...CORE, basedir: ROOT };
+
+    expect(failedModuleFindings([{ module: root, reason: 'broken' }], ROOT)[0]?.path).toBe('.');
   });
 });

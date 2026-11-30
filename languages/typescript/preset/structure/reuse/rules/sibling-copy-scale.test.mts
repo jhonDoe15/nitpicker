@@ -40,7 +40,7 @@ function siblingRows(base: Record<string, string>, head: Record<string, string>)
 }
 
 describe('sibling-copy-edit on many large copies', () => {
-  it('compares nothing when every copy is edited', TIME_LIMIT, () => {
+  it('compares nothing when every copy is edited', () => {
     const base = project(30, (index) => render({ seed: index, lines: 120 }));
     const head = project(30, (index) => render({ seed: index, lines: 120, edited: true }));
 

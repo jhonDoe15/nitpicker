@@ -7,16 +7,9 @@ use crate::typescript::types::server::Symbol;
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::kind::{EXPORT_KEYWORD, INTERFACE_DECLARATION};
 use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::path::{Component, PathBuf};
 use std::time::Instant;
-
-#[derive(Deserialize, Default)]
-pub struct Input {
-    #[serde(default, rename = "ownRoot")]
-    pub own_root: Option<String>,
-}
 
 #[derive(Serialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Finding {
@@ -58,26 +51,19 @@ struct Found {
     contracts: Vec<Contract>,
 }
 
-fn normalize_root(root: &str) -> Result<String, String> {
-    let absolute = std::path::absolute(root).map_err(|error| format!("{root}: {error}"))?;
-    let mut normalized = PathBuf::new();
-    for component in absolute.components() {
-        match component {
-            Component::ParentDir => { normalized.pop(); }
-            Component::CurDir => {}
-            other => normalized.push(other),
-        }
-    }
-    let text = normalized.to_str().ok_or("the own root path is not UTF-8")?.replace('\\', "/");
-    let trimmed = text.trim_end_matches('/');
-    Ok(if trimmed.is_empty() { "/".to_string() } else { trimmed.to_string() })
-}
-
 fn handle(session: &mut Session, path: &str, plan: &FilePlan, place: Place) -> Result<Option<String>, String> {
     session.handle(path, place.kind, plan.units(place.start), plan.units(place.end))
 }
 
-/// The exported interface declaration in a production file under `own_root` among the declarations of a symbol.
+/// What the caller knows: the folder whose classes and interfaces count, when narrower than the source root
+/// (a workspace package whose program holds the whole workspace).
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Input {
+    pub own_root: Option<String>,
+}
+
+/// The exported interface declaration in a production file of the own root among the declarations of a symbol.
 fn contract_declaration(session: &mut Session, sources: &Sources, own_root: &str, symbol: &Symbol) -> Result<Option<String>, String> {
     let interface = |handle: &&String| parse_handle(handle).is_some_and(|(_, kind, _)| kind == INTERFACE_DECLARATION);
     let Some(declaration) = symbol.declarations.iter().find(interface) else {
@@ -174,11 +160,9 @@ impl Uses<'_> {
 
 /// `all_reads` asks the compiler about every member read. Without it only reads whose written name is the
 /// name of a contract method are asked, which finds the same uses: a read reaches a method only by its name.
+/// Contracts come from classes and interfaces under the own root; uses count from every production file.
 pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads: bool) -> Result<(Vec<Finding>, Counts), String> {
-    let own_root = match input.own_root.as_deref() {
-        Some(root) => normalize_root(root)?,
-        None => session.root.clone(),
-    };
+    let own_root = input.own_root.clone().unwrap_or_else(|| session.root.clone());
     let mut counts = Counts { production_files: sources.files.len(), ..Counts::default() };
     let parsing = Instant::now();
     let plans: Vec<FilePlan> = sources.files.par_iter().map(|path| sources::text_of(path).map_or_else(FilePlan::empty, |text| plan::plan_of(path, &text))).collect();

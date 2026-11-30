@@ -1,12 +1,12 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { isInsideDirectory } from '../../../../../shared/paths/contained-path.mts';
 import {
   baseUrlOf,
   baseUrlPaths,
   removedOptions,
 } from '../../../typescript-api/typescript7-options.mts';
-import { isInsideDirectory } from '../../../../../shared/paths/contained-path.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;
 

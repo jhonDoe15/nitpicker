@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { ownedNativeChecker, ownedNativeMessage } from './native/owned-native-rules.mts';
 import { reportedRuleKey } from './oxlint-translation.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { troubleshootingError } from '../lint-engine/typed/tools.mts';
+import { type ReportedFiles, reportedFiles } from './stage/reported-files.mts';
 import type {
   LintMessage,
   LintResult,
@@ -27,32 +27,48 @@ const MESSAGE_IN_HELP_RULES = new Set(['no-restricted-imports', 'no-restricted-p
 export class UnmappedDiagnosticError extends Error {}
 
 const TSCONFIG_ERROR_CODE = 'typescript(tsconfig-error)';
-const TYPESCRIPT_DIAGNOSTIC_CODE = /^TS\(\d+\)$/u;
+const COMPILER_ERROR_CODE = /^TS\(\d+\)$/u;
+const COMPILER_REJECTION = /^TS\(\d+\): /u;
+
+export function isCompilerRejection(message: LintMessage): boolean {
+  return message.fatal === true && COMPILER_REJECTION.test(message.message);
+}
 
 export function eslintShapedResults(
   stage: string,
   diagnostics: readonly OxlintDiagnostic[],
-  naming: Naming,
+  { naming, listed }: { readonly naming: Naming; readonly listed: readonly string[] },
 ): LintResult[] {
   const reported = distinctDiagnostics(diagnostics).filter(
     (diagnostic) => !isIgnoredDiagnostic(diagnostic),
   );
   rejectTsconfigErrors(stage, reported);
-  const byFile = Map.groupBy(reported, (diagnostic) => diagnostic.filename);
-  return [...byFile].flatMap((entry) => fileLintResults(stage, entry, naming));
+  const stagedFiles: ReportedFiles = reportedFiles(stage, listed);
+  const located = reported.flatMap((diagnostic) =>
+    stagedFiles(diagnostic.filename).map((file) => ({ ...file, diagnostic })),
+  );
+  const byFile = new Map<string, { full: string; diagnostics: OxlintDiagnostic[] }>();
+  for (const { filePath, full, diagnostic } of located) {
+    const entry = byFile.get(filePath) ?? { full, diagnostics: [] };
+    entry.diagnostics.push({ ...diagnostic, filename: filePath });
+    byFile.set(filePath, entry);
+  }
+  return [...byFile].map(([filePath, { full, diagnostics }]) =>
+    fileResult({ filePath, full, fileDiagnostics: distinctDiagnostics(diagnostics), naming }),
+  );
 }
 
-function fileLintResults(
-  stage: string,
-  entry: readonly [string, readonly OxlintDiagnostic[]],
-  naming: Naming,
-): LintResult[] {
-  const [filename, fileDiagnostics] = entry;
-  const full = stagedFile(stage, filename);
-  if (full === undefined) {
-    return [];
-  }
-  const filePath = path.relative(path.resolve(stage), full).replaceAll('\\', '/');
+function fileResult({
+  filePath,
+  full,
+  fileDiagnostics,
+  naming,
+}: {
+  readonly filePath: string;
+  readonly full: string;
+  readonly fileDiagnostics: readonly OxlintDiagnostic[];
+  readonly naming: Naming;
+}): LintResult {
   const bytes = readFileSync(full);
   const locate = byteLocator(bytes);
   const neutralized = naming.neutralized.get(filePath) ?? new Set<string>();
@@ -62,18 +78,16 @@ function fileLintResults(
   const keeps = converted.some(({ check }) => check !== undefined)
     ? ownedNativeChecker(filePath, bytes.toString('utf8'))
     : undefined;
-  return [
-    {
-      filePath,
-      messages: converted
-        .flatMap(({ message, check }) =>
-          check === undefined
-            ? [message]
-            : (keeps?.(check) ?? []).map((span) => ({ ...message, ...span })),
-        )
-        .filter((message) => !isNeutralizerWhitespace(message, neutralized)),
-    },
-  ];
+  return {
+    filePath,
+    messages: converted
+      .flatMap(({ message, check }) =>
+        check === undefined
+          ? [message]
+          : (keeps?.(check) ?? []).map((span) => ({ ...message, ...span })),
+      )
+      .filter((message) => !isNeutralizerWhitespace(message, neutralized)),
+  };
 }
 
 const TSCONFIG_REJECTED =
@@ -102,18 +116,6 @@ function withoutStage(text: string, stage: string): string {
     (current, prefix) => current.replaceAll(`${prefix}/`, '').replaceAll(`${prefix}\\`, ''),
     text,
   );
-}
-
-function stagedFile(stage: string, filename: string): string | undefined {
-  const root = path.resolve(stage);
-  const full = path.resolve(root, filename);
-  const relative = path.relative(root, full);
-  const outside =
-    relative === '' ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative);
-  return outside ? undefined : full;
 }
 
 function distinctDiagnostics(diagnostics: readonly OxlintDiagnostic[]): OxlintDiagnostic[] {
@@ -145,10 +147,6 @@ function isUnusedEslintDirective(diagnostic: OxlintDiagnostic): boolean {
   return diagnostic.code === undefined && diagnostic.message.startsWith('Unused eslint-');
 }
 
-function isTypeScriptDiagnostic(code: string | undefined): boolean {
-  return code !== undefined && TYPESCRIPT_DIAGNOSTIC_CODE.test(code);
-}
-
 function reportedPosition(diagnostic: OxlintDiagnostic, locate: Locate): ReportedPosition {
   const span = diagnostic.labels?.[0]?.span ?? { offset: 0, length: 0 };
   const start = locate(span.offset);
@@ -168,10 +166,14 @@ function eslintMessage(
       message: { ruleId: undefined, message: diagnostic.message, severity: 1, ...position },
     };
   }
-  if (key === undefined || isTypeScriptDiagnostic(diagnostic.code)) {
+  if (key === undefined) {
     return { message: { fatal: true, message: diagnostic.message, severity: 2, ...position } };
   }
   const ruleId = naming.ruleNames.get(key);
+  if (ruleId === undefined && COMPILER_ERROR_CODE.test(String(diagnostic.code))) {
+    const message = `${String(diagnostic.code)}: ${diagnostic.message}`;
+    return { message: { fatal: true, message, severity: 2, ...position } };
+  }
   if (ruleId === undefined) {
     throw new UnmappedDiagnosticError(
       `oxlint reported ${String(diagnostic.code)}: ${diagnostic.message} ${diagnostic.help ?? ''}`.trim(),
