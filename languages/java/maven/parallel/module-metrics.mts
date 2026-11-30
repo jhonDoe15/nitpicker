@@ -39,6 +39,14 @@ export function runStructure(options: MetricsOptions): void {
   ) {
     return;
   }
+  runStructureWithJdk(options, module, roots);
+}
+
+function runStructureWithJdk(
+  options: MetricsOptions,
+  module: ReturnType<typeof mavenModuleOf>,
+  roots: readonly string[],
+): void {
   callUntyped(skipWithoutJdk, { reportDir: options.reportDir, file: STRUCTURE_SKIPPED }, () => {
     const jdk = callUntyped(structureJava, {
       level: callUntyped(sourceLevel, module['compiler']),
