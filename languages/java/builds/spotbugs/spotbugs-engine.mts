@@ -41,6 +41,7 @@ import {
   UNINITIALIZED_READ,
   UNSYNC_GET,
   USELESS_CONDITIONS,
+  USELESS_OBJECTS,
   UTIL_MONITORENTER,
   WRONG_MAP_ITERATOR,
 } from './spotbugs-patterns.mts';
@@ -109,6 +110,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ...VALUE_DETECTORS,
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
+  FindUselessObjects: USELESS_OBJECTS,
   FindBadCast2: CAST_PATTERNS,
   FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
   FindJSR166LockMonitorenter: [

@@ -813,6 +813,28 @@ runs and SpotBugs no longer runs the detector. Measured (`tests/fixtures/spotbug
 - Instance initializer blocks and field initializers are reported once per constructor that does not start with
   `this(...)`, as javac copies them there; static ones in the static initializer.
 
+### Useless objects
+
+`src/java/spotbugs/locals/useless.rs` rebuilds FindUselessObjects: `UC_USELESS_OBJECT`, `UC_USELESS_OBJECT_STACK` and
+`UC_USELESS_VOID_METHOD`. None fires on the seven code bases; they run on the engine in real runs and SpotBugs no
+longer runs the detector. Measured with SpotBugs 4.9.3 on compiled fixtures (`tests/fixtures/spotbugs/useless_objects*`):
+
+- A local set once to a new `ArrayList`, `LinkedList`, `HashMap`, `TreeMap`, `HashSet`, `TreeSet`, `Vector`,
+  `ArrayDeque`, `StringBuilder` or array (not `Object[]`) that the method only changes is `UC_USELESS_OBJECT`, on the
+  line of the `new`: every use is a call whose result is dropped, and at least one is `add`, `put`, `append` and the
+  like (reads alone are not reported), or, for an array, a store into an element. Reading it, returning it, passing it
+  on, assigning it again, using it in a lambda, a `synchronized` block or a loop header, and never using it all
+  stop the finding. `StringBuffer`, `LinkedHashMap` and the `java.util.concurrent` classes are not followed.
+- The same objects made and changed in one statement, `new ArrayList<String>().add(x);`, are
+  `UC_USELESS_OBJECT_STACK`, on the statement's line; a longer chain is not.
+- A `void` method holding nothing but such objects (plain collections and `StringBuilder`, no arrays or
+  `LinkedList`), the calls changing them with call-free arguments, and `if` and counting `for` statements around
+  them is `UC_USELESS_VOID_METHOD`, on the line of its closing brace (SpotBugs' SARIF line). SpotBugs gives other
+  priorities for the shapes left out; they are not learned yet.
+- Not covered yet, so SpotBugs reports more: objects of other classes that are only configured (`SearchControls`
+  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods that only call methods that do
+  nothing (recursion, empty helpers).
+
 ### Unreleased locks
 
 `src/java/spotbugs/resources/` rebuilds FindUnreleasedLock: `UL_UNRELEASED_LOCK` and
