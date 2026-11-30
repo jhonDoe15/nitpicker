@@ -169,6 +169,9 @@ function structureMessage(metricName: string): typeof MESSAGES.functionStructure
   if (metricName === 'maxControlNesting') {
     return MESSAGES.functionControlNesting;
   }
+  if (metricName === 'complexity') {
+    return MESSAGES.functionComplexity;
+  }
   return metricName === 'statements' ? MESSAGES.functionStatements : MESSAGES.functionStructure;
 }
 

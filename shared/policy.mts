@@ -57,6 +57,7 @@ export const RULE_IDS = {
   functionStatements: 'function-statements-limit',
   functionControlNesting: 'function-control-nesting-limit',
   functionParameters: 'function-parameters-limit',
+  functionComplexity: 'function-complexity-limit',
   crapScoreLimit: 'crap-score-limit',
   crapCoverageUnknown: 'crap-coverage-unknown',
   changedBranchCoverage: 'changed-branch-coverage',
@@ -92,6 +93,7 @@ export const FUNCTION_STRUCTURE_LIMITS = {
   statements: { limit: 15, ruleId: RULE_IDS.functionStatements },
   maxControlNesting: { limit: 2, ruleId: RULE_IDS.functionControlNesting },
   parameters: { limit: 3, ruleId: RULE_IDS.functionParameters },
+  complexity: { limit: 15, ruleId: RULE_IDS.functionComplexity },
 };
 
 export const FUNCTION_EXCEPTION_RULES = [
@@ -206,6 +208,12 @@ const CATALOG: RuleEntry[] = [
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters`,
     enforcedBy: withGo(withKotlin(ALL, true)),
+  },
+  {
+    id: RULE_IDS.functionComplexity,
+    check: STRUCTURE_CHECK,
+    limit: `cyclomatic complexity above ${String(FUNCTION_STRUCTURE_LIMITS.complexity.limit)}`,
+    enforcedBy: { typescript: false, java: true, python: true, kotlin: true, go: true },
   },
   {
     id: RULE_IDS.crapScoreLimit,

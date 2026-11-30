@@ -27,7 +27,7 @@ describe('shared policy', () => {
       Object.fromEntries(
         Object.entries(FUNCTION_STRUCTURE_LIMITS).map(([metric, { limit }]) => [metric, limit]),
       ),
-    ).toEqual({ lines: 50, statements: 15, maxControlNesting: 2, parameters: 3 });
+    ).toEqual({ lines: 50, statements: 15, maxControlNesting: 2, parameters: 3, complexity: 15 });
   });
 
   it('names mutant rules after the status', () => {

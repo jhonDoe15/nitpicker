@@ -32,6 +32,7 @@ export const BASE_MESSAGES = {
   functionStructure: '{name} has {value} {metric}; limit is {limit}',
   functionStatements: `{name} has {value} statements; limit is {limit}. ${allowedForm('Split by responsibility and name each part for what it checks or does.')}`,
   functionControlNesting: `{name} nests control flow {value} deep (limit {limit}). ${allowedForm('Return early instead of nesting.')}`,
+  functionComplexity: `{name} has cyclomatic complexity {value}; limit is {limit}. ${allowedForm('Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup.')}`,
   crapScoreLimit: `{name} has CRAP {crap}; score must be below {limit}. ${allowedForm('Test its uncovered branches, or split a branchy part into its own function.')}`,
   crapScoreLimitCovered: `{name} has CRAP {crap} although tests cover it; score must be below {limit}. ${allowedForm('Reduce its branches: split a branchy part into its own function.')}`,
   crapCoverageUnknown: `{name} has unknown coverage and no CRAP score: no test runs it. ${allowedForm('Add a test that calls it; for inline composition-root wiring, move it to a named function in adapters/ and test that.')}`,
@@ -108,6 +109,7 @@ export const BASE_GREW_MESSAGES = {
   statements: `{name} grew from {base} to {value} statements (limit {limit}). ${allowedForm('Put new code in a new function.')}`,
   maxControlNesting: `{name} control nesting grew from {base} to {value} levels (limit {limit}). ${allowedForm('Put the new nested code in a new function.')}`,
   parameters: `{name} grew from {base} to {value} parameters (limit {limit}). ${allowedForm('Group related parameters into one object instead of adding another.')}`,
+  complexity: `{name} complexity grew from {base} to {value} (limit {limit}). ${allowedForm('Put the new branches in a new function.')}`,
   crap: `{name} CRAP rose from {base} to {crap} (limit {limit}). ${allowedForm('Put new code in a new function and cover it with tests.')}`,
 };
 
@@ -120,5 +122,7 @@ export const BASE_HELD_MESSAGES = {
     '{name}: control nesting {value} (limit {limit}), allowed because base was {base}; any increase fails.',
   parameters:
     '{name}: {value} parameters (limit {limit}), allowed because base was {base}; any increase fails.',
+  complexity:
+    '{name}: complexity {value} (limit {limit}), allowed because base was {base}; any increase fails.',
   crap: '{name}: CRAP {crap} (limit {limit}), allowed because base was {base}; any increase fails.',
 };
