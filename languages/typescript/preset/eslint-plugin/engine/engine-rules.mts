@@ -1,4 +1,4 @@
-import type { Environment } from '../../../../../shared/processes/environment.mts';
+import type { EngineRule, FileFacts } from './typed/rule-facts.mts';
 import { loggerShapesFact } from './logger-shapes-fact.mts';
 import { validationPhraseFact } from './validation-phrase-fact.mts';
 import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
@@ -11,7 +11,7 @@ import {
 } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../rules/typed/policy-views.mts';
-import path from 'node:path';
+import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
@@ -36,24 +36,6 @@ function isProductionSource(relative: string): boolean {
     layout.isGeneratedPath(relative)
   );
 }
-
-export type FactProject = { readonly root: string; readonly environment: Environment };
-
-export type FileFacts = (
-  filename: string,
-  options: readonly unknown[],
-  project: FactProject,
-) => Record<string, string>;
-
-type Condition = (value: string, filename: string) => boolean;
-
-type Conditions = Readonly<Record<string, Condition>>;
-
-export type EngineRule = {
-  readonly facts?: FileFacts;
-  readonly conditions?: Conditions;
-  readonly needs?: 'types';
-};
 
 function testRootOf(options: readonly unknown[]): string {
   const root: unknown = Reflect.get(Object(options[0]), 'testRoot');
@@ -159,6 +141,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-mutating-method-in-domain', TYPED],
   ['no-node-process-per-test', {}],
   ['no-non-latin1-header-value', {}],
+  ['no-operand-depth-recursion', {}],
+  ['no-operand-slip', {}],
   ['no-orm-query-logging', {}],
   ['no-orm-schema-sync', {}],
   ['no-parameter-mutation', TYPED],
@@ -200,7 +184,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'no-test-helpers-in-source',
     {
       facts: (filename, options, { root }) => ({
-        path: path.relative(root, filename),
+        path: posixRelative(root, filename),
         colocated: String(Reflect.get(Object(options[0]), 'colocated') === true),
         'test-root': testRootOf(options),
       }),
