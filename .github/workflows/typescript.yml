@@ -185,15 +185,15 @@ jobs:
           npx prettier --write nitpicker.config.json
           checkout_date="$(git show --no-patch --format=%cI HEAD)"
           GIT_AUTHOR_DATE="$checkout_date" GIT_COMMITTER_DATE="$checkout_date" git -c user.name=nitpicker -c user.email=nitpicker@users.noreply.github.com commit --quiet --no-verify -m 'CI time budgets' -- nitpicker.config.json
-      # The CLI takes the base from GITHUB_BASE_REF on a pull request and origin/main on a manual run;
-      # policy is nitpicker.config.json. A shard runs without --defer-exit, so it fails on its own
-      # findings after writing its reports.
+      # Check each pull request against the base commit of its event. Pushes and manual runs
+      # compare against origin/main. Each shard writes its reports before returning its result.
       - name: nitpicker on itself, one shard
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
         run: |
-          node core/cli.mts --shard-count "$SHARD_COUNT" --shard-index "$((SHARD - 1))" \
+          node core/cli.mts --base "$SELF_GATE_BASE" --shard-count "$SHARD_COUNT" --shard-index "$((SHARD - 1))" \
             --output "reports/shards/$((SHARD - 1))"
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() }}
@@ -241,7 +241,10 @@ jobs:
       - name: nitpicker coverage and CRAP on the recorded test results
         env:
           NITPICKER_TEST_RESULTS: reports/test-results
-        run: node core/cli.mts --analyzer coverage --analyzer crap --output reports/self-gate-tests
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: >-
+          node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap
+          --output reports/self-gate-tests
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
