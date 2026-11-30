@@ -1510,7 +1510,18 @@ impl<'a> Resolver<'a> {
 
     /// The type a method reference looks its method up in, and whether that is a value's type.
     pub fn reference_owner(&self, reference: Node) -> Option<(Type, bool)> {
-        Some(match self.receiver(*children(reference).first()?) {
+        let first = *children(reference).first()?;
+        // `Outer.super::name` parses as a type named `Outer.super`: a value of Outer's superclass, or of the interface.
+        let text: String = self.file.text_of(first).split_whitespace().collect();
+        if let Some(outer) = text.strip_suffix(".super") {
+            let owner = self.class_name(first, outer).filter(|name| self.index.has(name))?;
+            let kind = match self.index.get(&owner) {
+                Some(info) if info.is_interface => Type::class(&owner),
+                _ => self.type_of_super(&owner)?,
+            };
+            return Some((kind, true));
+        }
+        Some(match self.receiver(first) {
             Some(Receiver::Value(kind)) => (kind, true),
             Some(Receiver::Static(owner)) => (Type::class(&owner), false),
             None => (self.type_node(*children(reference).first()?)?, false),

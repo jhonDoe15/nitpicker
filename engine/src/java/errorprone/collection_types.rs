@@ -359,9 +359,25 @@ impl<'t> Check<'_, 't> {
         if !self.known(&upper_target) || !self.known(&upper_source) {
             return;
         }
-        let Some(report) = compatibility(self.context, &upper_target, &upper_source, &[], &[]) else { return };
+        // An anonymous class is final and extends only what it names, so it casts to a type only when that type is a
+        // supertype of the named one; javac prints no name for it.
+        let anonymous = matches!(kind, Message::Direct) && tree.kind() == "object_creation_expression" && crate::engine::source::children(tree).iter().any(|part| part.kind() == "class_body");
+        let report = if anonymous {
+            let index = self.context.resolver.index;
+            let outside = match (&upper_source, &upper_target) {
+                (Type::Class(named, _), Type::Class(wanted, _)) => !index.is_subtype(named, wanted),
+                (_, Type::Array(_)) => true,
+                _ => false,
+            };
+            outside.then(|| super::compat::Report { lhs: upper_target.clone(), rhs: upper_source.clone(), extra: "" })
+        } else {
+            compatibility(self.context, &upper_target, &upper_source, &[], &[])
+        };
+        let Some(report) = report else { return };
         let (mut source_name, mut target_name) = (self.pretty(&source), self.pretty(&target));
-        if source_name == target_name {
+        if anonymous {
+            source_name.clear();
+        } else if source_name == target_name {
             source_name = self.shown(&source);
             target_name = self.shown(&target);
         }
