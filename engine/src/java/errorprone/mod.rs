@@ -1121,6 +1121,18 @@ fn twice_analyzed(file: &SourceFile) -> bool {
         && crate::engine::source::children(file.tree.root_node()).into_iter().any(|part| CLASS_KINDS.contains(&part.kind()))
 }
 
+/// The copy javac's second analysis of a `package-info.java` reports: ReturnValueIgnored no longer offers the
+/// `var unused = ...` fix there, only removing the line.
+fn second_pass(mut finding: Finding) -> Finding {
+    if finding.rule != "ReturnValueIgnored" {
+        return finding;
+    }
+    let Some(start) = finding.message.find("'var unused") else { return finding };
+    let Some(end) = finding.message[start..].find("' or ").map(|at| start + at + "' or ".len()) else { return finding };
+    finding.message.replace_range(start..end, "");
+    finding
+}
+
 impl FileRule for ErrorProne {
     fn id(&self) -> &'static str {
         "_ErrorProne"
@@ -1194,7 +1206,7 @@ impl ErrorProne {
             });
         }
         if twice_analyzed(file) {
-            found = found.into_iter().flat_map(|finding| [finding.clone(), finding]).collect();
+            found = found.into_iter().flat_map(|finding| { let second = second_pass(finding.clone()); [finding, second] }).collect();
         }
         out.append(&mut found);
         if !handed.is_empty() {
