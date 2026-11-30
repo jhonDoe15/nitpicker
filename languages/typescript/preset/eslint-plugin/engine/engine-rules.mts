@@ -11,14 +11,16 @@ import {
 } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../rules/typed/policy-views.mts';
-import type { RunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
+import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
+import { kebab, runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const TYPED = { needs: 'types' } as const;
+const DEFAULT_COMPLEXITY_LIMIT = 15;
 const EFFECTS: EngineRule = {
   ...TYPED,
   facts: (_filename, _options, { root }) => testSourcesFact(root),
@@ -58,19 +60,28 @@ function testRootOf(options: readonly unknown[]): string {
   return typeof root === 'string' ? root : 'test';
 }
 
-function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
-  return (_filename, options) => {
-    const vocabulary = vocabularyOf({ options });
-    return Object.fromEntries(
-      words.map((word) => [
-        word.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`),
-        vocabulary[word],
+function optionFacts(...names: readonly string[]): FileFacts {
+  const text = (options: readonly unknown[], name: string): string =>
+    String(Reflect.get(Object(options[0]), name) ?? '');
+  return (_filename, options) =>
+    Object.fromEntries(names.map((name) => [kebab(name), text(options, name)]));
+}
+
+function jsonFacts(...names: readonly string[]): FileFacts {
+  return (_filename, options) =>
+    Object.fromEntries(
+      names.map((name) => [
+        kebab(name),
+        JSON.stringify(Reflect.get(Object(options[0]), name) ?? []),
       ]),
     );
-  };
 }
 
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
+  [
+    'cognitive-complexity',
+    { facts: (_filename, options) => ({ max: String(options[0] ?? DEFAULT_COMPLEXITY_LIMIT) }) },
+  ],
   [
     'contract-infrastructure-type',
     { ...TYPED, facts: (filename) => ({ feature: featureOf(filename) }) },
@@ -81,20 +92,13 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-accumulator-concat', TYPED],
   ['no-add-only-collection', {}],
   ['no-array-spread-arguments', TYPED],
-  [
-    'no-assertion-in-loop',
-    {
-      facts: (_filename, options) => ({
-        'assertion-function-names': JSON.stringify(
-          Reflect.get(Object(options[0]), 'assertionFunctionNames') ?? [],
-        ),
-      }),
-    },
-  ],
+  ['no-assertion-in-loop', { facts: jsonFacts('assertionFunctionNames') }],
   ['no-blank-number-coercion', TYPED],
   ['no-btoa-on-runtime-text', {}],
+  ['no-cache-write-in-transaction', {}],
   ['no-case-mixed-header-merge', {}],
   ['no-case-sensitive-path-compare', {}],
+  ['no-check-then-write', { facts: jsonFacts('orms', 'opensTransactions') }],
   ['no-chunkwise-stream-text', TYPED],
   [
     'no-copied-constant',
@@ -108,6 +112,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ],
   ['no-copy-pasted-tests', { facts: runnerWords('eachCase') }],
   ['no-disabled-tls-verification', {}],
+  ['no-directory-passing-existence-check', {}],
   ['no-double-decode', {}],
   ['no-dropped-delegate-result', TYPED],
   ['no-dynamic-import-of-path', {}],
@@ -131,6 +136,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-forwarding-method-alias', TYPED],
   ['no-forwarding-wrapper', TYPED],
   ['no-in-presence-check', TYPED],
+  ['no-in-memory-query', {}],
   ['no-incomplete-escaping', {}],
   [
     'no-interval-polling-in-tests',
@@ -146,10 +152,15 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-lazy-relation-in-loop', TYPED],
   ['no-lossy-utf8-decode', {}],
   ['no-local-time-zone', TYPED],
+  ['no-loaded-rows-saved-back', TYPED],
   ['no-lookup-as-presence', TYPED],
+  ['no-lookup-per-element', EFFECTS],
   ['no-many-to-many-cascade-remove', {}],
   ['no-mutating-method-in-domain', TYPED],
   ['no-node-process-per-test', {}],
+  ['no-non-latin1-header-value', {}],
+  ['no-operand-depth-recursion', {}],
+  ['no-operand-slip', {}],
   ['no-orm-query-logging', {}],
   ['no-orm-schema-sync', {}],
   ['no-parameter-mutation', TYPED],
@@ -181,6 +192,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-secret-in-log', {}],
   ['no-send-without-return', {}],
   ['no-server-or-worker-per-test', { facts: runnerWords('sharedSetupHook') }],
+  ['no-self-recursion', {}],
   ['no-shadowed-spread-key', TYPED],
   ['no-shared-test-state', {}],
   ['no-silent-catch', {}],
@@ -197,15 +209,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     },
   ],
   ['no-switched-off-tests', {}],
-  [
-    'no-unhandled-void-promise',
-    {
-      needs: 'types',
-      facts: (_filename, options) => ({
-        runners: JSON.stringify(Reflect.get(Object(options[0]), 'runners') ?? []),
-      }),
-    },
-  ],
+  ['no-unhandled-void-promise', { needs: 'types', facts: jsonFacts('runners') }],
+  ['no-unfiltered-soft-delete-read', { facts: jsonFacts('orms', 'filters') }],
   ['no-union-order-dependence', TYPED],
   [
     'no-unknown-in-domain',
@@ -217,30 +222,34 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
       }),
     },
   ],
+  ['no-unatomic-writes', { facts: jsonFacts('orms', 'opensTransactions') }],
   ['no-unbounded-query-array', {}],
   ['no-unordered-query', {}],
   ['no-unowned-async-assertion', {}],
   ['no-unpaged-listing', {}],
   ['no-unresolved-relative-url', {}],
-  [
-    'no-unsafe-deserialization',
-    {
-      facts: (_filename, options) => ({
-        'yaml-major': String(Reflect.get(Object(options[0]), 'yamlMajor') ?? ''),
-      }),
-    },
-  ],
+  ['no-unsafe-deserialization', { facts: optionFacts('yamlMajor') }],
   ['no-unstripped-remote-text', {}],
+  ['no-uncoerced-request-input', {}],
+  [
+    'no-untrimmed-request-text',
+    { facts: (filename) => ({ 'global-trimmer': String(hasGlobalTrimmer(filename)) }) },
+  ],
   ['no-slash-only-redirect-guard', {}],
+  ['no-route-without-auth', { facts: jsonFacts('entries') }],
+  ['no-sql-string-building', { facts: optionFacts('sqlLibrary') }],
   ['no-weak-hash', {}],
   ['no-unversioned-orm-entity', TYPED],
   ['no-wait-for-with-fake-timers', {}],
+  ['no-whole-rows-for-one-value', TYPED],
   [
     'preserve-error-cause',
     { facts: (_filename, options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
   ],
   ['react-test-no-implementation-details', {}],
+  ['require-client-timeout', {}],
   ['require-error-listener', {}],
+  ['require-http-timeout', { facts: optionFacts('fetch', 'nodeFetchTimeout', 'projectDefaults') }],
   [
     'report-module-load-effects',
     {
@@ -276,6 +285,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     },
   ],
   ['time-unit-mismatch', {}],
+  ...TEST_ENGINE_RULES,
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';

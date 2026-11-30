@@ -13,7 +13,7 @@ const PRODUCTION: &str = "not-production-runtime";
 const BROWSER: &str = "not-browser-test-module";
 const DEFAULT_HELPER_FILE: &str = "a file the test runner does not run as a test";
 
-fn is_runtime_import(node: Node) -> bool {
+pub fn is_runtime_import(node: Node) -> bool {
     if node.text("importKind").as_deref() == Some("type") {
         return false;
     }
@@ -77,7 +77,7 @@ pub fn first_token(text: &str) -> usize {
     loop {
         let rest = &text[at..];
         let Some(next) = rest.chars().next() else { return at };
-        if next.is_whitespace() || next == '\u{FEFF}' {
+        if next.is_whitespace() || next == '\u{FEFF}' || next == '\u{200B}' {
             at += next.len_utf8();
         } else if rest.starts_with("//") {
             at += rest.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(rest.len());

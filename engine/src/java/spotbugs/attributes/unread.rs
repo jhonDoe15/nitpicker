@@ -18,25 +18,60 @@ pub const UNREAD_OPEN: &str = "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD";
 const NATIVE: u16 = 0x100;
 
 /// The pattern an unread field takes at priority 2, if it is one.
-pub fn unread(index: &TypeIndex, literals: &HashSet<String>, info: &ClassInfo, declared: &Field, accesses: &[Write]) -> Option<&'static str> {
+pub fn unread(
+    index: &TypeIndex,
+    literals: &HashSet<String>,
+    info: &ClassInfo,
+    declared: &Field,
+    accesses: &[Write],
+) -> Option<&'static str> {
     let is = |bit: u32| declared.flags & bit != 0;
-    let loaded = accesses.iter().any(|access| !access.store && !access.copy);
-    if is(flag::STATIC | flag::FINAL) || declared.name.starts_with('_') || !accesses.iter().any(|access| access.store) || loaded {
+    let loaded = accesses
+        .iter()
+        .any(|access| (!access.store && !access.copy) || access.double_assign);
+    let stored = accesses.iter().any(|access| access.store && !access.copy);
+    if is(flag::STATIC | flag::FINAL) || declared.name.starts_with('_') || !stored || loaded {
         return None;
     }
-    let native = info.methods.iter().any(|method| method.detail.access & NATIVE != 0);
-    if native || literals.contains(&info.name) || (declared.name != "serialVersionUID" && index.is_subtype(&info.name, "java.io.Serializable")) || !index.complete(&info.name) {
+    let native = info
+        .methods
+        .iter()
+        .any(|method| method.detail.access & NATIVE != 0);
+    if native
+        || literals.contains(&info.name)
+        || (declared.name != "serialVersionUID"
+            && index.is_subtype(&info.name, "java.io.Serializable"))
+        || !index.complete(&info.name)
+    {
         return None;
     }
-    Some(if is(flag::PUBLIC | flag::PROTECTED) { UNREAD_OPEN } else { UNREAD })
+    Some(if is(flag::PUBLIC | flag::PROTECTED) {
+        UNREAD_OPEN
+    } else {
+        UNREAD
+    })
 }
 
 /// The store SpotBugs meets first.
 pub fn first_store(accesses: &[Write], visits: &Visits) -> Option<Write> {
-    let rank = |write: &Write| (visits.rank(&write.by).unwrap_or((true, u32::MAX)), write.code, write.file.clone());
-    accesses.iter().filter(|access| access.store).min_by_key(|write| rank(write)).cloned()
+    let rank = |write: &Write| {
+        (
+            visits.rank(&write.by).unwrap_or((true, u32::MAX)),
+            write.code,
+            write.file.clone(),
+        )
+    };
+    accesses
+        .iter()
+        .filter(|access| access.store)
+        .min_by_key(|write| rank(write))
+        .cloned()
 }
 
 pub fn message(rule: &str, name: &str) -> String {
-    if rule == UNREAD_OPEN { format!("Unread public/protected field: {name}") } else { format!("Unread field: {name}") }
+    if rule == UNREAD_OPEN {
+        format!("Unread public/protected field: {name}")
+    } else {
+        format!("Unread field: {name}")
+    }
 }

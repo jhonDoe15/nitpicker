@@ -26,8 +26,8 @@ public class T {
     }
     boolean m6(int v) { // local blank2
         int x = v;
-        
-        
+
+
         return x != v;
     }
     boolean m7(int v) { // local call
@@ -38,25 +38,25 @@ public class T {
     boolean m8() { // adjacent far cmp
         int x = f;
         int y = f;
-        
-        
-        
-        
+
+
+
+
         return x == y;
     }
     boolean m9() { // same far cmp
         int x = f; int y = f;
-        
-        
-        
-        
+
+
+
+
         return x == y;
     }
     boolean m10() { // same far call cmp
         int x = f; int y = f;
-        
-        
-        
+
+
+
         wf(); return x == y;
     }
 }

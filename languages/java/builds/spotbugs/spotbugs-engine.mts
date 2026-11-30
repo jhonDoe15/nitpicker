@@ -10,6 +10,8 @@ import {
 } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
+import { COMPARATOR_DETECTORS } from './equality/spotbugs-equality-placed.mts';
+import { UNRELEASED_LOCK_PATTERNS } from './resources/spotbugs-resources-placed.mts';
 import {
   BOUND_PATTERNS,
   BOXING_PATTERNS,
@@ -38,9 +40,11 @@ import {
   UNCHECKED_READS,
   UNINITIALIZED_READ,
   UNSYNC_GET,
+  USELESS_CONDITIONS,
   UTIL_MONITORENTER,
   WRONG_MAP_ITERATOR,
 } from './spotbugs-patterns.mts';
+import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -80,6 +84,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindUnsyncGet: [UNSYNC_GET],
   ReadReturnShouldBeChecked: UNCHECKED_READS,
   FindUninitializedGet: [UNINITIALIZED_READ],
+  RedundantConditions: USELESS_CONDITIONS,
   ConfusionBetweenInheritedAndOuterMethod: ['IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD'],
   IteratorIdioms: ['IT_NO_SUCH_ELEMENT'],
   DefaultEncodingDetector: ['DM_DEFAULT_ENCODING'],
@@ -97,12 +102,15 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'DMI_COLLECTION_OF_URLS',
   ],
   ...TAIL_DETECTORS,
+  ...COMPARATOR_DETECTORS,
   DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
+  ...VALUE_DETECTORS,
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
   FindBadCast2: CAST_PATTERNS,
+  FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
   FindJSR166LockMonitorenter: [
     LOCK_MONITORENTER,
     UTIL_MONITORENTER,

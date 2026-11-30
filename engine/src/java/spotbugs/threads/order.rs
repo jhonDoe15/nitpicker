@@ -38,6 +38,23 @@ fn primitive(kind: &Option<Type>) -> Option<&'static str> {
     }
 }
 
+fn unboxed(kind: &Type) -> Option<&'static str> {
+    match kind {
+        Type::Class(name, _) => match name.as_str() {
+            "java.lang.Boolean" => Some("boolean"),
+            "java.lang.Byte" => Some("byte"),
+            "java.lang.Short" => Some("short"),
+            "java.lang.Character" => Some("char"),
+            "java.lang.Integer" => Some("int"),
+            "java.lang.Long" => Some("long"),
+            "java.lang.Float" => Some("float"),
+            "java.lang.Double" => Some("double"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// The type an arithmetic operator works in after javac widens both sides.
 fn promoted(left: Option<&str>, right: Option<&str>) -> &'static str {
     let rank = |name: Option<&str>| match name {
@@ -70,7 +87,8 @@ fn character(text: &str) -> Option<i64> {
             'f' => 12,
             '0' => 0,
             's' => 32,
-            'u' => i64::from_str_radix(inner.trim_start_matches("\\u").trim_start_matches('u'), 16).ok()?,
+            'u' => i64::from_str_radix(inner.trim_start_matches("\\u").trim_start_matches('u'), 16)
+                .ok()?,
             other => other as i64,
         }),
         (single, None) => Some(single as i64),
@@ -91,16 +109,52 @@ impl<'c, 'a> Code<'c, 'a> {
     fn constant(&self, node: Node) -> bool {
         let node = crate::java::types::expr::unwrap(node);
         match node.kind() {
-            "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "decimal_floating_point_literal"
-            | "hex_floating_point_literal" | "character_literal" | "string_literal" | "true" | "false" => true,
+            "decimal_integer_literal"
+            | "hex_integer_literal"
+            | "octal_integer_literal"
+            | "binary_integer_literal"
+            | "decimal_floating_point_literal"
+            | "hex_floating_point_literal"
+            | "character_literal"
+            | "string_literal"
+            | "true"
+            | "false" => true,
             "identifier" | "field_access" => self.context.resolver.constant_field(node),
-            "unary_expression" => node.child_by_field_name("operand").is_some_and(|operand| self.constant(operand)),
+            "unary_expression" => node
+                .child_by_field_name("operand")
+                .is_some_and(|operand| self.constant(operand)),
             "binary_expression" => {
-                let both = node.child_by_field_name("left").is_some_and(|left| self.constant(left)) && node.child_by_field_name("right").is_some_and(|right| self.constant(right));
-                both && !matches!(node.child_by_field_name("operator").map(|operator| self.context.text(operator)), Some("&&" | "||"))
+                let both = node
+                    .child_by_field_name("left")
+                    .is_some_and(|left| self.constant(left))
+                    && node
+                        .child_by_field_name("right")
+                        .is_some_and(|right| self.constant(right));
+                both && !matches!(
+                    node.child_by_field_name("operator")
+                        .map(|operator| self.context.text(operator)),
+                    Some("&&" | "||")
+                )
             }
-            "cast_expression" => primitive(&node.child_by_field_name("type").and_then(|kind| self.context.resolver.type_node(kind))).is_some() && node.child_by_field_name("value").is_some_and(|value| self.constant(value)),
-            "ternary_expression" => ["condition", "consequence", "alternative"].iter().all(|part| node.child_by_field_name(part).is_some_and(|part| self.constant(part))),
+            "cast_expression" => {
+                primitive(
+                    &node
+                        .child_by_field_name("type")
+                        .and_then(|kind| self.context.resolver.type_node(kind)),
+                )
+                .is_some()
+                    && node
+                        .child_by_field_name("value")
+                        .is_some_and(|value| self.constant(value))
+            }
+            "ternary_expression" => {
+                ["condition", "consequence", "alternative"]
+                    .iter()
+                    .all(|part| {
+                        node.child_by_field_name(part)
+                            .is_some_and(|part| self.constant(part))
+                    })
+            }
             _ => false,
         }
     }
@@ -140,7 +194,9 @@ impl<'c, 'a> Code<'c, 'a> {
     fn convert(&mut self, from: &Option<Type>, to: &str) {
         match primitive(from) {
             Some(from) if stack_kind(from) != stack_kind(to) => self.push(Op::Forget),
-            Some(from) if matches!(to, "byte" | "short" | "char") && from != to => self.push(Op::Forget),
+            Some(from) if matches!(to, "byte" | "short" | "char") && from != to => {
+                self.push(Op::Forget)
+            }
             Some(_) => {}
             None => {
                 self.push(Op::Keep);
@@ -173,9 +229,14 @@ impl<'c, 'a> Code<'c, 'a> {
     fn statement(&mut self, node: Node<'a>) {
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
-            "block" => named_children(node).into_iter().for_each(|part| self.statement(part)),
+            "block" => named_children(node)
+                .into_iter()
+                .for_each(|part| self.statement(part)),
             "local_variable_declaration" => {
-                for value in declarators(node).into_iter().filter_map(|declarator| declarator.child_by_field_name("value")) {
+                for value in declarators(node)
+                    .into_iter()
+                    .filter_map(|declarator| declarator.child_by_field_name("value"))
+                {
                     self.value(value);
                     self.push(Op::Forget);
                 }
@@ -198,7 +259,11 @@ impl<'c, 'a> Code<'c, 'a> {
                 let mut cursor = node.walk();
                 let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for part in init {
-                    if part.kind() == "local_variable_declaration" { self.statement(part) } else { self.effect(part) }
+                    if part.kind() == "local_variable_declaration" {
+                        self.statement(part)
+                    } else {
+                        self.effect(part)
+                    }
                 }
                 self.value_of(field("value"));
                 self.push(Op::Forget);
@@ -208,7 +273,8 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
                 self.statement_of(field("body"));
                 let mut cursor = node.walk();
-                let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
+                let update: Vec<Node> =
+                    node.children_by_field_name("update", &mut cursor).collect();
                 update.into_iter().for_each(|part| self.effect(part));
                 if node.kind() == "do_statement" {
                     self.value_of(field("condition"));
@@ -216,7 +282,10 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.push(Op::Forget);
             }
             "return_statement" | "throw_statement" | "yield_statement" => {
-                self.value_of(node.named_child(0).filter(|part| !part.kind().ends_with("comment")));
+                self.value_of(
+                    node.named_child(0)
+                        .filter(|part| !part.kind().ends_with("comment")),
+                );
                 self.push(Op::Forget);
             }
             "synchronized_statement" => {
@@ -236,7 +305,13 @@ impl<'c, 'a> Code<'c, 'a> {
                 for part in named_children(node) {
                     if part.kind().ends_with("statement") || part.kind() == "block" {
                         self.statement(part);
-                    } else if matches!(part.kind(), "catch_clause" | "finally_clause" | "resource_specification" | "switch_block") {
+                    } else if matches!(
+                        part.kind(),
+                        "catch_clause"
+                            | "finally_clause"
+                            | "resource_specification"
+                            | "switch_block"
+                    ) {
                         self.nested(part);
                     } else if !part.kind().ends_with("comment") && part.kind() != "identifier" {
                         self.value(part);
@@ -253,8 +328,15 @@ impl<'c, 'a> Code<'c, 'a> {
             match part.kind() {
                 "block" => self.statement(part),
                 "switch_block_statement_group" | "switch_rule" => {
-                    for inner in named_children(part).into_iter().filter(|inner| inner.kind() != "switch_label") {
-                        if inner.kind().ends_with("statement") || inner.kind() == "block" { self.statement(inner) } else { self.effect(inner) }
+                    for inner in named_children(part)
+                        .into_iter()
+                        .filter(|inner| inner.kind() != "switch_label")
+                    {
+                        if inner.kind().ends_with("statement") || inner.kind() == "block" {
+                            self.statement(inner)
+                        } else {
+                            self.effect(inner)
+                        }
                     }
                     if part.kind() == "switch_rule" {
                         self.push(Op::Forget);
@@ -310,39 +392,65 @@ impl<'c, 'a> Code<'c, 'a> {
     fn target(&self, node: Node) -> Option<(Key, bool)> {
         let node = crate::java::types::expr::unwrap(node);
         let key = match node.kind() {
-            "identifier" => match self.context.resolver.binding(node, self.context.text(node))? {
+            "identifier" => match self
+                .context
+                .resolver
+                .binding(node, self.context.text(node))?
+            {
                 Binding::Field(..) => field_key(self.context, node)?,
                 Binding::Local(_) => return None,
             },
             "field_access" => field_key(self.context, node)?,
             _ => return None,
         };
-        let is_static = self.context.resolver.index.field(&key.0, &key.1).is_some_and(|(_, field)| field.flags & crate::java::types::model::flag::STATIC != 0);
+        let is_static = self
+            .context
+            .resolver
+            .index
+            .field(&key.0, &key.1)
+            .is_some_and(|(_, field)| field.flags & crate::java::types::model::flag::STATIC != 0);
         Some((key, !is_static))
     }
 
     fn holder(&mut self, node: Node<'a>) {
         let node = crate::java::types::expr::unwrap(node);
-        match node.kind().eq("field_access").then(|| node.child_by_field_name("object")).flatten() {
+        match node
+            .kind()
+            .eq("field_access")
+            .then(|| node.child_by_field_name("object"))
+            .flatten()
+        {
             Some(object) => self.value(object),
             None => self.push(Op::Keep),
         }
     }
 
-    fn field_type(&self, key: &Key) -> Option<&'static str> {
+    fn field_type(&self, key: &Key) -> Option<(&'static str, bool)> {
         let (_, field) = self.context.resolver.index.field(&key.0, &key.1)?;
-        primitive(&Some(field.kind.clone()))
+        match &field.kind {
+            Type::Primitive(name) => Some((name, false)),
+            other => unboxed(other).map(|name| (name, true)),
+        }
     }
 
     fn assign(&mut self, node: Node<'a>, used: bool) {
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return self.push(Op::Forget) };
-        let operator = node.child_by_field_name("operator").map(|operator| self.context.text(operator)).unwrap_or("=");
+        let (Some(left), Some(right)) = (
+            node.child_by_field_name("left"),
+            node.child_by_field_name("right"),
+        ) else {
+            return self.push(Op::Forget);
+        };
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| self.context.text(operator))
+            .unwrap_or("=");
         let Some((key, instance)) = self.target(left) else {
             self.value(left);
             self.value(right);
             return self.push(Op::Forget);
         };
-        let kind = self.field_type(&key).unwrap_or("int");
+        let field_kind = self.field_type(&key);
+        let kind = field_kind.map(|(kind, _)| kind).unwrap_or("int");
         if instance {
             self.holder(left);
         }
@@ -356,18 +464,28 @@ impl<'c, 'a> Code<'c, 'a> {
                     self.convert(&from, kind);
                 }
             }
-        } else {
+        } else if let Some((kind, _)) = field_kind {
             if instance {
                 self.push(Op::Forget);
             }
             self.push(Op::Read(key.clone()));
             let symbol = operator.trim_end_matches('=');
             let shift = matches!(symbol, "<<" | ">>" | ">>>");
-            let work = if shift { stack_kind(kind) } else { promoted(Some(kind), primitive(&self.kind(right))) };
+            let right_kind = self.kind(right);
+            let right_prim =
+                primitive(&right_kind).or_else(|| right_kind.as_ref().and_then(unboxed));
+            let work = if shift {
+                stack_kind(kind)
+            } else {
+                promoted(Some(kind), right_prim)
+            };
             self.convert(&Some(Type::Primitive(kind)), work);
             self.operand(right, if shift { "int" } else { work });
             self.push(Op::Arith);
             self.convert(&Some(Type::Primitive(work)), kind);
+        } else {
+            self.value(right);
+            self.push(Op::Forget);
         }
         if used {
             self.push(Op::Forget);
@@ -376,16 +494,22 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     fn update(&mut self, node: Node<'a>, used: bool) {
-        let Some(operand) = node.named_child(0) else { return self.push(Op::Forget) };
-        let Some((key, instance)) = self.target(operand) else { return self.push(Op::Forget) };
-        let kind = self.field_type(&key).unwrap_or("int");
-        let prefix = children(node).first().is_some_and(|first| matches!(first.kind(), "++" | "--"));
+        let Some(operand) = node.named_child(0) else {
+            return self.push(Op::Forget);
+        };
+        let Some((key, instance)) = self.target(operand) else {
+            return self.push(Op::Forget);
+        };
+        let (kind, boxed) = self.field_type(&key).unwrap_or(("int", false));
+        let prefix = children(node)
+            .first()
+            .is_some_and(|first| matches!(first.kind(), "++" | "--"));
         if instance {
             self.holder(operand);
             self.push(Op::Forget);
         }
         self.push(Op::Read(key.clone()));
-        if used && !prefix {
+        if used && !prefix && !boxed {
             self.push(Op::Forget);
         }
         self.push(Op::Keep);
@@ -401,20 +525,38 @@ impl<'c, 'a> Code<'c, 'a> {
 
     fn arguments(&mut self, call: Node<'a>) {
         let parameters = match call.kind() {
-            "method_invocation" => self.context.resolver.resolve_call(call).map(|call| (call.method.parameters, call.method.varargs)),
+            "method_invocation" => self
+                .context
+                .resolver
+                .resolve_call(call)
+                .map(|call| (call.method.parameters, call.method.varargs)),
             _ => None,
         };
-        let arguments: Vec<Node> = call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+        let arguments: Vec<Node> = call
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .collect();
         for (at, argument) in arguments.iter().enumerate() {
             let wanted = parameters.as_ref().and_then(|(parameters, varargs)| {
                 let spread = *varargs && at + 1 >= parameters.len();
-                if spread { None } else { parameters.get(at).cloned() }
+                if spread {
+                    None
+                } else {
+                    parameters.get(at).cloned()
+                }
             });
-            if parameters.as_ref().is_some_and(|(parameters, varargs)| *varargs && at + 1 == parameters.len() && arguments.len() != parameters.len()) {
+            if parameters.as_ref().is_some_and(|(parameters, varargs)| {
+                *varargs && at + 1 == parameters.len() && arguments.len() != parameters.len()
+            }) {
                 self.push(Op::Forget);
             }
             match wanted {
-                Some(Type::Primitive(kind)) if self.constant(*argument) => self.load_constant(*argument, kind),
+                Some(Type::Primitive(kind)) if self.constant(*argument) => {
+                    self.load_constant(*argument, kind)
+                }
                 Some(Type::Primitive(kind)) => {
                     self.value(*argument);
                     let from = self.kind(*argument);
@@ -427,7 +569,9 @@ impl<'c, 'a> Code<'c, 'a> {
                     }
                 }
             }
-            if parameters.as_ref().is_some_and(|(parameters, varargs)| *varargs && at + 1 >= parameters.len() && arguments.len() != parameters.len()) {
+            if parameters.as_ref().is_some_and(|(parameters, varargs)| {
+                *varargs && at + 1 >= parameters.len() && arguments.len() != parameters.len()
+            }) {
                 self.push(Op::Forget);
             }
         }
@@ -439,19 +583,20 @@ impl<'c, 'a> Code<'c, 'a> {
             return self.load_constant(node, kind);
         }
         match node.kind() {
-            "parenthesized_expression" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).for_each(|part| self.value(part)),
+            "parenthesized_expression" => named_children(node)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .for_each(|part| self.value(part)),
             "identifier" => match self.context.resolver.binding(node, self.context.text(node)) {
-                Some(Binding::Field(..)) => {
-                    match field_key(self.context, node) {
-                        Some(key) => {
-                            if self.target(node).is_some_and(|(_, instance)| instance) {
-                                self.push(Op::Keep);
-                            }
-                            self.push(Op::Read(key));
+                Some(Binding::Field(..)) => match field_key(self.context, node) {
+                    Some(key) => {
+                        if self.target(node).is_some_and(|(_, instance)| instance) {
+                            self.push(Op::Keep);
                         }
-                        None => self.push(Op::Keep),
+                        self.push(Op::Read(key));
                     }
-                }
+                    None => self.push(Op::Keep),
+                },
                 _ => self.push(Op::Keep),
             },
             "this" | "super" | "class_literal" => self.push(Op::Keep),
@@ -460,7 +605,10 @@ impl<'c, 'a> Code<'c, 'a> {
                 let key = field_key(self.context, node);
                 if let Some(object) = node.child_by_field_name("object") {
                     let is_static = self.target(node).is_some_and(|(_, instance)| !instance);
-                    let names_class = matches!(self.context.resolver.receiver(object), Some(crate::java::types::expr::Receiver::Static(_)));
+                    let names_class = matches!(
+                        self.context.resolver.receiver(object),
+                        Some(crate::java::types::expr::Receiver::Static(_))
+                    );
                     if !(is_static && names_class) {
                         self.value(object);
                     }
@@ -470,19 +618,36 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
                 match key {
                     Some(key) => self.push(Op::Read(key)),
-                    None => self.push(if node.child_by_field_name("field").is_some_and(|field| self.context.text(field) == "length") { Op::Forget } else { Op::Keep }),
+                    None => self.push(
+                        if node
+                            .child_by_field_name("field")
+                            .is_some_and(|field| self.context.text(field) == "length")
+                        {
+                            Op::Forget
+                        } else {
+                            Op::Keep
+                        },
+                    ),
                 }
             }
             "method_invocation" => {
                 match node.child_by_field_name("object") {
                     Some(object) => {
-                        let names_class = matches!(self.context.resolver.receiver(object), Some(crate::java::types::expr::Receiver::Static(_)));
+                        let names_class = matches!(
+                            self.context.resolver.receiver(object),
+                            Some(crate::java::types::expr::Receiver::Static(_))
+                        );
                         if !names_class {
                             self.value(object);
                         }
                     }
                     None => {
-                        if !self.context.resolver.resolve_call(node).is_some_and(|call| call.method.is_static) {
+                        if !self
+                            .context
+                            .resolver
+                            .resolve_call(node)
+                            .is_some_and(|call| call.method.is_static)
+                        {
                             self.push(Op::Keep);
                         }
                     }
@@ -500,12 +665,23 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.value_of(node.child_by_field_name("array"));
                 self.value_of(node.child_by_field_name("index"));
                 let element = primitive(&self.kind(node));
-                self.push(if matches!(element, Some("int" | "long" | "float" | "double")) { Op::Keep } else { Op::Forget });
+                self.push(
+                    if matches!(element, Some("int" | "long" | "float" | "double")) {
+                        Op::Keep
+                    } else {
+                        Op::Forget
+                    },
+                );
             }
             "binary_expression" => self.binary(node),
             "unary_expression" => {
-                let operator = node.child(0).map(|operator| self.context.text(operator)).unwrap_or("");
-                let Some(operand) = node.child_by_field_name("operand") else { return self.push(Op::Forget) };
+                let operator = node
+                    .child(0)
+                    .map(|operator| self.context.text(operator))
+                    .unwrap_or("");
+                let Some(operand) = node.child_by_field_name("operand") else {
+                    return self.push(Op::Forget);
+                };
                 let kind = stack_kind(primitive(&self.kind(node)).unwrap_or("int"));
                 match operator {
                     "+" => self.operand(operand, kind),
@@ -525,8 +701,12 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
             }
             "cast_expression" => {
-                let Some(value) = node.child_by_field_name("value") else { return self.push(Op::Forget) };
-                let target = node.child_by_field_name("type").and_then(|kind| self.context.resolver.type_node(kind));
+                let Some(value) = node.child_by_field_name("value") else {
+                    return self.push(Op::Forget);
+                };
+                let target = node
+                    .child_by_field_name("type")
+                    .and_then(|kind| self.context.resolver.type_node(kind));
                 self.value(value);
                 let from = self.kind(value);
                 match (primitive(&target), primitive(&from)) {
@@ -545,7 +725,10 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
             }
             "ternary_expression" => {
-                match super::super::folds::fixed(self.context, node.child_by_field_name("condition")) {
+                match super::super::folds::fixed(
+                    self.context,
+                    node.child_by_field_name("condition"),
+                ) {
                     Some(true) => self.value_of(node.child_by_field_name("consequence")),
                     Some(false) => self.value_of(node.child_by_field_name("alternative")),
                     None => {
@@ -565,7 +748,11 @@ impl<'c, 'a> Code<'c, 'a> {
                     if part.kind() == "class_body" || part.kind().ends_with("comment") {
                         continue;
                     }
-                    if part.kind() == "block" { self.statement(part) } else if !matches!(part.kind(), "lambda_expression" | "method_reference") { self.value(part) }
+                    if part.kind() == "block" {
+                        self.statement(part)
+                    } else if !matches!(part.kind(), "lambda_expression" | "method_reference") {
+                        self.value(part)
+                    }
                 }
                 self.push(Op::Forget);
             }
@@ -573,14 +760,29 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     fn binary(&mut self, node: Node<'a>) {
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return self.push(Op::Forget) };
-        let operator = node.child_by_field_name("operator").map(|operator| self.context.text(operator)).unwrap_or("");
+        let (Some(left), Some(right)) = (
+            node.child_by_field_name("left"),
+            node.child_by_field_name("right"),
+        ) else {
+            return self.push(Op::Forget);
+        };
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| self.context.text(operator))
+            .unwrap_or("");
         let result = primitive(&self.kind(node));
-        let arithmetic = matches!(operator, "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | ">>>" | "&" | "|" | "^") && result.is_some_and(|result| result != "boolean");
+        let arithmetic = matches!(
+            operator,
+            "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | ">>>" | "&" | "|" | "^"
+        ) && result.is_some_and(|result| result != "boolean");
         let bits = matches!(operator, "&" | "|" | "^") && result == Some("boolean");
         if arithmetic || bits {
             let shift = matches!(operator, "<<" | ">>" | ">>>");
-            let work = if bits { "int" } else { stack_kind(result.unwrap_or("int")) };
+            let work = if bits {
+                "int"
+            } else {
+                stack_kind(result.unwrap_or("int"))
+            };
             self.operand(left, work);
             self.operand(right, if shift { "int" } else { work });
             return self.push(Op::Arith);
@@ -593,7 +795,9 @@ impl<'c, 'a> Code<'c, 'a> {
         self.value(left);
         if !matches!(operator, "&&" | "||") {
             let kind = promoted(primitive(&self.kind(left)), primitive(&self.kind(right)));
-            let numbers = primitive(&self.kind(left)).is_some() && primitive(&self.kind(right)).is_some() && !matches!(operator, "==" | "!=" if primitive(&self.kind(left)) == Some("boolean"));
+            let numbers = primitive(&self.kind(left)).is_some()
+                && primitive(&self.kind(right)).is_some()
+                && !matches!(operator, "==" | "!=" if primitive(&self.kind(left)) == Some("boolean"));
             if numbers {
                 let from = self.kind(left);
                 self.convert(&from, kind);
@@ -609,7 +813,10 @@ impl<'c, 'a> Code<'c, 'a> {
 
 /// The writes of a body that SpotBugs reports as non-atomic operations, by node id.
 pub fn operations<'a>(context: &Context<'a>, body: Node<'a>) -> HashSet<usize> {
-    let mut code = Code { context, ops: Vec::new() };
+    let mut code = Code {
+        context,
+        ops: Vec::new(),
+    };
     code.statement(body);
     let mut read: HashSet<Key> = HashSet::new();
     let mut marked: HashSet<Key> = HashSet::new();

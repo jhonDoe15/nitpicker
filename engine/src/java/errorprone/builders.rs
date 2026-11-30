@@ -75,6 +75,9 @@ fn target<'t>(context: &Context, current: Node<'t>) -> Option<(Type, Option<Node
     if holder.kind() == "expression_statement" {
         return None;
     }
+    if holder.kind() == "lambda_expression" && holder.child_by_field_name("body") == Some(inner) {
+        return context.resolver.returned_type(current).map(|kind| (kind, None));
+    }
     if holder.kind() == "method_invocation" && holder.child_by_field_name("object") == Some(inner) {
         let method = holder.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
         let plain = matches!(method, "toString" | "hashCode" | "equals" | "getClass" | "length" | "charAt" | "isEmpty" | "subSequence" | "chars" | "codePoints");

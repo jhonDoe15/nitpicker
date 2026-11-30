@@ -1348,5 +1348,815 @@
   "This test repeats the body of 2 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
   4,
   5
+ ],
+ [
+  "integration-test-uses-approved-harness/01.test.ts",
+  "nitpicker/integration-test-uses-approved-harness",
+  1,
+  1,
+  "Exercise the application through an approved integration-test harness.",
+  6,
+  1
+ ],
+ [
+  "no-first-test-charged-setup/01.test.ts",
+  "nitpicker/no-first-test-charged-setup",
+  12,
+  29,
+  "\"server\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in beforeAll and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended.",
+  12,
+  42
+ ],
+ [
+  "no-first-test-charged-setup/01.test.ts",
+  "nitpicker/no-first-test-charged-setup",
+  14,
+  14,
+  "\"cached\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in beforeAll and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended.",
+  14,
+  28
+ ],
+ [
+  "no-first-test-charged-setup/01.test.ts",
+  "nitpicker/no-first-test-charged-setup",
+  22,
+  12,
+  "\"cached\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in beforeAll and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended.",
+  22,
+  26
+ ],
+ [
+  "no-first-test-charged-setup/01.test.ts",
+  "nitpicker/no-first-test-charged-setup",
+  26,
+  38,
+  "\"cached\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in beforeAll and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended.",
+  26,
+  47
+ ],
+ [
+  "no-first-test-charged-setup/01.test.ts",
+  "nitpicker/no-first-test-charged-setup",
+  8,
+  20,
+  "\"client\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in beforeAll and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended.",
+  8,
+  29
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  10,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  10,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  11,
+  9,
+  "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
+  11,
+  33
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  12,
+  3,
+  "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable.",
+  12,
+  21
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  15,
+  45
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  17,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  17,
+  43
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  18,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  18,
+  42
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  7,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  7,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  8,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  8,
+  72
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  9,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  9,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  1,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  17
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  15,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  31
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-node-process-per-test/03.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  62,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  71
+ ],
+ [
+  "no-partial-output-assertion/01.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  10,
+  18,
+  "Pass the whole expected value to `toEqual` instead of a partial match (`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`): the rest of the value goes unchecked. Use `expect.any(Type)` for a field that varies. An exception fits only when the value is too large or unordered to pin.",
+  10,
+  25
+ ],
+ [
+  "no-partial-output-assertion/01.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  27
+ ],
+ [
+  "no-partial-output-assertion/01.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  5,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  5,
+  25
+ ],
+ [
+  "no-partial-output-assertion/01.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  9,
+  18,
+  "Pass the whole expected value to `toEqual` instead of a partial match (`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`): the rest of the value goes unchecked. Use `expect.any(Type)` for a field that varies. An exception fits only when the value is too large or unordered to pin.",
+  9,
+  31
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  10,
+  25,
+  "Pass the whole expected value to `toEqual` instead of a partial match (`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`): the rest of the value goes unchecked. Use `expect.any(Type)` for a field that varies. An exception fits only when the value is too large or unordered to pin.",
+  10,
+  32
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  3,
+  8,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  3,
+  10
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  1,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  7
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  5,
+  8,
+  "Pass the whole expected value to `toEqual` instead of a partial match (`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`): the rest of the value goes unchecked. Use `expect.any(Type)` for a field that varies. An exception fits only when the value is too large or unordered to pin.",
+  5,
+  30
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  6,
+  8,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  6,
+  13
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  8,
+  19,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  8,
+  26
+ ],
+ [
+  "no-partial-output-assertion/02.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  9,
+  22,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  9,
+  29
+ ],
+ [
+  "no-unowned-async-assertion/56.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  109,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  121
+ ],
+ [
+  "no-unowned-async-assertion/57.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  117,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  129
+ ],
+ [
+  "no-float-equality-in-tests/01.ts",
+  "nitpicker/no-float-equality-in-tests",
+  1,
+  20,
+  "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
+  1,
+  23
+ ],
+ [
+  "no-float-equality-in-tests/02.ts",
+  "nitpicker/no-float-equality-in-tests",
+  1,
+  25,
+  "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
+  1,
+  28
+ ],
+ [
+  "no-float-equality-in-tests/03.ts",
+  "nitpicker/no-float-equality-in-tests",
+  1,
+  57,
+  "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
+  1,
+  60
+ ],
+ [
+  "no-float-equality-in-tests/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  35,
+  "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `notStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  68
+ ],
+ [
+  "no-float-equality-in-tests/04.ts",
+  "nitpicker/no-float-equality-in-tests",
+  1,
+  60,
+  "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
+  1,
+  63
+ ],
+ [
+  "no-float-equality-in-tests/05.ts",
+  "nitpicker/no-float-equality-in-tests",
+  1,
+  54,
+  "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
+  1,
+  57
+ ],
+ [
+  "no-listing-order-in-assertions/01.ts",
+  "nitpicker/no-listing-order-in-assertions",
+  1,
+  136,
+  "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`).",
+  1,
+  188
+ ],
+ [
+  "no-listing-order-in-assertions/02.ts",
+  "nitpicker/no-listing-order-in-assertions",
+  1,
+  168,
+  "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`).",
+  1,
+  209
+ ],
+ [
+  "no-listing-order-in-assertions/03.ts",
+  "nitpicker/no-listing-order-in-assertions",
+  1,
+  136,
+  "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`).",
+  1,
+  198
+ ],
+ [
+  "no-listing-order-in-assertions/04.ts",
+  "nitpicker/no-listing-order-in-assertions",
+  1,
+  117,
+  "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`).",
+  1,
+  174
+ ],
+ [
+  "no-listing-order-in-assertions/05.ts",
+  "nitpicker/no-listing-order-in-assertions",
+  1,
+  62,
+  "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`).",
+  1,
+  97
+ ],
+ [
+  "no-shared-temp-path-in-tests/01.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  1,
+  13,
+  "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  1,
+  42
+ ],
+ [
+  "no-shared-temp-path-in-tests/02.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  1,
+  13,
+  "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  1,
+  42
+ ],
+ [
+  "no-shared-temp-path-in-tests/03.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  1,
+  34,
+  "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  1,
+  63
+ ],
+ [
+  "no-shared-temp-path-in-tests/04.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  1,
+  13,
+  "This temp path is unique only per process (`process.pid`), so tests in the same process or worker threads build the same name and one overwrites or deletes the other's file. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  1,
+  65
+ ],
+ [
+  "no-shared-temp-path-in-tests/05.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  1,
+  35,
+  "This temp path is unique only per process (`process.pid`), so tests in the same process or worker threads build the same name and one overwrites or deletes the other's file. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  1,
+  87
+ ],
+ [
+  "no-uninjectable-delay/01.ts",
+  "nitpicker/no-uninjectable-delay",
+  2,
+  26,
+  "setTimeout waits DELAY_MS (1000 ms), a module constant that exported \"stop\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with DELAY_MS as its default, for example \"{ delayMs = DELAY_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
+  2,
+  52
+ ],
+ [
+  "no-uninjectable-delay/02.ts",
+  "nitpicker/no-uninjectable-delay",
+  2,
+  42,
+  "setInterval waits POLL_MS (500 ms), a module constant that exported \"watch\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with POLL_MS as its default, for example \"{ delayMs = POLL_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
+  2,
+  81
+ ],
+ [
+  "no-uninjectable-delay/03.ts",
+  "nitpicker/no-uninjectable-delay",
+  2,
+  50,
+  "setTimeout waits DELAY_MS (2000 ms), a module constant that exported \"stop\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with DELAY_MS as its default, for example \"{ delayMs = DELAY_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
+  2,
+  89
+ ],
+ [
+  "no-uninjectable-delay/04.ts",
+  "nitpicker/no-uninjectable-delay",
+  3,
+  46,
+  "setTimeout waits SETTLE_MS (750 ms), a module constant that exported \"settle\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with SETTLE_MS as its default, for example \"{ delayMs = SETTLE_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
+  3,
+  62
+ ],
+ [
+  "no-uninjectable-delay/05.ts",
+  "nitpicker/no-uninjectable-delay",
+  2,
+  26,
+  "setTimeout waits BASE_MS (800 ms), a module constant that exported \"stop\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with BASE_MS as its default, for example \"{ delayMs = BASE_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
+  2,
+  66
+ ],
+ [
+  "no-unpinned-assertion/01.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  18
+ ],
+ [
+  "no-unpinned-assertion/02.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isOk` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  20
+ ],
+ [
+  "no-unpinned-assertion/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.exists` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-unpinned-assertion/04.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isDefined` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-unpinned-assertion/05.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isNotNull` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-weak-assertion/01.ts",
+  "nitpicker/no-weak-assertion",
+  1,
+  18,
+  "`expect(…).not.toBe(null)` passes for any value but null, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-weak-assertion/02.ts",
+  "nitpicker/no-weak-assertion",
+  1,
+  18,
+  "`expect(…).not.toBe(undefined)` passes for any value but undefined, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-weak-assertion/03.ts",
+  "nitpicker/no-weak-assertion",
+  1,
+  18,
+  "`expect(…).not.toEqual(null)` passes for any value but null, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-weak-assertion/04.ts",
+  "nitpicker/no-weak-assertion",
+  1,
+  18,
+  "`expect(…).not.toStrictEqual(undefined)` passes for any value but undefined, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+  1,
+  31
+ ],
+ [
+  "no-weak-assertion/05.ts",
+  "nitpicker/no-weak-assertion",
+  1,
+  18,
+  "`expect(…).not.toBe(void 0)` passes for any value but undefined, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-uninjectable-delay/02.ts",
+  "nitpicker/no-interval-polling-in-tests",
+  2,
+  42,
+  "Prefer vi.waitFor / expect.poll over setInterval polling in tests.",
+  2,
+  81
+ ],
+ [
+  "no-uninjectable-delay/04.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  3,
+  40,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  3,
+  62
+ ],
+ [
+  "no-fixed-port-in-tests/01.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  1,
+  43,
+  "This test starts a server on port 3000, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  1,
+  59
+ ],
+ [
+  "no-fixed-port-in-tests/02.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  1,
+  41,
+  "This test starts a server on port 4000, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  1,
+  57
+ ],
+ [
+  "no-fixed-port-in-tests/03.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  1,
+  44,
+  "This test starts a server on port 3002, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  1,
+  73
+ ],
+ [
+  "no-fixed-port-in-tests/03.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  2,
+  40,
+  "This test starts a server on port 8081, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  2,
+  76
+ ],
+ [
+  "no-fixed-port-in-tests/05.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  2,
+  34,
+  "This test starts a server on port 3000, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  2,
+  53
+ ],
+ [
+  "no-fixed-port-in-tests/06.ts",
+  "nitpicker/no-fixed-port-in-tests",
+  2,
+  40,
+  "This test starts a server on port 9000, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`).",
+  2,
+  56
+ ],
+ [
+  "no-uncleared-shared-mock/01.ts",
+  "nitpicker/no-uncleared-shared-mock",
+  2,
+  7,
+  "`send` is shared by 2 tests and keeps its calls between them, so `toHaveBeenCalledTimes` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { send.mockClear(); })`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
+  2,
+  11
+ ],
+ [
+  "no-uncleared-shared-mock/02.ts",
+  "nitpicker/no-uncleared-shared-mock",
+  3,
+  9,
+  "`onClick` is shared by 2 tests and keeps its calls between them, so `toBeCalledTimes` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { onClick.mockClear(); })`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
+  3,
+  16
+ ],
+ [
+  "no-uncleared-shared-mock/03.ts",
+  "nitpicker/no-uncleared-shared-mock",
+  2,
+  10,
+  "`send` is shared by 2 tests and keeps its calls between them, so `toHaveBeenCalledTimes` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { send.mockClear(); })`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
+  2,
+  14
+ ],
+ [
+  "no-uncleared-shared-mock/04.ts",
+  "nitpicker/no-uncleared-shared-mock",
+  2,
+  9,
+  "`send` is shared by 2 tests and keeps its calls between them, so `mock.calls` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { send.mockClear(); })`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
+  2,
+  13
+ ],
+ [
+  "no-uncleared-shared-mock/05.ts",
+  "nitpicker/no-uncleared-shared-mock",
+  2,
+  7,
+  "`send` is shared by 2 tests and keeps its calls between them, so `mock.callCount` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { send.mock.resetCalls(); })`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
+  2,
+  11
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  4,
+  22,
+  "Concurrent tests interleave in one worker, so a spy is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  4,
+  47
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  5,
+  30,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  5,
+  48
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  5,
+  50,
+  "Concurrent tests interleave in one worker, so the fake clock is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  5,
+  69
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  6,
+  29,
+  "Concurrent tests interleave in one worker, so the write to `process.env` is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  6,
+  51
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  6,
+  53,
+  "Concurrent tests interleave in one worker, so the write to `process.env` is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  6,
+  77
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  6,
+  79,
+  "Concurrent tests interleave in one worker, so the implementation set on a mock declared outside the test is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  6,
+  104
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  2,
+  36,
+  "Concurrent tests interleave in one worker, so a stubbed environment variable is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  2,
+  59
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  2,
+  61,
+  "Concurrent tests interleave in one worker, so the working directory change is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  2,
+  82
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  3,
+  36,
+  "Concurrent tests interleave in one worker, so a stubbed global is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  3,
+  63
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/03.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  2,
+  50,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  2,
+  68
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  5,
+  25,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  5,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  4,
+  25,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  4,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/07.ts",
+  "nitpicker/no-worker-state-in-concurrent-tests",
+  10,
+  5,
+  "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
+  10,
+  23
  ]
 ]

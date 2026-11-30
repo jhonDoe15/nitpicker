@@ -28,7 +28,7 @@
 //!   cover right after the store is named `$L` and its slot.
 pub mod flow;
 mod report;
-mod slots;
+pub(super) mod slots;
 mod value;
 mod walk;
 
@@ -87,35 +87,67 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     };
     let mut units = Vec::new();
     let mut fixed_blocks = Vec::new();
+    let mut init_blocks = Vec::new();
+    let mut has_constructor = false;
     for member in members(class) {
         let body = member.child_by_field_name("body");
         let listed = parameters(member.child_by_field_name("parameters"));
         let unit = match member.kind() {
             "method_declaration" => {
                 let locked = super::lombok::annotated(context, member, "Synchronized");
-                Unit { listed, label: names::method(context, own, member, None), fixed: has_modifier(member, "static"), hidden: 0, compact: false, locked }
+                Unit { listed, label: names::method(context, own, member, None), fixed: has_modifier(member, "static"), hidden: 0, compact: false, locked, runs_init: false }
             }
             "constructor_declaration" => {
+                has_constructor = true;
                 let hidden = if class.kind() == "enum_declaration" { 2 } else { inner(class) as u16 };
-                Unit { listed, label: names::method(context, own, member, outer().as_deref()), fixed: false, hidden, compact: false, locked: false }
+                let runs_init = body.is_some_and(|body| !delegates(body));
+                Unit { listed, label: names::method(context, own, member, outer().as_deref()), fixed: false, hidden, compact: false, locked: false, runs_init }
             }
             "compact_constructor_declaration" => {
+                has_constructor = true;
                 let listed = parameters(class.child_by_field_name("parameters"));
-                Unit { listed, label: names::method(context, own, class, None), fixed: false, hidden: 0, compact: true, locked: false }
+                Unit { listed, label: names::method(context, own, class, None), fixed: false, hidden: 0, compact: true, locked: false, runs_init: true }
             }
             "static_initializer" => {
                 fixed_blocks.extend(children(member).into_iter().find(|part| part.kind() == "block"));
+                continue;
+            }
+            "block" => {
+                init_blocks.push(member);
                 continue;
             }
             _ => continue,
         };
         units.extend(body.map(|body| (vec![body], unit)));
     }
+    if !init_blocks.is_empty() {
+        if has_constructor {
+            for (bodies, unit) in &mut units {
+                if unit.runs_init {
+                    let mut all = init_blocks.clone();
+                    all.append(bodies);
+                    *bodies = all;
+                }
+            }
+        } else {
+            let hidden = match class.kind() {
+                "enum_declaration" => 2,
+                "object_creation_expression" => context.compiled().anonymous_constructor(context.resolver, class).iter().map(|ty| if slots::wide(ty) { 2 } else { 1 }).sum(),
+                _ => inner(class) as u16,
+            };
+            let label = if class.kind() == "object_creation_expression" {
+                names::anonymous(context, own, class)
+            } else {
+                names::method(context, own, class, outer().as_deref())
+            };
+            units.push((init_blocks, Unit { listed: Vec::new(), label, fixed: false, hidden, compact: false, locked: false, runs_init: false }));
+        }
+    }
     if !fixed_blocks.is_empty() {
         let owner = names::binary(context, own);
         let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
         let label = format!("{owner}.<static initializer for {simple}>()");
-        units.push((fixed_blocks, Unit { listed: Vec::new(), label, fixed: true, hidden: 0, compact: false, locked: false }));
+        units.push((fixed_blocks, Unit { listed: Vec::new(), label, fixed: true, hidden: 0, compact: false, locked: false, runs_init: false }));
     }
     for (bodies, unit) in units {
         let layout = slots::layout(context, &bodies, &unit.listed, unit.fixed, unit.hidden, unit.locked);
@@ -123,11 +155,17 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
         let live = flow::run(context, &layout, &cfg);
         let handlers = flow::handler_lines(context, &bodies);
         let fields = if unit.fixed { &statics } else { &fields };
-        let merged = parent(bodies[0]).is_some_and(|holder| holder.kind() == "static_initializer");
-        let body = if merged || unit.locked { class } else { bodies[0] };
+        let last = *bodies.last().unwrap_or(&class);
+        let initializer = parent(last).is_some_and(|holder| matches!(holder.kind(), "static_initializer" | "class_body" | "enum_body_declarations"));
+        let body = if initializer || unit.locked { class } else { last };
         let (label, compact) = (unit.label.as_str(), unit.compact);
         report::report(&report::Method { context, layout: &layout, live: &live, label, body, fields, compact, handlers: &handlers });
     }
+}
+
+fn delegates(body: Node) -> bool {
+    let first = named_children(body).into_iter().find(|part| !part.kind().ends_with("comment"));
+    first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && first.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this"))
 }
 
 /// A method as the compiled code has it: what javac and Lombok put before the written parameters and the body.
@@ -141,6 +179,8 @@ struct Unit<'a> {
     compact: bool,
     /// Lombok's `@Synchronized`: the body runs in a `synchronized` block, with the lock in a slot of its own.
     locked: bool,
+    /// A constructor that runs the class's instance initializer blocks (does not delegate with `this(...)`).
+    runs_init: bool,
 }
 
 /// The flow graph of bodies run one after the other, as the static initializer blocks of a class are.
