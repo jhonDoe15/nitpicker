@@ -11,8 +11,9 @@
 //! constructor never uses, the one closest to the field's name, else the only one of that type whose name is at most
 //! two edits from the field's. Otherwise priority 2, placed on the field.
 mod checks;
-mod loops;
 mod hidden;
+mod loops;
+mod reads;
 mod walk;
 
 use super::super::{Context, names, place, statements};
@@ -151,9 +152,10 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
             let Some((_, field)) = context.resolver.index.field(own, &read.field) else { continue };
             let message = format!("Uninitialized read of {} in {label}", read.field);
             let arguments = vec![read.field.clone(), label.clone()];
+            let is_read = reads::field_is_read(context, own, &read.field, read.node);
             let (symbol, priority) = match meant(&parameters, &read.field, &field.kind) {
-                Some(parameter) => (place::variable(&label, &parameter.name), 1),
-                None if read.tested => continue,
+                Some(parameter) => (place::variable(&label, &parameter.name), if is_read { 1 } else { 2 }),
+                None if read.tested || !is_read => continue,
                 None => (place::member(context, own, &read.field), 2),
             };
             context.report_listed(PATTERN, read.node, context.line(read.node), message, symbol, priority, arguments);

@@ -10,7 +10,13 @@ use crate::java::types::scope::enclosing_types;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-const BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "enum_body_declarations", "annotation_type_body"];
+const BODIES: &[&str] = &[
+    "class_body",
+    "interface_body",
+    "enum_body",
+    "enum_body_declarations",
+    "annotation_type_body",
+];
 
 /// What part of its class a store sits in.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -30,21 +36,43 @@ pub type Order = (Phase, usize, u8, usize);
 pub type Code = (bool, usize, u8, usize);
 
 pub fn code(node: Node, known: &mut Constructors) -> Code {
-    let Some((member, lambda)) = member_of(node) else { return (true, usize::MAX, 0, node.start_byte()) };
+    let Some((member, lambda)) = member_of(node) else {
+        return (true, usize::MAX, 0, node.start_byte());
+    };
     let at = node.start_byte();
     if lambda {
         return (true, 0, 0, at);
     }
-    let Some(body) = parent(member) else { return (false, member.start_byte(), 1, at) };
-    let body = if body.kind() == "enum_body_declarations" { parent(body).unwrap_or(body) } else { body };
-    let is_static = body.kind() == "interface_body" || has_modifier(member, "static") || matches!(member.kind(), "static_initializer" | "enum_constant" | "constant_declaration");
+    let Some(body) = parent(member) else {
+        return (false, member.start_byte(), 1, at);
+    };
+    let body = if body.kind() == "enum_body_declarations" {
+        parent(body).unwrap_or(body)
+    } else {
+        body
+    };
+    let is_static = body.kind() == "interface_body"
+        || has_modifier(member, "static")
+        || matches!(
+            member.kind(),
+            "static_initializer" | "enum_constant" | "constant_declaration"
+        );
     match member.kind() {
         "field_declaration" | "block" if !is_static => {
             let (all, first) = constructors(body, known);
-            let start = all.get(*first).and_then(|id| super::super::place::members(body).into_iter().find(|part| part.id() == *id)).map_or(0, |constructor| constructor.start_byte());
+            let start = all
+                .get(*first)
+                .and_then(|id| {
+                    super::super::place::members(body)
+                        .into_iter()
+                        .find(|part| part.id() == *id)
+                })
+                .map_or(0, |constructor| constructor.start_byte());
             (false, start, 0, at)
         }
-        "field_declaration" | "static_initializer" | "enum_constant" | "constant_declaration" => (false, usize::MAX, 0, at),
+        "field_declaration" | "static_initializer" | "enum_constant" | "constant_declaration" => {
+            (false, usize::MAX, 0, at)
+        }
         _ => (false, member.start_byte(), 1, at),
     }
 }
@@ -52,18 +80,116 @@ pub fn code(node: Node, known: &mut Constructors) -> Code {
 /// Whether a load is the value of `this.f = this.f` (or `f = f`) for the same field.
 pub fn copies_itself(context: &Context, load: Node) -> bool {
     let mut value = load;
-    let Some(mut above) = parent(load) else { return false };
+    let Some(mut above) = parent(load) else {
+        return false;
+    };
     while above.kind() == "parenthesized_expression" {
         value = above;
-        let Some(next) = parent(above) else { return false };
+        let Some(next) = parent(above) else {
+            return false;
+        };
         above = next;
     }
-    let plain = above.kind() == "assignment_expression" && above.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=");
-    let right = above.child_by_field_name("right").is_some_and(|right| right.id() == value.id());
-    let Some(left) = above.child_by_field_name("left").filter(|_| plain && right) else { return false };
-    let on_this = |side: Node| side.kind() == "identifier" || side.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+    let plain = above.kind() == "assignment_expression"
+        && above
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "=");
+    let right = above
+        .child_by_field_name("right")
+        .is_some_and(|right| right.id() == value.id());
+    let Some(left) = above.child_by_field_name("left").filter(|_| plain && right) else {
+        return false;
+    };
+    let left = crate::java::types::expr::unwrap(left);
+    let on_this = |side: Node| {
+        side.kind() == "identifier"
+            || side
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "this")
+    };
     let key = |side: Node| super::super::fields::field_key(context, side);
     on_this(left) && on_this(load) && key(left).is_some() && key(left) == key(load)
+}
+
+/// Whether a store is `this.f = this.f` (or `f = f`) for the same field.
+pub fn self_assigns(context: &Context, assignment: Node) -> bool {
+    let plain = assignment.kind() == "assignment_expression"
+        && assignment
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "=");
+    let (Some(left), Some(right)) = (
+        assignment.child_by_field_name("left"),
+        assignment.child_by_field_name("right"),
+    ) else {
+        return false;
+    };
+    if !plain {
+        return false;
+    }
+    let (left, right) = (
+        crate::java::types::expr::unwrap(left),
+        crate::java::types::expr::unwrap(right),
+    );
+    let on_this = |side: Node| {
+        side.kind() == "identifier"
+            || side
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "this")
+    };
+    let key = |side: Node| super::super::fields::field_key(context, side);
+    on_this(left) && on_this(right) && key(left).is_some() && key(left) == key(right)
+}
+
+/// Whether a store is a double assignment of the same field, `f = f = expr` (or `this.f = this.f = expr`).
+pub fn double_assigns(context: &Context, assignment: Node) -> bool {
+    let plain = |node: Node| {
+        node.kind() == "assignment_expression"
+            && node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| operator.kind() == "=")
+    };
+    if !plain(assignment) {
+        return false;
+    }
+    let (Some(left), Some(right)) = (
+        assignment.child_by_field_name("left"),
+        assignment.child_by_field_name("right"),
+    ) else {
+        return false;
+    };
+    let inner = crate::java::types::expr::unwrap(right);
+    if !plain(inner) {
+        return false;
+    }
+    let Some(inner_left) = inner.child_by_field_name("left") else {
+        return false;
+    };
+    let (left, inner_left) = (
+        crate::java::types::expr::unwrap(left),
+        crate::java::types::expr::unwrap(inner_left),
+    );
+    let key = |side: Node| super::super::fields::field_key(context, side);
+    let same_receiver = match (left.kind(), inner_left.kind()) {
+        ("identifier", "identifier") => true,
+        ("identifier", "field_access") => inner_left
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() == "this"),
+        ("field_access", "identifier") => left
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() == "this"),
+        ("field_access", "field_access") => {
+            let (Some(a), Some(b)) = (
+                left.child_by_field_name("object"),
+                inner_left.child_by_field_name("object"),
+            ) else {
+                return false;
+            };
+            context.text(crate::java::types::expr::unwrap(a))
+                == context.text(crate::java::types::expr::unwrap(b))
+        }
+        _ => false,
+    };
+    same_receiver && key(left).is_some() && key(left) == key(inner_left)
 }
 
 /// The member of a class body that holds a node, and whether a lambda lies in between.
@@ -92,10 +218,21 @@ fn constructors<'c>(body: Node, known: &'c mut Constructors) -> &'c (Vec<usize>,
     known.entry(body.id()).or_insert_with(|| {
         let all: Vec<Node> = super::super::place::members(body)
             .into_iter()
-            .filter(|part| matches!(part.kind(), "constructor_declaration" | "compact_constructor_declaration"))
+            .filter(|part| {
+                matches!(
+                    part.kind(),
+                    "constructor_declaration" | "compact_constructor_declaration"
+                )
+            })
             .collect();
-        let first = all.iter().position(|constructor| !delegating(*constructor)).unwrap_or(0);
-        (all.iter().map(|constructor| constructor.id()).collect(), first)
+        let first = all
+            .iter()
+            .position(|constructor| !delegating(*constructor))
+            .unwrap_or(0);
+        (
+            all.iter().map(|constructor| constructor.id()).collect(),
+            first,
+        )
     })
 }
 
@@ -107,14 +244,28 @@ pub fn order(node: Node, known: &mut Constructors) -> Option<Order> {
         return Some((Phase::Lambda, 0, 0, at));
     }
     let body = parent(member)?;
-    let body = if body.kind() == "enum_body_declarations" { parent(body)? } else { body };
+    let body = if body.kind() == "enum_body_declarations" {
+        parent(body)?
+    } else {
+        body
+    };
     let in_interface = body.kind() == "interface_body";
     Some(match member.kind() {
         "constructor_declaration" | "compact_constructor_declaration" => {
-            let place = constructors(body, known).0.iter().position(|id| *id == member.id()).unwrap_or(0);
+            let place = constructors(body, known)
+                .0
+                .iter()
+                .position(|id| *id == member.id())
+                .unwrap_or(0);
             (Phase::Construct, place, 1, at)
         }
-        "field_declaration" | "constant_declaration" if in_interface || has_modifier(member, "static") || member.kind() == "constant_declaration" => (Phase::StaticInit, 0, 0, at),
+        "field_declaration" | "constant_declaration"
+            if in_interface
+                || has_modifier(member, "static")
+                || member.kind() == "constant_declaration" =>
+        {
+            (Phase::StaticInit, 0, 0, at)
+        }
         "static_initializer" | "enum_constant" => (Phase::StaticInit, 0, 0, at),
         "field_declaration" | "block" => (Phase::Construct, constructors(body, known).1, 0, at),
         _ => (Phase::Method, 0, 0, at),
@@ -124,22 +275,38 @@ pub fn order(node: Node, known: &mut Constructors) -> Option<Order> {
 /// Whether a store sits, outside any lambda, in a method named `init` or `initialize`.
 pub fn setup(context: &Context, node: Node) -> bool {
     member_of(node).is_some_and(|(member, lambda)| {
-        let name = member.child_by_field_name("name").map(|name| context.text(name));
-        !lambda && member.kind() == "method_declaration" && matches!(name, Some("init" | "initialize"))
+        let name = member
+            .child_by_field_name("name")
+            .map(|name| context.text(name));
+        !lambda
+            && member.kind() == "method_declaration"
+            && matches!(name, Some("init" | "initialize"))
     })
 }
 
 /// The class a store is written in.
 pub fn writer(context: &Context, node: Node) -> Option<String> {
-    enclosing_types(context.resolver.scope, node).into_iter().next()
+    enclosing_types(context.resolver.scope, node)
+        .into_iter()
+        .next()
 }
 
 /// Whether a node is a statement of its own: a `switch` written as a statement, `this(...)` or `super(...)`, an
 /// enum constant, or a node whose kind says so.
 fn statement(node: Node, above: Node) -> bool {
-    let switch = node.kind() == "switch_expression" && matches!(above.kind(), "block" | "constructor_body" | "switch_block_statement_group" | "switch_rule");
+    let switch = node.kind() == "switch_expression"
+        && matches!(
+            above.kind(),
+            "block" | "constructor_body" | "switch_block_statement_group" | "switch_rule"
+        );
     switch
-        || matches!(node.kind(), "variable_declarator" | "local_variable_declaration" | "explicit_constructor_invocation" | "enum_constant")
+        || matches!(
+            node.kind(),
+            "variable_declarator"
+                | "local_variable_declaration"
+                | "explicit_constructor_invocation"
+                | "enum_constant"
+        )
         || node.kind().ends_with("_statement")
 }
 
@@ -148,7 +315,10 @@ fn statement(node: Node, above: Node) -> bool {
 fn scope_of(node: Node) -> Node {
     let mut current = node;
     while let Some(above) = parent(current) {
-        let lambda_body = above.kind() == "lambda_expression" && above.child_by_field_name("body").is_some_and(|body| body.id() == current.id());
+        let lambda_body = above.kind() == "lambda_expression"
+            && above
+                .child_by_field_name("body")
+                .is_some_and(|body| body.id() == current.id());
         if lambda_body || statement(current, above) {
             return current;
         }
@@ -162,10 +332,16 @@ fn last_call(scope: Node, upto: usize) -> Option<Node> {
     let mut found: Option<Node> = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
-        if node.start_byte() >= upto || (node.id() != scope.id() && matches!(node.kind(), "lambda_expression" | "class_body")) {
+        if node.start_byte() >= upto
+            || (node.id() != scope.id()
+                && matches!(node.kind(), "lambda_expression" | "class_body"))
+        {
             continue;
         }
-        if node.kind() == "method_invocation" && node.end_byte() <= upto && found.is_none_or(|best| node.end_byte() > best.end_byte()) {
+        if node.kind() == "method_invocation"
+            && node.end_byte() <= upto
+            && found.is_none_or(|best| node.end_byte() > best.end_byte())
+        {
             found = Some(node);
         }
         stack.extend(children(node));
@@ -177,15 +353,28 @@ fn last_call(scope: Node, upto: usize) -> Option<Node> {
 /// statement, else where the statement starts. A store comes after its value, a load where it is written.
 pub fn line(context: &Context, access: Node, store: bool) -> usize {
     let scope = scope_of(access);
-    let upto = if store { access.end_byte() } else { access.start_byte() };
-    if let Some(arguments) = last_call(scope, upto).and_then(|call| call.child_by_field_name("arguments")) {
+    let upto = if store {
+        access.end_byte()
+    } else {
+        access.start_byte()
+    };
+    if let Some(arguments) =
+        last_call(scope, upto).and_then(|call| call.child_by_field_name("arguments"))
+    {
         return context.line(arguments);
     }
     match scope.kind() {
-        "variable_declarator" if parent(scope).is_some_and(|holder| holder.kind() != "local_variable_declaration") => {
-            scope.child_by_field_name("name").map_or_else(|| context.line(scope), |name| context.line(name))
+        "variable_declarator"
+            if parent(scope)
+                .is_some_and(|holder| holder.kind() != "local_variable_declaration") =>
+        {
+            scope
+                .child_by_field_name("name")
+                .map_or_else(|| context.line(scope), |name| context.line(name))
         }
-        "expression_statement" | "local_variable_declaration" => lines::statement_start(context, scope).unwrap_or_else(|| context.line(scope)),
+        "expression_statement" | "local_variable_declaration" => {
+            lines::statement_start(context, scope).unwrap_or_else(|| context.line(scope))
+        }
         _ => context.line(scope),
     }
 }
@@ -194,12 +383,20 @@ pub fn line(context: &Context, access: Node, store: bool) -> usize {
 pub fn empty_array(context: &Context, value: Node) -> bool {
     let value = crate::java::types::expr::unwrap(value);
     match value.kind() {
-        "array_initializer" => children(value).iter().all(|part| !part.is_named() || part.kind().ends_with("comment")),
+        "array_initializer" => children(value)
+            .iter()
+            .all(|part| !part.is_named() || part.kind().ends_with("comment")),
         "array_creation_expression" => {
-            let sized: Vec<Node> = children(value).into_iter().filter(|part| part.kind() == "dimensions_expr").collect();
+            let sized: Vec<Node> = children(value)
+                .into_iter()
+                .filter(|part| part.kind() == "dimensions_expr")
+                .collect();
             match value.child_by_field_name("value") {
                 Some(initializer) => empty_array(context, initializer),
-                None => sized.first().and_then(|first| first.named_child(0)).is_some_and(|size| context.text(size) == "0"),
+                None => sized
+                    .first()
+                    .and_then(|first| first.named_child(0))
+                    .is_some_and(|size| context.text(size) == "0"),
             }
         }
         _ => false,

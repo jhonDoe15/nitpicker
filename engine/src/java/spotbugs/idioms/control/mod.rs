@@ -7,7 +7,7 @@ use super::super::classes::lines::statement_start;
 use super::super::{Context, folds, place};
 use super::Compiled;
 use crate::engine::source::{named_children, parent};
-use crate::java::types::scope::TYPE_DECLARATIONS;
+use crate::java::types::{expr::unwrap, scope::TYPE_DECLARATIONS};
 use lines::{jump_line, table};
 use tree_sitter::Node;
 
@@ -21,7 +21,7 @@ fn parts(node: Node) -> Vec<Node> {
 }
 
 /// Whether javac writes no instruction for a statement, or only a jump to where the code after `statement`
-/// goes anyway (`allowed` is the switch a `break` may leave).
+/// goes anyway (`allowed` is the switch, loop or labeled block a `break` may leave).
 fn empty(context: &Context, statement: Option<Node>, allowed: Option<Node>, continued: Option<Node>) -> bool {
     let Some(statement) = statement else { return true };
     match statement.kind() {
@@ -33,10 +33,27 @@ fn empty(context: &Context, statement: Option<Node>, allowed: Option<Node>, cont
             Some(false) => empty(context, statement.child_by_field_name("alternative"), allowed, continued),
             None => false,
         },
-        "break_statement" => allowed.is_some() && parts(statement).is_empty() && innermost_breakable(statement) == allowed,
+        "break_statement" => allowed.is_some_and(|target| break_reaches(context, statement, target)),
         "continue_statement" => continued.is_some() && parts(statement).is_empty() && innermost_loop(statement) == continued,
         kind => TYPE_DECLARATIONS.contains(&kind),
     }
+}
+
+fn break_reaches(context: &Context, statement: Node, target: Node) -> bool {
+    match parts(statement).first() {
+        Some(name) => target.kind() == "labeled_statement"
+            && parts(target).first().is_some_and(|label| context.text(*label) == context.text(*name)),
+        None => innermost_breakable(statement) == Some(target),
+    }
+}
+
+/// A labeled block whose end the `if` can reach by falling through its last statement.
+fn ending_label<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>> {
+    let block = parent(statement).filter(|holder| holder.kind() == "block")?;
+    let label = parent(block).filter(|holder| holder.kind() == "labeled_statement")?;
+    let after = std::iter::successors(statement.next_named_sibling(), Node::next_named_sibling)
+        .any(|part| statement_start(context, part).is_some());
+    (!after).then_some(label)
 }
 
 fn innermost_breakable(node: Node) -> Option<Node> {
@@ -161,6 +178,21 @@ fn patterned(node: Node) -> bool {
     (node.kind() == "instanceof_expression" && named_children(node).len() > 2) || named_children(node).into_iter().any(patterned)
 }
 
+/// A binding pattern writes a cast and a store after its successful jump. An earlier short-circuit
+/// operand may bind a variable while the final test still jumps to the next instruction.
+fn binding_at_jump(context: &Context, condition: Node) -> bool {
+    let condition = unwrap(condition);
+    let short_circuits = condition.kind() == "binary_expression"
+        && condition.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
+    if short_circuits {
+        let right = condition.child_by_field_name("right");
+        if let Some(right) = right.filter(|right| folds::fixed(context, Some(*right)).is_none()) {
+            return binding_at_jump(context, right);
+        }
+    }
+    patterned(condition)
+}
+
 pub fn check(context: &Context, methods: &[Compiled]) {
     if !context.wants(&[USELESS, NEXT_LINE]) {
         return;
@@ -169,11 +201,11 @@ pub fn check(context: &Context, methods: &[Compiled]) {
         let mut reported: Vec<&str> = Vec::new();
         for statement in method.nodes.iter().copied().filter(|node| node.kind() == "if_statement") {
             let Some(condition) = statement.child_by_field_name("condition") else { continue };
-            if folds::fixed(context, Some(condition)).is_some() || patterned(condition) {
+            if folds::fixed(context, Some(condition)).is_some() || binding_at_jump(context, condition) {
                 continue;
             }
             let exited = exiting_loop(context, statement);
-            let allowed = exited.or_else(|| ending_switch(context, statement));
+            let allowed = exited.or_else(|| ending_switch(context, statement)).or_else(|| ending_label(context, statement));
             let continued = continuing_loop(context, statement);
             let (consequence, alternative) = (statement.child_by_field_name("consequence"), statement.child_by_field_name("alternative"));
             if !empty(context, consequence, allowed, continued) || !empty(context, alternative, allowed, continued) {
