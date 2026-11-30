@@ -1,0 +1,109 @@
+//! Regression tests for SpotBugs `RANGE_ARRAY_INDEX` on `public` / interface / `volatile` array fields (#2759).
+use std::process::Command;
+
+fn run_range_array_index(name: &str, java: &str) -> Vec<(u64, String)> {
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-tail-ranges-{name}-{}-{run}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let source = dir.join("A.java");
+    std::fs::write(&source, java).expect("write java");
+    let out = dir.join("out.json");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
+    assert!(status.success(), "engine failed for {name}");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"].as_str() == Some("RANGE_ARRAY_INDEX"))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn issue_2759_public_static_final_empty_array_not_reported() {
+    let java = r#"
+import java.text.DateFormat;
+import java.util.Date;
+
+public class A {
+    public static final DateFormat[] F1 = {};
+    void use() { F1[0].format(new Date()); }
+}
+"#;
+    let found = run_range_array_index("issue_2759", java);
+    assert!(
+        found.is_empty(),
+        "expected no RANGE_ARRAY_INDEX findings, got {found:?}"
+    );
+}
+
+#[test]
+fn public_interface_and_volatile_fields_skip_field_summary_but_still_check_negative_index() {
+    let java = r#"
+interface I {
+    int[] IFACE = {};
+}
+
+public class A {
+    public static final int[] PUB_STATIC = new int[2];
+    public final int[] PUB_INST = {};
+    private volatile int[] VOL = new int[2];
+
+    int pubStaticOut() { return PUB_STATIC[2]; }
+    int pubInstOut() { return PUB_INST[0]; }
+    int ifaceOut() { return I.IFACE[0]; }
+    int volOut() { return VOL[2]; }
+    int pubStaticNeg() { return PUB_STATIC[-1]; }
+}
+"#;
+    let found = run_range_array_index("public_interface_volatile", java);
+    assert_eq!(
+        found,
+        vec![(15, "Array index is out of bounds: -1".to_string())]
+    );
+}
+
+#[test]
+fn non_public_final_arrays_and_public_compile_time_constant_indexes_still_reported() {
+    let java = r#"
+public class A {
+    static final int[] PKG_EMPTY = {};
+    private static final int[] PRIV_EMPTY = {};
+    protected static final int[] PROT_EMPTY = {};
+    public static final int N = 5;
+
+    int pkg() { return PKG_EMPTY[0]; }
+    int priv() { return PRIV_EMPTY[0]; }
+    int prot() { return PROT_EMPTY[0]; }
+    int constIdx() { int[] a = new int[2]; return a[N]; }
+}
+"#;
+    let found = run_range_array_index("non_public_and_const_idx", java);
+    assert_eq!(
+        found,
+        vec![
+            (8, "Array index is out of bounds: 0".to_string()),
+            (9, "Array index is out of bounds: 0".to_string()),
+            (10, "Array index is out of bounds: 0".to_string()),
+            (11, "Array index is out of bounds: 5".to_string()),
+        ]
+    );
+}
