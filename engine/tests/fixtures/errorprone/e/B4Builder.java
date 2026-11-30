@@ -1,5 +1,5 @@
 package e;
-
+import static org.junit.Assert.assertThrows;
 import java.util.function.Function;
 
 public class B4Builder {
@@ -89,5 +89,17 @@ public class B4Builder {
     StringBuilder sb = new StringBuilder("a");
     sb.append(s);
     return sb.toString();
+  }
+
+  void lambda() {
+    assertThrows(IllegalStateException.class, () -> new StringBuilder().append(make()));
+  }
+
+  String make() {
+    throw new IllegalStateException();
+  }
+
+  Function<String, StringBuilder> builderFunction() {
+    return s -> new StringBuilder().append(s);
   }
 }
