@@ -12,7 +12,7 @@
 use super::super::super::Context;
 use super::super::super::fields::field_key;
 use super::super::super::observed::{BODIES, always_before};
-use super::super::numbers::values::{folded, local, operator, reaching, writes};
+use super::super::numbers::values::{folded, local, operator, primitive, reaching, writes};
 use super::fields::{always_set, lombok_sets};
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
@@ -177,6 +177,8 @@ impl<'c, 'a> Known<'c, 'a> {
                 "assignment_expression" if operator(self.context, store) == "=" => store
                     .child_by_field_name("right")
                     .map_or(Given::Unknown, Given::Value),
+                // A compound store or `++`/`--` is judged as a value by `number_at`; the other kinds give None.
+                "assignment_expression" | "update_expression" => Given::Value(store),
                 _ => Given::Unknown,
             })
             .chain(incoming)
@@ -285,6 +287,7 @@ impl<'c, 'a> Known<'c, 'a> {
                     _ => None,
                 }
             }
+            "assignment_expression" | "update_expression" => self.stepped(node, depth),
             "field_access"
                 if node
                     .child_by_field_name("field")
@@ -300,6 +303,56 @@ impl<'c, 'a> Known<'c, 'a> {
             _ => self.followed(node, depth, Some(0), &|value, depth| {
                 self.number_at(value, depth)
             }),
+        }
+    }
+
+    /// The value an `int` local holds after `i op= v`, `i++` or `i--` when both the value before and the operand
+    /// are known; SpotBugs keeps folding the constant through such a store. A postfix update used as a value
+    /// gives the old one, so it is not judged here.
+    fn stepped(&self, node: Node<'a>, depth: usize) -> Option<i32> {
+        let (target, operand, op) = if node.kind() == "update_expression" {
+            let part = |kind: &str| children(node).into_iter().any(|part| part.kind() == kind);
+            let postfix = children(node).first().is_some_and(|first| first.kind() == "identifier");
+            let unused = parent(node).is_some_and(|up| {
+                matches!(up.kind(), "expression_statement" | "for_statement")
+            });
+            if postfix && !unused {
+                return None;
+            }
+            let target = named_children(node).into_iter().find(|part| part.kind() == "identifier")?;
+            (target, None, if part("++") { "+=" } else { "-=" })
+        } else {
+            let op = operator(self.context, node);
+            (
+                unwrap(node.child_by_field_name("left")?),
+                Some(node.child_by_field_name("right")?),
+                op,
+            )
+        };
+        if !local(self.context, target) || primitive(self.context, target) != Some("int") {
+            return None;
+        }
+        let before = self.number_at(target, depth + 1)?;
+        let by = match operand {
+            Some(right) => {
+                if !matches!(primitive(self.context, right), Some("int" | "short" | "char" | "byte")) {
+                    return None;
+                }
+                self.number_at(right, depth + 1)?
+            }
+            None => 1,
+        };
+        match op {
+            "+=" => Some(before.wrapping_add(by)),
+            "-=" => Some(before.wrapping_sub(by)),
+            "*=" => Some(before.wrapping_mul(by)),
+            "&=" => Some(before & by),
+            "|=" => Some(before | by),
+            "^=" => Some(before ^ by),
+            "<<=" => Some(before.wrapping_shl(by as u32)),
+            ">>=" => Some(before.wrapping_shr(by as u32)),
+            ">>>=" => Some(((before as u32).wrapping_shr(by as u32)) as i32),
+            _ => None,
         }
     }
 

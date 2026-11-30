@@ -107,3 +107,19 @@ public class A {
         ]
     );
 }
+
+#[test]
+fn issue_2720_compound_stores_keep_known_local_values() {
+    let java = r#"
+public class A {
+    int compound() { int[] a = new int[3]; int i = 1; i += 4; return a[i]; }
+    int increment() { int[] a = new int[3]; int i = 2; i++; i++; return a[i]; }
+    int inRange() { int[] a = new int[3]; int i = 1; i += 1; return a[i]; }
+    int unknown(int n) { int[] a = new int[3]; int i = 1; i += n; return a[i]; }
+}
+"#;
+    let found = run_range_array_index("issue_2720", java);
+    let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
+    assert_eq!(lines, vec![3, 4], "got {found:?}");
+    assert!(found[0].1.ends_with("5") && found[1].1.ends_with("4"), "got {found:?}");
+}
