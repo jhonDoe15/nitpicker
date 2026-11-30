@@ -98,6 +98,32 @@ describe('the code a removed test imported', () => {
     expect(targets(['app/a.test.ts'], texts, 'app')).toEqual(new Set(['a.ts']));
   });
 
+  it.each([undefined, '{ invalid'])(
+    'widens for missing or malformed config text (%s)',
+    (config) => {
+      const texts = new Map([
+        ['a.test.ts', "import './a.ts';"],
+        ['a.ts', "import 'some-package';"],
+      ]);
+      if (config !== undefined) {
+        texts.set('tsconfig.json', config);
+      }
+      const files = new Set([...texts.keys(), 'tsconfig.json']);
+
+      expect(
+        removedTestTargetsOf(['a.test.ts'], { project: '', files, read: () => texts }),
+      ).toBeUndefined();
+    },
+  );
+
+  it('widens when the removed test reaches too many files', () => {
+    const files = Array.from({ length: 512 }, (_, index) => `./source-${String(index)}.ts`);
+    const texts = new Map(files.map((file) => [file.slice(2), 'export {};']));
+    texts.set('a.test.ts', files.map((file) => `import '${file}';`).join('\n'));
+
+    expect(targets(['a.test.ts'], texts, '')).toBeUndefined();
+  });
+
   it('knows no targets when a removed test imports code outside the project folder', () => {
     const texts = new Map([['app/a.test.ts', "import '../lib/b.ts';"]]);
 

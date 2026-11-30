@@ -38,14 +38,25 @@ type CoverageScope = {
   readonly visited: Set<string>;
 };
 
+function unreadConfigs(
+  files: readonly { config: string | undefined }[],
+  configs: ReadonlyMap<string, AliasTest>,
+): Set<string> {
+  const unread = new Set<string>();
+  for (const { config } of files) {
+    if (config !== undefined && !configs.has(config)) {
+      unread.add(config);
+    }
+  }
+  return unread;
+}
+
 function importsForBatch(
   { files, tests, configs }: ImportBatch,
   tree: BaseTree,
 ): string[] | undefined {
   const active = files.map((file) => ({ file, config: configFor(file, tree.files) }));
-  const unread = new Set(
-    active.flatMap(({ config }) => (config === undefined || configs.has(config) ? [] : [config])),
-  );
+  const unread = unreadConfigs(active, configs);
   const texts = tree.read([...files, ...unread]);
   for (const config of unread) {
     configs.set(config, aliasTestOf(texts.get(config)));
