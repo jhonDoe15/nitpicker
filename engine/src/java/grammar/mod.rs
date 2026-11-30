@@ -30,6 +30,7 @@ pub fn masked(text: &str) -> Option<String> {
     }
     if text.contains("\\u") {
         names::mask_escaped_names(text, &mut bytes);
+        names::mask_multi_u_escapes_in_strings(text, &mut bytes);
     }
     if text.contains("...") {
         blank_spread_annotations(text, &mut bytes);
