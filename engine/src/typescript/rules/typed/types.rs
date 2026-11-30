@@ -61,7 +61,7 @@ impl Types {
             return false;
         }
         if !self.file.is_empty() && self.file != file {
-            self.session.release_table(&self.file.clone());
+            self.session.release_tables_but_libraries(&file);
         }
         self.file = file;
         self.located.clear();
