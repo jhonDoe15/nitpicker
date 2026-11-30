@@ -3,26 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { EngineExtraction } from './engine-dependencies.mts';
 
-const engine = vi.hoisted(() => ({
-  calls: [] as { baseDirectory: string; files: readonly string[] }[],
-  found: new Map<string, unknown>(),
-}));
-
-vi.mock('./engine-dependencies.mts', () => ({
-  engineExtraction: (request: { baseDirectory: string; files: readonly string[] }) => {
-    engine.calls.push(request);
-    return engine.found;
-  },
-}));
-
-const {
+import {
   readsLikeEngine,
   transpilesLikeEngine,
   withEngineJavaScriptExtract,
   withEngineResolve,
   withEngineSources,
   withEngineTypeScriptExtract,
-} = await import('./engine-hooks.mts');
+} from './engine-hooks.mts';
+import type { engineExtraction } from './engine-dependencies.mts';
+
+const engine = vi.fn<typeof engineExtraction>();
 
 const metadataUrl = URL.parse(
   '../extract/transpile/meta.mjs',
@@ -67,14 +58,14 @@ const EXTRACTION: EngineExtraction = {
 const SOURCES = ['a.ts', 'b.d.ts', 'c.mjs', 'd.json', 'e.d.mts'];
 
 function gathered(options: Record<string, unknown>): string[] {
-  return withEngineSources(() => SOURCES)([], options);
+  return withEngineSources(() => SOURCES, engine)([], options);
 }
 
 const fallback = vi.fn(() => ['from dependency-cruiser']);
 
 beforeEach(() => {
-  engine.calls.length = 0;
-  engine.found = new Map([['a.ts', EXTRACTION]]);
+  engine.mockReset();
+  engine.mockReturnValue(new Map([['a.ts', EXTRACTION]]));
   fallback.mockClear();
 });
 
@@ -98,28 +89,28 @@ describe('reading like the engine', () => {
 describe('gathering sources for the engine', () => {
   it('hands the code files that are not declarations to the engine', () => {
     expect(gathered(READ_OPTIONS)).toEqual(SOURCES);
-    expect(engine.calls).toEqual([
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
       { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
     ]);
   });
 
   it('passes custom extensions to the engine', () => {
     gathered({ ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } });
-    expect(engine.calls).toEqual([
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
       { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'] },
     ]);
   });
 
   it('uses the working directory when there is no base directory', () => {
     gathered({ ...READ_OPTIONS, baseDir: undefined });
-    expect(engine.calls).toEqual([
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
       { baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
     ]);
   });
 
   it('leaves the engine out when the options read differently', () => {
     expect(gathered({ ...READ_OPTIONS, detectJSDocImports: true })).toEqual(SOURCES);
-    expect(engine.calls).toEqual([]);
+    expect(engine).not.toHaveBeenCalled();
   });
 });
 

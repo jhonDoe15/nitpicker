@@ -126,7 +126,10 @@ function rememberExtraction(
   }
 }
 
-export function withEngineSources(gather: Gather): Gather {
+export function withEngineSources(
+  gather: Gather,
+  extract: typeof engineExtraction = engineExtraction,
+): Gather {
   return (fileAndDirectoryArray, options) => {
     const sources = gather(fileAndDirectoryArray, options);
     extracted.clear();
@@ -137,7 +140,7 @@ export function withEngineSources(gather: Gather): Gather {
     const baseDir = options['baseDir'];
     const baseDirectory = typeof baseDir === 'string' ? baseDir : process.cwd();
     const extensions = resolveExtensionsOf(options);
-    const found = engineExtraction(
+    const found = extract(
       { baseDirectory, files: sources.filter(isEngineFile), extensions },
       process.env,
     );
