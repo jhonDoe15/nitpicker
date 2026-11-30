@@ -646,6 +646,9 @@ impl<'a> Resolver<'a> {
                 let kind = expression.field("type").filter(|kind| kind.kind() == "integral_type" || kind.kind() == "floating_point_type")?;
                 cast(self.file.text_of(kind), operand("value")?)
             }
+            "identifier" if matches!(self.binding(expression, self.file.text_of(expression)), Some(Binding::Local(_))) => {
+                self.local_constant(expression)
+            }
             "identifier" | "field_access" => {
                 let field = self.constant_field_of(expression)?;
                 let number = field.number?;
@@ -660,6 +663,30 @@ impl<'a> Resolver<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The value of a `final` local with a primitive type and a constant initializer (JLS 4.12.4), converted to
+    /// the declared type so `final byte k = 5` stays a `byte`-typed constant.
+    fn local_constant(&self, usage: Node) -> Option<Constant> {
+        let name = self.file.text_of(usage);
+        let mut scope = crate::engine::source::parent(usage);
+        while let Some(node) = scope {
+            if matches!(node.kind(), "block" | "constructor_body" | "switch_block_statement_group") {
+                let declared = self.locals_of(node);
+                if let Some((_, _, statement, declarator)) = declared.iter().find(|local| local.0 == name && local.1 <= usage.start_byte()) {
+                    let statement = node.child(*statement)?;
+                    let declarator = statement.child(*declarator)?;
+                    if !super::super::helpers::has_modifier(statement, "final") {
+                        return None;
+                    }
+                    let value = self.constant_number(declarator.field("value")?)?;
+                    let written = self.file.text_of(statement.field("type")?);
+                    return if self.inferred_local(written) { Some(value) } else { cast(written, value) };
+                }
+            }
+            scope = crate::engine::source::parent(node);
+        }
+        None
     }
 
     /// The `String` constants of final fields of a class that read other constants or choose between constants:
