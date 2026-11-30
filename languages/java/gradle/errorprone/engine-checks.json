@@ -304,6 +304,7 @@
   "MathAbsoluteNegative",
   "MathRoundIntLong",
   "MemoizeConstantVisitorStateLookups",
+  "MemorySegmentReferenceEquality",
   "MisleadingEmptyVarargs",
   "MisleadingEscapedSpace",
   "MisplacedScopeAnnotations",

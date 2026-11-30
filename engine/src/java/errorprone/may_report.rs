@@ -52,7 +52,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("ReturnsNullCollection", NULL),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
-    ("MemorySegmentReferenceEquality", COMPARED),
     ("UnnecessaryMethodReference", Gate::Text(&["::"])),
 ];
 

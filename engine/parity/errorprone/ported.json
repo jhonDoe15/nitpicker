@@ -536,6 +536,7 @@
  "RestrictedApi",
  "CollectionIncompatibleType",
  "IncompatibleArgumentType",
+ "MemorySegmentReferenceEquality",
  "FallThrough",
  "MissingDefault",
  "SwitchDefault",

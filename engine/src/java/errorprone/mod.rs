@@ -530,6 +530,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["MissingTestCall"], terminating_call::missing_test_call),
     (&["OperatorPrecedence"], operators::operator_precedence),
     (&["ReferenceEquality"], operators::reference_equality),
+    (&["MemorySegmentReferenceEquality"], operators::memory_segment_reference_equality),
     (&["UngroupedOverloads"], members::ungrouped_overloads),
     (&["MissingOverride"], members::missing_override),
     (&["PrivateConstructorForUtilityClass"], members::private_constructor_for_utility_class),
