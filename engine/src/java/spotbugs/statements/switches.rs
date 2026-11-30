@@ -188,6 +188,232 @@ fn overwritten(context: &Context, from: Node, into: Node) -> bool {
     false
 }
 
+/// SpotBugs' `SwitchFallthrough.foundSwitchNoDefault` skips `SF_SWITCH_NO_DEFAULT` when the nearest
+/// preceding line in the method's `LineNumberTable` (with `startPC < switchPC`) is more than 5 lines
+/// before the switch. In a non-delegating constructor, javac emits `super()` and all instance field
+/// initializers and initializer blocks before the constructor body.
+fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line: usize) -> bool {
+    let mut prev: Option<usize> = None;
+    let mut record = |line: usize| {
+        if line < start_line && prev.is_none_or(|best| line > best) {
+            prev = Some(line);
+        }
+    };
+    let body = member
+        .child_by_field_name("body")
+        .or_else(|| children(member).into_iter().find(|part| matches!(part.kind(), "block" | "constructor_body")));
+    if let Some(body) = body {
+        if matches!(member.kind(), "constructor_declaration" | "compact_constructor_declaration")
+            && !delegates_to_this(context, body)
+        {
+            if !has_explicit_ctor_invocation(body) {
+                let header = member.child_by_field_name("name").unwrap_or(member);
+                record(context.line(header));
+            }
+            if let Some(class_body) = member.parent() {
+                collect_instance_initializers(context, class_body, &mut record);
+            }
+        } else if member.kind() == "static_initializer" {
+            if let Some(class_body) = member.parent() {
+                collect_static_initializers(context, class_body, member.start_byte(), &mut record);
+            }
+        }
+        collect_code_lines(context, body, switch.start_byte(), &mut record);
+    }
+    prev.is_some_and(|line| start_line - line > 5)
+}
+
+fn has_explicit_ctor_invocation(body: Node) -> bool {
+    statements(body).first().is_some_and(|first| first.kind() == "explicit_constructor_invocation")
+}
+
+fn delegates_to_this(context: &Context, body: Node) -> bool {
+    statements(body).first().is_some_and(|first| {
+        first.kind() == "explicit_constructor_invocation"
+            && first.child_by_field_name("constructor").is_some_and(|ctor| context.text(ctor) == "this")
+    })
+}
+
+fn has_modifier(context: &Context, node: Node, wanted: &str) -> bool {
+    children(node)
+        .into_iter()
+        .filter(|part| part.kind() == "modifiers")
+        .flat_map(children)
+        .any(|part| context.text(part) == wanted)
+}
+
+fn collect_instance_initializers(context: &Context, class_body: Node, record: &mut impl FnMut(usize)) {
+    for member in named_children(class_body) {
+        match member.kind() {
+            "field_declaration" if !has_modifier(context, member, "static") => {
+                for decl in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                    if let Some(value) = decl.child_by_field_name("value") {
+                        record(context.line(decl));
+                        collect_expr_lines(context, value, usize::MAX, record);
+                    }
+                }
+            }
+            "block" => collect_code_lines(context, member, usize::MAX, record),
+            _ => {}
+        }
+    }
+}
+
+fn collect_static_initializers(context: &Context, class_body: Node, before_byte: usize, record: &mut impl FnMut(usize)) {
+    for member in named_children(class_body) {
+        if member.start_byte() >= before_byte {
+            break;
+        }
+        match member.kind() {
+            "field_declaration" if has_modifier(context, member, "static") => {
+                let is_final = has_modifier(context, member, "final");
+                for decl in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                    if let Some(value) = decl.child_by_field_name("value") {
+                        let constant = is_final
+                            && matches!(
+                                value.kind(),
+                                "decimal_integer_literal"
+                                    | "hex_integer_literal"
+                                    | "octal_integer_literal"
+                                    | "binary_integer_literal"
+                                    | "decimal_floating_point_literal"
+                                    | "hex_floating_point_literal"
+                                    | "true"
+                                    | "false"
+                                    | "character_literal"
+                                    | "string_literal"
+                            );
+                        if !constant {
+                            record(context.line(decl));
+                            collect_expr_lines(context, value, usize::MAX, record);
+                        }
+                    }
+                }
+            }
+            "static_initializer" => {
+                if let Some(body) = children(member).into_iter().find(|part| part.kind() == "block") {
+                    collect_code_lines(context, body, usize::MAX, record);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn collect_code_lines(context: &Context, node: Node, before_byte: usize, record: &mut impl FnMut(usize)) {
+    if node.start_byte() >= before_byte {
+        return;
+    }
+    match node.kind() {
+        "line_comment"
+        | "block_comment"
+        | ";"
+        | "switch_label"
+        | "local_class_declaration"
+        | "class_declaration"
+        | "record_declaration"
+        | "interface_declaration"
+        | "enum_declaration"
+        | "annotation_type_declaration"
+        | "class_body"
+        | "lambda_expression" => {}
+        "local_variable_declaration" => {
+            for decl in children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                if decl.start_byte() >= before_byte {
+                    break;
+                }
+                if let Some(value) = decl.child_by_field_name("value") {
+                    record(context.line(decl));
+                    collect_expr_lines(context, value, before_byte, record);
+                }
+            }
+        }
+        "labeled_statement" => {
+            for child in named_children(node).into_iter().filter(|part| part.kind() != "identifier") {
+                collect_code_lines(context, child, before_byte, record);
+            }
+        }
+        "do_statement" => {
+            if let Some(body) = node.child_by_field_name("body") {
+                collect_code_lines(context, body, before_byte, record);
+            }
+        }
+        "block"
+        | "constructor_body"
+        | "switch_block"
+        | "switch_block_statement_group"
+        | "switch_rule"
+        | "try_statement"
+        | "try_with_resources_statement"
+        | "finally_clause"
+        | "resource_specification" => {
+            for child in named_children(node) {
+                collect_code_lines(context, child, before_byte, record);
+            }
+        }
+        "catch_clause" => {
+            record(context.line(node));
+            if let Some(body) = node.child_by_field_name("body") {
+                collect_code_lines(context, body, before_byte, record);
+            }
+        }
+        "resource" => {
+            record(context.line(node));
+            if let Some(value) = node.child_by_field_name("value") {
+                collect_expr_lines(context, value, before_byte, record);
+            }
+        }
+        "if_statement"
+        | "while_statement"
+        | "for_statement"
+        | "enhanced_for_statement"
+        | "switch_expression"
+        | "synchronized_statement" => {
+            record(context.line(node));
+            for child in named_children(node) {
+                collect_code_lines(context, child, before_byte, record);
+            }
+        }
+        "expression_statement"
+        | "explicit_constructor_invocation"
+        | "assert_statement"
+        | "return_statement"
+        | "throw_statement"
+        | "yield_statement"
+        | "break_statement"
+        | "continue_statement" => {
+            record(context.line(node));
+            collect_expr_lines(context, node, before_byte, record);
+        }
+        _ => collect_expr_lines(context, node, before_byte, record),
+    }
+}
+
+fn collect_expr_lines(context: &Context, node: Node, before_byte: usize, record: &mut impl FnMut(usize)) {
+    if node.start_byte() >= before_byte {
+        return;
+    }
+    if matches!(
+        node.kind(),
+        "line_comment"
+            | "block_comment"
+            | "class_body"
+            | "lambda_expression"
+            | "class_declaration"
+            | "record_declaration"
+            | "interface_declaration"
+            | "enum_declaration"
+            | "annotation_type_declaration"
+            | "local_class_declaration"
+    ) {
+        return;
+    }
+    record(context.line(node));
+    for child in named_children(node) {
+        collect_expr_lines(context, child, before_byte, record);
+    }
+}
+
 pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
     let mut falls: Vec<usize> = Vec::new();
     let mut dead = false;
@@ -196,6 +422,7 @@ pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
         let (fall, overwrites, absent) = judge(context, *node);
         falls.extend(fall);
         dead |= overwrites;
+        let absent = absent.filter(|&line| !preceding_line_gap(context, member, *node, line));
         missing = missing.or(absent);
     }
     if let Some(line) = falls.first().copied().filter(|_| falls.len() < 4 || dead) {

@@ -354,7 +354,8 @@ fn name(method: &Method, fate: &Fate, var: &Var) -> String {
 fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
     let node = fate.node;
     match var.kind {
-        Kind::Parameter | Kind::Catch | Kind::Resource | Kind::Pattern => true,
+        Kind::Parameter | Kind::Catch | Kind::Resource => true,
+        Kind::Pattern => pattern_covered(method.context, node, var.decl),
         Kind::Each => node.child_by_field_name("body").is_some_and(emits),
         Kind::Local if node.kind() == "variable_declarator" => {
             let later =
@@ -385,6 +386,36 @@ fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
             });
             let declared = var.decl.child_by_field_name("value").is_some();
             assigned || declared || !closes(method, fate.var, statement, None, false)
+        }
+    }
+}
+
+fn pattern_covered(context: &Context, node: Node, decl: Node) -> bool {
+    let mut part = decl;
+    while part.id() != node.id() {
+        let later = std::iter::successors(part.next_named_sibling(), |next| next.next_named_sibling());
+        if later.into_iter().any(|next| !next.kind().ends_with("comment")) {
+            return true;
+        }
+        let Some(holder) = parent(part) else { break };
+        part = holder;
+    }
+    let mut current = node;
+    loop {
+        let Some(holder) = parent(current) else { return true };
+        match holder.kind() {
+            "parenthesized_expression" => current = holder,
+            "unary_expression" if holder.child_by_field_name("operator").is_some_and(|op| context.text(op) == "!") => current = holder,
+            "binary_expression"
+                if holder.child_by_field_name("operator").is_some_and(|op| matches!(context.text(op), "&&" | "||"))
+                    && holder.child_by_field_name("right").is_some_and(|right| right.id() == current.id()) =>
+            {
+                current = holder;
+            }
+            "if_statement" if holder.child_by_field_name("condition").is_some_and(|cond| cond.id() == current.id()) => {
+                return holder.child_by_field_name("consequence").is_some_and(emits) || holder.child_by_field_name("alternative").is_some_and(emits);
+            }
+            _ => return true,
         }
     }
 }
