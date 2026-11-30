@@ -343,11 +343,13 @@ member's erased types against the type index, its access bits and the annotation
 not resolve compares by its written name, and a repeated annotation by its container. A class file beside the file's classes that none
 of them accounts for, other than javac's synthetic helpers, counts too. A difference, or a class without a class
 file, is a `_Rewritten` row; the source set then goes whole to Error Prone and the log names the class and member.
-Lombok source sets go to Error Prone without the comparison. Not compared: code, constant values, `throws` clauses,
+Lombok source sets still go to Error Prone as a whole (the runner gate), but the comparison itself accepts what Lombok
+writes: members and member classes marked `@lombok.Generated` are accounted for, and where `@UtilityClass`, `@Value` or
+`@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583). Not compared: code, constant values, `throws` clauses,
 `transient`, annotation values, parameter and type-use annotations, and the constructors of local and anonymous
 classes (javac adds the captured variables to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
-of their source (`errorprone-processors-shapes`).
+of their source (`errorprone-processors-shapes`); the Lombok fixture passes the comparison with no row.
 
 ### Error Prone on code Lombok rewrote
 

@@ -85,22 +85,12 @@ fn classes_processors_only_added_files_to_match_their_class_files() {
     assert_eq!(rewritten, Vec::<Row>::new());
 }
 
+/// Members, member classes and modifiers Lombok wrote are the class file's to say: `Audit`, `Badge`, `Pass`, `Roster`
+/// and `Shift` hold only what Lombok added, `Helpers` and `Holder` what `@UtilityClass` made static.
 #[test]
-fn classes_lombok_wrote_members_into_are_named_with_the_first_member_their_source_does_not_declare() {
+fn classes_lombok_wrote_members_and_modifiers_into_are_accounted_for_by_their_class_files() {
     let report = rows_of_messages("errorprone-lombok-members", "errorprone-lombok-members-classes");
-    let wanted = [
-        ("crew/Audit.java", 6, "crew.Audit: field static log"),
-        ("crew/Badge.java", 6, "crew.Badge: method toString/0"),
-        ("crew/Helpers.java", 6, "crew.Helpers: field count"),
-        ("crew/Helpers.java", 9, "crew.Helpers$Nested: class access"),
-        ("crew/Helpers.java", 21, "crew.Holder$Inside$Tools: field member"),
-        ("crew/Pass.java", 8, "crew.Pass$PassBuilder: no source"),
-        ("crew/Pass.java", 8, "crew.Pass: method static builder/0"),
-        ("crew/Roster.java", 8, "crew.Roster$Middle$Inner: method toString/0"),
-        ("crew/Shift.java", 7, "crew.Shift: method static builder/0"),
-        ("crew/Shift.java", 10, "crew.Shift$ShiftBuilder: field hours"),
-    ];
-    assert_eq!(report, wanted.map(|(file, line, message)| (file.to_string(), line, message.to_string())));
+    assert_eq!(report, Vec::<(String, u64, String)>::new());
 }
 
 /// The `_Rewritten` rows of the engine over a fixture: file, line and message, in order.

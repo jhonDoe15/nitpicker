@@ -26,10 +26,10 @@ const ACC_PUBLIC: u16 = 0x0001;
 const VISIBILITY: u16 = 0x0007;
 
 /// The first member whose type, access or kept annotations differ from the source, as `kind name what`.
-pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, class: &CompiledClass, index: &TypeIndex) -> Option<String> {
+pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, class: &CompiledClass, index: &TypeIndex, follows: bool) -> Option<String> {
     let components: Vec<String> = record_components(file, declaration).into_iter().map(|(name, _)| name).collect();
     let local = !matches!(declaration.parent().map(|holder| holder.kind()), Some("program" | "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body"));
-    if let Some(what) = class_difference(declaration, info, class, local) {
+    if let Some(what) = class_difference(declaration, info, class, local, follows) {
         return Some(what);
     }
     if let Some(extra) = unkept(&info.class_annotations, &class.annotations, index) {
@@ -38,13 +38,13 @@ pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, 
     if let Some(gone) = dropped(&info.class_annotations, &class.annotations, index, "TYPE") {
         return Some(format!("annotation {gone} dropped"));
     }
-    for field in class.fields.iter().filter(|field| field.access & ACC_SYNTHETIC == 0) {
+    for field in class.fields.iter().filter(|field| field.access & ACC_SYNTHETIC == 0 && !field.generated) {
         let Some(source) = info.fields.iter().find(|source| source.name == field.name) else { continue };
         let Some(kind) = descriptor_type(&field.descriptor) else { return Some(format!("field {} descriptor", field.name)) };
         if !same_type(&source.kind, &kind) {
             return Some(format!("field {} type {}", field.name, kind.name()));
         }
-        if field.access & FIELD_ACCESS != field_access(source) {
+        if !follows && field.access & FIELD_ACCESS != field_access(source) {
             return Some(format!("field {} access", field.name));
         }
         let written = if source.flags & flag::ENUM != 0 { constant_annotations(file, declaration, &field.name) } else { source.annotations.clone() };
@@ -56,7 +56,7 @@ pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, 
             return Some(format!("field {} annotation {gone} dropped", field.name));
         }
     }
-    for method in class.methods.iter().filter(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0 && method.name != "<clinit>") {
+    for method in class.methods.iter().filter(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0 && method.name != "<clinit>" && !method.generated) {
         let constructor = method.name == "<init>";
         if constructor && (local || !matches!(declaration.kind(), "class_declaration" | "enum_declaration" | "record_declaration")) {
             continue;
@@ -82,7 +82,7 @@ pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, 
             continue;
         }
         let Some(source) = matching else { return Some(format!("method {shown}")) };
-        let mask = ACC_VARARGS | if constructor { VISIBILITY } else { METHOD_ACCESS };
+        let mask = ACC_VARARGS | if constructor { VISIBILITY } else if follows { METHOD_ACCESS & !(ACC_STATIC | ACC_FINAL) } else { METHOD_ACCESS };
         let mut expected = method_access(source, declaration.kind(), constructor) | if source.varargs { ACC_VARARGS } else { 0 };
         if constructor && expected & VISIBILITY == 0 && implicit_public_constructor(declaration) {
             expected |= 0x0001;
@@ -151,7 +151,7 @@ fn constant_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec
 
 /// The superclass, the interfaces and the class's own `final`, `abstract`, `static` and visibility, against the source.
 /// Anonymous classes and enum constant bodies extend what they instantiate; local classes carry no visibility.
-fn class_difference(declaration: Node, info: &ClassInfo, class: &CompiledClass, local: bool) -> Option<String> {
+fn class_difference(declaration: Node, info: &ClassInfo, class: &CompiledClass, local: bool, follows: bool) -> Option<String> {
     let kind = declaration.kind();
     if !super::processor_audit::TYPE_KINDS.contains(&kind) {
         return None;
@@ -201,6 +201,10 @@ fn class_difference(declaration: Node, info: &ClassInfo, class: &CompiledClass, 
         if nested && in_interface {
             expected |= ACC_PUBLIC;
         }
+    }
+    if follows {
+        // Lombok sets `final` and `static` (`@Value`, `@UtilityClass`): the class file says which.
+        checked &= !(ACC_FINAL | ACC_STATIC);
     }
     (access & checked != expected & checked).then(|| "class access".to_string())
 }
@@ -263,7 +267,7 @@ pub fn unaccounted(top: &str, binaries: &[String], directories: &[PathBuf]) -> V
         .filter(|stem| stem.strip_prefix(simple).is_some_and(|rest| rest.starts_with('$')))
         .map(|stem| format!("{package}{stem}"))
         .filter(|binary| !binaries.contains(binary))
-        .filter(|binary| class_file(binary, directories).is_some_and(|class| class.access & ACC_SYNTHETIC == 0 && class.nested.is_some()))
+        .filter(|binary| class_file(binary, directories).is_some_and(|class| class.access & ACC_SYNTHETIC == 0 && class.nested.is_some() && !class.generated))
         .collect();
     found.sort();
     found
