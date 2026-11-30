@@ -4,6 +4,7 @@ mod btoa_text;
 mod chunks;
 mod collections;
 mod complexity;
+mod logic_terms;
 mod contracts;
 mod defaults;
 mod deserialization;
@@ -47,6 +48,7 @@ mod queries;
 mod query_rows;
 mod react_tests;
 mod recursion;
+mod operands;
 mod redirects;
 mod request_inputs;
 mod request_text;
@@ -229,6 +231,8 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-raw-http-value", http_values::check),
     ("no-secret-in-log", secrets::in_log::check),
     ("no-self-recursion", recursion::no_self_recursion::check),
+    ("no-operand-slip", operands::check),
+    ("no-operand-depth-recursion", recursion::operand_depth::check),
     ("no-send-without-return", handlers::send_without_return),
     ("no-server-or-worker-per-test", test_runtime::per_test::rules::no_server_or_worker_per_test),
     ("no-shared-test-state", test_quality::no_shared_test_state::check),
