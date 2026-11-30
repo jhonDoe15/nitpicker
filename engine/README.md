@@ -295,6 +295,10 @@ project, since nitpicker turns the check off in Error Prone when the annotation 
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
 
+`IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
+method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class
+(it needs the type of the outer instance).
+
 The checks are ports of Error Prone's (Apache-2.0, see `NOTICE` at the root of the repository). The doc comment
 parser under them (`doc.rs`, `docparse.rs`, `doctags.rs`, `docref.rs`) is written from the Documentation Comment
 Specification for the Standard Doclet. `tests/expected/doctrees.txt` holds the trees javac 21 builds for

@@ -647,12 +647,19 @@ impl<'a> Resolver<'a> {
             }
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
-        let parameter_annotations = parameters
-            .into_iter()
-            .filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
-            .map(|parameter| self.annotation_names(parameter))
-            .collect();
-        super::model::Detail { access, annotations: self.annotation_names(member), parameter_annotations, guards: self.guard_exprs(member), marked: String::new(), nullable_types: Vec::new(), kept: self.kept_annotations(member) }
+        let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
+        super::model::Detail {
+            access,
+            annotations: self.annotation_names(member),
+            parameter_annotations,
+            guards: self.guard_exprs(member),
+            marked: String::new(),
+            nullable_types: Vec::new(),
+            kept: self.kept_annotations(member),
+            parameter_kept,
+        }
     }
 
     /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.

@@ -1,5 +1,7 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+mod capture;
 mod collection_types;
+mod incompatible_argument;
 mod compiled;
 mod doc;
 mod javac_print;
@@ -739,6 +741,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["RequiredModifiers"], guice::required_modifiers),
     (&["RestrictedApi"], restricted::restricted_api),
     (&["CollectionIncompatibleType"], collection_types::collection_incompatible_type),
+    (&["IncompatibleArgumentType"], incompatible_argument::incompatible_argument_type),
     (&["JUnit4SetUpNotRun"], junit_init::set_up_not_run),
     (&["JUnit4TearDownNotRun"], junit_init::tear_down_not_run),
     (&["JUnit4ClassAnnotationNonStatic"], junit_init::class_annotation_non_static),

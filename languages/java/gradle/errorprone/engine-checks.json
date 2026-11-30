@@ -200,6 +200,7 @@
   "ImplementAssertionWithChaining",
   "ImpossibleNullComparison",
   "Incomparable",
+  "IncompatibleArgumentType",
   "IncompatibleModifiers",
   "InconsistentCapitalization",
   "InconsistentHashCode",

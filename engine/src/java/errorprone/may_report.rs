@@ -33,7 +33,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("ParcelableCreator", Gate::Android),
     ("RectIntersectReturnValueIgnored", Gate::Android),
     ("UnsafeWildcard", Gate::Always),
-    ("IncompatibleArgumentType", Gate::Always),
     ("InlineMeInliner", Gate::Inlined),
     ("NullArgumentForNonNullParameter", Gate::Always),
     ("Immutable", Gate::Always),

@@ -535,6 +535,7 @@
  "RequiredModifiers",
  "RestrictedApi",
  "CollectionIncompatibleType",
+ "IncompatibleArgumentType",
  "FallThrough",
  "MissingDefault",
  "SwitchDefault",
