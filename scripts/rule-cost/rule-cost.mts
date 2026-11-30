@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { nitpickerRules } from '../../languages/typescript/preset/eslint-plugin/index.mts';
+import { warmTypes } from './type-warmup.mts';
 import { evenSample, ruleCosts, ruleTimes, unexpectedCosts } from './costly-rules.mts';
 
 const toolRoot = path.resolve(import.meta.dirname, '../..');
@@ -12,6 +13,7 @@ const DEFAULT_FILES = 400;
 const LISTED = 15;
 const TIME_WIDTH = 8;
 const FACTOR_WIDTH = 6;
+const PARSER_OPTIONS = { project: './tsconfig.json', tsconfigRootDir: toolRoot };
 const KNOWN_COSTLY = new Map([
   ['nitpicker/no-decided-condition', 'asks the solver about each condition'],
   [
@@ -40,7 +42,7 @@ function ownRulesConfig(): Linter.Config[] {
       files: ['**/*.mts'],
       languageOptions: {
         parser,
-        parserOptions: { project: './tsconfig.json', tsconfigRootDir: toolRoot },
+        parserOptions: PARSER_OPTIONS,
       },
       plugins: { nitpicker: plugin },
       rules: Object.fromEntries(
@@ -58,6 +60,10 @@ async function main(requested: string | undefined): Promise<number> {
     );
   }
   const files = sampledFiles(count);
+  const { ms: typeMs } = warmTypes(
+    files.map((file) => path.join(toolRoot, file)),
+    PARSER_OPTIONS,
+  );
   const eslint = new ESLint({
     cwd: toolRoot,
     overrideConfigFile: true,
@@ -74,6 +80,7 @@ async function main(requested: string | undefined): Promise<number> {
   process.stdout.write(
     [
       `Rule time over ${String(files.length)} files, ${String(costs.length)} rules; x = times the mean rule:`,
+      `Type program build and type check of the ${String(files.length)} sampled files: ${String(Math.round(typeMs))} ms (not in the rule times).`,
       ...lines,
       unexpected.length === 0
         ? 'No rule outside the known costly ones takes fifteen times the mean.'

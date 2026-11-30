@@ -227,8 +227,8 @@ A pull request that adds or changes a rule of the ESLint plugin runs `npm run ru
 lints a sample of this repository with every rule of the plugin and lists the time each rule takes. It
 fails when a rule takes fifteen times the mean of all the rules or more and is not one of the known
 costly rules in `scripts/rule-cost/rule-cost.mts`: make the rule cheaper, or add it there with the
-reason. `npm run rules:cost -- 800` samples more files than the default 400. It needs about 6 GB of
-memory.
+reason. `npm run rules:cost -- 800` samples more files than the default 400. It first builds and type-checks the sample and reports that time on its own line, so the rule times
+show rule logic and not type resolution. It needs about 6 GB of memory.
 
 ## Licenses
 
