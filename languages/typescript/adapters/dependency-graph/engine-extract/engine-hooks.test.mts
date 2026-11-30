@@ -169,6 +169,9 @@ describe('resolving relative names with the engine', () => {
 
       expect(resolve('./b', '/project', RESOLVE_OPTIONS, 'cruise')).toBe('/project/b.ts');
       expect(resolve('./b', '/project/', RESOLVE_OPTIONS)).toBe('/project/b.ts');
+      expect(resolve('./b', '/project', { ...RESOLVE_OPTIONS, mainFiles: ['index'] })).toBe(
+        '/project/b.ts',
+      );
       expect(original).not.toHaveBeenCalled();
     },
   );
@@ -188,6 +191,7 @@ describe('resolving relative names with the engine', () => {
     ['another caching context', RESOLVE_OPTIONS, 'manifest'],
     ['custom main files', { ...RESOLVE_OPTIONS, mainFiles: ['entry'] }],
     ['explicit extensions', { ...RESOLVE_OPTIONS, enforceExtension: true }],
+    ['fully specified inputs', { ...RESOLVE_OPTIONS, fullySpecified: true }],
   ])('asks enhanced-resolve with %s', (_name, options, context?: string) => {
     expect(withEngineResolve(original)('./b', '/project', options, context)).toBe(
       'from enhanced-resolve',

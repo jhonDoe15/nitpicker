@@ -78,21 +78,26 @@ function isTsconfigPathsPlugin(plugin: unknown): boolean {
   return plugin instanceof Object && plugin.constructor.name === RESOLVE_PLUGIN;
 }
 
-/** Whether enhanced-resolve, as configured by these options, resolves a relative name the way the engine does. */
-export function resolvesLikeEngine(options: CruiseOptions, cachingContext: unknown): boolean {
+function resolvesPlainFiles(options: CruiseOptions): boolean {
   const mainFiles = listOf(options['mainFiles']);
-  if (path.sep !== '/' || (cachingContext !== undefined && cachingContext !== 'cruise')) {
-    return false;
-  }
   return (
-    options['symlinks'] === false &&
-    isDeepStrictEqual(options['extensions'], resolution.extensions) &&
     ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
       (name) => Object.keys(fieldsOf(options[name])).length === 0,
     ) &&
     (mainFiles.length === 0 || isDeepStrictEqual(mainFiles, ['index'])) &&
     !options['enforceExtension'] &&
-    !options['fullySpecified'] &&
+    !options['fullySpecified']
+  );
+}
+
+/** Whether enhanced-resolve, as configured by these options, resolves a relative name the way the engine does. */
+export function resolvesLikeEngine(options: CruiseOptions, cachingContext: unknown): boolean {
+  return (
+    path.sep === '/' &&
+    (cachingContext === undefined || cachingContext === 'cruise') &&
+    options['symlinks'] === false &&
+    isDeepStrictEqual(options['extensions'], resolution.extensions) &&
+    resolvesPlainFiles(options) &&
     listOf(options['plugins']).every(isTsconfigPathsPlugin)
   );
 }
