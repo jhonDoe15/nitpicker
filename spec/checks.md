@@ -790,6 +790,11 @@ or iteration callback when no argument depends on the pass and the cache is not 
 `CachePerInnerUnit` (main PMD ruleset) for the same shape. The second form of the pattern, a component
 rebuilt from the same input without its caches, is left to review.
 
+`nitpicker/no-unreleased-solver` (production source, in `eslint-lint`) reports a z3 `Solver`, `Optimize` or
+`Fixedpoint` (`new <ctx>.Solver()`) bound to a local that is not released (`release()` or `delete()`) in a `finally`
+or before each return, when the function runs in a loop, a parallel map, a message or event handler, or is called from
+one in the same file. A solver that escapes the function is not reported.
+
 Per-item I/O: `nitpicker/no-io-in-loop` (production source, in `eslint-lint`, type-aware) reports a
 database query once per item of a loop or iteration callback (also inside `Promise.all(items.map(...))`, a
 `for await` loop or a comparator, where running them concurrently still sends one query per item) and a

@@ -36,6 +36,7 @@ import { rule as ruleNoUnorderedQuery } from '../rules/queries/order/no-unordere
 import { rule as ruleNoUnownedAsyncAssertion } from '../test-assertions/unowned-async/no-unowned-async-assertion.mts';
 import { rule as ruleNoUnpagedListing } from '../rules/listings/no-unpaged-listing.mts';
 import { rule as ruleNoUnpinnedAssertion } from '../test-assertions/no-unpinned-assertion.mts';
+import { rule as ruleNoUnreleasedSolver } from '../rules/native-handles/no-unreleased-solver.mts';
 import { rule as ruleNoUnresolvedRelativeUrl } from '../rules/urls/construction/no-unresolved-relative-url.mts';
 import { rule as ruleNoUnsafeDeserialization } from '../rules/security/deserialization/no-unsafe-deserialization.mts';
 import { rule as ruleNoUnsafePathJoin } from '../rules/guards/no-unsafe-path-join.mts';
@@ -97,7 +98,6 @@ import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-h
 import { rule as ruleRequireJvmHeapGoal } from '../rules/child-heaps/require-jvm-heap-goal.mts';
 import { rule as ruleRequireMovedTsconfigTypeRoots } from '../rules/temp-staging/require-moved-tsconfig-type-roots.mts';
 import { rule as ruleRequireProcessTimeout } from '../rules/processes/require-process-timeout.mts';
-import { rule as ruleRequirePromiseReject } from '../rules/promises/executors/require-promise-reject.mts';
 
 export const partRules = {
   'no-unatomic-writes': ruleNoUnatomicWrites,
@@ -138,6 +138,7 @@ export const partRules = {
   'no-unowned-async-assertion': ruleNoUnownedAsyncAssertion,
   'no-unpaged-listing': ruleNoUnpagedListing,
   'no-unpinned-assertion': ruleNoUnpinnedAssertion,
+  'no-unreleased-solver': ruleNoUnreleasedSolver,
   'no-unresolved-relative-url': ruleNoUnresolvedRelativeUrl,
   'no-unsafe-deserialization': ruleNoUnsafeDeserialization,
   'no-unsafe-path-join': ruleNoUnsafePathJoin,
@@ -199,5 +200,4 @@ export const partRules = {
   'require-jvm-heap-goal': ruleRequireJvmHeapGoal,
   'require-moved-tsconfig-type-roots': ruleRequireMovedTsconfigTypeRoots,
   'require-process-timeout': ruleRequireProcessTimeout,
-  'require-promise-reject': ruleRequirePromiseReject,
 };

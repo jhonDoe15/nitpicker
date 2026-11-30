@@ -2457,6 +2457,16 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   variable, the callback parameters or a variable the pass declares, assigns or updates, and the cache is only used
   through its own members (`cache.get(...)`; never passed, stored, returned or captured). Create it once before the
   loop, or once per enclosing unit, and share it.
+- A z3 solver created for one check is released after it
+  (`nitpicker/no-unreleased-solver`, production files). z3-solver frees a solver's WebAssembly memory only when its
+  JavaScript object is garbage collected; a worker with a small JavaScript heap rarely collects, so every solver it
+  made stays in native memory, which does not shrink. Reported: a `const` set to `new ctx.Solver()`,
+  `new ctx.Optimize()` or `new ctx.Fixedpoint()` that is only used through its own members and is not released
+  (`release()` or `delete()`) in a `finally`, or before each `return` and at the end of its block, in a loop body, a
+  callback given to `map`, `forEach`, `flatMap`, `Promise.all` or a `limit` function, a listener given to `on`, `once`
+  or `addEventListener` (or assigned to `onmessage`), or a function of the same file called from one. Not reported: a
+  solver kept in a field or a module cache, returned, or passed to another function. Call `release()` in a `finally`
+  after the check.
 - A whole tool package is not loaded to use one member that ships as its own package
   (`nitpicker/no-aggregate-package-for-one-member`, production files). `typescript-eslint` loads its parser, its
   plugin and every rule definition; loading it to use only the parser costs about 0.5 CPU seconds more than

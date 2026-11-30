@@ -203,6 +203,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Index an unchanging collection once (a `Map` by the compared value) instead of scanning it in a function called from
   a loop or many places (`nitpicker/no-scan-per-call-over-fixed-collection`), and create a cache once for the unit its
   answers hold for, not on every pass of an inner loop (`nitpicker/no-cache-per-inner-unit`).
+- Release a z3 `Solver`, `Optimize` or `Fixedpoint` created for one check in a `finally` after the check, when the
+  code runs in a loop, a message handler or per item: its native memory is freed only when the JavaScript object is
+  collected, which a small worker heap rarely does (`nitpicker/no-unreleased-solver`).
 - Load `@typescript-eslint/parser` or `@typescript-eslint/eslint-plugin` when only the parser or only the plugin is
   used, not the whole `typescript-eslint` package with every rule definition
   (`nitpicker/no-aggregate-package-for-one-member`).

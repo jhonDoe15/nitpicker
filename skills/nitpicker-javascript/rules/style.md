@@ -149,6 +149,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Index an unchanging collection once instead of scanning it in a function called from a loop or many
   places (`nitpicker/no-scan-per-call-over-fixed-collection`), and create a cache once for the unit its
   answers hold for, not on every pass of an inner loop (`nitpicker/no-cache-per-inner-unit`).
+- Release a z3 `Solver`, `Optimize` or `Fixedpoint` created for one check in a `finally` after the check, when the
+  code runs in a loop, a message handler or per item: its native memory is freed only when the JavaScript object is
+  collected, which a small worker heap rarely does (`nitpicker/no-unreleased-solver`).
 - Grow a group of a `Map` by pushing onto it, not by spreading it into a new array on every item
   (`nitpicker/no-accumulating-group-spread`).
 - Never run a query or a request once per item of a loop: fetch or write the items in one query
