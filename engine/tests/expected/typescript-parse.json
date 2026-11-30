@@ -79,5 +79,8 @@
  "293.js",
  "await-in.js",
  "yield-instanceof.ts",
- "await-power.ts"
+ "await-power.ts",
+ "octal-eight.ts",
+ "octal-ten.ts",
+ "octal-zero.ts"
 ]

@@ -668,3 +668,34 @@ yield instanceof x;
 function f(){ await ** 2; }
 === 036.js
 await `t`
+=== dup-method.ts
+class A { binary(n) { this.binary(n.left); this.binary(n.right); } binary(n) { this.binary(n.left); this.binary(n.right); } }
+=== const-fn-expression.ts
+const binary = (n: any) => { binary(n.left); binary(n.right); }; const binary = 1;
+=== method-and-field.ts
+class A { binary(n) { this.binary(n.left); this.binary(n.right); } binary = 1; }
+=== private-name-compare.ts
+a.#b === a.#b;
+x < 1 && x > 2 ?? y;
+=== private-name-only.ts
+a.#b === a.#b;
+=== mixed-nullish.ts
+x < 1 && x > 2 ?? y;
+=== octal-eight.ts
+x === 08 && x === 8;
+=== octal-ten.ts
+x === 010 && x === 8;
+=== octal-zero.ts
+a * 00;
+=== const-twice.ts
+const a = 1; const a = 2;
+=== let-const.ts
+let a = 1; const a = 2;
+=== getter-setter.ts
+class A { get x() { return 1; } set x(v) {} }
+=== overloads.ts
+class A { m(a: string): void; m(a: number): void; m(a: any) {} }
+=== dup-fields.ts
+class A { x = 1; x = 2; }
+=== static-and-instance.ts
+class A { static m() {} m() {} }

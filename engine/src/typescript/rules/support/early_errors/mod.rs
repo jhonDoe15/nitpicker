@@ -1,13 +1,14 @@
 //! The parse and semantic errors that make a file `!parse`: those typescript-estree also refuses. The TypeScript
-//! parser leaves `await` and `yield` placement and redeclarations to the type checker, so a file with only those
-//! errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
+//! parser leaves `await` and `yield` placement, redeclarations, class members declared twice, private names outside
+//! a class and `??` mixed with `&&` or `||` to the type checker, so a file with only those errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
 mod redeclarations;
 mod syntax;
 
 use crate::typescript::ParsedFile;
 use oxc_semantic::SemanticBuilderReturn;
 
-const PLACEMENTS: [&str; 5] = [
+const PLACEMENTS: [&str; 6] = [
+    "Logical expressions and coalesce expressions cannot be mixed",
     "`await` is only allowed within async functions and at the top levels of modules",
     "`for await` loops are only allowed within async functions and at the top levels of modules",
     "A 'yield' expression is only allowed in a generator body.",
@@ -42,11 +43,14 @@ pub fn refused(built: &SemanticBuilderReturn) -> bool {
         return false;
     }
     let allowed = redeclarations::shared_redeclarations(&built.semantic);
+    let members = redeclarations::class_member_names(&built.semantic);
     built.diagnostics.iter().any(|diagnostic| {
         let spans: Vec<u32> = diagnostic.labels.iter().filter_map(|label| u32::try_from(label.offset()).ok()).collect();
         let redeclared = diagnostic.message.ends_with("has already been declared");
-        let placement = CHECKED_PLACEMENTS.contains(&diagnostic.message.as_ref());
-        !(placement || redeclared && matches!(spans[..], [first, again] if allowed.contains(&(first, again))))
+        let message = diagnostic.message.as_ref();
+        let placement = CHECKED_PLACEMENTS.contains(&message) || message.starts_with("Private identifier '") && message.ends_with("is not allowed outside class bodies");
+        let twice = matches!(spans[..], [first, again] if members.contains(&first) && members.contains(&again));
+        !(placement || redeclared && (twice || matches!(spans[..], [first, again] if allowed.contains(&(first, again)))))
     })
 }
 
