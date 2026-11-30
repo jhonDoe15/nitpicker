@@ -17,9 +17,17 @@ const {
   readsLikeEngine,
   transpilesLikeEngine,
   withEngineJavaScriptExtract,
+  withEngineResolve,
   withEngineSources,
   withEngineTypeScriptExtract,
 } = await import('./engine-hooks.mts');
+
+const { scannableExtensions } = (await import(
+  new URL('../extract/transpile/meta.mjs', import.meta.resolve('dependency-cruiser')).href
+)) as { scannableExtensions: string[] };
+
+class TsconfigPathsPlugin {}
+class ForeignPlugin {}
 
 const READ_OPTIONS = {
   moduleSystems: ['es6', 'cjs', 'tsd', 'amd'],
@@ -46,6 +54,7 @@ const EXTRACTION: EngineExtraction = {
     },
   ],
   kept: [{ module: './b', dynamic: false }],
+  resolved: new Map([['./b', '/project/b.ts']]),
 };
 
 const SOURCES = ['a.ts', 'b.d.ts', 'c.mjs', 'd.json', 'e.d.mts'];
@@ -82,12 +91,16 @@ describe('reading like the engine', () => {
 describe('gathering sources for the engine', () => {
   it('hands the code files that are not declarations to the engine', () => {
     expect(gathered(READ_OPTIONS)).toEqual(SOURCES);
-    expect(engine.calls).toEqual([{ baseDirectory: '/project', files: ['a.ts', 'c.mjs'] }]);
+    expect(engine.calls).toEqual([
+      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+    ]);
   });
 
   it('uses the working directory when there is no base directory', () => {
     gathered({ ...READ_OPTIONS, baseDir: undefined });
-    expect(engine.calls).toEqual([{ baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'] }]);
+    expect(engine.calls).toEqual([
+      { baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+    ]);
   });
 
   it('leaves the engine out when the options read differently', () => {
@@ -128,5 +141,46 @@ describe('extracting with the engine', () => {
     expect(extract(specified, 'a.ts', TRANSPILE)).toEqual([{ module: './b', dynamic: false }]);
     expect(extract(specified, 'c.mjs', TRANSPILE)).toEqual(['from dependency-cruiser']);
     expect(extract(READ_OPTIONS, 'a.ts', TRANSPILE)).toEqual(['from dependency-cruiser']);
+  });
+});
+
+describe('resolving relative names with the engine', () => {
+  const RESOLVE_OPTIONS = {
+    symlinks: false,
+    extensions: scannableExtensions,
+    plugins: [new TsconfigPathsPlugin()],
+  };
+  const original = vi.fn(() => 'from enhanced-resolve');
+
+  beforeEach(() => {
+    original.mockClear();
+    gathered(READ_OPTIONS);
+  });
+
+  it('answers a name the engine resolved from the directory of the file', () => {
+    const resolve = withEngineResolve(original);
+
+    expect(resolve('./b', '/project', RESOLVE_OPTIONS, 'cruise')).toBe('/project/b.ts');
+    expect(resolve('./b', '/project/', RESOLVE_OPTIONS)).toBe('/project/b.ts');
+    expect(original).not.toHaveBeenCalled();
+  });
+
+  it('asks enhanced-resolve about names the engine did not answer', () => {
+    const resolve = withEngineResolve(original);
+
+    expect(resolve('./other', '/project', RESOLVE_OPTIONS)).toBe('from enhanced-resolve');
+    expect(resolve('./b', '/elsewhere', RESOLVE_OPTIONS)).toBe('from enhanced-resolve');
+  });
+
+  it.each([
+    ['other extensions', { ...RESOLVE_OPTIONS, extensions: ['.ts'] }],
+    ['symlinks followed', { ...RESOLVE_OPTIONS, symlinks: true }],
+    ['an alias', { ...RESOLVE_OPTIONS, alias: { '@': '/project/src' } }],
+    ['a foreign plugin', { ...RESOLVE_OPTIONS, plugins: [new ForeignPlugin()] }],
+    ['another caching context', RESOLVE_OPTIONS, 'manifest'],
+  ])('asks enhanced-resolve with %s', (_name, options, context?: string) => {
+    expect(withEngineResolve(original)('./b', '/project', options, context)).toBe(
+      'from enhanced-resolve',
+    );
   });
 });

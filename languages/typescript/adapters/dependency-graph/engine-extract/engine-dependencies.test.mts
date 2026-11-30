@@ -199,6 +199,7 @@ describe('import extraction on the engine', () => {
             },
           ],
           kept: [],
+          resolved: new Map(),
         },
       ],
     ]);
@@ -209,6 +210,16 @@ describe('import extraction on the engine', () => {
     expect(() => engineExtraction({ baseDirectory: folder, files: [] }, environment)).toThrow(
       'no engine binary',
     );
+  });
+
+  it('reads the relative names the engine resolved', () => {
+    const text = JSON.stringify({
+      file: 'a.ts',
+      dependencies: [['./b', 'import']],
+      kept: [],
+      resolved: { './b': '/project/b.ts' },
+    });
+    expect(readExtraction(text).get('a.ts')?.resolved).toEqual(new Map([['./b', '/project/b.ts']]));
   });
 
   it('refuses a dependency kind it does not know', () => {
