@@ -187,6 +187,7 @@ function extraCompiles(
         ...levelOf(setting, false, pluginVersion),
         compilerArgs: argumentsOf(configurations, setting),
         sources: sourcePatterns(configurations, false),
+        ...generatedField(project, configurations, 'generatedSourcesDirectory'),
       };
     });
 }
@@ -230,13 +231,24 @@ function patternsField(patterns: SourcePatterns): { readonly sources?: SourcePat
     : { sources: patterns };
 }
 
+// Resolves ${name} against the project's own properties; anything else stays unresolved.
+function resolvedFolder(project: XmlElement, value: string): string | undefined {
+  const resolved = value.replaceAll(/\$\{([^}]+)\}/gu, (match, name: string) => {
+    const property = textAt(project, 'properties', name)?.trim();
+    return property === undefined || property.includes(PLACEHOLDER_OPEN) ? match : property;
+  });
+  return isArgument(resolved) && !resolved.includes(PLACEHOLDER_OPEN) ? resolved : undefined;
+}
+
 function generatedField(
+  project: XmlElement,
   configurations: readonly XmlElement[],
   name: string,
 ): { readonly generatedSources?: string } {
   const folder = configurations
     .map((configuration) => textAt(configuration, name)?.trim())
-    .find((value) => isArgument(value) && !value.includes(PLACEHOLDER_OPEN));
+    .map((value) => (value === undefined ? undefined : resolvedFolder(project, value)))
+    .find((value) => value !== undefined);
   return folder === undefined ? {} : { generatedSources: folder };
 }
 
@@ -254,7 +266,7 @@ export function compilerSettings(project: XmlElement): CompilerSettings {
       textAt(project, 'properties', 'project.build.sourceEncoding'),
     compilerArgs: argumentsOf(configurations, setting),
     ...patternsField(sourcePatterns(configurations, false)),
-    ...generatedField(configurations, 'generatedSourcesDirectory'),
+    ...generatedField(project, configurations, 'generatedSourcesDirectory'),
     proc: setting('proc', 'maven.compiler.proc'),
     processorPaths: processorPaths(project, configurations),
     ...repositoriesField(processorRepositories(project)),
@@ -262,7 +274,7 @@ export function compilerSettings(project: XmlElement): CompilerSettings {
       ...levelOf(testSetting, true, pluginVersion),
       compilerArgs: argumentsOf(testConfigurations, testSetting),
       ...patternsField(sourcePatterns(testConfigurations, true)),
-      ...generatedField(testConfigurations, 'generatedTestSourcesDirectory'),
+      ...generatedField(project, testConfigurations, 'generatedTestSourcesDirectory'),
     },
     ...executionsField(extraCompiles(project, plugin, pluginVersion)),
   };

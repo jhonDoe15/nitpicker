@@ -207,6 +207,28 @@ describe('compilerSettings', () => {
     ]);
   });
 
+  it('gives an extra compile execution its own processor output folder', () => {
+    const settings = compilerSettings(
+      project(`<properties><gen.root>build/gen</gen.root></properties>
+        <build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
+        <configuration><generatedSourcesDirectory>plugin-gen</generatedSourcesDirectory></configuration>
+        <executions>
+          <execution><id>default-compile</id><configuration>
+            <generatedSourcesDirectory>main-gen</generatedSourcesDirectory></configuration></execution>
+          <execution><id>extra</id><goals><goal>compile</goal></goals><configuration>
+            <generatedSourcesDirectory>\${gen.root}/extra</generatedSourcesDirectory></configuration></execution>
+          <execution><id>unresolved</id><goals><goal>compile</goal></goals><configuration>
+            <generatedSourcesDirectory>\${missing}/x</generatedSourcesDirectory></configuration></execution>
+        </executions></plugin></plugins></build>`),
+    );
+
+    expect(settings.generatedSources).toBe('main-gen');
+    expect(settings.executions?.map((run) => [run.id, run.generatedSources])).toStrictEqual([
+      ['extra', 'build/gen/extra'],
+      ['unresolved', 'plugin-gen'],
+    ]);
+  });
+
   it('names the coordinate when a processor path has no version the effective POM resolves', () => {
     const withPath = (path: string, managed = '') =>
       project(`<dependencyManagement><dependencies>${managed}</dependencies></dependencyManagement>
