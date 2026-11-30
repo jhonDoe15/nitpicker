@@ -17,6 +17,7 @@ import {
   withProjectFlags,
   type ArgumentSet,
 } from './engine-arguments.mts';
+import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
 import { ENGINE_CHECKS, engineChecksFor, NULL_AWAY, wholeReason } from './engine-checks.mts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
@@ -142,6 +143,16 @@ describe('engineChecksFor', () => {
     );
 
     expect(engineChecksFor(setOf(head)).checks).toStrictEqual([]);
+  });
+
+  it('ports none of the checks Error Prone has off by default, so a project that enables one moves no other check back', () => {
+    const own = classesIn('demo');
+    const enabled = CHECKS.defaultOff.map((check) => `--errorprone-flag=-Xep:${check}:WARN`);
+
+    expect(CHECKS.defaultOff.filter((check) => ENGINE_CHECKS.includes(check))).toStrictEqual([]);
+    expect(engineChecksFor(setOf(headWith(own, ...enabled)))).toStrictEqual(
+      engineChecksFor(setOf(headWith(own))),
+    );
   });
 
   it('keeps the checks on the engine when an annotation processor other than Lombok runs', () => {

@@ -354,8 +354,12 @@ checks `ArrayRecordComponent`, `EmptyCatch`, `EnumOrdinal`, `EscapedEntity`, `In
 `TypeParameterUnusedInFormals` run on the engine, and the Error Prone run gets `-Xep:<Check>:OFF` for them.
 The findings are the same: file, line, column and message. The engine writes them to `errorprone-engine.json`
 in the report folder, in the shape of `errorprone.json`, and they are read together. A source set whose
-compile runs an annotation processor, or for which the project passes Error Prone options other than check
-levels, stays with Error Prone as a whole, and so does every source set with `NITPICKER_ENGINE=off`. Test
+compile runs an annotation processor, or for which the project passes an Error Prone option the engine cannot
+follow (a `-XepOpt` key no check is known to read, an `-XepExcludedPaths` pattern that is not plain regex), stays
+with Error Prone as a whole, and so does every source set with `NITPICKER_ENGINE=off`. Check levels, `-XepOpt`
+keys with known readers, `-XepExcludedPaths` and `-XepDisableWarningsInGeneratedCode` are followed on the engine;
+a check that reads a project option stays with Error Prone. None of the checks Error Prone has off by default runs
+on the engine, so a project that enables one keeps only that check on Error Prone. Test
 sources run on the engine as Error Prone runs them there (`-XepCompilingTestOnlyCode`), and sources in another
 encoding than UTF-8 are read in it, unless the engine cannot decode that encoding as the JDK does. NullAway is
 off for test sources, and it stays with Error Prone for a source set that uses a null-marked library whose
