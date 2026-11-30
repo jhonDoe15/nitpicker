@@ -123,6 +123,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `HashSet` or `StringBuilder` created outside it: it races and loses elements. Build the result with
   `collect(Collectors.toList())`, `toList()` or `Collectors.toMap`, or use a concurrent collection
   (`pmd/ParallelStreamSharedMutation`).
+- Parallel streams in a transaction: a `parallelStream()` lambda inside a `@Transactional` method runs on other
+  threads, outside the transaction, so a repository, `EntityManager` or JDBC call in it opens its own transaction
+  and lazy associations fail. Use `stream()`, or read first and compute in the parallel stage
+  (`pmd/ParallelStreamInTransaction`).
 - Thread pools: never create a fixed pool (`Executors.newFixedThreadPool`) in a local variable and drop it: its
   threads outlive the method and leak on every call. Share one pool (a field or an injected bean), or shut the local one down with
   try-with-resources or `shutdown()` in `finally` (`pmd/LocalExecutorNeverShutDown`).

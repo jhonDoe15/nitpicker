@@ -3709,6 +3709,41 @@ return //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][
       </property>
     </properties>
   </rule>
+  <rule name="ParallelStreamInTransaction" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This lambda runs in a parallel stream inside a @Transactional method and calls a repository, an EntityManager or a JDBC template. A transaction is bound to the thread that started it, and a parallel stream runs the lambda on other threads (the common fork-join pool), so each call opens its own transaction or connection, the writes are not rolled back with the method, and a lazy association of an entity from the outer transaction fails to load. Run the stream sequentially (stream() instead of parallelStream()), or read the data first and only compute in the parallel stage. An exception fits a call that is meant to run in its own transaction on purpose.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $spine := function($stage) {
+      $stage/*[1]/descendant-or-self::MethodCall
+        [empty(ancestor::ArgumentList intersect $stage/*[1]/descendant::ArgumentList)]
+    },
+    $parallelChain := function($stage) {
+      let $all := $spine($stage),
+          $par := ($all[@MethodName = ('parallelStream', 'parallel')][ArgumentList/@Size = 0])[1],
+          $chain := $all[. is $par or exists(descendant::MethodCall intersect $par)]
+      return exists($par)
+         and empty($chain[not(. is $par)][not(@MethodName = ('map', 'filter', 'peek', 'sorted', 'distinct', 'limit',
+                    'skip', 'mapToInt', 'mapToLong', 'mapToDouble', 'mapToObj', 'boxed', 'flatMap', 'unordered',
+                    'takeWhile', 'dropWhile', 'parallel', 'asLongStream', 'asDoubleStream'))])
+         and empty($chain[@MethodName = 'sequential'][exists(descendant::MethodCall intersect $par)])
+    }
+return
+//MethodDeclaration[ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]
+                    or ancestor::ClassDeclaration[1]/ModifierList/Annotation
+                         [pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]]
+  //MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'filter', 'peek', 'flatMap', 'mapToInt', 'mapToLong',
+                              'mapToDouble', 'mapToObj', 'anyMatch', 'allMatch', 'noneMatch')][$parallelChain(.)]
+    /ArgumentList/LambdaExpression//MethodCall
+      [*[1][some $t in ('org.springframework.data.repository.Repository', 'jakarta.persistence.EntityManager',
+                        'javax.persistence.EntityManager', 'org.springframework.jdbc.core.JdbcOperations',
+                        'org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')
+            satisfies pmd-java:typeIs($t)]]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ParallelStreamSharedMutation" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This lambda runs in a parallel stream and changes a plain collection or StringBuilder that was created outside it (add, put, merge, append and similar). A parallel stream runs the lambda on several threads at once, and ArrayList, HashMap, HashSet and StringBuilder are not thread safe, so elements are lost, the result is corrupted, or an exception is thrown, and only sometimes. Let the stream build the result: collect(Collectors.toList()), toList(), Collectors.toMap or Collectors.groupingBy, which merge the parts safely. An exception fits a concurrent collection, or a change made inside a synchronized block.">
     <priority>3</priority>

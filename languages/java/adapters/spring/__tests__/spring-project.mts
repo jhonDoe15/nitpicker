@@ -256,6 +256,7 @@ const REVIEW_RULES = new Set([
   'RequestThreadLocalNotCleared',
   'FutureJoinedWhereStarted',
   'LocalExecutorNeverShutDown',
+  'ParallelStreamInTransaction',
   'ParallelStreamSharedMutation',
   'SharedStatefulHelperField',
   'CallValueStoredInSharedField',
