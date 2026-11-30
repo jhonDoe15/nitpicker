@@ -1342,7 +1342,7 @@ impl<'a> Resolver<'a> {
 
     /// The class a creation names. `outer.new Inner()` looks `Inner` up among the member classes of the type of
     /// `outer` and its supertypes.
-    fn written_creation(&self, creation: Node) -> Option<Type> {
+    pub(super) fn written_creation(&self, creation: Node) -> Option<Type> {
         let kind = creation.field("type")?;
         let before_new = children(creation).into_iter().take_while(|part| part.kind() != "new");
         let outer = before_new.filter(|part| part.is_named() && !part.kind().ends_with("comment") && !part.kind().ends_with("annotation")).last();

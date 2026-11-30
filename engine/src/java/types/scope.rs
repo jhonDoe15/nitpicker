@@ -750,8 +750,12 @@ impl<'a> Resolver<'a> {
             let base = match kind {
                 "enum_constant" => crate::engine::source::parent(declaration).and_then(|body| crate::engine::source::parent(body)).and_then(|owner| self.scope.names.get(&owner.id())).map(|owner| Type::class(owner)),
                 // `new Foo<>() {}`: the diamond stands for type arguments, so the parent is not a raw type.
+                // `outer.new Inner() {}` takes `Inner` from the member classes of the type of `outer`, as the constructor does.
                 _ => declaration.field("type").and_then(|written| {
-                    let kind = self.written(written, true)?;
+                    let kind = match self.written_creation(declaration) {
+                        Some(kind @ Type::Class(..)) => kind,
+                        _ => self.written(written, true)?,
+                    };
                     let diamond = written.kind() == "generic_type" && matches!(&kind, Type::Class(_, given) if given.is_empty());
                     Some(if diamond { self.index.declared(&kind.name()) } else { kind })
                 }),

@@ -167,3 +167,23 @@ class UnresParams {
         ]
     );
 }
+
+#[test]
+fn anonymous_class_of_qualified_creation_extends_the_member_class_of_the_outer_type() {
+    let holder = "package p;\npublic class Holder { public class Inner { public void member() {} } }\n";
+    let other = "package other;\npublic class Inner {}\n";
+    let source = r#"package p;
+import other.Inner;
+class Use {
+    Object make(Holder holder) {
+        return holder.new Inner() {
+            @Override public String toString() { member(); return "x"; }
+        };
+    }
+}
+"#;
+    let rows = run_pmd(&[("p/Holder.java", holder), ("other/Inner.java", other), ("p/Use.java", source)], "types.json");
+    let lines = |rule: &str| -> Vec<u64> { rows.iter().filter(|(_, name, _, _)| name == rule).map(|(_, _, line, _)| *line).collect() };
+    assert_eq!(lines("AnonOfHolderInner"), vec![6]);
+    assert!(lines("AnonOfOtherInner").is_empty());
+}
