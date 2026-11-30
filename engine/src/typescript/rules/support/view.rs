@@ -172,7 +172,10 @@ impl Reader<'_> {
     fn read(&self, value: Value) -> Option<String> {
         match value {
             Value::Text(start, end, false) => Some(self.slice(start, end).to_string()),
-            Value::Text(start, end, true) => serde_json::from_str(&format!("\"{}\"", self.slice(start, end))).ok(),
+            Value::Text(start, end, true) => {
+                let raw = self.slice(start, end);
+                serde_json::from_str(&format!("\"{raw}\"")).ok().or_else(|| lossy_unescape(raw))
+            }
             _ => None,
         }
     }
@@ -317,36 +320,20 @@ impl View {
         match value {
             Value::Text(start, end, false) => Some(Cow::Borrowed(self.slice(start, end))),
             Value::Text(start, end, true) => {
-                serde_json::from_str::<String>(&self.json[start as usize - 1..end as usize + 1]).ok().map(Cow::Owned)
+                let raw = self.slice(start, end);
+                serde_json::from_str::<String>(&self.json[start as usize - 1..end as usize + 1])
+                    .ok()
+                    .or_else(|| lossy_unescape(raw))
+                    .map(Cow::Owned)
             }
             _ => None,
         }
     }
 
-    /// A string as UTF-16 code units, which keeps the lone surrogates `text` cannot hold.
+    /// A string as UTF-16 code units, which keeps the lone surrogates `text` can only hold lossily.
     pub fn utf16(&self, value: Value) -> Option<Vec<u16>> {
         let Value::Text(start, end, _) = value else { return None };
-        let raw = self.slice(start, end);
-        let mut units = Vec::with_capacity(raw.len());
-        let mut characters = raw.chars();
-        while let Some(character) = characters.next() {
-            if character != '\\' {
-                let mut buffer = [0; 2];
-                units.extend_from_slice(character.encode_utf16(&mut buffer));
-                continue;
-            }
-            let unit = match characters.next()? {
-                'n' => 0x0a,
-                't' => 0x09,
-                'r' => 0x0d,
-                'b' => 0x08,
-                'f' => 0x0c,
-                'u' => u16::from_str_radix(&characters.by_ref().take(4).collect::<String>(), 16).ok()?,
-                other => other as u16,
-            };
-            units.push(unit);
-        }
-        Some(units)
+        unescape_utf16(self.slice(start, end))
     }
 
     pub fn items(&self, value: Value) -> &[Value] {
@@ -355,6 +342,35 @@ impl View {
             _ => &[],
         }
     }
+}
+
+/// Decodes a JSON-escaped string body into UTF-16 units; unpaired surrogate escapes survive.
+fn unescape_utf16(raw: &str) -> Option<Vec<u16>> {
+    let mut units = Vec::with_capacity(raw.len());
+    let mut characters = raw.chars();
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            let mut buffer = [0; 2];
+            units.extend_from_slice(character.encode_utf16(&mut buffer));
+            continue;
+        }
+        let unit = match characters.next()? {
+            'n' => 0x0a,
+            't' => 0x09,
+            'r' => 0x0d,
+            'b' => 0x08,
+            'f' => 0x0c,
+            'u' => u16::from_str_radix(&characters.by_ref().take(4).collect::<String>(), 16).ok()?,
+            other => other as u16,
+        };
+        units.push(unit);
+    }
+    Some(units)
+}
+
+/// Fallback for strings serde rejects (a lone surrogate escape): each unpaired surrogate becomes U+FFFD.
+fn lossy_unescape(raw: &str) -> Option<String> {
+    unescape_utf16(raw).map(|units| String::from_utf16_lossy(&units))
 }
 
 #[derive(Clone, Copy)]
@@ -511,6 +527,14 @@ mod tests {
         let walked = kinds(statement.descendants());
         assert_eq!(walked[0], ("TryStatement".to_string(), 0));
         assert_eq!(walked[1..4], expected[..]);
+    }
+
+    #[test]
+    fn text_keeps_strings_with_a_lone_surrogate() {
+        let json = r#"{"type":"Program","start":0,"end":9,"body":[{"type":"ExpressionStatement","start":0,"end":9,"expression":{"type":"Literal","start":0,"end":8,"value":"a\ud800b\ud83d\ude00\n","raw":"x"}}]}"#;
+        let view = View::of(json.to_string(), Halves::of("x"));
+        let literal = view.program().nodes("body")[0].node("expression").unwrap();
+        assert_eq!(literal.text("value").as_deref(), Some("a\u{fffd}b\u{1f600}\n"));
     }
 
     #[test]
