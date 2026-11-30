@@ -10,10 +10,8 @@ import {
   resolveTestTimeouts,
   type TimeoutPolicy,
 } from './typed/timeouts.mts';
-import {
-  COVERAGE_REPORT_PATH,
-  formatProcessOutput,
-} from '../quality-areas/reporting/test-report.mts';
+import { COVERAGE_REPORT_PATH } from '../quality-areas/reporting/source-files/coverage-report.mts';
+import { formatProcessOutput } from '../quality-areas/reporting/test-report.mts';
 import { troubleshootingError } from '../lint-engine/typed/tools.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import type { NodeToolResult } from '../static-checks/shared.mts';
