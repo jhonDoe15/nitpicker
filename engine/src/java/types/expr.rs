@@ -1758,9 +1758,13 @@ impl<'a> Resolver<'a> {
             if argument.kind() == "method_reference" {
                 let (declared, unbound) = self.reference_parameters(argument).unwrap_or_default();
                 let mut bounded = HashMap::new();
+                let decided = inferred.clone();
                 for (wanted, declared) in taken.iter().zip(declared) {
                     self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut inferred });
                 }
+                // The reference's parameter types only bound a variable from above: one that other arguments already
+                // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
+                inferred.extend(decided);
                 if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
