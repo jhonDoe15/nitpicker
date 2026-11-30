@@ -47,6 +47,14 @@ export const CONTAINER_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
+    rules: ['per-item-cache-growth'],
+    describe: (subject) =>
+      `\`${subject}\` gets one entry per item of a loop, is read back only for the same item and is never emptied, so it grows with the number of items instead of staying at the size of one (it matters when the loop is long and the cached value is large)`,
+    allowed:
+      'Keep the value in a local of the loop body, or `pop` the entry when the item is done. A cache meant to serve later calls needs a size bound (`functools.lru_cache(maxsize=n)`).',
+  },
+  {
+    tool: RULES_TOOL,
     rules: ['linear-lookup-in-loop'],
     describe: (subject) =>
       `\`${lookupParts(subject).receiver}\` is scanned for one \`item${lookupParts(subject).key}\` on every pass of the loop, and it does not change in between`,

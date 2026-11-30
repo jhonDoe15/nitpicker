@@ -49,6 +49,7 @@
   "pmd/UseLocaleWithCaseConversions",
   "python-rules/falsy-default",
   "python-rules/number-truthiness",
+  "python-rules/per-item-cache-growth",
   "python-rules/presence-truthiness",
   "python-rules/repeated-string-literal",
   "ruff/DTZ001",

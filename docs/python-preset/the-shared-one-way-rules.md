@@ -1369,6 +1369,13 @@ transaction.atomic():`, `@transaction.atomic`, `session.begin()`, `engine.begin(
   `include_in_schema=False`, are public and are not counted. Django function and class views with
   `login_required` or mixins, Flask `MethodView.decorators` and the service-level form (a request id that reaches a
   repository without an access check) are not judged.
+- `per-item-cache-growth` (a broad rule) reports a module-level or `self` dict (`{}`, `dict()`, `defaultdict(...)`,
+  `OrderedDict()`) that a `for` loop fills with one entry per item (`cache[key] = v`, `cache.setdefault(key, v)`, the
+  key built from the loop item) and reads back only for the same item (`cache[key]`, `cache.get(key)`), when every use
+  of the dict sits in that loop and nothing removes entries (`pop`, `popitem`, `clear`, `del`). The dict outlives the
+  loop, so memory grows with the number of items; it matters when the loop is long and the cached value is large. A dict
+  that is returned, passed on, reassigned, listed in `__all__` or read outside the loop, a loop over a literal or a small
+  `range`, and test files are left alone.
 - `list-used-as-set` reports a list made with `[]` or `list()` (annotated or not, in a function or
   at module level) that gets `append` (or `+=`) and is tested with `in` or `not in` inside a loop, a
   comprehension, a `lambda` passed to `map`, `filter`, `sorted`, `min` or `max`, or a recursive

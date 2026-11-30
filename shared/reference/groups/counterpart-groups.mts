@@ -13,6 +13,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'PerItemCacheGrowth',
     typescript: 'nitpicker/no-per-item-cache-growth',
+    python: 'per-item-cache-growth',
   },
   {
     java: 'JvmHeapWithoutGoal',

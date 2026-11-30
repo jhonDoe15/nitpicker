@@ -576,7 +576,7 @@ Per-item caches: `nitpicker/no-per-item-cache-growth` (production source, in `es
 module-level or field `Map` or `WeakMap` that a loop fills with one entry per item and reads back only for the same
 item, when nothing removes the entries. The map grows with the number of items; the allowed form keeps the value in a
 local of the loop body or deletes the entry when the item is done. Java has `PerItemCacheGrowth` (main PMD ruleset,
-also broad) for a private `HashMap`, `ConcurrentHashMap` or `WeakHashMap` field used only that way.
+also broad) for a private `HashMap`, `ConcurrentHashMap` or `WeakHashMap` field used only that way, and Python has `per-item-cache-growth` (a broad script rule) for a module-level or `self` dict used only that way.
 
 Aggregate packages for one member: `nitpicker/no-aggregate-package-for-one-member` (production source, in
 `eslint-lint`) reports a `require`, dynamic `import` or static `import` of `typescript-eslint` used only through
