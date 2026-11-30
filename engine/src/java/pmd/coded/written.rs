@@ -320,10 +320,7 @@ fn write(ctx: &Ctx, printer: &mut TypePrinter, shown: &Shown, out: &mut String) 
     }
 }
 
-/// Writes the type of a declared variable (a field or a formal parameter) as PMD prints its type: the declaration's
-/// own annotations that apply to types go on the leftmost part of the type, extra dimensions of the variable outside.
-/// False, with nothing written, when a part of the type is not known.
-pub fn write_declared(ctx: &Ctx, printer: &mut TypePrinter, holder: u32, kind: u32, variable: Option<u32>, out: &mut String) -> bool {
+fn build_declared(ctx: &Ctx, printer: &TypePrinter, holder: u32, kind: u32, variable: Option<u32>) -> Option<Shown> {
     let mut leftmost = kind;
     while let Some(inside) = match ctx.name(leftmost) {
         "ArrayType" => ctx.nth(leftmost, 0),
@@ -334,15 +331,27 @@ pub fn write_declared(ctx: &Ctx, printer: &mut TypePrinter, holder: u32, kind: u
     }
     let modifiers = ctx.kid(holder, "ModifierList");
     let given = modifiers.map(|list| ctx.kids_named(list, "Annotation").filter(|annotation| on_type(ctx, *annotation)).map(|annotation| mark(ctx, annotation)).collect()).unwrap_or_default();
-    let shown = {
-        let view = TypePrinter { index: printer.index, qualify: printer.qualify, bounds: None, known: Vec::new(), outer: Vec::new(), implicit: Vec::new() };
-        let build = Build { ctx, printer: &view, leftmost, given };
-        let extra = variable.and_then(|variable| ctx.kid(variable, "ArrayDimensions")).map(|dims| ctx.kids(dims).to_vec()).unwrap_or_default();
-        let marked = !ctx.is(holder, "FormalParameter");
-        build.node(kind).map(|shown| build.wrap(shown, &extra, marked))
-    };
-    let Some(shown) = shown else { return false };
+    let view = TypePrinter { index: printer.index, qualify: printer.qualify, bounds: None, known: Vec::new(), outer: Vec::new(), implicit: Vec::new() };
+    let build = Build { ctx, printer: &view, leftmost, given };
+    let extra = variable.and_then(|variable| ctx.kid(variable, "ArrayDimensions")).map(|dims| ctx.kids(dims).to_vec()).unwrap_or_default();
+    let marked = !ctx.is(holder, "FormalParameter");
+    build.node(kind).map(|shown| build.wrap(shown, &extra, marked))
+}
+
+/// Writes the type of a declared variable (a field or a formal parameter) as PMD prints its type: the declaration's
+/// own annotations that apply to types go on the leftmost part of the type, extra dimensions of the variable outside.
+/// False, with nothing written, when a part of the type is not known.
+pub fn write_declared(ctx: &Ctx, printer: &mut TypePrinter, holder: u32, kind: u32, variable: Option<u32>, out: &mut String) -> bool {
+    let Some(shown) = build_declared(ctx, printer, holder, kind, variable) else { return false };
     write(ctx, printer, &shown, out);
+    true
+}
+
+/// Writes the component type of a declared varargs parameter as PMD prints it: the outermost varargs array dimension
+/// and its own annotations removed, component annotations and type variables kept.
+pub fn write_varargs_component(ctx: &Ctx, printer: &mut TypePrinter, holder: u32, kind: u32, variable: Option<u32>, out: &mut String) -> bool {
+    let Some(Shown::Array(component, _, true)) = build_declared(ctx, printer, holder, kind, variable) else { return false };
+    write(ctx, printer, &component, out);
     true
 }
 

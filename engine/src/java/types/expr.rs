@@ -272,7 +272,7 @@ impl<'a> Resolver<'a> {
 
     fn field_type(&self, owner: &Type, declaring: &ClassInfo, field: &Field) -> Type {
         let kind = field.generic.substitute(&self.index.member_map(owner, &declaring.name));
-        if kind.open() { field.kind.clone() } else { kind }
+        if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
     fn raw(&self, kind: &Type) -> bool {

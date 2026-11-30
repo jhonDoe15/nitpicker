@@ -192,24 +192,94 @@ fn canonical(kind: &Type) -> bool {
     }
 }
 
+fn match_variable(pattern: &Type, actual: &Type, target: &Type) -> Option<String> {
+    if actual == target {
+        return match pattern {
+            Type::Variable(name) => Some(name.clone()),
+            _ => None,
+        };
+    }
+    match (pattern, actual) {
+        (Type::Class(_, p_args), Type::Class(_, a_args)) => {
+            p_args.iter().zip(a_args).find_map(|(p, a)| match_variable(p, a, target))
+        }
+        (Type::Array(p), Type::Array(a)) => match_variable(p, a, target),
+        (Type::Bounded(_, p), Type::Bounded(_, a)) => match_variable(p, a, target),
+        _ => None,
+    }
+}
+
+/// Traces a captured wildcard through chained generic calls (e.g. `s.list().get(0)` on `Arr<? super FileInputStream>`)
+/// to find the declared upper bound of the originating type parameter.
+fn origin_bound(resolver: &crate::java::types::scope::Resolver, expr: tree_sitter::Node, target: &Type, depth: usize) -> Option<Type> {
+    if depth > 8 || expr.kind() != "method_invocation" {
+        return None;
+    }
+    let call = resolver.resolve_call(expr)?;
+    let actual = resolver.type_of(expr)?;
+    let var = match_variable(&call.method.generic_returns, &actual, target)?;
+    let parameter_bound = |owner: &str, at: usize| {
+        resolver.index.get(owner).and_then(|info| info.type_parameters.get(at)).map(|(_, bound)| bound.clone())
+    };
+    if let Some(object) = expr.child_by_field_name("object") {
+        if let Some(deeper) = origin_bound(resolver, object, target, depth + 1) {
+            if deeper != Type::class("java.lang.Object") {
+                return Some(deeper);
+            }
+        }
+        if let Some(Type::Class(name, given)) = resolver.type_of(object) {
+            if let Some(at) = given.iter().position(|arg| arg == target) {
+                if let Some(bound) = parameter_bound(&name, at) {
+                    return Some(bound);
+                }
+            }
+        }
+    }
+    let at = resolver.index.get(&call.declaring)?.type_parameters.iter().position(|(known, _)| known == &var)?;
+    parameter_bound(&call.declaring, at)
+}
+
 impl<'a, 't> Machine<'a, 't> {
-    /// For a method call whose result PMD types with a captured wildcard (`list.get(0)` on a
-    /// `List<? extends Closeable>`): the wildcard, and the declared bound of the receiver's type parameter it fills.
+    /// For a method call (or array element of one) whose result PMD types with a captured wildcard (`list.get(0)` on a
+    /// `List<? extends Closeable>`, `s.list().get(0)`, `s.arr()[0]`): the wildcard, and the declared bound of the type
+    /// parameter it fills.
     pub fn captured_result(&self, call: u32) -> Option<(Type, Type)> {
-        let node = &self.tree.nodes[call as usize];
+        let mut depth = 0usize;
+        let mut base = call;
+        while self.tree.nodes[base as usize].name == "ArrayAccess" {
+            base = *self.tree.nodes[base as usize].children.first()?;
+            depth += 1;
+        }
+        let node = &self.tree.nodes[base as usize];
         if node.name != "MethodCall" {
             return None;
         }
         let source = node.source?;
         let resolver = self.resolver.wildcards();
         let resolved = resolver.resolve_call(source);
-        let variable = resolved.as_ref().and_then(|call| match &call.method.generic_returns {
-            Type::Variable(variable) => Some(variable.clone()),
+        let unwrap_array = |mut kind: Type, mut levels: usize| -> Option<Type> {
+            while levels > 0 {
+                match kind {
+                    Type::Array(element) => kind = *element,
+                    _ => return None,
+                }
+                levels -= 1;
+            }
+            Some(kind)
+        };
+        let variable = resolved.as_ref().and_then(|call| match unwrap_array(call.method.generic_returns.clone(), depth)? {
+            Type::Variable(variable) => Some(variable),
             _ => None,
         });
         let receiver = source.child_by_field_name("object").and_then(|object| resolver.type_of(object));
         let wild = |kind: Option<&Type>| kind.filter(|kind| matches!(kind, Type::Bounded(..) | Type::Wildcard)).cloned();
         let parameter_bound = |owner: &str, at: usize| resolver.index.get(owner).and_then(|info| info.type_parameters.get(at)).map(|(_, bound)| bound.clone());
+        let origin = |found: &Type| {
+            source
+                .child_by_field_name("object")
+                .and_then(|object| origin_bound(&resolver, object, found, 0))
+                .filter(|kind| *kind != Type::class("java.lang.Object"))
+        };
         let filled = |found: &Type| match &receiver {
             Some(Type::Class(name, given)) => given.iter().position(|argument| argument == found).and_then(|at| parameter_bound(name, at)),
             _ => None,
@@ -219,8 +289,8 @@ impl<'a, 't> Machine<'a, 't> {
             let at = resolver.index.get(&call.declaring)?.type_parameters.iter().position(|(known, _)| known == variable)?;
             parameter_bound(&call.declaring, at)
         };
-        let bound = |found: &Type| filled(found).or_else(declared).unwrap_or_else(|| Type::class("java.lang.Object"));
-        if let Some(found @ (Type::Bounded(..) | Type::Wildcard)) = resolver.type_of(source) {
+        let bound = |found: &Type| origin(found).or_else(|| filled(found)).or_else(declared).unwrap_or_else(|| Type::class("java.lang.Object"));
+        if let Some(found @ (Type::Bounded(..) | Type::Wildcard)) = resolver.type_of(source).and_then(|kind| unwrap_array(kind, depth)) {
             let bound = bound(&found);
             return Some((found, bound));
         }
