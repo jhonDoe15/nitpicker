@@ -76,6 +76,11 @@ fn keeps_parentheses(parens: Node) -> bool {
     !matches!(above.kind(), "field_access" | "method_invocation" | "array_access" | "parenthesized_expression" | "object_creation_expression" | "method_reference" | "argument_list")
 }
 
+/// Whether a cast (or the parentheses around it) is the iterable of an enhanced `for` statement.
+fn iterated_raw(cast: Node) -> bool {
+    parent(cast).is_some_and(|holder| holder.kind() == "enhanced_for_statement" && holder.child_by_field_name("value") == Some(cast))
+}
+
 fn usage(cast: Node) -> Node {
     match parent(cast) {
         Some(parens) if parens.kind() == "parenthesized_expression" && !keeps_parentheses(parens) => parens,
@@ -205,6 +210,11 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
         _ => 0,
     };
     if parameters != 0 && casts.iter().any(|cast| super::targets::target_type(context, *cast).is_some_and(|kind| !is_raw(context, &kind))) {
+        return;
+    }
+    // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
+    // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
+    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast)) {
         return;
     }
     let mut fix = Fix::new();
