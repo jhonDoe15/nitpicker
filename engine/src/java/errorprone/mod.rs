@@ -1086,7 +1086,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
-const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail")];
+const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
 
 pub struct ErrorProne;
 
