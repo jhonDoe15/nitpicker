@@ -81,6 +81,12 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "unlisted-dependency",
+      "paths": ["vitest.config.mts"],
+      "packages": ["@vitest/coverage-custom"],
+      "reason": "Knip synthesizes this package name for the custom Vitest provider, which Vitest loads from scripts/test-coverage/coverage-provider.mts."
+    },
+    {
       "rule": "nitpicker/no-string-as-regex",
       "paths": ["languages/java/builds/errorprone/options/project-options.mts"],
       "reason": "The string is the project's own -XepExcludedPaths regex; Error Prone matches it as a pattern, so the engine must too. Patterns using syntax JavaScript reads differently are refused first."
@@ -268,6 +274,13 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "kotlin-review-e2e": {
+            "language": "kotlin",
+            "include": [
+              "languages/java/adapters/kotlin-e2e/review-rules/kotlin-preset-review-rules-findings.e2e.test.mts"
+            ],
+            "testTimeoutMs": 300000
           },
           "runner-js-acceptance": {
             "language": "javascript",

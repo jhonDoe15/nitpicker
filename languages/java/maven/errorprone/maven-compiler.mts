@@ -16,6 +16,7 @@ import { escapeXml } from '../../builds/typed/xml-views.mts';
 const COMPILER = 'maven-compiler-plugin';
 const CENTRAL = 'central';
 const CONFIGURATION = 'configuration';
+const PROPERTIES = 'properties';
 const PLACEHOLDER_OPEN = ['$', '{'].join('');
 
 type Setting = (name: string, property: string) => string | undefined;
@@ -90,7 +91,7 @@ function settingOf(project: XmlElement, configurations: readonly XmlElement[]): 
   return function setting(name: string, property: string): string | undefined {
     return [
       ...configurations.map((configuration) => textAt(configuration, name)),
-      textAt(project, 'properties', property),
+      textAt(project, PROPERTIES, property),
     ].find((value) => value !== undefined && value !== '' && !value.includes(PLACEHOLDER_OPEN));
   };
 }
@@ -231,10 +232,9 @@ function patternsField(patterns: SourcePatterns): { readonly sources?: SourcePat
     : { sources: patterns };
 }
 
-// Resolves ${name} against the project's own properties; anything else stays unresolved.
 function resolvedFolder(project: XmlElement, value: string): string | undefined {
   const resolved = value.replaceAll(/\$\{([^}]+)\}/gu, (match, name: string) => {
-    const property = textAt(project, 'properties', name)?.trim();
+    const property = textAt(project, PROPERTIES, name)?.trim();
     return property === undefined || property.includes(PLACEHOLDER_OPEN) ? match : property;
   });
   return isArgument(resolved) && !resolved.includes(PLACEHOLDER_OPEN) ? resolved : undefined;
@@ -263,7 +263,7 @@ export function compilerSettings(project: XmlElement): CompilerSettings {
     ...levelOf(setting, false, pluginVersion),
     encoding:
       setting('encoding', 'maven.compiler.encoding') ??
-      textAt(project, 'properties', 'project.build.sourceEncoding'),
+      textAt(project, PROPERTIES, 'project.build.sourceEncoding'),
     compilerArgs: argumentsOf(configurations, setting),
     ...patternsField(sourcePatterns(configurations, false)),
     ...generatedField(project, configurations, 'generatedSourcesDirectory'),

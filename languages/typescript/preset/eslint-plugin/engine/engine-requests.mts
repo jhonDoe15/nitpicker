@@ -1,9 +1,5 @@
-import {
-  ENGINE_PLUGIN_RULES,
-  type FactProject,
-  type FileFacts,
-  PLUGIN_RULE_PREFIX,
-} from './engine-rules.mts';
+import type { FactProject, FileFacts } from './typed/rule-facts.mts';
+import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 

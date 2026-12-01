@@ -4,7 +4,7 @@ import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocki
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
-import type { EngineRule, FileFacts } from '../engine-rules.mts';
+import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 
 const layout = readLayout();
 
@@ -64,7 +64,13 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'no-partial-output-assertion',
     {
-      facts: runnerWords('wholeOutput', 'fragmentForms', 'wholeValue', 'partialForms', 'variedField'),
+      facts: runnerWords(
+        'wholeOutput',
+        'fragmentForms',
+        'wholeValue',
+        'partialForms',
+        'variedField',
+      ),
     },
   ],
   [

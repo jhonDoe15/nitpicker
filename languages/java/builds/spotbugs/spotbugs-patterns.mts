@@ -52,7 +52,7 @@ export const SEQUENCE_ON_CONCURRENT = 'AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTR
 export const UNSYNC_GET = 'UG_SYNC_SET_UNSYNC_GET';
 export const UNCHECKED_READS: readonly string[] = ['RR_NOT_CHECKED', 'SR_NOT_CHECKED'];
 export const UNINITIALIZED_READ = 'UR_UNINIT_READ';
-export const HARD_CODED: readonly string[] = ['HARD_CODE_PASSWORD', 'HARD_CODE_KEY'];
+const HARD_CODED: readonly string[] = ['HARD_CODE_PASSWORD', 'HARD_CODE_KEY'];
 export const USELESS_CONDITIONS: readonly string[] = [
   'UC_USELESS_CONDITION',
   'UC_USELESS_CONDITION_TYPE',
