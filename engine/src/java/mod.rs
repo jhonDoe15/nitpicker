@@ -1,6 +1,7 @@
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
+pub mod spring_arch;
 mod spotbugs;
 mod facts;
 mod annotations_run;

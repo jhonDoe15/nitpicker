@@ -2,7 +2,7 @@
 //! Lombok wrote (`@lombok.Generated`), their first lines and the fields their code loads and stores. Read only for
 //! runs over code compiled with Lombok, from the class directories the build gives (`Options::classes`).
 use rayon::prelude::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 pub const ACC_PUBLIC: u16 = 0x0001;
@@ -80,6 +80,20 @@ pub struct CompiledClass {
     pub interfaces: Vec<String>,
     /// The annotations javac kept on it (class and runtime retention), by name with dots.
     pub annotations: Vec<String>,
+    /// The class around it: its `InnerClasses` entry's outer class, else its `EnclosingMethod`'s class
+    /// (a local or anonymous class). ArchUnit's `getEnclosingClass`.
+    pub outer: Option<String>,
+    /// The `SourceFile` attribute.
+    pub source_file: Option<String>,
+    /// The `k` of `@kotlin.Metadata`: 1 class, 2 file facade, 3 synthetic class, 4 multi-file facade, 5 part.
+    pub kotlin_kind: Option<i32>,
+    /// The classes it depends on as ArchUnit's `getDirectDependenciesFromSelf` lists them, by binary name with dots:
+    /// its supertypes, the types in its member descriptors and signatures, `throws`, annotations (their class,
+    /// class and enum values), and in code the owners of field and method references, `new` and `instanceof`
+    /// operands, class constants, method-handle owners and catch types. An array of a class is listed as
+    /// `[Lpkg.Name;` in every dimension and as the class. A cast or an array creation is not a dependency.
+    /// It includes the class itself where its code names it.
+    pub references: BTreeSet<String>,
     /// The class as the type index reads class files.
     pub info: Option<super::model::ClassInfo>,
     pub fields: Vec<CompiledField>,
@@ -131,6 +145,9 @@ enum Constant<'a> {
     Member(u16, u16),
     Call(u16, u16),
     Pair(u16, u16),
+    Int(i32),
+    /// A method handle: the field or method reference it holds.
+    Handle(u16),
     Other,
 }
 
@@ -150,6 +167,30 @@ impl<'a> Pool<'a> {
         match self.0.get(index as usize)? {
             Constant::Class(name) => Some(self.text(*name)?.replace('/', ".")),
             _ => None,
+        }
+    }
+    fn int(&self, index: u16) -> Option<i32> {
+        match self.0.get(index as usize)? {
+            Constant::Int(value) => Some(*value),
+            _ => None,
+        }
+    }
+    /// The class a field, method or method handle reference names, as its constant pool index.
+    fn owner_index(&self, index: u16) -> Option<u16> {
+        match *self.0.get(index as usize)? {
+            Constant::Member(class, _) | Constant::Call(class, _) => Some(class),
+            Constant::Handle(target) => self.owner_index(target),
+            _ => None,
+        }
+    }
+    /// Adds the class a `Class` constant names to `refs`; an array type is added as `signature_classes` does.
+    fn refer(&self, refs: &mut BTreeSet<String>, class: u16) {
+        let Some(Constant::Class(name)) = self.0.get(class as usize) else { return };
+        let Some(text) = self.text(*name) else { return };
+        if text.starts_with('[') {
+            signature_classes(&text, refs);
+        } else {
+            refs.insert(text.replace('/', "."));
         }
     }
     /// The class and name of a field reference.
@@ -187,10 +228,11 @@ fn pool<'a>(reader: &mut Reader<'a>) -> Option<Pool<'a>> {
                 Constant::Other
             }
             15 => {
-                reader.skip(3)?;
-                Constant::Other
+                reader.skip(1)?;
+                Constant::Handle(reader.u2()?)
             }
-            3 | 4 | 17 | 18 => {
+            3 => Constant::Int(i32::from_be_bytes(reader.u4()?.to_be_bytes())),
+            4 | 17 | 18 => {
                 reader.skip(4)?;
                 Constant::Other
             }
@@ -206,39 +248,189 @@ fn pool<'a>(reader: &mut Reader<'a>) -> Option<Pool<'a>> {
     Some(Pool(found))
 }
 
-fn skip_element(reader: &mut Reader) -> Option<()> {
+/// The classes a descriptor or a generic signature names (a field's, a method's, a class's), type arguments and
+/// bounds included; type variables and primitives name none. An array of a class names the array type, in every
+/// dimension, and the class.
+fn signature_classes(text: &str, out: &mut BTreeSet<String>) {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    if bytes.first() == Some(&b'<') {
+        at = formals(bytes, 1, out);
+    }
+    while at < bytes.len() {
+        at = match bytes[at] {
+            b'(' | b')' | b'^' | b'V' => at + 1,
+            _ => type_signature(bytes, at, out),
+        };
+    }
+}
+
+fn formals(bytes: &[u8], mut at: usize, out: &mut BTreeSet<String>) -> usize {
+    while at < bytes.len() && bytes[at] != b'>' {
+        while at < bytes.len() && bytes[at] != b':' {
+            at += 1;
+        }
+        while bytes.get(at) == Some(&b':') {
+            at += 1;
+            if matches!(bytes.get(at), Some(b'L' | b'T' | b'[')) {
+                at = type_signature(bytes, at, out);
+            }
+        }
+    }
+    at + 1
+}
+
+fn type_signature(bytes: &[u8], at: usize, out: &mut BTreeSet<String>) -> usize {
+    match bytes.get(at) {
+        Some(b'L') => class_signature(bytes, at + 1, out),
+        Some(b'T') => bytes[at..].iter().position(|byte| *byte == b';').map_or(bytes.len(), |end| at + end + 1),
+        Some(b'[') => {
+            let dimensions = bytes[at..].iter().take_while(|byte| **byte == b'[').count();
+            let end = type_signature(bytes, at + dimensions, out);
+            // ArchUnit lists an array type of a class as a dependency target of its own, in every dimension.
+            if bytes.get(at + dimensions) == Some(&b'L') {
+                let component = String::from_utf8_lossy(&bytes[at + dimensions + 1..end - 1]);
+                let component = component.split('<').next().unwrap_or_default().replace('/', ".");
+                for depth in 1..=dimensions {
+                    out.insert(format!("{}L{component};", "[".repeat(depth)));
+                }
+            }
+            end
+        }
+        _ => at + 1,
+    }
+}
+
+/// After the `L` of a class type: `pkg/Outer<Args>.Inner<Args>;` names `pkg.Outer$Inner`.
+fn class_signature(bytes: &[u8], mut at: usize, out: &mut BTreeSet<String>) -> usize {
+    let mut name = String::new();
+    while at < bytes.len() {
+        let start = at;
+        while at < bytes.len() && !matches!(bytes[at], b'<' | b';' | b'.') {
+            at += 1;
+        }
+        name.push_str(&String::from_utf8_lossy(&bytes[start..at]).replace('/', "."));
+        if bytes.get(at) == Some(&b'<') {
+            at += 1;
+            while at < bytes.len() && bytes[at] != b'>' {
+                at = match bytes[at] {
+                    b'*' => at + 1,
+                    b'+' | b'-' => type_signature(bytes, at + 1, out),
+                    _ => type_signature(bytes, at, out),
+                };
+            }
+            at += 1;
+        }
+        match bytes.get(at) {
+            Some(b'.') => {
+                name.push('$');
+                at += 1;
+            }
+            _ => {
+                at += 1;
+                break;
+            }
+        }
+    }
+    out.insert(name);
+    at
+}
+
+/// Reads an element value: the classes it names go to `refs`; an `int` constant is given back.
+fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Option<i32>> {
     match reader.u1()? {
-        b'e' => reader.skip(4),
-        b'@' => skip_annotation(reader).map(|_| ()),
-        b'[' => (0..reader.u2()?).try_for_each(|_| skip_element(reader)),
-        _ => reader.skip(2),
+        b'I' => Some(pool.int(reader.u2()?)),
+        tag @ (b'e' | b'c') => {
+            if let Some(text) = pool.text(reader.u2()?) {
+                signature_classes(&text, refs);
+            }
+            if tag == b'e' {
+                reader.skip(2)?;
+            }
+            Some(None)
+        }
+        b'@' => annotation(reader, pool, refs).map(|_| None),
+        b'[' => {
+            for _ in 0..reader.u2()? {
+                element(reader, pool, refs)?;
+            }
+            Some(None)
+        }
+        _ => {
+            reader.skip(2)?;
+            Some(None)
+        }
     }
 }
 
-/// Skips one annotation and gives its type index.
-fn skip_annotation(reader: &mut Reader) -> Option<u16> {
+/// Reads one annotation: its type index and the `k` int it gives, if any. The classes it names go to `refs`.
+fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<(u16, Option<i32>)> {
     let kind = reader.u2()?;
-    for _ in 0..reader.u2()? {
-        reader.skip(2)?;
-        skip_element(reader)?;
+    if let Some(text) = pool.text(kind) {
+        signature_classes(&text, refs);
     }
-    Some(kind)
+    let mut k = None;
+    for _ in 0..reader.u2()? {
+        let name = pool.utf8(reader.u2()?);
+        let value = element(reader, pool, refs)?;
+        if name == Some(b"k") {
+            k = value;
+        }
+    }
+    Some((kind, k))
 }
 
-/// Reads a `RuntimeInvisibleAnnotations` attribute: whether it holds `@lombok.Generated`.
 /// The names of the annotations an annotations attribute lists, with dots, and whether `@lombok.Generated` is one.
-fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>) -> Option<bool> {
+/// The classes they name go to `refs`; `kotlin` gets the `k` of `@kotlin.Metadata`.
+fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, refs: &mut BTreeSet<String>, kotlin: &mut Option<i32>) -> Option<bool> {
     let mut found = false;
     for _ in 0..reader.u2()? {
-        let kind = pool.utf8(skip_annotation(reader)?);
+        let (kind, k) = annotation(reader, pool, refs)?;
+        let kind = pool.utf8(kind);
         found |= kind == Some(GENERATED);
+        if kind == Some(b"Lkotlin/Metadata;") {
+            *kotlin = k;
+        }
         let text = kind.and_then(|kind| std::str::from_utf8(kind).ok()).unwrap_or_default();
         names.push(text.trim_start_matches('L').trim_end_matches(';').replace('/', "."));
     }
     Some(found)
 }
 
+/// A `Runtime*ParameterAnnotations` attribute: only the classes its annotations name.
+fn parameter_annotations(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<()> {
+    for _ in 0..reader.u1()? {
+        for _ in 0..reader.u2()? {
+            annotation(reader, pool, refs)?;
+        }
+    }
+    Some(())
+}
+
+/// A `Runtime*TypeAnnotations` attribute: only the classes its annotations name.
+fn type_annotations(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<()> {
+    for _ in 0..reader.u2()? {
+        match reader.u1()? {
+            0x00 | 0x01 | 0x16 => reader.skip(1)?,
+            0x10 | 0x11 | 0x12 | 0x17 | 0x42..=0x46 => reader.skip(2)?,
+            0x13..=0x15 => {}
+            0x40 | 0x41 => {
+                let entries = reader.u2()? as usize;
+                reader.skip(entries * 6)?;
+            }
+            0x47..=0x4b => reader.skip(3)?,
+            _ => return None,
+        }
+        let steps = reader.u1()? as usize;
+        reader.skip(steps * 2)?;
+        annotation(reader, pool, refs)?;
+    }
+    Some(())
+}
+
 const ANNOTATIONS: [&[u8]; 2] = [b"RuntimeInvisibleAnnotations", b"RuntimeVisibleAnnotations"];
+const PARAMETER_ANNOTATIONS: [&[u8]; 2] = [b"RuntimeInvisibleParameterAnnotations", b"RuntimeVisibleParameterAnnotations"];
+const TYPE_ANNOTATIONS: [&[u8]; 2] = [b"RuntimeInvisibleTypeAnnotations", b"RuntimeVisibleTypeAnnotations"];
 
 /// How many bytes the instruction at `pc` takes.
 fn width(code: &[u8], pc: usize) -> Option<usize> {
@@ -267,16 +459,24 @@ fn line_at(lines: &[(usize, usize)], pc: usize) -> usize {
     lines.iter().filter(|(start, _)| *start <= pc).max_by_key(|(start, _)| *start).map_or(0, |(_, line)| *line)
 }
 
+fn refs_of_owner(pool: &Pool, refs: &mut BTreeSet<String>, reference: u16) {
+    if let Some(class) = pool.owner_index(reference) {
+        pool.refer(refs, class);
+    }
+}
+
 /// Reads a `Code` attribute: the field instructions with their lines, the lowest line and the first instruction's.
-fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod) -> Option<()> {
+fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mut BTreeSet<String>) -> Option<()> {
     reader.skip(4)?;
     let length = reader.u4()? as usize;
     let start = reader.at;
     reader.skip(length)?;
     let data = reader.data;
     let bytes = &data[start..start + length];
-    let handlers = reader.u2()? as usize;
-    reader.skip(handlers * 8)?;
+    for _ in 0..reader.u2()? {
+        reader.skip(6)?;
+        pool.refer(refs, reader.u2()?);
+    }
     let mut lines = Vec::new();
     for _ in 0..reader.u2()? {
         let name = pool.utf8(reader.u2()?).unwrap_or_default();
@@ -294,6 +494,14 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod) -> Option
     let mut pc = 0;
     while pc < bytes.len() {
         let opcode = bytes[pc];
+        let operand = || Some(u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]));
+        match opcode {
+            0x12 => pool.refer(refs, u16::from(*bytes.get(pc + 1)?)),
+            // ArchUnit records `new`, `instanceof` and class constants, not `checkcast` or array creation.
+            0x13 | 0xbb | 0xc1 => pool.refer(refs, operand()?),
+            0xb2..=0xb9 => refs_of_owner(pool, refs, operand()?),
+            _ => {}
+        }
         if (0xb2..=0xb5).contains(&opcode) {
             let index = u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]);
             if let Some((owner, name)) = pool.member(index) {
@@ -327,9 +535,13 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         interfaces.extend(pool.class(reader.u2()?));
     }
     let mut class = CompiledClass { access, superclass, interfaces, ..CompiledClass::default() };
+    class.references.extend(class.superclass.iter().chain(&class.interfaces).cloned());
+    let mut refs = BTreeSet::new();
+    let mut scratch = None;
     for _ in 0..reader.u2()? {
         let access = reader.u2()?;
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
+        signature_classes(&descriptor, &mut refs);
         let (mut constant, mut generated, mut annotations) = (false, false, Vec::new());
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
@@ -337,7 +549,11 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
             let size = reader.u4()? as usize;
             let end = reader.at + size;
             if ANNOTATIONS.contains(&attribute) {
-                generated |= marked(&mut reader, &pool, &mut annotations)?;
+                generated |= marked(&mut reader, &pool, &mut annotations, &mut refs, &mut scratch)?;
+            } else if attribute == b"Signature" {
+                signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+            } else if TYPE_ANNOTATIONS.contains(&attribute) {
+                type_annotations(&mut reader, &pool, &mut refs)?;
             }
             reader.at = end;
         }
@@ -346,26 +562,53 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
     for _ in 0..reader.u2()? {
         let access = reader.u2()?;
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
+        signature_classes(&descriptor, &mut refs);
         let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), loads_this: false, annotations: Vec::new() };
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
             let size = reader.u4()? as usize;
             let end = reader.at + size;
             if attribute == b"Code" {
-                code(&mut reader, &pool, &mut method)?;
+                code(&mut reader, &pool, &mut method, &mut refs)?;
             } else if ANNOTATIONS.contains(&attribute) {
-                method.generated |= marked(&mut reader, &pool, &mut method.annotations)?;
+                method.generated |= marked(&mut reader, &pool, &mut method.annotations, &mut refs, &mut scratch)?;
+            } else if attribute == b"Signature" {
+                signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+            } else if attribute == b"Exceptions" {
+                for _ in 0..reader.u2()? {
+                    pool.refer(&mut refs, reader.u2()?);
+                }
+            } else if PARAMETER_ANNOTATIONS.contains(&attribute) {
+                parameter_annotations(&mut reader, &pool, &mut refs)?;
+            } else if TYPE_ANNOTATIONS.contains(&attribute) {
+                type_annotations(&mut reader, &pool, &mut refs)?;
             }
             reader.at = end;
         }
         class.methods.push(method);
     }
+    let (mut inner_outer, mut enclosing) = (None, None);
     for _ in 0..reader.u2()? {
         let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
         let size = reader.u4()? as usize;
         let end = reader.at + size;
         if ANNOTATIONS.contains(&attribute) {
-            class.generated |= marked(&mut reader, &pool, &mut class.annotations)?;
+            class.generated |= marked(&mut reader, &pool, &mut class.annotations, &mut refs, &mut class.kotlin_kind)?;
+        } else if TYPE_ANNOTATIONS.contains(&attribute) {
+            type_annotations(&mut reader, &pool, &mut refs)?;
+        } else if attribute == b"Signature" {
+            signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+        } else if attribute == b"SourceFile" {
+            class.source_file = pool.text(reader.u2()?);
+        } else if attribute == b"EnclosingMethod" {
+            enclosing = pool.class(reader.u2()?);
+        } else if attribute == b"BootstrapMethods" {
+            for _ in 0..reader.u2()? {
+                reader.skip(2)?;
+                for _ in 0..reader.u2()? {
+                    refs_of_owner(&pool, &mut refs, reader.u2()?);
+                }
+            }
         } else if attribute == b"InnerClasses" {
             for _ in 0..reader.u2()? {
                 let (inner, outer) = (pool.class(reader.u2()?), pool.class(reader.u2()?));
@@ -373,6 +616,7 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
                 let access = reader.u2()?;
                 if inner.as_ref() == Some(&name) {
                     class.nested = Some(access);
+                    inner_outer = outer;
                 } else if outer.as_ref() == Some(&name) {
                     class.members.extend(inner);
                 }
@@ -380,6 +624,8 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         }
         reader.at = end;
     }
+    class.outer = inner_outer.or(enclosing);
+    class.references.extend(refs);
     Some((name, class))
 }
 

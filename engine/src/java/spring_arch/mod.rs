@@ -1,0 +1,189 @@
+//! `spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] [--classpath <file>]`: the Spring
+//! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
+//! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
+//!
+//! Only the layout rules are ported so far (`layout.rs`); the test directories are accepted and not read yet. Nothing
+//! calls the subcommand: the Gradle and Maven steps still run ArchUnit.
+//!
+//! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
+//! over the main directories and the class path, the way ArchUnit resolves them from its class path.
+mod layout;
+
+use super::types::compiled::{self, CompiledClass};
+use super::types::index::TypeIndex;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+const SPRING_CONTEXT: &str = "org.springframework.context.ApplicationContext";
+pub(crate) const CONFIGURATION: &str = "org.springframework.context.annotation.Configuration";
+const ENTITY: &str = "jakarta.persistence.Entity";
+const LEGACY_ENTITY: &str = "javax.persistence.Entity";
+const KOTLIN_FILE_FACADE: i32 = 2;
+
+/// The classes of the run: the main classes with the facts the rules ask for, and the index for library lookups.
+pub(crate) struct Classes {
+    pub main: HashMap<String, CompiledClass>,
+    index: TypeIndex,
+}
+
+impl Classes {
+    pub fn is_annotated_with(&self, class: &str, annotation: &str) -> bool {
+        self.main.get(class).is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
+    }
+
+    /// ArchUnit's `isMetaAnnotatedWith`: the class has the annotation, or one of its annotations is (transitively)
+    /// annotated with it. Annotation types the class path lacks are not followed.
+    pub fn is_meta_annotated_with(&self, class: &str, annotation: &str) -> bool {
+        let Some(class) = self.main.get(class) else { return false };
+        let mut seen = std::collections::HashSet::new();
+        class.annotations.iter().any(|name| self.meta(name, annotation, &mut seen))
+    }
+
+    fn meta(&self, name: &str, target: &str, seen: &mut std::collections::HashSet<String>) -> bool {
+        if name == target {
+            return true;
+        }
+        if !seen.insert(name.to_string()) {
+            return false;
+        }
+        let Some(info) = self.index.get(&name.replace('$', ".")) else { return false };
+        info.class_annotations.iter().any(|next| self.meta(next, target, seen))
+    }
+
+    pub fn is_assignable_to(&self, class: &str, of: &str) -> bool {
+        self.index.is_subtype(class, of)
+    }
+
+    /// The outermost class around a class (ArchUnit's enclosing-class chain).
+    pub fn owner<'a>(&'a self, class: &'a str) -> &'a str {
+        let mut current = class;
+        while let Some(outer) = self.main.get(current).and_then(|found| found.outer.as_deref()) {
+            current = outer;
+        }
+        current
+    }
+
+    pub fn is_entity(&self, class: &str) -> bool {
+        self.is_annotated_with(class, ENTITY) || self.is_annotated_with(class, LEGACY_ENTITY)
+    }
+
+    pub fn is_file_facade(&self, class: &str) -> bool {
+        self.main.get(class).is_some_and(|found| found.kotlin_kind == Some(KOTLIN_FILE_FACADE))
+    }
+
+    pub fn source_file(&self, class: &str) -> &str {
+        self.main.get(class).and_then(|found| found.source_file.as_deref()).unwrap_or("")
+    }
+}
+
+/// The package of a binary class name; an array type `[Lpkg.Name;` has its component's.
+pub(crate) fn package_of(class: &str) -> &str {
+    let class = class.trim_start_matches('[');
+    let class = class.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(class);
+    class.rsplit_once('.').map_or("", |(package, _)| package)
+}
+
+pub(crate) fn is_generated(class: &str) -> bool {
+    matches!(class.rsplit('.').next(), Some("package-info" | "module-info"))
+}
+
+/// One violation. Equal on rule, class and detail, ordered by them as Java strings (UTF-16 code units).
+pub(crate) struct Found {
+    pub rule: &'static str,
+    pub class_name: String,
+    pub file_name: String,
+    pub detail: String,
+}
+
+impl Found {
+    fn key(&self) -> (&str, &str, &str) {
+        (self.rule, &self.class_name, &self.detail)
+    }
+
+    fn json(&self) -> String {
+        format!(
+            "{{\"rule\":{},\"className\":{},\"fileName\":{},\"detail\":{}}}",
+            quote(self.rule),
+            quote(&self.class_name),
+            quote(&self.file_name),
+            quote(&self.detail)
+        )
+    }
+}
+
+fn utf16_order(left: &str, right: &str) -> std::cmp::Ordering {
+    left.encode_utf16().cmp(right.encode_utf16())
+}
+
+/// `Found.quote`: backslash before `"` and `\`, `\u00xx` for control characters, the rest as is.
+fn quote(text: &str) -> String {
+    let mut out = String::from("\"");
+    for letter in text.chars() {
+        match letter {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(letter);
+            }
+            letter if (letter as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", letter as u32)),
+            letter => out.push(letter),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Adds a violation of a class, attributed to the outermost class around it.
+pub(crate) fn add(sink: &mut Vec<Found>, classes: &Classes, rule: &'static str, origin: &str, detail: &str) {
+    let owner = classes.owner(origin);
+    sink.push(Found { rule, class_name: owner.to_string(), file_name: classes.source_file(owner).to_string(), detail: detail.to_string() });
+}
+
+fn directories(joined: &str) -> Vec<PathBuf> {
+    joined.split(':').filter(|entry| !entry.is_empty()).map(PathBuf::from).filter(|path| path.is_dir()).collect()
+}
+
+fn usage() -> ! {
+    eprintln!("usage: spring-arch <output.json> <main-class-dirs> <unit-test-class-dirs> [<other-test-class-dirs>] [--classpath <file>]");
+    std::process::exit(2)
+}
+
+pub fn run(args: &[String]) {
+    let (mut positional, mut classpath) = (Vec::new(), Vec::new());
+    let mut at = 0;
+    while at < args.len() {
+        if args[at] == "--classpath" {
+            at += 1;
+            let listed = args.get(at).unwrap_or_else(|| usage());
+            let listed = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.clone());
+            classpath.extend(listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim())));
+        } else {
+            positional.push(args[at].as_str());
+        }
+        at += 1;
+    }
+    if !(3..=4).contains(&positional.len()) {
+        usage();
+    }
+    let main_dirs = directories(positional[1]);
+    let mut index = TypeIndex::default();
+    let entries: Vec<PathBuf> = main_dirs.iter().cloned().chain(classpath).collect();
+    index.load_binaries(&entries);
+    index.settle();
+    let classes = Classes { main: compiled::read(&main_dirs), index };
+    let mut found = Vec::new();
+    let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
+    if let Some(root) = &root {
+        layout::check(&classes, root, &mut found);
+    }
+    found.sort_by(|a, b| {
+        utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
+    });
+    found.dedup_by(|later, earlier| later.key() == earlier.key());
+    let rows: Vec<String> = found.iter().map(Found::json).collect();
+    let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
+    let json = format!("{{\"root\":{root},\"violations\":[{}]}}\n", rows.join(","));
+    if let Err(problem) = std::fs::write(positional[0], json) {
+        eprintln!("nitpicker-engine spring-arch: cannot write {}: {problem}", positional[0]);
+        std::process::exit(1);
+    }
+}

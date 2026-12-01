@@ -1,0 +1,41 @@
+"""archrules-expected.py <archunit+asm class path> <out.json> [<classes out dir>]
+
+Compiles tests/fixtures/spring-arch (the stubs, then the `shop` sources) and the rule classes of
+languages/java/gradle/archunit, runs ArchRules from the real ArchUnit on the compiled `main` classes with the stubs
+on its class path, and writes ArchRules' whole output to <out.json> (normally tests/expected/spring-arch.json).
+
+The class path is the jars ArchRules needs, joined with ':': archunit 1.5.1, asm, asm-tree, asm-analysis 9.9 and
+slf4j-api. The classes go to <classes out dir> when it is given (tests/fixtures/spring-arch-classes holds them:
+`stubs/` and `main/`), else to a temporary folder, so the committed class files and the expected rows come from one
+compile. Needs JDK 21 (`javac`, `java`) on the path.
+"""
+import os, pathlib, shutil, subprocess, sys, tempfile
+
+libraries, out = sys.argv[1], sys.argv[2]
+here = pathlib.Path(__file__).resolve()
+engine = here.parents[2]
+fixture = engine / "tests" / "fixtures" / "spring-arch"
+rules = sorted((engine.parent / "languages" / "java" / "gradle" / "archunit").rglob("*.java"))
+
+
+def sources(folder):
+    return [str(path) for path in sorted(folder.rglob("*.java"))]
+
+
+with tempfile.TemporaryDirectory() as work:
+    work = pathlib.Path(work)
+    classes = pathlib.Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else work / "classes"
+    for kept in ("stubs", "main"):
+        shutil.rmtree(classes / kept, ignore_errors=True)
+        (classes / kept).mkdir(parents=True)
+    compiled_rules = work / "rules"
+    compiled_rules.mkdir()
+    javac = ["javac", "--release", "21", "-proc:none", "-nowarn", "-Xpkginfo:always"]
+    subprocess.run(javac + ["-d", str(classes / "stubs")] + sources(fixture / "stubs"), check=True)
+    subprocess.run(javac + ["-cp", str(classes / "stubs"), "-d", str(classes / "main")] + sources(fixture / "main"), check=True)
+    subprocess.run(javac[:-1] + ["-cp", libraries, "-d", str(compiled_rules)] + [str(path) for path in rules], check=True)
+    run = ["java", "-cp", os.pathsep.join([str(compiled_rules), libraries, str(classes / "stubs")]), "ArchRules",
+           str(work / "arch.json"), str(classes / "main"), "", ""]
+    subprocess.run(run, check=True)
+    shutil.copyfile(work / "arch.json", out)
+print(open(out).read().count('"rule"'), "rows")

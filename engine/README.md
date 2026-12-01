@@ -188,6 +188,27 @@ whole project. Class files are listed at start and read on first use.
 - `matchesSig` compares the parameter types after type arguments are filled in; a single-type import names a
   class even when its jar is missing; columns count UTF-16 units.
 
+## Spring architecture rules (not wired yet)
+
+`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>` takes the
+arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
+files alone and without a JVM. Nothing calls it yet: the Gradle and Maven steps still run ArchUnit.
+
+It ports the layout rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
+`spring-shared-pure`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
+no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
+class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the
+main directories and the class path; `usesSpring` means it holds `ApplicationContext`.
+
+`tests/spring_arch.rs` compares the ported rows with `tests/expected/spring-arch.json`, which the real ArchRules wrote
+for the class files in `tests/fixtures/spring-arch-classes` (sources: `tests/fixtures/spring-arch`).
+`parity/spring-arch/archrules-expected.py <archunit+asm class path> <out> [<classes dir>]` compiles the fixture and the
+rules and writes both, so the class files and the rows come from one compile.
+
+Known difference, left to the later slices: ArchUnit also counts the classes an annotation type's own default values
+name; the engine reads only what the annotated class file writes.
+
 ## Not done yet
 
 - `tests/rules/all.json` is generated but checked in; a Java run builds its rule list from the rulesets.
