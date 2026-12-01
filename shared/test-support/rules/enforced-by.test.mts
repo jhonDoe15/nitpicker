@@ -23,7 +23,12 @@ const JVM_RUNTIME_EDGES_ONLY = {
   file: 'languages/java/adapters/test-runtime/test-graph.mts',
   evidence: /kind: EDGE_KINDS\.RUNTIME/u,
 };
+const TS_COMPLEXITY_IS_AN_ESLINT_RULE = {
+  file: 'languages/typescript/preset/defaults/eslint.config.mts',
+  evidence: /'nitpicker\/cognitive-complexity'/u,
+};
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
+  typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
   java: {
     'public-alternative-bypass': {
       file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
@@ -50,6 +55,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     },
   },
   javascript: {
+    'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',
       evidence: /!layout\.javascript\s*&&\s*isReactProject/u,

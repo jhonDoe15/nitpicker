@@ -124,6 +124,20 @@ describe('reading the structure report', () => {
     ).toBe(true);
   });
 
+  it('fails a function whose cyclomatic complexity is above the limit', () => {
+    const findings = findingsFor([
+      entry({ complexity: 16 }),
+      entry({ name: 'Service.ok', complexity: 15 }),
+    ]);
+
+    expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
+      [
+        'function-complexity-limit',
+        'Service.handle has cyclomatic complexity 16; limit is 15. Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. If this is intended, add {"rule":"function-complexity-limit","paths":["src/demo/service.py"],"function":"Service.handle","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      ],
+    ]);
+  });
+
   it('identifies a function by its name and text, not its line, and ratchets by name and metric', () => {
     const [before] = findingsFor([entry({ parameters: 4 })]);
     const [moved] = findingsFor([entry({ parameters: 4, start: 3, end: 4 })], {

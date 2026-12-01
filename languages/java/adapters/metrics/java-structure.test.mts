@@ -58,6 +58,20 @@ describe('Java structure findings', () => {
     ).toEqual([]);
   });
 
+  it('fails a method whose cyclomatic complexity is above the limit', () => {
+    const findings = readWith([
+      method({ complexity: 16 }),
+      method({ name: 'Big.ok', complexity: 15 }),
+    ]);
+
+    expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
+      [
+        RULE_IDS.functionComplexity,
+        'Big.big has cyclomatic complexity 16; limit is 15. Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. If this is intended, add {"rule":"function-complexity-limit","paths":["src/main/java/demo/Big.java"],"function":"Big.big","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      ],
+    ]);
+  });
+
   it('fails each metric over its limit with the TypeScript rule ids and messages', () => {
     const findings = readWith([
       method({ lines: 51, statements: 16, maxControlNesting: 3, parameters: 4 }),

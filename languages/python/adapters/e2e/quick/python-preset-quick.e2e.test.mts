@@ -6,6 +6,11 @@ const { fixtureRepository, removeRepositories } = useRepositories();
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 
+const BRANCHY = `def score(n: int) -> int:
+    total = 0
+${'    if n > 0:\n        total += 1\n'.repeat(15)}    return total
+`;
+
 const QUICK_LINE =
   'Quick run: skipped mutation, tests, coverage, crap, test-runtime. Run nitpicker without --quick before you finish.';
 
@@ -16,6 +21,7 @@ describe.skipIf(!pythonE2eEnabled)('Python preset quick run end to end', () => {
     commitBranch(project, 'failing-test', {
       'tests/test_more.py': 'def test_one():\n    assert 1 == 2\n',
       'src/demo/bad.py': VIOLATION,
+      'src/demo/branchy.py': BRANCHY,
     });
   });
   afterAll(removeRepositories);
@@ -35,6 +41,16 @@ describe.skipIf(!pythonE2eEnabled)('Python preset quick run end to end', () => {
     expect(summary.tools.map(({ name }) => name)).toEqual(['python', 'repository-hygiene']);
     expect(summary.quick.message).toBe(QUICK_LINE);
     expect(result.text).toContain(QUICK_LINE);
+  });
+  it('fails a function of cyclomatic complexity 16 with structure function-complexity-limit', () => {
+    const result = gate(project, 'failing-test', { extra: ['--quick'] });
+
+    expect(
+      result
+        .json('new-findings.json')
+        .filter(({ rule }) => rule === 'function-complexity-limit')
+        .map(({ tool, rule, path: file }) => `${tool} ${rule} ${file}`),
+    ).toEqual(['structure function-complexity-limit src/demo/branchy.py']);
   });
   it('still reports the failing test in the full run of the same branch', () => {
     const result = gate(project, 'failing-test');

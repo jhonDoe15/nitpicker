@@ -17,6 +17,16 @@ public class Stamp {
 }
 `;
 
+const BRANCHY = `package demo;
+
+public class Branchy {
+    public int score(int n) {
+        int total = 0;
+${'        if (n > 0) {\n            total++;\n        }\n'.repeat(15)}        return total;
+    }
+}
+`;
+
 describe.skipIf(!enabled)('Java preset quick run on a Gradle build', () => {
   let root: string;
   let findings: readonly JavaFinding[];
@@ -24,6 +34,7 @@ describe.skipIf(!enabled)('Java preset quick run on a Gradle build', () => {
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-quick-e2e-'));
     cpSync(fixture, root, { recursive: true });
     writeFileSync(path.join(root, 'src/main/java/demo/Stamp.java'), LEGACY_DATE);
+    writeFileSync(path.join(root, 'src/main/java/demo/Branchy.java'), BRANCHY);
     findings = collectJavaFindings(root, { gradle, policy: { quick: true } });
   }, 300_000);
   afterAll(() => {
@@ -41,5 +52,12 @@ describe.skipIf(!enabled)('Java preset quick run on a Gradle build', () => {
     ).toEqual(['archunit no_classes_use_legacy_date src/main/java/demo/Stamp.java']);
     expect(existsSync(path.join(root, 'build/test-results/test'))).toBe(false);
     expect(existsSync(path.join(root, 'build/jacoco'))).toBe(false);
+  });
+  it('fails a method of cyclomatic complexity 16 with structure function-complexity-limit', () => {
+    expect(
+      findings
+        .filter(({ rule }) => rule === 'function-complexity-limit')
+        .map(({ tool, rule, path: file }) => `${tool} ${rule} ${file}`),
+    ).toEqual(['structure function-complexity-limit src/main/java/demo/Branchy.java']);
   });
 });

@@ -63,6 +63,7 @@
   "structure/folder-files-limit": ["maintainability"],
   "structure/foreign-state-decision": ["maintainability"],
   "structure/forwarding-chain": ["maintainability"],
+  "structure/function-complexity-limit": ["maintainability"],
   "structure/function-control-nesting-limit": ["maintainability"],
   "structure/function-lines-limit": ["maintainability"],
   "structure/function-parameters-limit": ["maintainability"],
