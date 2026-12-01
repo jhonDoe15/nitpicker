@@ -281,6 +281,12 @@ pub fn value(context: &Context, unit: &Unit, state: &State, node: Node) -> Optio
 fn field(context: &Context, node: Node) -> Option<Fact> {
     let declared = context.resolver.type_of(node)?;
     let mut fact = facts::declared(context, &declared, Origin::Field)?;
+    // The field's own signature prints its class type variables (`List<T>`); `type_of` substitutes their bounds.
+    if let Some(symbolic) = context.resolver.symbolic().type_of(node).filter(|symbolic| symbolic.erased() == declared.erased()) {
+        if let Some(own) = facts::declared(context, &symbolic, Origin::Field) {
+            fact.arguments = own.arguments;
+        }
+    }
     if fields::field_key(context, node).is_some() {
         let stored = observed::observed(context, node).map(|kind| kind.erased());
         if let Some(stored) = stored.filter(|stored| *stored != fact.kind && facts::subtype(context, stored, &fact.kind)) {
