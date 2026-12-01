@@ -3,6 +3,7 @@ mod flow;
 mod locks;
 mod loops;
 mod screen;
+mod streams;
 
 use super::Context;
 use crate::engine::source::walk;
@@ -11,6 +12,9 @@ use tree_sitter::Node;
 pub fn resources(context: &Context) {
     if context.wants(locks::PATTERNS) {
         locks::unreleased(context);
+    }
+    if context.wants(streams::PATTERNS) {
+        streams::open(context);
     }
 }
 

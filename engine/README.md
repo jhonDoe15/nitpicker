@@ -917,6 +917,30 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/unreleased*`):
   returns counts as such a path). Each pattern at most once per method, on the line of the first such `lock()` call;
   both when one lock leaks on a normal path and another only on exception paths. Lambda bodies count as methods.
 
+### Open streams
+
+`src/java/spotbugs/resources/streams.rs` rebuilds FindOpenStream on the same flow graph as the lock patterns:
+`OS_OPEN_STREAM` and `ODR_OPEN_DATABASE_RESOURCE` (priority 2, `may fail to close stream` and `may fail to close
+Connection`, `Statement` or `PreparedStatement`). It is not wired into the Java run yet, as the lock port was
+(#2760) only after parity was measured on the seven code bases. The two `_EXCEPTION_PATH` patterns have priority 3, so
+they never pass `-medium` and the engine does not report them. Measured on SpotBugs 4.9.8
+(`tests/fixtures/spotbugs/open_stream*`):
+
+- Opened: `new` of any subtype of `InputStream`, `OutputStream`, `Reader` or `Writer` (also a class of the file),
+  `new ZipFile`, `Files.newInputStream`, `newOutputStream`, `newBufferedReader`, `newBufferedWriter`,
+  `newDirectoryStream`, `newByteChannel`, `Class.getResourceAsStream`; `DriverManager.getConnection` and
+  `DataSource.getConnection`, and `createStatement`, `prepareStatement` and `prepareCall` on a connection that is not a
+  parameter. Not opened: sockets, `URL.openStream`, `RandomAccessFile`, channels, `ResultSet`s, a `ClassLoader`'s
+  resource stream, the memory streams (`ByteArray*`, `String*`, `CharArray*`, `Piped*`) and a stream made around one
+  of them, or around a parameter, an instance field or `System.in`.
+- A stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
+  leak is reported at its `new`. A stream (or connection) that is returned, stored into a field or array, handed to
+  a call or to a class that is no stream, or closed under `if (s != null)`, in `finally` or by try-with-resources, is
+  not leaked; `getChannel()` hands a stream over too. A lambda that uses it takes nothing.
+- One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
+  its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
+  initializers are not followed.
+
 ### Unchecked reads and uninitialized reads
 
 `src/java/spotbugs/values/` rebuilds ReadReturnShouldBeChecked (`SR_NOT_CHECKED`, `RR_NOT_CHECKED`) and

@@ -7,18 +7,43 @@ use super::super::dead::flow::throws::{Thrown, handled, throws};
 use crate::java::flow::cfg::{Cfg, Exit, unwrap};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::rc::Rc;
 use tree_sitter::Node;
 
-/// What a step does to the resources: opens a site on an object, or closes every site of an object.
+/// What a step does to the resources: opens a site on an object, closes every site of an object, or hands the sites
+/// of one object (`inner`) over to a new one (`outer`) that now stands for them, as a wrapping stream does.
 pub enum Event {
     Open(String),
     Close(String),
+    Wrap { inner: String, outer: String },
 }
 
 /// How one kind of resource reads the steps of a body.
 pub trait Resource {
     fn event(&self, context: &Context, step: Node, keys: &Keys) -> Option<Event>;
+    /// Every event of a step, when it has more than one; `opened` holds the object each site was opened on.
+    fn events(&self, context: &Context, step: Node, keys: &Keys, _opened: &[String]) -> Vec<Event> {
+        self.event(context, step, keys).into_iter().collect()
+    }
+    /// Whether a step may open a site, whatever the values around it are.
+    fn opens(&self, context: &Context, step: Node) -> bool {
+        matches!(self.event(context, step, &Keys::default()), Some(Event::Open(_)))
+    }
+    /// Whether the result of this call is an object of its own (a site), not just "a call result".
+    fn fresh(&self, _context: &Context, _call: Node) -> bool {
+        false
+    }
+    /// What a test settles on the objects: `Some(true)` when it always holds, `Some(false)` when it never does.
+    fn decided(&self, _context: &Context, _test: Node, _keys: &Keys, _opened: &[String]) -> Option<bool> {
+        None
+    }
+    /// Whether the resource is followed through its variables: a close of a variable that holds different objects on
+    /// different paths closes each of them, `null` is no object, and an object opened after an exception edge is
+    /// leaked by a path without exceptions when none is taken from there on.
+    fn merges(&self) -> bool {
+        false
+    }
     fn throws(&self, context: &Context, step: Node) -> Option<Thrown> {
         throws(context, step)
     }
@@ -30,7 +55,13 @@ pub trait Resource {
 
 /// Which object each local variable holds, by how the code names it.
 #[derive(Clone, PartialEq, Default)]
-pub struct Keys(BTreeMap<String, String>);
+pub struct Keys {
+    names: BTreeMap<String, String>,
+    /// The objects a variable that held different ones on joining paths may hold.
+    members: BTreeMap<String, BTreeSet<String>>,
+    /// The calls whose result is an object of its own.
+    fresh: Rc<HashSet<usize>>,
+}
 
 impl Keys {
     /// The object a value is: a field by its name, a call result, an array element, or the step that made it.
@@ -39,7 +70,7 @@ impl Keys {
         match node.kind() {
             "cast_expression" => node.child_by_field_name("value").map_or_else(String::new, |value| self.of(context, value)),
             "identifier" => match context.resolver.binding(node, context.text(node)) {
-                Some(Binding::Local(_)) => self.0.get(context.text(node)).cloned().unwrap_or_else(|| format!("local:{}", context.text(node))),
+                Some(Binding::Local(_)) => self.names.get(context.text(node)).cloned().unwrap_or_else(|| format!("local:{}", context.text(node))),
                 Some(Binding::Field(_, declaring, field)) if field.flags & flag::STATIC == 0 && outer(context, node, &declaring.name) => {
                     format!("outer.{}", field.name)
                 }
@@ -56,6 +87,7 @@ impl Keys {
                     _ => self.field(context, node),
                 }
             }
+            "method_invocation" if self.fresh.contains(&node.id()) => format!("value@{}", node.id()),
             "method_invocation" => "call".to_string(),
             "array_access" => "array".to_string(),
             "this" | "super" => "this".to_string(),
@@ -72,7 +104,7 @@ impl Keys {
             None => format!("value@{}", node.id()),
         }
     }
-    fn note(&mut self, context: &Context, step: Node) {
+    fn note(&mut self, context: &Context, step: Node, nulls: bool) {
         let (name, value) = match step.kind() {
             "variable_declarator" => (step.child_by_field_name("name"), step.child_by_field_name("value")),
             "assignment_expression" if step.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => {
@@ -83,22 +115,40 @@ impl Keys {
             _ => return,
         };
         if let (Some(name), Some(value)) = (name, value) {
+            if nulls && unwrap(value).kind() == "null_literal" {
+                self.names.remove(context.text(name));
+                return;
+            }
             let key = self.of(context, value);
-            self.0.insert(context.text(name).to_string(), key);
+            self.names.insert(context.text(name).to_string(), key);
         }
     }
     fn merge(&mut self, other: &Keys) {
-        for (name, key) in &other.0 {
-            match self.0.get(name) {
-                Some(mine) if mine != key => {
-                    self.0.insert(name.clone(), format!("merged:{name}"));
+        for (key, objects) in &other.members {
+            self.members.entry(key.clone()).or_default().extend(objects.iter().cloned());
+        }
+        for (name, key) in &other.names {
+            match self.names.get(name).cloned() {
+                Some(mine) if mine != *key => {
+                    let merged = format!("merged:{name}");
+                    let mut objects = self.objects(&mine);
+                    objects.extend(other.objects(key));
+                    self.members.entry(merged.clone()).or_default().extend(objects);
+                    self.names.insert(name.clone(), merged);
                 }
                 None => {
-                    self.0.insert(name.clone(), key.clone());
+                    self.names.insert(name.clone(), key.clone());
                 }
                 _ => {}
             }
         }
+    }
+    fn objects(&self, key: &str) -> BTreeSet<String> {
+        self.members.get(key).cloned().unwrap_or_else(|| BTreeSet::from([key.to_string()]))
+    }
+    /// Whether closing `key` closes sites opened on `object`: the same object, or one a merged variable may hold.
+    pub fn covers(&self, key: &str, object: &str) -> bool {
+        key == object || self.members.get(key).is_some_and(|objects| objects.contains(object))
     }
 }
 
@@ -159,13 +209,15 @@ pub struct Leaks<'t> {
     pub closes: bool,
     /// Per site: whether some way from it reaches a close of any object.
     pub closed_after: Vec<bool>,
+    /// Per site: the step that stands for it now, which is the last wrapper made around it.
+    pub at: Vec<Node<'t>>,
 }
 
 pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) -> Leaks<'t> {
     let mut sites = Vec::new();
     let mut site_of = BTreeMap::new();
     for step in graph.blocks.iter().flat_map(|block| &block.steps) {
-        if let Some(Event::Open(_)) = resource.event(context, *step, &Keys::default()) {
+        if resource.opens(context, *step) {
             site_of.entry(step.id()).or_insert_with(|| {
                 sites.push(*step);
                 sites.len() - 1
@@ -174,11 +226,14 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
     }
     let count = sites.len();
     let none = vec![false; count];
-    let mut leaks = Leaks { sites, normal: none.clone(), exceptional: none.clone(), closes: false, closed_after: none };
+    let at = sites.clone();
+    let mut leaks = Leaks { sites, normal: none.clone(), exceptional: none.clone(), closes: false, closed_after: none, at };
     if count == 0 {
         return leaks;
     }
-    let empty = State { reach: [false; 2], held: vec![[false; 2]; count], keys: Keys::default() };
+    let fresh: HashSet<usize> = graph.blocks.iter().flat_map(|block| &block.steps).filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step)).map(|step| step.id()).collect();
+    let keys = Keys { fresh: Rc::new(fresh), ..Keys::default() };
+    let empty = State { reach: [false; 2], held: vec![[false; 2]; count], keys };
     let mut entry: Vec<Option<State>> = vec![None; graph.blocks.len()];
     entry[0] = Some(State { reach: [true, false], ..empty.clone() });
     let mut opened: Vec<String> = vec![String::new(); count];
@@ -190,26 +245,38 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
         let mut next: Vec<(usize, State)> = Vec::new();
         let here = &graph.blocks[block];
         for step in &here.steps {
-            let event = resource.event(context, *step, &state.keys);
+            let events = resource.events(context, *step, &state.keys, &opened);
             let before = state.clone();
-            match &event {
-                Some(Event::Open(key)) => {
-                    let site = site_of[&step.id()];
-                    opened[site] = key.clone();
-                    state.held[site] = state.reach;
-                }
-                Some(Event::Close(key)) => {
-                    leaks.closes = true;
-                    for (site, held) in state.held.iter_mut().enumerate() {
-                        leaks.closed_after[site] |= held[0] || held[1];
-                        if opened[site] == *key && !resource.parted(context, leaks.sites[site], *step) {
-                            *held = [false, false];
+            for event in events {
+                match event {
+                    Event::Open(key) => {
+                        let site = site_of[&step.id()];
+                        opened[site] = key;
+                        let reached = state.reach[0] || state.reach[1];
+                        state.held[site] = if resource.merges() { [reached, false] } else { state.reach };
+                    }
+                    Event::Close(key) => {
+                        leaks.closes = true;
+                        let merges = resource.merges();
+                        for (site, held) in state.held.iter_mut().enumerate() {
+                            leaks.closed_after[site] |= held[0] || held[1];
+                            let hit = opened[site] == key || merges && state.keys.covers(&key, &opened[site]);
+                            if hit && !resource.parted(context, leaks.sites[site], *step) {
+                                *held = [false, false];
+                            }
+                        }
+                    }
+                    Event::Wrap { inner, outer } => {
+                        for site in 0..count {
+                            if !opened[site].is_empty() && (opened[site] == inner || state.keys.covers(&inner, &opened[site])) {
+                                opened[site] = outer.clone();
+                                leaks.at[site] = *step;
+                            }
                         }
                     }
                 }
-                None => {}
             }
-            state.keys.note(context, *step);
+            state.keys.note(context, *step, resource.merges());
             let thrown = resource.throws(context, *step);
             if let Some(thrown) = thrown {
                 let (handlers, caught) = handled(context, here, &thrown);
@@ -235,7 +302,11 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                 }
             }
             Exit::Jump(to) => next.push((*to, state.clone())),
-            Exit::Branch(_, holds, fails) => next.extend([(*holds, state.clone()), (*fails, state.clone())]),
+            Exit::Branch(test, holds, fails) => match resource.decided(context, *test, &state.keys, &opened) {
+                Some(true) => next.push((*holds, state.clone())),
+                Some(false) => next.push((*fails, state.clone())),
+                None => next.extend([(*holds, state.clone()), (*fails, state.clone())]),
+            },
             Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
         }
         for (to, value) in next {
