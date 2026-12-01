@@ -4,7 +4,7 @@ import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 const NAMES =
   'resolve|find|lookup|search|locate|compute|calculate|derive|infer|evaluate|analy[sz]e|collect|query|render|normalize|canonicali[sz]e|digest|describe';
 const COSTLY_CALL = new RegExp(
-  String.raw`(?<![\w.?!])((?:[A-Za-z_]\w*\s*[?!]*\s*\.\s*)*)(?:${NAMES})(?:[A-Z_0-9]\w*)?\s*\(`,
+  String.raw`(?<![\w.?!])((?:[A-Za-z_]\w*(?:\s*[?!])*\s*\.\s*)*)(?:${NAMES})(?:[A-Z_0-9]\w*)?\s*\(`,
   'g',
 );
 const TEST = /^\s*(?:(?:!=|==)\s*null\b|\??\.\s*(?:isPresent|isEmpty)\b(?:\s*\(\s*\))?)/;
@@ -28,8 +28,7 @@ function callsIn(scanned: Scanned, from: number, to: number): Call[] {
 }
 
 function lineEnd(code: string, from: number): number {
-  const end = code.slice(from).search(/[\n;]/);
-  return end === -1 ? code.length : from + end;
+  return from + code.slice(from).search(/[\n;]|$/);
 }
 
 function branchEnd(code: string, from: number): number {
@@ -37,7 +36,6 @@ function branchEnd(code: string, from: number): number {
   return brace === null ? lineEnd(code, from) : closingIndex(code, from + brace[0].length - 1) + 1;
 }
 
-// What the test guards: the rest of its &&/|| chain and, when it is an if condition, both branches.
 function guardedRegions(code: string, testEnd: number): [number, number][] {
   const paren = enclosingOpen(code, testEnd, '(');
   if (paren === -1) {
@@ -59,22 +57,25 @@ function guardedRegions(code: string, testEnd: number): [number, number][] {
   return regions;
 }
 
-export function repeatedCalls(scanned: Scanned): Ruled[] {
-  const { code } = scanned;
-  const offsets = new Set<number>();
-  for (const first of callsIn(scanned, 0, code.length)) {
-    const afterIt = afterCall(code, first.end);
-    const testStart = afterIt === first.end ? first.end : -1;
-    const test = testStart === -1 ? null : TEST.exec(code.slice(testStart));
-    if (test !== null) {
-      for (const [from, to] of guardedRegions(code, testStart + test[0].length)) {
-        for (const again of callsIn(scanned, from, to)) {
-          if (again.text === first.text) {
-            offsets.add(again.start);
-          }
-        }
-      }
-    }
+function testedRegions(code: string, call: Call): [number, number][] {
+  if (afterCall(code, call.end) !== call.end) {
+    return [];
   }
+  const test = TEST.exec(code.slice(call.end));
+  return test === null ? [] : guardedRegions(code, call.end + test[0].length);
+}
+
+function repeatsOf(scanned: Scanned, first: Call): number[] {
+  return testedRegions(scanned.code, first).flatMap(([from, to]) =>
+    callsIn(scanned, from, to)
+      .filter((again) => again.text === first.text)
+      .map((again) => again.start),
+  );
+}
+
+export function repeatedCalls(scanned: Scanned): Ruled[] {
+  const offsets = new Set(
+    callsIn(scanned, 0, scanned.code.length).flatMap((first) => repeatsOf(scanned, first)),
+  );
   return [...offsets].sort((a, b) => a - b).map((offset) => ({ rule: 'RepeatedCall', offset }));
 }

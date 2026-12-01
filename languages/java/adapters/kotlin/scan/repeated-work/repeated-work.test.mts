@@ -1,103 +1,212 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { kotlinSourceRules as untypedKotlinSourceRules } from './repeated-work.mts';
+import { foundRuleLines } from '../typed/scan-found.mts';
+import type { Check, Ruled } from '../typed/typed-scan.mts';
+import { constantLookups } from './constant-lookups.mts';
+import { repeatedCalls } from './repeated-calls.mts';
+import { kotlinSourceRules } from './repeated-work.mts';
 
-const kotlinSourceRules: { main: Check<Ruled>[] } = untypedKotlinSourceRules;
+type Case = [name: string, lines: readonly string[], line?: number];
 
-function found(body: string) {
-  const source = `class Routes(private val routes: List<Route>) {\n${body}\n}\n`;
-  const scanned = scanKotlinSource(source);
-  return kotlinSourceRules.main
-    .flatMap((rule) => rule(scanned))
-    .map(({ rule, offset }) => [rule, lineOf(scanned, offset)]);
+function inClass(lines: readonly string[]): string {
+  return ['class Handlers {', ...lines, '}', ''].join('\n');
 }
 
-describe('ConstantLookupInLoop', () => {
-  it.each([
-    [
-      'getMethod in a for loop',
-      'fun f(xs: List<String>) {\n  for (x in xs) {\n    val m = Handler::class.java.getMethod("run", String::class.java)\n  }\n}',
-      4,
-    ],
-    [
-      'getDeclaredField in forEach',
-      'fun f(xs: List<String>) {\n  xs.forEach { x ->\n    val field = Handler::class.java.getDeclaredField("name")\n  }\n}',
-      4,
-    ],
-    [
-      'Class.forName in a while loop',
-      'fun f() {\n  while (more()) {\n    val c = Class.forName("a.B")\n  }\n}',
-      4,
-    ],
-  ])('flags %s', (_name, body, line) => {
-    expect(found(body)).toEqual([['ConstantLookupInLoop', line]]);
+function checksCases(check: Check<Ruled>, rule: string, cases: readonly Case[]): void {
+  it.each(cases)('%s', (_name, lines, line) => {
+    expect(foundRuleLines(check, inClass(lines))).toEqual(line === undefined ? [] : [[rule, line]]);
   });
+}
 
-  it.each([
-    [
-      'a lookup outside any loop',
-      'fun f() {\n  val m = Handler::class.java.getMethod("run")\n}',
-    ],
-    [
-      'an argument that is a variable',
-      'fun f(xs: List<String>) {\n  for (x in xs) {\n    val m = Handler::class.java.getMethod(x)\n  }\n}',
-    ],
-    [
-      'a template argument',
-      'fun f(xs: List<String>) {\n  for (name in xs) {\n    val m = Handler::class.java.getMethod("$name")\n  }\n}',
-    ],
-    [
-      'a receiver of javaClass',
-      'fun f(xs: List<String>, obj: Any) {\n  for (x in xs) {\n    val m = obj.javaClass.getMethod("run")\n  }\n}',
-    ],
-    [
-      'a loop over a list written in place',
-      'fun f() {\n  for (n in listOf("a", "b")) {\n    val m = Handler::class.java.getMethod("run")\n  }\n}',
-    ],
-  ])('allows %s', (_name, body) => {
-    expect(found(body)).toEqual([]);
+describe('repeated work rules', () => {
+  it('run both checks on main sources, each with its message', () => {
+    expect([kotlinSourceRules.main, Object.keys(kotlinSourceRules.messages).toSorted()]).toEqual([
+      [constantLookups, repeatedCalls],
+      ['ConstantLookupInLoop', 'RepeatedCall'],
+    ]);
   });
 });
 
-describe('RepeatedCall', () => {
-  it.each([
+describe('ConstantLookupInLoop', () => {
+  checksCases(constantLookups, 'ConstantLookupInLoop', [
     [
-      'a chain that tests then uses',
-      'fun f(key: String): Boolean {\n  return resolve(key) != null && resolve(key)!!.size > 0\n}',
-      3,
-    ],
-    [
-      'an if that tests then uses in its block',
-      'fun f(id: Int) {\n  if (find(id) != null) {\n    use(find(id))\n  }\n}',
+      'flags getMethod in a for loop',
+      [
+        'fun f(xs: List<String>) {',
+        '  for (x in xs) {',
+        '    val m = Handler::class.java.getMethod("run", String::class.java)',
+        '  }',
+        '}',
+      ],
       4,
     ],
     [
-      'an isEmpty test then use in the else branch',
-      'fun f(id: Int) {\n  if (lookup(id).isEmpty()) {\n    skip()\n  } else {\n    use(lookup(id))\n  }\n}',
+      'flags getDeclaredField in the innermost of nested loops',
+      [
+        'fun f(xs: List<String>) {',
+        '  for (x in xs) {',
+        '    xs.forEach { y ->',
+        '      val field = Handler::class.java.getDeclaredField("name")',
+        '    }',
+        '  }',
+        '}',
+      ],
+      5,
+    ],
+    [
+      'flags getField in a for loop inside a lambda',
+      [
+        'fun f(xs: List<String>) {',
+        '  xs.forEach { y ->',
+        '    for (x in xs) {',
+        '      val field = Handler::class.java.getField("name")',
+        '    }',
+        '  }',
+        '}',
+      ],
+      5,
+    ],
+    [
+      'flags a lookup in a lambda of a property initializer',
+      ['  val all = names.map { Class.forName("a.B") }'],
+      2,
+    ],
+    [
+      'flags Class.forName in a while loop',
+      ['fun f() {', '  while (more()) {', '    val c = Class.forName("a.B")', '  }', '}'],
+      4,
+    ],
+    [
+      'allows a lookup outside any loop',
+      ['fun f() {', '  val m = Handler::class.java.getMethod("run")', '}'],
+    ],
+    [
+      'allows a variable argument',
+      [
+        'fun f(xs: List<String>) {',
+        '  for (x in xs) {',
+        '    Handler::class.java.getMethod(x)',
+        '  }',
+        '}',
+      ],
+    ],
+    [
+      'allows a template argument',
+      [
+        'fun f(xs: List<String>) {',
+        '  for (n in xs) {',
+        '    Handler::class.java.getMethod("$n")',
+        '  }',
+        '}',
+      ],
+    ],
+    [
+      'allows Class.forName with a class loader',
+      ['fun f() {', '  while (more()) {', '    Class.forName("a.B", true, loader)', '  }', '}'],
+    ],
+    [
+      'allows a receiver of javaClass',
+      [
+        'fun f(xs: List<String>, o: Any) {',
+        '  for (x in xs) {',
+        '    o.javaClass.getMethod("run")',
+        '  }',
+        '}',
+      ],
+    ],
+    [
+      'allows a loop over a list written in place',
+      [
+        'fun f() {',
+        '  for (n in listOf("a", "b")) {',
+        '    val m = Handler::class.java.getMethod("run")',
+        '  }',
+        '}',
+      ],
+    ],
+  ]);
+});
+
+describe('RepeatedCall', () => {
+  checksCases(repeatedCalls, 'RepeatedCall', [
+    [
+      'flags a chain that tests then uses',
+      [
+        'fun f(key: String): Boolean {',
+        '  return resolve(key) != null && resolve(key)!!.size > 0',
+        '}',
+      ],
+      3,
+    ],
+    [
+      'flags an if that tests then uses in its block',
+      ['fun f(id: Int) {', '  if (find(id) != null) {', '    use(find(id))', '  }', '}'],
+      4,
+    ],
+    [
+      'flags an isEmpty test then use in the else branch',
+      [
+        'fun f(id: Int) {',
+        '  if (lookup(id).isEmpty()) {',
+        '    skip()',
+        '  } else {',
+        '    use(lookup(id))',
+        '  }',
+        '}',
+      ],
       6,
     ],
-  ])('flags %s', (_name, body, line) => {
-    expect(found(body)).toEqual([['RepeatedCall', line]]);
-  });
-
-  it.each([
     [
-      'different arguments',
-      'fun f(a: String, b: String): Boolean {\n  return resolve(a) != null && resolve(b)!!.size > 0\n}',
+      'flags a chain that continues inside an if condition',
+      ['fun f(id: Int) {', '  if (find(id) != null && find(id)!!.ok) {', '    skip()', '  }', '}'],
+      3,
     ],
     [
-      'a name outside the list',
-      'fun f(key: String): Boolean {\n  return get(key) != null && get(key)!!.size > 0\n}',
+      'flags a use in an if branch without braces',
+      ['fun f(id: Int) {', '  if (find(id) != null) use(find(id))', '}'],
+      3,
     ],
     [
-      'an argument that contains a call',
-      'fun f(key: String): Boolean {\n  return resolve(trim(key)) != null && resolve(trim(key))!!.size > 0\n}',
+      'allows different arguments',
+      [
+        'fun f(a: String, b: String): Boolean {',
+        '  return resolve(a) != null && resolve(b)!!.size > 0',
+        '}',
+      ],
     ],
     [
-      'a repeat outside the guarded region',
-      'fun f(id: Int) {\n  if (find(id) != null) {\n    skip()\n  }\n  use(find(id))\n}',
+      'allows a name outside the list',
+      ['fun f(key: String): Boolean {', '  return get(key) != null && get(key)!!.size > 0', '}'],
     ],
-  ])('allows %s', (_name, body) => {
-    expect(found(body)).toEqual([]);
-  });
+    [
+      'allows an argument that contains a call',
+      [
+        'fun f(key: String): Boolean {',
+        '  return resolve(trim(key)) != null && resolve(trim(key))!!.size > 0',
+        '}',
+      ],
+    ],
+    [
+      'allows a test of a member of the result',
+      ['fun f(key: String) {', '  val ok = resolve(key).size != null && resolve(key) != null', '}'],
+    ],
+    [
+      'allows a call whose result is called again',
+      ['fun f(key: String) {', '  val ok = resolve(key)(0) != null && resolve(key)(0)!!.ok', '}'],
+    ],
+    [
+      'allows a test that nothing continues',
+      ['fun f(key: String) {', '  val ok = resolve(key) != null', '  use(resolve(key))', '}'],
+    ],
+    [
+      'allows a repeat outside the guarded region',
+      [
+        'fun f(id: Int) {',
+        '  if (find(id) != null) {',
+        '    skip()',
+        '  }',
+        '  use(find(id))',
+        '}',
+      ],
+    ],
+  ]);
 });
