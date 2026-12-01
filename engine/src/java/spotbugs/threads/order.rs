@@ -85,14 +85,44 @@ fn character(text: &str) -> Option<i64> {
             'r' => 13,
             'b' => 8,
             'f' => 12,
-            '0' => 0,
             's' => 32,
+            '0'..='7' => octal_escape(inner.strip_prefix('\\')?)?,
             'u' => i64::from_str_radix(inner.trim_start_matches("\\u").trim_start_matches('u'), 16)
                 .ok()?,
             other => other as i64,
         }),
         (single, None) => Some(single as i64),
         _ => None,
+    }
+}
+
+/// Value of a Java octal escape body (`1`, `12`, `377`): up to three digits, and three only
+/// when the first is 0 to 3, so the value stays within a char the escape can name.
+fn octal_escape(digits: &str) -> Option<i64> {
+    let max = if digits.starts_with(['0', '1', '2', '3']) { 3 } else { 2 };
+    let end = digits.find(|c: char| !('0'..='7').contains(&c)).unwrap_or(digits.len());
+    if end > max {
+        return None;
+    }
+    i64::from_str_radix(&digits[..end], 8).ok()
+}
+
+#[cfg(test)]
+mod character_tests {
+    use super::character;
+
+    #[test]
+    fn octal_escapes_use_their_octal_value() {
+        assert_eq!(character("'\\0'"), Some(0));
+        assert_eq!(character("'\\1'"), Some(1));
+        assert_eq!(character("'\\12'"), Some(10));
+        assert_eq!(character("'\\377'"), Some(255));
+    }
+
+    #[test]
+    fn simple_escapes_are_unchanged() {
+        assert_eq!(character("'\\n'"), Some(10));
+        assert_eq!(character("'a'"), Some(97));
     }
 }
 
