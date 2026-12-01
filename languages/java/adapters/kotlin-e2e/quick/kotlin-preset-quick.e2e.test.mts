@@ -9,7 +9,9 @@ import { gradle, kotlinE2eEnabled, kotlinPolicy } from '../__tests__/kotlin-e2e-
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/test-frameworks/kotest');
 
-const BRANCHY = `package demo
+const BRANCHY = `@file:JvmName("BranchyService")
+
+package demo
 
 fun score(n: Int): Int {
     var total = 0
