@@ -75,4 +75,13 @@ describe('facts of the test rules on the engine', () => {
     expect(setup('../src/orders', '/project/test/setup.ts')).toBe(true);
     expect(setup('vitest', '/project/test/setup.ts')).toBe(false);
   });
+
+  it('skips the container teardown fixture module for the container rules', () => {
+    for (const rule of ['bounded-container-teardown', 'container-pause-requires-finally-unpause']) {
+      expect(factsOf(rule, '/project/test/fixtures/container-teardown.ts')).toEqual({
+        fixture: 'true',
+      });
+      expect(factsOf(rule, '/project/test/a.test.ts')).toEqual({ fixture: 'false' });
+    }
+  });
 });
