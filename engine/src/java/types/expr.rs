@@ -742,14 +742,14 @@ impl<'a> Resolver<'a> {
     fn patterns_around<'n>(&self, usage: Node<'n>) -> Option<(Node<'n>, std::rc::Rc<Vec<(usize, String, Option<Type>)>>)> {
         let mut scope = crate::engine::source::parent(usage);
         while let Some(node) = scope {
-            if matches!(node.kind(), "method_declaration" | "constructor_declaration" | "class_body") {
+            if matches!(node.kind(), "method_declaration" | "constructor_declaration" | "class_body" | "enum_body" | "program") {
                 if let Some(known) = self.patterns.borrow().get(&node.id()).cloned() {
                     return Some((node, known));
                 }
                 let mut listed = Vec::new();
                 let own = |candidate: Node| {
                     let mut at = crate::engine::source::parent(candidate);
-                    while let Some(above) = at.filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "class_body")) {
+                    while let Some(above) = at.filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "class_body" | "enum_body" | "program")) {
                         at = crate::engine::source::parent(above);
                     }
                     at == Some(node)

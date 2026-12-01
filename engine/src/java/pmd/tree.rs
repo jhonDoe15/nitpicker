@@ -1659,12 +1659,24 @@ impl<'a, 't> Builder<'a, 't> {
         id
     }
 
+    /// A name PMD cannot classify: no variable, no known class; a dotted one stays one node (`zz.x` in `zz.x.y()`).
+    fn ambiguous(&mut self, parent: u32, node: Node<'t>, written: &str) -> u32 {
+        let id = self.at(parent, "AmbiguousName", node);
+        self.set(id, "Name", text(written));
+        self.set(id, "Image", text(written));
+        self.set(id, "CompileTimeConstant", flag(false));
+        self.set(id, "Parenthesized", flag(false));
+        id
+    }
+
     /// What stands before the dot of a member access: a value, or a type when the name means a class.
     fn qualifier(&mut self, parent: u32, node: Node<'t>) -> u32 {
         match node.kind() {
             "identifier" | "field_access" | "scoped_identifier" => {
                 let written: String = self.text(node).split_whitespace().collect();
                 let first = written.split('.').next().unwrap_or_default();
+                // Only names made of plain identifiers can be ambiguous: `this.x` and `f().x` are values.
+                let plain = written.split('.').all(|part| !part.is_empty() && !matches!(part, "this" | "super") && part.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$'));
                 let denied = self.denied.contains(&node.start_byte());
                 let receiver = if denied { None } else { self.resolver.receiver(node) };
                 let variable = !denied && self.resolver.is_variable(node, first);
@@ -1675,15 +1687,13 @@ impl<'a, 't> Builder<'a, 't> {
                     Some(Receiver::Static(_)) => self.type_expression(parent, node),
                     Some(Receiver::Value(_)) => self.expr(parent, node),
                     None if variable => self.expr(parent, node),
-                    None if node.kind() == "identifier" && !written.starts_with(char::is_uppercase) => {
-                        let id = self.at(parent, "AmbiguousName", node);
-                        self.set(id, "Name", text(&written));
-                        self.set(id, "Image", text(&written));
-                        self.set(id, "CompileTimeConstant", flag(false));
-                        self.set(id, "Parenthesized", flag(false));
-                        id
+                    None if !written.contains('.') && !written.starts_with(char::is_uppercase) => self.ambiguous(parent, node, &written),
+                    None if written.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase))
+                        && (written.contains('.') || self.resolver.class_name(node, first).is_some()) =>
+                    {
+                        self.type_expression(parent, node)
                     }
-                    None if written.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase)) => self.type_expression(parent, node),
+                    None if plain && self.resolver.class_name(node, first).is_none() => self.ambiguous(parent, node, &written),
                     None => self.expr(parent, node),
                 }
             }
