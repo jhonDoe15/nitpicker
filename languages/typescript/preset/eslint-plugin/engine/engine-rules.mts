@@ -99,6 +99,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-btoa-on-runtime-text', {}],
   ['no-cache-after-guard-fallback', {}],
   ['no-cache-write-in-transaction', {}],
+  ['no-case-mismatched-lookup', {}],
   ['no-case-mixed-header-merge', {}],
   ['no-case-sensitive-path-compare', {}],
   ['no-check-then-write', { facts: jsonFacts('orms', 'opensTransactions') }],
