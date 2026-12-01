@@ -99,6 +99,16 @@ export function sourceLevelOf(head: readonly string[]): string | undefined {
   return release ?? source;
 }
 
+/** The engine's `--release` or `--source` arguments for the level the compiler arguments name. */
+export function levelArguments(head: readonly string[]): string[] {
+  const release = releaseOf(head);
+  if (release !== undefined) {
+    return ['--release', release];
+  }
+  const source = sourceLevelOf(head);
+  return source === undefined ? [] : ['--source', source];
+}
+
 export function entryHolds(entry: string, name: string): boolean {
   if (!existsSync(entry)) {
     return false;

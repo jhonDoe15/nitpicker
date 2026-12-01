@@ -16,8 +16,7 @@ import {
   lookupEntries,
   modulePathEntries,
   ownClasses,
-  releaseOf,
-  sourceLevelOf,
+  levelArguments,
   type ArgumentSet,
 } from './engine-arguments.mts';
 import {
@@ -109,39 +108,38 @@ function writeInputs(file: string, head: readonly string[], sources: readonly st
   return { listed, lookup, modules, modulePath };
 }
 
-function levelArguments(head: readonly string[]): string[] {
-  const release = releaseOf(head);
-  if (release !== undefined) {
-    return ['--release', release];
-  }
-  const source = sourceLevelOf(head);
-  return source === undefined ? [] : ['--source', source];
+function engineArguments(
+  { head, lombok }: { readonly head: readonly string[]; readonly lombok: boolean },
+  { listed, lookup, modules, modulePath, classes }: Inputs & { readonly classes: string },
+  report: string,
+): string[] {
+  const encoding = encodingOf(head);
+  return [
+    ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
+    ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
+    ...levelArguments(head),
+    ...(lombok ? ['--lombok', '--classes', classes] : []),
+    ...(testOnly(head) ? ['--test-only'] : []),
+    ...(androidCompatible(head) ? ['--android-compatible'] : []),
+    ...(encoding === undefined ? [] : ['--encoding', encoding]),
+    ...['--out', report],
+  ];
 }
 
 function engineReport(
   { file, head, sources, checks, packages, remaining }: Selected,
   { binary, javaHome, environment, run }: Setting,
 ): unknown {
-  const { listed, lookup, modules, modulePath } = writeInputs(file, head, sources);
+  const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
-  const encoding = encodingOf(head);
   const lombok = runsLombok(head);
   const classes = `${file}.engine-classes.txt`;
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
   const { status, stderr } = run(
-    [
-      ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
-      ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
-      ...levelArguments(head),
-      ...(lombok ? ['--lombok', '--classes', classes] : []),
-      ...(testOnly(head) ? ['--test-only'] : []),
-      ...(androidCompatible(head) ? ['--android-compatible'] : []),
-      ...(encoding === undefined ? [] : ['--encoding', encoding]),
-      ...['--out', report],
-    ],
+    engineArguments({ head, lombok }, { ...inputs, classes }, report),
     {
       binary,
       environment: {
