@@ -40,12 +40,15 @@ mod module_values;
 mod modules;
 mod orm_sites;
 mod number_input;
+mod parsing;
 mod patterns;
 mod persistence;
 mod presence;
 mod promises;
 mod queries;
 mod query_rows;
+mod query_text;
+mod react;
 mod react_tests;
 mod recursion;
 mod operands;
@@ -62,6 +65,7 @@ mod signatures;
 mod spreads;
 mod sql;
 mod stale_retries;
+mod streams;
 pub mod support;
 mod test_assertions;
 mod test_checks;
@@ -174,7 +178,7 @@ impl<'a> Context<'a, '_> {
 pub type Rule = fn(&mut Context);
 
 /// Rules written against the ESTree-shaped view.
-const ON_VIEW: &[&str] = &["no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch"];
+const ON_VIEW: &[&str] = &["container-pause-requires-finally-unpause", "no-pipe-dropping-errors", "bounded-container-teardown", "no-cache-after-guard-fallback", "no-unguarded-recursion-entry", "no-case-mismatched-lookup", "no-unguarded-json-parse", "no-malformed-query-text", "no-branch-in-composition-root", "no-process-access-outside-composition-root", "react-mutation-drops-failure", "no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-process-globals-outside-main-guard", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unmapped-exception", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch"];
 
 pub const ALL: &[(&str, Rule)] = &[
     ("no-mocking-subject-under-test", test_environment::mocked_subject::check),
@@ -197,6 +201,8 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-weak-assertion", test_values::weak::check),
     ("cognitive-complexity", complexity::cognitive_complexity::check),
     ("hover-test-needs-keyboard", react_tests::hover_test_needs_keyboard::check),
+    ("no-case-mismatched-lookup", lookups::case_mismatched::check),
+    ("no-unguarded-json-parse", parsing::unguarded_json::check),
     ("no-add-only-collection", lifecycles::no_add_only_collection::check),
     ("no-assertion-in-loop", test_assertions::loop_assertions::check),
     ("no-btoa-on-runtime-text", btoa_text::check),
@@ -215,6 +221,8 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-dynamic-import-of-path", urls::paths::imports::check),
     ("no-eager-relation", persistence::no_eager_relation::check),
     ("no-error-response-without-status", handlers::error_response_without_status),
+    ("bounded-container-teardown", test_runtime::containers::bounded_container_teardown),
+    ("container-pause-requires-finally-unpause", test_runtime::containers::container_pause_requires_finally_unpause),
     ("no-external-executables-in-unit-tests", test_runtime::no_external_executables_in_unit_tests::check),
     ("no-git-repository-per-test", test_runtime::per_test::rules::no_git_repository_per_test),
     ("no-hardcoded-secret", secrets::hardcoded::check),
@@ -228,11 +236,19 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-orm-query-logging", database::no_orm_query_logging::check),
     ("no-orm-schema-sync", database::no_orm_schema_sync::check),
     ("no-production-console", modules::no_production_console::check),
+    ("no-throw", errors::no_throw::check),
+    ("no-module-level-let", modules::no_module_level_let::check),
+    ("no-process-globals-outside-main-guard", modules::process_globals::check),
+    ("no-branch-in-composition-root", modules::branch_in_composition_root::check),
+    ("no-process-access-outside-composition-root", modules::process_access_outside_root::check),
     ("no-raw-http-value", http_values::check),
     ("no-secret-in-log", secrets::in_log::check),
     ("no-self-recursion", recursion::no_self_recursion::check),
+    ("no-cache-after-guard-fallback", recursion::guards::cache_after_guard_fallback::check),
+    ("no-unguarded-recursion-entry", recursion::guards::unguarded_recursion_entry::check),
     ("no-operand-slip", operands::check),
     ("no-operand-depth-recursion", recursion::operand_depth::check),
+    ("no-pipe-dropping-errors", streams::pipes::check),
     ("no-send-without-return", handlers::send_without_return),
     ("no-server-or-worker-per-test", test_runtime::per_test::rules::no_server_or_worker_per_test),
     ("no-shared-test-state", test_quality::no_shared_test_state::check),
@@ -254,6 +270,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-unescaped-html-interpolation", html_text::check),
     ("no-unescaped-pattern-translation", wildcards::translation::check),
     ("no-unordered-query", queries::order::no_unordered_query::check),
+    ("no-malformed-query-text", query_text::check),
     ("no-unowned-async-assertion", test_assertions::unowned_async::check),
     ("no-unpaged-listing", listings::no_unpaged_listing::check),
     ("no-unresolved-relative-url", urls::relative::check),
@@ -264,6 +281,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-wait-for-with-fake-timers", test_runtime::no_wait_for_with_fake_timers::check),
     ("no-weak-hash", hashes::check),
     ("preserve-error-cause", errors::preserve_error_cause::check),
+    ("react-mutation-drops-failure", react::mutations::check),
     ("react-test-no-implementation-details", react_tests::no_implementation_details::check),
     ("report-module-load-effects", modules::load_effects::check),
     ("require-error-listener", events::require_error_listener::check),
@@ -343,7 +361,7 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
         return Some(unparsed(display, "!parse"));
     }
     let semantic = built.semantic;
-    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true)));
+    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
     let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };
@@ -379,6 +397,9 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
             let types = std::cell::RefCell::new(types);
             for file in files {
                 findings.extend(lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types)));
+            }
+            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+                eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
             }
         }
         _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types"))),

@@ -1,0 +1,10 @@
+import { NotFoundException } from "@nestjs/common";
+export class DomainError extends Error {}
+export class OrderMissing extends DomainError {}
+export class PermissionDenied extends Error {}
+export class GloballyMapped extends Error {}
+export class NamedByCatchAll extends Error {}
+export class MissingResource extends Error {}
+export class ShortErr extends Error {}
+export class QuotedErr extends Error {}
+export class ProductMissing extends NotFoundException {}

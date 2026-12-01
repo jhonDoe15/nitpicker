@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { Transform, PassThrough, Readable, pipeline } from 'node:stream'; export function run(a, res) { const input = fs.createReadStream(a); input.pipe(res).on('error', fail); }

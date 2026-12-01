@@ -1,4 +1,4 @@
-use super::caught::{Catch, ERROR_FIELD, has_caught_argument, has_error_field, is_caught_value, is_logger_call, references_caught};
+use super::caught::{Catch, ERROR_FIELD, has_caught_argument, has_error_field, is_caught_value, is_logger_call};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use oxc_ast::AstKind;
@@ -60,7 +60,7 @@ pub fn check(context: &mut Context) {
         match node.kind() {
             "CatchClause" => {
                 let variables = declared.get(&node.start()).cloned().unwrap_or_default();
-                stack.push((node, Catch { caught: variables.clone(), variables, initializers: HashMap::new() }));
+                stack.push((node, Catch::new(scopes, &variables)));
             }
             "VariableDeclarator" => {
                 let Some((_, state)) = stack.last_mut() else { continue };
@@ -70,20 +70,20 @@ pub fn check(context: &mut Context) {
                     state.initializers.insert(id.name().unwrap_or_default().to_string(), init);
                 }
                 let symbols = declared.get(&node.start()).cloned().unwrap_or_default();
-                if init.is_some_and(|init| references_caught(scopes, init, &state.variables)) {
-                    state.variables.extend(symbols.iter().copied());
+                if init.is_some_and(|init| state.references_caught(init)) {
+                    state.add_variables(scopes, &symbols);
                 }
-                if is_caught_value(scopes, init, &state.caught) {
-                    state.caught.extend(symbols);
+                if is_caught_value(init, state) {
+                    state.add_caught(scopes, &symbols);
                 }
             }
             "CallExpression" => {
                 let Some((_, state)) = stack.last() else { continue };
-                if !is_logger_call(node) || !references_caught(scopes, node, &state.variables) {
+                if !is_logger_call(node) || !state.references_caught(node) {
                     continue;
                 }
                 let accepted = shapes.iter().any(|shape| {
-                    if shape == ERROR_FIELD { has_error_field(scopes, node, state) } else { has_caught_argument(scopes, node, &state.caught) }
+                    if shape == ERROR_FIELD { has_error_field(node, state) } else { has_caught_argument(node, state) }
                 });
                 if !accepted {
                     reports.push((node.start(), node.end()));

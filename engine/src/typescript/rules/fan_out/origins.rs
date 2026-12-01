@@ -170,7 +170,7 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         let Some(body) = owner.node("body") else { return };
         let depth = goals[at].depth;
         let candidates: Vec<Goal<'v>> =
-            body.estree_descendants().into_iter().filter_map(|node| self.field_candidate(node, &key)).map(|(value, next)| goal_for(depth, next, value)).collect();
+            body.descendants().into_iter().filter_map(|node| self.field_candidate(node, &key)).map(|(value, next)| goal_for(depth, next, value)).collect();
         let first = goals.len();
         goals.extend(candidates);
         goals[at].children = (first..goals.len()).collect();

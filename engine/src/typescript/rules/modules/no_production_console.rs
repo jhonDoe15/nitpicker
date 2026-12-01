@@ -1,20 +1,15 @@
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::estree::{expression_id, key_name, member, parent, wrapper_top};
 use crate::typescript::rules::support::globals::{is_global_object, is_process_module, is_process_value};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, AssignmentTargetProperty, BindingPattern, Expression, ImportDeclarationSpecifier, ModuleExportName, StringLiteral};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
-use regex::Regex;
-use std::sync::LazyLock;
 
 const RULE: &str = "no-production-console";
 const CONSOLE: &str = "console";
 const ALL_STREAMS: &str = "stdout and process.stderr";
-static COMPOSITION_ROOT: LazyLock<Regex> = LazyLock::new(|| {
-    let file = r"(?:main|server|composition-root)\.[cm]?[jt]sx?";
-    Regex::new(&format!("(?:^|/)(?:main/(?:{file}|composition-root/.+)|src/{file})$")).expect("pattern")
-});
 
 enum Found {
     Console(Span, String),
@@ -128,7 +123,7 @@ fn check_pattern<'a>(context: &Context<'a, '_>, id: NodeId, kind: AstKind<'a>, f
     }
 }
 
-fn exported_name<'a>(name: &ModuleExportName<'a>) -> Option<&'a str> {
+pub(crate) fn exported_name<'a>(name: &ModuleExportName<'a>) -> Option<&'a str> {
     match name {
         ModuleExportName::IdentifierName(identifier) => Some(identifier.name.as_str()),
         ModuleExportName::IdentifierReference(identifier) => Some(identifier.name.as_str()),
@@ -170,7 +165,7 @@ pub fn check(context: &mut Context) {
     }
     let streams_allowed = match context.setting(&format!("{RULE}.streams-allowed")) {
         Some(answer) => answer == "true",
-        None => COMPOSITION_ROOT.is_match(&context.file.path.replace('\\', "/")),
+        None => is_composition_root(context, RULE),
     };
     for entry in found {
         match entry {

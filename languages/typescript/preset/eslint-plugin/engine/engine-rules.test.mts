@@ -68,6 +68,10 @@ describe('facts the engine rules get from the project', () => {
         expect.stringMatching(new RegExp(`^${name}\\.test-sources=.+test-sources\\.tsv$`, 'u')),
       ),
       'no-production-console.streams-allowed=false',
+      'no-branch-in-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=',
+      'no-process-access-outside-composition-root.allow-bundler-env=',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
       'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
@@ -91,6 +95,8 @@ describe('facts the engine rules get from the project', () => {
       expect.stringMatching(/^structured-catch-logging\.logger-shapes=/u),
       expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       expect.stringMatching(/^test-must-use-production-runtime\.helper-file=./u),
+      'bounded-container-teardown.fixture=false',
+      'container-pause-requires-finally-unpause.fixture=false',
       'integration-test-uses-approved-harness.integration=false',
       'integration-test-uses-approved-harness.approved-functions=null',
       'integration-test-uses-approved-harness.approved-subprocesses=null',
@@ -147,6 +153,32 @@ describe('facts the engine rules get from the project', () => {
     ]);
   });
 
+  it('tells the composition-root rules which files are roots and what the process rule allows', () => {
+    const rules = {
+      'nitpicker/no-branch-in-composition-root': [
+        'error',
+        { compositionRootPattern: '^.*/src/a\\.ts$' },
+      ],
+      'nitpicker/no-process-access-outside-composition-root': [
+        'error',
+        { allowImportMetaEnv: true, allowBundlerEnv: false },
+      ],
+    };
+
+    expect(settingsOf(rules)).toEqual([
+      'no-branch-in-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
+    ]);
+    expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
+      'no-branch-in-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
+    ]);
+  });
+
   it('tells the request-text rule that the project trims request text in one place', () => {
     const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-trimmer-')));
     mkdirSync(path.join(directory, 'src'));
@@ -199,5 +231,32 @@ describe('conditions the engine asks about', () => {
       false,
       true,
     ]);
+  });
+
+  it('tells the mutation rule whether the project sets one error handler for every mutation', () => {
+    const noCentralHandler = condition(
+      'react-mutation-drops-failure',
+      'no-central-mutation-handler',
+    );
+    const answerFor = (client: string | undefined): boolean => {
+      const directory = realpathSync(
+        mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-mutations-')),
+      );
+      mkdirSync(path.join(directory, 'src'));
+      writeFileSync(path.join(directory, 'package.json'), '{}');
+      if (client !== undefined) {
+        writeFileSync(path.join(directory, 'src/client.ts'), client);
+      }
+      try {
+        return noCentralHandler('', path.join(directory, 'src/panel.tsx'));
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+
+    expect([
+      answerFor(undefined),
+      answerFor('export const cache = new MutationCache({ onError: report });'),
+    ]).toEqual([true, false]);
   });
 });

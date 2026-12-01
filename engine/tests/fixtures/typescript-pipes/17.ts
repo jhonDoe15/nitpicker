@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { Transform, PassThrough, Readable, pipeline } from 'node:stream'; export function run(query) { const stream = query.stream().pipe(new Transform()).pipe(new PassThrough()); stream.on('end', done); return stream; }

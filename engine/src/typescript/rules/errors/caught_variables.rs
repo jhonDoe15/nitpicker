@@ -23,7 +23,16 @@ fn const_alias<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<SymbolI
     }
 }
 
-/// The identifier ranges of every reference to the caught variables and to their `const` aliases.
+/// The identifier ranges of the given variables' references, sorted by position so `references_catch` can bisect.
+pub fn variable_ranges(scopes: &Scopes<'_, '_>, variables: &[SymbolId]) -> Vec<(u32, u32)> {
+    let mut ranges: Vec<(u32, u32)> =
+        variables.iter().flat_map(|symbol| scopes.references(*symbol)).map(|reference| (reference.identifier.start(), reference.identifier.end())).collect();
+    ranges.sort_unstable();
+    ranges.dedup();
+    ranges
+}
+
+/// The identifier ranges of every reference to the caught variables and to their `const` aliases, sorted by position.
 pub fn reference_ranges(scopes: &Scopes<'_, '_>, caught: &[SymbolId]) -> Vec<(u32, u32)> {
     let mut variables = caught.to_vec();
     for symbol in caught {
@@ -31,14 +40,12 @@ pub fn reference_ranges(scopes: &Scopes<'_, '_>, caught: &[SymbolId]) -> Vec<(u3
             variables.extend(const_alias(scopes, reference.identifier));
         }
     }
-    variables
-        .into_iter()
-        .flat_map(|symbol| scopes.references(symbol))
-        .map(|reference| (reference.identifier.start(), reference.identifier.end()))
-        .collect()
+    variable_ranges(scopes, &variables)
 }
 
-/// `referencesCatch`: some reference lies inside the expression.
+/// `referencesCatch`: some reference lies inside the expression. `ranges` must be sorted (identifier ranges never overlap,
+/// so the first range at or after the expression start has the smallest end among the candidates).
 pub fn references_catch(ranges: &[(u32, u32)], expression: Node) -> bool {
-    ranges.iter().any(|(start, end)| expression.start() <= *start && *end <= expression.end())
+    let first = ranges.partition_point(|(start, _)| *start < expression.start());
+    ranges.get(first).is_some_and(|(_, end)| *end <= expression.end())
 }

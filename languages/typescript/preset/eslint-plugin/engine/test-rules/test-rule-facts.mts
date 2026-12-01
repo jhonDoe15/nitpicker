@@ -4,13 +4,10 @@ import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocki
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
+import { kebab } from '../fact-builders.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 
 const layout = readLayout();
-
-export function kebab(word: string): string {
-  return word.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`);
-}
 
 export function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
   return (_filename, options) => {
@@ -28,7 +25,13 @@ function isIntegrationTest(filename: string): boolean {
   return layout.testRoots.some((root) => normalized.includes(`/${root}/integration/`));
 }
 
+function containerFixtureFact(filename: string): Record<string, string> {
+  return { fixture: String(layout.isTestFixture(filename, 'container-teardown.ts')) };
+}
+
 export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  ['bounded-container-teardown', { facts: containerFixtureFact }],
+  ['container-pause-requires-finally-unpause', { facts: containerFixtureFact }],
   [
     'integration-test-uses-approved-harness',
     {

@@ -66,8 +66,13 @@ impl Halves {
     pub fn template(self, element: &TemplateElement) -> String {
         match element.value.cooked {
             Some(cooked) => self.string(cooked),
-            None => self.from_units(TemplateText::of(element.value.raw.as_str()).read().into_iter()),
+            None => self.scanned(element.value.raw.as_str()),
         }
+    }
+
+    /// The compiler's text of a template part from its source text.
+    pub fn scanned(self, raw: &str) -> String {
+        self.from_units(TemplateText::of(raw).read().into_iter())
     }
 
     /// `JSON.stringify` of a string: a lone half is written as a `\udXXX` escape.

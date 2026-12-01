@@ -32,7 +32,14 @@ const COARSE_UNITS = new Set(['s', 'min']);
 
 function text(context: SourceContext, node: TSESTree.Node): string {
   const raw = context.sourceCode.getText(node).replaceAll(/\s+/gu, ' ');
-  return raw.length > MAX_TEXT ? `${raw.slice(0, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : raw;
+  if (raw.length <= MAX_TEXT) {
+    return raw;
+  }
+  const cut = raw.slice(0, MAX_TEXT - ELLIPSIS.length);
+  // Cut on a code point boundary so a split astral character never leaves a lone surrogate.
+  const last = cut.charCodeAt(cut.length - 1);
+  const whole = last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+  return `${whole}${ELLIPSIS}`;
 }
 
 function unitData(from: Unit, to: Unit, value: string): { factor: string; example: string } {

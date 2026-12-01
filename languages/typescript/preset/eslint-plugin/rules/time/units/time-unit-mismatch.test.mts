@@ -180,3 +180,23 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
     ],
   },
 );
+
+const LONG_KEY = `o["${'a'.repeat(33)}`;
+
+tester.run('time-unit-mismatch cuts long texts on a code point boundary', rule, {
+  valid: [],
+  invalid: [
+    invalid(
+      `export const f = (o: Record<string, { expSeconds: number }>) => ${LONG_KEY}\u{1F600}"].expSeconds < Date.now();`,
+      'mixedUnits',
+      {
+        left: `${LONG_KEY}...`,
+        leftUnit: 'seconds',
+        right: 'Date.now()',
+        rightUnit: 'milliseconds',
+        factor: '1000',
+        example: 'Date.now() / 1000',
+      },
+    ),
+  ],
+});

@@ -243,3 +243,51 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
     }
     Outcome::Leaves(found)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    /// A barrel of `modules` constant modules with one renaming re-export, and a load of the barrel.
+    fn barrel(name: &str, modules: usize) -> (PathBuf, Load) {
+        let root = std::env::temp_dir().join(format!("nitpicker-copied-constant-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        // Resolved paths are real paths, so the root must be one for the walk to ask about the files inside it.
+        let root = root.canonicalize().unwrap();
+        let mut index = String::new();
+        for number in 1..=modules {
+            fs::write(root.join(format!("mod-{number}.ts")), format!("export const MOD_{number} = 'value-{number}';\n")).unwrap();
+            index.push_str(&format!("export * from './mod-{number}';\n"));
+        }
+        index.push_str("export { MOD_1 as ALIAS_ONE } from './mod-1';\n");
+        fs::write(root.join("index.ts"), index).unwrap();
+        let load = Load { specifier: "./index".into(), names: Vec::new(), whole: true, target: root.join("index.ts") };
+        (root, load)
+    }
+
+    #[test]
+    fn a_renaming_reexport_does_not_multiply_the_leaves() {
+        let (root, load) = barrel("rename", 7);
+        let key = Value::Text("value-3".into()).key();
+        let Outcome::Leaves(found) = leaves(&root, &[&load], &key) else { panic!("the walk gave up on the barrel") };
+        // Only the barrel and the module holding the value can be production code or not: 2 files, 4 ways at most.
+        assert!(found.len() <= 4, "{} leaves", found.len());
+        assert!(found.iter().any(|leaf| leaf.entries.iter().any(|entry| entry.name == "MOD_3")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_renamed_constant_still_asks_about_the_module_it_would_shadow() {
+        let (root, load) = barrel("shadow", 2);
+        // `ALIAS_ONE` is also the name of a constant of mod-2, so which of the two the test sees depends on the layout.
+        fs::write(root.join("mod-2.ts"), "export const ALIAS_ONE = 'value-1';\nexport const MOD_2 = 'value-2';\n").unwrap();
+        let key = Value::Text("value-1".into()).key();
+        let relevant = relevant_files(&[load.target.as_path()], &key);
+        let names: HashSet<String> =
+            relevant.iter().filter_map(|file| Some(file.file_name()?.to_string_lossy().into_owned())).collect();
+        assert!(names.contains("mod-1.ts") && names.contains("mod-2.ts"), "{names:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+}

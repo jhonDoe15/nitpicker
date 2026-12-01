@@ -8,7 +8,7 @@ type Row = Vec<serde_json::Value>;
 
 const RULES: &str = concat!(
     "no-external-executables-in-unit-tests,no-internal-module-mocks,no-wait-for-with-fake-timers,preserve-error-cause,",
-    "require-error-listener,structured-catch-logging,time-unit-mismatch"
+    "require-error-listener,structured-catch-logging,time-unit-mismatch,no-throw,no-module-level-let,no-process-globals-outside-main-guard"
 );
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
@@ -42,4 +42,40 @@ fn coding_standards_findings_match_the_plugin() {
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-coding-standards.json")).expect("expected")).expect("json");
     assert_eq!(found, sorted(expected));
     assert!(asked > 0, "the module-mock fixture reports candidates for the caller to decide");
+}
+
+/// One catch with thousands of statements must cost time linear in its size: the rules once rescanned every reference of
+/// the caught variables for each call, and a generated catch body stalled the run (the engine call has no deadline).
+#[test]
+fn one_very_large_catch_block_stays_linear() {
+    const STATEMENTS: usize = 8000;
+    let directory = std::env::temp_dir().join(format!("nitpicker-engine-large-catch-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("directory");
+    let source = directory.join("large.ts");
+    let body = (0..STATEMENTS).map(|n| format!("logger.error(e.message); const a{n} = e; new AppError(\"m\", a{n});")).collect::<Vec<_>>().join("\n");
+    std::fs::write(&source, format!("try {{ run(); }} catch (e) {{\n{body}\n}}\n")).expect("source");
+    let list = directory.join("files.tsv");
+    std::fs::write(&list, format!("{}\tlarge.ts", source.display())).expect("list");
+    let found = directory.join("found.json");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", "preserve-error-cause,structured-catch-logging", "--files"])
+        .arg(&list)
+        .stdout(std::fs::File::create(&found).expect("output file"))
+        .spawn()
+        .expect("engine runs");
+    let started = std::time::Instant::now();
+    let finished = loop {
+        if child.try_wait().expect("wait").is_some() {
+            break true;
+        }
+        if started.elapsed() > std::time::Duration::from_secs(20) {
+            let _ = child.kill();
+            break false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert!(finished, "{STATEMENTS} statements in one catch took longer than 20 s");
+    let rows: Vec<Row> = serde_json::from_slice(&std::fs::read(&found).expect("output")).expect("json");
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(rows.len(), STATEMENTS, "each logger.error(e.message) is reported once");
 }

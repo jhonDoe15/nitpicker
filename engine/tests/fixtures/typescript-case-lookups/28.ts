@@ -1,0 +1,1 @@
+function f(someVeryLongCollectionHolder, name) { someVeryLongCollectionHolder.registry.entries.byName.set(name.toLowerCase(), 1); return someVeryLongCollectionHolder.registry.entries.byName.get(name); }

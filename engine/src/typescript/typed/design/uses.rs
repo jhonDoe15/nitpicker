@@ -111,6 +111,24 @@ fn is_untyped(cx: &mut Cx, kind: &Type) -> Found<bool> {
     Ok(kind.flags & (type_flags::ANY | type_flags::UNKNOWN) != 0 || cx.type_text(kind, None)? == "any[]")
 }
 
+/// The text the compiler writes for a type annotation that is one plain keyword. Such a type has no
+/// project entry and needs no question to the compiler.
+fn keyword_type_text(kind: u32) -> Option<&'static str> {
+    Some(match kind {
+        K::STRING_KEYWORD => "string",
+        K::NUMBER_KEYWORD => "number",
+        K::BOOLEAN_KEYWORD => "boolean",
+        K::BIG_INT_KEYWORD => "bigint",
+        K::SYMBOL_KEYWORD => "symbol",
+        K::OBJECT_KEYWORD => "object",
+        K::VOID_KEYWORD => "void",
+        K::NEVER_KEYWORD => "never",
+        K::UNKNOWN_KEYWORD => "unknown",
+        K::ANY_KEYWORD => "any",
+        _ => return None,
+    })
+}
+
 /// The project type a parameter has, and the text its type is reported as.
 fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<usize>, Option<String>)> {
     let table = cx.table(scope.file);
@@ -119,6 +137,9 @@ fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<u
     let infers = t.child(parameter, "initializer").is_some() || cx.registry.sites[scope.site].callback;
     if type_node.is_none() && !infers {
         return Ok((None, None));
+    }
+    if let Some(text) = type_node.and_then(|node| keyword_type_text(t.kind(node.node))) {
+        return Ok((None, Some(text.to_string())));
     }
     let kind: Option<Rc<Type>> = match type_node {
         Some(node) => cx.type_of_node(node)?.map(Rc::new),
@@ -474,4 +495,17 @@ pub fn read_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
             fact
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_keyword_annotations_are_written_without_asking() {
+        assert_eq!(keyword_type_text(K::STRING_KEYWORD), Some("string"));
+        assert_eq!(keyword_type_text(K::BOOLEAN_KEYWORD), Some("boolean"));
+        assert_eq!(keyword_type_text(K::TYPE_REFERENCE), None);
+        assert_eq!(keyword_type_text(K::UNDEFINED_KEYWORD), None);
+    }
 }

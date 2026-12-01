@@ -131,6 +131,7 @@ pub fn module_of(file: &Path) -> Arc<Module> {
         let mut held = cache.lock().expect("lock");
         if held.bytes > BUDGET {
             *held = Cache::default();
+            closures().lock().expect("lock").clear();
         }
         held.slots.entry(file.to_path_buf()).or_default().clone()
     };
@@ -148,8 +149,19 @@ pub fn module_of(file: &Path) -> Arc<Module> {
     module
 }
 
-/// The modules the target reaches through re-exports, as far as the walks go, whatever the layout says.
-pub fn closure(target: &Path) -> Vec<(PathBuf, Arc<Module>)> {
+type Closure = Arc<Vec<(PathBuf, Arc<Module>)>>;
+
+fn closures() -> &'static Mutex<HashMap<PathBuf, Closure>> {
+    static CLOSURES: OnceLock<Mutex<HashMap<PathBuf, Closure>>> = OnceLock::new();
+    CLOSURES.get_or_init(Mutex::default)
+}
+
+/// The modules the target reaches through re-exports, as far as the walks go, whatever the layout says. The walk
+/// runs once for each target: every value the test copies asks for the same closure.
+pub fn closure(target: &Path) -> Closure {
+    if let Some(known) = closures().lock().expect("lock").get(target) {
+        return known.clone();
+    }
     let mut found: Vec<(PathBuf, Arc<Module>)> = Vec::new();
     let mut seen = HashSet::from([target.to_path_buf()]);
     let mut pending = vec![(target.to_path_buf(), 0usize)];
@@ -167,6 +179,8 @@ pub fn closure(target: &Path) -> Vec<(PathBuf, Arc<Module>)> {
         }
         found.push((file, module));
     }
+    let found = Arc::new(found);
+    closures().lock().expect("lock").insert(target.to_path_buf(), found.clone());
     found
 }
 
@@ -175,33 +189,70 @@ pub fn reachable_keys(target: &Path) -> HashSet<Key> {
     closure(target).iter().flat_map(|(_, module)| module.constants.iter().map(|(_, value)| value.key())).collect()
 }
 
+/// The names each module's constants are exported under from the target, along every re-export path that reaches
+/// the module: a renaming re-export gives a constant another name there than the one it has in its own file.
+fn exported_names(target: &Path) -> HashMap<PathBuf, Vec<(String, Key)>> {
+    let mut names: HashMap<PathBuf, Vec<(String, Key)>> = HashMap::new();
+    let mut seen: HashSet<(PathBuf, Vec<Vec<(String, String)>>)> = HashSet::new();
+    // Each state carries the renames of the re-exports it came through, the one nearest the target first.
+    let mut pending = vec![(target.to_path_buf(), 0usize, Vec::<Vec<(String, String)>>::new())];
+    while let Some((file, depth, renames)) = pending.pop() {
+        if !seen.insert((file.clone(), renames.clone())) {
+            continue;
+        }
+        let module = module_of(&file);
+        let rename = |head: &str| {
+            let mut name = head.to_string();
+            for layer in renames.iter().rev() {
+                name = layer.iter().find(|(_, local)| *local == name)?.0.clone();
+            }
+            Some(name)
+        };
+        let held = names.entry(file.clone()).or_default();
+        for (name, value) in &module.constants {
+            if let Some(exported) = renamed_head(name, rename) {
+                held.push((exported, value.key()));
+            }
+        }
+        if depth < MAX_REEXPORT_DEPTH {
+            for reexport in &module.reexports {
+                let Some(next) = reexport.target(&file) else { continue };
+                let mut outer = renames.clone();
+                if let Some(listed) = &reexport.names {
+                    outer.push(listed.clone());
+                }
+                pending.push((next, depth + 1, outer));
+            }
+        }
+    }
+    names
+}
+
 /// The modules whose layout answer can change what the loads give for `key`: those that hold it, those a walk
-/// passes through to reach them, and those that hold a constant of the same name, which would come first.
+/// passes through to reach them, and those that export a constant under a name a holder's constant is exported
+/// under, which would come first. Names are compared as the target sees them, after the renames of the re-exports.
 pub fn relevant_files(targets: &[&Path], key: &Key) -> HashSet<PathBuf> {
     let mut relevant = HashSet::new();
     for target in targets {
         let files = closure(target);
         let holds = |module: &Module| module.constants.iter().any(|(_, value)| value.key() == *key);
-        let holders = files.iter().filter(|(_, module)| module.unparsed || holds(module)).map(|(file, _)| file);
-        let held: HashSet<&str> = files
-            .iter()
-            .flat_map(|(_, module)| module.constants.iter().filter(|(_, value)| value.key() == *key))
+        let exported = exported_names(target);
+        let held: HashSet<&str> = exported
+            .values()
+            .flatten()
+            .filter(|(_, value)| value == key)
             .map(|(name, _)| name.as_str())
             .collect();
-        let aliased = |reexport: &Reexport| {
-            reexport.names.as_ref().is_some_and(|names| names.iter().any(|(exported, local)| exported != local))
-        };
-        let renamed = files.iter().any(|(_, module)| module.reexports.iter().any(aliased));
-        let mut marked: HashSet<PathBuf> = holders.cloned().collect();
-        for (file, module) in &files {
-            let same = module.constants.iter().any(|(name, _)| renamed || held.contains(name.as_str()));
-            if same {
+        let mut marked: HashSet<PathBuf> =
+            files.iter().filter(|(_, module)| module.unparsed || holds(module)).map(|(file, _)| file.clone()).collect();
+        for (file, names) in &exported {
+            if names.iter().any(|(name, _)| held.contains(name.as_str())) {
                 marked.insert(file.clone());
             }
         }
         loop {
             let before = marked.len();
-            for (file, module) in &files {
+            for (file, module) in files.iter() {
                 let targets = module.reexports.iter().filter_map(|reexport| reexport.target(file));
                 if targets.into_iter().any(|target| marked.contains(&target)) {
                     marked.insert(file.clone());

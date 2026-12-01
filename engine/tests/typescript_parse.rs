@@ -30,8 +30,9 @@ fn scratch(name: &str) -> PathBuf {
 fn cases(name: &str) -> Vec<(String, String)> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-parse").join(name);
     let written = std::fs::read_to_string(path).expect("cases");
-    written
-        .split("=== ")
+    // A case starts at a line `=== <name>`; an `===` inside a case's text does not start one.
+    format!("\n{written}")
+        .split("\n=== ")
         .skip(1)
         .map(|case| {
             let (name, text) = case.split_once('\n').expect("case name");
