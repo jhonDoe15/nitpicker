@@ -1712,7 +1712,7 @@ the line of a merged finding, `var` loop variables, pattern switch guards) are i
 ### Thread patterns
 
 Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/concurrent/`, labs in
-`tests/fixtures/spotbugs/atomicity*` and `unsync_get`).
+`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait` and `mismatched_wait`).
 
 - SharedVariableAtomicityDetector (AT_STALE_THREAD_WRITE_OF_PRIMITIVE, AT_NONATOMIC_64BIT_PRIMITIVE,
   AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE), priority 2, level `warning`, place: the field. It looks at one class
@@ -1738,11 +1738,29 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
 - UG_SYNC_SET_UNSYNC_GET, priority 2, level `warning`, place: the setter: a non-static, non-private method `getX`
   with a body that is not `synchronized`, in a class with a `synchronized` non-static `setX` (same suffix, any
   parameters), on the getter's first line.
+- SWL_SLEEP_WITH_LOCK_HELD (FindSleepWithLockHeld), priority 2, level `warning`, place: the method: a call of
+  `Thread.sleep` (any overload, also through a value of type `Thread`; not `TimeUnit.sleep`, nor `sleep` through a
+  subclass of `Thread`) while a monitor is held. A monitor is held inside a `synchronized` block and, for the whole
+  method, by a `synchronized` method (the receiver, or the class when it is `static`; Lombok's `@Synchronized` locks
+  the field it names, else `$lock` or `$LOCK`). A `lock()` on a `java.util.concurrent` lock holds nothing here. A
+  lambda, an anonymous class or a local class in a `synchronized` block is another method and holds nothing of it.
+  One finding per method (a lambda is a method), on the first such call.
+- TLW_TWO_LOCK_WAIT (FindTwoLockWait), priority 1, level `warning`, place: the method: a `wait` call with two
+  different monitors held, in a class where a method or lambda also calls `notify` or `notifyAll` with two different
+  monitors held (without such a call SpotBugs reports nothing). Monitors are different when written differently
+  after parentheses, casts, `this.` and a local assigned once are looked through, so a nested `synchronized (a)` in
+  `synchronized (a)` is one. One finding per `wait` call.
+- MWN_MISMATCHED_WAIT and MWN_MISMATCHED_NOTIFY (FindMismatchedWaitOrNotify), priority 3, level `note`, place: the
+  method: in a method or lambda that has a `synchronized` block (a method whose only lock is its `synchronized`
+  modifier is not looked at), a `wait`, `notify` or `notifyAll` whose receiver (`this` without one) is none of the
+  monitors held there, also when none is held. One finding per method and pattern, on the first such call.
+
+The three were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 and the other lock
-detectors of #2522 still run in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2, SynchronizeAndNullCheckField and
+ResourceInMultipleThreadsDetector of #2522 still run in SpotBugs.
 
 ### Naming, unread fields, random and initialization
 

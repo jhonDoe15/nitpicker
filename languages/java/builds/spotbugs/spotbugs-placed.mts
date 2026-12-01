@@ -92,6 +92,22 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Unsynchronized get method, synchronized set method',
     levels: { 2: WARNING },
   },
+  SWL_SLEEP_WITH_LOCK_HELD: {
+    text: 'Method calls Thread.sleep() with a lock held',
+    levels: { 2: WARNING },
+  },
+  TLW_TWO_LOCK_WAIT: {
+    text: 'Wait with two locks held',
+    levels: { 1: WARNING },
+  },
+  MWN_MISMATCHED_WAIT: {
+    text: 'Mismatched wait()',
+    levels: { 3: NOTE },
+  },
+  MWN_MISMATCHED_NOTIFY: {
+    text: 'Mismatched notify()',
+    levels: { 3: NOTE },
+  },
   WMI_WRONG_MAP_ITERATOR: {
     text: 'Inefficient use of keySet iterator instead of entrySet iterator',
     levels: { 2: NOTE },
