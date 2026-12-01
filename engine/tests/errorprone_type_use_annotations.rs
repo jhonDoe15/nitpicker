@@ -3,7 +3,9 @@
 use std::process::Command;
 
 fn findings(source: &str, check: &str) -> Vec<(u64, String)> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-engine-type-use-{check}-{}", std::process::id()));
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("nitpicker-engine-type-use-{check}-{}-{run}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join("Annotated.java"), source).expect("source");
     for (path, targets) in [("org/jspecify/annotations", "ElementType.TYPE_USE"), ("androidx/annotation", "{ElementType.METHOD, ElementType.PARAMETER, ElementType.FIELD}")] {
@@ -64,4 +66,31 @@ fn a_declaration_annotation_after_type_parameters_is_misplaced() {
     assert_eq!(rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(), vec![10, 11], "{rows:?}");
     assert!(rows[0].1.contains("@Deprecated is not a TYPE_USE annotation, so should appear before any modifiers and after Javadocs"), "{rows:?}");
     assert!(rows[1].1.contains("@Nullable is not a TYPE_USE annotation"), "{rows:?}");
+}
+
+const PARAMETERS: &str = "import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+class Outer {
+  class In {
+    In(@Nullable Outer Outer.this) {}
+  }
+
+  class Plain {}
+
+  void l(String @org.jspecify.annotations.Nullable @NonNull ... s) {}
+}
+";
+
+#[test]
+fn a_constructor_receiver_parameter_keeps_the_class_inner() {
+    let rows = findings(PARAMETERS, "ClassCanBeStatic");
+    assert_eq!(rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(), vec![9], "{rows:?}");
+}
+
+#[test]
+fn a_qualified_annotation_before_a_spread_is_reported() {
+    let rows = findings(PARAMETERS, "UnnecessarilyFullyQualified");
+    assert_eq!(rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(), vec![11], "{rows:?}");
+    assert!(rows[0].1.contains("org.jspecify.annotations.Nullable"), "{rows:?}");
 }

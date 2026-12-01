@@ -315,6 +315,14 @@ pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> boo
     found
 }
 
+/// A constructor with a receiver parameter (`In(Outer Outer.this)`) names the enclosing instance, which a static class has none of.
+fn declares_receiver(class: Node) -> bool {
+    let Some(body) = class.child_by_field_name("body") else { return false };
+    named_children(body).into_iter().filter(|member| member.kind() == "constructor_declaration").any(|constructor| {
+        constructor.child_by_field_name("parameters").is_some_and(|list| children(list).iter().any(|parameter| parameter.kind() == "receiver_parameter"))
+    })
+}
+
 pub fn class_can_be_static(context: &Context, node: Node) {
     if node.kind() != "class_declaration" {
         return;
@@ -328,7 +336,7 @@ pub fn class_can_be_static(context: &Context, node: Node) {
     if outer_decl.kind() == "object_creation_expression" || outer_decl.kind() == "enum_constant" || has_modifier(node, "static") {
         return;
     }
-    if super::compiled::static_class(context, node) {
+    if super::compiled::static_class(context, node) || declares_receiver(node) {
         return;
     }
     let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else { return };

@@ -74,19 +74,23 @@ pub(super) struct Mark<'t> {
     pub(super) scope: Node<'t>,
     pub(super) start: usize,
     pub(super) end: usize,
+    /// Where the annotation's name starts and ends, without the `@` and the arguments.
+    pub(super) name: (usize, usize),
     written: String,
 }
 
 impl<'t> Mark<'t> {
     fn of(context: &Context, annotation: Node<'t>) -> Self {
-        let written = annotation.child_by_field_name("name").map_or("", |name| context.text(name)).to_string();
-        Mark { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), written }
+        let name = annotation.child_by_field_name("name");
+        let written = name.map_or("", |name| context.text(name)).to_string();
+        let name = name.map_or((annotation.start_byte(), annotation.start_byte()), |name| (name.start_byte(), name.end_byte()));
+        Mark { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), name, written }
     }
 
     fn written(context: &Context, scope: Node<'t>, written: &Written) -> Self {
         let text = &context.file.text;
         let name: String = text[written.name.0..written.name.1].chars().filter(|character| !character.is_whitespace()).collect();
-        Mark { scope, start: written.start, end: written.end, written: name }
+        Mark { scope, start: written.start, end: written.end, name: written.name, written: name }
     }
 
     fn simple(&self) -> &str {
