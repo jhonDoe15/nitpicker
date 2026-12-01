@@ -168,3 +168,19 @@ a?.b = 1;
 === regex-repeated-flag.ts
 // oxc stops at the repeated regular expression flag and leaves no tree to lint
 /a/gg;
+=== class-name-written.ts
+class s { m() { return s; } }
+s = 1;
+=== class-name-written-in-body.ts
+class s { m() { s = 1; } }
+export {};
+=== namespace-without-values-written.ts
+arr = 1;
+namespace arr { export type X = 1 }
+=== namespace-without-values-declared.ts
+declare namespace arr {}
+arr;
+=== decorator-before-export-names-type-parameter.ts
+@dec(name) export class C<name> {}
+=== enum-member-named-by-string.ts
+enum E { 'name' = 1, B = name }
