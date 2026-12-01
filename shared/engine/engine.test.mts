@@ -5,9 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { engineCandidates, findEngine } from './engine-binary.mts';
 import {
   engineFindings,
+  engineTrace,
+  fallbackLines,
   parsedFiles,
   readEngineLines,
   readEngineLinesSync,
+  traceLines,
 } from './engine-rows.mts';
 import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
 
@@ -156,5 +159,43 @@ describe('reading what the engine wrote', () => {
     const values = [...readEngineLinesSync(file, parsedLine)];
     rmSync(directory, { recursive: true });
     expect(values).toEqual([{ file: 'a.ts' }, { text: long }, { file: 'b.ts' }]);
+  });
+});
+
+describe('tracing the files that fall back to ESLint', () => {
+  const findings = [
+    { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+    {
+      file: 'b.ts',
+      rule: '!types',
+      line: 1,
+      column: 1,
+      message: 'the file is not in the TypeScript project',
+    },
+    { file: 'c.ts', rule: 'some-rule', line: 3, column: 1, message: 'a finding' },
+  ];
+
+  it('names one line per marker row and skips the findings of rules', () => {
+    expect(fallbackLines(findings)).toEqual([
+      'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
+      'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
+    ]);
+  });
+
+  it('gives the writer only when the trace variable is set', () => {
+    function write(): void {}
+
+    expect([engineTrace({ NITPICKER_ENGINE_TRACE: '1' }, write), engineTrace({}, write)]).toEqual([
+      write,
+      undefined,
+    ]);
+  });
+
+  it('hands each line to the trace when there is one and drops them when there is none', () => {
+    const written: string[] = [];
+    traceLines((line) => written.push(line), ['a\n', 'b\n']);
+    traceLines(undefined, ['c\n']);
+
+    expect(written).toEqual(['a\n', 'b\n']);
   });
 });

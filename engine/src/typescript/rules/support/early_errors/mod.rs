@@ -52,22 +52,27 @@ pub use syntax::Verdict;
 /// Whether typescript-estree refuses the parsed file: a parse error other than an `await` or `yield` placement, or
 /// syntax its own checks reject. A file oxc read as a script that ESLint reads as a module is to be parsed again.
 pub fn parsed(file: &ParsedFile) -> Verdict {
-    if file.panicked || file.errors.iter().any(|error| !PLACEMENTS.contains(&error.as_str())) {
-        return Verdict::Refused;
+    if file.panicked {
+        return Verdict::Refused("the parser gave up".to_string());
+    }
+    if let Some(error) = file.errors.iter().find(|error| !PLACEMENTS.contains(&error.as_str())) {
+        return Verdict::Refused(error.clone());
     }
     syntax::verdict(file.program, file.text, file.path)
 }
 
-pub fn refused(built: &SemanticBuilderReturn) -> bool {
+/// The message of the first semantic diagnostic typescript-estree would also refuse, or the scoping it reads
+/// differently.
+pub fn refused(built: &SemanticBuilderReturn) -> Option<String> {
     if divergences::differs(&built.semantic) {
-        return true;
+        return Some("scoping typescript-estree reads differently".to_string());
     }
     if built.diagnostics.is_empty() {
-        return false;
+        return None;
     }
     let allowed = redeclarations::shared_redeclarations(&built.semantic);
     let members = redeclarations::class_member_names(&built.semantic);
-    built.diagnostics.iter().any(|diagnostic| {
+    built.diagnostics.iter().find(|diagnostic| {
         let spans: Vec<u32> = diagnostic.labels.iter().filter_map(|label| u32::try_from(label.offset()).ok()).collect();
         let redeclared = diagnostic.message.ends_with("has already been declared");
         let message = diagnostic.message.as_ref();
@@ -77,6 +82,6 @@ pub fn refused(built: &SemanticBuilderReturn) -> bool {
             || message.starts_with("Private identifier '") && message.ends_with("is not allowed outside class bodies");
         let twice = matches!(spans[..], [first, again] if members.contains(&first) && members.contains(&again));
         !(placement || redeclared && (twice || matches!(spans[..], [first, again] if allowed.contains(&(first, again)))))
-    })
+    }).map(|diagnostic| diagnostic.message.to_string())
 }
 

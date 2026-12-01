@@ -104,6 +104,10 @@ export function nameOf(node: unknown): string | undefined {
   return isNode(node) && 'name' in node && typeof node.name === 'string' ? node.name : undefined;
 }
 
+export function propertyName(node: TSESTree.MemberExpression): string | undefined {
+  return node.computed ? undefined : nameOf(node.property);
+}
+
 export function requiredLiteral(
   init: TSESTree.Node | null | undefined,
 ): TSESTree.Literal['value'] | undefined {

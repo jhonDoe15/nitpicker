@@ -11,8 +11,10 @@ import {
   type Translation,
   planOf,
 } from './plan/oxlint-shapes.mts';
-import { withEngineLint, withTypedCoverage } from './run/engine-pass.mts';
+import { withEngineLint } from './run/engine-pass.mts';
+import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
+import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import { mergeResults } from './run/merged-results.mts';
 import { residualResults, residualRun } from './run/residual-run.mts';
 import { withTreeFile } from './stage/tree-file.mts';
@@ -67,6 +69,7 @@ type StagedLint = {
   readonly environment: Environment;
   readonly projectConfigPath: string | undefined;
   readonly runEslintCli: RunEslintCli;
+  readonly trace?: Trace | undefined;
 };
 
 export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
@@ -93,6 +96,7 @@ async function lintStage({
   environment,
   projectConfigPath,
   runEslintCli,
+  trace,
   plan,
   files,
   stage,
@@ -107,7 +111,7 @@ async function lintStage({
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;
   const { results, residual } = await withEngineLint(
-    { plan, projectRoot, projectConfigPath, environment, timeoutMs },
+    { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace },
     (engine) =>
       lintUntilAccepted({
         plan: withTypedCoverage(plan, engine.coverage),

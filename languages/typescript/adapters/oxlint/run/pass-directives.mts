@@ -1,7 +1,7 @@
 import type { LintMessage, LintResult } from '../plan/oxlint-shapes.mts';
 import { unusedDirectiveMessage, unusedRuleIds } from '../../eslint/merge/directive-messages.mts';
 
-type Pass = { readonly typeAware: boolean; readonly results: readonly LintResult[] };
+export type Pass = { readonly typeAware: boolean; readonly results: readonly LintResult[] };
 
 const UNUSED_DIRECTIVE = 'Unused eslint-disable directive';
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { createProject, lintProject, presetModule } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, reportedLines, writeStubEngine } from '../test-support/engine-stub.mts';
 
@@ -149,25 +150,45 @@ describe('typed plugin rules handed to the engine', () => {
     'src/domain/record.ts': mutating,
   });
   removedAfterAll(typedRoot);
+  const legacyRoot = createProject('nitpicker-engine-typed-legacy-', {
+    'policy.mjs': typedPolicy,
+    'package.json': JSON.stringify({ name: 'app' }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { strict: true, types: [], lib: ['ES2022'], baseUrl: '.' },
+      include: ['src/**/*.ts'],
+    }),
+    'src/domain/record.ts': mutating,
+  });
+  removedAfterAll(legacyRoot);
+
+  async function typedLines(root: string): Promise<(string | undefined)[]> {
+    const results = await lintProject({
+      root,
+      patterns: ['src/**/*.ts'],
+      projectConfigName: 'tsconfig.json',
+    });
+    return results.flatMap(({ messages }) =>
+      messages.map(({ ruleId, line, column, message }) =>
+        [line, column, ruleId, message.split(' changes')[0]?.split(', and ')[1]].join(' | '),
+      ),
+    );
+  }
+  const expected = [
+    '2 | 3 | nitpicker/no-mutating-method-in-domain | Set.add',
+    '3 | 3 | nitpicker/no-mutating-method-in-domain | Date.setTime',
+  ];
 
   it.skipIf(findEngine(process.env) === undefined)(
     'replays the findings without the residual ESLint pass',
     async () => {
-      const results = await lintProject({
-        root: typedRoot,
-        patterns: ['src/**/*.ts'],
-        projectConfigName: 'tsconfig.json',
-      });
-      const lines = results.flatMap(({ messages }) =>
-        messages.map(({ ruleId, line, column, message }) =>
-          [line, column, ruleId, message.split(' changes')[0]?.split(', and ')[1]].join(' | '),
-        ),
-      );
+      expect(await typedLines(typedRoot)).toEqual(expected);
+    },
+  );
 
-      expect(lines).toEqual([
-        '2 | 3 | nitpicker/no-mutating-method-in-domain | Set.add',
-        '3 | 3 | nitpicker/no-mutating-method-in-domain | Date.setTime',
-      ]);
+  it.skipIf(findEngine(process.env) === undefined || nativeCompilerPath() === undefined)(
+    'replays the same findings for a config with options TypeScript 7 removed',
+    async () => {
+      expect(await typedLines(legacyRoot)).toEqual(expected);
     },
   );
 });

@@ -70,4 +70,5 @@ fn every_file_stays_with_the_plugin_without_the_compiler() {
     let rows = lint(&[std::ffi::OsStr::new("--compiler"), missing.as_os_str()], "missing");
     let rules: Vec<&str> = rows.iter().map(|row| row[1].as_str().unwrap_or_default()).collect();
     assert_eq!(rules, ["!types"; 27]);
+    assert!(rows.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{rows:?}");
 }

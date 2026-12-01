@@ -22,6 +22,7 @@ import { detectPackageManager } from './dependency-graph/package-managers/detect
 import { installedDependencies } from './dependency-graph/installed-dependencies.mts';
 import { missingDependenciesMessage } from './dependency-graph/package-managers/install.mts';
 import { runLintEngine } from './lint-engine/lint-engine.mts';
+import { engineTrace } from '../../../shared/engine/engine-rows.mts';
 import { normalizeEslintResults } from './eslint/normalize.mts';
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
@@ -73,6 +74,9 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
       projectConfigPath: installedPolicyFiles.at(0)?.targetPath,
       policyConfigPath: policyConfig.canonicalPath,
       testEnvironments,
+      trace: engineTrace({ ...process.env, ...options.environment }, (line) =>
+        process.stderr.write(line),
+      ),
     });
     const findings = normalizeEslintResults({
       value: results,

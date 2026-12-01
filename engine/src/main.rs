@@ -267,6 +267,8 @@ fn typescript_structure(args: &[String]) {
 /// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. The
 /// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for
 /// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
+/// `testing-library/fallback-utils-module=<suffix>` is the module for a file under `--testing-library-scope` that
+/// reaches no helper through its imports (empty for none); the scope check stays on.
 /// A row of the output is file, rule, line, column and message, then the end line and column of a reported range (null
 /// for a point), then, when the finding holds only if the caller agrees, the `[kind, value]` questions to ask.
 /// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's

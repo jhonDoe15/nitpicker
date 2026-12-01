@@ -576,7 +576,7 @@ Per-item caches: `nitpicker/no-per-item-cache-growth` (production source, in `es
 module-level or field `Map` or `WeakMap` that a loop fills with one entry per item and reads back only for the same
 item, when nothing removes the entries. The map grows with the number of items; the allowed form keeps the value in a
 local of the loop body or deletes the entry when the item is done. Java has `PerItemCacheGrowth` (main PMD ruleset,
-also broad) for a private `HashMap`, `ConcurrentHashMap` or `WeakHashMap` field used only that way.
+also broad) for a private `HashMap`, `ConcurrentHashMap` or `WeakHashMap` field used only that way, and Python has `per-item-cache-growth` (a broad script rule) for a module-level or `self` dict used only that way.
 
 Aggregate packages for one member: `nitpicker/no-aggregate-package-for-one-member` (production source, in
 `eslint-lint`) reports a `require`, dynamic `import` or static `import` of `typescript-eslint` used only through
@@ -668,6 +668,12 @@ literal with literal arguments, and `Class.forName("literal")`, in a loop or ite
 Kotlin has `ConstantLookupInLoop` (`kotlin-source`) for the same lookups on `X::class.java` and
 `Class.forName("literal")`, and Python has `constant-lookup-in-loop`. Go follows in #2133.
 
+`nitpicker/no-package-lookup-per-item` (production source, in `eslint-lint`) reports a lookup of an installed
+package or module file (`createRequire(...)`, `require.resolve`, `import.meta.resolve`, `findPackageJSON`) whose
+arguments do not change from item to item, in a loop, an iteration callback or a function of the same file called
+from one. Not reported: a function that keeps the result in an outer variable or reads a `Map` first, or a lookup
+whose argument is the item. The fix is to look it up once per process or per folder and keep the result.
+
 `nitpicker/no-subtree-search-per-ancestor` (production source, in `eslint-lint`) reports a loop that
 climbs a parent chain and searches the children or the whole subtree of every level without testing
 the level's kind first. Java has `SubtreeSearchPerAncestor` (main PMD ruleset) for a loop that
@@ -749,7 +755,7 @@ first read three or more statements later after statements that do work (calls o
 `JSON`), do not mention `task` and do not leave the block. Java runs the same check as `pmd/EarlyWaitOnStartedWork` on
 `Future.get()`, `get(timeout, unit)` and `join()` of a future started by `supplyAsync`, `runAsync`, `submit`, `schedule`
 or `sendAsync`, and on `Thread.join()` of a thread started in the same block whose lambda only calls methods of locals
-created in the block before it (its result is first used where a later statement reads one of those locals).
+created in the block before it (its result is first used where a later statement reads one of those locals). Python has `early-wait-on-started-work` (a broad script rule) for `r = await task` of a task started by `create_task`, `ensure_future` or `run_in_executor`, and `r = fut.result()` of a future from `.submit(...)`, in the same block.
 
 `nitpicker/no-accumulating-group-spread` (production source, in `eslint-lint`) reports a group of a
 `Map` or object spread into a new array that replaces it on every step of a loop or iteration
@@ -769,6 +775,12 @@ kind is read from it.
 `nitpicker/no-filtered-positional-pairing` (production source, in `eslint-lint`) reports a list that
 is filtered and then paired by position (an index callback, a counted loop, `zip`) with a list that
 was not filtered the same way.
+
+`nitpicker/no-pair-generator-per-cell` (production source, in `eslint-lint`) reports a `for...of` that
+destructures each item of a generator function declared in the same file and indexes an array with the
+parts, when the generator yields an array or object literal built inside two or more nested loops. Not
+reported: a loop that exits early with `break` or `return`, a generator that yields existing values, or a
+consumer that does not index with the destructured parts. The fix is to loop over the two lists directly.
 
 `nitpicker/no-replacing-collection-merge` (production source, in `eslint-lint`) reports maps of
 collections merged from several sources with `set` or `Object.assign`, which replaces the values of
@@ -791,6 +803,16 @@ in the file. Java has `ScanPerCallOverFixedCollection` (main PMD ruleset) for th
 or iteration callback when no argument depends on the pass and the cache is not stored. Java has
 `CachePerInnerUnit` (main PMD ruleset) for the same shape. The second form of the pattern, a component
 rebuilt from the same input without its caches, is left to review.
+
+`nitpicker/no-unreleased-solver` (production source, in `eslint-lint`) reports a z3 `Solver`, `Optimize` or
+`Fixedpoint` (`new <ctx>.Solver()`) bound to a local that is not released (`release()` or `delete()`) in a `finally`
+or before each return, when the function runs in a loop, a parallel map, a message or event handler, or is called from
+one in the same file. A solver that escapes the function is not reported.
+
+`nitpicker/no-parse-held-across-project-read` (production source, in `eslint-lint`) reports a local built by mapping a
+named file list with a parse or read call per item (`parse*`, `read*`, `JSON.parse`) that is not used from a later
+whole-list read or parse of the same list (`parse*`, `read*`, `load*`, `scan*`, `exec*`, `spawn*`) onward. The parse
+stays reachable during the second read, so the two peaks add up; the fix is a separate function for the parse.
 
 Per-item I/O: `nitpicker/no-io-in-loop` (production source, in `eslint-lint`, type-aware) reports a
 database query once per item of a loop or iteration callback (also inside `Promise.all(items.map(...))`, a

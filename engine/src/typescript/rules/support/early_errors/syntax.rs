@@ -11,10 +11,9 @@ use std::collections::HashSet;
 
 /// What the checks make of a file: linted, refused, or one ESLint reads as a module where oxc read `await` at the
 /// top level as a name, so that it has to be parsed again as a module.
-#[derive(PartialEq)]
 pub enum Verdict {
     Linted,
-    Refused,
+    Refused(String),
     Module,
 }
 
@@ -31,8 +30,8 @@ pub fn verdict(program: &Program, text: &str, path: &str) -> Verdict {
         gap_start = end;
     }
     match (check.refused, check.awaited) {
-        (true, _) => Verdict::Refused,
-        (false, true) if program.source_type.is_module() => Verdict::Refused,
+        (true, _) => Verdict::Refused("syntax typescript-estree refuses".to_string()),
+        (false, true) if program.source_type.is_module() => Verdict::Refused("await read as a name at the top level of a module".to_string()),
         (false, true) => Verdict::Module,
         (false, false) => Verdict::Linted,
     }

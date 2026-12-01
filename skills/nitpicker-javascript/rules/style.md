@@ -125,6 +125,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
 - Look an element up by a constant selector, or parse a constant URL, once before a loop, not on every
   pass (`nitpicker/no-constant-lookup-in-loop`).
+- Look an installed package or module file up once per process or per folder and keep the result, not with
+  `createRequire`, `require.resolve` or `findPackageJSON` again for every item
+  (`nitpicker/no-package-lookup-per-item`).
 - Climbing to the root, test each level's kind before searching its children or subtree, or use
   `el.closest(selector)`; a `querySelector` or a scan of `children` at every level costs depth times width
   (`nitpicker/no-subtree-search-per-ancestor`).
@@ -140,6 +143,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   replacing it with `set` or `Object.assign` (`nitpicker/no-replacing-collection-merge`).
 - Pair two lists by position before filtering either of them, never after
   (`nitpicker/no-filtered-positional-pairing`).
+- Loop over two lists with plain nested `for...of` loops, not a generator that builds a new `[a, b]` for
+  every cell (`nitpicker/no-pair-generator-per-cell`).
 - List a directory with `{ withFileTypes: true }` and ask each entry its kind, instead of a `stat`
   call per entry (`nitpicker/no-stat-per-listed-entry`).
 - Parse a field that many items share (a message, a rule, a path) once per distinct value, not once
@@ -149,6 +154,11 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Index an unchanging collection once instead of scanning it in a function called from a loop or many
   places (`nitpicker/no-scan-per-call-over-fixed-collection`), and create a cache once for the unit its
   answers hold for, not on every pass of an inner loop (`nitpicker/no-cache-per-inner-unit`).
+- Release a z3 `Solver`, `Optimize` or `Fixedpoint` created for one check in a `finally` after the check, when the
+  code runs in a loop, a message handler or per item: its native memory is freed only when the JavaScript object is
+  collected, which a small worker heap rarely does (`nitpicker/no-unreleased-solver`).
+- Keep a per-file parse of the whole project in its own function, so it is dropped before a second whole-project read
+  of the same files starts, not alive beside it (`nitpicker/no-parse-held-across-project-read`).
 - Grow a group of a `Map` by pushing onto it, not by spreading it into a new array on every item
   (`nitpicker/no-accumulating-group-spread`).
 - Never run a query or a request once per item of a loop: fetch or write the items in one query

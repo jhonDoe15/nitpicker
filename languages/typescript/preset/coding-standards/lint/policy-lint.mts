@@ -2,6 +2,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, objectOf } from '../../../../../shared/values/readers.mts';
 import { UnmappedDiagnosticError } from '../../../adapters/oxlint/oxlint-diagnostics.mts';
@@ -20,6 +21,7 @@ type PolicyLint = {
   readonly files: readonly string[];
   readonly environment: Environment;
   readonly nativeFrom?: number;
+  readonly trace?: Trace | undefined;
 };
 
 const POLICY_CONFIG =
@@ -80,7 +82,13 @@ function relativeTo(root: string, file: string): string {
   return (path.isAbsolute(file) ? path.relative(root, file) : file).replaceAll('\\', '/');
 }
 
-function lintNatively({ root, policyRoot, files, environment }: PolicyLint): Promise<LintResult[]> {
+function lintNatively({
+  root,
+  policyRoot,
+  files,
+  environment,
+  trace,
+}: PolicyLint): Promise<LintResult[]> {
   return withListedFiles(
     files.map((file) => relativeTo(root, file)),
     (listed) =>
@@ -105,6 +113,7 @@ function lintNatively({ root, policyRoot, files, environment }: PolicyLint): Pro
           NITPICKER_DIFF_ESLINT_ONLY_RULES: '',
         },
         runEslintCli: noTypedRules,
+        trace,
       }),
   );
 }
@@ -136,12 +145,13 @@ function byFile(left: LintResult, right: LintResult): number {
 }
 
 async function engineResults(request: PolicyLint): Promise<LintResult[] | undefined> {
-  const { root, files, environment } = request;
+  const { root, files, environment, trace } = request;
   const linted = await lintWithEngine({
     eslint: await policyEslint(request),
     root,
     files,
     environment,
+    trace,
   });
   if (linted === undefined) {
     return undefined;
