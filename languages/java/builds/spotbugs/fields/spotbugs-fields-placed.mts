@@ -61,10 +61,4 @@ export const FIELD_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Unread public/protected field',
     levels: { 2: NOTE },
   },
-  UUF_UNUSED_FIELD: { text: 'Unused field', levels: { 2: NOTE } },
-  UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD: {
-    text: 'Unused public or protected field',
-    levels: { 2: NOTE },
-  },
-  UWF_UNWRITTEN_FIELD: { text: 'Unwritten field', levels: { 2: NOTE } },
 };
