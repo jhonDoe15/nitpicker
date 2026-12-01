@@ -1,0 +1,60 @@
+{
+  "runAll": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    ".npmrc",
+    "nitpicker.config.json",
+    ".github/workflows/**",
+    "scripts/ci/**",
+    "scripts/test-shards/**"
+  ],
+  "runAllRoots": ["vitest.config.mts"],
+  "setupFiles": { "scripts/test-shards/repository-timeouts.mts": ["java", "kotlin"] },
+  "rules": [
+    {
+      "id": "engine",
+      "paths": ["engine/**"],
+      "workflow": "engine",
+      "reason": "The Rust engine is built and tested whole by the engine workflow; the TypeScript tests that read its fixtures are selected by their path literals."
+    },
+    {
+      "id": "evals-scenarios",
+      "paths": ["evals/scenarios/**"],
+      "tests": ["evals/**/*.test.*"],
+      "reason": "The eval tests run the scenarios without naming each one."
+    },
+    {
+      "id": "maintainer-tools",
+      "paths": [
+        ".github/dependabot.yml",
+        ".pre-commit-hooks.yaml",
+        "scripts/gen-overlap-probe.mts",
+        "scripts/record-eslint-reports.mts",
+        "scripts/rule-cost/**",
+        "scripts/shard-weights/**",
+        "evals/flow-model/census/run.mts"
+      ],
+      "none": true,
+      "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
+    },
+    {
+      "id": "python-constraints",
+      "paths": [".github/python-e2e-constraints.txt"],
+      "suite": "python",
+      "reason": "The Python end-to-end workflow installs its tools with this constraints file."
+    },
+    {
+      "id": "container-and-samples",
+      "paths": [".github/container-smoke/**", ".github/sample-*/**", "Dockerfile", ".dockerignore"],
+      "workflow": "container",
+      "reason": "The container and installed-package jobs build and run these; no unit test reads them."
+    },
+    {
+      "id": "prose",
+      "paths": ["skills/**", "docs/**", "**/*.md", "LICENSE", "NOTICE", ".github/release-notes/**"],
+      "none": true,
+      "reason": "Prose that no test reads, unless a test names the file or its folder in a path literal."
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Fields, fieldsOf, listOf } from '../json/fields.mts';
 import { isFile } from '../../shared/filesystem.mts';
+import { importSpecifiers, reExportSpecifiers } from '../ci/import-graph.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
 
 export type GateCandidate = { readonly file: string; readonly flags: readonly string[] };
@@ -18,53 +19,57 @@ export const TEST_FILES = [
   'evals/**/*.test.{mjs,mts}',
 ];
 const FLAG_READ = /process\.env(?:\.|\[\s*['"])(NITPICKER_\w+?_E2E)\b/gu;
-const RELATIVE_IMPORT = /(?:from|import)[\s(]*['"](\.{1,2}\/[^'"]+)['"]/gu;
-const RELATIVE_RE_EXPORT = /export\s*(?:\*|\{[^}]*\})\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gu;
 
 export function suiteFlag(language: string): string {
   return `NITPICKER_${language.toUpperCase()}_E2E`;
 }
 
-function flagsRead(file: string): string[] {
-  return [...readFileSync(file, 'utf8').matchAll(FLAG_READ)].flatMap((match) => match[1] ?? []);
+function flagsRead(text: string): string[] {
+  return [...text.matchAll(FLAG_READ)].flatMap((match) => match[1] ?? []);
 }
 
-function relativeImports(file: string): string[] {
-  return [...readFileSync(file, 'utf8').matchAll(RELATIVE_IMPORT)]
-    .flatMap((match) =>
-      match[1] === undefined ? [] : [path.resolve(path.dirname(file), match[1])],
-    )
-    .filter(isFile);
+export const TEST_FILE = /^(?:(?:core|shared|languages|scripts)\/|evals\/).*\.test\.m[jt]s$/u;
+
+type Sources = {
+  readonly read: (file: string) => string;
+  readonly exists: (file: string) => boolean;
+};
+
+function resolved(file: string, specifiers: readonly string[], { exists }: Sources): string[] {
+  return specifiers
+    .map((specifier) => path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)))
+    .filter(exists);
 }
 
-function reExports(file: string): string[] {
-  return [...readFileSync(file, 'utf8').matchAll(RELATIVE_RE_EXPORT)]
-    .flatMap((match) =>
-      match[1] === undefined ? [] : [path.resolve(path.dirname(file), match[1])],
-    )
-    .filter(isFile);
-}
-
-function withReExports(modules: readonly string[]): string[] {
+function withReExports(modules: readonly string[], sources: Sources): string[] {
   const found = new Set(modules);
   for (const module of found) {
-    for (const exported of reExports(module)) {
+    for (const exported of resolved(module, reExportSpecifiers(sources.read(module)), sources)) {
       found.add(exported);
     }
   }
   return [...found];
 }
 
+/**
+ * The tests among `tests` that run in an end-to-end suite: `.e2e.test.` files and the files that
+ * read a suite flag, directly or through a module they import. Paths are repository-relative.
+ */
+export function gateCandidatesOf(tests: readonly string[], sources: Sources): GateCandidate[] {
+  return tests.toSorted().flatMap((file) => {
+    const imported = resolved(file, importSpecifiers(sources.read(file)), sources);
+    const modules = withReExports([file, ...imported], sources);
+    const flags = [...new Set(modules.flatMap((module) => flagsRead(sources.read(module))))];
+    return file.includes(E2E_NAME) || flags.length > 0 ? [{ file, flags: flags.toSorted() }] : [];
+  });
+}
+
 export function gateCandidates(root: string): GateCandidate[] {
-  return globSync(TEST_FILES, { cwd: root })
-    .map((file) => file.split(path.sep).join('/'))
-    .toSorted()
-    .flatMap((file) => {
-      const absolute = path.join(root, file);
-      const modules = withReExports([absolute, ...relativeImports(absolute)]);
-      const flags = [...new Set(modules.flatMap(flagsRead))];
-      return file.includes(E2E_NAME) || flags.length > 0 ? [{ file, flags: flags.toSorted() }] : [];
-    });
+  const tests = globSync(TEST_FILES, { cwd: root }).map((file) => file.split(path.sep).join('/'));
+  return gateCandidatesOf(tests, {
+    read: (file) => readFileSync(path.join(root, file), 'utf8'),
+    exists: (file) => isFile(path.join(root, file)),
+  });
 }
 
 export function suiteFiles(root: string, environment: Environment): string[] {
