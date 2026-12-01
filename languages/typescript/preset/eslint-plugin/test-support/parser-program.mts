@@ -1,5 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import tseslint from 'typescript-eslint';
+import { parseForESLint } from '@typescript-eslint/parser';
 
 function isProgram(value: unknown): value is TSESTree.Program {
   return (
@@ -13,7 +13,7 @@ function isProgram(value: unknown): value is TSESTree.Program {
 }
 
 export function programOf(code: string): TSESTree.Program {
-  const result: unknown = tseslint.parser.parseForESLint(code);
+  const result: unknown = parseForESLint(code);
   if (typeof result === 'object' && result !== null && 'ast' in result && isProgram(result.ast)) {
     return result.ast;
   }

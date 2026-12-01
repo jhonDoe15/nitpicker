@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import * as parser from '@typescript-eslint/parser';
 
 function isProgram(value: unknown): value is TSESTree.Program {
   return typeof value === 'object' && value !== null && 'type' in value && value.type === 'Program';
@@ -12,7 +12,7 @@ export function programOf(code: string): TSESTree.Program {
     code,
     {
       files: ['**/*.ts'],
-      languageOptions: { parser: tseslint.parser },
+      languageOptions: { parser },
       plugins: {
         probe: {
           rules: { grab: { create: () => ({ 'Program:exit': (node) => captured.push(node) }) } },
