@@ -4,15 +4,20 @@ import {
   lombokVersions,
   ownClasses,
   ownPackages,
+  processorPathEntries,
+  runsLombok,
   TESTED_LOMBOK,
   type ArgumentSet,
 } from './engine-arguments.mts';
-import { NOT_DISABLEABLE, type CheckLevels } from './options/check-levels.mts';
+import { NOT_DISABLEABLE, QUIET_AT_SUGGESTION, type CheckLevels } from './options/check-levels.mts';
 import { optionReaders, unsupportedOption } from './options/project-options.mts';
 import { runnerLevels } from './options/runner-levels.mts';
 import { immutableInReach } from './skip/runner-checks.mts';
+import { lombokMarksGenerated, processorKind } from '../spotbugs/spotbugs-lombok.mts';
+import { marksGeneratedByDefault } from '../spotbugs/spotbugs-lombok-version.mts';
 import { processorReason } from './processors/processor-sources.mts';
 
+export { runsLombok };
 export const NULL_AWAY = 'NullAway';
 export const ENGINE_CHECKS: readonly string[] = [...PORTED_CHECKS, NULL_AWAY];
 
@@ -36,6 +41,15 @@ export function sourceSetLevels(set: ArgumentSet): CheckLevels | undefined {
   });
 }
 
+function lombokReason(set: ArgumentSet, version: string | undefined): string | undefined {
+  if (processorKind(processorPathEntries(set.head)) !== 'lombok') {
+    return 'it runs Lombok next to an annotation processor that may rewrite classes';
+  }
+  return lombokMarksGenerated(set.sources, marksGeneratedByDefault(version))
+    ? undefined
+    : 'it runs Lombok under a lombok.config that does not mark what Lombok writes';
+}
+
 /** Why the source set stays whole on Error Prone and the engine runs none of its checks there, if it does. */
 export function wholeReason(
   set: ArgumentSet,
@@ -48,24 +62,32 @@ export function wholeReason(
   if (levels === undefined) {
     return 'Error Prone refuses the project check levels';
   }
-  const untested = lombokVersions(set.head).find((version) => !lombokTested(version));
+  const versions = lombokVersions(set.head);
+  const untested = versions.find((version) => !lombokTested(version));
   if (untested !== undefined) {
     const { lowest, highest } = TESTED_LOMBOK;
     return `it runs Lombok ${untested}, outside the versions compared with Error Prone (${lowest} to ${highest})`;
   }
-  return lombokVersions(set.head).length > 0
-    ? 'it runs Lombok, which rewrites classes'
-    : processorReason(set.head);
+  return (
+    (versions.length > 0 ? lombokReason(set, versions[0]) : undefined) ?? processorReason(set.head)
+  );
+}
+
+function quietAtSuggestion(check: string, level: string | undefined): boolean {
+  return level === 'SUGGESTION' && QUIET_AT_SUGGESTION.includes(check);
 }
 
 function runsOnEngine(check: string, levels: CheckLevels): boolean {
   const level = levels.get(check);
+  if (quietAtSuggestion(check, level)) {
+    return false;
+  }
   return level !== undefined && (level !== 'ERROR' || NOT_DISABLEABLE.has(check));
 }
 
 /**
  * The engine's checks that Error Prone's runner would run on the source set at warning level and without a project
- * option they read; NullAway only on main sources with own packages.
+ * option they read; NullAway only on main sources with own packages, and not where Lombok runs (the corpus ran with it off).
  */
 export function engineChecksFor(
   set: ArgumentSet,
@@ -80,7 +102,7 @@ export function engineChecksFor(
     (check) =>
       runsOnEngine(check, levels) &&
       !readers.has(check) &&
-      (check !== NULL_AWAY || packages.length > 0),
+      (check !== NULL_AWAY || (packages.length > 0 && !runsLombok(set.head))),
   );
   return { checks, packages: checks.includes(NULL_AWAY) ? packages : [] };
 }

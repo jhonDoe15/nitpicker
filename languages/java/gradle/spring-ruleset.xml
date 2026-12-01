@@ -802,7 +802,9 @@ return //MethodDeclaration
         message="Release what this startup method already started when this call fails: put the call in a try and shut the event loops, executors or servers down in its catch before rethrowing, or in a finally. Spring does not call @PreDestroy on a bean whose startup failed, so the started threads keep the JVM running and the application hangs instead of exiting.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $loops := function($e) {
+let $beanInitMethods := //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
+      /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']//StringLiteral/@ConstValue,
+    $loops := function($e) {
   exists($e[self::ConstructorCall or self::MethodCall[*[1][self::TypeExpression]]]
     [pmd-java:typeIs('io.netty.util.concurrent.EventExecutorGroup') or pmd-java:typeIs('java.util.Timer')])
 },
@@ -828,8 +830,7 @@ return //ClassDeclaration[ModifierList/Annotation[
     or (@Name = 'run' and ../..[pmd-java:typeIs('org.springframework.boot.ApplicationRunner')
       or pmd-java:typeIs('org.springframework.boot.CommandLineRunner')])
     or (@Name = 'start' and @Arity = 0 and ../..[pmd-java:typeIs('org.springframework.context.Lifecycle')])
-    or (@Arity = 0 and @Name = //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
-      /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']//StringLiteral/@ConstValue)])
+    or (@Arity = 0 and @Name = $beanInitMethods)])
   //MethodCall[@MethodName = ('bind', 'connect', 'start')]
     [*[1][not(self::ArgumentList or self::TypeExpression or self::SuperExpression or self::ThisExpression)]
       [not(pmd-java:typeIs('java.lang.Thread') or pmd-java:typeIs('java.lang.Thread.Builder')
@@ -858,7 +859,9 @@ return //ClassDeclaration[ModifierList/Annotation[
         message="Release this resource when the context closes: shut it down, close it or cancel it in a @PreDestroy method (shutdown, then shutdownNow when awaitTermination times out), DisposableBean.destroy, AutoCloseable.close or SmartLifecycle.stop, or declare it as its own @Bean or as a ThreadPoolTaskExecutor bean, which Spring closes. Spring closes only the beans it created, so this one keeps its threads or connections after the context closes, and non-daemon threads keep the JVM running.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $resource := function($e) {
+let $beanDestroyMethods := //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
+      /AnnotationMemberList/MemberValuePair[@Name = 'destroyMethod']//StringLiteral/@ConstValue,
+    $resource := function($e) {
   exists($e[pmd-java:typeIs('java.lang.AutoCloseable') or pmd-java:typeIs('java.util.concurrent.ExecutorService')
       or pmd-java:typeIs('java.util.Timer') or pmd-java:typeIs('io.netty.util.concurrent.EventExecutorGroup')
       or pmd-java:typeIs('org.springframework.beans.factory.DisposableBean')]
@@ -919,8 +922,7 @@ return //ClassDeclaration[ModifierList/Annotation[
          or FormalParameters/FormalParameter[pmd-java:typeIs('org.springframework.context.event.ContextClosedEvent')]
          or ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.event.EventListener')]
            //ClassLiteral/ClassType[pmd-java:typeIs('org.springframework.context.event.ContextClosedEvent')]
-         or (@Arity = 0 and @Name = //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
-           /AnnotationMemberList/MemberValuePair[@Name = 'destroyMethod']//StringLiteral/@ConstValue)],
+         or (@Arity = 0 and @Name = $beanDestroyMethods)],
        $released := exists($owners) and (exists($body//MethodCall[
          (@MethodName = $releases and $field(*[1], $name))
          or (matches(@MethodName, 'shutdown|close|stop|terminate|dispose|destroy|release|cancel', 'i')
@@ -1986,7 +1988,8 @@ return
         message="Write the query as constant text (a text block) and pass values as bind parameters; for a list of values use NamedParameterJdbcTemplate or JdbcClient with in (:ids). Joining or formatting values into SQL or JPQL allows injection. A column name chosen from a fixed list can be intended.">
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $scope := function($node) {
+let $declaredVariables := //(FieldDeclaration | LocalVariableDeclaration)/VariableDeclarator,
+    $scope := function($node) {
   $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::FieldDeclaration][1]
 },
     $parts := function($expression) {
@@ -1997,8 +2000,7 @@ let $scope := function($node) {
   exists($node[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')]
     [exists(@ConstValue)
      or (let $name := @Name,
-             $declared := ancestor::CompilationUnit//(FieldDeclaration | LocalVariableDeclaration)
-               /VariableDeclarator[VariableId/@Name = $name]
+             $declared := $declaredVariables[VariableId/@Name = $name]
          return exists($declared) and (every $d in $declared satisfies
            ($d/parent::LocalVariableDeclaration[pmd-java:modifiers() = 'final']
             or $d/parent::FieldDeclaration[pmd-java:modifiers() = 'final'][pmd-java:modifiers() = 'static'])

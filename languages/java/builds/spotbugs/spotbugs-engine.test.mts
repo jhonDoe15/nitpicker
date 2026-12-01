@@ -56,7 +56,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields',
+      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,LdapInjectionDetector',
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -181,10 +181,10 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 2)).toStrictEqual([
       '-omitVisitors',
-      'CloneIdiom,ConstructorThrow,FindNakedNotify,SynchronizeAndNullCheckField,ReadReturnShouldBeChecked,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough',
+      'CloneIdiom,ConstructorThrow,FindNakedNotify,SynchronizeAndNullCheckField,ReadReturnShouldBeChecked,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,LdapInjectionDetector',
     ]);
     expect(plain[1]).toBe(
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields',
+      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,LdapInjectionDetector',
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
@@ -253,6 +253,15 @@ describe('spotbugsOnEngine', () => {
       spotbugsOnEngine({ ...lombokPlan, lombokVersion: '1.18.34' }, environment, { run }),
     ).not.toStrictEqual([]);
     expect(started).toHaveLength(1);
+  });
+
+  it('leaves out the FindSecBugs LDAP injection detector once the engine reports its only pattern', () => {
+    const plan = planIn();
+
+    expect(spotbugsArgumentsFor(plan.reportDir, ['LDAP_INJECTION'])).toStrictEqual([
+      '-omitVisitors',
+      'LdapInjectionDetector',
+    ]);
   });
 
   it('skips a detector whose patterns all run on the engine and filters out the others', () => {

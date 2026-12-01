@@ -99,4 +99,29 @@ public class Refreshers {
             ticks.set(-1);
         }
     }
+
+    public void startAnonymous() {
+        scheduler.scheduleAtFixedRate(new Runnable() { // violation: ScheduledTaskStopsOnFailure
+            @Override
+            public void run() {
+                entityManager.flush();
+            }
+        }, 0, 1, TimeUnit.HOURS);
+        scheduler.scheduleWithFixedDelay(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    entityManager.flush();
+                } catch (RuntimeException e) {
+                    ticks.set(-1);
+                }
+            }
+        }, 0, 1, TimeUnit.HOURS);
+        scheduler.scheduleAtFixedRate(new Runnable() {
+            @Override
+            public void run() {
+                ticks.incrementAndGet();
+            }
+        }, 0, 1, TimeUnit.SECONDS);
+    }
 }

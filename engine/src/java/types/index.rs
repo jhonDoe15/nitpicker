@@ -56,6 +56,8 @@ pub struct TypeIndex {
     pub test_only: bool,
     /// The packages of the modules on the module path whose `module-info` carries an annotation named `NullMarked`.
     null_marked_packages: HashSet<String>,
+    /// The `NullMarked` and `NullUnmarked` bits of the `module-info.java` among the sources.
+    pub module_flags: u32,
     /// The Java source level of the compile: `--release`, else the JDK's own.
     pub source_level: u32,
 }

@@ -48,6 +48,7 @@ public final class Probe {
         String pattern = flag.substring(flag.indexOf(':') + 1);
         System.out.print(java.util.regex.Pattern.compile(pattern).matcher(rest.get(1)).matches());
       }
+      case "whole" -> System.out.print(ErrorProneReport.wholeSources(rest));
       case "slices" -> ErrorProneReport.slices(rest).forEach(slice -> System.out.println(slice.size()));
       case "options" -> System.out.print(ErrorProneReport.javacOptions(rest));
       case "modular" -> System.out.print(ErrorProneReport.javacOptions(rest, List.of("src/module-info.java")));
@@ -246,6 +247,13 @@ describe.runIf(enabled)(
       expect(probe(['record', jar, mkdtempSync(path.join(work, 'out-')), use])).toBe(
         `true [${use}]`,
       );
+    });
+
+    it('names the whole source set of a narrowed run, for the compile that falls back to all of it', () => {
+      expect(probe(['whole', '--narrowed', '--whole-source=A.java', '--whole-source=B.java'])).toBe(
+        '[A.java, B.java]',
+      );
+      expect(probe(['whole', '--whole-source=A.java'])).toBe('[]');
     });
 
     it('keeps javac from compiling sources found on the class path', () => {

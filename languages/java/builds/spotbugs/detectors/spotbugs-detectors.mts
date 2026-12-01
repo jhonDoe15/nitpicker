@@ -116,6 +116,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'EI_EXPOSE_STATIC_BUF2',
     'MS_EXPOSE_BUF',
   ],
+  LdapInjectionDetector: ['LDAP_INJECTION'],
 };
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {

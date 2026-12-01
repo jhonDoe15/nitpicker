@@ -64,6 +64,10 @@ fn main() {
         java::structure::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("spring-arch") {
+        java::spring_arch::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-structure") {
         typescript_structure(&args[1..]);
         return;

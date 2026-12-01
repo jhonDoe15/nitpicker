@@ -617,6 +617,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["AvoidValueSetter"], protosetter::avoid_value_setter),
     (&["ImpossibleNullComparison"], nullcompare::impossible_null_comparison),
     (&["NullAway"], nullaway::null_away),
+    (&["RequireExplicitNullMarking"], nullaway::marking::require_explicit_null_marking),
     (&["BanClassLoader"], ban::ban_class_loader),
     (&["BanJNDI"], ban::ban_jndi),
     (&["SystemExitOutsideMain"], ban::system_exit_outside_main),
@@ -1101,6 +1102,10 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
     "StaticAssignmentOfThrowable", "ThrowSpecificExceptions", "TimeInStaticInitializer",
 ];
 
+/// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
+/// the engine runs them only when `NP_EP_ONLY` names them.
+const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
+
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
 const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
 
@@ -1202,6 +1207,7 @@ impl ErrorProne {
         let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()) };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
+                && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
                 && context.selected.as_ref().is_none_or(|selected| names.iter().any(|name| selected.iter().any(|one| one == name)))
         };
         let checks: Vec<(&'static str, Check)> = CHECKS.iter().filter(|(names, _)| wanted(names)).map(|(names, check)| (names[0], *check)).collect();

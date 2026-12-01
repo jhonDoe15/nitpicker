@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { engineFindingOf } from '../../../../../shared/engine/engine-rows.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { ownClasses, runsProcessors, valuesAfter } from '../engine-arguments.mts';
+import { ownClasses, runsLombok, runsProcessors, valuesAfter } from '../engine-arguments.mts';
 
 const PROCESSOR_OUTPUT = '--processor-output=';
 const REWRITTEN = '_Rewritten';
@@ -54,13 +54,19 @@ export function processorReason(head: readonly string[]): string | undefined {
     : undefined;
 }
 
-/** The environment that has the engine compare each class with its class file and skip the processors' sources. */
+/**
+ * The environment that has the engine skip the processors' sources and, unless Lombok runs, compare each class with its
+ * class file. Lombok sets get no comparison: it would flag every member Lombok writes, which `--lombok --classes` models.
+ */
 export function auditEnvironment(
   head: readonly string[],
   sources: readonly string[],
 ): Readonly<Record<string, string>> {
   if (!runsProcessors(head)) {
     return {};
+  }
+  if (runsLombok(head)) {
+    return { NP_EP_CONTEXT_ROOTS: contextRoots(head, sources).join(path.delimiter) };
   }
   return {
     NP_EP_AUDIT_CLASSES: ownClasses(head).join(path.delimiter),

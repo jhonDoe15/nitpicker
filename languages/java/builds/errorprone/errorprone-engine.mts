@@ -15,6 +15,7 @@ import {
   generatedRoots,
   lookupEntries,
   modulePathEntries,
+  ownClasses,
   releaseOf,
   sourceLevelOf,
   type ArgumentSet,
@@ -22,6 +23,7 @@ import {
 import {
   engineChecksFor,
   NULL_AWAY,
+  runsLombok,
   sourceSetLevels,
   testOnly,
   wholeReason,
@@ -40,6 +42,8 @@ import {
   handBackOf,
   joinedHandBacks,
   keptRows,
+  lombokRewriteNotes,
+  lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
   rowsOf,
@@ -122,11 +126,17 @@ function engineReport(
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
   const encoding = encodingOf(head);
+  const lombok = runsLombok(head);
+  const classes = `${file}.engine-classes.txt`;
+  if (lombok) {
+    writeFileSync(classes, ownClasses(head).join('\n'));
+  }
   const { status, stderr } = run(
     [
       ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
       ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
       ...levelArguments(head),
+      ...(lombok ? ['--lombok', '--classes', classes] : []),
       ...(testOnly(head) ? ['--test-only'] : []),
       ...(androidCompatible(head) ? ['--android-compatible'] : []),
       ...(encoding === undefined ? [] : ['--encoding', encoding]),
@@ -216,11 +226,21 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     return [];
   }
   const found = rowsOf(report, selected.checks, unreportedRoots(set));
+  const [feature] = lombokRewriteNotes(report);
+  const rewrites = lombokRewritesOf(report, selected.checks);
+  if (feature !== undefined) {
+    setting.log?.write(
+      `nitpicker: Error Prone checks ${String(rewrites.size)} files of ${name} where Lombok rewrites written code (${feature})\n`,
+    );
+  }
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
-      joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
-      recompiledHandBacks(set, found),
+      joinedHandBacks(
+        joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
+        recompiledHandBacks(set, found),
+      ),
+      rewrites,
     ),
   });
   const rows = keptRows(found, {

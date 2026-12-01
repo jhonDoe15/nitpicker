@@ -22,6 +22,7 @@ import { kotlinSourceRules as rulesProcessWaits } from '../processes/process-wai
 import { kotlinSourceRules as rulesQueryRules } from '../queries/query-rules.mts';
 import { kotlinSourceRules as rulesRegexDefects } from '../regexes/regex-defects.mts';
 import { kotlinSourceRules as rulesRegexValues } from '../regexes/regex-values.mts';
+import { kotlinSourceRules as rulesRepeatedWork } from '../repeated-work/repeated-work.mts';
 import { kotlinSourceRules as rulesInlineCloseables } from '../resources/inline-closeables.mts';
 import { kotlinSourceRules as rulesCalls } from './calls.mts';
 import { kotlinSourceRules as rulesCatches } from './catches.mts';
@@ -70,6 +71,7 @@ export const directoryRules = [
   rulesQueryRules,
   rulesRegexDefects,
   rulesRegexValues,
+  rulesRepeatedWork,
   rulesInlineCloseables,
   rulesCalls,
   rulesCatches,

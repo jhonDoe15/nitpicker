@@ -18,7 +18,7 @@ let $key := function($e) {
           $neg := exists($g/self::UnaryExpression[@Operator = '!'])
       return
         if ($c/self::MethodCall[@MethodName = ('startsWith', 'endsWith')][ArgumentList/@Size = 1][ArgumentList/StringLiteral][$key(*[1]) = $k])
-        then map { 'kind': if ($c/@MethodName = 'startsWith') then 'prefix' else 'suffix', 'len': xs:integer($c/ArgumentList/StringLiteral/@Length), 'text': string($c/ArgumentList/StringLiteral/@ConstValue), 'neg': $neg }
+        then map { 'kind': if ($c/@MethodName = 'startsWith') then 'prefix' else 'suffix', 'len': xs:integer($c/ArgumentList/StringLiteral[1]/@Length), 'text': string($c/ArgumentList/StringLiteral[1]/@ConstValue), 'neg': $neg }
         else if ($c/self::InfixExpression[@Operator = ('==', '!=')][*[2][self::CharLiteral]]
                    [*[1][self::MethodCall][@MethodName = 'charAt'][ArgumentList/@Size = 1][$key(*[1]) = $k]])
         then (let $at := $c/*[1]/ArgumentList/*[1]

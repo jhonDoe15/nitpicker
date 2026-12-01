@@ -665,7 +665,8 @@ and Go in #2133.
 `new URL(constant)` there of which only parts are read. Java has `ConstantLookupInLoop` (main PMD
 ruleset): `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `getConstructor` on a class
 literal with literal arguments, and `Class.forName("literal")`, in a loop or iteration callback.
-Kotlin, Python and Go follow in #2133.
+Kotlin has `ConstantLookupInLoop` (`kotlin-source`) for the same lookups on `X::class.java` and
+`Class.forName("literal")`, and Python has `constant-lookup-in-loop`. Go follows in #2133.
 
 `nitpicker/no-subtree-search-per-ancestor` (production source, in `eslint-lint`) reports a loop that
 climbs a parent chain and searches the children or the whole subtree of every level without testing
@@ -681,7 +682,8 @@ Java has `RepeatedCall` (main PMD ruleset): `resolve(x).isPresent() && resolve(x
 repeated with the same arguments in one statement and branch. The tested call must be named as a
 lookup or computation (`resolve`, `find`, `lookup`, `compute` and similar); a first run over large
 Java projects showed that other names in this position are mostly cheap accessors (`group(n)`,
-`getenv`, getters). Kotlin, Python and Go follow in #2133.
+`getenv`, getters). Kotlin has `RepeatedCall` (`kotlin-source`) for the test-then-use form only, and
+Python has `repeated-call`. The recursion form for Kotlin, and Go, follow in #2133.
 
 `nitpicker/no-work-before-early-exit` (production source, in `eslint-lint`) reports effect-free
 in-memory work (a collection pass, a `Map` or `Set` built; file reads and parses are left alone, since

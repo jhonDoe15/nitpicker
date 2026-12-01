@@ -372,6 +372,30 @@ fn null_away_differences(source: &Path, base: &Path, packages: &str, lookup: Opt
     (missed, extra, expected.len())
 }
 
+/// The rows of one check on a fixture folder, with paths relative to it, against an expected file.
+fn null_away_differences_for(case: &str, check: &str, expected: &str) -> (Vec<Told>, Vec<Told>, usize) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let source = root.join("fixtures").join(case);
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-{case}-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", check).status();
+    assert!(status.expect("engine runs").success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let prefix = format!("{}/", source.display());
+    let found: BTreeSet<Told> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"), finding["message"].as_str().expect("message").to_string())
+        })
+        .collect();
+    let expected: Vec<Told> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join(expected)).expect("expected")).expect("rows");
+    let expected: BTreeSet<Told> = expected.into_iter().collect();
+    (expected.difference(&found).cloned().collect(), found.difference(&expected).cloned().collect(), expected.len())
+}
+
 #[test]
 fn null_away_reports_what_null_away_reports() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("nullaway");
@@ -438,6 +462,23 @@ fn null_away_and_error_prone_report_the_same_on_a_module() {
     assert_eq!(count, 8);
     let found: Rows = found.into_iter().filter(|(row, _)| row.1 != "NullAway").collect();
     assert_eq!(found, expected);
+}
+
+/// RequireExplicitNullMarking runs only when selected by name (Error Prone keeps it silent at its default suggestion
+/// level); rows come from Error Prone run with `-Xep:RequireExplicitNullMarking:WARN`. The module case has `@NullMarked`
+/// on `module-info.java` only, so none of its classes is reported.
+#[test]
+fn require_explicit_null_marking_reports_what_error_prone_reports() {
+    for (case, expected) in [("nullaway-marking", "nullaway-marking.json"), ("nullaway-marking-module", "nullaway-marking-module.json")] {
+        let (missed, extra, _) = null_away_differences_for(case, "RequireExplicitNullMarking", expected);
+        assert!(missed.is_empty() && extra.is_empty(), "{case}: missed {missed:?}, extra {extra:?}");
+    }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nullaway-marking");
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-marking-{}.json", std::process::id()));
+    assert!(Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs").success());
+    let report = std::fs::read_to_string(&out).expect("report");
+    let _ = std::fs::remove_file(&out);
+    assert!(!report.contains("RequireExplicitNullMarking"), "reported without being selected");
 }
 
 /// A library compiled with javac carries its `@Nullable` in type annotations; NullAway reads them from the class files.

@@ -170,6 +170,7 @@
   "pmd/OperandDepthRecursion": ["bug", "reliability"],
   "pmd/OppositeBoundAssigned": ["bug"],
   "pmd/OptionalOrElseGetNull": ["bug"],
+  "pmd/ParallelStreamInTransaction": ["bug", "reliability", "async"],
   "pmd/ParallelStreamSharedMutation": ["bug", "reliability", "async"],
   "pmd/ParameterMutation": ["maintainability"],
   "pmd/PeekSkippedByCount": ["bug", "reliability"],

@@ -16,6 +16,31 @@ const NO_TESTS_MESSAGE =
 
 const DRY_RUN_TYPECHECK_FAILED_PATTERN = /Typescript error\(s\) found in dry run compilation/u;
 
+const FAILED_TESTS_BLOCK_PATTERN =
+  /One or more tests failed in the initial test run:\r?\n((?:\t.*(?:\r?\n|$))*)/u;
+const MAX_NAMED_FAILED_TESTS = 5;
+
+function failedTestNames(errorMessage: string): string[] {
+  const block = FAILED_TESTS_BLOCK_PATTERN.exec(errorMessage)?.[1] ?? '';
+  return block
+    .split(/\r?\n/u)
+    .filter((line) => /^\t\S/u.test(line))
+    .map((line) => line.trim());
+}
+
+function withFailedTestNames(message: string, errorMessage: string): string {
+  const names = failedTestNames(errorMessage);
+  if (names.length === 0) {
+    return message;
+  }
+  const shown = names.slice(0, MAX_NAMED_FAILED_TESTS).join('; ');
+  const more =
+    names.length > MAX_NAMED_FAILED_TESTS
+      ? `; and ${String(names.length - MAX_NAMED_FAILED_TESTS)} more`
+      : '';
+  return `${message} Failing in Stryker's initial run: ${shown}${more}. If they pass in the coverage run, they depend on files the Stryker sandbox does not copy (for example a symlinked node_modules or generated reports).`;
+}
+
 type Skip = { readonly message: string; readonly anchor?: string };
 
 type SkipFinding = {
@@ -65,7 +90,12 @@ export function mutationSkipFor(
     INITIAL_TEST_RUN_FAILED_PATTERN.test(errorMessage) ||
     (NO_TESTS_EXECUTED_PATTERN.test(errorMessage) && testFilesFailed(errorMessage));
   if (testsFailed) {
-    return { rule: TESTS_FAILED_SKIPPED_RULE, anchor: undefined, ...skips.tests };
+    return {
+      rule: TESTS_FAILED_SKIPPED_RULE,
+      anchor: undefined,
+      ...skips.tests,
+      message: withFailedTestNames(skips.tests.message, errorMessage),
+    };
   }
   return NO_TESTS_EXECUTED_PATTERN.test(errorMessage)
     ? { rule: NO_TESTS_RULE, message: NO_TESTS_MESSAGE, anchor: undefined }

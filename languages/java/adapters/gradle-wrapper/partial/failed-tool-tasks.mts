@@ -1,4 +1,5 @@
 import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
+import { toolTaskKeepsProject } from '../../gradle-reports/failed-task-reports.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 
@@ -33,6 +34,8 @@ const ROOT_PROJECT = ':';
 const MAX_REASON_LENGTH = 600;
 const MAX_NAMED_PROJECTS = 10;
 const DEADLINE_IDENTITY = 'deadline';
+const GRADLE_TOOL = 'gradle';
+const TOOL_ERROR = 'tool-error';
 
 function reasonOf(first: string, rest: string): string {
   const configuration = !first.startsWith('Execution failed for');
@@ -102,15 +105,56 @@ export function failedToolRecord(): FailedToolRecord {
   };
 }
 
+function skipsProject({ task }: FailedToolTask): boolean {
+  return !toolTaskKeepsProject(task);
+}
+
+export function failedTasksByProject(
+  noted: FailedToolTasks,
+): ReadonlyMap<string, readonly string[]> {
+  const kept = noted.tasks.filter((failed) => !skipsProject(failed));
+  return new Map(
+    [...Map.groupBy(kept, ({ project }) => project)].map(([project, failed]) => [
+      project,
+      failed.map(({ task }) => task),
+    ]),
+  );
+}
+
 export function failedProjects(noted: FailedToolTasks): ReadonlySet<string> {
-  return new Set(noted.tasks.map(({ project }) => project));
+  return new Set(noted.tasks.filter(skipsProject).map(({ project }) => project));
+}
+
+export function keptModuleFindings(
+  modules: readonly SkippedModule[],
+  { tasks }: FailedToolTasks,
+): JavaFinding[] {
+  return tasks
+    .filter((task) => !skipsProject(task))
+    .flatMap(({ project, task, reason }) => {
+      const module = modules.find(({ path: candidate }) => candidate === project);
+      return module === undefined
+        ? []
+        : [
+            {
+              tool: GRADLE_TOOL,
+              rule: MODULE_BUILD_FAILED_RULE,
+              path: module.dir === '' ? '.' : module.dir,
+              identity: `${MODULE_BUILD_FAILED_RULE}:${project}:${task}`,
+              message:
+                `The nitpicker task ${task} failed in Gradle project ${project}, so its findings are ` +
+                `missing; the project's other checks ran. Gradle: ${reason}`,
+              classification: TOOL_ERROR,
+            },
+          ];
+    });
 }
 
 function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number): JavaFinding {
   const named = skipped.slice(0, MAX_NAMED_PROJECTS).map(({ path: project }) => project);
   const more = skipped.length - named.length;
   return {
-    tool: 'gradle',
+    tool: GRADLE_TOOL,
     rule: MODULE_BUILD_FAILED_RULE,
     path: '.',
     identity: `${MODULE_BUILD_FAILED_RULE}:${DEADLINE_IDENTITY}`,
@@ -119,7 +163,7 @@ function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number)
       `${String(skipped.length)} Gradle projects finished (${named.join(', ')}` +
       `${more > 0 ? ` and ${String(more)} more` : ''}); the projects that finished were checked. ` +
       'Set NITPICKER_GRADLE_TIMEOUT_MINUTES to give each Gradle command more time',
-    classification: 'tool-error',
+    classification: TOOL_ERROR,
   };
 }
 
@@ -138,14 +182,14 @@ export function skippedModuleFindings(
         ? `it was not checked because a project it depends on failed (${failedNames})`
         : own.map(({ task, reason }) => `${task} failed: ${reason}`).join('; ');
     return {
-      tool: 'gradle',
+      tool: GRADLE_TOOL,
       rule: MODULE_BUILD_FAILED_RULE,
       path: dir === '' ? '.' : dir,
       identity: `${MODULE_BUILD_FAILED_RULE}:${project}`,
       message:
         `A nitpicker tool task failed in Gradle project ${project}, so its checks did not run; ` +
         `the other projects were checked. Gradle: ${cause}`,
-      classification: 'tool-error',
+      classification: TOOL_ERROR,
     };
   });
 }

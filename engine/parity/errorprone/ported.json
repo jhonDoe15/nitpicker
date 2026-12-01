@@ -578,5 +578,6 @@
  "ASTHelpersSuggestions",
  "DeeplyNested",
  "StatementSwitchToExpressionSwitch",
- "ReturnsNullCollection"
+ "ReturnsNullCollection",
+ "RequireExplicitNullMarking"
 ]

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { firstProjectFile, resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { includedSourceBuilds } from '../../builds/gradle-scripts/included-builds.mts';
+import { markTasksNotRun } from './failed-task-reports.mts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 type ReportModule = Readonly<Record<string, unknown>> & {
@@ -13,6 +14,10 @@ type ReportModule = Readonly<Record<string, unknown>> & {
   readonly manifest: Manifest;
 };
 type SkippedModule = { readonly path: string; readonly dir: string };
+type FailedModules = {
+  readonly projects: ReadonlySet<string>;
+  readonly tasks?: ReadonlyMap<string, readonly string[]>;
+};
 type ReportModules = {
   readonly modules: ReportModule[];
   readonly manifest: Manifest;
@@ -172,16 +177,18 @@ export function readReportModules(
 export function readFinishedModules(
   reportBase: string,
   preset: string,
-  failedProjects: ReadonlySet<string>,
+  failed: FailedModules,
 ): ReportModules {
+  const { projects, tasks = new Map<string, readonly string[]>() } = failed;
   const modules: ReportModule[] = [];
   const skipped: SkippedModule[] = [];
   for (const entry of listedModules(reportBase, preset)) {
     const projectPath = textOf(fieldOf(entry, 'path'));
-    const module = failedProjects.has(projectPath) ? undefined : readModule(reportBase, entry);
+    const module = projects.has(projectPath) ? undefined : readModule(reportBase, entry);
     if (module === undefined) {
       skipped.push({ path: projectPath, dir: textOf(fieldOf(entry, 'dir')) });
     } else {
+      markTasksNotRun(module.reportRoot, tasks.get(projectPath) ?? []);
       modules.push(module);
     }
   }

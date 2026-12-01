@@ -9,7 +9,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//FieldDeclaration[@Visibility = 'private']
+let $fieldWrites := //FieldAccess[@AccessType != 'READ'][not(ThisExpression)]
+return //FieldDeclaration[@Visibility = 'private']
   [not(pmd-java:modifiers() = ('final', 'volatile'))]
   [not(ModifierList/Annotation[not(@SimpleName = ('Deprecated', 'SuppressWarnings'))])]
   [not(ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]/ModifierList/Annotation
@@ -40,7 +41,7 @@
        $inInitializer := $direct[../../../parent::Initializer],
        $inConstructor := $direct[../../../parent::ConstructorDeclaration]
    return
-     empty(ancestor::CompilationUnit//FieldAccess[@Name = $name][@AccessType != 'READ'][not(ThisExpression)])
+     empty($fieldWrites[@Name = $name])
      and ((@Initializer = true() and empty($writes))
      or (@Initializer = false() and empty($reads) and exists($writes) and count($writes) = count($direct)
          and ((count($inInitializer) = 1 and empty($inConstructor))

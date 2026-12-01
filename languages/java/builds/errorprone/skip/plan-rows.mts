@@ -9,12 +9,14 @@ import type { SourceSetPlan } from './source-set-plan.mts';
 
 const MAY_REPORT = '_MayReport';
 const HAND_BACK = '_HandBack';
+const LOMBOK_REWRITE = '_LombokRewrite';
+const FINDINGS = 'findings';
 /** Checks whose suggestion Error Prone shows only when javac still compiles the sources with the fix applied. */
 const RECOMPILED = new Set(['MutableGuiceModule', 'StaticMockMember', 'TruthAssertExpected']);
 const SUGGESTION = '\n  Did you mean ';
 
 function checksByFile(report: unknown, kind: string): ReadonlyMap<string, readonly string[]> {
-  const rows = listOf(fieldOf(report, 'findings')).map(engineFindingOf);
+  const rows = listOf(fieldOf(report, FINDINGS)).map(engineFindingOf);
   return new Map(
     rows
       .filter(({ rule }) => rule === kind)
@@ -30,6 +32,29 @@ export function mayReportOf(report: unknown): ReadonlyMap<string, readonly strin
 /** For each file, the engine's checks that it cannot answer there and leaves to Error Prone. */
 export function handBackOf(report: unknown): ReadonlyMap<string, readonly string[]> {
   return checksByFile(report, HAND_BACK);
+}
+
+/** The messages of the `_LombokRewrite` rows: each names the Lombok feature that rewrites written code in a file. */
+export function lombokRewriteNotes(report: unknown): string[] {
+  return listOf(fieldOf(report, FINDINGS))
+    .map(engineFindingOf)
+    .filter(({ rule }) => rule === LOMBOK_REWRITE)
+    .map(({ message }) => message);
+}
+
+/**
+ * For each file where Lombok rewrites written code (a `_LombokRewrite` row), every check the engine ran: the engine
+ * does not model the rewrite there, so Error Prone checks the file.
+ */
+export function lombokRewritesOf(
+  report: unknown,
+  checks: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const files = listOf(fieldOf(report, FINDINGS))
+    .map(engineFindingOf)
+    .filter(({ rule }) => rule === LOMBOK_REWRITE)
+    .map(({ file }) => file);
+  return new Map(files.map((file) => [file, checks] as const));
 }
 
 /** The checks handed back per file by either source. */
@@ -81,7 +106,7 @@ export function rowsOf(
 ): EngineRow[] {
   const wanted = new Set(checks);
   const skipped = generated.map((root) => `${slashed(root)}/`);
-  return listOf(fieldOf(report, 'findings'))
+  return listOf(fieldOf(report, FINDINGS))
     .map((row) => ({
       ...engineFindingOf(row),
       classAnnotations: textsOf(fieldOf(row, 'arguments')),

@@ -82,6 +82,8 @@ shows the type annotations the way javac prints them.
 
 - The other ported checks stay with Error Prone: it ends their messages with a `Did you mean ...?` sentence
   made from its suggested fix, which the engine does not write yet.
+- `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `NP_EP_ONLY` names it, which the
+  Error Prone step does for a project that raises it to a warning; it reads `@NullMarked` on a source `module-info.java` too.
 - A source set stays with Error Prone as a whole when an annotation processor runs in its compile (Lombok and
   generated sources change what the compiler sees), when the project passes Error Prone options other than
   check levels, when the engine cannot read one of its files, or when the engine fails.
@@ -196,6 +198,27 @@ whole project. Class files are listed at start and read on first use.
   PMD on a value it never uses therefore fails here too.
 - `matchesSig` compares the parameter types after type arguments are filled in; a single-type import names a
   class even when its jar is missing; columns count UTF-16 units.
+
+## Spring architecture rules (not wired yet)
+
+`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>` takes the
+arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
+files alone and without a JVM. Nothing calls it yet: the Gradle and Maven steps still run ArchUnit.
+
+It ports the layout rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
+`spring-shared-pure`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
+no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
+class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the
+main directories and the class path; `usesSpring` means it holds `ApplicationContext`.
+
+`tests/spring_arch.rs` compares the ported rows with `tests/expected/spring-arch.json`, which the real ArchRules wrote
+for the class files in `tests/fixtures/spring-arch-classes` (sources: `tests/fixtures/spring-arch`).
+`parity/spring-arch/archrules-expected.py <archunit+asm class path> <out> [<classes dir>]` compiles the fixture and the
+rules and writes both, so the class files and the rows come from one compile.
+
+Known difference, left to the later slices: ArchUnit also counts the classes an annotation type's own default values
+name; the engine reads only what the annotated class file writes.
 
 ## Not done yet
 
@@ -362,11 +385,12 @@ written name, an annotation written once accounts for one class-file annotation 
 compares by its container. A class file beside the file's classes that none
 of them accounts for, other than javac's synthetic helpers, counts too. A difference, or a class without a class
 file, is a `_Rewritten` row; the source set then goes whole to Error Prone and the log names the class and member.
-Lombok source sets still go to Error Prone as a whole (the runner gate), but the comparison itself accepts what Lombok
-writes: members and member classes marked `@lombok.Generated` are accounted for, and where `@UtilityClass`, `@Value` or
-`@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583). Not compared: code, constant
-values that are not literals, and the constructors of local and anonymous classes (javac adds the captured variables
-to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
+A Java run does not compare Lombok source sets (see below: they run with `--lombok --classes`), but the comparison
+itself accepts what Lombok writes: members and member classes marked `@lombok.Generated` are accounted for, and where
+`@UtilityClass`, `@Value` or `@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583).
+Not compared: code, constant values that are not literals, and the constructors of local and anonymous classes (javac
+adds the captured variables to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with
+Error Prone's rows, Java
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
 of their source (`errorprone-processors-shapes`); the Lombok fixture passes the comparison with no row.
 
@@ -446,9 +470,14 @@ It prints a table per version: files compared, findings the same, only from Erro
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
 the reason in the log when the version is outside the range compared (`TESTED_LOMBOK` in
-`languages/java/builds/errorprone/engine-arguments.mts`). Source sets with Lombok still compile whole on Error
-Prone (see the list above); the comparison runs the engine with `--lombok` and the class files Error Prone's
-compile wrote, as those runs will.
+`languages/java/builds/errorprone/engine-arguments.mts`). A Java run moves a Lombok source set's checks to the
+engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
+write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
+(`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
+`NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
+check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
+compiles whole on Error Prone with the reason in the log.
 
 Measured on 2026-11-27 with the class files and the rewrite rows (#2583, #2584; all ported checks, NullAway off;
 findings same / only Error Prone / only engine / other sentence). The findings only from Error Prone sit on a class

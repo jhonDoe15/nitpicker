@@ -435,6 +435,7 @@
   "RedundantSetterCall",
   "RedundantThrows",
   "RefersToDaggerCodegen",
+  "RequireExplicitNullMarking",
   "RequiredModifiers",
   "RestrictedApi",
   "RethrowReflectiveOperationExceptionAsLinkageError",

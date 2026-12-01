@@ -2476,6 +2476,8 @@
                             "kotlin-source/BacktrackingRegex",
                             "kotlin-source/UnquotedRegexValue",
                             "kotlin-source/PlainTextRegex",
+                            "kotlin-source/ConstantLookupInLoop",
+                            "kotlin-source/RepeatedCall",
                             "kotlin-source/UnclosedInlineResource",
                             "kotlin-source/LogStringConcatenation",
                             "kotlin-source/ShellCommand",
