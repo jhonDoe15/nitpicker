@@ -23,7 +23,7 @@ export function warmTypes(
     loc: true,
   });
   const program = services.program;
-  if (program === null || program === undefined) {
+  if (program === null) {
     throw new Error(`No type program was built for ${first}; check ${parserOptions.project}`);
   }
   for (const file of files) {
