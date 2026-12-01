@@ -19,7 +19,10 @@ function factsOf(rule: string, filename: string, options: readonly unknown[] = [
 describe('facts of the test rules on the engine', () => {
   it('marks a file under a test root integration folder as an integration test', () => {
     expect(
-      factsOf('integration-test-uses-approved-harness', 'C:\\project\\test\\integration\\a.test.ts'),
+      factsOf(
+        'integration-test-uses-approved-harness',
+        'C:\\project\\test\\integration\\a.test.ts',
+      ),
     ).toEqual({
       integration: 'true',
       'approved-functions': 'null',

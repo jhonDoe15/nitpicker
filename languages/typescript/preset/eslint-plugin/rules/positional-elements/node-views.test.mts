@@ -1,30 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
+import { programOf } from '../../test-support/parser-program.mts';
 import { compositeOperands, nameText, soleBodyValue, unwrapAwait } from '../typed/node-views.mts';
-
-function isProgram(value: unknown): value is TSESTree.Program {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    value.type === 'Program' &&
-    'body' in value &&
-    Array.isArray(value.body)
-  );
-}
 
 function isStringLiteral(node: TSESTree.Node): node is TSESTree.StringLiteral {
   return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
 }
 
 function statementOf(code: string): TSESTree.ProgramStatement {
-  const result: unknown = tseslint.parser.parseForESLint(code);
-  if (typeof result === 'object' && result !== null && 'ast' in result && isProgram(result.ast)) {
-    const [first] = result.ast.body;
-    if (first !== undefined) {
-      return first;
-    }
+  const [first] = programOf(code).body;
+  if (first !== undefined) {
+    return first;
   }
   throw new TypeError('The parser did not return a statement.');
 }

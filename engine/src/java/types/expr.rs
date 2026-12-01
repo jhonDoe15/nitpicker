@@ -272,7 +272,7 @@ impl<'a> Resolver<'a> {
 
     fn field_type(&self, owner: &Type, declaring: &ClassInfo, field: &Field) -> Type {
         let kind = field.generic.substitute(&self.index.member_map(owner, &declaring.name));
-        if kind.open() { field.kind.clone() } else { kind }
+        if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
     fn raw(&self, kind: &Type) -> bool {
@@ -294,7 +294,7 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// The local variables a block declares directly: name, where the statement starts, and the places of the
+    /// The local variables a block declares directly: name, where the declarator ends, and the places of the
     /// statement in the block and of the declarator in the statement. Kept per block, first declaration first.
     fn locals_of(&self, block: Node) -> Rc<Vec<(String, usize, u32, u32)>> {
         if let Some(known) = self.locals.borrow().get(&block.id()) {
@@ -312,7 +312,7 @@ impl<'a> Resolver<'a> {
                     continue;
                 }
                 if let Some(name) = declarator.field("name") {
-                    declared.push((self.file.text_of(name).to_string(), statement.start_byte(), place as u32, at as u32));
+                    declared.push((self.file.text_of(name).to_string(), declarator.end_byte(), place as u32, at as u32));
                 }
             }
         }
@@ -341,7 +341,7 @@ impl<'a> Resolver<'a> {
                     let earlier = std::iter::successors(first, |group| group.prev_named_sibling()).take_while(|group| group.kind() == node.kind());
                     for holder in std::iter::once(node).chain(earlier) {
                         let declared = self.locals_of(holder);
-                        let found = declared.iter().find(|local| local.0 == name).filter(|local| local.1 < inner.start_byte());
+                        let found = declared.iter().find(|local| local.0 == name).filter(|local| local.1 <= usage.start_byte());
                         if let Some((_, _, statement, declarator)) = found {
                             let statement = holder.child(*statement)?;
                             let declarator = statement.child(*declarator)?;
@@ -2094,6 +2094,7 @@ impl<'a> Resolver<'a> {
         });
         let branches = [first.clone(), second.clone()];
         let joined = match (first, second) {
+            (Some(Type::Null), Some(Type::Null)) => Some(Type::class(OBJECT)),
             (Some(Type::Null), other) | (other, Some(Type::Null)) => other,
             (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)),
             (Some(a), Some(b)) if a.erased() == b.erased() => Some(a),

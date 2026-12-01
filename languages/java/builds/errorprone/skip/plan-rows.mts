@@ -50,7 +50,8 @@ export function joinedHandBacks(
  */
 function warningsDecide(head: readonly string[]): boolean {
   return projectArguments(head).some(
-    (argument) => argument === '-Werror' || (argument.startsWith('-Xlint') && argument !== '-Xlint:none'),
+    (argument) =>
+      argument === '-Werror' || (argument.startsWith('-Xlint') && argument !== '-Xlint:none'),
   );
 }
 

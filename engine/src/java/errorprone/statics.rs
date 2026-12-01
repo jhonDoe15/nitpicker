@@ -4,7 +4,7 @@ use super::namefixes::{Ident, find_ident};
 use super::nodes::{enclosing, token};
 use super::Context;
 use crate::engine::source::{parent, walk};
-use crate::java::types::expr::Receiver;
+use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
@@ -50,12 +50,27 @@ fn declares_variable(context: &Context, scope: Node, name: &str) -> bool {
 
 /// Whether the field's simple name stands for that field where the access is.
 fn visible_as_field(context: &Context, at: Node, owner: &str, name: &str) -> bool {
-    for class in enclosing_types(context.resolver.scope, at) {
-        if let Some((info, _)) = context.resolver.index.field(&class, name) {
+    let resolver = &context.resolver;
+    for class in enclosing_types(resolver.scope, at) {
+        if let Some((info, _)) = resolver.index.field(&class, name) {
             return info.name == owner;
         }
     }
-    false
+    if matches!(resolver.binding(at, name), Some(Binding::Local(_))) {
+        return false;
+    }
+    let declaring = |import: &String| {
+        let class = if resolver.index.has(import) { import.clone() } else { resolver.class_name(at, import)? };
+        let (info, field) = resolver.index.field(&class, name)?;
+        let accessible = !field.is_private && (info.is_interface || field.flags & flag::PUBLIC != 0 || info.package == resolver.scope.package);
+        (accessible && (info.is_interface || field.flags & flag::STATIC != 0)).then_some(info.name.as_str())
+    };
+    let mut explicit = resolver.scope.static_single.get(name).into_iter().flatten().filter_map(declaring);
+    if let Some(declaration) = explicit.next() {
+        return declaration == owner && explicit.all(|other| other == owner);
+    }
+    let mut starred = resolver.scope.static_on_demand.iter().filter_map(declaring);
+    starred.next() == Some(owner) && starred.all(|declaration| declaration == owner)
 }
 
 /// `SuggestedFixes.qualifyType` for a symbol: the name of the class and as many of its outer classes as it takes to be found

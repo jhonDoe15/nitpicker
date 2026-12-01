@@ -57,8 +57,11 @@ pub enum Symbol {
 }
 
 pub fn symbol(ctx: &Ctx, id: u32) -> Option<Symbol> {
+    if let Some(projected) = projected_var_type(ctx, id) {
+        return Some(Symbol::Resolved(projected));
+    }
     let kind = ctx.type_of(id)?;
-    if (ctx.is(id, "MethodCall") && captured(ctx, id)) || super_bound(ctx, id).is_some() {
+    if (matches!(ctx.name(id), "MethodCall" | "ArrayAccess") && captured(ctx, id)) || super_bound(ctx, id).is_some() {
         return None;
     }
     match &kind {
@@ -70,8 +73,8 @@ pub fn symbol(ctx: &Ctx, id: u32) -> Option<Symbol> {
     }
 }
 
-/// A call whose result PMD types with a captured wildcard, which has no symbol: `list.get(0)` on a
-/// `List<? extends Closeable>`.
+/// A call (or array element of one) whose result PMD types with a captured wildcard, which has no symbol:
+/// `list.get(0)` on a `List<? extends Closeable>`, or `s.arr()[0]` on `Arr<? super FileInputStream>`.
 fn captured(ctx: &Ctx, call: u32) -> bool {
     capture(ctx, call).is_some()
 }
@@ -81,14 +84,51 @@ fn capture(ctx: &Ctx, call: u32) -> Option<(Type, Type)> {
     ctx.machine.captured_result(call)
 }
 
-/// For a `? super` capture, which PMD types as a variable with the parameter's declared bound as its upper bound: that
-/// bound. The call itself, or a `var` declared with it.
-fn super_bound(ctx: &Ctx, id: u32) -> Option<Type> {
-    let call = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() { initializer(ctx, id)? } else { id };
-    if !ctx.is(call, "MethodCall") {
+/// For a `var` initialized with a `? super` capture (`var c = s.get()`), Java upward projection types uses of `c`
+/// with the capture's upper bound (`Closeable`), not the wildcard's lower bound (`FileInputStream`).
+fn projected_var_type(ctx: &Ctx, id: u32) -> Option<Type> {
+    projected_var_type_depth(ctx, id, 0)
+}
+
+fn projected_var_type_depth(ctx: &Ctx, id: u32, depth: usize) -> Option<Type> {
+    if depth > 8 {
         return None;
     }
-    match capture(ctx, call)? {
+    if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() {
+        return initializer(ctx, id).and_then(|init| projected_var_type_depth(ctx, init, depth + 1));
+    }
+    if !ctx.is(id, "VariableAccess") {
+        return None;
+    }
+    let declared = ctx.usages().declaration(id)?;
+    if type_node(ctx, declared).is_some() {
+        return None;
+    }
+    super_bound(ctx, declared)
+        .or_else(|| initializer(ctx, declared).and_then(|init| projected_var_type_depth(ctx, init, depth + 1)))
+}
+
+/// For a `? super` capture, which PMD types as a variable with the parameter's declared bound as its upper bound: that
+/// bound. The call/array-access/conditional itself, or a `var` declared with it.
+fn super_bound(ctx: &Ctx, id: u32) -> Option<Type> {
+    let expr = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() { initializer(ctx, id)? } else { id };
+    if ctx.is(expr, "ConditionalExpression") {
+        let (then, otherwise) = (ctx.nth(expr, 1)?, ctx.nth(expr, 2)?);
+        if ctx.is(otherwise, "NullLiteral") {
+            return super_bound(ctx, then);
+        }
+        if ctx.is(then, "NullLiteral") {
+            return super_bound(ctx, otherwise);
+        }
+        if let (Some(a), Some(b)) = (super_bound(ctx, then), super_bound(ctx, otherwise)) {
+            return Some(ctx.machine.resolver.shared(&a, &b));
+        }
+        return None;
+    }
+    if !matches!(ctx.name(expr), "MethodCall" | "ArrayAccess") {
+        return None;
+    }
+    match capture(ctx, expr)? {
         (Type::Bounded(true, _), bound) => Some(bound),
         _ => None,
     }
@@ -101,9 +141,9 @@ fn resolved(ctx: &Ctx, id: u32) -> bool {
 /// PMD `isNodeInstanceOfResourceType`.
 pub fn instance_of_resource(ctx: &Ctx, settings: &Settings, id: Option<u32>) -> bool {
     let Some(id) = id else { return false };
-    if let Some(bound) = super_bound(ctx, id) {
+    if let Some(bound) = super_bound(ctx, id).or_else(|| projected_var_type(ctx, id)) {
         let index = &ctx.machine.resolver.index;
-        return settings.types.iter().any(|kind| index.is_subtype(&bound.erased().name(), kind));
+        return settings.types.iter().any(|kind| index.is_subtype(&bound.name(), kind));
     }
     settings.types.iter().any(|kind| ctx.type_is(id, kind))
 }

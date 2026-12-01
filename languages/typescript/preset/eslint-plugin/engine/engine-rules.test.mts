@@ -2,17 +2,24 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 import { engineSettings } from './engine-requests.mts';
 
 const root = process.cwd();
-const project = { root, environment: {} };
+const { temporaryRoot } = useGitFixtures();
 
 function settingsOf(
   rules: Readonly<Record<string, unknown>>,
-  filename = `${root}/src/a.ts`,
+  filename = path.join(root, 'src/a.ts'),
+  projectRoot = root,
 ): string[] {
-  return engineSettings({ rules, filename, chosen: new Set(Object.keys(rules)), project });
+  return engineSettings({
+    rules,
+    filename,
+    chosen: new Set(Object.keys(rules)),
+    project: { root: projectRoot, environment: {} },
+  });
 }
 
 function condition(rule: string, kind: string): (value: string, filename: string) => boolean {
@@ -31,11 +38,19 @@ describe('facts the engine rules get from the project', () => {
         .map(([name]) => [`${PLUGIN_RULE_PREFIX}${name}`, 'error']),
     );
 
-    expect(settingsOf(rules)).toEqual([
+    const directory = temporaryRoot('nitpicker-engine-defaults-');
+    const filename = path.join(directory, 'src', 'a.ts');
+    mkdirSync(path.dirname(filename));
+    writeFileSync(filename, '');
+    writeFileSync(path.join(directory, 'package.json'), '{}');
+
+    expect(settingsOf(rules, filename, directory)).toEqual([
       'cognitive-complexity.max=15',
       'contract-infrastructure-type.feature=',
       'no-assertion-in-loop.assertion-function-names=[]',
-      `no-copied-constant.root=${root}`,
+      'no-check-then-write.orms=[]',
+      'no-check-then-write.opens-transactions=[]',
+      `no-copied-constant.root=${directory}`,
       'no-copy-pasted-tests.each-case=give each case its own test with it.each',
       'no-git-repository-per-test.shared-setup-hook=beforeAll',
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
@@ -62,6 +77,8 @@ describe('facts the engine rules get from the project', () => {
       'no-unfiltered-soft-delete-read.filters=[]',
       'no-unknown-in-domain.jsdoc=false',
       expect.stringMatching(/^no-unknown-in-domain\.phrase=./u),
+      'no-unatomic-writes.orms=[]',
+      'no-unatomic-writes.opens-transactions=[]',
       'no-unsafe-deserialization.yaml-major=',
       'no-untrimmed-request-text.global-trimmer=false',
       'no-route-without-auth.entries=[]',
@@ -170,12 +187,12 @@ describe('conditions the engine asks about', () => {
     const notBrowser = condition('test-must-use-production-runtime', 'not-browser-test-module');
 
     expect([
-      productionModule('../src/a', `${root}/test/a.test.ts`),
+      productionModule('../src/a', path.join(root, 'test/a.test.ts')),
       productionModule('vitest', 'a.ts'),
     ]).toEqual([true, false]);
     expect([notStylesheet('./a.css', 'a.ts'), notStylesheet('./a', 'a.ts')]).toEqual([false, true]);
     expect([
-      notRuntime('../src/a', `${root}/test/a.test.ts`),
+      notRuntime('../src/a', path.join(root, 'test/a.test.ts')),
       notRuntime('node:fs', 'test/a.test.ts'),
     ]).toEqual([false, true]);
     expect([notBrowser('@playwright/test', 'a.ts'), notBrowser('vitest', 'a.ts')]).toEqual([
