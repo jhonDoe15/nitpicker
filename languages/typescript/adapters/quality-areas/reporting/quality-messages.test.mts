@@ -282,19 +282,23 @@ describe('mutation skip', () => {
     });
   });
 
-  it('names the tests that fail in the initial Stryker run', () => {
+  it.each([
+    [['billing.test.mts > charges tax', 'sandbox.test.mts > reads node_modules'], ''],
+    [['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `${name}.test.mts > runs`), '; and 1 more'],
+  ])('names the tests that fail in the initial Stryker run: %j', (names, more) => {
     const message = [
       'One or more tests failed in the initial test run:',
-      '\tbilling.test.mts > charges tax',
-      '\t\tAssertionError: expected 1 to be 2',
-      '\tsandbox.test.mts > reads node_modules',
-      '\t\tError: Dependencies are not installed',
+      ...names.flatMap((name) => [`\t${name}`, '\t\tAssertionError: expected 1 to be 2']),
       'ConfigError: There were failed tests in the initial test run.',
     ].join('\n');
 
-    expect(mutationSkipFor(message)?.message).toContain(
-      "Failing in Stryker's initial run: billing.test.mts > charges tax; sandbox.test.mts > reads node_modules.",
-    );
+    expect(mutationSkipFor(message)).toEqual({
+      rule: 'tests-failed-skipped',
+      message:
+        "mutation skipped: tests fail (see coverage findings) Failing in Stryker's initial run: " +
+        `${names.slice(0, 5).join('; ')}${more}. If they pass in the coverage run, they depend on ` +
+        'files the Stryker sandbox does not copy (for example a symlinked node_modules or generated reports).',
+    });
   });
 
   it('skips mutation when no test ran because test files failed to load', () => {
