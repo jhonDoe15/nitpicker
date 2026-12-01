@@ -963,6 +963,44 @@ impl<'a> Resolver<'a> {
         self.work.get() > WORK_LIMIT
     }
 
+    /// The anonymous class a receiver has as its own type: `new X() { ... }` itself, or a `var` local that this
+    /// declaration initializes with one. javac gives such a receiver the anonymous type, not `X`.
+    pub fn anonymous_type_of(&self, object: Node) -> Option<String> {
+        let object = unwrap(object);
+        let creation = |node: Node| node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body");
+        if creation(object) {
+            return self.scope.names.get(&object.id()).cloned();
+        }
+        if object.kind() != "identifier" {
+            return None;
+        }
+        let name = self.file.text_of(object);
+        let mut scope = crate::engine::source::parent(object);
+        while let Some(node) = scope {
+            if matches!(node.kind(), "block" | "constructor_body" | "switch_block_statement_group") {
+                for statement in children(node).into_iter().filter(|statement| statement.kind() == "local_variable_declaration" && statement.end_byte() <= object.start_byte()) {
+                    for declarator in children(statement).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                        if declarator.field("name").is_some_and(|written| self.file.text_of(written) == name) {
+                            let var = statement.field("type").is_some_and(|written| self.file.text_of(written) == "var");
+                            let value = declarator.field("value").map(unwrap).filter(|value| creation(*value))?;
+                            return self.scope.names.get(&value.id()).filter(|_| var).cloned();
+                        }
+                    }
+                }
+            }
+            scope = crate::engine::source::parent(node);
+        }
+        None
+    }
+
+    /// The method a call resolves to when its receiver is taken to have the class `owner`, nearest declaration first.
+    pub fn resolve_call_on(&self, call: Node, owner: &str) -> Option<Call> {
+        let name = self.file.text_of(call.field("name")?);
+        let shapes = self.shapes(call);
+        let candidates = self.index.methods(owner, name);
+        self.in_turn(call, || self.select(Type::class(owner), &candidates, &shapes))
+    }
+
     /// The method a call resolves to, when name, receiver and argument types leave one candidate.
     pub fn resolve_call(&self, call: Node) -> Option<Call> {
         if let Some(known) = self.calls.borrow().get(&call.id()) {
