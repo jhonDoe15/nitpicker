@@ -172,6 +172,14 @@ blanked (kept when a class is declared inside). The outlines are dropped before 
 parsed again for its rules and dropped when they are done, so the peak does not grow with the full trees of the
 whole project. Class files are listed at start and read on first use.
 
+## Speed rules for engine code
+
+- Ask `engine::source::parent(node)`, never `node.parent()`, in code that runs per node. tree-sitter finds a
+  parent by walking down from the root, so a walk up a tree of depth d costs d squared; the parent table that
+  `ParentTable::of` builds per file answers in constant time. A method with a 3,000-branch `else if` chain
+  took 10 s for one SpotBugs pattern before the statement patterns followed this rule;
+  `tests/spotbugs_deep_nesting.rs` guards the time.
+
 ## PMD behaviour the engine copies
 
 - A query that fails at run time on a file gives no findings for that rule and file. The report lists it as
@@ -1160,7 +1168,7 @@ detectors yet, #2633); their patterns are excluded there and come from the engin
   handed through `new String(..)`, `String.valueOf`, `toUpperCase`, `toLowerCase`, `substring` or a method of the
   code's own (also through a local), and for a static field of the same class whose initializer does, or any static
   field a static block sets. It is not reported for an instance field, a static field of another class with an
-  initializer, `w += "S"` or `"DES" + p`. More folds SpotBugs makes are #2767.
+  initializer, `w += "S"` or `"DES" + p`. A string stored in a `try` block or `finally`, on both sides of an `if`/`else`, in a `do` body or by a switch expression, a `final` local read in a lambda, and a `?:` on a constant condition are folded too (a `catch` store is not).
 - CUSTOM_MESSAGE_DIGEST: a class whose direct superclass is `java.security.MessageDigest` (abstract, local and
   anonymous ones too, not `MessageDigestSpi` or a subclass of such a class), on the first line of the class.
 - NULL_CIPHER and HAZELCAST_SYMMETRIC_ENCRYPTION: each call of the constructor of `NullCipher` or Hazelcast's
@@ -1246,9 +1254,8 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 ### XML parser patterns (FindSecBugs)
 
-Six FindSecBugs patterns of XML parsers and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
-`tests/fixtures/spotbugs/xml_parsers`, measured and left to the engine like the crypto patterns. The factories for
-transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are not ported yet.
+Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
+`tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
@@ -1278,10 +1285,36 @@ transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are
   API)`), listing `DocumentBuilder.parse(...)` as the argument; stream readers say `The XML parsing is vulnerable
   to XML External Entity attacks`.
 
+- XXE_DTD_TRANSFORM_FACTORY and XXE_XSLT_TRANSFORM_FACTORY (priority 2): reported together on the line of each call
+  of `TransformerFactory.newInstance` (any overload; `SAXTransformerFactory.newInstance` too, also through an
+  instance, the message naming the class written), once per method, pattern and line, whether or not the factory is
+  used (`newTransformer`, `newTemplates`, `newDefaultInstance`, a factory from a parameter or a field are not
+  reported, nor is a call written against a subclass). Both messages list `TransformerFactory.newInstance(...)`:
+  `The use of TransformerFactory.newInstance(...) (TransformerFactory) is vulnerable to XML External Entity attacks`
+  and `The use of TransformerFactory.newInstance(...) is vulnerable to XSLT External Entity attacks`. The settings
+  are those of the whole method (a lambda is its own), before or after the call, on any object: the DTD one is
+  dropped by `setAttribute(ACCESS_EXTERNAL_DTD, "")`, the XSLT one by `setAttribute(ACCESS_EXTERNAL_STYLESHEET, "")`,
+  both by `setFeature(FEATURE_SECURE_PROCESSING, true)`. The calls are read from the last constants javac loads
+  with `ldc`, like the parser calls: the attribute name is the last but one and the value must be the last, the
+  constant empty string (`"all"`, `" "`, `null`, a variable or a field set nothing); the feature name is the last
+  one and the value the constant `true` (`Boolean.TRUE`, a variable or a call set nothing). They can be taken back
+  by a later call: `setAttribute(DTD, "all")` or with a variable, and `setFeature(secure, false)` or any value that
+  javac ends with `false` (`!x`, `&&`, `||`, a comparison, a `?:` with `false` last). `setProperty`, other names
+  and other features set nothing.
+- XXE_SCHEMA_FACTORY (priority 1, `XML schema processing is vulnerable to XML External Entity attacks`): each
+  `SchemaFactory.newSchema` call (every overload, a factory from a parameter or a field too, nothing for a call
+  written against a subclass), with the same once-per-line rule and whole-method settings. Dropped by
+  `setFeature(secure-processing, true)`, or by `setProperty(ACCESS_EXTERNAL_DTD, "")` and
+  `setProperty(ACCESS_EXTERNAL_SCHEMA, "")` both, read like the attribute calls above (`setAttribute` and
+  `ACCESS_EXTERNAL_STYLESHEET` count for nothing). A setting here is never taken back.
+- XXE_VALIDATOR (priority 1, `XML validation is vulnerable to XML External Entity attacks`): each `Validator.validate`
+  call (both overloads, written against `Validator` itself), dropped like the schema factory by the same calls
+  on any object in the method.
+
 Known difference: the strings of `case` labels of a `switch` on strings are not followed as loads (javac writes
 them in hash order), so a `switch` between the name and `setFeature(name, ..)` is not seen.
 
-Labs: all findings and places the same (162, none missed or extra).
+Labs: all findings and places the same (parsers 162, factories 165 of the four new patterns, none missed or extra).
 
 ### Lombok
 
@@ -1325,13 +1358,32 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
   for it) and names it from its descriptor. No non-private constructor, no finding.
 - A class's first line, where class findings sit, is the lowest line of any method in the class file.
 - HSM_HIDING_METHOD counts the static methods Lombok writes (static getters and setters, `builder()`) on both sides:
-  a hand-written static method hides a written one and a written one hides a hand-written one.
+  a hand-written static method hides a written one and a written one hides a hand-written one; a private written
+  static counts as hidden, a private one in the subclass hides nothing.
 - PA_PUBLIC_PRIMITIVE_ATTRIBUTE, MS_SHOULD_BE_FINAL and MS_PKGPROTECT count the loads and stores in the code of the
   written methods, after the hand-written members of the same kind. A written constructor also holds the field
   initializers, which the source already gives: only the code on the constructor's own line counts.
 - A `@Synchronized` method is synchronized for SING_SINGLETON_GETTER_NOT_SYNCHRONIZED.
+- CT_CONSTRUCTOR_THROW also counts a constructor Lombok wrote that starts with the null check of a `@NonNull` field
+  (a `new NullPointerException` in its code), on the line of that check (#2596, fixture `lombok_written_throw`).
+- UG_SYNC_SET_UNSYNC_GET also counts a getter Lombok wrote (`@Getter`, `@Data`) next to a hand-written `synchronized`
+  setter of the same suffix, on the first line of the getter's code in the class file (#2654, fixture
+  `lombok_written_getter`, class files compiled with Lombok 1.18.38). SpotBugs adds the getter with `addMethod`,
+  which does not skip written members, and skips only private, static and native methods, so the engine does the
+  same; Lombok writes no `synchronized` setter, so only the getter side needs the class file. A private or static
+  written getter is not reported.
+- EI_EXPOSE_REP2 is not reported for the canonical constructor of a record when Lombok wrote it (a `@NonNull`
+  component), as SpotBugs skips what Lombok writes (#2596, fixture `lombok_written_record`). An `equals(Object)`
+  Lombok wrote in a superclass already counts for EQ_DOESNT_OVERRIDE_EQUALS (fixture `lombok_written_equals`).
 
-On these, Lombok modules leave the singleton, hiding and field patterns to the engine like other modules. Measured
+- RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT judges the methods Lombok wrote from their code in the class file: no
+  store into a field (a constructor into its own class's), no `invokedynamic`, `throw` or monitor, and only calls
+  to JDK methods without side effects or to methods of the run. A dropped getter, `hashCode` or builder `build()`
+  is reported, a dropped `toString` (string concatenation) is not, as in SpotBugs (#2683, fixture
+  `lombok_written_calls`; before, with `--classes` the dropped getter and `build()` waited for a summary that never
+  came and the finding went). Compared with SpotBugs 4.9.8 on the fixture's class files: the same four rows.
+
+On these, Lombok modules leave the singleton, hiding, field and unsynchronized-getter (UG) patterns to the engine like other modules. Measured
 on mall (7 modules, Lombok 1.18.46), eladmin (5 modules, built with Lombok 1.18.36) and the 315 test sources of
 Lombok 1.18.36 that compile alone: the moved patterns are identical to SpotBugs at the SARIF level; the other
 differences on Lombok code are listed in #2596.
@@ -1492,10 +1544,12 @@ still runs in SpotBugs for its other patterns.
 ### Method patterns
 
 HSM_HIDING_METHOD (#2263, `src/java/spotbugs/methods/hiding.rs`, labs in `tests/fixtures/spotbugs/hiding*`): a
-static method that is not private hides a static, not private method of a superclass with the same name and the
-same erased descriptor, return type included. Each superclass in the chain that declares one gives its own finding,
+static method that is not private hides a static method of a superclass with the same name and the same erased
+descriptor, return type included. The superclass's method may be private: SpotBugs counts it too (#2603), Lombok's
+`@Setter(AccessLevel.PRIVATE)` statics among them. Each superclass in the chain that declares one gives its own finding,
 library classes too (`Thread.currentThread()`); a package-private method of a superclass in another package counts.
-`main(String[])` is skipped (`main(int)` is not); static methods of interfaces and private methods are not hidden.
+`main(String[])` is skipped (`main(int)` is not); static methods of interfaces are not hidden, and a private method
+of the class itself does not hide.
 Priority 2, level `error`, line = the method's first line, arguments the signature with simple parameter types,
 the simple binary name of the class (`N1`, `1L` for a local class, `1` for an anonymous one) and of the
 superclass. The SARIF name drops the package only when the superclass is in the class's own package (`B.f()`, but
@@ -1600,8 +1654,19 @@ closing brace) and of a `try` with catches or resources (the `try`'s last line),
 line javac marks in the condition: the `if`, each call at its `(`, a protected field of a superclass in another
 package read from a nested class (javac reads it through an accessor method). One finding per method and pattern.
 
-SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation) is not ported: what it reports depends on how javac
-compiles string concatenation for the target release (#2589).
+SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation, `idioms/concat.rs`, test `spotbugs_string_concatenation`):
+a local `String` that a loop (`for`, enhanced `for`, `while`, `do`; not a `for` initializer) keeps appending to with `+`.
+What SpotBugs reports depends on how javac compiled the concatenation, so the engine run gets the module's release
+(`--release`, else `--source`, from the Maven compiler settings or the Gradle plan's `release` and `source`). Before
+Java 9 javac writes a `StringBuilder` chain and every concatenation whose first operand is the local counts (`s += x`,
+`s += 'c'`, `s = s + x + "," + x`); from Java 9 it writes one `invokedynamic` with constants folded into its recipe, so
+only a concatenation of variables alone counts (`s += x`, `s = s + i`; a literal, a constant field or a constant
+expression among the operands silences it). Never reported: the local not first (`s = x + s`, `s = "[" + s + "]"`), a
+field, `s.concat(x)`. One finding per method, priority 2, message `<method> concatenates strings using + in a loop`; the
+line is the first concatenation in code order for the `invokedynamic` form and the last for the `StringBuilder` form.
+The rules come from the lab measurements of SpotBugs 4.9.8 recorded in #2589 (same source, `--release 21` and
+`--release 8`); the release is the source level the engine reads, so a module that sets `-target` apart from `-source`
+is not told apart. Not yet compared on the six comparison code bases.
 
 On the six comparison code bases (commons-lang, guava, jackson-databind, javaparser-core, mybatis-3, Nacos), SARIF
 results for the five patterns, same / missed / extra: 18 / 0 / 0 (guava 8, mybatis-3 5, javaparser-core 3, Nacos 2).
@@ -1729,7 +1794,7 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
   `for` or `?:`. One finding per `put`, on the line of its `(`.
 - UG_SYNC_SET_UNSYNC_GET, priority 2, level `warning`, place: the setter: a non-static, non-private method `getX`
   with a body that is not `synchronized`, in a class with a `synchronized` non-static `setX` (same suffix, any
-  parameters), on the getter's first line.
+  parameters), on the getter's first line. A getter Lombok wrote counts too, see the Lombok section above.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
@@ -1839,8 +1904,10 @@ labs (`no_side_effect` and the lab notes):
 - Methods of the classpath are not judged; a call of one has an effect.
 - The table is for JDK 21; another JDK can differ.
 - Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
-  of its outer class, the captured values of a lambda, the copies javac makes of a nested `finally`, and the
-  slots of earlier `case` groups; `switch` counts as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
+  of its outer class, the captured values of a lambda, and the copies javac makes of a nested `finally`.
+  `switch` statements on `int`-like, boxed and enum selectors with constant labels are modelled (table or lookup
+  switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
+  expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
@@ -1978,7 +2045,7 @@ runs first gave it one (a field initializer or initializer block before the use,
   value's local (a postfix `x++` is not named, `Character.valueOf(c)` is `c`), field or called method, else the
   method; a local captured by an anonymous class is placed at the variable, not at `val$` (#2693).
 - RV_ABSOLUTE_VALUE_OF_HASHCODE: `Math.abs(int)` or `StrictMath.abs(int)` of `hashCode()` (any receiver, not
-  `super.`, a string constant or a receiver typed by an interface) or `System.identityHashCode`, directly or
+  `super.`, a string constant, also a concatenation javac folds such as `"x" + 1`, or a receiver typed by an interface, except a type variable bounded by several types, whose first bound may be an interface) or `System.identityHashCode`, directly or
   through a local holding only those; not `Objects.hashCode`,
   `Objects.hash` or `Arrays.hashCode`. RV_ABSOLUTE_VALUE_OF_RANDOM_INT: the same of `nextInt()` or `nextLong()`
   written against `java.util.Random` or `java.security.SecureRandom` (not a subclass, `ThreadLocalRandom` or
@@ -2012,10 +2079,10 @@ runs first gave it one (a field initializer or initializer block before the use,
   `cond ? a : b` (#2695, #2696).
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
-### Division casts, waits, thread starts, mutable enums and double-checked locking
+### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
 
-Five small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum and FindDoubleCheck.
+Six small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -2054,6 +2121,16 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   the field itself after the store and before the next `synchronized` block (`f.init()` of a method that may change
   fields, `f.x = 1`, `f[0] = 1`) is reported on its own line; a getter, a copy in a local, or a `volatile`
   flag is not. Priority 2. The `tail_doubles*` rows come from SpotBugs 4.9.3 (no 4.9.8 offline) and need a 4.9.8 re-run before merge.
+- MC_OVERRIDABLE_METHOD_CALL_IN_CLONE and MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT (`tail/overridable.rs`,
+  `tail_overridable*`): a target is overridable when it is not static, private or final, its class is not final and
+  is the class itself or one it extends (`Object` included); one finding per target and method, priority 2, on the
+  line of its first call, the SARIF place the target (with its class unless that is the calling class). In
+  `clone()`, only a call without arguments on the copy `super.clone()` returned after a cast (a cast local or an
+  `instanceof` binding too; a call on `this`, on another object or on an uncast copy is not reported). In a private
+  `readObject(ObjectInputStream)`, a call on any object with any arguments, plus what private or final methods of the
+  class called on `this` call, on the line of that call. Known gap: SpotBugs also follows lambda bodies there.
+  MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR is always priority 3 in the labs, so `-medium` hides it: the engine does
+  not compute it, SpotBugs just no longer runs the detector. The `tail_overridable*` rows come from SpotBugs 4.9.8.
 
 On the comparison code bases, SARIF results: guava 2 / 0 / 0 (WA_AWAIT_NOT_IN_LOOP), Nacos 1 / 0 / 0
 (ME_ENUM_FIELD_SETTER), commons-lang, jackson-databind, javaparser-core and mybatis-3 0 / 0 / 0. The saved

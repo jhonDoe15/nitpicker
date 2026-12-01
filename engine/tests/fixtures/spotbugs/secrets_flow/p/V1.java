@@ -50,4 +50,8 @@ public class V1 {
   void c9() throws Exception { String p = "w"; DriverManager.getConnection("u", "v", p); }
   void c10(java.util.Properties p) throws Exception { DriverManager.getConnection("u", p); }
   void c11(String s) throws Exception { DriverManager.getConnection(s, "v", s); }
+  void c12(boolean b) throws Exception { DriverManager.getConnection("u", "v", b ? "w" : "w"); }
+  void c13(boolean b) throws Exception { String p; if (b) { p = "w"; } else { p = "w"; } DriverManager.getConnection("u", "v", p); }
+  void c14() throws Exception { DriverManager.getConnection("u", "v", "a" + 1); }
+  void c15(boolean b) throws Exception { DriverManager.getConnection("u", "v", b ? "w" : "x"); }
 }

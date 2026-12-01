@@ -285,12 +285,12 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 vec![name, label.to_string()],
             );
         } else {
-            context.report(
-                SOME_PATH,
-                first.at,
-                at,
-                format!("Possible null pointer dereference of {name} in {label}"),
-            );
+            // A local that is null on one path is named like NP_ALWAYS_NULL names it; other values keep no place.
+            let message = format!("Possible null pointer dereference of {name} in {label}");
+            match unit.finder.all.iter().find(|path| path.shown == name && !path.field) {
+                Some(_) => context.report_named(SOME_PATH, first.at, at, message, super::place::variable(label, &name)),
+                None => context.report(SOME_PATH, first.at, at, message),
+            }
         }
     }
 }

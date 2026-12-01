@@ -271,6 +271,20 @@ pub fn constructor_throw(context: &Context, class: Node) {
             report(constructor, *site);
         }
     }
+    if !anonymous {
+        report_written(context, class, &own);
+    }
+}
+
+/// A constructor Lombok wrote that starts with the null check of a `@NonNull` field throws too. SpotBugs reads it
+/// from the class file, so it is reported at the line of the check's `new NullPointerException`.
+fn report_written(context: &Context, class: Node, own: &str) {
+    for method in lombok::written(context, own).filter(|method| method.name == "<init>") {
+        let Some(check) = method.calls.iter().find(|call| call.name == "<init>" && call.owner == "java.lang.NullPointerException") else { continue };
+        let (class_name, label) = (names::binary(context, own), lombok::label(context, own, method));
+        let message = format!("Exception thrown in class {class_name} at {label} {TAIL}");
+        context.report_listed("CT_CONSTRUCTOR_THROW", class, check.line, message, place::function(&label), 2, vec![class_name, label]);
+    }
 }
 
 fn within(outer: Option<Node>, node: Node) -> bool {

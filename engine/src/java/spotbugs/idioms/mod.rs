@@ -1,6 +1,8 @@
 //! Whole SpotBugs detectors that look at the code of each method on its own: IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD
 //! (ConfusionBetweenInheritedAndOuterMethod), IT_NO_SUCH_ELEMENT (IteratorIdioms), DM_DEFAULT_ENCODING
-//! (DefaultEncodingDetector) and UCF_USELESS_CONTROL_FLOW with UCF_USELESS_CONTROL_FLOW_NEXT_LINE (FindUselessControlFlow).
+//! (DefaultEncodingDetector) and UCF_USELESS_CONTROL_FLOW with UCF_USELESS_CONTROL_FLOW_NEXT_LINE (FindUselessControlFlow),
+//! and SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation).
+mod concat;
 mod control;
 pub mod encoding;
 mod iterators;
@@ -117,7 +119,7 @@ pub fn called(context: &Context, class: &str, name: &str, parameters: &[crate::j
 pub use control::writes_nothing;
 
 pub fn idioms<'a>(context: &Context<'a>, class: Node<'a>) {
-    if !context.wants(&[outer::PATTERN, iterators::PATTERN, encoding::PATTERN, control::USELESS, control::NEXT_LINE]) {
+    if !context.wants(&[outer::PATTERN, iterators::PATTERN, encoding::PATTERN, concat::PATTERN, control::USELESS, control::NEXT_LINE]) {
         return;
     }
     if !(TYPE_DECLARATIONS.contains(&class.kind()) || body_of(class).is_some()) {
@@ -129,4 +131,5 @@ pub fn idioms<'a>(context: &Context<'a>, class: Node<'a>) {
     iterators::check(context, &own, class, &methods);
     encoding::check(context, &own, &methods);
     control::check(context, &methods);
+    concat::check(context, &methods);
 }

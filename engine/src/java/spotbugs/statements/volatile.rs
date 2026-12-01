@@ -7,7 +7,7 @@
 //! method or lambda writes too, is silent.
 use super::super::observed::field_key;
 use super::super::{Context, names};
-use crate::engine::source::{children, walk};
+use crate::engine::source::{children, parent, walk};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
@@ -128,7 +128,7 @@ fn field_of<'a>(context: &Context<'a>, key: &(String, String)) -> Option<&'a cra
 /// Whether the value of an expression is thrown away: a statement of its own, the update of a `for`, or the body of
 /// a lambda whose method returns nothing.
 fn unused(context: &Context, node: Node) -> bool {
-    node.parent().is_some_and(|holder| match holder.kind() {
+    parent(node).is_some_and(|holder| match holder.kind() {
         "lambda_expression" => holder.child_by_field_name("body").is_some_and(|body| body.id() == node.id()) && {
             let target = context.resolver.lambda_target(holder);
             let method = target.and_then(|target| context.resolver.index.functional_method(&target.erased().name()).map(|(_, method)| method.returns.clone()));
@@ -155,7 +155,7 @@ pub fn check(context: &Context, node: Node, label: &str) {
     if field.flags & flag::STATIC != 0 || !matches!(field.kind, Type::Primitive("int" | "long")) {
         return;
     }
-    let at = node.parent().filter(|holder| holder.kind() == "expression_statement").unwrap_or(node);
+    let at = parent(node).filter(|holder| holder.kind() == "expression_statement").unwrap_or(node);
     let message = format!("Increment of volatile field {}.{} in {label}", names::binary(context, &key.0), key.1);
     let place = super::super::place::member(context, &key.0, &key.1);
     let arguments = vec![format!("{}.{}", names::binary(context, &key.0), key.1), label.to_string()];

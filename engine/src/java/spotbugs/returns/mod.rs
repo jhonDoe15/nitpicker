@@ -9,6 +9,10 @@
 //! and priority 3 is not reported. `void` methods, `equals(Object)`, methods marked to have their result ignored,
 //! and overrides of a JDK method of the bad-practice pattern are not reported. A method of the run is named without
 //! its package when it is in the caller's package; the SARIF place of a JDK method drops a `java.lang.` prefix.
+//! SpotBugs 4.9 throws on a dropped `clone()` of an array (it looks the array class up as a package) and gives up
+//! these patterns for the rest of the class: the methods javac writes after it, and the code of its own method
+//! after the call, report nothing, while the ones before it do (SpotBugs only flushes the crashed method's earlier
+//! findings when it goes on to another class, which a nested class or a later file of a run does).
 mod boxes;
 mod effects;
 pub(in crate::java::spotbugs) mod jdk;
@@ -26,6 +30,38 @@ use tree_sitter::Node;
 pub const BAD_PRACTICE: &str = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE";
 pub const NO_SIDE_EFFECT: &str = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT";
 pub const PATTERNS: &[&str] = &[BAD_PRACTICE, NO_SIDE_EFFECT, boxes::PATTERN];
+/// Where javac writes the method around a dropped call in its class: declared methods and constructors in source
+/// order (instance initializers run inside the first constructor, a default one comes first), then the bodies of
+/// lambdas, then the static initializer. The class body it belongs to tells the classes apart.
+fn written_at(node: Node) -> Option<(usize, (u8, usize, usize))> {
+    let mut lambda = false;
+    let mut at = node;
+    while let Some(up) = parent(at) {
+        match up.kind() {
+            "lambda_expression" => lambda = true,
+            "class_body" => {
+                let position = at.start_byte();
+                let order = match at.kind() {
+                    _ if lambda => (1, position, node.start_byte()),
+                    "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => (0, position, node.start_byte()),
+                    "static_initializer" => (2, position, node.start_byte()),
+                    _ => (0, children(up).iter().find(|member| member.kind() == "constructor_declaration").map_or(0, |first| first.start_byte()), node.start_byte()),
+                };
+                return Some((up.id(), order));
+            }
+            _ => {}
+        }
+        at = up;
+    }
+    None
+}
+
+/// Whether the dropped call is `clone()` on an array, which javac compiles as a call on the array class itself.
+fn array_clone(context: &Context, dropped: &Dropped) -> bool {
+    dropped.call.method.name == "clone"
+        && dropped.node.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|kind| matches!(kind, Type::Array(_)))
+}
+
 const BOUNDARIES: &[&str] = &["lambda_expression", "class_body", "method_declaration", "constructor_declaration"];
 
 /// Whether an exception handler covers a node with a range of code all on the node's line, which SpotBugs takes as
@@ -263,7 +299,18 @@ pub fn returns(context: &Context, effects: &Effects) {
     let package = context.resolver.scope.package.clone();
     let mut seen = HashSet::new();
     let mut waiting = Vec::new();
-    for dropped in dropped_calls(context) {
+    let all = dropped_calls(context);
+    let mut crashes: std::collections::HashMap<usize, (u8, usize, usize)> = std::collections::HashMap::new();
+    for dropped in all.iter().filter(|dropped| array_clone(context, dropped)) {
+        if let Some((class, order)) = written_at(dropped.node) {
+            let first = crashes.entry(class).or_insert(order);
+            *first = (*first).min(order);
+        }
+    }
+    for dropped in all {
+        if written_at(dropped.node).is_some_and(|(class, order)| crashes.get(&class).is_some_and(|crash| order > *crash)) {
+            continue;
+        }
         let call = &dropped.call;
         let on = made_on(context, call);
         let from_source = context.resolver.index.from_source(&on);

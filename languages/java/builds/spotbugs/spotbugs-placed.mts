@@ -7,31 +7,11 @@ import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
+import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
-
-export type Placed = {
-  readonly text: string;
-  readonly levels: Readonly<Record<number, string>>;
-  readonly classNamed?: readonly number[];
-  readonly placement?: 'arguments' | 'relative' | 'shown';
-  readonly fieldsUnderMethod?: true;
-};
+import type { Placed } from './placed/spotbugs-placed-type.mts';
 
 const RELATIVE = 'relative';
-const NAMED_PLACEMENT: Readonly<Record<NonNullable<Placed['placement']>, boolean>> = {
-  arguments: false,
-  relative: true,
-  shown: true,
-};
-
-export function placesByName(placed: Placed): boolean {
-  return placed.placement !== undefined && NAMED_PLACEMENT[placed.placement];
-}
-
-export function placesByArguments(placed: Placed): boolean {
-  return placed.placement === 'arguments';
-}
-
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';
@@ -230,46 +210,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Primitive field is public',
     levels: { 2: NOTE },
   },
-  MS_SHOULD_BE_FINAL: {
-    text: "Field isn't final but should be",
-    levels: { 1: NOTE, 2: NOTE },
-  },
-  MS_PKGPROTECT: {
-    text: 'Field should be package protected',
-    levels: { 2: NOTE },
-  },
-  MS_FINAL_PKGPROTECT: {
-    text: 'Field should be both final and package protected',
-    levels: { 2: NOTE },
-  },
-  MS_SHOULD_BE_REFACTORED_TO_BE_FINAL: {
-    text: "Field isn't final but should be refactored to be so",
-    levels: { 1: NOTE, 2: NOTE },
-  },
-  MS_MUTABLE_HASHTABLE: {
-    text: 'Field is a mutable Hashtable',
-    levels: { 1: NOTE, 2: NOTE },
-  },
-  MS_OOI_PKGPROTECT: {
-    text: 'Field should be moved out of an interface and made package protected',
-    levels: { 2: NOTE },
-  },
-  MS_MUTABLE_ARRAY: {
-    text: 'Field is a mutable array',
-    levels: { 1: NOTE, 2: NOTE },
-  },
-  MS_CANNOT_BE_FINAL: {
-    text: "Field isn't final and cannot be protected from malicious code",
-    levels: { 2: NOTE },
-  },
-  MS_MUTABLE_COLLECTION: {
-    text: 'Field is a mutable collection',
-    levels: { 1: NOTE },
-  },
-  MS_MUTABLE_COLLECTION_PKGPROTECT: {
-    text: 'Field is a mutable collection which should be package protected',
-    levels: { 2: NOTE },
-  },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
     levels: { 2: NOTE },
@@ -319,17 +259,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: WARNING, 2: NOTE },
     classNamed: [1, 2],
   },
-  URF_UNREAD_FIELD: { text: 'Unread field', levels: { 2: NOTE } },
-  URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD: {
-    text: 'Unread public/protected field',
-    levels: { 2: NOTE },
-  },
-  UUF_UNUSED_FIELD: { text: 'Unused field', levels: { 2: NOTE } },
-  UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD: {
-    text: 'Unused public or protected field',
-    levels: { 2: NOTE },
-  },
-  UWF_UNWRITTEN_FIELD: { text: 'Unwritten field', levels: { 2: NOTE } },
   RV_RETURN_VALUE_IGNORED_BAD_PRACTICE: {
     text: 'Method ignores exceptional return value',
     levels: { 2: NOTE },
@@ -358,5 +287,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...TLS_PLACED,
   ...COOKIE_PLACED,
   ...XML_PLACED,
+  ...FIELD_PLACED,
   ...EQUALITY_PLACED,
 };

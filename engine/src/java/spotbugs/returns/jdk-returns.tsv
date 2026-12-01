@@ -6228,6 +6228,7 @@ i	java.util.ArrayDeque	peek
 i	java.util.ArrayDeque	size	
 i	java.util.ArrayDeque	toArray	
 i	java.util.ArrayDeque	toString		java.util.AbstractCollection
+i	java.util.ArrayList	<init>	java.util.Collection
 i	java.util.ArrayList	contains	java.lang.Object
 i	java.util.ArrayList	get	int
 i	java.util.ArrayList	indexOf	java.lang.Object
@@ -8155,6 +8156,7 @@ ip	javax.crypto.NoSuchPaddingException	getStackTrace		java.lang.Throwable
 ip	javax.crypto.NoSuchPaddingException	getSuppressed		java.lang.Throwable
 p	javax.crypto.NoSuchPaddingException	hashCode	
 ip	javax.crypto.NoSuchPaddingException	toString		java.lang.Throwable
+ip	javax.crypto.NullCipher	<init>	
 p	javax.crypto.NullCipher	equals	java.lang.Object
 ip	javax.crypto.NullCipher	getAlgorithm		javax.crypto.Cipher
 p	javax.crypto.NullCipher	getClass	

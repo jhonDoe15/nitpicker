@@ -70,11 +70,11 @@ pub fn check(context: &Context, class: Node) {
     let mut visible: HashMap<String, Vec<(&String, Vec<Type>, Type)>> = HashMap::new();
     for holder in chain.iter().skip(1) {
         for other in index.get(holder).map(|holder| holder.methods.as_slice()).unwrap_or_default() {
-            if other.is_static && !other.is_private {
+            if other.is_static {
                 visible.entry(other.name.clone()).or_default().push((holder, other.parameters.clone(), other.returns.erased()));
             }
         }
-        for other in super::super::lombok::written(context, holder).filter(|method| visible_static(method)) {
+        for other in super::super::lombok::written(context, holder).filter(|method| is_static(method)) {
             if let Some((parameters, returns)) = descriptor_method(&other.descriptor) {
                 visible.entry(other.name.clone()).or_default().push((holder, parameters, returns.erased()));
             }
@@ -112,6 +112,11 @@ pub fn check(context: &Context, class: Node) {
         let label = super::super::lombok::label(context, own, method);
         report(context, (class, line), &label, &binary, &hidden_in(candidates, &parameters, &returns.erased()));
     }
+}
+
+/// SpotBugs hides a superclass's private static too, so a holder's candidates only need to be static.
+fn is_static(method: &CompiledMethod) -> bool {
+    method.access & ACC_STATIC != 0 && !method.name.starts_with('<')
 }
 
 fn visible_static(method: &CompiledMethod) -> bool {

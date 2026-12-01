@@ -49,6 +49,8 @@ pub struct CompiledMethod {
     pub entry_line: Option<usize>,
     pub accesses: Vec<Access>,
     pub calls: Vec<Call>,
+    /// Its code has an `invokedynamic`, `athrow` or `monitorenter`: SpotBugs takes it as having side effects.
+    pub opaque: bool,
     /// Its code loads local 0, which is `this` in an instance method.
     pub loads_this: bool,
     /// The annotations javac kept on it (class and runtime retention), by name with dots.
@@ -304,6 +306,8 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod) -> Option
             }
         } else if opcode == 0x2a || (opcode == 0x19 && bytes.get(pc + 1) == Some(&0)) {
             method.loads_this = true;
+        } else if matches!(opcode, 0xba | 0xbf | 0xc2) {
+            method.opaque = true;
         } else if (0xb6..=0xb9).contains(&opcode) {
             let index = u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]);
             method.calls.extend(pool.call(index).map(|call| Call { line: line_at(&lines, pc), ..call }));
@@ -348,7 +352,7 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
     for _ in 0..reader.u2()? {
         let access = reader.u2()?;
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
-        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), loads_this: false, annotations: Vec::new() };
+        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), opaque: false, loads_this: false, annotations: Vec::new() };
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
             let size = reader.u4()? as usize;
