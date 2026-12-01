@@ -15443,5 +15443,7 @@
 ["compare_floating7/p/C.java", "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE", 125, "p.H17 implements Comparator but not Serializable"],
 ["compare_floating7/p/C.java", "CO_COMPARETO_INCORRECT_FLOATING", 130, "p.H17.compare(double[], double[]) incorrectly handles double value"],
 ["compare_floating7/p/C.java", "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE", 134, "p.H18 implements Comparator but not Serializable"],
-["compare_floating7/p/C.java", "CO_COMPARETO_INCORRECT_FLOATING", 137, "p.H18.compare(double[], double[]) incorrectly handles double value"]
+["compare_floating7/p/C.java", "CO_COMPARETO_INCORRECT_FLOATING", 137, "p.H18.compare(double[], double[]) incorrectly handles double value"],
+["places_followups/p/K.java", "DMI_RANDOM_USED_ONLY_ONCE", 11, "Random object created and used only once in p.K.stored()"],
+["places_followups/p/K.java", "NP_NULL_ON_SOME_PATH", 19, "Possible null pointer dereference of g in p.K.someNull(boolean)"]
 ]
