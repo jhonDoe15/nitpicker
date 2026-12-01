@@ -7,8 +7,10 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,
   parsedFiles,
+  fallbackLines,
   readEngineFindings,
-  traceFallbacks,
+  type Trace,
+  traceLines,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -29,6 +31,7 @@ type EngineLint = {
   readonly root: string;
   readonly files: readonly string[];
   readonly environment: Environment;
+  readonly trace?: Trace | undefined;
 };
 export type EngineLinted = {
   readonly results: readonly LintResult[];
@@ -116,10 +119,10 @@ async function writtenList(
 function lintedFrom(
   out: string,
   plans: readonly Planned[],
-  environment: Environment,
+  trace: Trace | undefined,
 ): EngineLinted {
   const findings = readEngineFindings(out);
-  traceFallbacks(findings, environment);
+  traceLines(trace, fallbackLines(findings));
   const files = plans.map(({ file }) => file);
   const parsed = new Set(parsedFiles(files, findings));
   return {
@@ -145,7 +148,7 @@ async function runPlanned(
       ['typescript-lint', '--files', list, '--rules', rules, '--out', out],
       { binary, cwd: request.root },
     );
-    return run.status === 0 ? lintedFrom(out, plans, request.environment) : undefined;
+    return run.status === 0 ? lintedFrom(out, plans, request.trace) : undefined;
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

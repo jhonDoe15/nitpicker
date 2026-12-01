@@ -6,8 +6,10 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,
   parsedFiles,
+  fallbackLines,
   readEngineFindings,
-  traceFallbacks,
+  type Trace,
+  traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
@@ -31,6 +33,7 @@ type EnginePass = {
   readonly timeoutMs: number | undefined;
   readonly directory: string;
   readonly requests: EngineRequests;
+  readonly trace?: Trace | undefined;
 };
 
 type EngineRequests = {
@@ -237,7 +240,7 @@ function engineLint(pass: EnginePass): EngineLint {
     return unchanged;
   }
   const findings = readEngineFindings(out);
-  traceFallbacks(findings, pass.environment);
+  traceLines(pass.trace, fallbackLines(findings));
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
   const covered = typedFiles(files, findings).filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
