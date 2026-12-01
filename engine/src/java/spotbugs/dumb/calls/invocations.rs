@@ -19,7 +19,7 @@ use super::super::super::idioms::encoding::written_owner;
 use super::super::super::taint::lines::line as invoke_line;
 use super::super::found::{Found, Findings};
 use super::super::numbers::source::called_place;
-use super::super::numbers::values::{folded, operator, primitive, stores, text_constant, whole};
+use super::super::numbers::values::{folded, operator, primitive, stores, text_constant, text_on_all_paths, whole};
 use super::randoms::{arguments, call_line, static_of};
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::unwrap;
@@ -196,7 +196,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
             }
         }
         ("getConnection", [_, _, password]) if static_of(context, node).as_deref() == Some("java.sql.DriverManager") => {
-            match text_constant(context, *password).as_deref() {
+            match text_on_all_paths(context, *password).as_deref() {
                 Some("") => add(EMPTY_PASSWORD, 2, line, format!("Empty database password in {label}"), None, vec![label.to_string()]),
                 Some(_) => add(CONSTANT_PASSWORD, 2, line, format!("Hardcoded constant database password in {label}"), None, vec![label.to_string()]),
                 None => {}

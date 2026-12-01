@@ -90,6 +90,62 @@ pub fn text_constant(context: &Context, node: Node) -> Option<String> {
     local_value(context, node).and_then(|value| context.resolver.constant_string(unwrap(value)))
 }
 
+/// The one string every path into an expression yields, as SpotBugs sees a constant reach a call: a constant, a
+/// constant joined with a constant number, a ternary whose arms yield the same string, or a local whose every
+/// reaching store does.
+pub fn text_on_all_paths(context: &Context, node: Node) -> Option<String> {
+    text_paths(context, node, 0)
+}
+
+fn text_paths(context: &Context, node: Node, depth: usize) -> Option<String> {
+    let node = unwrap(node);
+    if let Some(text) = context.resolver.constant_string(node) {
+        return Some(text);
+    }
+    if depth > DEPTH {
+        return None;
+    }
+    match node.kind() {
+        "ternary_expression" => {
+            let consequence = text_paths(context, node.child_by_field_name("consequence")?, depth + 1)?;
+            (text_paths(context, node.child_by_field_name("alternative")?, depth + 1)? == consequence).then_some(consequence)
+        }
+        "binary_expression" if operator(context, node) == "+" => {
+            let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
+            let (left_text, right_text) = (text_paths(context, left, depth + 1), text_paths(context, right, depth + 1));
+            // A sum of two numbers is not a string; one side must be text.
+            let number = |side: Node| match folded(context, side)? {
+                Constant::Int(value) => Some(value.to_string()),
+                Constant::Long(value) => Some(value.to_string()),
+                _ => None,
+            };
+            match (left_text, right_text) {
+                (Some(left), Some(right)) => Some(left + &right),
+                (Some(left), None) => Some(left + &number(right)?),
+                (None, Some(right)) => Some(number(left)? + &right),
+                (None, None) => None,
+            }
+        }
+        "identifier" if local(context, node) => {
+            let mut seen: Option<String> = None;
+            for store in stores(context, node, context.text(node)) {
+                let value = match store.kind() {
+                    "variable_declarator" => store.child_by_field_name("value")?,
+                    "assignment_expression" if operator(context, store) == "=" => store.child_by_field_name("right")?,
+                    _ => return None,
+                };
+                let text = text_paths(context, value, depth + 1)?;
+                if seen.as_ref().is_some_and(|earlier| *earlier != text) {
+                    return None;
+                }
+                seen = Some(text);
+            }
+            seen
+        }
+        _ => None,
+    }
+}
+
 /// The number javac folds an expression to, also from constant fields of this file the type index has no value for.
 pub fn folded(context: &Context, node: Node) -> Option<Constant> {
     folded_at(context, node, 0)
