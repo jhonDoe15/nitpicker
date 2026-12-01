@@ -242,7 +242,6 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     return [];
   }
   const found = rowsOf(report, selected.checks, unreportedRoots(set));
-  const rewrites = loggedRewrites(report, { name, checks: selected.checks }, setting);
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
@@ -250,7 +249,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
         joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
         recompiledHandBacks(set, found),
       ),
-      rewrites,
+      loggedRewrites(report, { name, checks: selected.checks }, setting),
     ),
   });
   const rows = keptRows(found, {
