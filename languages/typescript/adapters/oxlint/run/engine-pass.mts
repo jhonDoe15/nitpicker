@@ -23,7 +23,7 @@ import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
-import { residualRules, typedGroups } from '../plan/typed-groups.mts';
+import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -46,11 +46,6 @@ type EngineRequests = {
   }) => string[];
   readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isTypedOnEngine: (ruleId: string) => boolean;
-};
-
-export type TypedCoverage = {
-  readonly rules: ReadonlySet<string>;
-  readonly files: ReadonlySet<string>;
 };
 
 type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
@@ -115,7 +110,6 @@ function utilsModuleOf(group: PlanGroup): unknown {
   return fieldOf(group.settings, UTILS_MODULE_SETTING);
 }
 
-// The engine knows only the utils-module setting of testing-library; any other one keeps the group on the bridge.
 function hasEngineSettings(group: PlanGroup): boolean {
   const settings = group.settings;
   const others = Object.keys(settings ?? {}).filter(
@@ -216,10 +210,10 @@ function engineArguments(
 }
 
 function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
-  const launch = (given: EngineRules) => {
+  function launch(given: EngineRules) {
     const { argumentList, files, out } = engineArguments(pass, given);
     return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs }) };
-  };
+  }
   const { types } = rules;
   return types === undefined
     ? launch(rules)
@@ -255,28 +249,6 @@ function engineLint(pass: EnginePass): EngineLint {
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
     coverage: { rules: new Set(typed), files: new Set(covered) },
   };
-}
-
-function splitByCoverage(group: PlanGroup, coverage: TypedCoverage): PlanGroup[] {
-  const covered = Object.keys(group.rules).filter((ruleId) => coverage.rules.has(ruleId));
-  if (covered.length === 0) {
-    return [group];
-  }
-  const outside = group.files.filter((file) => !coverage.files.has(file));
-  return [
-    { ...group, files: group.files.filter((file) => coverage.files.has(file)) },
-    { ...group, files: outside, programRules: [...(group.programRules ?? []), ...covered] },
-  ].filter((part) => part.files.length > 0);
-}
-
-export function withTypedCoverage(plan: OxlintPlan, coverage: TypedCoverage): OxlintPlan {
-  return coverage.rules.size === 0
-    ? plan
-    : {
-        ...plan,
-        groups: plan.groups.flatMap((group) => splitByCoverage(group, coverage)),
-        typedPluginRules: plan.typedPluginRules.filter((ruleId) => !coverage.rules.has(ruleId)),
-      };
 }
 
 function replayRow({ file, rule, line, column, message, end, conditions }: EngineFinding) {

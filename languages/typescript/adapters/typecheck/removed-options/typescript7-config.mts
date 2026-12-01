@@ -81,7 +81,6 @@ function writeTranslated(file: string, text: string): WriteOutcome {
   }
 }
 
-// Why: the engine's TypeScript 7 compiler rejects removed options, so it gets a sibling config that extends the project's and overrides them.
 export function withTypescript7Config<T>(configPath: string, run: (project: string) => T): T {
   const overrides = typescript7Overrides(configPath);
   if (overrides === undefined) {

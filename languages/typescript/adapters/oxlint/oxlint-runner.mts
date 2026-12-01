@@ -11,7 +11,8 @@ import {
   type Translation,
   planOf,
 } from './plan/oxlint-shapes.mts';
-import { withEngineLint, withTypedCoverage } from './run/engine-pass.mts';
+import { withEngineLint } from './run/engine-pass.mts';
+import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import { mergeResults } from './run/merged-results.mts';

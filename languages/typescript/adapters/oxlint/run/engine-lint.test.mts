@@ -5,7 +5,8 @@ import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findin
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
-import { type TypedCoverage, withEngineLint, withTypedCoverage } from './engine-pass.mts';
+import { withEngineLint } from './engine-pass.mts';
+import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { residualResults } from './residual-run.mts';
 
 const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
