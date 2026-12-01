@@ -726,9 +726,45 @@ not reproduce; two tests of fields known null (`DesiredBalanceComputer` 649, `Ab
 call before a test that SpotBugs does not count (`RestCatComponentTemplateAction` 117); and 5 not looked at one by
 one yet.
 
-Not rebuilt yet: `NP_NULL_PARAM_DEREF` and its variants, `NP_GUARANTEED_DEREF`,
-`NP_NULL_ON_SOME_PATH_EXCEPTION`, `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE` and
-`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE`.
+Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION`,
+`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE` and `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE`.
+
+#### Parameters handed null
+
+`NP_NULL_PARAM_DEREF`, `NP_NULL_PARAM_DEREF_NONVIRTUAL` and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` report a
+value that is null, or may be null, handed to a parameter the callee dereferences. The callee is known from the
+same file, from another file of the run, or from the JDK table (`nulls/jdk-nulls.tsv`); the forward pass already
+turned such a hand-off into a dereference site. Measured on `tests/fixtures/spotbugs/null_params` and the other
+fixtures that hand null to a method:
+
+- The variant: a value that only may be null (some path) is `NP_NULL_PARAM_DEREF`, whatever the call. A value that
+  is certainly null is `NP_NULL_PARAM_DEREF_NONVIRTUAL` when the call cannot be redirected (a static or private
+  method, a constructor, `this(...)`, `super(...)`, `super.m()`) and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS`
+  for any other call, a `final` method or a method of a `final` class included.
+- The message is "Null passed for non-null parameter of {callee} in {method}" for the first two kinds and "Non-virtual
+  method call in {method} passes null for non-null parameter of {callee}" for the nonvirtual one. The callee is
+  named after the class the call is made on (not the one that declares the method), without the package of the
+  class the call is in, and without that class for its own methods; a constructor is `new C(Type)`.
+- The line is the line of the method name of a call, and of `new` for a constructor. One finding for each call, at
+  most, however many arguments are null; a value handed at several places past a split is
+  `NP_GUARANTEED_DEREF`, not reported here. A result of a `@CheckForNull` method handed on stays
+  `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
+- A certainly null value that is dereferenced or handed to such a parameter ends its way: nothing after it on that
+  way is reported (a second null argument on the next line, a second call on the same value). A way that only
+  may be null goes on.
+- Not reported: a call to a method that something overrides without dereferencing the parameter, a varargs method
+  handed separate arguments, a default method of an interface, a null in a lambda body, and a field that is only
+  null because of its initializer.
+
+Known differences, left out of the expected rows: the engine does not report a certainly null array passed to a
+varargs method (`va((Object[]) null)`), a call through an interface method whose implementations dereference the
+parameter, a `static final` field that holds `null`, a JDK method of an interface (`Map.putAll`, `List.addAll`)
+or outside `java.base` (`javax.security.auth.kerberos`), which the table does not list, and it reports a
+certainly null value handed to `Integer.parseInt(String)` / `Long.parseLong(String)` / `Long.valueOf(String)`,
+which SpotBugs does not (it does when the value only may be null). The patterns are not switched on in real runs
+(`languages/java/builds/spotbugs/spotbugs-engine.mts` is unchanged), the same as `RCN_*`.
+
+Not yet compared on the seven code bases.
 
 
 ### Dead stores

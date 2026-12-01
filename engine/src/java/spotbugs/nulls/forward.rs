@@ -216,6 +216,9 @@ pub struct Flow<'u, 'c, 'a> {
     collecting: bool,
     settled: bool,
     copy: usize,
+    /// Set when a step dereferences a value that is certainly null: the way ends there, as SpotBugs takes it to
+    /// throw, and nothing after it on that way is reported.
+    ended: bool,
 }
 
 impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
@@ -242,6 +245,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             collecting: false,
             settled: false,
             copy: 0,
+            ended: false,
         }
     }
 
@@ -415,6 +419,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 if let Some(path) = path {
                     self.dereferences(*path, *at, store);
                 }
+                self.ended |= value.tag == NULL && !handled;
             }
             Effect::Assign { to, from, sources } => {
                 let mut value = from.map_or(plain(UNKNOWN), |from| self.value(from));
@@ -603,6 +608,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     fn steps(&mut self, block: usize, store: &mut Store) -> Store {
         let unit = self.unit;
         self.copy = unit.cfg.blocks[block].copy;
+        self.ended = false;
         let mut thrown = store.clone();
         for (position, step) in unit.cfg.blocks[block].steps.iter().enumerate() {
             let mut valued = false;
@@ -614,6 +620,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     valued = true;
                 }
                 self.effect(effect, *step, store);
+                if self.ended {
+                    break;
+                }
             }
             if !valued {
                 let value = self.own(*step, store);
@@ -627,6 +636,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             }
             for (slot, now) in thrown.iter_mut().zip(store.iter()) {
                 *slot = merge(*slot, *now);
+            }
+            if self.ended {
+                break;
             }
         }
         thrown
@@ -698,8 +710,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             }
             budget -= 1;
             let thrown = self.steps(block, &mut store);
+            let ended = self.ended;
             let mut sent: Vec<(usize, Store, bool)> = Vec::new();
             match &blocks[block].exit {
+                _ if ended => {}
                 Exit::End => {}
                 Exit::Jump(to) => sent.push((*to, store, true)),
                 Exit::Branch(_, holds, fails) => {

@@ -45,6 +45,9 @@ use tree_sitter::Node;
 const FROM_RETURN: &str = "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE";
 const SOME_PATH: &str = "NP_NULL_ON_SOME_PATH";
 const ALWAYS: &str = "NP_ALWAYS_NULL";
+const PARAMETER: &str = "NP_NULL_PARAM_DEREF";
+const NONVIRTUAL: &str = "NP_NULL_PARAM_DEREF_NONVIRTUAL";
+const ALL_TARGETS: &str = "NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS";
 
 struct Initializer {
     fixed: bool,
@@ -253,9 +256,23 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             context.report(FROM_RETURN, first.at, at, format!("Possible null pointer dereference in {label} due to return value of called method"));
             continue;
         }
-        // Handing a null value to a method that dereferences it is NP_NULL_PARAM_DEREF, and a value dereferenced
-        // at several places past a split is NP_GUARANTEED_DEREF: neither is reported here.
-        if first.how == How::Parameter || (first.tag != NULL && sites.len() > 1) {
+        // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
+        // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
+        // split is NP_GUARANTEED_DEREF, which is not reported here.
+        if first.tag != NULL && sites.len() > 1 {
+            continue;
+        }
+        if first.how == How::Parameter {
+            if let Some((certain, callee)) = unit.parameter_calls.get(&first.at.id()) {
+                let (pattern, message) = if first.tag != NULL {
+                    (PARAMETER, format!("Null passed for non-null parameter of {callee} in {label}"))
+                } else if *certain == NONVIRTUAL {
+                    (NONVIRTUAL, format!("Non-virtual method call in {label} passes null for non-null parameter of {callee}"))
+                } else {
+                    (ALL_TARGETS, format!("Null passed for non-null parameter of {callee} in {label}"))
+                };
+                context.report(pattern, first.at, at, message);
+            }
             continue;
         }
         let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
@@ -427,6 +444,9 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         FROM_RETURN,
         SOME_PATH,
         ALWAYS,
+        PARAMETER,
+        NONVIRTUAL,
+        ALL_TARGETS,
         redundant::NONNULL_CHECK,
         redundant::NULL_CHECK,
         redundant::WOULD_THROW,

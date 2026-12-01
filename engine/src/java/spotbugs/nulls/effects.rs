@@ -438,6 +438,11 @@ pub struct Unit<'c, 'a> {
     pub nullable_calls: HashSet<usize>,
     /// Calls that never return null, with the name SpotBugs gives the method.
     pub nonnull_calls: HashMap<usize, String>,
+    /// Calls that hand a value to a parameter the callee dereferences, keyed by the node a site points at:
+    /// the pattern for a value that is certainly null (`NP_NULL_PARAM_DEREF_NONVIRTUAL` for a call that cannot be
+    /// redirected, `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for one that can) and the callee as SpotBugs names it.
+    /// A value that only may be null is `NP_NULL_PARAM_DEREF` whichever the call. Filled when reporting.
+    pub parameter_calls: HashMap<usize, (&'static str, String)>,
     /// The path each identifier or field access reads.
     pub reads: HashMap<usize, usize>,
     pub parameters: Vec<usize>,
@@ -484,6 +489,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             resource_checks: HashMap::new(),
             nullable_calls: HashSet::new(),
             nonnull_calls: HashMap::new(),
+            parameter_calls: HashMap::new(),
             reads: HashMap::new(),
             parameters: Vec::new(),
             of_this: Vec::new(),
@@ -827,6 +833,29 @@ impl<'c, 'a> Unit<'c, 'a> {
                 continue;
             }
             let bits = shared.summary(&handed.call);
+            // SpotBugs reports nothing for a default method of an interface, whoever calls it.
+            let default = !handed.call.method.is_static
+                && !handed.call.method.is_abstract
+                && shared
+                    .context
+                    .resolver
+                    .index
+                    .get(&handed.call.declaring)
+                    .is_some_and(|info| info.is_interface);
+            if mode == Mode::Report && bits != 0 && !default {
+                let call = &handed.call;
+                let on_super = handed
+                    .step
+                    .child_by_field_name("object")
+                    .is_some_and(|object| strip(object).kind() == "super");
+                let fixed = call.method.is_static
+                    || call.method.is_private
+                    || call.method.name == "<init>"
+                    || on_super;
+                let pattern = if fixed { super::NONVIRTUAL } else { super::ALL_TARGETS };
+                let callee = self.callee(shared, call);
+                self.parameter_calls.insert(handed.at.id(), (pattern, callee));
+            }
             let mut inserted = Vec::new();
             for (position, argument) in listed.into_iter().enumerate().take(64) {
                 if bits & (1 << position) != 0 {
@@ -838,6 +867,30 @@ impl<'c, 'a> Unit<'c, 'a> {
                 effects.insert(handed.index + offset, effect);
             }
         }
+    }
+
+    /// The callee as SpotBugs names it in a message: the class the call is made on (not the one that declares the
+    /// method), without the package of the class the body belongs to, and without that class itself for its own methods.
+    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+        let context = shared.context;
+        let index = context.resolver.index;
+        let on = match &call.receiver {
+            Type::Class(name, _) if call.method.name != "<init>" => {
+                let name = name.split('&').next().unwrap_or(name);
+                if index.is_subtype(name, &call.declaring) { name.to_string() } else { call.declaring.clone() }
+            }
+            _ => call.declaring.clone(),
+        };
+        let label = crate::java::spotbugs::idioms::called(context, &on, &call.method.name, &call.method.parameters);
+        let own = crate::java::spotbugs::names::binary(context, self.finder.class);
+        let package = crate::java::spotbugs::names::package_of(&own);
+        let (new, rest) = match label.strip_prefix("new ") {
+            Some(rest) => ("new ", rest),
+            None => ("", label.as_str()),
+        };
+        let rest = rest.strip_prefix(&format!("{own}.")).unwrap_or(rest);
+        let rest = if package.is_empty() { rest } else { rest.strip_prefix(&format!("{package}.")).unwrap_or(rest) };
+        format!("{new}{rest}")
     }
 
     /// The expressions whose value an expression is: both arms of `?:`, the value of an assignment.
