@@ -1,13 +1,15 @@
 //! Patterns about the local variables of one method: SA_LOCAL_SELF_ASSIGNMENT and
-//! SA_LOCAL_SELF_ASSIGNMENT_INSTEAD_OF_FIELD (FindLocalSelfAssignment2, see `assign`).
+//! SA_LOCAL_SELF_ASSIGNMENT_INSTEAD_OF_FIELD (FindLocalSelfAssignment2, see `assign`),
+//! and UC_USELESS_OBJECT, UC_USELESS_OBJECT_STACK and UC_USELESS_VOID_METHOD (FindUselessObjects, see `useless`).
 mod assign;
+mod useless;
 pub(super) mod lambdas;
 
 use super::Context;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
-pub const PATTERNS: &[&str] = &[assign::SELF, assign::INSTEAD_OF_FIELD];
+pub const PATTERNS: &[&str] = &[assign::SELF, assign::INSTEAD_OF_FIELD, useless::OBJECT, useless::STACK, useless::VOID];
 
 /// The members of a class, an enum, a record, an interface or an anonymous class.
 fn members(class: Node) -> Vec<Node> {
@@ -33,5 +35,6 @@ pub fn locals<'a>(context: &Context<'a>, class: Node<'a>) {
     let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
     for member in members(class) {
         assign::member(context, own, class, member);
+        useless::member(context, member);
     }
 }

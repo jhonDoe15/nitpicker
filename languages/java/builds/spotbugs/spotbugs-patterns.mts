@@ -12,7 +12,8 @@ import {
 import { COOKIE_PATTERNS } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PATTERNS } from './crypto/spotbugs-crypto-placed.mts';
 import { COMPARATOR_PATTERNS } from './equality/spotbugs-equality-placed.mts';
-import { INJECTIONS } from './spotbugs-placed.mts';
+import { HASH_COMPARISONS } from './spotbugs-placed.mts';
+import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
@@ -48,8 +49,21 @@ export const SELF_ASSIGNMENTS: readonly string[] = [
   'SA_LOCAL_SELF_ASSIGNMENT',
   'SA_LOCAL_SELF_ASSIGNMENT_INSTEAD_OF_FIELD',
 ];
+export const USELESS_OBJECTS: readonly string[] = [
+  'UC_USELESS_OBJECT',
+  'UC_USELESS_OBJECT_STACK',
+  'UC_USELESS_VOID_METHOD',
+];
 export const SEQUENCE_ON_CONCURRENT = 'AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION';
 export const UNSYNC_GET = 'UG_SYNC_SET_UNSYNC_GET';
+export const SLEEP_WITH_LOCK = 'SWL_SLEEP_WITH_LOCK_HELD';
+export const TWO_LOCK_WAIT = 'TLW_TWO_LOCK_WAIT';
+export const SYNC_AND_NULL_CHECK = 'NP_SYNC_AND_NULL_CHECK_FIELD';
+export const UNSAFE_RESOURCE_IN_THREAD = 'AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD';
+export const MISMATCHED_MONITOR: readonly string[] = [
+  'MWN_MISMATCHED_WAIT',
+  'MWN_MISMATCHED_NOTIFY',
+];
 export const UNCHECKED_READS: readonly string[] = ['RR_NOT_CHECKED', 'SR_NOT_CHECKED'];
 export const UNINITIALIZED_READ = 'UR_UNINIT_READ';
 const HARD_CODED: readonly string[] = ['HARD_CODE_PASSWORD', 'HARD_CODE_KEY'];
@@ -105,12 +119,18 @@ export const ON_ENGINE: readonly string[] = [
   ...SHARED_WRITES,
   SEQUENCE_ON_CONCURRENT,
   UNSYNC_GET,
+  SLEEP_WITH_LOCK,
+  TWO_LOCK_WAIT,
+  ...MISMATCHED_MONITOR,
+  SYNC_AND_NULL_CHECK,
+  UNSAFE_RESOURCE_IN_THREAD,
   'IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD',
   'IT_NO_SUCH_ELEMENT',
   'DM_DEFAULT_ENCODING',
   'UCF_USELESS_CONTROL_FLOW',
   'UCF_USELESS_CONTROL_FLOW_NEXT_LINE',
   ...INJECTIONS,
+  ...HASH_COMPARISONS,
   'NM_METHOD_NAMING_CONVENTION',
   'NM_FIELD_NAMING_CONVENTION',
   'NM_CLASS_NOT_EXCEPTION',
@@ -128,6 +148,7 @@ export const ON_ENGINE: readonly string[] = [
   ...BOXING_PATTERNS,
   ...THREAD_PATTERNS,
   ...SELF_ASSIGNMENTS,
+  ...USELESS_OBJECTS,
   ...NUMBER_PATTERNS,
   ...CALL_PATTERNS,
   ...INVOCATION_PATTERNS,
@@ -162,6 +183,9 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',
   'UG_',
+  'SWL_',
+  'TLW_',
+  'MWN_',
   'URF_',
   'UR_',
   'UC_',

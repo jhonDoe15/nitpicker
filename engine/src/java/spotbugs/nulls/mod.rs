@@ -45,6 +45,9 @@ use tree_sitter::Node;
 const FROM_RETURN: &str = "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE";
 const SOME_PATH: &str = "NP_NULL_ON_SOME_PATH";
 const ALWAYS: &str = "NP_ALWAYS_NULL";
+const PARAMETER: &str = "NP_NULL_PARAM_DEREF";
+const NONVIRTUAL: &str = "NP_NULL_PARAM_DEREF_NONVIRTUAL";
+const ALL_TARGETS: &str = "NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS";
 
 struct Initializer {
     fixed: bool,
@@ -253,9 +256,23 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             context.report(FROM_RETURN, first.at, at, format!("Possible null pointer dereference in {label} due to return value of called method"));
             continue;
         }
-        // Handing a null value to a method that dereferences it is NP_NULL_PARAM_DEREF, and a value dereferenced
-        // at several places past a split is NP_GUARANTEED_DEREF: neither is reported here.
-        if first.how == How::Parameter || (first.tag != NULL && sites.len() > 1) {
+        // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
+        // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
+        // split is NP_GUARANTEED_DEREF, which is not reported here.
+        if first.tag != NULL && sites.len() > 1 {
+            continue;
+        }
+        if first.how == How::Parameter {
+            if let Some((certain, callee)) = unit.parameter_calls.get(&first.at.id()) {
+                let (pattern, message) = if first.tag != NULL {
+                    (PARAMETER, format!("Null passed for non-null parameter of {callee} in {label}"))
+                } else if *certain == NONVIRTUAL {
+                    (NONVIRTUAL, format!("Non-virtual method call in {label} passes null for non-null parameter of {callee}"))
+                } else {
+                    (ALL_TARGETS, format!("Null passed for non-null parameter of {callee} in {label}"))
+                };
+                context.report(pattern, first.at, at, message);
+            }
             continue;
         }
         let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
@@ -427,6 +444,9 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         FROM_RETURN,
         SOME_PATH,
         ALWAYS,
+        PARAMETER,
+        NONVIRTUAL,
+        ALL_TARGETS,
         redundant::NONNULL_CHECK,
         redundant::NULL_CHECK,
         redundant::WOULD_THROW,
@@ -445,7 +465,10 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
 }
 
 /// A bit per parameter that a method or constructor of the file dereferences on every path that leaves it
-/// normally, as the null patterns work it out for calls; with `locks` off, locking on a parameter does not count.
+/// normally, as the null patterns work it out for calls; with `locks` off, locking on a parameter does not count
+/// and the rules measured for `equals` apply. With `locks` on, locking counts, as does a dereference in a
+/// `finally` or a `synchronized` block, but not one that a `catch` of `NullPointerException`, `RuntimeException` or
+/// `Exception` around it would see (the rules measured for parameters marked as nullable).
 pub fn dereferenced_parameters<'a>(
     context: &Context<'a>,
     own: &str,
@@ -456,7 +479,7 @@ pub fn dereferenced_parameters<'a>(
         return 0;
     };
     let shared = Shared::new(context);
-    let unit = Unit::build_with(
+    let mut unit = Unit::build_with(
         &shared,
         own,
         body,
@@ -464,6 +487,7 @@ pub fn dereferenced_parameters<'a>(
         Mode::Dereferences,
         locks,
     );
+    unit.catching = locks;
     let (entry, _) = must::run(&unit);
     unit.parameters
         .iter()
@@ -474,7 +498,8 @@ pub fn dereferenced_parameters<'a>(
 }
 
 /// Whether SpotBugs takes the result of a method declared in the file as possibly null on purpose: marked
-/// `@CheckForNull` (or a nickname, also on a method it overrides) or JSR-305 or SpotBugs `@Nullable` on itself.
+/// `@CheckForNull` (or a nickname), JSR-305 or SpotBugs `@Nullable`, `@UnknownNullness` or
+/// `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`, on itself or on a method it overrides.
 pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> bool {
     const NULLABLE: &[&str] = &[
         "javax.annotation.Nullable",
@@ -502,5 +527,5 @@ pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> boo
             .iter()
             .find(|method| method.name == name && method.parameters == parameters)
     });
-    found.is_some_and(|method| marks::method(index, own, method))
+    found.is_some_and(|method| marks::method(index, own, method) || marks::on_purpose(index, own, method))
 }

@@ -83,7 +83,16 @@ impl<'a> Walker<'_, 'a> {
             let ends = body.into_iter().chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body")));
             let copies: u32 = ends.map(|end| super::slots::completes(end) as u32 + exits(end)).sum();
             self.times *= 1 + copies;
+            // A `return` with a value, when nothing else enters the `finally` body, is stored in a temporary first:
+            // the only copy of the body javac then lays out (besides the handler's) starts one slot later.
+            let held = body.into_iter().chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body"))).any(valued_return)
+                && !body.into_iter().chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body"))).any(super::slots::completes);
+            let before = self.next;
+            if held {
+                self.hide(1);
+            }
             named_children(last).into_iter().for_each(|body| self.scoped(body));
+            self.next = before;
             self.times = times;
         }
     }
@@ -252,6 +261,15 @@ fn exits(node: Node) -> u32 {
             named_children(node).into_iter().map(returns).sum()
         }
         _ => named_children(node).into_iter().map(exits).sum(),
+    }
+}
+
+/// Whether a statement returns a value from the method it is in.
+fn valued_return(node: Node) -> bool {
+    match node.kind() {
+        "return_statement" => named_children(node).into_iter().any(|part| !part.kind().ends_with("comment")),
+        "lambda_expression" | "class_body" => false,
+        _ => named_children(node).into_iter().any(valued_return),
     }
 }
 

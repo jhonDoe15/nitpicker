@@ -739,9 +739,59 @@ not reproduce; two tests of fields known null (`DesiredBalanceComputer` 649, `Ab
 call before a test that SpotBugs does not count (`RestCatComponentTemplateAction` 117); and 5 not looked at one by
 one yet.
 
-Not rebuilt yet: `NP_NULL_PARAM_DEREF` and its variants, `NP_GUARANTEED_DEREF`,
-`NP_NULL_ON_SOME_PATH_EXCEPTION`, `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE` and
-`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE`.
+`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (`methods/marked_params.rs`, fixtures `null_marked_params`,
+`null_locals`) reports a parameter marked as possibly null that the method dereferences on every path that leaves it
+normally. It is not on in real runs; `spotbugs-engine.mts` does not route it. As measured:
+
+- The mark: `@CheckForNull`, a nickname for it, or `@Nonnull(when = MAYBE)` is priority 1; JSR-305 or SpotBugs
+  `@Nullable` is priority 2; a plain `@Nullable` that is no nickname says nothing. A parameter without a mark of its
+  own takes the one of the method it overrides, one priority lower, so a `@Nullable` one is not reported.
+- The dereference is what the call patterns work out, so locking on the parameter, or a dereference inside a
+  `finally` or a `synchronized` block, counts. A dereference that a `catch` of `NullPointerException`,
+  `RuntimeException` or `Exception` around it would see does not (a `catch` of `Throwable` does not stop it).
+- The line is the first one of the code, the first statement, or the first inside it when that is a `try` block; for a
+  constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
+  (an explicitly typed marked lambda parameter gets nothing).
+
+Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
+`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+
+#### Parameters handed null
+
+`NP_NULL_PARAM_DEREF`, `NP_NULL_PARAM_DEREF_NONVIRTUAL` and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` report a
+value that is null, or may be null, handed to a parameter the callee dereferences. The callee is known from the
+same file, from another file of the run, or from the JDK table (`nulls/jdk-nulls.tsv`); the forward pass already
+turned such a hand-off into a dereference site. Measured on `tests/fixtures/spotbugs/null_params` and the other
+fixtures that hand null to a method:
+
+- The variant: a value that only may be null (some path) is `NP_NULL_PARAM_DEREF`, whatever the call. A value that
+  is certainly null is `NP_NULL_PARAM_DEREF_NONVIRTUAL` when the call cannot be redirected (a static or private
+  method, a constructor, `this(...)`, `super(...)`, `super.m()`) and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS`
+  for any other call, a `final` method or a method of a `final` class included.
+- The message is "Null passed for non-null parameter of {callee} in {method}" for the first two kinds and "Non-virtual
+  method call in {method} passes null for non-null parameter of {callee}" for the nonvirtual one. The callee is
+  named after the class the call is made on (not the one that declares the method), without the package of the
+  class the call is in, and without that class for its own methods; a constructor is `new C(Type)`.
+- The line is the line of the method name of a call, and of `new` for a constructor. One finding for each call, at
+  most, however many arguments are null; a value handed at several places past a split is
+  `NP_GUARANTEED_DEREF`, not reported here. A result of a `@CheckForNull` method handed on stays
+  `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
+- A certainly null value that is dereferenced or handed to such a parameter ends its way: nothing after it on that
+  way is reported (a second null argument on the next line, a second call on the same value). A way that only
+  may be null goes on.
+- Not reported: a call to a method that something overrides without dereferencing the parameter, a varargs method
+  handed separate arguments, a default method of an interface, a null in a lambda body, and a field that is only
+  null because of its initializer.
+
+Known differences, left out of the expected rows: the engine does not report a certainly null array passed to a
+varargs method (`va((Object[]) null)`), a call through an interface method whose implementations dereference the
+parameter, a `static final` field that holds `null`, a JDK method of an interface (`Map.putAll`, `List.addAll`)
+or outside `java.base` (`javax.security.auth.kerberos`), which the table does not list, and it reports a
+certainly null value handed to `Integer.parseInt(String)` / `Long.parseLong(String)` / `Long.valueOf(String)`,
+which SpotBugs does not (it does when the value only may be null). The patterns are not switched on in real runs
+(`languages/java/builds/spotbugs/spotbugs-engine.mts` is unchanged), the same as `RCN_*`.
+
+Not yet compared on the seven code bases.
 
 
 ### Dead stores
@@ -826,6 +876,28 @@ runs and SpotBugs no longer runs the detector. Measured (`tests/fixtures/spotbug
 - Instance initializer blocks and field initializers are reported once per constructor that does not start with
   `this(...)`, as javac copies them there; static ones in the static initializer.
 
+### Useless objects
+
+`src/java/spotbugs/locals/useless.rs` rebuilds FindUselessObjects: `UC_USELESS_OBJECT`, `UC_USELESS_OBJECT_STACK` and
+`UC_USELESS_VOID_METHOD`. None fires on the seven code bases; they run on the engine in real runs and SpotBugs no
+longer runs the detector. Measured with SpotBugs 4.9.3 on compiled fixtures (`tests/fixtures/spotbugs/useless_objects*`):
+
+- A local set once to a new `ArrayList`, `LinkedList`, `HashMap`, `TreeMap`, `HashSet`, `TreeSet`, `Vector`,
+  `ArrayDeque`, `StringBuilder` or array (not `Object[]`) that the method only changes is `UC_USELESS_OBJECT`, on the
+  line of the `new`: every use is a call whose result is dropped, and at least one is `add`, `put`, `append` and the
+  like (reads alone are not reported), or, for an array, a store into an element. Reading it, returning it, passing it
+  on, assigning it again, using it in a lambda, a `synchronized` block or a loop header, and never using it all
+  stop the finding. `StringBuffer`, `LinkedHashMap` and the `java.util.concurrent` classes are not followed.
+- The same objects made and changed in one statement, `new ArrayList<String>().add(x);`, are
+  `UC_USELESS_OBJECT_STACK`, on the statement's line; a longer chain is not.
+- A `void` method holding nothing but such objects (plain collections and `StringBuilder`, no arrays or
+  `LinkedList`), the calls changing them with call-free arguments, and `if` and counting `for` statements around
+  them is `UC_USELESS_VOID_METHOD`, on the line of its closing brace (SpotBugs' SARIF line). SpotBugs gives other
+  priorities for the shapes left out; they are not learned yet.
+- Not covered yet, so SpotBugs reports more: objects of other classes that are only configured (`SearchControls`
+  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods that only call methods that do
+  nothing (recursion, empty helpers).
+
 ### Unreleased locks
 
 `src/java/spotbugs/resources/` rebuilds FindUnreleasedLock: `UL_UNRELEASED_LOCK` and
@@ -871,6 +943,48 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/unreleased*`):
   `UL_UNRELEASED_LOCK_EXCEPTION_PATH` (priority 2) when only paths through an exception edge do (a `catch` that
   returns counts as such a path). Each pattern at most once per method, on the line of the first such `lock()` call;
   both when one lock leaks on a normal path and another only on exception paths. Lambda bodies count as methods.
+
+### Open streams
+
+`src/java/spotbugs/resources/streams.rs` rebuilds FindOpenStream on the same flow graph as the lock patterns:
+`OS_OPEN_STREAM` and `ODR_OPEN_DATABASE_RESOURCE` (priority 2, `may fail to close stream` and `may fail to close
+Connection`, `Statement` or `PreparedStatement`). SpotBugs no longer runs FindOpenStream in real runs. The two
+`_EXCEPTION_PATH` patterns have priority 3, so they never pass `-medium` and the engine does not report them; they
+stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4.9.8
+(`tests/fixtures/spotbugs/open_stream*`, `open_streams*`, `open_db*`):
+
+- Opened: `new` of any subtype of `InputStream`, `OutputStream`, `Reader` or `Writer` (also a class of the file),
+  `new ZipFile`, `Files.newInputStream`, `newOutputStream`, `newBufferedReader`, `newBufferedWriter`,
+  `newDirectoryStream`, `newByteChannel`, `Class.getResourceAsStream`; `DriverManager.getConnection` and
+  `DataSource.getConnection`, and `createStatement`, `prepareStatement` and `prepareCall` on a connection that is not a
+  parameter. Not opened: sockets, `URL.openStream`, `RandomAccessFile`, channels, `ResultSet`s, a `ClassLoader`'s
+  resource stream, the memory streams (`ByteArray*`, `String*`, `CharArray*`, `Piped*`) and a stream made around one
+  of them, or around a parameter, an instance field or `System.in`.
+- A stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
+  leak is reported at its `new`. A stream (or connection) that is returned, stored into a field or array, handed to
+  a call or to a class that is no stream, or closed under `if (s != null)`, in `finally` or by try-with-resources, is
+  not leaked; `getChannel()` hands a stream over too. A lambda that uses it takes nothing.
+- One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
+  its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
+  initializers are not followed.
+
+### Dataflow patterns (#2264)
+
+The SpotBugs patterns that need dataflow, by analysis. Findings are those on the seven code bases.
+
+| Analysis | Patterns | SpotBugs findings | Status |
+| --- | --- | --- | --- |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is rebuilt but not on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
+| Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
+| Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
+| Casts | `BC_*`, `NP_NULL_INSTANCEOF` | see "Casts and `instanceof`" | engine |
+| Atomicity | `AT_*`, `AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION` | see "Thread patterns" | engine |
+| Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
+| Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
+| Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
+| Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
 
 ### Unchecked reads and uninitialized reads
 
@@ -987,13 +1101,13 @@ the engine does not see. Measured (`tests/fixtures/spotbugs/values_uc_*`):
   constructors as not), JDK constructors beyond the measured ones (treated as not changing fields), a `char` against
   a negative constant inside a narrowed range.
 
-### Optional nulls and end-of-stream casts
+### Optional nulls, end-of-stream casts and ignored `putIfAbsent`
 
-Two detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
-`src/java/spotbugs/methods/booleans.rs`) and FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
-`src/java/spotbugs/values/streams/`). `NP_OPTIONAL_RETURN_NULL` runs on the engine in real runs and SpotBugs no
-longer runs its detector; `EOS_BAD_END_OF_STREAM_CHECK` is rebuilt but stays on SpotBugs until the gaps below are
-closed. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`, `end_of_stream*`):
+Three detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
+`src/java/spotbugs/methods/booleans.rs`), FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
+`src/java/spotbugs/values/streams/`) and DontIgnoreResultOfPutIfAbsent (below). All run on the engine in real runs and
+SpotBugs no longer runs any of them. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
+`end_of_stream*`):
 
 - `NP_OPTIONAL_RETURN_NULL` follows `NP_BOOLEAN_RETURN_NULL` (a `null` handed straight to `return`, also as the
   last arm of `?:`, the arm javac keeps of a `?:` with a constant condition, or the last case of a `switch`
@@ -1004,13 +1118,33 @@ closed. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_r
   `FileReader` (or a subclass of `FileInputStream` that does not declare it), cast to `byte` or `char` (through
   `(int)` casts and unary `+`) and compared with -1 (`==`, `!=`) or with a literal 0 (`< 0`, `>= 0`, `0 > x`,
   `0 <= x`). The cast value counts on the stack, or in variables once the `read` result was kept in one, until
-  that first variable is written again. Priority 2, one per method. SpotBugs keeps the detector's state from one
-  method and class to the next, so a cast in one class can be reported at a comparison in the next one it
-  analyses; that order-dependent leak is not copied.
-- Not copied yet: for `EOS_BAD_END_OF_STREAM_CHECK`, code in initializer blocks, and how SpotBugs merges the
-  state where paths meet (a write of the first variable in a branch that returns, or after the comparison inside
-  a loop); for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited JSR-305 or
-  SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
+  that first variable is written again. Priority 2, one per compiled method. SpotBugs keeps the detector's state
+  from one method and class to the next, so a cast in one class can be reported at a comparison in the next one it
+  analysed (all the `end_of_stream3` expectations come from one SpotBugs run per class); that order-dependent leak
+  is not copied.
+  - Initializer code is part of each constructor that does not start with `this(...)` (the default constructor
+    when there is none), named `new p.C(..)`, in source order before the constructor's own code; one finding per
+    constructor, on the first hit. Static initializer blocks and static field initializers make the static
+    initializer, named `p.C.<static initializer for C>()`. A constructor that starts with `this(...)` has only
+    its own code.
+  - The first variable counts as not written only along the paths that reach the comparison: where paths meet, a
+    write on any of them ends it, so a write in a branch that returns, throws or leaves the loop before the
+    comparison does not matter, and a write after the comparison inside a `while`, `for` or `do` loop does (the
+    loop head meets it). A write in an `if` that falls through ends it. A cast value in a variable counts the
+    same. Not matched: a `catch` handler entered after the write by an explicit `throw` still sees the first
+    variable as not written in SpotBugs, and not in the engine.
+- `RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED` (DontIgnoreResultOfPutIfAbsent, `src/java/spotbugs/values/puts.rs`,
+  `tests/fixtures/spotbugs/values_puts1`): a statement `putIfAbsent` on a subtype of `ConcurrentMap` (not a `HashMap`)
+  whose value argument is a local or parameter (through parentheses and casts) that is read again afterwards, or in
+  the next round of a loop the call is in; not in lambda bodies, and not for a field, a `new` or a constant. The
+  other arm of an `if` or `switch`, code after a `return` or `throw` of the same block, and code after a write that
+  always runs first do not count. The message names the variable the value was first held in (`w = v` names `v`) and
+  the compiled method, one per method and variable on the first call's line; the SARIF place is the variable
+  under the called method. The priority follows the value's type (1 for arrays, collections, maps and classes that
+  hold one, 2 for interfaces, abstract classes and classes with a non-final field, 3 otherwise, which a `-medium`
+  run does not report); JDK classes are told by name.
+- Not copied yet: for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited
+  JSR-305 or SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
 
 ### Casts and `instanceof`
 
@@ -1107,10 +1241,21 @@ SpotBugs' SARIF gives for the fixtures, and the SARIF results of real runs match
 
 `REC_CATCH_EXCEPTION` is described under "Ignored results, reboxing and caught exceptions".
 
+### Unsafe hash comparison (FindSecBugs)
+
+`UNSAFE_HASH_EQUALS` (#2471, `src/java/spotbugs/taint/hashes.rs`) is a name-based taint analysis, not a class-shape
+check: a local or parameter named like a hash (`hash`, `md5`, `digest` or `sha`, but not `shad`, `shap`, `shall`,
+`share` or `sharp` alone) is the source, and `String.equals(Object)` or `Arrays.equals(byte[], byte[])` with a
+tainted side is the sink, reported at priority 2 on the method and the line of the call's `(`. Fields, catch
+parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
+`valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
+follows locals without regard to statement order and reads called methods of the same file only. The fixture
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
+
 ### Injection patterns (FindSecBugs)
 
 `PATH_TRAVERSAL_IN`, `PATH_TRAVERSAL_OUT`, `SQL_INJECTION_JDBC`, `SQL_INJECTION_SPRING_JDBC`, `SQL_INJECTION_JPA`,
-`COMMAND_INJECTION` and `LDAP_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
+`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
 `mod.rs`). FindSecBugs 1.14.0 is LGPL and its configuration files were not read: the sinks in
 `taint/injection-sinks.tsv` were found by calling every public method and constructor of the JDK, servlet, JPA,
 Spring JDBC and Spring LDAP classes with a parameter value and keeping those it reported, together with the sink
@@ -1130,6 +1275,44 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   statement, a declaration's or `try` resource's name, a `do` loop's condition, or a call evaluated before
   it). Findings alike in all, down to the parameters they come from, collapse into one.
 - `DirContextAdapter.lookup(String)` of Spring LDAP is not a sink, although its interfaces' method is.
+- Scala (lab on Java stubs of the public Scaladoc surface, no scala-library jar): only the module instance is a sink,
+  not the static forwarder. `Source$.fromFile(String|URI, Codec|String)` (position 0) is `SCALA_PATH_TRAVERSAL_IN`;
+  `Process$.apply` (String or Seq command, and the Seq arguments or environment, not the directory) and the
+  `package$` conversions `stringToProcess` and `stringSeqToProcess` are `SCALA_COMMAND_INJECTION`. `fromFile(File, ...)`,
+  `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
+  `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
+  `package$`, so those two rows have no fixture.
+- The detectors of these patterns stay on SpotBugs until #2633 lets `PathTraversalDetector`,
+  `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
+  on the engine.
+
+#### Redirects and outgoing requests (#2529)
+
+`UNVALIDATED_REDIRECT` and `URLCONNECTION_SSRF_FD` use the same layer, priorities and waiting rules (fixture
+`taint_web`, labs on a fixture of servlet stubs for `javax` and `jakarta` and on every public method and
+constructor of `java.net.URL`, `URI`, `URLConnection` and `HttpURLConnection`). Their messages are fixed text.
+What was measured:
+
+- `HttpServletResponse.sendRedirect(String)` is a sink on its argument, for `javax` and `jakarta` alike. The
+  detectors match the class the call names exactly: a call on `HttpServletResponseWrapper` or on another
+  implementation of the response reports nothing (`exact` rows).
+- `setHeader` and `addHeader(String, String)` are sinks on the value only when the name is the constant
+  `Location`, in any case; a constant that holds it counts, a local too. Any other constant name, and a name that
+  is not a constant (a parameter, a field, a tainted value, a concatenation), report nothing. A tainted value
+  handed straight to the header reports nothing either; a value that comes from a parameter waits for the run, and a
+  caller that hands it a tainted value raises it to priority 1. The engine reads the constant name through the
+  crypto values (`held`), so a name FindSecBugs derives from a call on a constant, such as `LOCATION.toLowerCase()`,
+  is not found.
+- The receiver of `URL.openConnection()`, `openConnection(Proxy)`, `openStream()`, `getContent()` and
+  `getContent(Class[])` is a sink (a `this` position, after the arguments); `openConnection(Proxy)` is a sink on its
+  argument too. A constant receiver reports nothing, `URLConnection.getInputStream()` is no sink, and `URL`,
+  `URI` and `HttpURLConnection` have no other sink.
+- Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
+  `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
+  concatenation with a tainted part is unknown, priority 2.
+- The detectors (`SSRFDetector`, `UnvalidatedRedirectDetector`) are FindSecBugs plugin detectors that
+  `-omitVisitors` cannot name until #2633, so they keep running in SpotBugs and the engine's patterns are excluded
+  there, as for the other injection patterns.
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -1657,7 +1840,7 @@ the line of a merged finding, `var` loop variables, pattern switch guards) are i
 ### Thread patterns
 
 Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/concurrent/`, labs in
-`tests/fixtures/spotbugs/atomicity*` and `unsync_get`).
+`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait`, `mismatched_wait`, `sync_null_check` and `thread_resource`).
 
 - SharedVariableAtomicityDetector (AT_STALE_THREAD_WRITE_OF_PRIMITIVE, AT_NONATOMIC_64BIT_PRIMITIVE,
   AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE), priority 2, level `warning`, place: the field. It looks at one class
@@ -1683,11 +1866,41 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
 - UG_SYNC_SET_UNSYNC_GET, priority 2, level `warning`, place: the setter: a non-static, non-private method `getX`
   with a body that is not `synchronized`, in a class with a `synchronized` non-static `setX` (same suffix, any
   parameters), on the getter's first line.
+- SWL_SLEEP_WITH_LOCK_HELD (FindSleepWithLockHeld), priority 2, level `warning`, place: the method: a call of
+  `Thread.sleep` (any overload, also through a value of type `Thread`; not `TimeUnit.sleep`, nor `sleep` through a
+  subclass of `Thread`) while a monitor is held. A monitor is held inside a `synchronized` block and, for the whole
+  method, by a `synchronized` method (the receiver, or the class when it is `static`; Lombok's `@Synchronized` locks
+  the field it names, else `$lock` or `$LOCK`). A `lock()` on a `java.util.concurrent` lock holds nothing here. A
+  lambda, an anonymous class or a local class in a `synchronized` block is another method and holds nothing of it.
+  One finding per method (a lambda is a method), on the first such call.
+- TLW_TWO_LOCK_WAIT (FindTwoLockWait), priority 1, level `warning`, place: the method: a `wait` call with two
+  different monitors held, in a class where a method or lambda also calls `notify` or `notifyAll` with two different
+  monitors held (without such a call SpotBugs reports nothing). Monitors are different when written differently
+  after parentheses, casts, `this.` and a local assigned once are looked through, so a nested `synchronized (a)` in
+  `synchronized (a)` is one. One finding per `wait` call.
+- MWN_MISMATCHED_WAIT and MWN_MISMATCHED_NOTIFY (FindMismatchedWaitOrNotify), priority 3, level `note`, place: the
+  method: in a method or lambda that has a `synchronized` block (a method whose only lock is its `synchronized`
+  modifier is not looked at), a `wait`, `notify` or `notifyAll` whose receiver (`this` without one) is none of the
+  monitors held there, also when none is held. One finding per method and pattern, on the first such call.
+- NP_SYNC_AND_NULL_CHECK_FIELD (SynchronizeAndNullCheckField), priority 2, level `warning`, place: the method:
+  `synchronized (F) { ... }` on a `static` field `F` (a name or `Class.F`) whose block starts by comparing `F` with
+  `null` on the right (`F == null`, `F != null`), before anything else is evaluated: the condition of an `if`,
+  `while` or `for` without an initializer, a `return`, an expression statement or a local variable's value, also
+  behind `!`, `&&`, `||`, the condition of a `?:` and braces. An instance field, a local copy, `null == F`, a
+  different field, a call or a statement before the check, a lambda, and a `synchronized` method do not count. One
+  finding per block, on the line of the checking statement.
+- AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD (ResourceInMultipleThreadsDetector): reports nothing in any lab run of
+  SpotBugs 4.9.8 at `-effort:default`. The labs in `tests/fixtures/spotbugs/thread_resource` use non-thread-safe
+  collections, builders, I/O, JDBC and `Random` or `Scanner` fields and captured locals in lambdas, anonymous
+  `Runnable`s, `Thread` subclasses and executor tasks, next to `java.util.concurrent` and atomic types, `synchronized`
+  access, static and chained calls; none yields a finding. The engine therefore reports nothing for the pattern and
+  only omits the detector from Java runs, so SpotBugs does not spend time on it.
+
+The five were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 and the other lock
-detectors of #2522 still run in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 of #2522 still runs in SpotBugs.
 
 ### Naming, unread fields, random and initialization
 

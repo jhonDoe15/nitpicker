@@ -157,6 +157,28 @@ public class C {
     assert_eq!(found, expected);
 }
 
+/// Issue #2680: a constructor of a local class in an instance method takes the enclosing object first, as in
+/// `new p.M$1LC(M, int)`.
+#[test]
+fn issue_2680_local_class_constructor_names_outer() {
+    let src = r#"package p;
+public class M {
+    boolean a() { return true; }
+    void m() {
+        class LC {
+            LC(int x) { boolean y = a(); }
+            boolean a() { return true; }
+        }
+        new LC(1);
+    }
+}
+"#;
+    let found = dls(&run_spotbugs("2680-local", &[("p/M.java", src)]));
+    let expected: BTreeSet<Row> =
+        [("p/M.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 6, "Dead store to y in new p.M$1LC(M, int)".into())].into_iter().collect();
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn dead_stores_fixtures_no_regression() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");

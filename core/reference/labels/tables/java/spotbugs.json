@@ -157,6 +157,7 @@
   "spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE": ["reliability"],
   "spotbugs/RV_RETURN_VALUE_IGNORED_INFERRED": ["reliability"],
   "spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT": ["simplification"],
+  "spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED": ["bug"],
   "spotbugs/SA_FIELD_DOUBLE_ASSIGNMENT": ["simplification"],
   "spotbugs/SA_LOCAL_DOUBLE_ASSIGNMENT": ["simplification"],
   "spotbugs/SA_LOCAL_SELF_ASSIGNMENT": ["simplification"],

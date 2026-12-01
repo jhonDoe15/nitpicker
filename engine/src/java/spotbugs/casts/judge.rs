@@ -89,7 +89,8 @@ pub fn instanceof(context: &Context, fact: &Fact, target: &Type) -> Option<Verdi
     if fact.kind == Type::Null {
         return Some(Verdict { pattern: NULL, priority: 2 });
     }
-    if matches!(fact.origin, Origin::Element | Origin::Hidden) || class_of(target) == Some(OBJECT) {
+    // `instanceof Object` of a value typed `Object` says nothing; of any other type SpotBugs calls it vacuous.
+    if matches!(fact.origin, Origin::Element | Origin::Hidden) || (class_of(target) == Some(OBJECT) && class_of(&fact.kind) == Some(OBJECT)) {
         return None;
     }
     if subtype(context, &fact.kind, target) {

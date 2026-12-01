@@ -69,7 +69,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 197);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 217);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -99,11 +99,12 @@ fn findings_name_the_place_spotbugs_sarif_names() {
     let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-places.json")).expect("expected")).expect("rows");
     expected.sort();
     let cases: BTreeSet<String> = expected.iter().filter_map(|row| row.0.split('/').next().map(String::from)).collect();
-    let rules: BTreeSet<String> = expected.iter().map(|row| row.1.clone()).collect();
+    // A fixture is checked for the rules it lists, so one with findings of other rules can list only some of them.
+    let rules: BTreeSet<(String, String)> = expected.iter().filter_map(|row| row.0.split('/').next().map(|case| (case.to_string(), row.1.clone()))).collect();
     let mut found: Vec<Row> = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| rules.contains(&row.1));
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| rules.contains(&(name.clone(), row.1.clone())));
         let kept = |place: &str| place.split(['|', '@']).next().unwrap_or_default().to_string();
         found.extend(listed.map(|((file, rule, line, place), listed)| {
             let place = under_method(&rule, &kept(&place), &listed);
@@ -145,8 +146,8 @@ fn locks_list_the_arguments_spotbugs_sarif_lists() {
 }
 
 /// FindSecBugs reports a sink at priority 1 for a tainted value and 2 for an unknown one:
-/// `tests/expected/spotbugs-taint.json` holds file, line and priority of each path, SQL, command and LDAP injection
-/// finding it made on the compiled `taint_*` fixtures.
+/// `tests/expected/spotbugs-taint.json` holds file, line and priority of each path, SQL, command and LDAP injection,
+/// redirect and outgoing-request finding it made on the compiled `taint_*` fixtures.
 const INJECTIONS: &[&str] = &[
     "PATH_TRAVERSAL_IN",
     "PATH_TRAVERSAL_OUT",
@@ -155,6 +156,10 @@ const INJECTIONS: &[&str] = &[
     "SQL_INJECTION_JPA",
     "COMMAND_INJECTION",
     "LDAP_INJECTION",
+    "SCALA_PATH_TRAVERSAL_IN",
+    "SCALA_COMMAND_INJECTION",
+    "UNVALIDATED_REDIRECT",
+    "URLCONNECTION_SSRF_FD",
 ];
 
 #[test]

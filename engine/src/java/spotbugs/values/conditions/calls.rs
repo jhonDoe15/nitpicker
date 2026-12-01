@@ -1,9 +1,9 @@
 //! Which calls make SpotBugs forget a value it read from a field. As measured, a call forgets the fields that some
 //! code of the run stores into outside constructors and initializers, on any object, unless the method is one
 //! SpotBugs knows changes nothing: a JDK method without side effects (`returns/jdk.rs`) made on a JDK class and
-//! without varargs, or a method of the file whose body has code, only works on its locals and calls such methods
-//! (a method that calls itself back counts as such). Making an object forgets the same fields when its constructor
-//! in the file does more than store into its own fields, or for a few JDK classes; a lambda forgets nothing.
+//! without varargs, or a method of the run whose body has code (read from its own file), only works on its locals
+//! and calls such methods (a method that calls itself back counts as such). Making an object forgets the same fields when its constructor
+//! in the run does more than store into its own fields, or for a few JDK classes; a lambda forgets nothing.
 use super::super::super::Context;
 use crate::engine::source::{ancestor, named_children, parent, walk};
 use super::super::super::returns::jdk;
@@ -92,7 +92,10 @@ pub fn changes(context: &Context, node: Node) -> bool {
     changes_within(context, node, &mut HashSet::new())
 }
 
-fn changes_within(context: &Context, call: Node, visiting: &mut HashSet<usize>) -> bool {
+/// Bodies being judged, by file and node, so a call that goes round in a circle (also through other files) ends.
+type Visiting = HashSet<(String, usize)>;
+
+fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> bool {
     let making = call.kind() == "object_creation_expression";
     if making && named_children(call).iter().any(|part| part.kind() == "class_body") {
         return false;
@@ -113,7 +116,24 @@ fn changes_within(context: &Context, call: Node, visiting: &mut HashSet<usize>) 
             return false;
         }
     }
-    let Some(class) = context.classes.get(&resolved.declaring) else { return !making };
+    if let Some(class) = context.classes.get(&resolved.declaring) {
+        return declared_changes(context, *class, &resolved, making, visiting);
+    }
+    // A class of another file of the run: judged by its own file, the way the calls of this file are.
+    let Some(path) = context.project.sources.get(&resolved.declaring) else { return !making };
+    let Some(file) = crate::engine::runner::parse(&path.into(), &Java) else { return !making };
+    let scope = FileScope::of(&file);
+    let resolver = Resolver::new(&context.project.index, &file, &scope);
+    let (other, _) = Context::of(&resolver, context.project, context.elsewhere, Some(Vec::new()));
+    match other.classes.get(&resolved.declaring) {
+        Some(class) => declared_changes(&other, *class, &resolved, making, visiting),
+        None => !making,
+    }
+}
+
+/// Whether the method or constructor the call resolved to, declared in `class` of the file `context` reads, may
+/// change fields: its body stores into something that is not a local, or calls something that may.
+fn declared_changes(context: &Context, class: Node, resolved: &crate::java::types::expr::Call, making: bool, visiting: &mut Visiting) -> bool {
     let wanted = if making { "constructor_declaration" } else { "method_declaration" };
     let body = class.child_by_field_name("body");
     let declared = body.map(named_children).unwrap_or_default().into_iter().find(|member| {
@@ -125,7 +145,7 @@ fn changes_within(context: &Context, call: Node, visiting: &mut HashSet<usize>) 
             })
     });
     let Some(code) = declared.and_then(|declared| declared.child_by_field_name("body")) else { return !making };
-    if !visiting.insert(code.id()) {
+    if !visiting.insert((context.file.path.clone(), code.id())) {
         return false;
     }
     if !making && named_children(code).iter().all(|part| part.kind().ends_with("comment")) {

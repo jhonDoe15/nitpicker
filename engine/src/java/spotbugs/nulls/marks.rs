@@ -22,3 +22,24 @@ pub fn method(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
     }
     marked(declaring) || index.lineage(declaring).iter().any(|ancestor| marked(ancestor))
 }
+
+/// Annotations that make SpotBugs read a method's `null` result as meant: JSR-305 and SpotBugs `@Nullable`,
+/// `@UnknownNullness`, and `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`.
+const ON_PURPOSE: &[&str] = &[
+    "javax.annotation.Nullable",
+    "edu.umd.cs.findbugs.annotations.Nullable",
+    "edu.umd.cs.findbugs.annotations.UnknownNullness",
+    crate::java::types::model::NONNULL_MAYBE,
+];
+
+/// Whether a method, or a method it overrides, carries one of `ON_PURPOSE`.
+pub fn on_purpose(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
+    let same = |other: &Method| other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static;
+    let marked = |class: &str| {
+        index.get(class).is_some_and(|info| info.methods.iter().any(|other| same(other) && other.detail.annotations.iter().any(|name| ON_PURPOSE.contains(&name.as_str()))))
+    };
+    if method.is_static || method.name == "<init>" {
+        return marked(declaring);
+    }
+    marked(declaring) || index.lineage(declaring).iter().any(|ancestor| marked(ancestor))
+}

@@ -789,7 +789,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// The declared type of the record component a `var` pattern binds, read from the record's accessor.
-    fn record_component(&self, component: Node) -> Option<Type> {
+    pub fn record_component(&self, component: Node) -> Option<Type> {
         let body = crate::engine::source::parent(component)?;
         let record = crate::engine::source::parent(body)?;
         let mut cursor = body.walk();

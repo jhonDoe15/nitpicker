@@ -30,6 +30,7 @@
 mod calls;
 mod derived;
 mod flow;
+mod hashes;
 mod injection;
 pub(crate) mod jdk;
 pub mod lines;
@@ -38,6 +39,7 @@ mod statics;
 
 pub use calls::Summaries;
 pub use derived::Derived;
+pub use hashes::hashes;
 pub use sinks::injections;
 
 /// How bad a value is, worst last.

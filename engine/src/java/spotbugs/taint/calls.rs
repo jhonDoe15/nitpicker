@@ -261,7 +261,7 @@ fn work(shared: &Shared, call: &Call) -> Option<Summary> {
     Some(Summary { result, mutated: flow.mutated })
 }
 
-fn declaration<'a>(context: &Context<'a>, class: Node<'a>, call: &Call) -> Option<Node<'a>> {
+pub(super) fn declaration<'a>(context: &Context<'a>, class: Node<'a>, call: &Call) -> Option<Node<'a>> {
     let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))?;
     let mut members = children(body);
     members.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
