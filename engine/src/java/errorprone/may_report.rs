@@ -48,7 +48,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Text(&["equals"])),
     ("RedundantNullCheck", NULL),
-    ("ReturnsNullCollection", NULL),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
     ("UnnecessaryMethodReference", Gate::Text(&["::"])),

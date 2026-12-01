@@ -572,5 +572,6 @@
  "InlineMeValidator",
  "ASTHelpersSuggestions",
  "DeeplyNested",
- "StatementSwitchToExpressionSwitch"
+ "StatementSwitchToExpressionSwitch",
+ "ReturnsNullCollection"
 ]

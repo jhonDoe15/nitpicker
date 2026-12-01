@@ -19,5 +19,6 @@
 ["e/S39SstesHandReturn.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevD.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevQ.java", "StatementSwitchToExpressionSwitch"],
+["e/S43RncPlaces.java", "StatementSwitchToExpressionSwitch"],
 ["e/T3CompatibleWithHandBack.java", "IncompatibleArgumentType"]
 ]

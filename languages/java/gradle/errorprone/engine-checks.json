@@ -437,6 +437,7 @@
   "ReturnAtTheEndOfVoidFunction",
   "ReturnFromVoid",
   "ReturnValueIgnored",
+  "ReturnsNullCollection",
   "RobolectricShadowDirectlyOn",
   "RuleNotRun",
   "RxReturnValueIgnored",
