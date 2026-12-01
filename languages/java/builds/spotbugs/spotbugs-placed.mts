@@ -1,3 +1,4 @@
+import type { Placed } from './typed/placement.mts';
 import { CAST_PLACED } from './casts/spotbugs-casts-placed.mts';
 import { COOKIE_PLACED } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PLACED } from './crypto/spotbugs-crypto-placed.mts';
@@ -7,14 +8,6 @@ import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
-
-export type Placed = {
-  readonly text: string;
-  readonly levels: Readonly<Record<number, string>>;
-  readonly classNamed?: readonly number[];
-  readonly placement?: 'arguments' | 'relative' | 'shown';
-  readonly fieldsUnderMethod?: true;
-};
 
 const RELATIVE = 'relative';
 const NAMED_PLACEMENT: Readonly<Record<NonNullable<Placed['placement']>, boolean>> = {

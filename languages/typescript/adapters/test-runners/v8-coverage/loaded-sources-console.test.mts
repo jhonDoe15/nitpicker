@@ -15,6 +15,7 @@ import {
   captureNodeTest as untypedCaptureNodeTest,
   recordConsole as untypedRecordConsole,
 } from './loaded-sources.cjs';
+import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
 type Place = { readonly file: string; readonly test: string };
@@ -277,14 +278,14 @@ describe('the node:test console capture', () => {
 
   function placesWritten(): string[][] {
     return linesIn(linesPath).map(({ file, test, content }) => [
-      path.relative(process.cwd(), file),
+      posixRelative(process.cwd(), file),
       test,
       content,
     ]);
   }
 
   it('names the runner process to its test files and records nothing in it', () => {
-    const environment = { [LINES_VARIABLE]: linesPath };
+    const environment: Record<string, string> = { [LINES_VARIABLE]: linesPath };
 
     expect(
       captureNodeTest({ environment, testRunner: true, processId: 5, testApi: () => testApi.api }),
@@ -346,7 +347,7 @@ describe('the node:test console capture', () => {
   });
 
   it('records under the node:test resource a call runs in when every file runs in the runner', async () => {
-    const environment = { [LINES_VARIABLE]: linesPath };
+    const environment: Record<string, string> = { [LINES_VARIABLE]: linesPath };
     const file = path.resolve('test/a.test.js');
     expect(
       captureNodeTest({
