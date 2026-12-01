@@ -21,6 +21,8 @@ tester.run('no-parse-held-across-project-read', rule, {
     'export function f(files) { const names = files.map((file) => file.trim()); return readUnitTrees(files); }',
     // a literal list of a handful of items
     "export function f() { const parsed = ['a', 'b'].map((file) => parse(file)); return readUnitTrees(files); }",
+    "export function f(files) { const parsed = files['map']((file) => parse(file)); return readUnitTrees(files); }",
+    'export function f(files) { const parsed = files.map((file) => handlers[file.kind](file)); return readUnitTrees(files); }',
   ],
   invalid: [
     invalid(
