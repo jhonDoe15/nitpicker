@@ -111,11 +111,9 @@ describe('select on a small repository', () => {
     expect(selectFrom(['engine/src/lib.rs'])).toEqual(selectedOf([], {}));
   });
 
-  it('keeps the chain of a test that a change selected before a rule names it', () => {
-    expect(selectFrom(['evals/one.test.mts', 'evals/data/case.json'])).toEqual({
-      ...selectedOf(['evals/one.test.mts'], {
-        'evals/one.test.mts': 'evals/one.test.mts <- evals/one.test.mts',
-      }),
+  it('names a test once when a rule names it for two changed files', () => {
+    expect(selectFrom(['evals/data/case.json', 'evals/data/new.json'])).toEqual({
+      ...selectedOf(['evals/one.test.mts'], { 'evals/one.test.mts': 'rule evals' }),
       reason: '1 of 7 test files can be affected by 2 changed files',
     });
   });

@@ -105,7 +105,8 @@ function parseSetupFiles(value: unknown): Record<string, Language[]> {
   );
 }
 
-function parseAreas(value: unknown): Areas {
+/** The rules of a parsed test-areas.json; an unknown language or review kind throws. */
+export function parseAreas(value: unknown): Areas {
   const { runAll, runAllRoots, setupFiles, rules, computedImports } = requiredFields(
     value,
     AREAS_FILE,
