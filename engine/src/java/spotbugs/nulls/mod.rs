@@ -465,7 +465,10 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
 }
 
 /// A bit per parameter that a method or constructor of the file dereferences on every path that leaves it
-/// normally, as the null patterns work it out for calls; with `locks` off, locking on a parameter does not count.
+/// normally, as the null patterns work it out for calls; with `locks` off, locking on a parameter does not count
+/// and the rules measured for `equals` apply. With `locks` on, locking counts, as does a dereference in a
+/// `finally` or a `synchronized` block, but not one that a `catch` of `NullPointerException`, `RuntimeException` or
+/// `Exception` around it would see (the rules measured for parameters marked as nullable).
 pub fn dereferenced_parameters<'a>(
     context: &Context<'a>,
     own: &str,
@@ -476,7 +479,7 @@ pub fn dereferenced_parameters<'a>(
         return 0;
     };
     let shared = Shared::new(context);
-    let unit = Unit::build_with(
+    let mut unit = Unit::build_with(
         &shared,
         own,
         body,
@@ -484,6 +487,7 @@ pub fn dereferenced_parameters<'a>(
         Mode::Dereferences,
         locks,
     );
+    unit.catching = locks;
     let (entry, _) = must::run(&unit);
     unit.parameters
         .iter()

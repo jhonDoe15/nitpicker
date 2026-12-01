@@ -726,8 +726,22 @@ not reproduce; two tests of fields known null (`DesiredBalanceComputer` 649, `Ab
 call before a test that SpotBugs does not count (`RestCatComponentTemplateAction` 117); and 5 not looked at one by
 one yet.
 
-Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION`,
-`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE` and `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE`.
+`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (`methods/marked_params.rs`, fixtures `null_marked_params`,
+`null_locals`) reports a parameter marked as possibly null that the method dereferences on every path that leaves it
+normally. It is not on in real runs; `spotbugs-engine.mts` does not route it. As measured:
+
+- The mark: `@CheckForNull`, a nickname for it, or `@Nonnull(when = MAYBE)` is priority 1; JSR-305 or SpotBugs
+  `@Nullable` is priority 2; a plain `@Nullable` that is no nickname says nothing. A parameter without a mark of its
+  own takes the one of the method it overrides, one priority lower, so a `@Nullable` one is not reported.
+- The dereference is what the call patterns work out, so locking on the parameter, or a dereference inside a
+  `finally` or a `synchronized` block, counts. A dereference that a `catch` of `NullPointerException`,
+  `RuntimeException` or `Exception` around it would see does not (a `catch` of `Throwable` does not stop it).
+- The line is the first one of the code, the first statement, or the first inside it when that is a `try` block; for a
+  constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
+  (an explicitly typed marked lambda parameter gets nothing).
+
+Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
+`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
 
 #### Parameters handed null
 
@@ -921,10 +935,10 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/unreleased*`):
 
 `src/java/spotbugs/resources/streams.rs` rebuilds FindOpenStream on the same flow graph as the lock patterns:
 `OS_OPEN_STREAM` and `ODR_OPEN_DATABASE_RESOURCE` (priority 2, `may fail to close stream` and `may fail to close
-Connection`, `Statement` or `PreparedStatement`). It is not wired into the Java run yet, as the lock port was
-(#2760) only after parity was measured on the seven code bases. The two `_EXCEPTION_PATH` patterns have priority 3, so
-they never pass `-medium` and the engine does not report them. Measured on SpotBugs 4.9.8
-(`tests/fixtures/spotbugs/open_stream*`):
+Connection`, `Statement` or `PreparedStatement`). SpotBugs no longer runs FindOpenStream in real runs. The two
+`_EXCEPTION_PATH` patterns have priority 3, so they never pass `-medium` and the engine does not report them; they
+stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4.9.8
+(`tests/fixtures/spotbugs/open_stream*`, `open_streams*`, `open_db*`):
 
 - Opened: `new` of any subtype of `InputStream`, `OutputStream`, `Reader` or `Writer` (also a class of the file),
   `new ZipFile`, `Files.newInputStream`, `newOutputStream`, `newBufferedReader`, `newBufferedWriter`,
@@ -940,6 +954,24 @@ they never pass `-medium` and the engine does not report them. Measured on SpotB
 - One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
+
+### Dataflow patterns (#2264)
+
+The SpotBugs patterns that need dataflow, by analysis. Findings are those on the seven code bases.
+
+| Analysis | Patterns | SpotBugs findings | Status |
+| --- | --- | --- | --- |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is rebuilt but not on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
+| Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
+| Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
+| Casts | `BC_*`, `NP_NULL_INSTANCEOF` | see "Casts and `instanceof`" | engine |
+| Atomicity | `AT_*`, `AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION` | see "Thread patterns" | engine |
+| Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
+| Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
+| Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
+| Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
 
 ### Unchecked reads and uninitialized reads
 
@@ -1056,12 +1088,12 @@ the engine does not see. Measured (`tests/fixtures/spotbugs/values_uc_*`):
   constructors as not), JDK constructors beyond the measured ones (treated as not changing fields), a `char` against
   a negative constant inside a narrowed range.
 
-### Optional nulls and end-of-stream casts
+### Optional nulls, end-of-stream casts and ignored `putIfAbsent`
 
-Two detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
-`src/java/spotbugs/methods/booleans.rs`) and FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
-`src/java/spotbugs/values/streams/`). Both run on the engine in real runs and SpotBugs no
-longer runs either detector. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
+Three detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
+`src/java/spotbugs/methods/booleans.rs`), FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
+`src/java/spotbugs/values/streams/`) and DontIgnoreResultOfPutIfAbsent (below). All run on the engine in real runs and
+SpotBugs no longer runs any of them. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
 `end_of_stream*`):
 
 - `NP_OPTIONAL_RETURN_NULL` follows `NP_BOOLEAN_RETURN_NULL` (a `null` handed straight to `return`, also as the
@@ -1088,6 +1120,16 @@ longer runs either detector. Measured one class per SpotBugs run (`tests/fixture
     loop head meets it). A write in an `if` that falls through ends it. A cast value in a variable counts the
     same. Not matched: a `catch` handler entered after the write by an explicit `throw` still sees the first
     variable as not written in SpotBugs, and not in the engine.
+- `RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED` (DontIgnoreResultOfPutIfAbsent, `src/java/spotbugs/values/puts.rs`,
+  `tests/fixtures/spotbugs/values_puts1`): a statement `putIfAbsent` on a subtype of `ConcurrentMap` (not a `HashMap`)
+  whose value argument is a local or parameter (through parentheses and casts) that is read again afterwards, or in
+  the next round of a loop the call is in; not in lambda bodies, and not for a field, a `new` or a constant. The
+  other arm of an `if` or `switch`, code after a `return` or `throw` of the same block, and code after a write that
+  always runs first do not count. The message names the variable the value was first held in (`w = v` names `v`) and
+  the compiled method, one per method and variable on the first call's line; the SARIF place is the variable
+  under the called method. The priority follows the value's type (1 for arrays, collections, maps and classes that
+  hold one, 2 for interfaces, abstract classes and classes with a non-final field, 3 otherwise, which a `-medium`
+  run does not report); JDK classes are told by name.
 - Not copied yet: for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited
   JSR-305 or SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
 
@@ -1185,6 +1227,17 @@ name when it is not the method's. Locks on the same line that name the same plac
 SpotBugs' SARIF gives for the fixtures, and the SARIF results of real runs match SpotBugs' on all seven code bases.
 
 `REC_CATCH_EXCEPTION` is described under "Ignored results, reboxing and caught exceptions".
+
+### Unsafe hash comparison (FindSecBugs)
+
+`UNSAFE_HASH_EQUALS` (#2471, `src/java/spotbugs/taint/hashes.rs`) is a name-based taint analysis, not a class-shape
+check: a local or parameter named like a hash (`hash`, `md5`, `digest` or `sha`, but not `shad`, `shap`, `shall`,
+`share` or `sharp` alone) is the source, and `String.equals(Object)` or `Arrays.equals(byte[], byte[])` with a
+tainted side is the sink, reported at priority 2 on the method and the line of the call's `(`. Fields, catch
+parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
+`valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
+follows locals without regard to statement order and reads called methods of the same file only. The fixture
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
 
 ### Injection patterns (FindSecBugs)
 

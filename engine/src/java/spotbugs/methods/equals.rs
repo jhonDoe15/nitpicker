@@ -6,6 +6,7 @@
 //! copy), only the way a null argument takes counts; see the engine README for what else ends it. Reported on the
 //! line of the first statement, high priority when the class or the method is final.
 use super::super::{Context, names, nulls, place};
+use super::first_statement;
 use crate::engine::source::named_children;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
@@ -16,14 +17,6 @@ pub const PATTERN: &str = "NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT";
 fn takes_object(context: &Context, method: Node) -> bool {
     let (erased, _, _) = context.resolver.parameters(method.child_by_field_name("parameters"));
     matches!(erased.as_slice(), [Type::Class(name, _)] if name == "java.lang.Object")
-}
-
-fn first_statement(body: Node) -> Option<Node> {
-    named_children(body).into_iter().find(|statement| {
-        let declared_only = statement.kind() == "local_variable_declaration"
-            && named_children(*statement).iter().filter(|part| part.kind() == "variable_declarator").all(|part| part.child_by_field_name("value").is_none());
-        !statement.kind().ends_with("comment") && !declared_only
-    })
 }
 
 pub fn equals_null<'a>(context: &Context<'a>, own: &str, method: Node<'a>) {
