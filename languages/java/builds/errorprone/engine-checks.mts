@@ -41,10 +41,6 @@ export function sourceSetLevels(set: ArgumentSet): CheckLevels | undefined {
   });
 }
 
-/**
- * Why a source set that runs Lombok cannot have its checks on the engine, if it cannot: another processor may rewrite
- * classes, or a `lombok.config` does not mark what Lombok writes, so the engine could not tell it from written code.
- */
 function lombokReason(set: ArgumentSet, version: string | undefined): string | undefined {
   if (processorKind(processorPathEntries(set.head)) !== 'lombok') {
     return 'it runs Lombok next to an annotation processor that may rewrite classes';
@@ -77,10 +73,13 @@ export function wholeReason(
   );
 }
 
+function quietAtSuggestion(check: string, level: string | undefined): boolean {
+  return level === 'SUGGESTION' && QUIET_AT_SUGGESTION.includes(check);
+}
+
 function runsOnEngine(check: string, levels: CheckLevels): boolean {
   const level = levels.get(check);
-  // A companion check at its default suggestion level reports nothing, so there is nothing for the engine to run.
-  if (level === 'SUGGESTION' && QUIET_AT_SUGGESTION.includes(check)) {
+  if (quietAtSuggestion(check, level)) {
     return false;
   }
   return level !== undefined && (level !== 'ERROR' || NOT_DISABLEABLE.has(check));

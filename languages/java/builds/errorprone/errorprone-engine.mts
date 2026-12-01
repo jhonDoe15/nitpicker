@@ -125,7 +125,6 @@ function engineReport(
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
   const encoding = encodingOf(head);
-  // Lombok sets: the engine models what Lombok writes from the class files javac wrote for the sources.
   const lombok = runsLombok(head);
   const classes = `${file}.engine-classes.txt`;
   if (lombok) {
@@ -229,7 +228,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const rewrites = lombokRewritesOf(report, selected.checks);
   if (feature !== undefined) {
     setting.log?.write(
-      `nitpicker: Error Prone checks ${rewrites.size} files of ${name} where Lombok rewrites written code (${feature})\n`,
+      `nitpicker: Error Prone checks ${String(rewrites.size)} files of ${name} where Lombok rewrites written code (${feature})\n`,
     );
   }
   const plan = sourceSetPlan(set, remaining, {

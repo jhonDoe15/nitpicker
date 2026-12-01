@@ -25,7 +25,7 @@ const LEFT = ENABLED_CHECKS.filter(
 const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 // Plugin checks that are quiet at the default level never run on the engine.
 const ON_ENGINE = ENGINE_CHECKS.filter(
-  (check) => !IMMUTABLE_NAMED.includes(check) && !QUIET_AT_SUGGESTION.includes(check),
+  (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET_AT_SUGGESTION.includes(check)),
 );
 
 type Setup = {
@@ -165,7 +165,6 @@ describe('errorProneOnEngine', () => {
 
     const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
     const classes = `${argumentFile}.engine-classes.txt`;
-    expect(argumentList).toContain('--lombok');
     expect(
       argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
     ).toStrictEqual(['--lombok', '--classes', classes]);
@@ -174,10 +173,16 @@ describe('errorProneOnEngine', () => {
     expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
     );
-    expect(written.join('')).toContain('where Lombok rewrites written code (SneakyThrows)');
+    expect(written[0]).toBe(
+      'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (SneakyThrows)\n',
+    );
     const lines = readFileSync(argumentFile, 'utf8').split('\n');
-    expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', source, '']);
-    expect(lines).toContain('--narrowed');
+    expect(lines.slice(lines.indexOf('--narrowed'))).toStrictEqual([
+      '--narrowed',
+      '--sources',
+      source,
+      '',
+    ]);
     expect(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).toStrictEqual(
       [],
     );
