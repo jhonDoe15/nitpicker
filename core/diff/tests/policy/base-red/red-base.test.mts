@@ -333,7 +333,7 @@ describe('a base whose tests fail', () => {
     });
   });
 
-  it('counts only the test results of the code a removed test imported when base tests were not run', () => {
+  it('counts only the test results of code reached by a removed test when base tests were not run', () => {
     const { report } = compare({
       analyzers: crapChain(),
       base: { coverage: [testsFailed('coverage', 'tests-not-run-on-base')] },
@@ -341,13 +341,18 @@ describe('a base whose tests fail', () => {
         specs: {
           coverage: [],
           crap: [
-            crap('imported', 'src/target.ts', { line: 2, endLine: 4 }),
+            crap('direct-import', 'src/target.ts', { line: 2, endLine: 4 }),
+            crap('transitive-import', 'src/util.ts', { line: 2, endLine: 4 }),
             crap('legacy-untouched', 'src/legacy.py', { line: 2, endLine: 4 }),
           ],
         },
         remove: ['tests/old.test.ts'],
       },
-      baseFiles: { 'tests/old.test.ts': "import { target } from '../src/target.ts';\n" },
+      baseFiles: {
+        'tests/old.test.ts': "import { target } from '../src/target.ts';\n",
+        'src/target.ts': "export { target } from './util.ts';\n",
+        'src/util.ts': 'export const target = 1;\n',
+      },
     });
 
     expect({
@@ -355,7 +360,7 @@ describe('a base whose tests fail', () => {
       unchanged: report.unchangedFindings.map(({ identity }) => identity),
       notes: report.notes.map((note) => labelOf(note, 'tool', 'snapshot', 'rule')),
     }).toEqual({
-      new: ['imported'],
+      new: ['direct-import', 'transitive-import'],
       unchanged: ['legacy-untouched'],
       notes: ['coverage/base/tests-not-run-on-base', 'nitpicker/head/tests-removed'],
     });

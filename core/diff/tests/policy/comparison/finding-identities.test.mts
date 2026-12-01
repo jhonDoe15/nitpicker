@@ -5,6 +5,36 @@ import { canonicalCycleIdentity } from '../../../comparison/fingerprint.mts';
 import { finding } from '../../../execution/test-support/analyzer-findings.mts';
 
 describe('quality diff finding identities', () => {
+  it('holds a near-duplicate when the same untouched function switches report sides', () => {
+    const base = finding({
+      tool: 'structure',
+      rule: 'near-duplicate',
+      path: 'src/z.ts',
+      symbol: 'oldCopy',
+      identity: 'near-duplicate:src/b.ts#shared|src/z.ts#oldCopy',
+    });
+    const head = {
+      ...base,
+      path: 'src/b.ts',
+      symbol: 'shared',
+      identity: 'near-duplicate:src/a.ts#newCopy|src/b.ts#shared',
+    };
+    const compare = (editedPath: string) =>
+      compareFindings({
+        baseFindings: [base],
+        headFindings: [head],
+        touchedCode: {
+          changedLines: new Map([[editedPath, { added: false, ranges: [[1, 2]] }]]),
+          isStrictRule: () => false,
+        },
+      });
+
+    expect(compare('src/unrelated.ts').unchangedFindings).toEqual([head]);
+    expect(compare('src/z.ts').resolvedFindings).toEqual([]);
+    expect(compare('src/a.ts').newFindings).toEqual([head]);
+    expect(compare('src/b.ts').newFindings).toEqual([head]);
+  });
+
   it('canonicalizes equivalent cycle traversal order', () => {
     const first = canonicalCycleIdentity([
       { source: 'src/a.ts', target: 'src/b.ts' },

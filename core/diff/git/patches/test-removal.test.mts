@@ -4,14 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commit, fixtureGit } from '../test-support/git-repository.mts';
 import { writeFiles } from '../test-support/fixture-files.mts';
-import {
-  importedTargets,
-  isTestFile,
-  parseNumstat,
-  removedTestTargetsOf,
-  readTestRemoval,
-  removesTests,
-} from './test-removal.mts';
+import { removedTestTargetsOf } from './test-removal/targets.mts';
+import { isTestFile, parseNumstat, readTestRemoval, removesTests } from './test-removal.mts';
 
 const roots: string[] = [];
 
@@ -65,61 +59,105 @@ describe('removesTests', () => {
 });
 
 describe('the code a removed test imported', () => {
+  function targets(
+    testFiles: readonly string[],
+    texts: ReadonlyMap<string, string>,
+    project: string,
+  ) {
+    return removedTestTargetsOf(testFiles, {
+      project,
+      files: new Set(texts.keys()),
+      read: () => texts,
+    });
+  }
+
   it('resolves relative imports, mocks and requires next to the test file', () => {
     const text = [
       "import { a } from './a.mts';",
       "import type { B } from '../src/b.js';",
       "vi.mock('../src/c', () => ({}));",
       "const d = require('./d.cjs');",
-      "import { e } from 'vitest';",
+      "import { e } from '@vitest/runner';",
       "const label = 'just ./text';",
     ].join('\n');
 
-    expect(importedTargets('app/tests/x.test.ts', text)).toEqual([
-      'app/tests/a.mts',
-      'app/src/b.js',
-      'app/src/b.ts',
-      'app/src/b.tsx',
-      'app/src/c',
-      ...['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].map(
-        (each) => `app/src/c${each}`,
-      ),
-      ...['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].map(
-        (each) => `app/src/c/index${each}`,
-      ),
-      'app/tests/d.cjs',
-      'app/tests/d.cts',
-    ]);
+    const files = ['tests/a.mts', 'src/b.ts', 'src/c/index.ts', 'tests/d.cjs'];
+    const texts = new Map(files.map((file) => [`app/${file}`, 'export {};']));
+    texts.set('app/tests/x.test.ts', text);
+    texts.set('tsconfig.json', '{ "compilerOptions": { "paths": { "@app/*": ["./*"] } } }');
+
+    expect(targets(['app/tests/x.test.ts'], texts, 'app')).toEqual(new Set(files));
   });
 
   it('makes the targets relative to the project', () => {
-    const texts = new Map([['app/a.test.ts', "import { a } from './a.ts';\nimport 'vitest';"]]);
+    const texts = new Map([
+      ['app/a.test.ts', "import { a } from './a.ts';\nimport 'vitest';"],
+      ['app/a.ts', 'export const a = 1;'],
+    ]);
 
-    expect(removedTestTargetsOf(['app/a.test.ts'], texts, 'app')).toEqual(new Set(['a.ts']));
+    expect(targets(['app/a.test.ts'], texts, 'app')).toEqual(new Set(['a.ts']));
+  });
+
+  it.each([
+    ['missing', []],
+    ['malformed', [['tsconfig.json', '{ invalid']]],
+  ] as const)('widens for %s config text', (_, config) => {
+    const texts = new Map<string, string>([
+      ['a.test.ts', "import './a.ts';"],
+      ['a.ts', "import 'some-package';"],
+      ...config,
+    ]);
+    const files = new Set([...texts.keys(), 'tsconfig.json']);
+
+    expect(
+      removedTestTargetsOf(['a.test.ts'], { project: '', files, read: () => texts }),
+    ).toBeUndefined();
+  });
+
+  it('widens when the removed test reaches too many files', () => {
+    const files = Array.from({ length: 512 }, (_, index) => `./source-${String(index)}.ts`);
+    const texts = new Map(files.map((file) => [file.slice(2), 'export {};']));
+    texts.set('a.test.ts', files.map((file) => `import '${file}';`).join('\n'));
+
+    expect(targets(['a.test.ts'], texts, '')).toBeUndefined();
   });
 
   it('knows no targets when a removed test imports code outside the project folder', () => {
     const texts = new Map([['app/a.test.ts', "import '../lib/b.ts';"]]);
 
-    expect(removedTestTargetsOf(['app/a.test.ts'], texts, 'app')).toBeUndefined();
+    expect(targets(['app/a.test.ts'], texts, 'app')).toBeUndefined();
   });
 
   it('leaves out test data, which no test runner loads as a test', () => {
     const texts = new Map([
       ['tests/a.test.ts', "import { a } from '../a.ts';"],
       ['tests/expected/a.json', '{}'],
+      ['a.ts', 'export const a = 1;'],
     ]);
 
-    expect(removedTestTargetsOf(['tests/a.test.ts', 'tests/expected/a.json'], texts, '')).toEqual(
+    expect(targets(['tests/a.test.ts', 'tests/expected/a.json'], texts, '')).toEqual(
       new Set(['a.ts']),
     );
-    expect(removedTestTargetsOf(['tests/expected/a.json'], texts, '')).toEqual(new Set());
+    expect(targets(['tests/expected/a.json'], texts, '')).toEqual(new Set());
   });
 
   it('knows no targets when a removed test is in another language', () => {
     const texts = new Map([['src/test/java/a/ATest.java', 'import a.A;']]);
 
-    expect(removedTestTargetsOf(['src/test/java/a/ATest.java'], texts, '')).toBeUndefined();
+    expect(targets(['src/test/java/a/ATest.java'], texts, '')).toBeUndefined();
+  });
+
+  it.each([
+    '{ "compilerOptions": { "paths": { "@app/feature": ["./feature.ts"] } } }',
+    '{ "extends": "./base.json" }',
+  ])('falls back for aliases reached through another source file (%s)', (config) => {
+    const texts = new Map([
+      ['app/a.test.ts', "import './a.ts';"],
+      ['app/a.ts', "export { feature } from '@app/feature';"],
+      ['app/tsconfig.json', config],
+    ]);
+
+    expect(targets(['app/a.test.ts'], texts, 'app')).toBeUndefined();
   });
 
   it.each([
@@ -130,11 +168,16 @@ describe('the code a removed test imported', () => {
     ['imports a barrel', new Map([['a.test.ts', "import './a.ts';\nimport '../index.ts';"]])],
     ['imports a directory', new Map([['a.test.ts', "import './a.ts';\nimport '..';"]])],
     [
+      'imports a missing file',
+      new Map([['a.test.ts', "import './a.ts';\nimport './missing.ts';"]]),
+    ],
+    [
       'imports a computed path',
       new Map([['a.test.ts', ['await import(`./cases/$', '{name}.ts`);'].join('')]]),
     ],
   ])('knows no targets when a removed test %s', (_name, texts) => {
-    expect(removedTestTargetsOf(['a.test.ts'], texts, '')).toBeUndefined();
+    texts.set('a.ts', 'export const a = 1;');
+    expect(targets(['a.test.ts'], texts, '')).toBeUndefined();
   });
 });
 
@@ -144,7 +187,9 @@ describe('reading the removed tests from git', () => {
     roots.push(root);
     fixtureGit(root, ['init', '-q', '--initial-branch=main']);
     writeFiles(root, {
-      'app/a.ts': 'export const a = 1;\n',
+      'app/a.ts': "export { a } from './util.js';\n",
+      'app/util.ts': "import './a.ts';\nexport const a = 1;\n",
+      'app/b.ts': 'export const b = 2;\n',
       'app/a.test.ts': "import { a } from './a.ts';\nexpect(a).toBe(1);\nexpect(a).toBe(1);\n",
       'app/b.test.ts': "import { b } from './b.ts';\nexpect(b).toBe(2);\nexpect(b).toBe(2);\n",
     });
@@ -164,7 +209,30 @@ describe('reading the removed tests from git', () => {
 
     expect(
       readTestRemoval({ repositoryRoot: root, mergeBaseSha, headSha, projectRelativePath: 'app' }),
-    ).toEqual({ testsRemoved: true, removedTestTargets: new Set(['a.ts', 'b.ts']) });
+    ).toEqual({ testsRemoved: true, removedTestTargets: new Set(['a.ts', 'b.ts', 'util.ts']) });
+  });
+
+  it('widens the whole check when a removed test reached a scoped tsconfig alias', () => {
+    const { root, mergeBaseSha } = repository();
+    fixtureGit(root, ['checkout', '--detach', mergeBaseSha]);
+    writeFiles(root, {
+      'app/tsconfig.json': '{ "compilerOptions": { "paths": { "@app/*": ["./*"] } } }',
+      'app/a.test.ts': "import './a.ts';\nimport '@app/b';\n",
+    });
+    commit(root, 'alias at base');
+    const base = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+    fixtureGit(root, ['rm', 'app/a.test.ts', 'app/tsconfig.json']);
+    commit(root, 'remove aliased test');
+    const headSha = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+
+    expect(
+      readTestRemoval({
+        repositoryRoot: root,
+        mergeBaseSha: base,
+        headSha,
+        projectRelativePath: 'app',
+      }),
+    ).toEqual({ testsRemoved: true, removedTestTargets: undefined });
   });
 
   it('reports no removal when the tests only grew', () => {
