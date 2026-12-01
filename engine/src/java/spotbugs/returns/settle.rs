@@ -37,7 +37,7 @@ struct Declared {
 impl Declared {
     fn of(project: &JavaProject) -> Self {
         let mut by_name: HashMap<(String, String), Vec<(String, bool, String)>> = HashMap::new();
-        for class in project.sources.keys() {
+        for class in project.sources.keys().chain(project.binaries.values()) {
             let Some(info) = project.index.get(class) else { continue };
             for method in info.methods.iter().filter(|method| !method.is_static && !method.is_private && method.name != "<init>") {
                 let own = super::jdk::parameters(&method.parameters);
@@ -186,6 +186,7 @@ impl Effects {
         }
         let summaries: HashMap<Key, Summary> = std::mem::take(&mut *self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
             .into_iter()
+            .chain(super::effects::written(project))
             .map(|summary| (summary.key.clone(), summary))
             .collect();
         let clean = summaries.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();

@@ -1345,6 +1345,13 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
   component), as SpotBugs skips what Lombok writes (#2596, fixture `lombok_written_record`). An `equals(Object)`
   Lombok wrote in a superclass already counts for EQ_DOESNT_OVERRIDE_EQUALS (fixture `lombok_written_equals`).
 
+- RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT judges the methods Lombok wrote from their code in the class file: no
+  store into a field (a constructor into its own class's), no `invokedynamic`, `throw` or monitor, and only calls
+  to JDK methods without side effects or to methods of the run. A dropped getter, `hashCode` or builder `build()`
+  is reported, a dropped `toString` (string concatenation) is not, as in SpotBugs (#2683, fixture
+  `lombok_written_calls`; before, with `--classes` the dropped getter and `build()` waited for a summary that never
+  came and the finding went). Compared with SpotBugs 4.9.8 on the fixture's class files: the same four rows.
+
 On these, Lombok modules leave the singleton, hiding and field patterns to the engine like other modules. Measured
 on mall (7 modules, Lombok 1.18.46), eladmin (5 modules, built with Lombok 1.18.36) and the 315 test sources of
 Lombok 1.18.36 that compile alone: the moved patterns are identical to SpotBugs at the SARIF level; the other

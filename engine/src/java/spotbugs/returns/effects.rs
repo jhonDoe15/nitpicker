@@ -344,3 +344,66 @@ fn default_value(context: &Context, member: Node, value: Node) -> bool {
         _ => false,
     }
 }
+
+/// The class a name in a class file stands for: the index name of a class of the run, else the JDK class with dots.
+fn named(binaries: &std::collections::HashMap<String, String>, binary: &str) -> String {
+    let binary = binary.replace('/', ".");
+    binaries.get(&binary).cloned().unwrap_or_else(|| binary.replace('$', "."))
+}
+
+/// The erased parameters of a method descriptor the way a key writes them.
+fn descriptor_parameters(binaries: &std::collections::HashMap<String, String>, descriptor: &str) -> String {
+    let inside = descriptor.strip_prefix('(').and_then(|rest| rest.split_once(')')).map_or("", |(inside, _)| inside);
+    let mut shown = Vec::new();
+    let mut letters = inside.chars().peekable();
+    while letters.peek().is_some() {
+        let mut arrays = 0;
+        while letters.next_if_eq(&'[').is_some() {
+            arrays += 1;
+        }
+        let base = match letters.next() {
+            Some('L') => named(binaries, &letters.by_ref().take_while(|letter| *letter != ';').collect::<String>()),
+            Some(letter) => match letter {
+                'Z' => "boolean", 'B' => "byte", 'C' => "char", 'S' => "short", 'I' => "int", 'J' => "long", 'F' => "float", _ => "double",
+            }
+            .to_string(),
+            None => break,
+        };
+        shown.push(format!("{base}{}", "[]".repeat(arrays)));
+    }
+    shown.join(",")
+}
+
+/// The summaries of the methods Lombok wrote, read from the class files of a run with `--lombok --classes`: they
+/// have no source to scan. Such a method has no effect when its code stores into no field (a constructor into those
+/// of its own class), has no `invokedynamic`, `throw` or monitor, and calls only JDK methods without side effects and
+/// methods of the run. Without it a call of a getter, `hashCode` or a builder's `build()` waits for a summary that
+/// never comes and the finding goes.
+pub fn written(project: &crate::java::types::project::JavaProject) -> Vec<Summary> {
+    let mut found = Vec::new();
+    for (binary, name) in &project.binaries {
+        let Some(class) = project.compiled.get(binary) else { continue };
+        let Some(read) = &class.info else { continue };
+        let listed = class.methods.iter().filter(|method| method.access & (0x0002 | 0x1000) == 0 && method.name != "<clinit>");
+        for (compiled, method) in listed.zip(&read.methods) {
+            if !compiled.generated {
+                continue;
+            }
+            let constructor = compiled.name == "<init>";
+            let key = (name.clone(), compiled.name.clone(), jdk::parameters(&method.parameters));
+            let stores = compiled.accesses.iter().any(|access| access.store && !(constructor && !access.is_static && access.owner == *binary));
+            let mut summary = Summary { key, clean: !compiled.opaque && !stores, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false };
+            for call in &compiled.calls {
+                let on = named(&project.binaries, &call.owner);
+                if project.index.from_source(&on) {
+                    summary.virtual_calls.push((on, call.name.clone(), descriptor_parameters(&project.binaries, &call.descriptor)));
+                    continue;
+                }
+                let parameters = descriptor_parameters(&project.binaries, &call.descriptor);
+                summary.clean &= jdk::known(&on, &call.name, &parameters).is_some_and(|known| known.pure) || (on == "java.lang.Object" && call.name == "<init>");
+            }
+            found.push(summary);
+        }
+    }
+    found
+}
