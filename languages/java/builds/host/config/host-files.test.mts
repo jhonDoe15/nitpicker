@@ -39,7 +39,7 @@ function directory(): string {
 }
 
 function sleeper(label = HOST_MAIN_CLASS): number {
-  const child = spawn('sh', ['-c', 'sleep 30', label], { stdio: 'ignore' });
+  const child = spawn('sh', ['-c', 'read _', label], { stdio: ['pipe', 'ignore', 'ignore'] });
   children.push(child);
   return child.pid ?? 0;
 }
