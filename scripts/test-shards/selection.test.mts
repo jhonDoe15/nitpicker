@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TEST_FILES } from './e2e-gates.mts';
-import { includeUnder, readSelection, selectedPlan } from './selection.mts';
+import { describe, expect, it } from 'vitest';
+import { TEST_FILES, suiteFlag } from './e2e-gates.mts';
+import { includeUnder, readSelection, selectedPlan, testInclude } from './selection.mts';
 import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
 
 const repository = temporaryRepositories('nitpicker-selection-');
@@ -88,51 +88,37 @@ describe('selectedPlan', () => {
   });
 });
 
-describe('the Vitest configuration', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
-  });
+describe('testInclude', () => {
+  const root = path.resolve(import.meta.dirname, '../..');
 
-  async function includeOf(environment: Readonly<Record<string, string>>): Promise<unknown> {
-    vi.resetModules();
-    for (const [name, value] of Object.entries(environment)) {
-      vi.stubEnv(name, value);
-    }
-    const { default: config } = await import('../../vitest.config.mts');
-    return { include: config.test?.include, passWithNoTests: config.test?.passWithNoTests };
-  }
-
-  it('runs every test file without a selection', async () => {
-    expect(await includeOf({ NITPICKER_TEST_SELECTION: '' })).toEqual({
+  it('runs every test file without a selection', () => {
+    expect(testInclude(root, { NITPICKER_TEST_SELECTION: '' })).toEqual({
       include: TEST_FILES,
       passWithNoTests: false,
     });
   });
 
-  it('runs only the selected files, and passes when none are selected', async () => {
-    const root = repository({
+  it('runs only the selected files, and passes when none are selected', () => {
+    const selections = repository({
       'one.json': '["core/a.test.mts"]',
       'none.json': '[]',
     });
 
-    expect(await includeOf({ NITPICKER_TEST_SELECTION: path.join(root, 'one.json') })).toEqual({
-      include: ['core/a.test.mts'],
-      passWithNoTests: true,
-    });
-    expect(await includeOf({ NITPICKER_TEST_SELECTION: path.join(root, 'none.json') })).toEqual({
-      include: [],
-      passWithNoTests: true,
-    });
+    expect(
+      testInclude(root, { NITPICKER_TEST_SELECTION: path.join(selections, 'one.json') }),
+    ).toEqual({ include: ['core/a.test.mts'], passWithNoTests: true });
+    expect(
+      testInclude(root, { NITPICKER_TEST_SELECTION: path.join(selections, 'none.json') }),
+    ).toEqual({ include: [], passWithNoTests: true });
   });
 
-  it('intersects the selection with the files of an enabled suite', async () => {
-    const root = repository({ 'selection.json': '["core/a.test.mts"]' });
+  it('intersects the selection with the files of an enabled suite', () => {
+    const selections = repository({ 'selection.json': '["core/a.test.mts"]' });
 
     expect(
-      await includeOf({
-        NITPICKER_TEST_SELECTION: path.join(root, 'selection.json'),
-        NITPICKER_GO_E2E: '1',
+      testInclude(root, {
+        NITPICKER_TEST_SELECTION: path.join(selections, 'selection.json'),
+        [suiteFlag('go')]: '1',
       }),
     ).toEqual({ include: [], passWithNoTests: true });
   });

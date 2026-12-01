@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { TEST_FILE } from './e2e-gates.mts';
+import { TEST_FILE, TEST_FILES, suiteFiles } from './e2e-gates.mts';
 import { type Durations, assignShards } from './sequencer.mts';
 import { fieldsOf, listOf } from '../json/fields.mts';
+import type { Environment } from '../../shared/processes/environment.mts';
 
 /**
  * A selection of test files written by scripts/ci/affected-tests.mts, as a JSON file: a list of
@@ -50,6 +51,27 @@ export function includeUnder(
   return suite.length === 0
     ? selection.files.filter((file) => TEST_FILE.test(file))
     : suite.filter((file) => selected.has(file));
+}
+
+/** The `include` and `passWithNoTests` settings of vitest.config.mts. */
+export type TestInclude = {
+  readonly include: readonly string[];
+  readonly passWithNoTests: boolean;
+};
+
+/**
+ * What Vitest runs under `environment`: the files of the enabled suite, or every test file, narrowed
+ * to the selection that NITPICKER_TEST_SELECTION names (scripts/ci/affected-tests.mts writes it).
+ * An empty selection passes.
+ */
+export function testInclude(root: string, environment: Environment): TestInclude {
+  const selectionFile = environment['NITPICKER_TEST_SELECTION'];
+  const selection =
+    selectionFile === undefined || selectionFile === '' ? undefined : readSelection(selectionFile);
+  return {
+    include: includeUnder(suiteFiles(root, environment), selection, TEST_FILES),
+    passWithNoTests: selection !== undefined,
+  };
 }
 
 export type SelectedPlan = {

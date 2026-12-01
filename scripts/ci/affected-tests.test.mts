@@ -12,6 +12,7 @@ import {
 } from './affected-tests.mts';
 import { OPAQUE_IMPORT } from './import-graph.mts';
 import { matchesPaths } from './paths.mts';
+import { suiteFlag } from '../test-shards/e2e-gates.mts';
 
 const AREAS: Areas = {
   runAll: ['package.json', '.github/workflows/**'],
@@ -45,8 +46,8 @@ const FIXTURE: Readonly<Record<string, string>> = {
   'core/plugins/one.mts': '',
   'core/loader.mts': 'await import(`./plugins/${name}.mjs`);',
   'core/loader.test.mts': "import './loader.mts';",
-  'languages/a/java.e2e.test.mts': "const on = process.env.NITPICKER_JAVA_E2E === '1';",
-  'languages/a/python.e2e.test.mts': "const on = process.env.NITPICKER_PYTHON_E2E === '1';",
+  'languages/a/java.e2e.test.mts': `const on = process.env.${suiteFlag('java')} === '1';`,
+  'languages/a/python.e2e.test.mts': `const on = process.env.${suiteFlag('python')} === '1';`,
   'evals/one.test.mts': '',
   'evals/data/case.json': '{}',
   'docs/guide.md': '',
