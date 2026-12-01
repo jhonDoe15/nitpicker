@@ -3,6 +3,7 @@ import path from 'node:path';
 import { firstProjectFile, resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { includedSourceBuilds } from '../../builds/gradle-scripts/included-builds.mts';
+import { markTasksNotRun } from './failed-task-reports.mts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 type ReportModule = Readonly<Record<string, unknown>> & {
@@ -173,6 +174,7 @@ export function readFinishedModules(
   reportBase: string,
   preset: string,
   failedProjects: ReadonlySet<string>,
+  failedTasks: ReadonlyMap<string, readonly string[]> = new Map(),
 ): ReportModules {
   const modules: ReportModule[] = [];
   const skipped: SkippedModule[] = [];
@@ -182,6 +184,7 @@ export function readFinishedModules(
     if (module === undefined) {
       skipped.push({ path: projectPath, dir: textOf(fieldOf(entry, 'dir')) });
     } else {
+      markTasksNotRun(module.reportRoot, failedTasks.get(projectPath) ?? []);
       modules.push(module);
     }
   }

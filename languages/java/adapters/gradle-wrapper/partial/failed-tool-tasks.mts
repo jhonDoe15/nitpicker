@@ -1,4 +1,5 @@
 import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
+import { toolTaskKeepsProject } from '../../gradle-reports/failed-task-reports.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 
@@ -102,12 +103,20 @@ export function failedToolRecord(): FailedToolRecord {
   };
 }
 
-// Tasks whose missing report is already read as "tool not run", so a project whose only failed
-// tasks are these still has every other tool's reports read. Any other failed task skips the project.
-const TASKS_WITH_OWN_NOT_RUN_READER = new Set(['nitpickerCpd']);
-
+// A project whose only failed tasks are ones with a not-run reading (see failed-task-reports.mts)
+// still has its other reports read. Any other failed task, nitpickerJava included, skips it.
 function skipsProject({ task }: FailedToolTask): boolean {
-  return !TASKS_WITH_OWN_NOT_RUN_READER.has(task);
+  return !toolTaskKeepsProject(task);
+}
+
+export function failedTasksByProject(
+  noted: FailedToolTasks,
+): ReadonlyMap<string, readonly string[]> {
+  const byProject = new Map<string, string[]>();
+  for (const { project, task } of noted.tasks.filter((failed) => !skipsProject(failed))) {
+    byProject.set(project, [...(byProject.get(project) ?? []), task]);
+  }
+  return byProject;
 }
 
 export function failedProjects(noted: FailedToolTasks): ReadonlySet<string> {

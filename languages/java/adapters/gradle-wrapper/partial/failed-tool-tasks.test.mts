@@ -202,6 +202,16 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
   });
 });
 
+describe('a failed PMD or Jacoco task', () => {
+  it('keeps its project and is reported as a tool error naming the task', () => {
+    const noted: FailedToolTasks = { tasks: failedToolTasks(ROOT_PMD) ?? [], error: undefined };
+    expect([...failedProjects(noted)]).toEqual([]);
+    expect(
+      keptModuleFindings([{ path: ':', dir: '' }], noted).map(({ identity }) => identity),
+    ).toEqual(['module-build-failed:::nitpickerPmd']);
+  });
+});
+
 describe('a failed CPD task', () => {
   const noted: FailedToolTasks = {
     tasks: failedToolTasks(validationFailure(1, ':clients', 'A problem was')) ?? [],
