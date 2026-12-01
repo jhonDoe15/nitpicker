@@ -17,7 +17,13 @@ export {
   unreviewedComputedImports,
   unreviewedIn,
 } from './selector/audit.mts';
-export { type Model, createModel, dependenciesOf, testFilesOf } from './selector/model.mts';
+export {
+  type Model,
+  createModel,
+  dependenciesIn,
+  dependenciesOf,
+  testFilesOf,
+} from './selector/model.mts';
 export { type SelectOptions, type Selection, select, selectIn } from './selector/select.mts';
 
 if (

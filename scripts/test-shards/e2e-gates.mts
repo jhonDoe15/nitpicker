@@ -67,9 +67,25 @@ export function gateCandidatesOf(tests: readonly string[], sources: Sources): Ga
 export function gateCandidates(root: string): GateCandidate[] {
   const tests = globSync(TEST_FILES, { cwd: root }).map((file) => file.split(path.sep).join('/'));
   return gateCandidatesOf(tests, {
-    read: (file) => readFileSync(path.join(root, file), 'utf8'),
-    exists: (file) => isFile(path.join(root, file)),
+    read: (file) => readFileSync(insideRoot(root, file) ?? outsideRoot(root, file), 'utf8'),
+    exists: (file) => {
+      const full = insideRoot(root, file);
+      return full !== undefined && isFile(full);
+    },
   });
+}
+
+function insideRoot(root: string, file: string): string | undefined {
+  const full = path.resolve(root, file);
+  const relative = path.relative(root, full);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    return undefined;
+  }
+  return full;
+}
+
+function outsideRoot(root: string, file: string): never {
+  throw new Error(`${file} is outside ${root}`);
 }
 
 export function suiteFiles(root: string, environment: Environment): string[] {

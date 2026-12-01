@@ -81,13 +81,21 @@ export type SelectedPlan = {
   readonly indices: readonly number[];
 };
 
-/** The shard plan of the suite's files that a selection names; empty shards stay empty. */
-export function selectedPlan(
-  suiteFiles: readonly string[],
-  durations: Durations,
-  count: number,
-  selection: Selection,
-): SelectedPlan {
+/**
+ * The shard plan of the suite's files that a selection names; empty shards stay empty, because a
+ * selection runs only the suite's files that it names, so a shard may hold none.
+ */
+export function selectedPlan({
+  suiteFiles,
+  durations,
+  count,
+  selection,
+}: {
+  readonly suiteFiles: readonly string[];
+  readonly durations: Durations;
+  readonly count: number;
+  readonly selection: Selection;
+}): SelectedPlan {
   const selected = new Set(selection.files);
   const files = suiteFiles.filter((file) => selected.has(file)).toSorted();
   const shards = assignShards(files, durations, count);

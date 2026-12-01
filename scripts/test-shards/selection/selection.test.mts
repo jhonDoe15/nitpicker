@@ -64,9 +64,11 @@ describe('selectedPlan', () => {
   const suite = ['a.test.mts', 'b.test.mts', 'c.test.mts', 'd.test.mts'];
 
   it('shards the suite files that the selection names, leaving some shards empty', () => {
-    const plan = selectedPlan(suite, durations, 3, {
-      files: ['a.test.mts', 'x.test.mts'],
-      shards: undefined,
+    const plan = selectedPlan({
+      suiteFiles: suite,
+      durations,
+      count: 3,
+      selection: { files: ['a.test.mts', 'x.test.mts'], shards: undefined },
     });
 
     expect(plan.files).toEqual(['a.test.mts']);
@@ -75,7 +77,12 @@ describe('selectedPlan', () => {
   });
 
   it('puts each selected file in exactly one shard', () => {
-    const plan = selectedPlan(suite, durations, 2, { files: suite, shards: [1, 2] });
+    const plan = selectedPlan({
+      suiteFiles: suite,
+      durations,
+      count: 2,
+      selection: { files: suite, shards: [1, 2] },
+    });
 
     expect(plan.shards.flat().toSorted()).toEqual(suite);
     expect(plan.indices).toEqual([1, 2]);
@@ -83,7 +90,12 @@ describe('selectedPlan', () => {
 
   it('fails when the shards the selecting job expects are not the ones the files fill', () => {
     expect(() =>
-      selectedPlan(suite, durations, 3, { files: ['a.test.mts'], shards: [1, 2] }),
+      selectedPlan({
+        suiteFiles: suite,
+        durations,
+        count: 3,
+        selection: { files: ['a.test.mts'], shards: [1, 2] },
+      }),
     ).toThrow('expects shards [1, 2] but its files fill [1]');
   });
 });

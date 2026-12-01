@@ -194,11 +194,10 @@ async function verifyLanguage(
   const suiteFiles = [...new Set(cases.map(({ file }) => file))].toSorted();
   const durations = readProfile(suiteFile(import.meta.dirname, `${language}-e2e.json`), suiteFiles);
   const matrix = readMatrix(language);
-  // A selection runs only the suite's files that it names, so a shard may hold none.
   const plan: { files: readonly string[]; shards: readonly (readonly string[])[] } =
     selection === undefined
       ? { files: suiteFiles, shards: assignShards(suiteFiles, durations, matrix.length) }
-      : selectedPlan(suiteFiles, durations, matrix.length, selection);
+      : selectedPlan({ suiteFiles, durations, count: matrix.length, selection });
   const { files, shards } = plan;
   if (selection === undefined) {
     assert.ok(

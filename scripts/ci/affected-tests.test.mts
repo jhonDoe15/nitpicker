@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type Areas,
@@ -12,6 +12,7 @@ import {
 } from './affected-tests.mts';
 import { OPAQUE_IMPORT } from './graph/import-graph.mts';
 import { matchesPaths } from './graph/paths.mts';
+import { random, tracked } from './selector/sampling.mts';
 import { suiteFlag } from '../test-shards/e2e-gates.mts';
 
 const AREAS: Areas = {
@@ -313,24 +314,9 @@ describe('select on a small repository', () => {
   });
 });
 
-const HERMETIC_GIT = {
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-};
-const GIT_TIMEOUT_MS = 60_000;
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const SEEDED_ROUNDS = 200;
 const SAMPLE_EVERY = 25;
-
-function random(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-    return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
 
 function ancestorsOf(file: string): string[] {
   const parts = file.split('/').slice(0, -1);
@@ -338,15 +324,7 @@ function ancestorsOf(file: string): string[] {
 }
 
 describe('select on this repository', () => {
-  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-    cwd: new URL('../..', import.meta.url),
-    encoding: 'utf8',
-    env: HERMETIC_GIT,
-    maxBuffer: 1 << 28,
-    timeout: GIT_TIMEOUT_MS,
-  })
-    .split('\n')
-    .filter(Boolean);
+  const files = tracked(ROOT);
   const areas = loadAreas();
   const model = createModel(files, {});
   const tests = model.tests;

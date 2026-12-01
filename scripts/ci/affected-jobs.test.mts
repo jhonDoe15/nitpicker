@@ -360,7 +360,7 @@ describe('workflows that select their jobs from the changed files', () => {
       const steps = listOf(fieldAt(shard, 'steps'));
 
       expect(fieldAt(shard, 'env', 'SHARD_RUNS')).toBe(
-        '${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}',
+        `\${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}`,
       );
       expect(
         steps.filter((step) => !String(fieldAt(step, 'if')).includes("env.SHARD_RUNS == 'true'")),

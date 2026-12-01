@@ -164,13 +164,18 @@ export function createModel(repoFiles: readonly string[], options: Options): Mod
   };
 }
 
+/** The dependency set of a test in a model, with deleted-path nodes; empty for a name that is no test. */
+export function dependenciesIn(model: Model, test: string): ReadonlySet<string> {
+  return new Set(model.closures.get(test)?.keys());
+}
+
 /** For the graph invariants in tests: the dependency set of a test, with deleted-path nodes. */
 export function dependenciesOf(
   test: string,
   repoFiles: readonly string[],
   options: Options = {},
 ): ReadonlySet<string> {
-  return new Set(createModel(repoFiles, options).closures.get(test)?.keys());
+  return dependenciesIn(createModel(repoFiles, options), test);
 }
 
 export function testFilesOf(
