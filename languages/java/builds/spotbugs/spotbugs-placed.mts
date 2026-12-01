@@ -44,6 +44,8 @@ export const INJECTIONS: readonly string[] = [
   'SQL_INJECTION_JPA',
   'COMMAND_INJECTION',
   'LDAP_INJECTION',
+  'SCALA_PATH_TRAVERSAL_IN',
+  'SCALA_COMMAND_INJECTION',
 ];
 
 export const PLACED: Readonly<Record<string, Placed>> = {
@@ -260,6 +262,11 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   SQL_INJECTION_JPA: { text: 'Potential SQL/JPQL Injection (JPA)', levels: INJECTION_LEVELS },
   COMMAND_INJECTION: { text: 'Potential Command Injection', levels: INJECTION_LEVELS },
   LDAP_INJECTION: { text: 'Potential LDAP Injection', levels: INJECTION_LEVELS },
+  SCALA_PATH_TRAVERSAL_IN: {
+    text: 'Potential Path Traversal using Scala API (file read)',
+    levels: INJECTION_LEVELS,
+  },
+  SCALA_COMMAND_INJECTION: { text: 'Potential Command Injection (Scala)', levels: INJECTION_LEVELS },
   NM_METHOD_NAMING_CONVENTION: {
     text: 'Method names should start with a lower case letter',
     levels: { 2: NOTE },

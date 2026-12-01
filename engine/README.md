@@ -1165,7 +1165,7 @@ SpotBugs' SARIF gives for the fixtures, and the SARIF results of real runs match
 ### Injection patterns (FindSecBugs)
 
 `PATH_TRAVERSAL_IN`, `PATH_TRAVERSAL_OUT`, `SQL_INJECTION_JDBC`, `SQL_INJECTION_SPRING_JDBC`, `SQL_INJECTION_JPA`,
-`COMMAND_INJECTION` and `LDAP_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
+`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
 `mod.rs`). FindSecBugs 1.14.0 is LGPL and its configuration files were not read: the sinks in
 `taint/injection-sinks.tsv` were found by calling every public method and constructor of the JDK, servlet, JPA,
 Spring JDBC and Spring LDAP classes with a parameter value and keeping those it reported, together with the sink
@@ -1185,6 +1185,16 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   statement, a declaration's or `try` resource's name, a `do` loop's condition, or a call evaluated before
   it). Findings alike in all, down to the parameters they come from, collapse into one.
 - `DirContextAdapter.lookup(String)` of Spring LDAP is not a sink, although its interfaces' method is.
+- Scala (lab on Java stubs of the public Scaladoc surface, no scala-library jar): only the module instance is a sink,
+  not the static forwarder. `Source$.fromFile(String|URI, Codec|String)` (position 0) is `SCALA_PATH_TRAVERSAL_IN`;
+  `Process$.apply` (String or Seq command, and the Seq arguments or environment, not the directory) and the
+  `package$` conversions `stringToProcess` and `stringSeqToProcess` are `SCALA_COMMAND_INJECTION`. `fromFile(File, ...)`,
+  `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
+  `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
+  `package$`, so those two rows have no fixture.
+- The detectors of these patterns stay on SpotBugs until #2633 lets `PathTraversalDetector`,
+  `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
+  on the engine.
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava

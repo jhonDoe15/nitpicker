@@ -1,4 +1,4 @@
-//! The injection sinks of FindSecBugs' path, SQL, command and LDAP patterns, from `injection-sinks.tsv`, and the
+//! The injection sinks of FindSecBugs' path, SQL, command and LDAP patterns (Java and Scala), from `injection-sinks.tsv`, and the
 //! call each sink names in the compiled code, as SpotBugs prints it.
 //!
 //! What the experiments show:
@@ -25,6 +25,8 @@ pub const PATTERNS: &[&str] = &[
     "SQL_INJECTION_JPA",
     "COMMAND_INJECTION",
     "LDAP_INJECTION",
+    "SCALA_PATH_TRAVERSAL_IN",
+    "SCALA_COMMAND_INJECTION",
 ];
 
 /// The rows of one class and method: the pattern and its sink positions, or `None` for a method that is not a sink.
@@ -147,6 +149,8 @@ pub fn message(pattern: &str, named: &str) -> String {
         "SQL_INJECTION_SPRING_JDBC" => format!("This use of {named} can be vulnerable to SQL injection (with Spring JDBC)"),
         "SQL_INJECTION_JPA" => format!("This use of {named} can be vulnerable to SQL/JPQL injection (with JPA)"),
         "COMMAND_INJECTION" => format!("This usage of {named} can be vulnerable to Command Injection"),
+        "SCALA_PATH_TRAVERSAL_IN" => format!("This Scala API ({named}) reads a file whose location might be specified by user input"),
+        "SCALA_COMMAND_INJECTION" => "The command execution could be vulnerable to injection".to_string(),
         _ => format!("This use of {named} can be vulnerable to LDAP injection"),
     }
 }

@@ -1,6 +1,7 @@
 # The FindSecBugs 1.14.0 injection sinks of path, SQL, command and LDAP patterns, measured by lab runs that hand
-# every public method and constructor of the JDK, Spring JDBC, Spring LDAP, JPA, Guava, Commons IO and Commons Exec
-# an unknown value at each position, with nitpicker's own sink files (languages/java/gradle/security) in place.
+# every public method and constructor of the JDK, Spring JDBC, Spring LDAP, JPA, Guava, Commons IO and Commons Exec,
+# and of Java stubs of the public API of Scala's Source, Process and string-to-process conversions, an unknown value
+# at each position, with nitpicker's own sink files (languages/java/gradle/security) in place.
 # pattern, owner, method, erased parameter types, the positions that are sinks (from 0). A call is a sink when the
 # class it names or one of its supertypes has a row for its method; a row with pattern - stops the search there.
 -	org.springframework.ldap.core.DirContextAdapter	lookup	java.lang.String	0
@@ -113,6 +114,19 @@ PATH_TRAVERSAL_OUT	java.io.FileOutputStream	<init>	java.lang.String	0
 PATH_TRAVERSAL_OUT	java.io.FileOutputStream	<init>	java.lang.String,boolean	0
 PATH_TRAVERSAL_OUT	java.io.FileWriter	<init>	java.lang.String	0
 PATH_TRAVERSAL_OUT	java.io.FileWriter	<init>	java.lang.String,boolean	0
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	java.lang.String	0
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	java.lang.String,java.io.File,scala.collection.Seq	0,2
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	java.lang.String,scala.Option,scala.collection.Seq	0,2
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	java.lang.String,scala.collection.Seq	0,1
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	scala.collection.Seq	0
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	scala.collection.Seq,java.io.File,scala.collection.Seq	0,2
+SCALA_COMMAND_INJECTION	scala.sys.process.Process$	apply	scala.collection.Seq,scala.Option,scala.collection.Seq	0,2
+SCALA_COMMAND_INJECTION	scala.sys.process.package$	stringSeqToProcess	scala.collection.Seq	0
+SCALA_COMMAND_INJECTION	scala.sys.process.package$	stringToProcess	java.lang.String	0
+SCALA_PATH_TRAVERSAL_IN	scala.io.Source$	fromFile	java.lang.String,java.lang.String	0
+SCALA_PATH_TRAVERSAL_IN	scala.io.Source$	fromFile	java.lang.String,scala.io.Codec	0
+SCALA_PATH_TRAVERSAL_IN	scala.io.Source$	fromFile	java.net.URI,java.lang.String	0
+SCALA_PATH_TRAVERSAL_IN	scala.io.Source$	fromFile	java.net.URI,scala.io.Codec	0
 SQL_INJECTION_JDBC	java.sql.CallableStatement	addBatch	java.lang.String	0
 SQL_INJECTION_JDBC	java.sql.CallableStatement	execute	java.lang.String	0
 SQL_INJECTION_JDBC	java.sql.CallableStatement	execute	java.lang.String,int	0

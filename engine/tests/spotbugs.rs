@@ -69,7 +69,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 208);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 210);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -156,6 +156,8 @@ const INJECTIONS: &[&str] = &[
     "SQL_INJECTION_JPA",
     "COMMAND_INJECTION",
     "LDAP_INJECTION",
+    "SCALA_PATH_TRAVERSAL_IN",
+    "SCALA_COMMAND_INJECTION",
 ];
 
 #[test]

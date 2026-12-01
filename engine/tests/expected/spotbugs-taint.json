@@ -658,5 +658,14 @@
 ["taint_injection/p/S.java", 6, 1],
 ["taint_injection/p/S.java", 6, 1],
 ["taint_injection/p/S.java", 7, 1],
-["taint_injection/p/S.java", 10, 1]
+["taint_injection/p/S.java", 10, 1],
+["taint_scala/p/Sc.java", 18, 1],
+["taint_scala/p/Sc.java", 19, 1],
+["taint_scala/p/Sc.java", 23, 2],
+["taint_scala/p/Sc.java", 24, 2],
+["taint_scala/p/Sc.java", 40, 1],
+["taint_scala/p/Sc.java", 41, 2],
+["taint_scala/p/Sc.java", 45, 2],
+["taint_scala/p/Sc.java", 46, 2],
+["taint_scala/p/Sc.java", 50, 2]
 ]
