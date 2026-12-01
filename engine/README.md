@@ -1607,8 +1607,19 @@ closing brace) and of a `try` with catches or resources (the `try`'s last line),
 line javac marks in the condition: the `if`, each call at its `(`, a protected field of a superclass in another
 package read from a nested class (javac reads it through an accessor method). One finding per method and pattern.
 
-SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation) is not ported: what it reports depends on how javac
-compiles string concatenation for the target release (#2589).
+SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation, `idioms/concat.rs`, test `spotbugs_string_concatenation`):
+a local `String` that a loop (`for`, enhanced `for`, `while`, `do`; not a `for` initializer) keeps appending to with `+`.
+What SpotBugs reports depends on how javac compiled the concatenation, so the engine run gets the module's release
+(`--release`, else `--source`, from the Maven compiler settings or the Gradle plan's `release` and `source`). Before
+Java 9 javac writes a `StringBuilder` chain and every concatenation whose first operand is the local counts (`s += x`,
+`s += 'c'`, `s = s + x + "," + x`); from Java 9 it writes one `invokedynamic` with constants folded into its recipe, so
+only a concatenation of variables alone counts (`s += x`, `s = s + i`; a literal, a constant field or a constant
+expression among the operands silences it). Never reported: the local not first (`s = x + s`, `s = "[" + s + "]"`), a
+field, `s.concat(x)`. One finding per method, priority 2, message `<method> concatenates strings using + in a loop`; the
+line is the first concatenation in code order for the `invokedynamic` form and the last for the `StringBuilder` form.
+The rules come from the lab measurements of SpotBugs 4.9.8 recorded in #2589 (same source, `--release 21` and
+`--release 8`); the release is the source level the engine reads, so a module that sets `-target` apart from `-source`
+is not told apart. Not yet compared on the six comparison code bases.
 
 On the six comparison code bases (commons-lang, guava, jackson-databind, javaparser-core, mybatis-3, Nacos), SARIF
 results for the five patterns, same / missed / extra: 18 / 0 / 0 (guava 8, mybatis-3 5, javaparser-core 3, Nacos 2).

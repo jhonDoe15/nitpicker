@@ -111,6 +111,8 @@ export function spotbugsEnginePlan({
     classpath: auxiliary,
     classes: [module.outputDirectory],
     ...processorsOf(compiler, compileClasspath),
+    ...(compiler.release === undefined ? {} : { release: compiler.release }),
+    ...(compiler.source === undefined ? {} : { source: compiler.source }),
     javaHome,
   };
 }

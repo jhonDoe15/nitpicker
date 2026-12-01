@@ -9,7 +9,13 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  optionalText,
+  parseJson,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
 import { COMPARATOR_DETECTORS } from './equality/spotbugs-equality-placed.mts';
 import { UNRELEASED_LOCK_PATTERNS } from './resources/spotbugs-resources-placed.mts';
@@ -38,6 +44,7 @@ import {
   SELF_ASSIGNMENTS,
   SEQUENCE_ON_CONCURRENT,
   SHARED_WRITES,
+  STRING_CONCATENATION,
   UNCHECKED_READS,
   UNINITIALIZED_READ,
   UNSYNC_GET,
@@ -57,6 +64,9 @@ export type SpotbugsEnginePlan = {
   readonly processorPath: readonly string[];
   readonly processors?: ProcessorKind;
   readonly lombokVersion?: string;
+  /** The module's `--release`, else its `-source`: javac compiles string concatenation differently by release. */
+  readonly release?: string;
+  readonly source?: string;
   readonly javaHome: string;
 };
 
@@ -108,6 +118,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
   ...VALUE_DETECTORS,
+  StringConcatenation: [STRING_CONCATENATION],
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
   FindBadCast2: CAST_PATTERNS,
@@ -143,8 +154,26 @@ export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
     classpath: textsOf(fieldOf(plan, 'classpath')),
     classes: textsOf(fieldOf(plan, 'classes')),
     processorPath: textsOf(fieldOf(plan, 'processorPath')),
+    ...levelOf(plan),
     javaHome: String(fieldOf(plan, 'javaHome')),
   };
+}
+
+function levelOf(plan: unknown): Pick<SpotbugsEnginePlan, 'release' | 'source'> {
+  const release = optionalText(fieldOf(plan, 'release'));
+  const source = optionalText(fieldOf(plan, 'source'));
+  return {
+    ...(release === undefined ? {} : { release }),
+    ...(source === undefined ? {} : { source }),
+  };
+}
+
+// The engine reads `--release`, else `--source`, to know how javac compiled the sources.
+function levelArguments(plan: SpotbugsEnginePlan): string[] {
+  if (plan.release !== undefined && /^\d+$/u.test(plan.release)) {
+    return ['--release', plan.release];
+  }
+  return plan.source === undefined ? [] : ['--source', plan.source];
 }
 
 function omittedDetectors(patterns: readonly string[]): string[] {
@@ -187,7 +216,11 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
 function startReport(
   plan: SpotbugsEnginePlan,
   lombok: boolean,
-  { binary, environment, launch }: { binary: string; environment: Environment; launch: EngineLaunch },
+  {
+    binary,
+    environment,
+    launch,
+  }: { binary: string; environment: Environment; launch: EngineLaunch },
 ): () => unknown {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
@@ -211,6 +244,7 @@ function startReport(
       lookup,
       ...(lombok ? ['--lombok'] : []),
       ...compiled,
+      ...levelArguments(plan),
       '--out',
       report,
     ],

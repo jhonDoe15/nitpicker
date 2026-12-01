@@ -13832,6 +13832,7 @@
 ["crypto_ciphers/c/C5.java", "CIPHER_INTEGRITY", 47, "The cipher does not provide data integrity"],
 ["crypto_hex/c/E9.java", "BAD_HEXA_CONVERSION", 4, "Leading zeros are omitted in the concatenation increasing collision potential"],
 ["crypto_hex/c/E9.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 6, "Return value of Integer.toHexString(int) ignored, but method has no side effect"],
+["crypto_hex/c/H.java", "SBSC_USE_STRINGBUFFER_CONCATENATION", 8, "c.H.f(byte[]) concatenates strings using + in a loop"],
 ["crypto_hex/c/H.java", "BAD_HEXA_CONVERSION", 10, "Leading zeros are omitted in the concatenation increasing collision potential"],
 ["crypto_hex/c/H2.java", "BAD_HEXA_CONVERSION", 4, "Leading zeros are omitted in the concatenation increasing collision potential"],
 ["crypto_hex/c/H2.java", "BAD_HEXA_CONVERSION", 5, "Leading zeros are omitted in the concatenation increasing collision potential"],
