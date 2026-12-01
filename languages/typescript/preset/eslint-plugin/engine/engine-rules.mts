@@ -234,6 +234,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-switched-off-tests', {}],
   ['no-unhandled-void-promise', { needs: 'types', facts: jsonFacts('runners') }],
   ['no-unfiltered-soft-delete-read', { facts: jsonFacts('orms', 'filters') }],
+  ['no-unguarded-json-parse', {}],
   ['no-unguarded-recursion-entry', {}],
   ['no-union-order-dependence', TYPED],
   [
