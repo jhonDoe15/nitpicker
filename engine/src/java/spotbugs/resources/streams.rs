@@ -407,7 +407,7 @@ fn ranks(graph: &Cfg, sites: &[Node]) -> Vec<usize> {
 pub fn open(context: &Context) {
     for body in super::bodies(context) {
         let text = context.text(body);
-        if !["new ", "Files.", "getResourceAsStream", "getConnection", "createStatement", "prepare"].iter().any(|word| text.contains(word)) {
+        if !["new", "getResourceAsStream", "getConnection", "createStatement", "prepare"].iter().any(|word| text.contains(word)) {
             continue;
         }
         let Some(label) = names::around(context, body) else { continue };
