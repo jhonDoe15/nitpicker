@@ -87,7 +87,7 @@ impl Scan<'_, '_> {
             _ => call.declaring.clone(),
         };
         let parameters = jdk::parameters(&call.method.parameters);
-        let pure = call.declaring == "java.lang.Object" && call.method.name == "<init>" || jdk::known(&on, &call.method.name, &parameters).is_some_and(|known| known.pure);
+        let pure = call.declaring == "java.lang.Object" && call.method.name == "<init>" || jdk::known(&on, &call.method.name, &parameters).is_some_and(|known| known.pure || known.ignored);
         self.summary.clean &= pure;
     }
 

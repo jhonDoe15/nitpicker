@@ -7,13 +7,13 @@
 //!   a known string, `new StringBuilder(s).toString()`;
 //! - a field of a class of this file whose stores all agree: its initializer, its default value unless it is
 //!   `final` or every constructor (a static initializer for a static field) sets it, and every store into it.
-//!   SpotBugs reads the stores of the whole run; only `private` and `final` fields are judged here, as no other
-//!   file can change them.
+//!   SpotBugs reads the stores of the whole run: a number or array length held by a field that is not `private` or
+//!   `final` is judged only when no other file stores into it; its string is not known.
 use super::super::super::Context;
 use super::super::super::fields::field_key;
 use super::super::super::observed::{BODIES, always_before};
-use super::super::numbers::values::{folded, local, operator, reaching, writes};
-use super::fields::{always_set, lombok_sets};
+use super::super::numbers::values::{folded, local, operator, primitive, reaching, writes};
+use super::fields::{always_set, lombok_sets, stored_elsewhere};
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::constant::Constant;
@@ -86,10 +86,10 @@ impl<'c, 'a> Known<'c, 'a> {
         })
     }
 
-    /// Everything a non-`public`, non-`volatile`, `private` or `final` field of a class of this file is given.
+    /// Everything a non-`public`, non-`volatile` field of a class of this file is given.
     /// SpotBugs's `OpcodeStack` skips `FieldSummary` for `public` fields (including interface constants) and
     /// `FieldSummary.getSummary` skips `volatile` fields.
-    fn given(&self, node: Node) -> Option<Vec<Given<'a>>> {
+    fn given(&self, node: Node, wide: bool) -> Option<Vec<Given<'a>>> {
         let key = field_key(self.context, node)?;
         let class = *self.context.classes.get(&key.0)?;
         let body = class.child_by_field_name("body").or_else(|| {
@@ -112,7 +112,11 @@ impl<'c, 'a> Known<'c, 'a> {
             return None;
         }
         let fixed = has_modifier(member, "final");
-        if !fixed && (!has_modifier(member, "private") || lombok_sets(self.context, class, member))
+        // A field wider than `private` is only followed when no other file of the run stores into it; SpotBugs
+        // measured on test code does not know the string such a field holds, only its numbers and array lengths.
+        if !fixed
+            && (lombok_sets(self.context, class, member)
+                || (!has_modifier(member, "private") && (!wide || stored_elsewhere(self.context, &key))))
         {
             return None;
         }
@@ -177,6 +181,8 @@ impl<'c, 'a> Known<'c, 'a> {
                 "assignment_expression" if operator(self.context, store) == "=" => store
                     .child_by_field_name("right")
                     .map_or(Given::Unknown, Given::Value),
+                // A compound store or `++`/`--` is judged as a value by `number_at`; the other kinds give None.
+                "assignment_expression" | "update_expression" => Given::Value(store),
                 _ => Given::Unknown,
             })
             .chain(incoming)
@@ -218,6 +224,7 @@ impl<'c, 'a> Known<'c, 'a> {
         node: Node<'a>,
         depth: usize,
         default: Option<T>,
+        wide: bool,
         of: &dyn Fn(Node<'a>, usize) -> Option<T>,
     ) -> Option<T> {
         if depth > DEPTH {
@@ -227,7 +234,7 @@ impl<'c, 'a> Known<'c, 'a> {
         match node.kind() {
             "identifier" if local(self.context, node) => self.agreed(self.held(node)?, &next),
             "identifier" | "field_access" => {
-                let given = self.given(node)?;
+                let given = self.given(node, wide)?;
                 if given.iter().any(|given| matches!(given, Given::Default)) {
                     let rest: Vec<Given> = given
                         .into_iter()
@@ -285,6 +292,7 @@ impl<'c, 'a> Known<'c, 'a> {
                     _ => None,
                 }
             }
+            "assignment_expression" | "update_expression" => self.stepped(node, depth),
             "field_access"
                 if node
                     .child_by_field_name("field")
@@ -297,9 +305,59 @@ impl<'c, 'a> Known<'c, 'a> {
                     .filter(|kind| matches!(kind, crate::java::types::model::Type::Array(_)))?;
                 self.length_at(object, depth + 1)
             }
-            _ => self.followed(node, depth, Some(0), &|value, depth| {
+            _ => self.followed(node, depth, Some(0), true, &|value, depth| {
                 self.number_at(value, depth)
             }),
+        }
+    }
+
+    /// The value an `int` local holds after `i op= v`, `i++` or `i--` when both the value before and the operand
+    /// are known; SpotBugs keeps folding the constant through such a store. A postfix update used as a value
+    /// gives the old one, so it is not judged here.
+    fn stepped(&self, node: Node<'a>, depth: usize) -> Option<i32> {
+        let (target, operand, op) = if node.kind() == "update_expression" {
+            let part = |kind: &str| children(node).into_iter().any(|part| part.kind() == kind);
+            let postfix = children(node).first().is_some_and(|first| first.kind() == "identifier");
+            let unused = parent(node).is_some_and(|up| {
+                matches!(up.kind(), "expression_statement" | "for_statement")
+            });
+            if postfix && !unused {
+                return None;
+            }
+            let target = named_children(node).into_iter().find(|part| part.kind() == "identifier")?;
+            (target, None, if part("++") { "+=" } else { "-=" })
+        } else {
+            let op = operator(self.context, node);
+            (
+                unwrap(node.child_by_field_name("left")?),
+                Some(node.child_by_field_name("right")?),
+                op,
+            )
+        };
+        if !local(self.context, target) || primitive(self.context, target) != Some("int") {
+            return None;
+        }
+        let before = self.number_at(target, depth + 1)?;
+        let by = match operand {
+            Some(right) => {
+                if !matches!(primitive(self.context, right), Some("int" | "short" | "char" | "byte")) {
+                    return None;
+                }
+                self.number_at(right, depth + 1)?
+            }
+            None => 1,
+        };
+        match op {
+            "+=" => Some(before.wrapping_add(by)),
+            "-=" => Some(before.wrapping_sub(by)),
+            "*=" => Some(before.wrapping_mul(by)),
+            "&=" => Some(before & by),
+            "|=" => Some(before | by),
+            "^=" => Some(before ^ by),
+            "<<=" => Some(before.wrapping_shl(by as u32)),
+            ">>=" => Some(before.wrapping_shr(by as u32)),
+            ">>>=" => Some(((before as u32).wrapping_shr(by as u32)) as i32),
+            _ => None,
         }
     }
 
@@ -329,7 +387,7 @@ impl<'c, 'a> Known<'c, 'a> {
                 self.number_at(size.named_child(0)?, depth + 1)
             }
             "cast_expression" => self.length_at(node.child_by_field_name("value")?, depth + 1),
-            _ => self.followed(node, depth, None, &|value, depth| {
+            _ => self.followed(node, depth, None, true, &|value, depth| {
                 self.length_at(value, depth)
             }),
         }
@@ -383,7 +441,7 @@ impl<'c, 'a> Known<'c, 'a> {
                 }
             }
             "cast_expression" => self.text_at(node.child_by_field_name("value")?, depth + 1),
-            _ => self.followed(node, depth, None, &|value, depth| {
+            _ => self.followed(node, depth, None, false, &|value, depth| {
                 self.text_at(value, depth)
             }),
         }
