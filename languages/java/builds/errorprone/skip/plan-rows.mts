@@ -2,7 +2,7 @@ import path from 'node:path';
 import { engineFindingOf } from '../../../../../shared/engine/engine-rows.mts';
 import { fieldOf, listOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { projectArguments, type ArgumentSet } from '../engine-arguments.mts';
-import type { EngineRow } from '../engine-diagnostics.mts';
+import { ruleMessages, type EngineRow } from '../engine-diagnostics.mts';
 import { NOT_DISABLEABLE } from '../options/check-levels.mts';
 import { lombokUnsuppressed } from './runner-checks.mts';
 import type { SourceSetPlan } from './source-set-plan.mts';
@@ -36,10 +36,7 @@ export function handBackOf(report: unknown): ReadonlyMap<string, readonly string
 
 /** The messages of the `_LombokRewrite` rows: each names the Lombok feature that rewrites written code in a file. */
 export function lombokRewriteNotes(report: unknown): string[] {
-  return listOf(fieldOf(report, FINDINGS))
-    .map(engineFindingOf)
-    .filter(({ rule }) => rule === LOMBOK_REWRITE)
-    .map(({ message }) => message);
+  return ruleMessages(report, LOMBOK_REWRITE);
 }
 
 /**

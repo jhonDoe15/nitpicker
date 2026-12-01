@@ -1,8 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { engineFindingOf } from '../../../../../shared/engine/engine-rows.mts';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ownClasses, runsLombok, runsProcessors, valuesAfter } from '../engine-arguments.mts';
+import { ruleMessages } from '../engine-diagnostics.mts';
 
 const PROCESSOR_OUTPUT = '--processor-output=';
 const REWRITTEN = '_Rewritten';
@@ -76,8 +75,5 @@ export function auditEnvironment(
 
 /** The classes the engine found changed by a processor, each with what differs from its source. */
 export function rewrittenOf(report: unknown): string[] {
-  return listOf(fieldOf(report, 'findings'))
-    .map(engineFindingOf)
-    .filter(({ rule }) => rule === REWRITTEN)
-    .map(({ message }) => message);
+  return ruleMessages(report, REWRITTEN);
 }
