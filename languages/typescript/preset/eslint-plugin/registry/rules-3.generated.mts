@@ -1,3 +1,4 @@
+import { rule as ruleNoUiFrameworkInDomain } from '../rules/syntax/no-ui-framework-in-domain.mts';
 import { rule as ruleNoUnanchoredAffixReplace } from '../rules/affixes/no-unanchored-affix-replace.mts';
 import { rule as ruleNoUnatomicWrites } from '../rules/transactions/no-unatomic-writes.mts';
 import { rule as ruleNoUnbatchedHeavyRun } from '../rules/heavy-steps/no-unbatched-heavy-run.mts';
@@ -97,9 +98,9 @@ import { rule as ruleRequireErrorListener } from '../rules/events/require-error-
 import { rule as ruleRequireGoCollectorSetting } from '../rules/child-heaps/require-go-collector-setting.mts';
 import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-http-timeout.mts';
 import { rule as ruleRequireJvmHeapGoal } from '../rules/child-heaps/require-jvm-heap-goal.mts';
-import { rule as ruleRequireMovedTsconfigTypeRoots } from '../rules/temp-staging/require-moved-tsconfig-type-roots.mts';
 
 export const partRules = {
+  'no-ui-framework-in-domain': ruleNoUiFrameworkInDomain,
   'no-unanchored-affix-replace': ruleNoUnanchoredAffixReplace,
   'no-unatomic-writes': ruleNoUnatomicWrites,
   'no-unbatched-heavy-run': ruleNoUnbatchedHeavyRun,
@@ -199,5 +200,4 @@ export const partRules = {
   'require-go-collector-setting': ruleRequireGoCollectorSetting,
   'require-http-timeout': ruleRequireHttpTimeout,
   'require-jvm-heap-goal': ruleRequireJvmHeapGoal,
-  'require-moved-tsconfig-type-roots': ruleRequireMovedTsconfigTypeRoots,
 };

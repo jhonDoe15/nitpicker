@@ -667,6 +667,12 @@ ruleset): `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `get
 literal with literal arguments, and `Class.forName("literal")`, in a loop or iteration callback.
 Kotlin, Python and Go follow in #2133.
 
+`nitpicker/no-package-lookup-per-item` (production source, in `eslint-lint`) reports a lookup of an installed
+package or module file (`createRequire(...)`, `require.resolve`, `import.meta.resolve`, `findPackageJSON`) whose
+arguments do not change from item to item, in a loop, an iteration callback or a function of the same file called
+from one. Not reported: a function that keeps the result in an outer variable or reads a `Map` first, or a lookup
+whose argument is the item. The fix is to look it up once per process or per folder and keep the result.
+
 `nitpicker/no-subtree-search-per-ancestor` (production source, in `eslint-lint`) reports a loop that
 climbs a parent chain and searches the children or the whole subtree of every level without testing
 the level's kind first. Java has `SubtreeSearchPerAncestor` (main PMD ruleset) for a loop that

@@ -275,6 +275,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
 - Look an element up by a constant selector, or parse a constant URL, once before a loop, not on every
   pass (`nitpicker/no-constant-lookup-in-loop`).
+- Look an installed package or module file up once per process or per folder and keep the result, not with
+  `createRequire`, `require.resolve` or `findPackageJSON` again for every item
+  (`nitpicker/no-package-lookup-per-item`).
 - Climbing to the root, test each level's kind before searching its children or subtree, or use
   `el.closest(selector)`; a `querySelector` or a scan of `children` at every level costs depth times width
   (`nitpicker/no-subtree-search-per-ancestor`).

@@ -8,6 +8,8 @@ export const REPEATED_WORK_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/constant-lookups/dom-quiet.mjs',
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/constant-lookups/url-reads.mjs',
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/constant-lookups/no-constant-lookup-in-loop.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/repeated-work/constant-lookups/package-lookups.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/repeated-work/constant-lookups/no-package-lookup-per-item.mjs',
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/ancestors/parent-steps.mjs',
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/ancestors/subtree-searches.mjs',
   'languages/typescript/preset/eslint-plugin/rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mjs',

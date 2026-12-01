@@ -26,6 +26,7 @@ export const productionSourceRules: Record<string, Linter.RuleEntry> = {
 export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-pattern-compiled-in-loop': 'error',
   'nitpicker/no-constant-lookup-in-loop': 'error',
+  'nitpicker/no-package-lookup-per-item': 'error',
   'nitpicker/no-subtree-search-per-ancestor': 'error',
   'nitpicker/no-repeated-call': 'error',
   'nitpicker/no-work-before-early-exit': 'error',

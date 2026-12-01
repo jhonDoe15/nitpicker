@@ -25,6 +25,7 @@ import { rule as ruleNoOrmQueryLogging } from '../rules/database/no-orm-query-lo
 import { rule as ruleNoOrmSchemaSync } from '../rules/database/no-orm-schema-sync.mts';
 import { rule as ruleNoOverflowingBackoff } from '../rules/backoff/no-overflowing-backoff.mts';
 import { rule as ruleNoOverlappingTypescriptPrograms } from '../rules/program-lifetimes/no-overlapping-typescript-programs.mts';
+import { rule as ruleNoPackageLookupPerItem } from '../rules/repeated-work/constant-lookups/no-package-lookup-per-item.mts';
 import { rule as ruleNoParameterMutation } from '../rules/signatures/no-parameter-mutation.mts';
 import { rule as ruleNoParseHeldAcrossProjectRead } from '../rules/memory-peaks/no-parse-held-across-project-read.mts';
 import { rule as ruleNoPartialOutputAssertion } from '../rules/test-runtime/assertions/no-partial-output-assertion.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoTriStateBoolean } from '../rules/signatures/no-tri-state-
 import { rule as ruleNoTruncatingPairSplit } from '../rules/pair-splits/no-truncating-pair-split.mts';
 import { rule as ruleNoTruncatingSplitLimit } from '../rules/split-limits/no-truncating-split-limit.mts';
 import { rule as ruleNoTypeLookupPerNode } from '../rules/type-lookups/no-type-lookup-per-node.mts';
-import { rule as ruleNoUiFrameworkInDomain } from '../rules/syntax/no-ui-framework-in-domain.mts';
 
 export const partRules = {
   'no-loop-invariant-copy': ruleNoLoopInvariantCopy,
@@ -128,6 +128,7 @@ export const partRules = {
   'no-orm-schema-sync': ruleNoOrmSchemaSync,
   'no-overflowing-backoff': ruleNoOverflowingBackoff,
   'no-overlapping-typescript-programs': ruleNoOverlappingTypescriptPrograms,
+  'no-package-lookup-per-item': ruleNoPackageLookupPerItem,
   'no-parameter-mutation': ruleNoParameterMutation,
   'no-parse-held-across-project-read': ruleNoParseHeldAcrossProjectRead,
   'no-partial-output-assertion': ruleNoPartialOutputAssertion,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-truncating-pair-split': ruleNoTruncatingPairSplit,
   'no-truncating-split-limit': ruleNoTruncatingSplitLimit,
   'no-type-lookup-per-node': ruleNoTypeLookupPerNode,
-  'no-ui-framework-in-domain': ruleNoUiFrameworkInDomain,
 };

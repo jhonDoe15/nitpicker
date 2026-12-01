@@ -245,6 +245,13 @@ pattern)`, `minimatch.match`, `minimatch.makeRe`, `minimatch.filter`, `new Minim
   `micromatch.matcher(pattern)`), or test a cheap prefix or suffix first. The Java and Kotlin presets
   report the same mistake for `String.matches`, `replaceAll`, `replaceFirst` and `Pattern.matches`
   with a constant pattern (#2018).
+- A package or module file is not looked up again for every item with the same inputs
+  (`nitpicker/no-package-lookup-per-item`, production files). `createRequire(...)`, `require.resolve(...)`,
+  `import.meta.resolve(...)` and `findPackageJSON(...)` read the disk and the package's manifest on every call;
+  inside a loop, an iteration callback or a function of the same file called from one, with arguments that do
+  not change from item to item, the answer is the same every time. Not reported: a function that stores the
+  result in a variable declared outside it or reads a `Map` or `Set` first, a lookup that runs once per process,
+  or one whose argument is the item. Look it up once (per process or per folder) and keep the result.
 - `nitpicker/no-constant-lookup-in-loop`: the same lookup by a constant repeated on every pass of a
   loop or an iteration callback, in all production code (not in tests). It reports
   `document.getElementById`, `querySelector`, `querySelectorAll`, `getElementsByClassName`,
