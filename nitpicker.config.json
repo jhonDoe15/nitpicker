@@ -81,6 +81,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "stability-direction",
+      "paths": ["scripts/test-shards"],
+      "reason": "e2e-gates.mts reads imports with the scanner in scripts/ci/graph, a leaf that imports only Node built-ins, so that end-to-end gating and the CI test selector see the same edges. The package view folds that leaf into scripts/ci."
+    },
+    {
       "rule": "unlisted-dependency",
       "paths": ["vitest.config.mts"],
       "packages": ["@vitest/coverage-custom"],

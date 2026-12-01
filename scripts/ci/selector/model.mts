@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { TEST_FILE, gateCandidatesOf, suiteFlag } from '../../test-shards/e2e-gates.mts';
 import { appendAll, addToGroup } from '../../../shared/lists/lists.mts';
 import {
@@ -48,25 +49,14 @@ export function isScanned(file: string): boolean {
 
 /** The directories above a file, nearest first: `a/b/c.ts` has `a/b` and `a`. */
 export function ancestors(file: string): string[] {
-  const parts = file.split('/').slice(0, -1);
-  return parts.map((_, dropped) => parts.slice(0, parts.length - dropped).join('/'));
-}
-
-function drain<T>(stack: T[]): Iterable<T> {
-  return {
-    [Symbol.iterator]: () => ({
-      next: (): IteratorResult<T, undefined> => {
-        const value = stack.pop();
-        return value === undefined ? { done: true, value: undefined } : { done: false, value };
-      },
-    }),
-  };
+  const parent = path.posix.dirname(file);
+  return parent === '.' ? [] : [parent, ...ancestors(parent)];
 }
 
 function reachable(graph: Graph, start: string): Map<string, string> {
   const parents = new Map<string, string>([[start, start]]);
   const pending = [start];
-  for (const node of drain(pending)) {
+  for (const node of pending) {
     const fresh = [...(graph.get(node) ?? [])].filter((target) => !parents.has(target));
     for (const target of fresh) {
       parents.set(target, node);
@@ -94,7 +84,7 @@ function runAllClosure(graph: Graph, areas: Areas): Set<string> {
   const skipped = new Set(Object.keys(areas.setupFiles));
   const found = new Set<string>();
   const pending = areas.runAllRoots.filter((root) => graph.has(root));
-  for (const file of drain(pending)) {
+  for (const file of pending) {
     if (!(found.has(file) || skipped.has(file))) {
       found.add(file);
       appendAll(pending, graph.get(file) ?? []);

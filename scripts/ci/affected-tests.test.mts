@@ -12,6 +12,7 @@ import {
 } from './affected-tests.mts';
 import { OPAQUE_IMPORT } from './graph/import-graph.mts';
 import { matchesPaths } from './graph/paths.mts';
+import { ancestors } from './selector/model.mts';
 import { random, tracked } from './selector/sampling.mts';
 import { suiteFlag } from '../test-shards/e2e-gates.mts';
 
@@ -318,11 +319,6 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const SEEDED_ROUNDS = 200;
 const SAMPLE_EVERY = 25;
 
-function ancestorsOf(file: string): string[] {
-  const parts = file.split('/').slice(0, -1);
-  return parts.map((_, dropped) => parts.slice(0, parts.length - dropped).join('/'));
-}
-
 describe('select on this repository', () => {
   const files = tracked(ROOT);
   const areas = loadAreas();
@@ -356,7 +352,7 @@ describe('select on this repository', () => {
       (test) =>
         closures.get(test)?.has(OPAQUE_IMPORT) === true ||
         changed.some((file) =>
-          [file, ...ancestorsOf(file)].some((node) => closures.get(test)?.has(node)),
+          [file, ...ancestors(file)].some((node) => closures.get(test)?.has(node)),
         ),
     );
     const agrees = selection.unit.join('\n') === expected.join('\n');
