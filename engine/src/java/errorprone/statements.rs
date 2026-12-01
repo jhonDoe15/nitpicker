@@ -249,6 +249,19 @@ fn semicolons(context: &Context, body: Node, at: usize, places: &[usize]) {
 }
 
 pub fn unnecessary_semicolon(context: &Context, node: Node) {
+    // The grammar folds the `;` after a switch statement into an expression statement; a switch expression
+    // cannot stand as a statement, so that `;` is an empty statement.
+    if node.kind() == "expression_statement" {
+        let kids = children(node);
+        if let [first, semi] = kids.as_slice() {
+            if first.kind() == "switch_expression" && semi.kind() == ";" {
+                let (start, end) = (semi.start_byte(), semi.end_byte());
+                let fix = delete_with_leading_whitespace(&context.file.text, start, end);
+                context.report_fixed("UnnecessarySemicolon", node, start, SEMICOLON, &[fix]);
+            }
+        }
+        return;
+    }
     let empty: Vec<Node> = match node.kind() {
         "block" | "constructor_body" | "switch_block_statement_group" | "program" => children(node),
         "if_statement" => ["consequence", "alternative"]
