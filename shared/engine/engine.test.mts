@@ -14,6 +14,8 @@ import {
 } from './engine-rows.mts';
 import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
 
+const ENGINE_WAIT_MS = 60_000;
+
 const parsedLine: (text: string) => unknown = JSON.parse;
 const host = { platform: 'linux', arch: 'x64', root: '/package' };
 const PACKAGED = '/package/engine/bin/linux-x64/nitpicker-engine';
@@ -62,7 +64,11 @@ describe('running the engine', () => {
     const marker = path.join(directory, 'marker');
     const script = `require("fs").writeFileSync(${JSON.stringify(marker)}, "x"); process.stderr.write("why"); process.exit(3)`;
     try {
-      const wait = startEngine(['-e', script], { binary: node, environment: { ...process.env } });
+      const wait = startEngine(['-e', script], {
+        binary: node,
+        environment: { ...process.env },
+        timeoutMs: ENGINE_WAIT_MS,
+      });
       expect(wait()).toEqual({ status: 3, stdout: '', stderr: 'why' });
       expect(readFileSync(marker, 'utf8')).toBe('x');
     } finally {
@@ -82,7 +88,9 @@ describe('running the engine', () => {
 
   it('reports a binary that cannot start as a run without status', async () => {
     const missing = path.join(tmpdir(), 'no-such-nitpicker-engine');
-    expect(startEngine([], { binary: missing, environment: {} })().status).toBeUndefined();
+    expect(
+      startEngine([], { binary: missing, environment: {}, timeoutMs: ENGINE_WAIT_MS })().status,
+    ).toBeUndefined();
     expect(runEngineSync([], { binary: missing }).status).toBeUndefined();
     expect((await runEngine([], { binary: missing })).status).toBeUndefined();
   });

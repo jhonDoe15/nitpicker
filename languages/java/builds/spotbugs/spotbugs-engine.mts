@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import {
   runEngineSync,
   startEngine,
@@ -199,7 +200,8 @@ function preparedFor(plan: SpotbugsEnginePlan, environment: Environment): Prepar
 
 function launchOf({ run }: EngineHooks, concurrent: boolean): EngineLaunch {
   if (concurrent && run === undefined) {
-    return startEngine;
+    return (argumentList, options) =>
+      startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
   }
   const start = run ?? ((argumentList, options) => runEngineSync(argumentList, options));
   return (argumentList, options) => {
