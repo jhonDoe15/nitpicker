@@ -12,23 +12,11 @@ import {
 import {
   fieldOf,
   listOf,
+  messageOf,
   optionalText,
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
-import { COMPARATOR_DETECTORS } from './equality/spotbugs-equality-placed.mts';
-import { UNRELEASED_LOCK_PATTERNS } from './resources/spotbugs-resources-placed.mts';
-import {
-  BOUND_PATTERNS,
-  BOXING_PATTERNS,
-  CALL_PATTERNS,
-  INVOCATION_PATTERNS,
-  NUMBER_PATTERNS,
-  THREAD_PATTERNS,
-  URL_PATTERNS,
-} from './spotbugs-dumb-placed.mts';
-import { TAIL_DETECTORS } from './tail/spotbugs-tail-placed.mts';
 import { engineSpotbugsFindingOf, spotbugsResultOf } from './spotbugs-results.mts';
 import {
   type ProcessorKind,
@@ -38,21 +26,11 @@ import {
 } from './spotbugs-lombok.mts';
 import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
 import {
-  DEAD_STORES,
-  LOCK_MONITORENTER,
-  ON_ENGINE,
-  SELF_ASSIGNMENTS,
-  SEQUENCE_ON_CONCURRENT,
-  SHARED_WRITES,
-  STRING_CONCATENATION,
-  UNCHECKED_READS,
-  UNINITIALIZED_READ,
-  UNSYNC_GET,
-  USELESS_CONDITIONS,
-  UTIL_MONITORENTER,
-  WRONG_MAP_ITERATOR,
-} from './spotbugs-patterns.mts';
-import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
+  EXCLUDE_FILE,
+  spotbugsArgumentsFor,
+  writtenExclude,
+} from './detectors/spotbugs-detectors.mts';
+import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -64,7 +42,7 @@ export type SpotbugsEnginePlan = {
   readonly processorPath: readonly string[];
   readonly processors?: ProcessorKind;
   readonly lombokVersion?: string;
-  /** The module's `--release`, else its `-source`: javac compiles string concatenation differently by release. */
+  /** The module's `--release`, else its `-source`: javac compiles concatenation by release. */
   readonly release?: string;
   readonly source?: string;
   readonly javaHome: string;
@@ -72,81 +50,10 @@ export type SpotbugsEnginePlan = {
 
 export const SPOTBUGS_ENGINE_SARIF = 'spotbugs-engine.sarif';
 export const SPOTBUGS_ENGINE_ARGUMENTS = 'spotbugs-engine-arguments.txt';
-const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
-const DETECTORS: Readonly<Record<string, readonly string[]>> = {
-  MultipleInstantiationsOfSingletons: [
-    'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
-    'SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR',
-    'SING_SINGLETON_IMPLEMENTS_CLONEABLE',
-    'SING_SINGLETON_IMPLEMENTS_CLONE_METHOD',
-    'SING_SINGLETON_IMPLEMENTS_SERIALIZABLE',
-    'SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE',
-  ],
-  CloneIdiom: ['CN_IDIOM', 'CN_IDIOM_NO_SUPER_CALL', 'CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE'],
-  ConstructorThrow: ['CT_CONSTRUCTOR_THROW'],
-  FindHiddenMethod: ['HSM_HIDING_METHOD'],
-  FindNakedNotify: ['NN_NAKED_NOTIFY'],
-  SharedVariableAtomicityDetector: SHARED_WRITES,
-  AtomicityProblem: [SEQUENCE_ON_CONCURRENT],
-  FindUnsyncGet: [UNSYNC_GET],
-  ReadReturnShouldBeChecked: UNCHECKED_READS,
-  FindUninitializedGet: [UNINITIALIZED_READ],
-  RedundantConditions: USELESS_CONDITIONS,
-  ConfusionBetweenInheritedAndOuterMethod: ['IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD'],
-  IteratorIdioms: ['IT_NO_SUCH_ELEMENT'],
-  DefaultEncodingDetector: ['DM_DEFAULT_ENCODING'],
-  FindUselessControlFlow: ['UCF_USELESS_CONTROL_FLOW', 'UCF_USELESS_CONTROL_FLOW_NEXT_LINE'],
-  URLProblems: URL_PATTERNS,
-  DumbMethodInvocations: INVOCATION_PATTERNS,
-  DumbMethods: [
-    ...BOXING_PATTERNS,
-    ...THREAD_PATTERNS,
-    ...NUMBER_PATTERNS,
-    ...CALL_PATTERNS,
-    ...BOUND_PATTERNS,
-    'BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS',
-    'DMI_RANDOM_USED_ONLY_ONCE',
-    'DMI_COLLECTION_OF_URLS',
-  ],
-  ...TAIL_DETECTORS,
-  ...COMPARATOR_DETECTORS,
-  DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
-  WrongMapIterator: [WRONG_MAP_ITERATOR],
-  BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
-  ...VALUE_DETECTORS,
-  StringConcatenation: [STRING_CONCATENATION],
-  FindDeadLocalStores: DEAD_STORES,
-  FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
-  FindBadCast2: CAST_PATTERNS,
-  FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
-  FindJSR166LockMonitorenter: [
-    LOCK_MONITORENTER,
-    UTIL_MONITORENTER,
-    'JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT',
-  ],
-  VolatileUsage: ['VO_VOLATILE_INCREMENT', 'VO_VOLATILE_REFERENCE_TO_ARRAY'],
-  SwitchFallthrough: [
-    'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH',
-    'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW',
-    'SF_SWITCH_FALLTHROUGH',
-    'SF_SWITCH_NO_DEFAULT',
-  ],
-  FindReturnRef: [
-    'EI_EXPOSE_REP',
-    'MS_EXPOSE_REP',
-    'EI_EXPOSE_REP2',
-    'EI_EXPOSE_STATIC_REP2',
-    'EI_EXPOSE_BUF',
-    'EI_EXPOSE_BUF2',
-    'EI_EXPOSE_STATIC_BUF2',
-    'MS_EXPOSE_BUF',
-  ],
-};
-
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
   return {
     reportDir: String(fieldOf(plan, 'reportDir')),
@@ -168,7 +75,6 @@ function levelOf(plan: unknown): Pick<SpotbugsEnginePlan, 'release' | 'source'> 
   };
 }
 
-// The engine reads `--release`, else `--source`, to know how javac compiled the sources.
 function levelArguments(plan: SpotbugsEnginePlan): string[] {
   if (plan.release !== undefined && /^\d+$/u.test(plan.release)) {
     return ['--release', plan.release];
@@ -176,43 +82,6 @@ function levelArguments(plan: SpotbugsEnginePlan): string[] {
   return plan.source === undefined ? [] : ['--source', plan.source];
 }
 
-function omittedDetectors(patterns: readonly string[]): string[] {
-  return Object.entries(DETECTORS)
-    .filter(([, reported]) => reported.every((pattern) => patterns.includes(pattern)))
-    .map(([detector]) => detector);
-}
-
-function excludedPatterns(patterns: readonly string[]): string[] {
-  const omitted = new Set(
-    omittedDetectors(patterns).flatMap((detector) => DETECTORS[detector] ?? []),
-  );
-  return patterns.filter((pattern) => !omitted.has(pattern));
-}
-
-function excludeFilter(patterns: readonly string[]): string {
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<FindBugsFilter>',
-    '  <Match>',
-    `    <Bug pattern="${patterns.join(',')}"/>`,
-    '  </Match>',
-    '</FindBugsFilter>',
-    '',
-  ].join('\n');
-}
-
-export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
-  const omitted = omittedDetectors(patterns);
-  const excluded = excludedPatterns(patterns);
-  return [
-    ...(omitted.length === 0 ? [] : ['-omitVisitors', omitted.join(',')]),
-    ...(excluded.length === 0
-      ? []
-      : ['-exclude', writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(excluded))]),
-  ];
-}
-
-// Starts the engine and returns what collects its report, so a caller can overlap other work.
 function startReport(
   plan: SpotbugsEnginePlan,
   lombok: boolean,
@@ -263,9 +132,9 @@ function startReport(
       throw new Error(stderr.trim());
     }
     const parsed = parseJson(readFileSync(report, 'utf8'));
-    const unparsed = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
-    if (unparsed.length > 0) {
-      throw new Error(`it could not read ${unparsed[0] ?? ''}`);
+    const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
+    if (unparsed !== undefined) {
+      throw new Error(`it could not read ${unparsed}`);
     }
     return parsed;
   };
@@ -325,10 +194,7 @@ function preparedFor(plan: SpotbugsEnginePlan, environment: Environment): Prepar
   return { binary, lombok, patterns: enginePatterns(plan, lombok) };
 }
 
-function launchOf({ run, launch }: EngineHooks, concurrent: boolean): EngineLaunch {
-  if (launch !== undefined) {
-    return launch;
-  }
+function launchOf({ run }: EngineHooks, concurrent: boolean): EngineLaunch {
   if (concurrent && run === undefined) {
     return startEngine;
   }
@@ -340,7 +206,7 @@ function launchOf({ run, launch }: EngineHooks, concurrent: boolean): EngineLaun
 }
 
 function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log']): string[] {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = messageOf(error);
   log?.write(
     `nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
   );
@@ -411,7 +277,7 @@ export function startSpotbugsOnEngine(
     return undefined;
   }
   const { binary, lombok, patterns } = prepared;
-  const exclude = writtenFile(path.join(plan.reportDir, EXCLUDE_FILE), excludeFilter(patterns));
+  const exclude = writtenExclude(plan.reportDir, patterns);
   try {
     const collect = startReport(plan, lombok, {
       binary,
