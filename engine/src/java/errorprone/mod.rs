@@ -329,6 +329,7 @@ mod assert_throws;
 mod truth_checks;
 mod three_letter_zones;
 mod wakelock;
+mod is_loggable;
 mod may_report;
 mod deep;
 mod restricted;
@@ -1042,6 +1043,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["AssertThrowsMultipleStatements"], assert_throws::assert_throws_multiple_statements),
     (&["ThreeLetterTimeZoneID"], three_letter_zones::three_letter_time_zone_id),
     (&["WakelockReleasedDangerously"], wakelock::wakelock_released_dangerously),
+    (&["IsLoggableTagLength"], is_loggable::is_loggable_tag_length),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 

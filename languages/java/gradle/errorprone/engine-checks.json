@@ -244,6 +244,7 @@
   "InvalidZoneId",
   "IsInstanceIncompatibleType",
   "IsInstanceOfClass",
+  "IsLoggableTagLength",
   "IterableAndIterator",
   "IterablePathParameter",
   "JUnit3FloatingPointComparisonWithoutDelta",

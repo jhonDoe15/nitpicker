@@ -521,6 +521,7 @@
  "UnrecognisedJavadocTag",
  "UrlInSee",
  "WakelockReleasedDangerously",
+ "IsLoggableTagLength",
  "MustBeClosedChecker",
  "NoAllocation",
  "SymbolToString",
