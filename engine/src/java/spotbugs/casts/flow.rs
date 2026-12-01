@@ -155,7 +155,7 @@ fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Optio
 
 fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<Type>, given: Option<Node>) {
     let name = context.text(name).to_string();
-    let fact = given.and_then(|given| value(context, unit, state, given));
+    let fact = given.and_then(|given| value(context, unit, state, given)).or_else(|| given.and_then(|given| boxed(context, given, declared.as_ref())));
     let fact = fact.map(|fact| {
         let holder = if matches!(fact.origin, Origin::Parameter | Origin::Caught) && fact.holder.is_some() { fact.holder.clone() } else { Some(name.clone()) };
         let widened = declared.as_ref().and_then(|declared| facts::declared(context, declared, fact.origin));
@@ -165,6 +165,21 @@ fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared
         }
     });
     state.insert(name, fact);
+}
+
+/// A primitive stored into a reference-typed local is boxed, so the local holds the wrapper class
+/// (`Object x = 1` holds an `Integer`), as SpotBugs types it from the boxing call.
+fn boxed(context: &Context, given: Node, declared: Option<&Type>) -> Option<Fact> {
+    let Some(Type::Primitive(name)) = context.resolver.type_of(unwrap(given)) else { return None };
+    if matches!(declared?, Type::Primitive(_)) {
+        return None;
+    }
+    let wrapper = match name {
+        "int" => "Integer",
+        "char" => "Character",
+        other => return facts::declared(context, &Type::class(&format!("java.lang.{}{}", other[..1].to_uppercase(), &other[1..])), Origin::Other),
+    };
+    facts::declared(context, &Type::class(&format!("java.lang.{wrapper}")), Origin::Other)
 }
 
 fn apply<'t>(context: &Context, unit: &Unit<'t>, state: &mut State, step: Node<'t>, seen: &mut Vec<(Node<'t>, Option<Fact>)>) {
