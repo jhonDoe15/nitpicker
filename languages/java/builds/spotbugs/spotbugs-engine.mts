@@ -133,6 +133,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'EI_EXPOSE_STATIC_BUF2',
     'MS_EXPOSE_BUF',
   ],
+  // A FindSecBugs detector: it reports only this pattern, and SpotBugs knows it only after -pluginList.
+  LdapInjectionDetector: ['LDAP_INJECTION'],
 };
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
