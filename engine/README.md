@@ -16,7 +16,7 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
-- `parity/`: scripts that ask PMD for its findings and compare.
+- `parity/`: scripts that ask PMD for its findings and compare; `parity/errorprone/skip-compare.mts` runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both.
 
 ## Run
 
