@@ -246,6 +246,21 @@ fn ignorable(context: &Context, call: &Call) -> bool {
     void || equals || overrides_checked || marked(call.method.flags) || context.resolver.index.get(&call.declaring).is_some_and(|info| marked(info.flags))
 }
 
+/// Whether the call packs a primitive into its varargs array (`Objects.hash(count)`), which javac boxes with a
+/// `valueOf` call: SpotBugs does not report such a dropped call as having no side effect.
+fn boxes_into_varargs(context: &Context, node: Node, call: &Call) -> bool {
+    let Some(arguments) = node.child_by_field_name("arguments") else { return false };
+    if !call.method.varargs {
+        return false;
+    }
+    let fixed = call.method.parameters.len().saturating_sub(1);
+    let mut cursor = arguments.walk();
+    arguments
+        .named_children(&mut cursor)
+        .skip(fixed)
+        .any(|argument| matches!(context.resolver.type_of(argument), Some(Type::Primitive(kind)) if kind != "void"))
+}
+
 /// The file's dropped results: bad-practice findings at once, the rest for `Effects` to settle with the whole run.
 pub fn returns(context: &Context, effects: &Effects) {
     if context.wants(&[boxes::PATTERN]) {
@@ -288,7 +303,7 @@ pub fn returns(context: &Context, effects: &Effects) {
                 let place = format!("function:{full}|{package}@{full}");
                 context.report_listed(BAD_PRACTICE, dropped.node, dropped.line, message, place, 2, vec![full.clone(), label.clone()]);
             }
-            if !side || ignorable(context, call) {
+            if !side || ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) {
                 continue;
             }
             let priority = if lost_return(context, dropped.node, call) { 1 } else { 2 } + u8::from(covered);
