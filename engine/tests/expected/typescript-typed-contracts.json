@@ -1447,5 +1447,104 @@
   "Take and return a plain record (DTO) in C.i and map UserEntity to it in the service: UserEntity is a TypeORM entity, so the response serializes every column and loaded relation and ties the API to the database schema. An exception fits only when the entity is deliberately the API model, such as a read-only projection.",
   14,
   11
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  17,
+  39,
+  "`K.k` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  17,
+  40
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  18,
+  70,
+  "`L.l` can throw `OrderMissing`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(OrderMissing)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  18,
+  71
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  19,
+  94,
+  "`M.m` can throw `MissingResource` (through `OrdersService.find`), which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(MissingResource)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  19,
+  95
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  19,
+  94,
+  "`M.m` can throw `OrderMissing` (through `OrdersService.find`, `OrdersService.load`), which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(OrderMissing)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  19,
+  95
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  20,
+  120,
+  "`N.n` can throw `MissingResource` (through `OrdersService.find`), which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(MissingResource)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  20,
+  121
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  22,
+  39,
+  "`T.t` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  22,
+  40
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  28,
+  68,
+  "`U.u` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  28,
+  69
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  32,
+  37,
+  "`W.w` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  32,
+  38
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  33,
+  39,
+  "`X.x` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  33,
+  40
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  34,
+  39,
+  "`Y.y` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  34,
+  40
+ ],
+ [
+  "src/unmapped/controllers.ts",
+  "nitpicker/no-unmapped-exception",
+  35,
+  39,
+  "`Z.z` can throw `PermissionDenied`, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch(PermissionDenied)` registered through `APP_FILTER`. An exception fits only when this class is a server error.",
+  35,
+  40
  ]
 ]

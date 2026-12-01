@@ -226,7 +226,12 @@ impl Types {
     /// The declaration of the signature `getResolvedSignature` picks for a call or `new` expression.
     pub fn resolved_declaration(&mut self, call: u32, start: u32, end: u32) -> Option<String> {
         let handle = self.handle_at(Some(call), start, end)?;
-        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": handle }));
+        self.resolved_declaration_of(&handle)
+    }
+
+    /// The same for a call or `new` expression of any file of the program, by its handle.
+    pub fn resolved_declaration_of(&mut self, call: &str) -> Option<String> {
+        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": call }));
         self.answered(found)?.declaration
     }
 

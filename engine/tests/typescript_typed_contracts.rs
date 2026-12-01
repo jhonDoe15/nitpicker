@@ -6,7 +6,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "contract-infrastructure-type,handler-entity-type";
+const RULES: &str = "contract-infrastructure-type,handler-entity-type,no-unmapped-exception";
 const FEATURE: &str = "contract-infrastructure-type.feature";
 
 fn compiler() -> Option<PathBuf> {
