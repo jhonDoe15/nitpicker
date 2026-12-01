@@ -339,7 +339,7 @@ member's erased types against the type index, its access bits and the annotation
 not resolve compares by its written name, and a repeated annotation by its container. A class file beside the file's classes that none
 of them accounts for, other than javac's synthetic helpers, counts too. A difference, or a class without a class
 file, is a `_Rewritten` row; the source set then goes whole to Error Prone and the log names the class and member.
-Lombok source sets go to Error Prone without the comparison. Not compared: code, constant values, `throws` clauses,
+Lombok source sets are not compared (it would flag every member Lombok writes); they run with `--lombok --classes` instead. Not compared: code, constant values, `throws` clauses,
 `transient`, annotation values, parameter and type-use annotations, and the constructors of local and anonymous
 classes (javac adds the captured variables to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
@@ -406,9 +406,14 @@ It prints a table per version: files compared, findings the same, only from Erro
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
 the reason in the log when the version is outside the range compared (`TESTED_LOMBOK` in
-`languages/java/builds/errorprone/engine-arguments.mts`). Source sets with Lombok still compile whole on Error
-Prone (see the list above); the comparison runs the engine with `--lombok` and the class files Error Prone's
-compile wrote, as those runs will.
+`languages/java/builds/errorprone/engine-arguments.mts`). A Java run moves a Lombok source set's checks to the
+engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
+write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
+(`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
+`NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
+check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
+compiles whole on Error Prone with the reason in the log.
 
 Measured on 2026-11-27 with the class files and the rewrite rows (#2583, #2584; all ported checks, NullAway off;
 findings same / only Error Prone / only engine / other sentence). The findings only from Error Prone sit on a class

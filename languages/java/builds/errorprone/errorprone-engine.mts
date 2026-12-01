@@ -14,6 +14,7 @@ import {
   generatedRoots,
   lookupEntries,
   modulePathEntries,
+  ownClasses,
   releaseOf,
   sourceLevelOf,
   type ArgumentSet,
@@ -21,6 +22,7 @@ import {
 import {
   engineChecksFor,
   NULL_AWAY,
+  runsLombok,
   sourceSetLevels,
   testOnly,
   wholeReason,
@@ -35,7 +37,16 @@ import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
 import { excludedFile, handedBack } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
-import { handBackOf, joinedHandBacks, keptRows, mayReportOf, recompiledHandBacks, rowsOf } from './skip/plan-rows.mts';
+import {
+  handBackOf,
+  joinedHandBacks,
+  keptRows,
+  lombokRewriteNotes,
+  lombokRewritesOf,
+  mayReportOf,
+  recompiledHandBacks,
+  rowsOf,
+} from './skip/plan-rows.mts';
 import {
   auditEnvironment,
   contextFiles,
@@ -114,11 +125,18 @@ function engineReport(
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
   const encoding = encodingOf(head);
+  // Lombok sets: the engine models what Lombok writes from the class files javac wrote for the sources.
+  const lombok = runsLombok(head);
+  const classes = `${file}.engine-classes.txt`;
+  if (lombok) {
+    writeFileSync(classes, ownClasses(head).join('\n'));
+  }
   const { status, stderr } = run(
     [
       ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
       ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
       ...levelArguments(head),
+      ...(lombok ? ['--lombok', '--classes', classes] : []),
       ...(testOnly(head) ? ['--test-only'] : []),
       ...(encoding === undefined ? [] : ['--encoding', encoding]),
       ...['--out', report],
@@ -207,11 +225,21 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     return [];
   }
   const found = rowsOf(report, selected.checks, unreportedRoots(set));
+  const [feature] = lombokRewriteNotes(report);
+  const rewrites = lombokRewritesOf(report, selected.checks);
+  if (feature !== undefined) {
+    setting.log?.write(
+      `nitpicker: Error Prone checks ${rewrites.size} files of ${name} where Lombok rewrites written code (${feature})\n`,
+    );
+  }
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
-      joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
-      recompiledHandBacks(set, found),
+      joinedHandBacks(
+        joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
+        recompiledHandBacks(set, found),
+      ),
+      rewrites,
     ),
   });
   const rows = keptRows(found, {

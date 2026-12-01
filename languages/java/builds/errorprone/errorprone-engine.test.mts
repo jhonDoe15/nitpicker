@@ -11,6 +11,7 @@ import {
   javaHomeOf,
   type ErrorProneEnginePlan,
 } from './errorprone-engine.mts';
+import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { ENGINE_CHECKS, NULL_AWAY } from './engine-checks.mts';
 import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
 
@@ -120,6 +121,62 @@ describe('errorProneOnEngine', () => {
     expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', '']);
     expect(lines.filter((line) => line.startsWith('--errorprone-flag='))).toStrictEqual([]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([]);
+  });
+
+  it('runs a Lombok set with --lombok and its class folders, without the rewrite audit, and checks rewritten files', () => {
+    const { plan, environment, source, generated, argumentFile } = setup();
+    const root = path.dirname(plan.reportDir);
+    const jar = path.join(root, 'lombok.jar');
+    writeFileSync(
+      jar,
+      zipOf({
+        'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\r\nLombok-Version: 1.18.46\r\n',
+        'META-INF/services/javax.annotation.processing.Processor':
+          'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
+      }),
+    );
+    mkdirSync(path.join(root, 'gen'), { recursive: true });
+    writeFileSync(
+      argumentFile,
+      readFileSync(argumentFile, 'utf8')
+        .replace('-processorpath\n\n', `-processorpath\n${jar}\n`)
+        .replace(
+          '--skip-generated',
+          `--processor-output=${path.join(root, 'gen')}\n--skip-generated`,
+        ),
+    );
+    const started: Started[] = [];
+    const written: string[] = [];
+    const findings = [
+      rowIn(source, 'SystemOut'),
+      { file: source, rule: '_LombokRewrite', line: 1, column: 1, message: 'SneakyThrows' },
+      mayReportIn(source),
+      mayReportIn(generated),
+    ];
+
+    errorProneOnEngine(plan, environment, {
+      run: engineWriting({ findings }, started),
+      log: { write: (text: string) => written.push(text) },
+    });
+
+    const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
+    const classes = `${argumentFile}.engine-classes.txt`;
+    expect(argumentList).toContain('--lombok');
+    expect(
+      argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
+    ).toStrictEqual(['--lombok', '--classes', classes]);
+    expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
+    expect(passed).not.toHaveProperty('NP_EP_AUDIT_CLASSES');
+    expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
+      ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
+    );
+    expect(written.join('')).toContain('where Lombok rewrites written code (SneakyThrows)');
+    const lines = readFileSync(argumentFile, 'utf8').split('\n');
+    expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', source, '']);
+    expect(lines).toContain('--narrowed');
+    expect(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).toStrictEqual(
+      [],
+    );
   });
 
   it('narrows Error Prone to the files and checks the engine cannot answer', () => {

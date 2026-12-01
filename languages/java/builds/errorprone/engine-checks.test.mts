@@ -174,38 +174,95 @@ describe('engineChecksFor', () => {
     expect(wholeReason(setOf(head))).toBeUndefined();
   });
 
-  it('names a Lombok version outside the compared range as the reason to stay on Error Prone', () => {
-    const root = projectWith({});
-    const lombok = (version: string): string => {
-      const jar = path.join(root, `lombok-${version}.jar`);
-      writeFileSync(
-        jar,
-        zipOf({
-          'META-INF/MANIFEST.MF': `Manifest-Version: 1.0\r\nLombok-Version: ${version}\r\n`,
-          'META-INF/services/javax.annotation.processing.Processor':
-            'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-        }),
-      );
+  describe('with Lombok', () => {
+    const jarWith = (root: string, name: string, files: Record<string, string>): string => {
+      const jar = path.join(root, name);
+      writeFileSync(jar, zipOf(files));
       return jar;
     };
-    const tested = ['-processorpath', lombok('1.18.46')];
-    const older = ['-processorpath', [lombok('1.18.30'), '/missing.jar'].join(path.delimiter)];
+    const lombokJar = (root: string, version: string): string =>
+      jarWith(root, `lombok-${version}.jar`, {
+        'META-INF/MANIFEST.MF': `Manifest-Version: 1.0\r\nLombok-Version: ${version}\r\n`,
+        'META-INF/services/javax.annotation.processing.Processor':
+          'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
+      });
+    const processorJar = (root: string, name: string, processor: string): string =>
+      jarWith(root, name, {
+        'META-INF/services/javax.annotation.processing.Processor': `${processor}\n`,
+      });
+    const lombokSet = (...jars: readonly string[]): ArgumentSet => {
+      const own = classesIn('demo');
+      const output = path.join(path.dirname(own), 'generated');
+      mkdirSync(output);
+      return setOf([
+        ...['-processorpath', jars.join(path.delimiter)],
+        ...[`--own-classes=${own}`, `--processor-output=${output}`],
+      ]);
+    };
 
-    expect(lombokVersions(older)).toStrictEqual(['1.18.30']);
-    expect(lombokVersions(['-processorpath', root])).toStrictEqual([]);
-    expect(wholeReason({ head: tested, sources: [] })).toBe(
-      'it runs Lombok, which rewrites classes',
-    );
-    expect(wholeReason({ head: older, sources: [] })).toBe(
-      'it runs Lombok 1.18.30, outside the versions compared with Error Prone (1.18.38 to 1.18.48)',
-    );
-    expect(['1.18.38', '1.18.48', '1.18.40'].map(lombokTested)).toStrictEqual([true, true, true]);
-    expect(['1.18.36', '1.18.50', '1.20.0', '1.18'].map(lombokTested)).toStrictEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+    it('names a version outside the compared range as the reason to stay on Error Prone', () => {
+      const root = projectWith({});
+      const older = [
+        '-processorpath',
+        [lombokJar(root, '1.18.30'), '/missing.jar'].join(path.delimiter),
+      ];
+
+      expect(lombokVersions(older)).toStrictEqual(['1.18.30']);
+      expect(lombokVersions(['-processorpath', root])).toStrictEqual([]);
+      expect(wholeReason({ head: older, sources: [] })).toBe(
+        'it runs Lombok 1.18.30, outside the versions compared with Error Prone (1.18.38 to 1.18.48)',
+      );
+      expect(['1.18.38', '1.18.48', '1.18.40'].map(lombokTested)).toStrictEqual([true, true, true]);
+      expect(['1.18.36', '1.18.50', '1.20.0', '1.18'].map(lombokTested)).toStrictEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it('moves the checks of a tested version, without NullAway', () => {
+      const set = lombokSet(lombokJar(projectWith({}), '1.18.46'));
+
+      expect(wholeReason(set)).toBeUndefined();
+      expect(engineChecksFor(set)).toStrictEqual({ checks: WITHOUT_NULL_AWAY, packages: [] });
+    });
+
+    it('keeps the source set whole next to a processor that may rewrite classes', () => {
+      const root = projectWith({});
+      const set = lombokSet(
+        lombokJar(root, '1.18.46'),
+        processorJar(root, 'rewriter.jar', 'com.example.Rewriter'),
+      );
+
+      expect(wholeReason(set)).toBe(
+        'it runs Lombok next to an annotation processor that may rewrite classes',
+      );
+      expect(engineChecksFor(set).checks).toStrictEqual([]);
+    });
+
+    it('moves the checks next to a processor that only writes files', () => {
+      const root = projectWith({});
+      const set = lombokSet(
+        lombokJar(root, '1.18.46'),
+        processorJar(root, 'mapstruct.jar', 'org.mapstruct.ap.MappingProcessor'),
+      );
+
+      expect(wholeReason(set)).toBeUndefined();
+      expect(engineChecksFor(set).checks).toStrictEqual(WITHOUT_NULL_AWAY);
+    });
+
+    it('keeps the source set whole under a lombok.config that does not mark what Lombok writes', () => {
+      const root = projectWith({
+        'src/lombok.config': 'lombok.addLombokGeneratedAnnotation = false\n',
+        'src/A.java': 'class A {}',
+      });
+      const set = lombokSet(lombokJar(root, '1.18.46'));
+
+      expect(wholeReason({ ...set, sources: [path.join(root, 'src/A.java')] })).toBe(
+        'it runs Lombok under a lombok.config that does not mark what Lombok writes',
+      );
+    });
   });
 
   it('moves only checks the engine has and Java runs enable', () => {

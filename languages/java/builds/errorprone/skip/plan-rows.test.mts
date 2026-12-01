@@ -2,7 +2,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
-import { handBackOf, joinedHandBacks, keptRows, mayReportOf, recompiledHandBacks } from './plan-rows.mts';
+import {
+  handBackOf,
+  joinedHandBacks,
+  keptRows,
+  lombokRewriteNotes,
+  lombokRewritesOf,
+  mayReportOf,
+  recompiledHandBacks,
+} from './plan-rows.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-rows-');
 
@@ -94,8 +102,18 @@ describe('handBackOf', () => {
 });
 
 describe('recompiledHandBacks', () => {
-  const row = (file: string, rule: string, message: string) => ({ file, rule, line: 1, column: 1, message });
-  const suggested = row('A.java', 'StaticMockMember', "[StaticMockMember] x\n  Did you mean 'Runnable a;'?");
+  const row = (file: string, rule: string, message: string) => ({
+    file,
+    rule,
+    line: 1,
+    column: 1,
+    message,
+  });
+  const suggested = row(
+    'A.java',
+    'StaticMockMember',
+    "[StaticMockMember] x\n  Did you mean 'Runnable a;'?",
+  );
   const plain = row('B.java', 'TruthAssertExpected', '[TruthAssertExpected] x');
   const other = row('C.java', 'SystemOut', "[SystemOut] x\n  Did you mean 'y'?");
 
@@ -107,11 +125,41 @@ describe('recompiledHandBacks', () => {
 
   it('hands back the suggestions of recompiled checks when javac warnings decide them', () => {
     for (const argument of ['-Werror', '-Xlint:all', '-Xlint']) {
-      const set = argumentSetOf([`--project-arg=${argument}`, '--sources', 'A.java', ''].join('\n'));
+      const set = argumentSetOf(
+        [`--project-arg=${argument}`, '--sources', 'A.java', ''].join('\n'),
+      );
 
       expect(recompiledHandBacks(set, [suggested, plain, other])).toStrictEqual(
         new Map([['A.java', ['StaticMockMember']]]),
       );
     }
+  });
+});
+
+describe('lombokRewritesOf', () => {
+  it('hands back every check run for the files with a Lombok rewrite row, and only those', () => {
+    const row = (file: string, rule: string, message = '') => ({
+      file,
+      line: 1,
+      column: 1,
+      rule,
+      message,
+    });
+    const report = {
+      findings: [
+        row('/a/A.java', '_LombokRewrite', 'SneakyThrows'),
+        row('/a/B.java', '_MayReport', ''),
+        row('/a/C.java', '_LombokRewrite', 'Cleanup'),
+      ],
+    };
+
+    expect(lombokRewritesOf(report, ['SystemOut', 'MissingBraces'])).toStrictEqual(
+      new Map([
+        ['/a/A.java', ['SystemOut', 'MissingBraces']],
+        ['/a/C.java', ['SystemOut', 'MissingBraces']],
+      ]),
+    );
+    expect(lombokRewriteNotes(report)).toStrictEqual(['SneakyThrows', 'Cleanup']);
+    expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
   });
 });

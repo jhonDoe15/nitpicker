@@ -9,6 +9,7 @@ import type { SourceSetPlan } from './source-set-plan.mts';
 
 const MAY_REPORT = '_MayReport';
 const HAND_BACK = '_HandBack';
+const LOMBOK_REWRITE = '_LombokRewrite';
 /** Checks whose suggestion Error Prone shows only when javac still compiles the sources with the fix applied. */
 const RECOMPILED = new Set(['MutableGuiceModule', 'StaticMockMember', 'TruthAssertExpected']);
 const SUGGESTION = '\n  Did you mean ';
@@ -32,6 +33,29 @@ export function handBackOf(report: unknown): ReadonlyMap<string, readonly string
   return checksByFile(report, HAND_BACK);
 }
 
+/** The messages of the `_LombokRewrite` rows: each names the Lombok feature that rewrites written code in a file. */
+export function lombokRewriteNotes(report: unknown): string[] {
+  return listOf(fieldOf(report, 'findings'))
+    .map(engineFindingOf)
+    .filter(({ rule }) => rule === LOMBOK_REWRITE)
+    .map(({ message }) => message);
+}
+
+/**
+ * For each file where Lombok rewrites written code (a `_LombokRewrite` row), every check the engine ran: the engine
+ * does not model the rewrite there, so Error Prone checks the file.
+ */
+export function lombokRewritesOf(
+  report: unknown,
+  checks: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const files = listOf(fieldOf(report, 'findings'))
+    .map(engineFindingOf)
+    .filter(({ rule }) => rule === LOMBOK_REWRITE)
+    .map(({ file }) => file);
+  return new Map(files.map((file) => [file, checks] as const));
+}
+
 /** The checks handed back per file by either source. */
 export function joinedHandBacks(
   first: ReadonlyMap<string, readonly string[]>,
@@ -50,7 +74,8 @@ export function joinedHandBacks(
  */
 function warningsDecide(head: readonly string[]): boolean {
   return projectArguments(head).some(
-    (argument) => argument === '-Werror' || (argument.startsWith('-Xlint') && argument !== '-Xlint:none'),
+    (argument) =>
+      argument === '-Werror' || (argument.startsWith('-Xlint') && argument !== '-Xlint:none'),
   );
 }
 

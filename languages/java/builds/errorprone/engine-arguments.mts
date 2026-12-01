@@ -109,8 +109,13 @@ function declaresProcessor(entry: string): boolean {
   return entryHolds(entry, PROCESSOR_SERVICE);
 }
 
+/** The `-processorpath` entries of the compile. */
+export function processorPathEntries(head: readonly string[]): string[] {
+  return entriesOf(optionOf(head, '-processorpath'));
+}
+
 export function runsProcessors(head: readonly string[]): boolean {
-  return entriesOf(optionOf(head, '-processorpath')).some(declaresProcessor);
+  return processorPathEntries(head).some(declaresProcessor);
 }
 
 function lombokVersionIn(entry: string): string | undefined {
@@ -126,6 +131,11 @@ export function lombokVersions(head: readonly string[]): string[] {
   return entriesOf(optionOf(head, '-processorpath')).flatMap(
     (entry) => lombokVersionIn(entry) ?? [],
   );
+}
+
+/** Whether the source set runs Lombok on its processor path. */
+export function runsLombok(head: readonly string[]): boolean {
+  return lombokVersions(head).length > 0;
 }
 
 function versionParts(version: string): number[] {
