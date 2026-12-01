@@ -1720,8 +1720,8 @@ impl<'a> Resolver<'a> {
             }
             let actual = if self.is_busy(argument) {
                 None
-            } else if let Some(anonymous) = self.anonymous_class(argument) {
-                // javac infers a type variable from a `new X() { }` argument as the anonymous class itself.
+            } else if let Some(anonymous) = (method.name == "<init>").then(|| self.anonymous_class(argument)).flatten() {
+                // A compiler-made constructor can name the anonymous class of an argument.
                 Some(anonymous)
             } else if nested {
                 self.settled(argument)
