@@ -2,7 +2,8 @@
 //! expected exception before the call under test.
 use super::Context;
 use super::already_pure::Constants;
-use super::assert_throws_fix::{Namer, statements};
+use super::assert_throws::block_statements;
+use super::assert_throws_fix::Namer;
 use super::assert_throws_types::{add_throws, hoisted_type, written};
 use super::call_match::static_on_class;
 use super::fixes::Fix;
@@ -169,7 +170,7 @@ fn runnable(lambda: Node) -> Option<Node> {
     if body.kind() == "method_invocation" {
         return Some(body);
     }
-    let [only] = statements(body)[..] else { return None };
+    let [only] = block_statements(body)[..] else { return None };
     let call = (body.kind() == "block" && only.kind() == "expression_statement").then(|| only.named_child(0)).flatten()?;
     (call.kind() == "method_invocation").then_some(call)
 }
