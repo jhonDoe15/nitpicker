@@ -397,7 +397,8 @@ describe('select on this repository', () => {
         : [`${node} -> ${test}`];
     });
 
-    expect(sample.length).toBeGreaterThan(0);
+    expect(sample[0]).toBe(tests[0]);
+    expect(tests).toContain('scripts/ci/affected-tests.test.mts');
     expect(misses).toEqual([]);
   });
 });
