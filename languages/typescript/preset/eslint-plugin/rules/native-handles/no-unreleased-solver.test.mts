@@ -26,6 +26,12 @@ tester.run('no-unreleased-solver', rule, {
     // other classes
     'export function f(z3, qs) { for (const q of qs) { const c = new z3.Context(); c.check(); } }',
     'export function f(qs) { for (const q of qs) { const s = new Solver(); s.check(); } }',
+    'export function f(z3, qs) { for (const q of qs) { const s = new z3[q.kind](); s.check(); } }',
+    'export function f(z3, qs) { for (const q of qs) { const solver = new z3.Solver(); solver[q.method](q); solver.release(); } }',
+    "export function f(z3, qs) { for (const q of qs) { switch (q.kind) { case 'sat': const solver = new z3.Solver(); solver.check(); solver.release(); break; } } }",
+    'once(async (q) => { const solver = new z3.Solver(); solver.check(); });',
+    '(async () => { const solver = new z3.Solver(); solver.check(); })();',
+    "worker['onmessage'] = async (q) => { const solver = new z3.Solver(); solver.check(); };",
   ],
   invalid: [
     invalid(
@@ -39,6 +45,12 @@ tester.run('no-unreleased-solver', rule, {
     ),
     invalid(
       'export const f = (qs) => Promise.all(qs.map(async (q) => { const fp = new z3.Fixedpoint(); return fp.query(q); }));',
+    ),
+    invalid(
+      'worker.onmessage = async (q) => { const solver = new z3.Solver(); solver.add(q); await solver.check(); };',
+    ),
+    invalid(
+      'export function f(z3, qs) { for (const q of qs) { for (let solver = new z3.Solver(); q.more; ) { solver.add(q); solver.release(); } } }',
     ),
     // released on one path only
     invalid(

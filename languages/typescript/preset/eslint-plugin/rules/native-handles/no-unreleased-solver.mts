@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { startsRepeatedly } from '../child-heaps/repeated-starts.mts';
-import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf, depthFirst, nodeChildren, propertyName } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 
 const HANDLE_CLASSES = new Set(['Solver', 'Optimize', 'Fixedpoint']);
@@ -12,10 +12,6 @@ type Handle = {
   readonly declarator: TSESTree.VariableDeclarator;
   readonly references: readonly TSESLint.Scope.Reference[];
 };
-
-function propertyName(node: TSESTree.MemberExpression): string | undefined {
-  return node.computed ? undefined : nameOf(node.property);
-}
 
 function handleDeclarator(node: TSESTree.NewExpression): TSESTree.VariableDeclarator | undefined {
   const { callee, parent } = node;
@@ -36,7 +32,6 @@ function memberUse(reference: TSESLint.Scope.Reference): TSESTree.MemberExpressi
     : undefined;
 }
 
-// A local that is only used through its own members cannot outlive the function.
 function escapes(handle: Handle): boolean {
   return handle.references.some(
     (reference) =>
@@ -123,7 +118,6 @@ function insideRange(inner: TSESTree.Node, outer: TSESTree.Node): boolean {
   return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }
 
-// The statements that follow the declaration in its own block, where the path falls through.
 function followingStatements(declarator: TSESTree.VariableDeclarator): readonly TSESTree.Node[] {
   return (statementsOf(declarator.parent.parent) ?? []).filter(
     (statement) => statement.range[0] > declarator.range[1],
@@ -137,7 +131,6 @@ function endsByReturning(following: readonly TSESTree.Node[]): boolean {
   );
 }
 
-// Released on a path means a finally, or a release statement before each return and at the end.
 function releasedOnEveryPath(handle: Handle, fn: TSESTree.Node): boolean {
   const calls = releaseCalls(handle);
   const { declarator } = handle;

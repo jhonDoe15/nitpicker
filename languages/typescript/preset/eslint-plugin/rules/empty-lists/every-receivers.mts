@@ -3,6 +3,7 @@ import {
   ancestorsOf,
   depthFirst,
   nameOf,
+  propertyName,
   variableNamed,
   type SourceCode,
 } from '../typed/node-views.mts';
@@ -43,10 +44,6 @@ export function isTrackedReceiver(sourceCode: SourceCode, receiver: TSESTree.Nod
     return isParameter(sourceCode, receiver) || isFilteredVariable(sourceCode, receiver);
   }
   return receiver.type === AST_NODE_TYPES.MemberExpression && !receiver.computed;
-}
-
-function propertyName(node: TSESTree.MemberExpression): string | undefined {
-  return node.computed ? undefined : nameOf(node.property);
 }
 
 function isGuard(facts: TypedFacts, node: TSESTree.Node, target: string): boolean {

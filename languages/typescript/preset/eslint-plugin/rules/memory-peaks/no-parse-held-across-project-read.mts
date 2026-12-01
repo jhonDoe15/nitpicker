@@ -2,7 +2,6 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 
-// `parse`, `readFileSync`, `readUnitTrees`, `JSON.parse`, `execFileSync`: a call that reads, parses or runs a tool over its input.
 const READ_NAME = /^(?:parse|read|load|scan|exec|spawn)(?:[A-Z]\w*)?$/u;
 const MAPPERS = new Set(['map', 'flatMap']);
 
@@ -25,7 +24,6 @@ type PerFileParse = {
   readonly source: TSESTree.Identifier;
 };
 
-// `const parsed = files.map((file) => ({ tree: parse(read(file)) }))` over a named file list.
 function perFileParse(declarator: TSESTree.VariableDeclarator): PerFileParse | undefined {
   const { init } = declarator;
   if (

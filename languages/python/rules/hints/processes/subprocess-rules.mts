@@ -27,8 +27,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
     describe: (subject) =>
       `\`${subject}\` starts JVMs in a loop or pool with a heap ceiling (\`-Xmx\` or \`-XX:MaxRAMPercentage\`) ` +
       `and no heap goal, so each JVM grows toward its ceiling and the JVMs together hold far more than their live data`,
-    allowed:
-      'Add `-XX:GCTimeRatio=4` (or `-XX:SoftMaxHeapSize` with ZGC) next to the ceiling.',
+    allowed: 'Add `-XX:GCTimeRatio=4` (or `-XX:SoftMaxHeapSize` with ZGC) next to the ceiling.',
   },
   {
     tool: RULES_TOOL,
