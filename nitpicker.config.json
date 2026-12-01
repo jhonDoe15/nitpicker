@@ -274,6 +274,13 @@
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
           },
+          "kotlin-review-e2e": {
+            "language": "kotlin",
+            "include": [
+              "languages/java/adapters/kotlin-e2e/review-rules/kotlin-preset-review-rules-findings.e2e.test.mts"
+            ],
+            "testTimeoutMs": 300000
+          },
           "runner-js-acceptance": {
             "language": "javascript",
             "include": [
