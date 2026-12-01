@@ -5,6 +5,7 @@
 // the repository): a spurious edge selects a test that did not need to run, a missing one would
 // skip a test that did.
 import path from 'node:path';
+import { matchesPaths } from './paths.mts';
 
 export const CODE_FILE = /\.(?:mts|mjs|cts|cjs|ts|js)$/u;
 
@@ -20,6 +21,25 @@ const MAX_PATH_LENGTH = 200;
 
 /** The node of a file that imports a module by an expression with no literal prefix. */
 export const OPAQUE_IMPORT = '*dynamic-import*';
+
+/**
+ * Prefix of the node that stands for the space-separated globs a reviewed loader can load, so that
+ * a deleted file they match still selects the loader's tests.
+ */
+export const LOADED_GLOB = 'loads:';
+
+/**
+ * A reviewed computed import: `calls` are the call texts of `dynamicImports` in `file`. Only
+ * `repo-files` adds edges (to `loads`); `unclear`, like a call that is not listed, makes the file
+ * opaque; the other kinds load nothing of this repository.
+ */
+export type ComputedImportReview = {
+  readonly file: string;
+  readonly kind: 'project-files' | 'package' | 'not-a-call' | 'repo-files' | 'unclear';
+  readonly calls: readonly string[];
+  readonly loads?: readonly string[];
+  readonly reason: string;
+};
 
 export type Graph = ReadonlyMap<string, ReadonlySet<string>>;
 export type Reader = (file: string) => string;
@@ -49,7 +69,31 @@ export type DynamicImports = {
   readonly prefixes: readonly string[];
   /** True when a specifier has no literal prefix at all: it can name any file. */
   readonly opaque: boolean;
+  /** Each call with such a specifier, by line and by its source text (whitespace collapsed). */
+  readonly computed: readonly ComputedImport[];
 };
+
+export type ComputedImport = { readonly line: number; readonly call: string };
+
+const MAX_CALL_LENGTH = 160;
+
+/** The source text of a call from `import(` or `require(` to its closing parenthesis. */
+function callText(text: string, start: number, argument: number): string {
+  let depth = 1;
+  let at = argument;
+  for (; at < text.length && depth > 0; at += 1) {
+    if (text[at] === '(') {
+      depth += 1;
+    } else if (text[at] === ')') {
+      depth -= 1;
+    }
+  }
+  return text
+    .slice(start, at)
+    .replaceAll(/\s+/gu, ' ')
+    .replace(/\( /u, '(')
+    .slice(0, MAX_CALL_LENGTH);
+}
 
 function literalPrefix(rest: string): { prefix: string; plain: boolean } | undefined {
   const quote = rest[0];
@@ -79,24 +123,32 @@ function literalPrefix(rest: string): { prefix: string; plain: boolean } | undef
 export function dynamicImports(text: string, file: string): DynamicImports {
   const requires = !/\.m[jt]s$/u.test(file) || text.includes('createRequire');
   const prefixes: string[] = [];
-  let opaque = false;
+  const computed: ComputedImport[] = [];
   for (const call of text.matchAll(DYNAMIC_CALL)) {
     if (call[1] === 'require' && !requires) {
       continue;
     }
-    const rest = text.slice(call.index + call[0].length);
+    const argument = call.index + call[0].length;
+    const rest = text.slice(argument);
     const literal = literalPrefix(rest);
+    let opaque = false;
     if (literal === undefined) {
-      opaque ||= IDENTIFIER_START.test(rest[0] ?? '');
+      opaque = IDENTIFIER_START.test(rest[0] ?? '');
     } else if (!literal.plain) {
       if (/^\.{1,2}\//u.test(literal.prefix)) {
         prefixes.push(literal.prefix);
-      } else if (literal.prefix === '') {
-        opaque = true;
+      } else {
+        opaque = literal.prefix === '';
       }
     }
+    if (opaque) {
+      computed.push({
+        line: text.slice(0, call.index).split('\n').length,
+        call: callText(text, call.index, argument),
+      });
+    }
   }
-  return { prefixes, opaque };
+  return { prefixes, opaque: computed.length > 0, computed };
 }
 
 function literalRuns(text: string): string[][] {
@@ -199,8 +251,11 @@ export function buildGraph(
   files: readonly string[],
   seeds: readonly string[],
   read: Reader,
+  reviews: readonly ComputedImportReview[] = [],
 ): Graph {
   const universe = { files: new Set(files), directories: directoriesOf(files) };
+  const reviewOf = (file: string, call: string): ComputedImportReview | undefined =>
+    reviews.find((review) => review.file === file && review.calls.includes(call));
   const graph = new Map<string, Set<string>>();
   const pending = [...seeds];
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
@@ -221,8 +276,17 @@ export function buildGraph(
         targets.add(tree);
       }
     }
-    if (dynamic.opaque) {
-      targets.add(OPAQUE_IMPORT);
+    for (const { call } of dynamic.computed) {
+      const review = reviewOf(file, call);
+      if (review === undefined || review.kind === 'unclear') {
+        targets.add(OPAQUE_IMPORT);
+      } else if (review.kind === 'repo-files') {
+        const loads = review.loads ?? [];
+        targets.add(`${LOADED_GLOB}${loads.join(' ')}`);
+        for (const target of files.filter((candidate) => matchesPaths(candidate, loads))) {
+          targets.add(target);
+        }
+      }
     }
     for (const literal of pathLiterals(text)) {
       for (const target of literalTargets(file, literal, {

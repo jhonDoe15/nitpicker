@@ -201,9 +201,17 @@ costs less than skipping a needed one. These choices are made in `scripts/ci/imp
 - A directory named by a literal counts for tests and test support code (never the repository root);
   a file named by a literal counts for any code file.
 - A computed `import()` or `require()` makes its file depend on the whole tree its literal prefix
-  names; with no literal prefix, every test whose closure holds the file always runs, and a change
-  to the file itself runs everything. `require` counts only where it can be called, so Kotlin
-  source held in strings does not trigger it.
+  names. `require` counts only where it can be called, so Kotlin source held in strings does not
+  trigger it.
+- A computed call with no literal prefix follows its review in `computedImports` of
+  `test-areas.json`. `repo-files` (a module of this repository chosen at run time) depends on the
+  globs in `loads`, and a deleted file they match still selects the call's tests. `project-files`
+  (a file of the checked project), `package` (an installed package) and `not-a-call` (text in a
+  string or comment) add nothing. An `unclear` call, or one the review does not list, makes every
+  test whose closure holds its file always run, and a change to the file itself runs everything.
+  A unit test fails, naming the file and line, for a computed call the review does not list and for
+  a listed call that no longer occurs: classify a new loader there, and when it could load a file
+  of this repository, mark it `repo-files` or `unclear`.
 - A path covered only by a `none` rule still selects the tests that name it in a path literal.
 - A path that several rules match gets the tests of every rule, together with the tests the graph
   selects.

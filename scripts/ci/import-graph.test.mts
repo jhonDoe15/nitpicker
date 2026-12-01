@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   CODE_FILE,
+  LOADED_GLOB,
   OPAQUE_IMPORT,
   buildGraph,
   dynamicImports,
@@ -60,6 +61,7 @@ describe('dynamicImports', () => {
     expect(dynamicImports('await import(`./rules/${name}.mjs`);', 'core/a.mts')).toEqual({
       prefixes: ['./rules/'],
       opaque: false,
+      computed: [],
     });
     expect(dynamicImports("await import('./rules/' + name);", 'core/a.mts').prefixes).toEqual([
       './rules/',
@@ -67,15 +69,29 @@ describe('dynamicImports', () => {
     expect(dynamicImports('await import(path);', 'core/a.mts')).toEqual({
       prefixes: [],
       opaque: true,
+      computed: [{ line: 1, call: 'import(path)' }],
     });
     expect(dynamicImports('await import(`${base}/x.mjs`);', 'core/a.mts').opaque).toBe(true);
+  });
+
+  it('lists each computed call by line and by its text, whitespace collapsed', () => {
+    expect(
+      dynamicImports(
+        "import('./a.mts');\nawait import(\n  pathToFileURL(file).href,\n);",
+        'core/a.mts',
+      ).computed,
+    ).toEqual([{ line: 2, call: 'import(pathToFileURL(file).href, )' }]);
   });
 
   it('ignores literal specifiers, packages, regular expressions and Kotlin text', () => {
     const text =
       "import('./a.mts'); import('pkg'); import(`pkg/${x}`); /import(?:x)/; 'require(x > 0)'";
 
-    expect(dynamicImports(text, 'core/a.mts')).toEqual({ prefixes: [], opaque: false });
+    expect(dynamicImports(text, 'core/a.mts')).toEqual({
+      prefixes: [],
+      opaque: false,
+      computed: [],
+    });
   });
 
   it('counts require only where it can be called', () => {
@@ -181,6 +197,29 @@ describe('buildGraph with computed imports', () => {
 
     expect([...(graph.get('core/a.mts') ?? [])]).toEqual(['core/rules']);
     expect([...(graph.get('core/b.mts') ?? [])]).toEqual([OPAQUE_IMPORT]);
+  });
+
+  it('follows the review of a computed call: no edge, edges to its globs, or opaque', () => {
+    const files: Readonly<Record<string, string>> = {
+      'core/a.mts':
+        'await import(configPath);\nawait import(registry(name));\nawait import(other);',
+      'core/presets/one.mts': '',
+      'core/presets/two.json': '{}',
+    };
+    const graph = buildGraph(Object.keys(files), ['core/a.mts'], (file) => files[file] ?? '', [
+      { file: 'core/a.mts', kind: 'project-files', calls: ['import(configPath)'], reason: 'r' },
+      {
+        file: 'core/a.mts',
+        kind: 'repo-files',
+        calls: ['import(registry(name))'],
+        loads: ['core/presets/*.mts'],
+        reason: 'r',
+      },
+    ]);
+
+    expect([...(graph.get('core/a.mts') ?? [])].toSorted()).toEqual(
+      [OPAQUE_IMPORT, `${LOADED_GLOB}core/presets/*.mts`, 'core/presets/one.mts'].toSorted(),
+    );
   });
 });
 

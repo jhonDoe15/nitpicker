@@ -8,6 +8,7 @@ import {
   select,
   testFilesOf,
   unaccountedFiles,
+  unreviewedComputedImports,
 } from './affected-tests.mts';
 import { OPAQUE_IMPORT } from './import-graph.mts';
 import { matchesPaths } from './paths.mts';
@@ -143,6 +144,99 @@ describe('select on a small repository', () => {
     expect(selectFrom(['core/opaque.mts'], files).mode).toBe('all');
   });
 
+  describe('with reviewed computed imports', () => {
+    const files: Readonly<Record<string, string>> = {
+      ...FIXTURE,
+      'core/project.mts': 'await import(configPath);',
+      'core/project.test.mts': "import './project.mts';",
+      'core/registry.mts': 'await import(entryOf(name));',
+      'core/registry.test.mts': "import './registry.mts';",
+      'core/presets/one.mts': "import '../preset-helper.mts';",
+      'core/preset-helper.mts': '',
+      'core/unsure.mts': 'await import(somewhere);',
+      'core/unsure.test.mts': "import './unsure.mts';",
+    };
+    const areas: Areas = {
+      ...AREAS,
+      computedImports: [
+        {
+          file: 'core/project.mts',
+          kind: 'project-files',
+          calls: ['import(configPath)'],
+          reason: 'the checked project config',
+        },
+        {
+          file: 'core/registry.mts',
+          kind: 'repo-files',
+          calls: ['import(entryOf(name))'],
+          loads: ['core/presets/**'],
+          reason: 'a preset by name',
+        },
+        {
+          file: 'core/unsure.mts',
+          kind: 'unclear',
+          calls: ['import(somewhere)'],
+          reason: 'unknown',
+        },
+      ],
+    };
+    const pick = (changed: readonly string[], names = Object.keys(files)) =>
+      select(changed, names, { areas, read: (file) => files[file] ?? '' });
+
+    it('adds no edge for a project loader, edges to the globs of a repository loader, and keeps an unclear one opaque', () => {
+      expect(pick(['core/leaf.mts']).unit).toEqual(['core/top.test.mts', 'core/unsure.test.mts']);
+      expect(pick(['core/preset-helper.mts']).unit).toEqual([
+        'core/registry.test.mts',
+        'core/unsure.test.mts',
+      ]);
+      expect(pick(['core/project.mts']).unit).toEqual([
+        'core/project.test.mts',
+        'core/unsure.test.mts',
+      ]);
+      expect(pick(['core/unsure.mts']).mode).toBe('all');
+    });
+
+    it('selects the tests of a repository loader when a file its glob matches is deleted', () => {
+      const names = Object.keys(files).filter((file) => file !== 'core/presets/one.mts');
+
+      expect(pick(['core/presets/one.mts'], names).unit).toEqual([
+        'core/registry.test.mts',
+        'core/unsure.test.mts',
+      ]);
+    });
+
+    it('keeps the bias for a call that the review does not list', () => {
+      const changedCall: Readonly<Record<string, string>> = {
+        ...files,
+        'core/project.mts': 'await import(otherPath);',
+      };
+
+      expect(
+        select(['core/leaf.mts'], Object.keys(changedCall), {
+          areas,
+          read: (file) => changedCall[file] ?? '',
+        }).unit,
+      ).toContain('core/project.test.mts');
+    });
+
+    it('names unlisted calls by file and line, and listed calls that no longer occur', () => {
+      const changedCall: Readonly<Record<string, string>> = {
+        ...files,
+        'core/project.mts': '\nawait import(otherPath);',
+      };
+
+      expect(
+        unreviewedComputedImports(Object.keys(changedCall), {
+          areas,
+          read: (file) => changedCall[file] ?? '',
+        }),
+      ).toEqual({
+        unlisted: ['core/project.mts:2 import(otherPath)'],
+        stale: ['core/project.mts import(configPath)'],
+      });
+    });
+  });
+
   describe('runs every test when', () => {
     it('a changed path is in the run-everything list', () => {
       expect(selectFrom(['package.json', 'core/leaf.mts'])).toMatchObject({ mode: 'all' });
@@ -237,6 +331,11 @@ describe('select on this repository', () => {
     }
     return found;
   }
+
+  it('has every computed import() and require() reviewed in test-areas.json, and no stale review', () => {
+    // A new loader must be classified before it can change which tests run: see computedImports.
+    expect(unreviewedComputedImports(files)).toEqual({ unlisted: [], stale: [] });
+  });
 
   it('has every file reached by a test, named by a rule, or in the run-everything list', () => {
     expect(unaccountedFiles(files)).toEqual([]);

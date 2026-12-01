@@ -13,10 +13,13 @@ import { pathToFileURL } from 'node:url';
 import { TEST_FILE, gateCandidatesOf, suiteFlag } from '../test-shards/e2e-gates.mts';
 import {
   CODE_FILE,
+  type ComputedImportReview,
   type Graph,
+  LOADED_GLOB,
   OPAQUE_IMPORT,
   type Reader,
   buildGraph,
+  dynamicImports,
   literalCandidates,
   pathLiterals,
 } from './import-graph.mts';
@@ -41,6 +44,8 @@ export type Areas = {
   /** Files that only some suites load, with those suites. */
   readonly setupFiles: Readonly<Record<string, readonly Language[]>>;
   readonly rules: readonly Rule[];
+  /** The reviewed import() and require() calls whose specifier is computed. */
+  readonly computedImports?: readonly ComputedImportReview[];
 };
 
 export type Selection = {
@@ -71,6 +76,8 @@ type Model = {
   readonly closures: ReadonlyMap<string, ReadonlyMap<string, string>>;
   readonly index: ReadonlyMap<string, readonly string[]>;
   readonly runAllFiles: ReadonlySet<string>;
+  /** The nodes of the globs that reviewed loaders can load from. */
+  readonly loadedGlobs: readonly string[];
 };
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
@@ -151,10 +158,30 @@ function runAllClosure(graph: Graph, areas: Areas): Set<string> {
   return found;
 }
 
+const REVIEW_KINDS = new Set(['project-files', 'package', 'not-a-call', 'repo-files', 'unclear']);
+
+function validateReviews(reviews: readonly ComputedImportReview[]): void {
+  for (const review of reviews) {
+    const loads = review.loads ?? [];
+    if (
+      !REVIEW_KINDS.has(review.kind) ||
+      review.calls.length === 0 ||
+      review.reason === '' ||
+      (review.kind === 'repo-files') !== loads.length > 0
+    ) {
+      throw new Error(
+        `the computed import review of ${review.file} needs a known kind, calls, a reason, and loads exactly when it is repo-files`,
+      );
+    }
+  }
+}
+
 function buildModel(repoFiles: readonly string[], read: Reader, areas: Areas): Model {
   validateRules(areas.rules);
+  const reviews = areas.computedImports ?? [];
+  validateReviews(reviews);
   const files = new Set(repoFiles);
-  const imports = buildGraph(repoFiles, repoFiles.filter(isScanned), read);
+  const imports = buildGraph(repoFiles, repoFiles.filter(isScanned), read, reviews);
   const tests = repoFiles.filter((file) => TEST_FILE.test(file)).toSorted();
   const candidates = gateCandidatesOf(tests, { read, exists: (file) => files.has(file) });
   const suites = Object.fromEntries(
@@ -191,6 +218,7 @@ function buildModel(repoFiles: readonly string[], read: Reader, areas: Areas): M
     closures,
     index,
     runAllFiles: runAllClosure(graph, areas),
+    loadedGlobs: [...index.keys()].filter((node) => node.startsWith(LOADED_GLOB)),
   };
 }
 
@@ -262,6 +290,11 @@ function literalReaders(model: Model, deleted: string): string[] {
 function selectedBy(model: Model, changed: string, selected: Map<string, string>): boolean {
   let covered = false;
   const named = model.files.has(changed) ? [changed] : [changed, ...literalReaders(model, changed)];
+  named.push(
+    ...model.loadedGlobs.filter((node) =>
+      matchesPaths(changed, node.slice(LOADED_GLOB.length).split(' ')),
+    ),
+  );
   for (const rule of model.areas.rules.filter((entry) => matchesPaths(changed, entry.paths))) {
     covered = true;
     const names =
@@ -320,8 +353,8 @@ export function select(
   if (forced !== undefined) {
     return everything(model, `${forced} configures how every test runs`);
   }
-  // Conservative: a changed file that imports a module by an expression with no literal prefix can
-  // reach any file, so every test runs.
+  // Conservative: a changed file that imports a module by an expression with no literal prefix,
+  // unreviewed or reviewed as unclear in test-areas.json, can reach any file, so every test runs.
   const opaqueFile = changed.find((file) => model.graph.get(file)?.has(OPAQUE_IMPORT) === true);
   if (opaqueFile !== undefined) {
     return everything(model, `${opaqueFile} imports a module by a computed specifier`);
@@ -372,6 +405,37 @@ export function testFilesOf(
   options: Options = {},
 ): readonly string[] {
   return modelFor(repoFiles, options).tests;
+}
+
+/**
+ * The computed imports of the scanned files that the review does not list, as `file:line call`,
+ * and the listed calls that no longer occur, as `file call`.
+ */
+export function unreviewedComputedImports(
+  repoFiles: readonly string[],
+  options: Options = {},
+): { readonly unlisted: readonly string[]; readonly stale: readonly string[] } {
+  const model = modelFor(repoFiles, options);
+  const reviews = model.areas.computedImports ?? [];
+  const found = new Map<string, Set<string>>();
+  const unlisted: string[] = [];
+  for (const file of model.graph.keys()) {
+    if (!model.files.has(file)) {
+      continue;
+    }
+    for (const { line, call } of dynamicImports(model.read(file), file).computed) {
+      found.set(file, (found.get(file) ?? new Set()).add(call));
+      if (!reviews.some((review) => review.file === file && review.calls.includes(call))) {
+        unlisted.push(`${file}:${String(line)} ${call}`);
+      }
+    }
+  }
+  const stale = reviews.flatMap((review) =>
+    review.calls
+      .filter((call) => found.get(review.file)?.has(call) !== true)
+      .map((call) => `${review.file} ${call}`),
+  );
+  return { unlisted, stale };
 }
 
 /** The files that no test, rule or run-everything entry accounts for. */
