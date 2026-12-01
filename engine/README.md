@@ -1244,6 +1244,45 @@ measured and left to the engine like the crypto patterns. Servlet's `javax` and 
 
 Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_COOKIE 2, 4 / 0 / 0.
 
+### XML parser patterns (FindSecBugs)
+
+Six FindSecBugs patterns of XML parsers and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
+`tests/fixtures/spotbugs/xml_parsers`, measured and left to the engine like the crypto patterns. The factories for
+transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are not ported yet.
+
+- XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
+  XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
+  the call written against that class itself (a subclass, `XMLFilter`, `XMLFilterImpl` or `XPath.evaluate` is not
+  reported), a parser from a parameter or a field too, once per method, pattern and line (`twice` on two lines is
+  two findings). The finding is dropped when the same method (a lambda is its own, a constructor holds the
+  initializers it runs) calls `setFeature` on any class, before or after the parse and on any factory, with any value,
+  after the last string javac loads with `ldc` was `http://apache.org/xml/features/disallow-doctype-decl` or
+  `http://javax.xml.XMLConstants/feature/secure-processing`, or calls `setEntityResolver` written against an
+  interface (`XMLReader`, any other; not `DocumentBuilder`'s). Nothing else counts: `external-general-entities`
+  and the other features, `setProperty`, `setAttribute` (`ACCESS_EXTERNAL_DTD`), `setXIncludeAware`,
+  `setExpandEntityReferences`, `setDTDHandler`. The name is judged from the last `ldc` before the call, not from
+  the argument: a constant or `final` local, `DOCTYPE.trim()` and a `?:` count, a parameter or a non-`final` field
+  does not, a `println(DOCTYPE)` just before `setFeature(name, ..)` does, and an `ldc` of an `int` outside the
+  `short` range, a `float` or a class literal in between does not.
+- XXE_XMLSTREAMREADER (priority 2): `createXMLStreamReader`, `createXMLEventReader` and `createFilteredReader` of
+  `XMLInputFactory`, every overload. Dropped by `setProperty(name, false)` in the same method with the same last
+  `ldc` rule for `javax.xml.stream.supportDTD` or `javax.xml.stream.isSupportingExternalEntities`, and a value of
+  the constant `false`, `Boolean.FALSE`, `Boolean.valueOf(false)` or a `?:` of such; `true`, a parameter, a
+  non-`final` local or field, a string or `null` do not. The `setFeature` and `setEntityResolver` rules above do not
+  apply to it, nor does this one to them.
+- XML_DECODER (priority 1): each constructor call of `java.beans.XMLDecoder`, whatever its arguments and whatever
+  is done with it: `new` (in a lambda or an initializer too), an anonymous class of it, and a direct subclass's
+  `super(..)`; not a subclass's own `new`, a method reference or `readObject`. Once per method and line.
+- Messages: `The use of DocumentBuilder.parse(...) (DocumentBuilder) is vulnerable to XML External Entity attacks`
+  (`SAXParser.parse(...) (SAXParser)`, `XMLReader.parse(...) (XMLReader)`, `XPathExpression.evaluate(...) (XPath
+  API)`), listing `DocumentBuilder.parse(...)` as the argument; stream readers say `The XML parsing is vulnerable
+  to XML External Entity attacks`.
+
+Known difference: the strings of `case` labels of a `switch` on strings are not followed as loads (javac writes
+them in hash order), so a `switch` between the name and `setFeature(name, ..)` is not seen.
+
+Labs: all findings and places the same (162, none missed or extra).
+
 ### Lombok
 
 SpotBugs reports nothing inside the members Lombok writes when Lombok marks them with `@lombok.Generated`, which

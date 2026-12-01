@@ -7,6 +7,7 @@ import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
+import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
 
 export type Placed = {
   readonly text: string;
@@ -302,5 +303,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
   ...COOKIE_PLACED,
+  ...XML_PLACED,
   ...EQUALITY_PLACED,
 };

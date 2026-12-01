@@ -47,6 +47,7 @@ mod taint;
 mod threads;
 mod tls;
 mod values;
+mod xml;
 
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
@@ -304,6 +305,7 @@ impl FileRule for SpotBugs {
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         cookies::cookies(&context, &declared);
+        xml::xml(&context, &declared);
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);

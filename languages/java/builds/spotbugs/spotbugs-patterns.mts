@@ -28,6 +28,7 @@ import {
   FLOAT_PATTERNS,
 } from './tail/spotbugs-tail-logic-placed.mts';
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
+import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
 
 export const WRONG_MAP_ITERATOR = 'WMI_WRONG_MAP_ITERATOR';
 export const LOCK_MONITORENTER = 'JLM_JSR166_LOCK_MONITORENTER';
@@ -146,6 +147,7 @@ export const ON_ENGINE: readonly string[] = [
   ...CRYPTO_PATTERNS,
   ...TLS_PATTERNS,
   ...COOKIE_PATTERNS,
+  ...XML_PATTERNS,
   ...ASSIGNMENT_PATTERNS,
   ...RESOURCE_PATTERNS,
   ...COMPARATOR_PATTERNS,
