@@ -115,18 +115,32 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
         "method_invocation" => {
             let name = field("name").map(|name| context.text(name)).unwrap_or_default();
             let plain = field("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
-            match field("object") {
-                Some(object) if plain && matches!(name, "toString" | "intern") => match held_at(context, object, depth + 1) {
-                    Held::Text(text) => Held::Text(text),
-                    _ => Held::Unknown,
-                },
-                _ => Held::Unknown,
+            let Some(object) = field("object").filter(|_| plain && matches!(name, "toString" | "intern" | "trim" | "length")) else { return Held::Unknown };
+            let Some(text) = known(builder_text(context, object, depth).unwrap_or_else(|| held_at(context, object, depth + 1))) else { return Held::Unknown };
+            // `String.trim` drops the characters up to U+0020 at both ends; `length` gives a number SpotBugs turns into text.
+            match name {
+                "trim" => Held::Text(text.trim_matches(|c: char| c <= ' ').to_string()),
+                "length" => Held::Text(text.encode_utf16().count().to_string()),
+                _ => Held::Text(text),
             }
         }
         "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => local(context, node, depth),
         "identifier" | "field_access" => field_key(context, node).map_or(Held::Unknown, Held::Field),
         _ => Held::Unknown,
     }
+}
+
+/// `new StringBuilder("X")` or `new StringBuffer("X")` of a known string, whose `toString()` SpotBugs follows.
+/// `append` and the other builder calls are not folded, so only the bare constructor counts.
+fn builder_text(context: &Context, node: Node, depth: usize) -> Option<Held> {
+    let node = unwrap(node);
+    let named = node.kind() == "object_creation_expression" && node.child_by_field_name("type").is_some_and(|kind| matches!(context.text(kind), "StringBuilder" | "StringBuffer" | "java.lang.StringBuilder" | "java.lang.StringBuffer"));
+    let arguments = node.child_by_field_name("arguments").filter(|arguments| named && arguments.named_child_count() == 1)?;
+    let argument = arguments.named_child(0)?;
+    // A `StringBuilder(int)` capacity is not text.
+    let text = known(held_at(context, argument, depth + 1))?;
+    let string = context.resolver.constant_string(unwrap(argument)).is_some() || matches!(context.resolver.type_of(argument), Some(Type::Class(name, _)) if name == "java.lang.String");
+    string.then_some(Held::Text(text))
 }
 
 /// The string constants SpotBugs' DES_USAGE sees while the expression is evaluated, measured on test code: DES_USAGE
@@ -190,7 +204,16 @@ fn declared_empty(context: &Context, body: Node, name: &str) -> bool {
 /// The number `x op= v` of an `int` or `long` local leaves, from what the local held before it.
 fn compounded(context: &Context, store: Node, operator: &str, depth: usize) -> Option<String> {
     let target = store.child_by_field_name("left").filter(|target| target.kind() == "identifier")?;
-    if depth > DEPTH || width(context, target).is_none() {
+    if depth > DEPTH {
+        return None;
+    }
+    if matches!(context.resolver.type_of(target), Some(Type::Class(name, _)) if name == "java.lang.String") {
+        // `z += "x"` of a `String` local joins what it held with the known part.
+        let before = known(local(context, target, depth + 1))?;
+        let added = store.child_by_field_name("right").and_then(|right| part(context, right, depth + 1))?;
+        return (operator == "+").then_some(before + &added);
+    }
+    if width(context, target).is_none() {
         return None;
     }
     let before = local(context, target, depth + 1);

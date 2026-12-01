@@ -17,6 +17,7 @@ use super::taint::lines::line as invoke_line;
 use super::{Context, place};
 use algorithms::Use;
 use crate::engine::finding::Finding;
+use crate::java::types::expr::{Binding, unwrap};
 use summary::{Des, Fields, Waiting};
 use tree_sitter::Node;
 use values::{Held, held, loaded};
@@ -97,6 +98,8 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
         let mut des = Vec::new();
         if let (Use::Cipher | Use::KeyGenerator, Ok(argument)) = (used, given) {
             match &value {
+                // A local gives DES_USAGE what its stores load (`loaded`), not the text they add up to (`w += "S"`).
+                Held::Text(_) if unwrap(argument).kind() == "identifier" && matches!(context.resolver.binding(unwrap(argument), context.text(unwrap(argument))), Some(Binding::Local(_))) => {}
                 Held::Text(text) => des.push(Des::Text(text.clone())),
                 Held::Field(key) => des.push(Des::Field(key.clone(), own.to_string())),
                 Held::Unknown => {}
