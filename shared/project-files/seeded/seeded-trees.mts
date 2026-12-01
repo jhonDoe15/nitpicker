@@ -1,9 +1,6 @@
 import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
-import { ancestorDirectories } from '../../filesystem.mts';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import type { TreeListing } from '../project-files-types.mts';
-import { loadTree } from '../repository-listing.mts';
-import { hasRepositoryMarker } from '../tree-walk.mts';
 
 export const SEEDED_TREE_VARIABLE = 'NITPICKER_PROJECT_FILES_TREE';
 
@@ -66,12 +63,11 @@ function writeRecords(handle: number, top: string, tree: TreeListing): void {
   }
 }
 
-export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
-  const top = ancestorDirectories(directory).find(hasRepositoryMarker);
-  const tree = top === undefined ? undefined : loadTree(top);
-  if (top === undefined || tree === undefined) {
-    return {};
-  }
+export function writeTreeSeed(
+  top: string,
+  tree: TreeListing,
+  file: string,
+): Record<string, string> {
   const handle = openSync(file, 'w');
   try {
     writeRecords(handle, top, tree);

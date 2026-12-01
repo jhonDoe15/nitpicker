@@ -1,6 +1,6 @@
 import { HYGIENE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
 import { exceptionHint } from '../rules.mts';
-import { predicateScans, severalNodeUses } from './xpath-mistakes.mts';
+import { predicateScans, severalNodeUses, unknownNodeNames } from './xpath-mistakes.mts';
 import { projectXPathRules } from './xpath-source.mts';
 import type { XPathRule } from './xpath-source.mts';
 import type { RepositoryContext } from '../check-types.mts';
@@ -9,6 +9,7 @@ import type { Finding } from '../../values/findings.mts';
 function problems({ xpath }: XPathRule): string[] {
   const scans = predicateScans(xpath);
   const several = severalNodeUses(xpath);
+  const unknown = unknownNodeNames(xpath);
   return [
     ...(scans.length === 0
       ? []
@@ -19,6 +20,11 @@ function problems({ xpath }: XPathRule): string[] {
       ? []
       : [
           `it applies a single-item function or \`eq\`/\`ne\` to ${several.join(', ')}, which selects several nodes in a method with more than one; PMD then raises a type error and skips the rule for that file. Pick one node with \`[1]\`, guard with \`count(...) = 1\`, or use \`=\` or \`some\``,
+        ]),
+    ...(unknown.length === 0
+      ? []
+      : [
+          `it names ${unknown.join(', ')}, which the PMD 7 Java tree has no node type for, so PMD selects nothing for that step without a message; node names change between major versions, so check them against the PMD version the build uses`,
         ]),
   ];
 }

@@ -1,4 +1,5 @@
 import { escapeRegExp } from '../../paths/glob.mts';
+import { PMD_JAVA_NODE_NAMES } from './pmd-node-names.mts';
 import { textOf } from '../../values/readers.mts';
 
 const SINGLE_ITEM_FUNCTIONS =
@@ -147,4 +148,11 @@ export function severalNodeUses(xpath: string): string[] {
     ...comparisonOperands(xpath),
   ].filter((operand) => PATH_CHARACTERS.test(operand));
   return [...new Set(operands.flatMap((operand) => unguardedSteps(operand, xpath)))];
+}
+
+const ELEMENT_NAME = /(?<![\w$@.-])(?<!(?<!:):)([A-Z]\w*)(?![\w(:-])/gu;
+
+export function unknownNodeNames(xpath: string): string[] {
+  const names = [...xpath.matchAll(ELEMENT_NAME)].map(({ 1: name }) => textOf(name));
+  return [...new Set(names.filter((name) => !PMD_JAVA_NODE_NAMES.has(name)))];
 }

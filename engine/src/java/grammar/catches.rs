@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 /// The grammar rejects annotations on the alternatives after the `|` of a multi-catch
 /// (`catch (A | @Nullable B e)`): they become spaces, and the checks read them from the real text.
 pub(super) fn blank_alternative_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
-    static CATCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bcatch\s*\(").expect("pattern"));
+    static CATCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bcatch\b").expect("pattern"));
     let raw = text.as_bytes();
     let mut code: Option<Vec<bool>> = None;
     for found in CATCH.find_iter(text) {
@@ -14,8 +14,16 @@ pub(super) fn blank_alternative_annotations(text: &str, bytes: &mut Option<Vec<u
         if !code[found.start()] {
             continue;
         }
-        let mut depth = 1usize;
+        // Whitespace and comments may stand between `catch` and its `(`.
         let mut at = found.end();
+        while at < raw.len() && (raw[at].is_ascii_whitespace() || !code[at]) {
+            at += 1;
+        }
+        if raw.get(at) != Some(&b'(') {
+            continue;
+        }
+        at += 1;
+        let mut depth = 1usize;
         while at < raw.len() && depth > 0 {
             if code[at] {
                 match raw[at] {
