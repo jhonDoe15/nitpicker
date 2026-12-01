@@ -44,3 +44,27 @@ public class G {
         ]
     );
 }
+
+/// SpotBugs throws on a dropped `clone()` of an array and reports nothing more in the class: not after the call, not
+/// in the methods javac writes after it, but still before it (#2758).
+#[test]
+fn issue_2758_dropped_array_clone_ends_the_ignored_call_reports_of_its_class() {
+    let java = r#"package p;
+public class G {
+    Object o2;
+    Object[] arr = {};
+    Object value() { return o2; }
+    boolean before() { value(); return true; }
+    boolean crash() { value(); arr.clone(); return true; }
+    boolean after() { value(); return true; }
+    Runnable later = () -> value();
+    static class Inner {
+        Object value() { return null; }
+        boolean own() { value(); return true; }
+    }
+}
+"#;
+    let found = run_spotbugs("issue_2758", java, &["RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"]);
+    let lines: Vec<u64> = found.iter().map(|(_, line, _)| *line).collect();
+    assert_eq!(lines, vec![6, 7, 12], "{found:?}");
+}
