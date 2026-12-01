@@ -1000,9 +1000,9 @@ the engine does not see. Measured (`tests/fixtures/spotbugs/values_uc_*`):
 
 Two detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
 `src/java/spotbugs/methods/booleans.rs`) and FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
-`src/java/spotbugs/values/streams/`). `NP_OPTIONAL_RETURN_NULL` runs on the engine in real runs and SpotBugs no
-longer runs its detector; `EOS_BAD_END_OF_STREAM_CHECK` is rebuilt but stays on SpotBugs until the gaps below are
-closed. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`, `end_of_stream*`):
+`src/java/spotbugs/values/streams/`). Both run on the engine in real runs and SpotBugs no
+longer runs either detector. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
+`end_of_stream*`):
 
 - `NP_OPTIONAL_RETURN_NULL` follows `NP_BOOLEAN_RETURN_NULL` (a `null` handed straight to `return`, also as the
   last arm of `?:`, the arm javac keeps of a `?:` with a constant condition, or the last case of a `switch`
@@ -1013,13 +1013,23 @@ closed. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_r
   `FileReader` (or a subclass of `FileInputStream` that does not declare it), cast to `byte` or `char` (through
   `(int)` casts and unary `+`) and compared with -1 (`==`, `!=`) or with a literal 0 (`< 0`, `>= 0`, `0 > x`,
   `0 <= x`). The cast value counts on the stack, or in variables once the `read` result was kept in one, until
-  that first variable is written again. Priority 2, one per method. SpotBugs keeps the detector's state from one
-  method and class to the next, so a cast in one class can be reported at a comparison in the next one it
-  analyses; that order-dependent leak is not copied.
-- Not copied yet: for `EOS_BAD_END_OF_STREAM_CHECK`, code in initializer blocks, and how SpotBugs merges the
-  state where paths meet (a write of the first variable in a branch that returns, or after the comparison inside
-  a loop); for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited JSR-305 or
-  SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
+  that first variable is written again. Priority 2, one per compiled method. SpotBugs keeps the detector's state
+  from one method and class to the next, so a cast in one class can be reported at a comparison in the next one it
+  analysed (all the `end_of_stream3` expectations come from one SpotBugs run per class); that order-dependent leak
+  is not copied.
+  - Initializer code is part of each constructor that does not start with `this(...)` (the default constructor
+    when there is none), named `new p.C(..)`, in source order before the constructor's own code; one finding per
+    constructor, on the first hit. Static initializer blocks and static field initializers make the static
+    initializer, named `p.C.<static initializer for C>()`. A constructor that starts with `this(...)` has only
+    its own code.
+  - The first variable counts as not written only along the paths that reach the comparison: where paths meet, a
+    write on any of them ends it, so a write in a branch that returns, throws or leaves the loop before the
+    comparison does not matter, and a write after the comparison inside a `while`, `for` or `do` loop does (the
+    loop head meets it). A write in an `if` that falls through ends it. A cast value in a variable counts the
+    same. Not matched: a `catch` handler entered after the write by an explicit `throw` still sees the first
+    variable as not written in SpotBugs, and not in the engine.
+- Not copied yet: for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited
+  JSR-305 or SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
 
 ### Casts and `instanceof`
 

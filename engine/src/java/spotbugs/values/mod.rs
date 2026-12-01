@@ -18,5 +18,5 @@ pub fn values<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         conditions::conditions(context, *class);
     }
     secrets::secrets(context, declared);
-    streams::streams(context, context.file.tree.root_node());
+    streams::streams(context, context.file.tree.root_node(), declared);
 }

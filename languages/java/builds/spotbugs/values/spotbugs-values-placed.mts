@@ -6,6 +6,7 @@ const NOTE = 'note';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
+  FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
 };
 
 export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
@@ -44,5 +45,10 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   NP_OPTIONAL_RETURN_NULL: {
     text: 'Method with Optional return type returns explicit null',
     levels: { 1: ERROR },
+  },
+  EOS_BAD_END_OF_STREAM_CHECK: {
+    text: 'Data read is converted before comparison to -1',
+    levels: { 2: ERROR },
+    placement: 'shown',
   },
 };

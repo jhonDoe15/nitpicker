@@ -7,10 +7,16 @@
 //! wherever the cast value goes as long as that first variable is not written again further down the code. A cast
 //! value kept in a variable straight from the call does not count. The comparison is `==` or `!=` with -1, or `< 0`
 //! / `>= 0` with a literal 0, also written `0 > x` / `0 <= x` (but not `0 < x`, `0 >= x` or a variable holding 0).
-//! One finding per method, on the first.
+//! One finding per compiled method, on the first.
+//!
+//! The first variable counts as not written only on the paths that reach the comparison: where paths meet, a write
+//! on any of them ends it (as for a cast value, which has to be the same on all of them), and a write on a path
+//! that returns or leaves the loop before the comparison does not. Initializer code is part of each compiled
+//! constructor that does not start with `this(...)`, in source order before the constructor's own code; static
+//! initializer blocks and static field initializers make the class's static initializer.
 mod tests;
 use tests::{read_call, tested};
-use super::super::{Context, compare, folds, names, place};
+use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
 use crate::java::types::expr::Binding;
@@ -21,7 +27,7 @@ pub const PATTERN: &str = "EOS_BAD_END_OF_STREAM_CHECK";
 
 pub(super) const STREAM: &str = "java.io.FileInputStream";
 pub(super) const READER: &str = "java.io.FileReader";
-const BODIES: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression"];
+const BODIES: &[&str] = &["method_declaration", "compact_constructor_declaration", "lambda_expression"];
 
 #[derive(Clone, PartialEq)]
 pub(super) enum Value {
@@ -33,12 +39,20 @@ pub(super) enum Value {
     Other,
 }
 
+/// What is known per local, and, under a key that starts with NUL, which first variables (none for a cast value
+/// still on the stack) a cast value was made from and that have not been written since, on every path so far.
 type State = HashMap<String, Value>;
 
-enum Event<'t> {
-    Cast(Option<String>),
-    Store(String),
-    Compare(Node<'t>),
+/// The key for `home` among the entries of a `State`.
+fn counted(home: &Option<String>) -> String {
+    format!("\0{}", home.as_deref().unwrap_or_default())
+}
+
+/// The comparison, and the homes counted when the code gets to it.
+type Event<'t> = Node<'t>;
+
+fn homes(state: &State) -> HashSet<Option<String>> {
+    state.keys().filter_map(|key| key.strip_prefix('\0')).map(|name| (!name.is_empty()).then(|| name.to_string())).collect()
 }
 
 fn meet(a: &State, b: &State) -> State {
@@ -72,7 +86,7 @@ struct Walk<'c, 'a, 't> {
     context: &'c Context<'a>,
     locals: HashSet<String>,
     values: HashMap<usize, Value>,
-    events: Vec<((usize, usize), Event<'t>)>,
+    events: Vec<((usize, usize), Event<'t>, HashSet<Option<String>>)>,
 }
 
 impl<'t> Walk<'_, '_, 't> {
@@ -86,9 +100,9 @@ impl<'t> Walk<'_, '_, 't> {
         (node.kind() == "identifier" && bound && self.locals.contains(name)).then(|| name.to_string())
     }
 
-    fn store(&mut self, node: Node<'t>, name: String, value: Value, state: &mut State) {
+    fn store(&mut self, name: String, value: Value, state: &mut State) {
+        state.remove(&counted(&Some(name.clone())));
         state.insert(name.clone(), kept(value, &name));
-        self.events.push((order(node), Event::Store(name)));
     }
 
     fn step(&mut self, node: Node<'t>, state: &mut State) {
@@ -102,7 +116,7 @@ impl<'t> Walk<'_, '_, 't> {
                 node.child_by_field_name("operand").map_or(Value::Other, |operand| self.value(operand))
             }
             "parenthesized_expression" => named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")).map_or(Value::Other, |inner| self.value(inner)),
-            "cast_expression" => self.cast(node),
+            "cast_expression" => self.cast(node, state),
             "method_invocation" => read_call(context, node).map_or(Value::Other, |call| Value::Read { home: None, call }),
             "ternary_expression" => {
                 let arms = [node.child_by_field_name("consequence"), node.child_by_field_name("alternative")].map(|arm| arm.map(|arm| self.value(arm)));
@@ -116,13 +130,13 @@ impl<'t> Walk<'_, '_, 't> {
                 let simple = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
                 let right = node.child_by_field_name("right").map_or(Value::Other, |right| self.value(right));
                 if let Some(name) = left {
-                    self.store(node, name, if simple { right.clone() } else { Value::Other }, state);
+                    self.store(name, if simple { right.clone() } else { Value::Other }, state);
                 }
                 if simple { right } else { Value::Other }
             }
             "update_expression" => {
                 if let Some(name) = named_children(node).into_iter().find_map(|part| self.local(part)) {
-                    self.store(node, name, Value::Other, state);
+                    self.store(name, Value::Other, state);
                 }
                 Value::Other
             }
@@ -130,8 +144,8 @@ impl<'t> Walk<'_, '_, 't> {
                 let Some(name) = node.child_by_field_name("name").map(|name| context.text(name).to_string()) else { return };
                 let constant = parent(node).is_some_and(|declaration| context.text(declaration).starts_with("final"));
                 match node.child_by_field_name("value").map(|value| self.value(value)) {
-                    Some(Value::Number { value, .. }) => self.store(node, name, Value::Number { value, fixed: constant }, state),
-                    Some(value) => self.store(node, name, value, state),
+                    Some(Value::Number { value, .. }) => self.store(name, Value::Number { value, fixed: constant }, state),
+                    Some(value) => self.store(name, value, state),
                     None => {
                         state.remove(&name);
                     }
@@ -139,7 +153,7 @@ impl<'t> Walk<'_, '_, 't> {
                 Value::Other
             }
             "binary_expression" => {
-                self.events.push((order(node), Event::Compare(node)));
+                self.events.push((order(node), node, homes(state)));
                 folds::number(context, node).map_or(Value::Other, |value| Value::Number { value, fixed: true })
             }
             _ => folds::number(context, node).map_or(Value::Other, |value| Value::Number { value, fixed: true }),
@@ -147,12 +161,12 @@ impl<'t> Walk<'_, '_, 't> {
         self.values.insert(node.id(), value);
     }
 
-    fn cast(&mut self, node: Node<'t>) -> Value {
+    fn cast(&mut self, node: Node<'t>, state: &mut State) -> Value {
         let kind = node.child_by_field_name("type").map(|kind| self.context.text(kind)).unwrap_or_default();
         let inner = node.child_by_field_name("value").map_or(Value::Other, |value| self.value(value));
         match (kind, inner) {
             ("byte" | "char", Value::Read { home, call }) => {
-                self.events.push((order(node), Event::Cast(home.clone())));
+                state.insert(counted(&home), Value::Other);
                 Value::Cast { home, call, kind: if kind == "byte" { "byte" } else { "char" } }
             }
             ("int", kept @ (Value::Cast { .. } | Value::Read { .. })) => kept,
@@ -181,7 +195,16 @@ fn successors(block: &cfg::Block) -> Vec<usize> {
     next
 }
 
-fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) {
+/// The first comparison, in javac's order, of a cast value that was read from a stream and counted, with what
+/// the finding names.
+struct Hit<'a> {
+    comparison: Node<'a>,
+    call: String,
+    kind: &'static str,
+    constant: i64,
+}
+
+fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Option<Hit<'a>> {
     let mut locals = HashSet::new();
     walk(declaration, |node| {
         if matches!(node.kind(), "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "spread_parameter") {
@@ -197,26 +220,23 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) {
     while let Some(at) = open.pop() {
         budget = budget.saturating_sub(1);
         if budget == 0 {
-            return;
+            return None;
         }
         let mut state = entries[at].clone().unwrap_or_default();
         let start = state.clone();
         for step in &graph.blocks[at].steps {
             run.step(*step, &mut state);
         }
-        let leaving = [(successors(&graph.blocks[at]), state)];
-        for (next, state) in leaving {
-            for to in next {
-                let handler = graph.blocks[at].catches.iter().flatten().any(|catch| catch.block == to);
-                let given = if handler { meet(&start, &state) } else { state.clone() };
-                let merged = match &entries[to] {
-                    None => given,
-                    Some(old) => meet(old, &given),
-                };
-                if entries[to].as_ref() != Some(&merged) {
-                    entries[to] = Some(merged);
-                    open.push(to);
-                }
+        for to in successors(&graph.blocks[at]) {
+            let handler = graph.blocks[at].catches.iter().flatten().any(|catch| catch.block == to);
+            let given = if handler { meet(&start, &state) } else { state.clone() };
+            let merged = match &entries[to] {
+                None => given,
+                Some(old) => meet(old, &given),
+            };
+            if entries[to].as_ref() != Some(&merged) {
+                entries[to] = Some(merged);
+                open.push(to);
             }
         }
     }
@@ -228,30 +248,74 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) {
             run.step(*step, &mut state);
         }
     }
-    run.events.sort_by_key(|(key, _)| *key);
-    let mut active = HashSet::new();
-    for (_, event) in &run.events {
-        match event {
-            Event::Cast(home) => {
-                active.insert(home.clone());
-            }
-            Event::Store(name) => {
-                active.remove(&Some(name.clone()));
-            }
-            Event::Compare(comparison) => {
-                let Some((constant, call, kind)) = tested(context, *comparison, &run.values, &active) else { continue };
-                let Some(label) = names::around(context, body) else { return };
-                let message = format!("The return value of {call} in method {label} is converted to {kind} before comparison to {constant}.");
-                let symbol = format!("{}|{}@{call}", place::function(&call), context.resolver.scope.package);
-                let listed = vec![call.clone(), label.clone(), kind.to_string(), constant.to_string()];
-                context.report_listed(PATTERN, *comparison, compare::lines::line(context, *comparison), message, symbol, 2, listed);
-                return;
-            }
+    run.events.sort_by_key(|(key, _, _)| *key);
+    run.events.iter().find_map(|(_, comparison, active)| {
+        let (constant, call, kind) = tested(context, *comparison, &run.values, active)?;
+        Some(Hit { comparison: *comparison, call, kind, constant })
+    })
+}
+
+/// One finding for the compiled method `label`, at the first hit of its pieces of code.
+fn report<'a>(context: &Context<'a>, label: String, hit: Option<Hit<'a>>) {
+    let Some(Hit { comparison, call, kind, constant }) = hit else { return };
+    let message = format!("The return value of {call} in method {label} is converted to {kind} before comparison to {constant}.");
+    let symbol = format!("{}|{}@{call}", place::function(&call), context.resolver.scope.package);
+    let listed = vec![call.clone(), label, kind.to_string(), constant.to_string()];
+    context.report_listed(PATTERN, comparison, compare::lines::line(context, comparison), message, symbol, 2, listed);
+}
+
+fn delegates(constructor: Node) -> bool {
+    let first = constructor.child_by_field_name("body").and_then(|body| named_children(body).into_iter().find(|part| !part.kind().ends_with("comment")));
+    first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && first.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this"))
+}
+
+/// The code a member adds to the constructors (`fixed` false) or to the static initializer: an initializer block,
+/// or the value of each field it declares.
+fn pieces<'a>(member: Node<'a>, fixed: bool) -> Vec<Node<'a>> {
+    match member.kind() {
+        "block" if !fixed => vec![member],
+        "static_initializer" if fixed => children(member).into_iter().filter(|part| part.kind() == "block").collect(),
+        "field_declaration" if crate::java::helpers::has_modifier(member, "static") == fixed => {
+            children(member).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|part| part.child_by_field_name("value")).collect()
         }
+        _ => Vec::new(),
     }
 }
 
-pub fn streams<'a>(context: &Context<'a>, root: Node<'a>) {
+/// The constructors of a class, and its static initializer, with the initializer code javac copies into them.
+fn constructors<'a>(context: &Context<'a>, class: Node<'a>) {
+    let anonymous = matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    if !(anonymous || matches!(class.kind(), "class_declaration" | "enum_declaration" | "record_declaration")) {
+        return;
+    }
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
+    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let members = place::members(body);
+    let initializers: Vec<Node> = members.iter().flat_map(|member| pieces(*member, false)).collect();
+    let statics: Vec<Node> = members.iter().flat_map(|member| pieces(*member, true)).collect();
+    let mut found: Vec<Option<Node>> = members.iter().copied().filter(|member| member.kind() == "constructor_declaration").map(Some).collect();
+    if found.is_empty() && !initializers.is_empty() {
+        found.push(None);
+    }
+    for constructor in found {
+        let label = if anonymous { Some(names::anonymous(context, own, class)) } else { statements::member_label(context, own, class, constructor.unwrap_or(class)) };
+        let own_code = constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
+        let before = constructor.is_none_or(|constructor| !delegates(constructor));
+        let first = before.then_some(&initializers).into_iter().flatten().find_map(|piece| check(context, *piece, *piece));
+        let hit = first.or_else(|| own_code.filter(|(_, body)| !children(*body).is_empty()).and_then(|(constructor, body)| check(context, constructor, body)));
+        if let Some(label) = label {
+            report(context, label, hit);
+        }
+    }
+    if !statics.is_empty() {
+        let binary = names::binary(context, own);
+        let simple = binary.rsplit(['.', '$']).next().unwrap_or(&binary).to_string();
+        let hit = statics.iter().find_map(|piece| check(context, *piece, *piece));
+        report(context, format!("{binary}.<static initializer for {simple}>()"), hit);
+    }
+}
+
+pub fn streams<'a>(context: &Context<'a>, root: Node<'a>, declared: &[Node<'a>]) {
     if !context.wants(&[PATTERN]) {
         return;
     }
@@ -265,6 +329,13 @@ pub fn streams<'a>(context: &Context<'a>, root: Node<'a>) {
         if children(body).is_empty() {
             continue;
         }
-        check(context, declaration, body);
+        let hit = check(context, declaration, body);
+        if hit.is_some() {
+            let Some(label) = names::around(context, body) else { continue };
+            report(context, label, hit);
+        }
+    }
+    for class in declared {
+        constructors(context, *class);
     }
 }
