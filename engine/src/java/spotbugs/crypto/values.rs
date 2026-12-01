@@ -129,6 +129,54 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
     }
 }
 
+/// The string constants SpotBugs' DES_USAGE sees while the expression is evaluated, measured on test code: DES_USAGE
+/// looks at the constants the method loads, not at the operand stack, so a literal handed through `new String(..)`,
+/// `String.valueOf`, `toUpperCase`, `substring` or a method of the code's own still counts, and so does one stored in
+/// a local. A `+` or `?:` is not followed.
+pub fn loaded(context: &Context, node: Node) -> Vec<String> {
+    let mut found = Vec::new();
+    loaded_into(context, node, 0, &mut found);
+    found
+}
+
+fn loaded_into(context: &Context, node: Node, depth: usize, found: &mut Vec<String>) {
+    let node = unwrap(node);
+    if depth > DEPTH {
+        return;
+    }
+    if let Some(text) = context.resolver.constant_string(node) {
+        found.push(text);
+        return;
+    }
+    match node.kind() {
+        "cast_expression" => {
+            if let Some(value) = node.child_by_field_name("value") {
+                loaded_into(context, value, depth + 1, found);
+            }
+        }
+        "method_invocation" | "object_creation_expression" => {
+            let given = node.child_by_field_name("object").into_iter().chain(node.child_by_field_name("arguments").map(|arguments| crate::engine::source::named_children(arguments)).unwrap_or_default());
+            for part in given {
+                loaded_into(context, part, depth + 1, found);
+            }
+        }
+        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => {
+            let Some(body) = ancestor(node, BODIES) else { return };
+            for store in reaching(node, &writes(context, body, context.text(node)), body) {
+                let given = match store.kind() {
+                    "variable_declarator" => store.child_by_field_name("value"),
+                    "assignment_expression" if store.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => store.child_by_field_name("right"),
+                    _ => None,
+                };
+                if let Some(given) = given {
+                    loaded_into(context, given, depth + 1, found);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Whether the local is declared without a value in the body, so that javac makes every path store into it first.
 fn declared_empty(context: &Context, body: Node, name: &str) -> bool {
     let mut found = false;
