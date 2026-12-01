@@ -27,7 +27,7 @@ fn loop_start(usage: Node, store: Node, body: Node) -> Option<usize> {
 /// around the use: the declarator or assignment itself, so that a compound assignment keeps its operator.
 pub fn stores<'t>(context: &Context, usage: Node<'t>, name: &str) -> Vec<Node<'t>> {
     let Some(body) = ancestor(usage, BODIES) else { return Vec::new() };
-    reaching(usage, &writes(context, body, name), body)
+    reach(usage, &writes(context, body, name), body, covering(context, usage, body, name))
 }
 
 /// Every declarator with a value, assignment and update of a name in a body, in the order they are written.
@@ -49,6 +49,10 @@ pub fn writes<'t>(context: &Context, body: Node<'t>, name: &str) -> Vec<Node<'t>
 
 /// Which of the writes of a local reach a use, as `stores` counts them.
 pub fn reaching<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>) -> Vec<Node<'t>> {
+    reach(usage, writes, body, None)
+}
+
+fn reach<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>, cover: Option<Node<'t>>) -> Vec<Node<'t>> {
     let mut found: Vec<(usize, Node)> = Vec::new();
     for node in writes.iter().copied() {
         let at = if node.end_byte() <= usage.start_byte() { Some(node.start_byte()) } else { loop_start(usage, node, body) };
@@ -58,8 +62,96 @@ pub fn reaching<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>) -> Vec
     }
     found.sort_by_key(|(at, _)| *at);
     let found: Vec<Node> = found.into_iter().map(|(_, node)| node).collect();
-    let first = found.iter().rposition(|store| store.end_byte() <= usage.start_byte() && always_before(*store, usage, body)).unwrap_or(0);
+    let mut first = found.iter().rposition(|store| store.end_byte() <= usage.start_byte() && always_before(*store, usage, body)).unwrap_or(0);
+    if let Some(cover) = cover {
+        if let Some(inside) = found.iter().position(|store| store.start_byte() >= cover.start_byte()) {
+            first = first.max(inside);
+        }
+    }
     found[first..].to_vec()
+}
+
+/// The last `if`/`else`, `switch` with a `default` or `try` before a use that gives the local a value on every path
+/// through it, so that the stores before it no longer reach the use.
+fn covering<'t>(context: &Context, usage: Node<'t>, body: Node<'t>, name: &str) -> Option<Node<'t>> {
+    let mut best: Option<Node> = None;
+    walk(body, |node| {
+        let compound = matches!(node.kind(), "if_statement" | "switch_expression" | "switch_statement" | "try_statement");
+        if compound && node.end_byte() <= usage.start_byte() && best.is_none_or(|b| node.end_byte() >= b.end_byte()) && always_before(node, usage, body) && stores_on_every_path(context, node, name) {
+            best = Some(node);
+        }
+    });
+    best
+}
+
+fn plain_store(context: &Context, node: Node, name: &str) -> bool {
+    let named = |field: &str| node.child_by_field_name(field).is_some_and(|left| left.kind() == "identifier" && context.text(left) == name);
+    match node.kind() {
+        "assignment_expression" => named("left") && operator(context, node) == "=",
+        "variable_declarator" => node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) && node.child_by_field_name("value").is_some(),
+        _ => false,
+    }
+}
+
+/// Whether every path through a statement ends having stored the local with `=` or an initializer. Conservative: a
+/// `break` or `continue` that is not the last statement of its block voids the answer.
+fn stores_on_every_path(context: &Context, node: Node, name: &str) -> bool {
+    match node.kind() {
+        "expression_statement" | "local_variable_declaration" => named_children(node).iter().any(|part| plain_store(context, *part, name) || part.kind() == "variable_declarator" && plain_store(context, *part, name)),
+        "block" | "switch_block_statement_group" => sequence(context, &named_children(node), name),
+        "if_statement" => {
+            let (Some(then), Some(other)) = (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) else { return false };
+            stores_on_every_path(context, then, name) && stores_on_every_path(context, other, name)
+        }
+        "switch_expression" | "switch_statement" => {
+            let Some(block) = node.child_by_field_name("body") else { return false };
+            let groups: Vec<Node> = named_children(block).into_iter().filter(|group| group.kind() == "switch_block_statement_group").collect();
+            let default = groups.iter().any(|group| named_children(*group).iter().any(|label| label.kind() == "switch_label" && context.text(*label).trim() == "default"));
+            let last = groups.last().copied();
+            default && named_children(block).iter().all(|group| group.kind() == "switch_block_statement_group") && groups.iter().all(|group| {
+                let parts: Vec<Node> = named_children(*group).into_iter().filter(|part| part.kind() != "switch_label").collect();
+                let falls_through = Some(*group) != last && parts.last().is_none_or(|part| !matches!(part.kind(), "break_statement" | "return_statement" | "throw_statement"));
+                falls_through && parts.iter().all(|part| part.kind() != "break_statement" && !has_jump(*part)) || sequence(context, &parts, name)
+            })
+        }
+        "try_statement" => {
+            if node.child_by_field_name("resources").is_some() {
+                return false;
+            }
+            let Some(body) = node.child_by_field_name("body") else { return false };
+            let finally = named_children(node).into_iter().find(|part| part.kind() == "finally_clause").and_then(|clause| named_children(clause).into_iter().find(|part| part.kind() == "block"));
+            if finally.is_some_and(|block| stores_on_every_path(context, block, name)) {
+                return true;
+            }
+            let catches: Vec<Node> = named_children(node).into_iter().filter(|part| part.kind() == "catch_clause").collect();
+            let first = named_children(body).into_iter().next();
+            // A first statement that cannot throw is stored before any catch can see the local.
+            let safe = first.is_some_and(|first| first.kind() == "expression_statement" && named_children(first).iter().any(|part| plain_store(context, *part, name) && part.child_by_field_name("right").is_some_and(|value| matches!(value.kind(), "identifier" | "decimal_integer_literal" | "character_literal"))));
+            let catches_store = catches.iter().all(|clause| clause.child_by_field_name("body").is_some_and(|block| stores_on_every_path(context, block, name)));
+            stores_on_every_path(context, body, name) && (safe || catches_store)
+        }
+        _ => false,
+    }
+}
+
+/// A run of statements stores the local on every path when one of them does, with no jump out before it.
+fn sequence(context: &Context, parts: &[Node], name: &str) -> bool {
+    for (at, part) in parts.iter().enumerate() {
+        if stores_on_every_path(context, *part, name) {
+            return true;
+        }
+        let last = at + 1 == parts.len();
+        if has_jump(*part) && !(last && matches!(part.kind(), "break_statement")) {
+            return false;
+        }
+    }
+    false
+}
+
+fn has_jump(node: Node) -> bool {
+    let mut found = false;
+    walk(node, |part| found |= matches!(part.kind(), "break_statement" | "continue_statement"));
+    found
 }
 
 pub fn local(context: &Context, node: Node) -> bool {
