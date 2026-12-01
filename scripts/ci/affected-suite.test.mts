@@ -3,13 +3,20 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { selectSuiteJobs } from './affected-suite.mts';
+import { selectWorkflowJobs } from './affected-jobs.mts';
+import { selectSuiteJobs, suiteOutputs } from './affected-suite.mts';
+import { PULL_REQUEST } from './workflow-script.mts';
 import { fieldAt } from '../json/fields.mts';
 import { suiteFlag } from '../test-shards/e2e-gates.mts';
+import { actionsScript } from '../test-support/actions-script.mts';
 import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const NODE_RUN_TIMEOUT_MS = 30_000;
+const DEPTH = 16;
+const LONG_FOLDER = `core/${'nested-folder/'.repeat(DEPTH)}`;
+const UP_TO_CORE = '../'.repeat(DEPTH);
+const CROWD = 500;
 
 describe('selectSuiteJobs', () => {
   const repoFiles = [
@@ -105,6 +112,75 @@ describe('selectSuiteJobs', () => {
       files: undefined,
       shards: [1, 2, 3],
     });
+  });
+
+  it('runs every shard when the selected files are too many to hand to the next job', () => {
+    const crowd = Array.from(
+      { length: CROWD },
+      (_, index) => `${LONG_FOLDER}${String(index)}.test.mts`,
+    );
+    const selection = pick({
+      repoFiles: ['core/a.mts', ...crowd],
+      options: {
+        ...options,
+        read: (file) => (file === 'core/a.mts' ? '' : `import '${UP_TO_CORE}a.mts';`),
+      },
+    });
+
+    expect(selection).toEqual({
+      run: true,
+      reason: `${String(CROWD)} selected files are too many to pass on, so everything runs`,
+      files: undefined,
+      shards: [1, 2, 3],
+    });
+  });
+});
+
+describe('suiteOutputs', () => {
+  it('passes no file list when the whole suite runs, and the selected files otherwise', () => {
+    expect(suiteOutputs({ run: true, reason: 'push', files: undefined, shards: [1, 2] })).toEqual({
+      run: 'true',
+      files: '',
+      shards: '[1,2]',
+    });
+    expect(suiteOutputs({ run: false, reason: 'none', files: [], shards: [] })).toEqual({
+      run: 'false',
+      files: '[]',
+      shards: '[]',
+    });
+  });
+});
+
+describe('selectWorkflowJobs for a suite workflow', () => {
+  const workflow = '.github/workflows/java-e2e.yml';
+
+  it('runs every shard of a push without listing files', async () => {
+    const { calls, script } = actionsScript(workflow, { eventName: 'push' });
+
+    expect(await selectWorkflowJobs({ ...script, suite: 'java', shards: 2 })).toBe(true);
+    expect(calls).toEqual([
+      ['notice', `${workflow}: a push run checks everything.`],
+      ['setOutput', 'run', 'true'],
+      ['setOutput', 'files', ''],
+      ['setOutput', 'shards', '[1,2]'],
+    ]);
+  });
+
+  it('runs the one shard of a labelled pull request after listing its files', async () => {
+    const { calls, script } = actionsScript(workflow, {
+      eventName: PULL_REQUEST,
+      files: [{ filename: 'core/a.mts' }],
+      labels: ['run-all-ci'],
+    });
+
+    expect(await selectWorkflowJobs({ ...script, suite: 'unit' })).toBe(true);
+    expect(calls).toEqual([
+      ['paginate', 'listFiles', { owner: 'owner', repo: 'repo', pull_number: 7, per_page: 100 }],
+      ['notice', `${workflow}: the pull request has the run-all-ci label, so everything runs.`],
+      ['setOutput', 'run', 'true'],
+      ['setOutput', 'files', ''],
+      ['setOutput', 'shards', '[1]'],
+    ]);
   });
 });
 

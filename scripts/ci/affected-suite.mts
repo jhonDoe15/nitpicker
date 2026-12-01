@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { gitLines } from './git-listing.mts';
-import type { Options } from './selector/areas.mts';
-import { select } from './selector/select.mts';
+import { type Options, byLanguage } from './selector/areas.mts';
+import { type Selection, select } from './selector/select.mts';
 import {
   type Changes,
   PULL_REQUEST,
@@ -15,6 +15,10 @@ import { type Durations, assignShards, readDurations } from '../test-shards/sequ
 const MAX_FILES_JSON = 100_000;
 const RUN_ALL_LABEL = 'run-all-ci';
 const GIT_LISTING_TIMEOUT_MS = 60_000;
+const PROFILES: Readonly<Record<Suite, string>> = {
+  unit: 'durations.json',
+  ...byLanguage((language) => `${language}-e2e.json`),
+};
 
 function everyShard(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index + 1);
@@ -44,7 +48,7 @@ export type SuiteRequest = {
  * large for it runs everything too.
  */
 export function selectSuiteJobs(request: SuiteRequest): SuiteSelection {
-  const { event, labels, changes, suite, shardCount } = request;
+  const { event, labels, changes, shardCount } = request;
   if (event !== PULL_REQUEST) {
     return everything(`a ${event} run checks everything`, shardCount);
   }
@@ -59,9 +63,15 @@ export function selectSuiteJobs(request: SuiteRequest): SuiteSelection {
     ...request.options,
     complete,
   });
-  if (selection.mode === 'all') {
-    return everything(selection.reason, shardCount);
-  }
+  return selection.mode === 'all'
+    ? everything(selection.reason, shardCount)
+    : suiteJobs(selection, request);
+}
+
+function suiteJobs(
+  selection: Selection,
+  { suite, shardCount, durations }: SuiteRequest,
+): SuiteSelection {
   const files = suite === 'unit' ? selection.unit : selection.e2e[suite];
   if (JSON.stringify(files).length > MAX_FILES_JSON) {
     return everything(
@@ -69,7 +79,7 @@ export function selectSuiteJobs(request: SuiteRequest): SuiteSelection {
       shardCount,
     );
   }
-  const shards = assignShards(files, request.durations, shardCount).flatMap((shard, index) =>
+  const shards = assignShards(files, durations, shardCount).flatMap((shard, index) =>
     shard.length > 0 ? [index + 1] : [],
   );
   return {
@@ -88,8 +98,16 @@ function trackedFiles(): string[] {
 }
 
 function profile(suite: Suite): Durations {
-  const name = suite === 'unit' ? 'durations' : `${suite}-e2e`;
-  return readDurations(path.resolve(import.meta.dirname, `../test-shards/${name}.json`));
+  return readDurations(path.resolve(import.meta.dirname, '../test-shards', PROFILES[suite]));
+}
+
+/** The `run`, `files` and `shards` outputs of a suite workflow's changes job. */
+export function suiteOutputs(selection: SuiteSelection): Readonly<Record<string, string>> {
+  return {
+    run: String(selection.run),
+    files: selection.files === undefined ? '' : JSON.stringify(selection.files),
+    shards: JSON.stringify(selection.shards),
+  };
 }
 
 /**
@@ -109,8 +127,8 @@ export async function selectSuite(script: WorkflowScript, suite: Suite): Promise
     durations: profile(suite),
   });
   core.notice(`${workflow}: ${selection.reason}.`);
-  core.setOutput('run', String(selection.run));
-  core.setOutput('files', selection.files === undefined ? '' : JSON.stringify(selection.files));
-  core.setOutput('shards', JSON.stringify(selection.shards));
+  for (const [name, value] of Object.entries(suiteOutputs(selection))) {
+    core.setOutput(name, value);
+  }
   return selection.run;
 }

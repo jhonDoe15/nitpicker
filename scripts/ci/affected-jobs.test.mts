@@ -3,13 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { matchesPaths, pushPaths, selectJobs, selectWorkflowJobs } from './affected-jobs.mts';
-import {
-  type ChangedFile,
-  type Changes,
-  PULL_REQUEST,
-  type WorkflowScript,
-} from './workflow-script.mts';
+import { type Changes, PULL_REQUEST } from './workflow-script.mts';
 import { fieldAt, fieldsOf, listOf } from '../json/fields.mts';
+import { type ActionsRun, actionsScript as fakeScript } from '../test-support/actions-script.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const workflowsDirectory = path.join(root, '.github/workflows');
@@ -163,42 +159,8 @@ describe('selectJobs', () => {
 describe('selectWorkflowJobs', () => {
   const workflow = '.github/workflows/java-e2e.yml';
 
-  function actionsScript({
-    eventName,
-    files,
-    failure,
-  }: {
-    readonly eventName: string;
-    readonly files?: readonly ChangedFile[];
-    readonly failure?: string;
-  }): { calls: unknown[][]; script: WorkflowScript } {
-    const calls: unknown[][] = [];
-    const github = {
-      rest: { pulls: { listFiles: 'listFiles' } },
-      paginate: (method: unknown, options: Readonly<Record<string, unknown>>) => {
-        calls.push(['paginate', method, options]);
-        return failure === undefined
-          ? Promise.resolve(files ?? [])
-          : Promise.reject(new Error(failure));
-      },
-    };
-    const context = {
-      eventName,
-      repo: { owner: 'owner', repo: 'repo' },
-      payload: { pull_request: { number: 7, changed_files: files?.length ?? 0 } },
-    };
-    const core = {
-      notice: (text: string) => {
-        calls.push(['notice', text]);
-      },
-      warning: (text: string) => {
-        calls.push(['warning', text]);
-      },
-      setOutput: (name: string, value: string) => {
-        calls.push(['setOutput', name, value]);
-      },
-    };
-    return { calls, script: { github, context, core, workflow: path.join(root, workflow) } };
+  function actionsScript(run: ActionsRun): ReturnType<typeof fakeScript> {
+    return fakeScript(path.join(root, workflow), run);
   }
 
   const listing = [
@@ -235,7 +197,10 @@ describe('selectWorkflowJobs', () => {
   });
 
   it('runs the jobs with a warning when the files cannot be listed', async () => {
-    const { calls, script } = actionsScript({ eventName: PULL_REQUEST, failure: 'rate limited' });
+    const { calls, script } = actionsScript({
+      eventName: PULL_REQUEST,
+      failure: new Error('rate limited'),
+    });
 
     expect(await selectWorkflowJobs(script)).toBe(true);
     expect(calls.slice(1)).toEqual([
