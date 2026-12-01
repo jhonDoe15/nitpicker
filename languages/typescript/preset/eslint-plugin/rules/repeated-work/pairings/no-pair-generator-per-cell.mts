@@ -47,7 +47,10 @@ function builtPair(generator: FunctionNode): TSESTree.Node | undefined {
   return found;
 }
 
-function generatorOf(sourceCode: SourceCode, call: TSESTree.Node): FunctionNode | undefined {
+function singleDefinitionNode(
+  sourceCode: SourceCode,
+  call: TSESTree.Node,
+): TSESTree.Node | null | undefined {
   if (
     call.type !== AST_NODE_TYPES.CallExpression ||
     call.callee.type !== AST_NODE_TYPES.Identifier
@@ -58,10 +61,13 @@ function generatorOf(sourceCode: SourceCode, call: TSESTree.Node): FunctionNode 
   if (definition === undefined || others.length > 0) {
     return undefined;
   }
-  const node =
-    definition.node.type === AST_NODE_TYPES.VariableDeclarator
-      ? definition.node.init
-      : definition.node;
+  return definition.node.type === AST_NODE_TYPES.VariableDeclarator
+    ? definition.node.init
+    : definition.node;
+}
+
+function generatorOf(sourceCode: SourceCode, call: TSESTree.Node): FunctionNode | undefined {
+  const node = singleDefinitionNode(sourceCode, call);
   return node?.type === AST_NODE_TYPES.FunctionDeclaration ||
     node?.type === AST_NODE_TYPES.FunctionExpression
     ? node

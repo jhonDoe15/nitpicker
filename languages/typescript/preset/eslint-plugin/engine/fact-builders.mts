@@ -9,11 +9,13 @@ export function testRootOf(options: readonly unknown[]): string {
   return typeof root === 'string' ? root : 'test';
 }
 
+function optionText(options: readonly unknown[], name: string): string {
+  return String(Reflect.get(Object(options[0]), name) ?? '');
+}
+
 export function optionFacts(...names: readonly string[]): FileFacts {
-  const text = (options: readonly unknown[], name: string): string =>
-    String(Reflect.get(Object(options[0]), name) ?? '');
   return (_filename, options) =>
-    Object.fromEntries(names.map((name) => [kebab(name), text(options, name)]));
+    Object.fromEntries(names.map((name) => [kebab(name), optionText(options, name)]));
 }
 
 export function jsonFacts(...names: readonly string[]): FileFacts {

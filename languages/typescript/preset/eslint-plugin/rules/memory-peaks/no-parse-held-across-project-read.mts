@@ -24,14 +24,19 @@ type PerFileParse = {
   readonly source: TSESTree.Identifier;
 };
 
-function perFileParse(declarator: TSESTree.VariableDeclarator): PerFileParse | undefined {
+function mapperCall(declarator: TSESTree.VariableDeclarator): TSESTree.CallExpression | undefined {
   const { init } = declarator;
-  if (
-    declarator.id.type !== AST_NODE_TYPES.Identifier ||
-    init?.type !== AST_NODE_TYPES.CallExpression ||
-    init.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    !MAPPERS.has(nameOf(init.callee.property) ?? '')
-  ) {
+  return declarator.id.type === AST_NODE_TYPES.Identifier &&
+    init?.type === AST_NODE_TYPES.CallExpression &&
+    init.callee.type === AST_NODE_TYPES.MemberExpression &&
+    MAPPERS.has(nameOf(init.callee.property) ?? '')
+    ? init
+    : undefined;
+}
+
+function perFileParse(declarator: TSESTree.VariableDeclarator): PerFileParse | undefined {
+  const init = mapperCall(declarator);
+  if (init?.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
   const [mapper] = init.arguments;

@@ -154,14 +154,16 @@ function releasedOnEveryPath(handle: Handle, fn: TSESTree.Node): boolean {
   );
 }
 
+function isListenerArgument(fn: TSESTree.Node, call: TSESTree.CallExpression): boolean {
+  const { callee } = call;
+  const name = callee.type === AST_NODE_TYPES.MemberExpression ? propertyName(callee) : undefined;
+  return call.arguments.some((argument) => argument === fn) && LISTENER_METHODS.test(name ?? '');
+}
+
 function isListenerFunction(fn: TSESTree.Node): boolean {
   const { parent } = fn;
   if (parent?.type === AST_NODE_TYPES.CallExpression) {
-    const { callee } = parent;
-    const name = callee.type === AST_NODE_TYPES.MemberExpression ? propertyName(callee) : undefined;
-    return (
-      parent.arguments.some((argument) => argument === fn) && LISTENER_METHODS.test(name ?? '')
-    );
+    return isListenerArgument(fn, parent);
   }
   return (
     parent?.type === AST_NODE_TYPES.AssignmentExpression &&
