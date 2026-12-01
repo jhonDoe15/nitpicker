@@ -120,18 +120,21 @@ describe('the project Stryker config', () => {
     const layered = (precedence: string[], base: Record<string, unknown>) =>
       layeredStrykerConfig(base, settingsFor(precedence, project));
 
-    expect(layered(['project', 'nitpicker'], own)).toEqual(
-      expect.objectContaining({
-        vitest: { configFile: 'vitest.quality.config.ts', related: true },
-      }),
-    );
-    expect(layered(['nitpicker', 'project'], own)).toEqual(
-      expect.objectContaining({ vitest: own.vitest }),
-    );
-    expect(layered(['project', 'nitpicker'], NITPICKER)).not.toHaveProperty('vitest');
-    expect(layeredStrykerConfig(own, settingsFor(['project'], PROJECT))).toEqual(
-      expect.objectContaining({ vitest: own.vitest }),
-    );
+    expect(layered(['project', 'nitpicker'], own)).toEqual({
+      ...NITPICKER,
+      vitest: { configFile: 'vitest.quality.config.ts', related: true },
+    });
+    expect(layered(['nitpicker', 'project'], own)).toEqual({ ...NITPICKER, vitest: own.vitest });
+    expect(layered(['project', 'nitpicker'], NITPICKER)).toEqual(NITPICKER);
+    expect(layeredStrykerConfig(own, settingsFor(['project'], PROJECT))).toEqual({
+      ...NITPICKER,
+      timeoutMS: 60_000,
+      concurrency: 2,
+      mutator: { excludedMutations: ['StringLiteral'] },
+      testRunnerNodeArgs: ['--experimental-vm-modules', '--max-old-space-size=4096'],
+      ignorePatterns: ['fixtures', 'reports', '!.nitpicker-diff-stryker.*'],
+      vitest: own.vitest,
+    });
   });
 
   it('rejects a vitest.related that is not true or false', () => {

@@ -106,14 +106,11 @@ export function readStrykerProjectConfig(projectRoot: string): StrykerConfig {
   );
 }
 
-// Only `vitest.related` is read from the project: the Vitest config file stays nitpicker's.
 function vitestRelated(config: StrykerConfig): StrykerConfig {
   const related = fieldOf(fieldOf(config, VITEST), RELATED);
   return related === undefined ? {} : { [VITEST]: { [RELATED]: related } };
 }
 
-// Lets a project run only the tests that import a mutated module in Stryker's initial run
-// (`related: true`) instead of its whole suite, ranked like the other project options.
 function layeredVitest(
   config: StrykerConfig,
   project: StrykerConfig,
