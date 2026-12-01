@@ -726,8 +726,22 @@ not reproduce; two tests of fields known null (`DesiredBalanceComputer` 649, `Ab
 call before a test that SpotBugs does not count (`RestCatComponentTemplateAction` 117); and 5 not looked at one by
 one yet.
 
-Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION`,
-`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE` and `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE`.
+`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (`methods/marked_params.rs`, fixtures `null_marked_params`,
+`null_locals`) reports a parameter marked as possibly null that the method dereferences on every path that leaves it
+normally. It is not on in real runs; `spotbugs-engine.mts` does not route it. As measured:
+
+- The mark: `@CheckForNull`, a nickname for it, or `@Nonnull(when = MAYBE)` is priority 1; JSR-305 or SpotBugs
+  `@Nullable` is priority 2; a plain `@Nullable` that is no nickname says nothing. A parameter without a mark of its
+  own takes the one of the method it overrides, one priority lower, so a `@Nullable` one is not reported.
+- The dereference is what the call patterns work out, so locking on the parameter, or a dereference inside a
+  `finally` or a `synchronized` block, counts. A dereference that a `catch` of `NullPointerException`,
+  `RuntimeException` or `Exception` around it would see does not (a `catch` of `Throwable` does not stop it).
+- The line is the first one of the code, the first statement, or the first inside it when that is a `try` block; for a
+  constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
+  (an explicitly typed marked lambda parameter gets nothing).
+
+Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
+`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
 
 #### Parameters handed null
 
@@ -966,7 +980,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` and `NP_GUARANTEED_DEREF` are in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is rebuilt but not on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
