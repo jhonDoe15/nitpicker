@@ -1,7 +1,8 @@
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { loggerShapesFact } from './logger-shapes-fact.mts';
 import { validationPhraseFact } from './validation-phrase-fact.mts';
-import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
+import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
+import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';
 import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
@@ -17,7 +18,7 @@ import { testSourcesFact } from './test-sources-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
 import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
-import { kebab, runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
+import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
@@ -56,28 +57,6 @@ export type EngineRule = {
   readonly conditions?: Conditions;
   readonly needs?: 'types';
 };
-
-function testRootOf(options: readonly unknown[]): string {
-  const root: unknown = Reflect.get(Object(options[0]), 'testRoot');
-  return typeof root === 'string' ? root : 'test';
-}
-
-function optionFacts(...names: readonly string[]): FileFacts {
-  const text = (options: readonly unknown[], name: string): string =>
-    String(Reflect.get(Object(options[0]), name) ?? '');
-  return (_filename, options) =>
-    Object.fromEntries(names.map((name) => [kebab(name), text(options, name)]));
-}
-
-function jsonFacts(...names: readonly string[]): FileFacts {
-  return (_filename, options) =>
-    Object.fromEntries(
-      names.map((name) => [
-        kebab(name),
-        JSON.stringify(Reflect.get(Object(options[0]), name) ?? []),
-      ]),
-    );
-}
 
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
   [
@@ -184,34 +163,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-unescaped-html-interpolation', {}],
   ['no-unescaped-pattern-translation', {}],
   ['no-unisolated-job-loop', EFFECTS],
-  [
-    'no-production-console',
-    {
-      facts: (filename, options) => ({
-        'streams-allowed': String(
-          Reflect.get(Object(options[0]), 'allowStandardStreams') === true ||
-            isCompositionRootFile({ filename, options }),
-        ),
-      }),
-    },
-  ],
-  [
-    'no-branch-in-composition-root',
-    {
-      facts: (filename, options) => ({
-        'composition-root': String(isCompositionRootFile({ filename, options })),
-      }),
-    },
-  ],
-  [
-    'no-process-access-outside-composition-root',
-    {
-      facts: (filename, options, project) => ({
-        'composition-root': String(isCompositionRootFile({ filename, options })),
-        ...optionFacts('allowImportMetaEnv', 'allowBundlerEnv')(filename, options, project),
-      }),
-    },
-  ],
+  ...COMPOSITION_ROOT_RULES,
   ['no-secret-in-log', {}],
   ['no-send-without-return', {}],
   ['no-server-or-worker-per-test', { facts: runnerWords('sharedSetupHook') }],

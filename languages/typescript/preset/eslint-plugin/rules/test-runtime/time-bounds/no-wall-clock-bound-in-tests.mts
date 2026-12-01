@@ -49,8 +49,6 @@ function expectSubject(node: TSESTree.Node): TSESTree.Node | undefined {
   return undefined;
 }
 
-// A comparison bounds the duration from above or below depending on which side holds it, so both
-// readings are offered and the caller keeps the one whose duration side is a measured duration.
 function comparison(node: TSESTree.Node | undefined): Bound[] {
   if (
     node?.type !== AST_NODE_TYPES.BinaryExpression ||
@@ -124,7 +122,9 @@ export const rule: TSESLint.RuleModule<'wallClockBound'> = {
           setsFakeClock(apis, node) ||
           fakeTimerChange(apis, node)?.fake === true ||
           replacesClock(node);
-        bounds.push(...matcherBound(node), ...assertBound(node));
+        for (const bound of [matcherBound(node), assertBound(node)].flat()) {
+          bounds.push(bound);
+        }
       },
       AssignmentExpression(node) {
         visitors.AssignmentExpression(node);

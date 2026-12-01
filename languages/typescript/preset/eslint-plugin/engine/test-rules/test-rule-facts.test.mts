@@ -19,7 +19,10 @@ function factsOf(rule: string, filename: string, options: readonly unknown[] = [
 describe('facts of the test rules on the engine', () => {
   it('marks a file under a test root integration folder as an integration test', () => {
     expect(
-      factsOf('integration-test-uses-approved-harness', 'C:\\project\\test\\integration\\a.test.ts'),
+      factsOf(
+        'integration-test-uses-approved-harness',
+        'C:\\project\\test\\integration\\a.test.ts',
+      ),
     ).toEqual({
       integration: 'true',
       'approved-functions': 'null',
@@ -76,12 +79,13 @@ describe('facts of the test rules on the engine', () => {
     expect(setup('vitest', '/project/test/setup.ts')).toBe(false);
   });
 
-  it('skips the container teardown fixture module for the container rules', () => {
-    for (const rule of ['bounded-container-teardown', 'container-pause-requires-finally-unpause']) {
+  it.each(['bounded-container-teardown', 'container-pause-requires-finally-unpause'])(
+    'skips the container teardown fixture module for %s',
+    (rule) => {
       expect(factsOf(rule, '/project/test/fixtures/container-teardown.ts')).toEqual({
         fixture: 'true',
       });
       expect(factsOf(rule, '/project/test/a.test.ts')).toEqual({ fixture: 'false' });
-    }
-  });
+    },
+  );
 });

@@ -28,7 +28,6 @@ function isIntegrationTest(filename: string): boolean {
   return layout.testRoots.some((root) => normalized.includes(`/${root}/integration/`));
 }
 
-// The container fixture module (`container-teardown.ts`) wraps the calls these rules forbid, so it is skipped.
 function containerFixtureFact(filename: string): Record<string, string> {
   return { fixture: String(layout.isTestFixture(filename, 'container-teardown.ts')) };
 }
@@ -71,7 +70,13 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'no-partial-output-assertion',
     {
-      facts: runnerWords('wholeOutput', 'fragmentForms', 'wholeValue', 'partialForms', 'variedField'),
+      facts: runnerWords(
+        'wholeOutput',
+        'fragmentForms',
+        'wholeValue',
+        'partialForms',
+        'variedField',
+      ),
     },
   ],
   [
