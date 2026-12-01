@@ -29,6 +29,7 @@ import {
   CALENDAR_PATTERNS,
   CIRCUIT_PATTERNS,
   FLOAT_PATTERNS,
+  SELF_COMPARISON_PATTERNS,
 } from './tail/spotbugs-tail-logic-placed.mts';
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
 import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
@@ -177,6 +178,7 @@ export const ON_ENGINE: readonly string[] = [
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
   ...ASSIGNMENT_PATTERNS,
+  ...SELF_COMPARISON_PATTERNS,
   ...RESOURCE_PATTERNS,
   ...COMPARATOR_PATTERNS,
   STRING_CONCATENATION,
