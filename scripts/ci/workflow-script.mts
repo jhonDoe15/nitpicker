@@ -1,4 +1,4 @@
-import type { Language } from './affected-tests.mts';
+import type { Language } from './selector/areas.mts';
 
 export type ChangedFile = { readonly filename: string; readonly previous_filename?: string };
 

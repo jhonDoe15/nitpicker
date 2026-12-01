@@ -1,7 +1,6 @@
 import { dynamicImports } from '../graph/import-graph.mts';
 import { matchesPaths } from '../graph/paths.mts';
-import type { Options } from './areas.mts';
-import { type Model, ancestors, createModel } from './model.mts';
+import { type Model, ancestors } from './model.mts';
 
 export type ComputedImportAudit = {
   readonly unlisted: readonly string[];
@@ -43,13 +42,6 @@ export function unreviewedIn(model: Model): ComputedImportAudit {
   return { unlisted, stale };
 }
 
-export function unreviewedComputedImports(
-  repoFiles: readonly string[],
-  options: Options = {},
-): ComputedImportAudit {
-  return unreviewedIn(createModel(repoFiles, options));
-}
-
 /** The files that no test, rule or run-everything entry accounts for, in a model of the checkout. */
 export function unaccountedIn(model: Model): string[] {
   return model.repoFiles.filter(
@@ -62,8 +54,4 @@ export function unaccountedIn(model: Model): string[] {
         model.areas.rules.some((rule) => matchesPaths(file, rule.paths))
       ),
   );
-}
-
-export function unaccountedFiles(repoFiles: readonly string[], options: Options = {}): string[] {
-  return unaccountedIn(createModel(repoFiles, options));
 }

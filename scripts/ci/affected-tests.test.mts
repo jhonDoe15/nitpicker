@@ -1,19 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  type Areas,
-  type Selection,
-  createModel,
-  loadAreas,
-  select,
-  selectIn,
-  unaccountedFiles,
-  unreviewedComputedImports,
-} from './affected-tests.mts';
 import { OPAQUE_IMPORT } from './graph/import-graph.mts';
 import { matchesPaths } from './graph/paths.mts';
-import { ancestors } from './selector/model.mts';
+import { type Areas, loadAreas } from './selector/areas.mts';
+import { unaccountedIn, unreviewedIn } from './selector/audit.mts';
+import { ancestors, createModel } from './selector/model.mts';
 import { random, tracked } from './selector/sampling.mts';
+import { type Selection, select, selectIn } from './selector/select.mts';
 import { suiteFlag } from '../test-shards/e2e-gates.mts';
 
 const AREAS: Areas = {
@@ -240,13 +233,28 @@ describe('select on a small repository', () => {
       };
 
       expect(
-        unreviewedComputedImports(Object.keys(changedCall), {
-          areas,
-          read: (file) => changedCall[file] ?? '',
-        }),
+        unreviewedIn(
+          createModel(Object.keys(changedCall), { areas, read: (file) => changedCall[file] ?? '' }),
+        ),
       ).toEqual({
         unlisted: ['core/project.mts:2 import(otherPath)'],
         stale: ['core/project.mts import(configPath)'],
+      });
+    });
+
+    it('names every computed call when test-areas.json reviews none', () => {
+      const model = createModel(Object.keys(files), {
+        areas: AREAS,
+        read: (file) => files[file] ?? '',
+      });
+
+      expect(unreviewedIn(model)).toEqual({
+        unlisted: [
+          'core/project.mts:1 import(configPath)',
+          'core/registry.mts:1 import(entryOf(name))',
+          'core/unsure.mts:1 import(somewhere)',
+        ],
+        stale: [],
       });
     });
   });
@@ -364,11 +372,11 @@ describe('select on this repository', () => {
   }
 
   it('has every computed import() and require() reviewed in test-areas.json, and no stale review', () => {
-    expect(unreviewedComputedImports(files)).toEqual({ unlisted: [], stale: [] });
+    expect(unreviewedIn(model)).toEqual({ unlisted: [], stale: [] });
   });
 
   it('has every file reached by a test, named by a rule, or in the run-everything list', () => {
-    expect(unaccountedFiles(files)).toEqual([]);
+    expect(unaccountedIn(model)).toEqual([]);
   });
 
   it('selects exactly the tests whose dependency set holds a changed path, for 200 seeded random changes', () => {

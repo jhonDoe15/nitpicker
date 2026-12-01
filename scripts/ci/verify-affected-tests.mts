@@ -1,13 +1,8 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createVitest } from 'vitest/node';
-import {
-  type Model,
-  type Selection,
-  createModel,
-  dependenciesIn,
-  selectIn,
-} from './affected-tests.mts';
+import { type Model, createModel, dependenciesIn } from './selector/model.mts';
+import { type Selection, selectIn } from './selector/select.mts';
 import { random, tracked } from './selector/sampling.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');

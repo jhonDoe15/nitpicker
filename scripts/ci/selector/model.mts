@@ -163,19 +163,3 @@ export function createModel(repoFiles: readonly string[], options: Options): Mod
 export function dependenciesIn(model: Model, test: string): ReadonlySet<string> {
   return new Set(model.closures.get(test)?.keys());
 }
-
-/** For the graph invariants in tests: the dependency set of a test, with deleted-path nodes. */
-export function dependenciesOf(
-  test: string,
-  repoFiles: readonly string[],
-  options: Options = {},
-): ReadonlySet<string> {
-  return dependenciesIn(createModel(repoFiles, options), test);
-}
-
-export function testFilesOf(
-  repoFiles: readonly string[],
-  options: Options = {},
-): readonly string[] {
-  return createModel(repoFiles, options).tests;
-}

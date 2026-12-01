@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { type Options, select } from './affected-tests.mts';
 import { gitLines } from './git-listing.mts';
+import type { Options } from './selector/areas.mts';
+import { select } from './selector/select.mts';
 import {
   type Changes,
   PULL_REQUEST,
@@ -38,7 +39,7 @@ export type SuiteRequest = {
 /**
  * The tests of one suite that a pull request can affect, and the shards that hold them. Everything
  * runs for any event but a pull request, for a pull request labelled `run-all-ci`, and whenever
- * the changed files cannot be trusted or selected (select in affected-tests.mts). GitHub hands a
+ * the changed files cannot be trusted or selected (select in selector/select.mts). GitHub hands a
  * job output to a step through the environment, which Linux caps at 128 KB, so a selection too
  * large for it runs everything too.
  */
