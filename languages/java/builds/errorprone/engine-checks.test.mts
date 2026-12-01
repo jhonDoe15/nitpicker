@@ -19,11 +19,15 @@ import {
 } from './engine-arguments.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
 import { ENGINE_CHECKS, engineChecksFor, NULL_AWAY, wholeReason } from './engine-checks.mts';
+import { remainingChecks } from './skip/source-set-plan.mts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
 const IMMUTABLE = 'Immutable';
 const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
-const IN_REACH = ENGINE_CHECKS.filter((check) => !IMMUTABLE_NAMED.includes(check));
+const REQUIRE_MARKING = 'RequireExplicitNullMarking';
+const IN_REACH = ENGINE_CHECKS.filter(
+  (check) => !IMMUTABLE_NAMED.includes(check) && check !== REQUIRE_MARKING,
+);
 const WITHOUT_NULL_AWAY = IN_REACH.filter((check) => check !== NULL_AWAY);
 const projectWith = useTempProjects('nitpicker-errorprone-checks-');
 
@@ -79,6 +83,19 @@ describe('engineChecksFor', () => {
     });
   });
 
+  it('runs RequireExplicitNullMarking on the engine only when the project makes it report', () => {
+    const own = classesIn('demo');
+    const checksWith = (...flags: readonly string[]): readonly string[] =>
+      engineChecksFor(setOf(headWith(own, ...flags.map((flag) => `--errorprone-flag=${flag}`))))
+        .checks;
+
+    expect(checksWith(`-Xep:${REQUIRE_MARKING}:WARN`)).toContain(REQUIRE_MARKING);
+    expect(checksWith('-XepAllSuggestionsAsWarnings')).toContain(REQUIRE_MARKING);
+    expect(checksWith(`-Xep:${REQUIRE_MARKING}:ERROR`)).not.toContain(REQUIRE_MARKING);
+    expect(checksWith()).not.toContain(REQUIRE_MARKING);
+    expect(remainingChecks(setOf(headWith(own)), checksWith())).not.toContain(REQUIRE_MARKING);
+  });
+
   it('leaves the checks the project turns off or raises to errors off the engine, the last level winning', () => {
     const head = headWith(
       classesIn('demo'),
@@ -95,7 +112,7 @@ describe('engineChecksFor', () => {
         `-Xep:${IMMUTABLE}:WARN`,
       ],
     ).map((line) => (line.startsWith('-Xep') ? `--errorprone-flag=${line}` : line));
-    const leftOut = ['SystemOut', 'EmptyCatch', NULL_AWAY];
+    const leftOut = ['SystemOut', 'EmptyCatch', NULL_AWAY, REQUIRE_MARKING];
 
     expect(engineChecksFor(setOf(head))).toStrictEqual({
       checks: ENGINE_CHECKS.filter((check) => !leftOut.includes(check)),

@@ -81,6 +81,8 @@ shows the type annotations the way javac prints them.
 
 - The other ported checks stay with Error Prone: it ends their messages with a `Did you mean ...?` sentence
   made from its suggested fix, which the engine does not write yet.
+- `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `NP_EP_ONLY` names it, which the
+  Error Prone step does for a project that raises it to a warning; it reads `@NullMarked` on a source `module-info.java` too.
 - A source set stays with Error Prone as a whole when an annotation processor runs in its compile (Lombok and
   generated sources change what the compiler sees), when the project passes Error Prone options other than
   check levels, when the engine cannot read one of its files, or when the engine fails.

@@ -9,7 +9,7 @@ import {
   TESTED_LOMBOK,
   type ArgumentSet,
 } from './engine-arguments.mts';
-import { NOT_DISABLEABLE, type CheckLevels } from './options/check-levels.mts';
+import { NOT_DISABLEABLE, QUIET_AT_SUGGESTION, type CheckLevels } from './options/check-levels.mts';
 import { optionReaders, unsupportedOption } from './options/project-options.mts';
 import { runnerLevels } from './options/runner-levels.mts';
 import { immutableInReach } from './skip/runner-checks.mts';
@@ -79,6 +79,10 @@ export function wholeReason(
 
 function runsOnEngine(check: string, levels: CheckLevels): boolean {
   const level = levels.get(check);
+  // A companion check at its default suggestion level reports nothing, so there is nothing for the engine to run.
+  if (level === 'SUGGESTION' && QUIET_AT_SUGGESTION.includes(check)) {
+    return false;
+  }
   return level !== undefined && (level !== 'ERROR' || NOT_DISABLEABLE.has(check));
 }
 

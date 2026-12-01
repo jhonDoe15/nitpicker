@@ -214,6 +214,13 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(ClassInfo { flags, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
         }
     }
+    // A `module-info.java` marks its module the way a `package-info.java` marks its package.
+    for (file, scope) in files.iter().zip(&scopes) {
+        let module = crate::engine::source::children(file.tree.root_node()).into_iter().find(|part| part.kind() == "module_declaration");
+        if let Some(module) = module.filter(|_| file.path.ends_with("module-info.java")) {
+            index.module_flags |= Resolver::new(&index, file, scope).marks(module);
+        }
+    }
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();

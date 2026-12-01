@@ -188,6 +188,10 @@ Part of the [Java preset guide](../java-preset.md).
   and fields a `@PostConstruct` method sets. A plain bean whose field
   only a setter assigns keeps the finding. Without main classes in a named package,
   `CheckReturnValue` keeps its defaults and NullAway is off.
+- **RequireExplicitNullMarking.** NullAway's check that each top-level class is `@NullMarked` or `@NullUnmarked` itself, in its
+  package or in its module. It is silent at its default suggestion level, so it exists only in a project that turns it on
+  (`-Xep:RequireExplicitNullMarking:WARN` or `-XepAllSuggestionsAsWarnings`); the engine then runs it, reading a
+  `module-info.java` among the sources.
 - **Annotated classes.** The runner records, for every diagnostic, the annotations of every
   class around it (so a nested or anonymous class of an exempt class is exempt too),
   meta-annotations included (`classAnnotations` in `errorprone.json`,
