@@ -3,65 +3,23 @@ import { COOKIE_PLACED } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PLACED } from './crypto/spotbugs-crypto-placed.mts';
 import { EQUALITY_PLACED } from './equality/spotbugs-equality-placed.mts';
 import { DUMB_PLACED } from './spotbugs-dumb-placed.mts';
+import type { Placed } from './spotbugs-placed-type.mts';
 import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
+import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
+import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 
-export type Placed = {
-  readonly text: string;
-  readonly levels: Readonly<Record<number, string>>;
-  readonly classNamed?: readonly number[];
-  readonly placement?: 'arguments' | 'relative' | 'shown';
-  readonly fieldsUnderMethod?: true;
-};
-
 const RELATIVE = 'relative';
-const NAMED_PLACEMENT: Readonly<Record<NonNullable<Placed['placement']>, boolean>> = {
-  arguments: false,
-  relative: true,
-  shown: true,
-};
-
-export function placesByName(placed: Placed): boolean {
-  return placed.placement !== undefined && NAMED_PLACEMENT[placed.placement];
-}
-
-export function placesByArguments(placed: Placed): boolean {
-  return placed.placement === 'arguments';
-}
-
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';
-const INJECTION_LEVELS = { 1: WARNING, 2: WARNING };
 
-export const INJECTIONS: readonly string[] = [
-  'PATH_TRAVERSAL_IN',
-  'PATH_TRAVERSAL_OUT',
-  'SQL_INJECTION_JDBC',
-  'SQL_INJECTION_SPRING_JDBC',
-  'SQL_INJECTION_JPA',
-  'COMMAND_INJECTION',
-  'LDAP_INJECTION',
-  'SCALA_PATH_TRAVERSAL_IN',
-  'SCALA_COMMAND_INJECTION',
-  'UNVALIDATED_REDIRECT',
-  'URLCONNECTION_SSRF_FD',
-];
+export const HASH_COMPARISONS: readonly string[] = ['UNSAFE_HASH_EQUALS'];
 
 export const PLACED: Readonly<Record<string, Placed>> = {
   DCN_NULLPOINTER_EXCEPTION: { text: 'NullPointerException caught', levels: { 2: NOTE } },
-  JLM_JSR166_LOCK_MONITORENTER: {
-    text: 'Synchronization performed on Lock',
-    levels: { 1: ERROR },
-    fieldsUnderMethod: true,
-  },
-  JLM_JSR166_UTILCONCURRENT_MONITORENTER: {
-    text: 'Synchronization performed on util.concurrent instance',
-    levels: { 2: ERROR },
-    fieldsUnderMethod: true,
-  },
   NP_ALWAYS_NULL: {
     text: 'Null pointer dereference',
     levels: { 1: ERROR },
@@ -69,51 +27,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',
-    levels: { 2: WARNING },
-  },
-  VO_VOLATILE_INCREMENT: {
-    text: "An increment to a volatile field isn't atomic",
-    levels: { 2: WARNING },
-  },
-  AT_STALE_THREAD_WRITE_OF_PRIMITIVE: {
-    text: 'This write of this shared primitive variable may not be visible to other threads',
-    levels: { 2: WARNING },
-  },
-  AT_NONATOMIC_64BIT_PRIMITIVE: {
-    text: 'This write of this 64-bit primitive variable may not be atomic',
-    levels: { 2: WARNING },
-  },
-  AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE: {
-    text: 'Operation on shared variable is not atomic',
-    levels: { 2: WARNING },
-  },
-  AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION: {
-    text: 'Sequence of calls to concurrent abstraction may not be atomic',
-    levels: { 2: WARNING },
-    placement: RELATIVE,
-  },
-  UG_SYNC_SET_UNSYNC_GET: {
-    text: 'Unsynchronized get method, synchronized set method',
-    levels: { 2: WARNING },
-  },
-  SWL_SLEEP_WITH_LOCK_HELD: {
-    text: 'Method calls Thread.sleep() with a lock held',
-    levels: { 2: WARNING },
-  },
-  TLW_TWO_LOCK_WAIT: {
-    text: 'Wait with two locks held',
-    levels: { 1: WARNING },
-  },
-  MWN_MISMATCHED_WAIT: {
-    text: 'Mismatched wait()',
-    levels: { 3: NOTE },
-  },
-  MWN_MISMATCHED_NOTIFY: {
-    text: 'Mismatched notify()',
-    levels: { 3: NOTE },
-  },
-  NP_SYNC_AND_NULL_CHECK_FIELD: {
-    text: 'Synchronize and null check on the same field.',
     levels: { 2: WARNING },
   },
   WMI_WRONG_MAP_ITERATOR: {
@@ -187,7 +100,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: ERROR },
     placement: RELATIVE,
   },
-  NN_NAKED_NOTIFY: { text: 'Naked notify', levels: { 2: WARNING } },
   IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD: {
     text: 'Potentially ambiguous invocation of either an inherited or outer method',
     levels: { 1: NOTE, 2: NOTE },
@@ -254,26 +166,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: NOTE },
     placement: 'shown',
   },
-  PATH_TRAVERSAL_IN: { text: 'Potential Path Traversal (file read)', levels: INJECTION_LEVELS },
-  PATH_TRAVERSAL_OUT: { text: 'Potential Path Traversal (file write)', levels: INJECTION_LEVELS },
-  SQL_INJECTION_JDBC: { text: 'Potential JDBC Injection', levels: INJECTION_LEVELS },
-  SQL_INJECTION_SPRING_JDBC: {
-    text: 'Potential JDBC Injection (Spring JDBC)',
-    levels: INJECTION_LEVELS,
-  },
-  SQL_INJECTION_JPA: { text: 'Potential SQL/JPQL Injection (JPA)', levels: INJECTION_LEVELS },
-  COMMAND_INJECTION: { text: 'Potential Command Injection', levels: INJECTION_LEVELS },
-  LDAP_INJECTION: { text: 'Potential LDAP Injection', levels: INJECTION_LEVELS },
-  SCALA_PATH_TRAVERSAL_IN: {
-    text: 'Potential Path Traversal using Scala API (file read)',
-    levels: INJECTION_LEVELS,
-  },
-  SCALA_COMMAND_INJECTION: { text: 'Potential Command Injection (Scala)', levels: INJECTION_LEVELS },
-  UNVALIDATED_REDIRECT: { text: 'Unvalidated Redirect', levels: INJECTION_LEVELS },
-  URLCONNECTION_SSRF_FD: {
-    text: 'URLConnection Server-Side Request Forgery (SSRF) and File Disclosure',
-    levels: INJECTION_LEVELS,
-  },
+  UNSAFE_HASH_EQUALS: { text: 'Unsafe hash equals', levels: { 2: WARNING } },
   NM_METHOD_NAMING_CONVENTION: {
     text: 'Method names should start with a lower case letter',
     levels: { 2: NOTE },
@@ -337,4 +230,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...TLS_PLACED,
   ...COOKIE_PLACED,
   ...EQUALITY_PLACED,
+  ...THREADS_PLACED,
+  ...TAINT_PLACED,
 };

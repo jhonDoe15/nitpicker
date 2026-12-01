@@ -74,11 +74,22 @@ fn statements(block: Node) -> Vec<Node> {
 
 const STATEMENT_HOLDERS: [&str; 10] = ["block", "constructor_body", "switch_block_statement_group", "labeled_statement", "if_statement", "while_statement", "do_statement", "for_statement", "enhanced_for_statement", "expression_statement"];
 
+/// Whether a `switch` rule belongs to a switch expression whose value is used: its parent is not a statement, or is
+/// the body of a rule of another such switch (`default -> switch (y) { ... };`), whose arms then yield values too.
+fn yields_value(arm: Node) -> bool {
+    let Some(switch) = crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).filter(|switch| switch.kind() == "switch_expression") else { return false };
+    match parent(switch) {
+        Some(used) if used.kind() == "expression_statement" => parent(used).is_some_and(|outer| outer.kind() == "switch_rule" && yields_value(outer)),
+        Some(used) => !STATEMENT_HOLDERS.contains(&used.kind()),
+        None => true,
+    }
+}
+
 /// Whether the code drops the value of a call or `new` expression.
 fn dropped(context: &Context, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
-        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).is_some_and(|switch| switch.kind() == "switch_expression" && !parent(switch).is_some_and(|used| STATEMENT_HOLDERS.contains(&used.kind())))),
+        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && yields_value(arm)),
         "field_access" | "method_invocation" if holder.child_by_field_name("object").is_some_and(|object| object.id() == node.id()) => static_member(context, holder),
         "for_statement" => ["update", "init"].iter().any(|field| holder.children_by_field_name(field, &mut holder.walk()).any(|part| part.id() == node.id())),
         "lambda_expression" => {
@@ -246,6 +257,21 @@ fn ignorable(context: &Context, call: &Call) -> bool {
     void || equals || overrides_checked || marked(call.method.flags) || context.resolver.index.get(&call.declaring).is_some_and(|info| marked(info.flags))
 }
 
+/// Whether the call packs a primitive into its varargs array (`Objects.hash(count)`), which javac boxes with a
+/// `valueOf` call: SpotBugs does not report such a dropped call as having no side effect.
+fn boxes_into_varargs(context: &Context, node: Node, call: &Call) -> bool {
+    let Some(arguments) = node.child_by_field_name("arguments") else { return false };
+    if !call.method.varargs {
+        return false;
+    }
+    let fixed = call.method.parameters.len().saturating_sub(1);
+    let mut cursor = arguments.walk();
+    arguments
+        .named_children(&mut cursor)
+        .skip(fixed)
+        .any(|argument| matches!(context.resolver.type_of(argument), Some(Type::Primitive(kind)) if kind != "void"))
+}
+
 /// The file's dropped results: bad-practice findings at once, the rest for `Effects` to settle with the whole run.
 pub fn returns(context: &Context, effects: &Effects) {
     if context.wants(&[boxes::PATTERN]) {
@@ -288,7 +314,7 @@ pub fn returns(context: &Context, effects: &Effects) {
                 let place = format!("function:{full}|{package}@{full}");
                 context.report_listed(BAD_PRACTICE, dropped.node, dropped.line, message, place, 2, vec![full.clone(), label.clone()]);
             }
-            if !side || ignorable(context, call) {
+            if !side || ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) {
                 continue;
             }
             let priority = if lost_return(context, dropped.node, call) { 1 } else { 2 } + u8::from(covered);

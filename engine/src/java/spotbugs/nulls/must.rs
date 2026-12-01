@@ -13,11 +13,17 @@ const CATCHING_NULL: &[&str] = &["NullPointerException", "RuntimeException", "Ex
 /// `RuntimeException` or `Exception`, a `finally` or a `synchronized` block around it would see does not count,
 /// nor one in a `finally` body.
 fn caught(unit: &Unit, block: usize, at: Node) -> bool {
-    let context = unit.finder.context;
-    let named = |kind: &Node| CATCHING_NULL.contains(&context.text(*kind).rsplit('.').next().unwrap_or_default());
-    let handled = unit.cfg.blocks[block].catches.iter().flatten().any(|handler| handler.types.is_empty() || handler.types.iter().any(named));
+    let handled = handled(unit, block, true);
     let within = |kinds: &[&str]| ancestor(at, kinds).is_some_and(|around| around.start_byte() >= unit.body.start_byte());
     handled || within(&["synchronized_statement"]) || within(&["finally_clause"])
+}
+
+/// Whether a `catch` of `NullPointerException`, `RuntimeException` or `Exception`, or with `finally` a `finally`, sees what
+/// the block throws.
+fn handled(unit: &Unit, block: usize, finally: bool) -> bool {
+    let context = unit.finder.context;
+    let named = |kind: &Node| CATCHING_NULL.contains(&context.text(*kind).rsplit('.').next().unwrap_or_default());
+    unit.cfg.blocks[block].catches.iter().flatten().any(|handler| (finally && handler.types.is_empty()) || handler.types.iter().any(named))
 }
 
 /// The paths a tested local copies on the way back: each taken once from a plain read of the one before.
@@ -118,7 +124,8 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
                 for effect in effects.iter().rev() {
                     match effect {
                         Effect::Deref { path: Some(path), at, .. } => {
-                            if !unit.equals_rules() || !caught(unit, block, *at) {
+                            let counted = if unit.equals_rules() { !caught(unit, block, *at) } else { !(unit.catching && handled(unit, block, false)) };
+                            if counted {
                                 set(&mut now, *path, true);
                             }
                         }

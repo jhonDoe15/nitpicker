@@ -12,6 +12,9 @@ pub struct Fact {
     pub set: Option<Set>,
     /// The constants of the tests that compared the value, with the test.
     pub constants: BTreeSet<(i128, usize)>,
+    /// A test `x > 0` or `x >= 0` of a local that javac compiles to fall through into the code it guards left the
+    /// value nonnegative, which SpotBugs remembers for comparisons of that value with a constant of 0 or less.
+    pub nonnegative: bool,
 }
 
 impl Fact {
@@ -22,7 +25,7 @@ impl Fact {
         };
         let mut constants = self.constants.clone();
         constants.extend(other.map(|other| other.constants.clone()).unwrap_or_default());
-        Fact { key: self.key.clone(), set, constants }
+        Fact { key: self.key.clone(), set, constants, nonnegative: self.nonnegative && other.is_some_and(|other| other.nonnegative) }
     }
 }
 
@@ -42,10 +45,11 @@ impl State {
         self.facts.get(&self.owner(&key.name))
     }
 
-    pub fn narrow(&mut self, key: &Key, set: Set, constant: (i128, usize)) {
+    pub fn narrow(&mut self, key: &Key, set: Set, constant: (i128, usize), nonnegative: bool) {
         let owner = self.owner(&key.name);
         let held = self.facts.get(&owner).map(|fact| fact.key.clone()).unwrap_or_else(|| key.clone());
-        let fact = self.facts.entry(owner).or_insert(Fact { key: held, set: None, constants: BTreeSet::new() });
+        let fact = self.facts.entry(owner).or_insert(Fact { key: held, set: None, constants: BTreeSet::new(), nonnegative: false });
+        fact.nonnegative |= nonnegative;
         fact.set = Some(set).filter(|set| *set != Set::of(key.kind));
         fact.constants.insert(constant);
     }
@@ -53,7 +57,7 @@ impl State {
     pub fn remember(&mut self, key: &Key, constant: (i128, usize)) {
         let owner = self.owner(&key.name);
         let held = self.facts.get(&owner).map(|fact| fact.key.clone()).unwrap_or_else(|| key.clone());
-        self.facts.entry(owner).or_insert(Fact { key: held, set: None, constants: BTreeSet::new() }).constants.insert(constant);
+        self.facts.entry(owner).or_insert(Fact { key: held, set: None, constants: BTreeSet::new(), nonnegative: false }).constants.insert(constant);
     }
 
     /// Forgets a name; locals that stood for it keep its value under the first of them.

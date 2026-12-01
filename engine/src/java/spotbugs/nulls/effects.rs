@@ -452,6 +452,9 @@ pub struct Unit<'c, 'a> {
     pub mode: Mode,
     /// Whether locking on a value with `synchronized` dereferences it.
     pub locks: bool,
+    /// Whether a dereference that a `catch` of `NullPointerException`, `RuntimeException` or `Exception` would see
+    /// does not count, as `equals_rules` has it, without the `finally` and `synchronized` rules.
+    pub catching: bool,
 }
 
 impl<'c, 'a> Unit<'c, 'a> {
@@ -496,6 +499,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             dependents: Vec::new(),
             mode,
             locks,
+            catching: false,
         };
         for parameter in parameters.map(children).unwrap_or_default() {
             let name = parameter.child_by_field_name("name").or_else(|| {
