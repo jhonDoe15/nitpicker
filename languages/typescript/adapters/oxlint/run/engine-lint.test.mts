@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
@@ -81,6 +81,39 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
         JSON.stringify(['finding', ['src/b.ts', TYPED_RULE, 2, 3, 'mutates', null, null]]),
       ]),
     );
+  });
+
+  it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
+    const legacy = createProject('nitpicker-engine-lint-legacy-', {
+      'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, baseUrl: '.' } }),
+      'src/a.ts': 'export const a = 1;\n',
+      'src/b.ts': 'export const b = 1;\n',
+    });
+    removedAfterAll(legacy);
+    const legacyArguments = path.join(legacy, 'stub-arguments.txt');
+    const legacyStub = writeStubEngine(legacy, [['src/b.ts', TYPED_RULE, 2, 3, 'mutates']], {
+      argumentsFile: legacyArguments,
+      listFile: path.join(legacy, 'stub-files.tsv'),
+    });
+    const config = path.join(legacy, 'tsconfig.json');
+    const { coverage } = await withEngineLint(
+      {
+        ...enginePass(config),
+        projectRoot: legacy,
+        environment: { ...process.env, NITPICKER_ENGINE: legacyStub },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(legacyArguments, 'utf8').trim().split(' ');
+    const project = String(engineArguments[engineArguments.indexOf('--project') + 1]);
+
+    expect(path.dirname(project)).toBe(legacy);
+    expect(project).not.toBe(config);
+    expect(path.basename(project).startsWith('.nitpicker-typescript7-')).toBe(true);
+    expect(readdirSync(legacy).some((name) => name.startsWith('.nitpicker-typescript7-'))).toBe(
+      false,
+    );
+    expect(coverage.rules.has(TYPED_RULE)).toBe(true);
   });
 
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {

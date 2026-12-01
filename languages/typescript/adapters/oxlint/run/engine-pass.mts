@@ -18,6 +18,7 @@ import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findin
 import { writeReplay } from '../../../preset/eslint-plugin/replay/replay-file.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
+import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, typedGroups } from '../plan/typed-groups.mts';
@@ -211,6 +212,19 @@ function engineArguments(
   };
 }
 
+function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
+  const launch = (given: EngineRules) => {
+    const { argumentList, files, out } = engineArguments(pass, given);
+    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs }) };
+  };
+  const { types } = rules;
+  return types === undefined
+    ? launch(rules)
+    : withTypescript7Config(types.project, (project) =>
+        launch({ ...rules, types: { ...types, project } }),
+      );
+}
+
 function engineLint(pass: EnginePass): EngineLint {
   const unchanged = { environment: pass.environment, coverage: NO_COVERAGE };
   const rules = engineRulesOf(pass);
@@ -218,8 +232,7 @@ function engineLint(pass: EnginePass): EngineLint {
   if (binary === undefined || rules.ids.length === 0) {
     return unchanged;
   }
-  const { argumentList, files, out } = engineArguments(pass, rules);
-  const run = runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs });
+  const { files, out, run } = runEngine(pass, rules, binary);
   if (run.status !== 0) {
     return unchanged;
   }
