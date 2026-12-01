@@ -1,12 +1,14 @@
 //! Detectors about calls and methods that threads share: AtomicityProblem
 //! (AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION), FindUnsyncGet (UG_SYNC_SET_UNSYNC_GET) and the three that
-//! look at held monitors: FindSleepWithLockHeld (SWL_SLEEP_WITH_LOCK_HELD), FindTwoLockWait (TLW_TWO_LOCK_WAIT)
-//! and FindMismatchedWaitOrNotify (MWN_MISMATCHED_WAIT, MWN_MISMATCHED_NOTIFY).
+//! look at held monitors: FindSleepWithLockHeld (SWL_SLEEP_WITH_LOCK_HELD), FindTwoLockWait (TLW_TWO_LOCK_WAIT),
+//! FindMismatchedWaitOrNotify (MWN_MISMATCHED_WAIT, MWN_MISMATCHED_NOTIFY) and, on `synchronized` blocks,
+//! SynchronizeAndNullCheckField (NP_SYNC_AND_NULL_CHECK_FIELD).
 mod getters;
 mod mismatched;
 mod monitors;
 mod sequences;
 mod sleep;
+mod sync_null;
 mod two_locks;
 
 use super::Context;
@@ -27,7 +29,8 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
     let sleep = context.wants(&[sleep::PATTERN]) && text.contains("sleep");
     let two = context.wants(&[two_locks::PATTERN]) && text.contains("wait") && text.contains("notify");
     let mismatched = context.wants(mismatched::PATTERNS) && (text.contains("wait") || text.contains("notify"));
-    if !(sequence || sleep || two || mismatched) {
+    let sync_null = context.wants(&[sync_null::PATTERN]) && text.contains("synchronized") && text.contains("null");
+    if !(sequence || sleep || two || mismatched || sync_null) {
         return;
     }
     // The methods javac makes of the class's code: each member, and each lambda in one.
@@ -60,6 +63,9 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
         }
         if mismatched {
             mismatched::check(context, &own, *method, nodes, label);
+        }
+        if sync_null {
+            sync_null::check(context, nodes, label);
         }
     }
 }

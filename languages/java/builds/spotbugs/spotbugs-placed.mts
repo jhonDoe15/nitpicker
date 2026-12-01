@@ -108,6 +108,10 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Mismatched notify()',
     levels: { 3: NOTE },
   },
+  NP_SYNC_AND_NULL_CHECK_FIELD: {
+    text: 'Synchronize and null check on the same field.',
+    levels: { 2: WARNING },
+  },
   WMI_WRONG_MAP_ITERATOR: {
     text: 'Inefficient use of keySet iterator instead of entrySet iterator',
     levels: { 2: NOTE },

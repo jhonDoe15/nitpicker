@@ -1712,7 +1712,7 @@ the line of a merged finding, `var` loop variables, pattern switch guards) are i
 ### Thread patterns
 
 Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/concurrent/`, labs in
-`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait` and `mismatched_wait`).
+`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait`, `mismatched_wait` and `sync_null_check`).
 
 - SharedVariableAtomicityDetector (AT_STALE_THREAD_WRITE_OF_PRIMITIVE, AT_NONATOMIC_64BIT_PRIMITIVE,
   AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE), priority 2, level `warning`, place: the field. It looks at one class
@@ -1754,12 +1754,19 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
   method: in a method or lambda that has a `synchronized` block (a method whose only lock is its `synchronized`
   modifier is not looked at), a `wait`, `notify` or `notifyAll` whose receiver (`this` without one) is none of the
   monitors held there, also when none is held. One finding per method and pattern, on the first such call.
+- NP_SYNC_AND_NULL_CHECK_FIELD (SynchronizeAndNullCheckField), priority 2, level `warning`, place: the method:
+  `synchronized (F) { ... }` on a `static` field `F` (a name or `Class.F`) whose block starts by comparing `F` with
+  `null` on the right (`F == null`, `F != null`), before anything else is evaluated: the condition of an `if`,
+  `while` or `for` without an initializer, a `return`, an expression statement or a local variable's value, also
+  behind `!`, `&&`, `||`, the condition of a `?:` and braces. An instance field, a local copy, `null == F`, a
+  different field, a call or a statement before the check, a lambda, and a `synchronized` method do not count. One
+  finding per block, on the line of the checking statement.
 
-The three were not re-measured offline on the seven code bases.
+The four were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2, SynchronizeAndNullCheckField and
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 and
 ResourceInMultipleThreadsDetector of #2522 still run in SpotBugs.
 
 ### Naming, unread fields, random and initialization
