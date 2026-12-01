@@ -5,6 +5,8 @@
 //! counts; it is not reported inside a loop javac jumps back in (see `loops`), nor at priority 2 when javac follows it
 //! with `ifnonnull` (see `checks`), and `field++` or `field += x` is no read. Nothing counts after a call made on the
 //! class itself or a `start` call (see `walk`), a `super.` call or a `new` of the class.
+//! An anonymous class has the constructor javac writes for it and only its initializers to run; one whose constructor
+//! takes more than the instance around it is skipped.
 //! A constructor with a parameter whose class name starts with the class's own is skipped.
 //!
 //! Priority 1 names the parameter the constructor probably meant: of the parameters of the field's erased type the
@@ -116,11 +118,11 @@ fn starts_with_this(constructor: Node) -> bool {
 }
 
 pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
-    if !context.wants(&[PATTERN]) || !matches!(class.kind(), "class_declaration" | "enum_declaration") {
+    if !context.wants(&[PATTERN]) || !matches!(class.kind(), "class_declaration" | "enum_declaration" | "object_creation_expression") {
         return;
     }
     let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
-    let Some(body) = class.child_by_field_name("body") else { return };
+    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
     let members = place::members(body);
     let initializers: Vec<Node> = members.iter().copied().filter(|member| match member.kind() {
         "field_declaration" => !crate::java::helpers::has_modifier(*member, "static"),
@@ -138,7 +140,17 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         if skipped(context, own, &parameters) {
             continue;
         }
-        let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else { continue };
+        let label = if class.kind() == "object_creation_expression" {
+            // SpotBugs passes an anonymous class that captures a variable or forwards arguments by.
+            let label = names::anonymous(context, own, class);
+            if label.matches(',').count() > 0 {
+                continue;
+            }
+            label
+        } else {
+            let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else { continue };
+            label
+        };
         let mut walk = walk::Walk::new(context, own);
         let statements: Vec<Node> = constructor.and_then(|constructor| constructor.child_by_field_name("body")).map(children).unwrap_or_default();
         let (first, rest) = match statements.iter().position(|part| part.kind() == "explicit_constructor_invocation") {

@@ -1,5 +1,5 @@
 //! The local variable slots javac gives the parameters and locals of a method: `this` first, then the parameters,
-//! then each local in order of declaration, a slot freed when its block ends; `long` and `double` take two. The
+//! then each local in order of declaration, a slot freed when its block ends (a `switch` block keeps the locals of its earlier `case` groups until its end); `long` and `double` take two. The
 //! hidden locals of a for-each loop and a `synchronized` block take theirs before the loop variable.
 use crate::engine::source::{children, parent};
 use crate::java::helpers::{declarators, has_modifier};
@@ -39,7 +39,7 @@ impl Count<'_, '_> {
     fn visit(&mut self, node: Node) {
         match node.kind() {
             "lambda_expression" | "class_body" => {}
-            "block" | "switch_block_statement_group" | "for_statement" | "catch_clause" | "switch_rule" | "try_with_resources_statement" => self.scoped(node, |count, node| count.parts(node)),
+            "block" | "switch_block" | "for_statement" | "catch_clause" | "switch_rule" | "try_with_resources_statement" => self.scoped(node, |count, node| count.parts(node)),
             "local_variable_declaration" => {
                 let kind = node.child_by_field_name("type");
                 for declarator in declarators(node) {

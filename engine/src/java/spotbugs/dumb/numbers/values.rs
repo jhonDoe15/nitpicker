@@ -35,11 +35,25 @@ pub fn primitive(context: &Context, node: Node) -> Option<&'static str> {
 
 /// The value of a `final` field of a class of this file initialized with a constant.
 fn source_constant(context: &Context, node: Node, depth: usize) -> Option<Constant> {
+    source_initializer(context, node, depth, true)
+}
+
+/// The constant a field of a class of this file is initialized with, `final` or not: SpotBugs sees an instance
+/// field's initializer where the engine otherwise needs a constant.
+pub fn initializer_constant(context: &Context, node: Node) -> Option<Constant> {
+    let node = unwrap(node);
+    if !matches!(node.kind(), "identifier" | "field_access") || local(context, node) {
+        return None;
+    }
+    source_initializer(context, node, 0, false)
+}
+
+fn source_initializer(context: &Context, node: Node, depth: usize, final_only: bool) -> Option<Constant> {
     let (class, name) = super::super::super::fields::field_key(context, node)?;
     let declaration = *context.classes.get(&class)?;
     let body = declaration.child_by_field_name("body")?;
     for member in crate::engine::source::children(body).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {
-        let fixed = member.kind() == "constant_declaration" || crate::java::helpers::has_modifier(member, "final");
+        let fixed = !final_only || member.kind() == "constant_declaration" || crate::java::helpers::has_modifier(member, "final");
         let kind = member.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
         for declarator in crate::java::helpers::declarators(member) {
             if fixed && declarator.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) {
@@ -64,7 +78,35 @@ fn folded_at(context: &Context, node: Node, depth: usize) -> Option<Constant> {
     }
     match node.kind() {
         "identifier" | "field_access" => source_constant(context, node, depth),
+        "ternary_expression" => folded_ternary(context, node, depth),
         _ => None,
+    }
+}
+
+/// The value of a constant condition, also a comparison with `Double.NaN` or `Float.NaN`: false for every
+/// operator but `!=`, which the type index has no value to fold.
+pub fn constant_condition(context: &Context, node: Node) -> Option<bool> {
+    let node = unwrap(node);
+    if node.kind() == "binary_expression" {
+        let nan = |side: &str| node.child_by_field_name(side).is_some_and(|side| matches!(context.text(unwrap(side)), "Double.NaN" | "Float.NaN"));
+        match operator(context, node) {
+            "<" | "<=" | ">" | ">=" | "==" if nan("left") || nan("right") => return Some(false),
+            "!=" if nan("left") || nan("right") => return Some(true),
+            _ => {}
+        }
+    }
+    context.resolver.constant_boolean(node)
+}
+
+/// A ternary whose condition javac folds, as the arm it picks promoted to the wider type of its two arms.
+fn folded_ternary(context: &Context, node: Node, depth: usize) -> Option<Constant> {
+    let holds = constant_condition(context, node.child_by_field_name("condition")?)?;
+    let (picked, other) = if holds { ("consequence", "alternative") } else { ("alternative", "consequence") };
+    let value = folded_at(context, node.child_by_field_name(picked)?, depth + 1)?;
+    let wider = ["double", "float", "long"].into_iter().find(|kind| [picked, other].iter().any(|side| node.child_by_field_name(side).is_some_and(|side| primitive(context, side) == Some(kind))));
+    match wider {
+        Some(kind) => crate::java::types::constant::cast(kind, value),
+        None => Some(value),
     }
 }
 
@@ -88,6 +130,62 @@ pub fn text_constant(context: &Context, node: Node) -> Option<String> {
         return Some(text);
     }
     local_value(context, node).and_then(|value| context.resolver.constant_string(unwrap(value)))
+}
+
+/// The one string every path into an expression yields, as SpotBugs sees a constant reach a call: a constant, a
+/// constant joined with a constant number, a ternary whose arms yield the same string, or a local whose every
+/// reaching store does.
+pub fn text_on_all_paths(context: &Context, node: Node) -> Option<String> {
+    text_paths(context, node, 0)
+}
+
+fn text_paths(context: &Context, node: Node, depth: usize) -> Option<String> {
+    let node = unwrap(node);
+    if let Some(text) = context.resolver.constant_string(node) {
+        return Some(text);
+    }
+    if depth > DEPTH {
+        return None;
+    }
+    match node.kind() {
+        "ternary_expression" => {
+            let consequence = text_paths(context, node.child_by_field_name("consequence")?, depth + 1)?;
+            (text_paths(context, node.child_by_field_name("alternative")?, depth + 1)? == consequence).then_some(consequence)
+        }
+        "binary_expression" if operator(context, node) == "+" => {
+            let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
+            let (left_text, right_text) = (text_paths(context, left, depth + 1), text_paths(context, right, depth + 1));
+            // A sum of two numbers is not a string; one side must be text.
+            let number = |side: Node| match folded(context, side)? {
+                Constant::Int(value) => Some(value.to_string()),
+                Constant::Long(value) => Some(value.to_string()),
+                _ => None,
+            };
+            match (left_text, right_text) {
+                (Some(left), Some(right)) => Some(left + &right),
+                (Some(left), None) => Some(left + &number(right)?),
+                (None, Some(right)) => Some(number(left)? + &right),
+                (None, None) => None,
+            }
+        }
+        "identifier" if local(context, node) => {
+            let mut seen: Option<String> = None;
+            for store in stores(context, node, context.text(node)) {
+                let value = match store.kind() {
+                    "variable_declarator" => store.child_by_field_name("value")?,
+                    "assignment_expression" if operator(context, store) == "=" => store.child_by_field_name("right")?,
+                    _ => return None,
+                };
+                let text = text_paths(context, value, depth + 1)?;
+                if seen.as_ref().is_some_and(|earlier| *earlier != text) {
+                    return None;
+                }
+                seen = Some(text);
+            }
+            seen
+        }
+        _ => None,
+    }
 }
 
 /// The number javac folds an expression to, also from constant fields of this file the type index has no value for.

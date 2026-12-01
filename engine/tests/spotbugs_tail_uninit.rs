@@ -143,3 +143,44 @@ public class V {
         vec![(6, 2, "Uninitialized read of f in new p.V$I(V, V, long)".to_string(), "member:p.V$I.f".to_string())]
     );
 }
+
+#[test]
+fn issue_2780_anonymous_class_with_reader_reports_ur_uninit_read() {
+    let source = "\
+package p;
+public class V {
+    void anon() { new Object() { int af; int r() { return af; } { af = af; } }; }
+    void unread() { new Object() { int bf; { bf = bf; } }; }
+}
+";
+    let findings = uninit_findings(source, "anonymous");
+    assert_eq!(
+        findings,
+        vec![(3, 2, "Uninitialized read of af in new p.V$1(V)".to_string(), "member:p.V$1.af".to_string())]
+    );
+}
+
+#[test]
+fn issue_2780_enum_and_varargs_inner_self_assign_report_nothing() {
+    let source = "\
+package p;
+public class V {
+    enum E { A; int x; E() { x = x; } }
+    class In { int[] g; In(int[]... z) { g = g; } }
+}
+";
+    let findings = uninit_findings(source, "enum_inner");
+    assert!(findings.is_empty(), "expected no UR_UNINIT_READ, got {findings:?}");
+}
+
+#[test]
+fn issue_2780_anonymous_class_capturing_a_variable_reports_nothing() {
+    let source = "\
+package p;
+public class V {
+    void anon(Boolean a) { new Object() { Boolean w; boolean x = w == a; }; }
+}
+";
+    let findings = uninit_findings(source, "anonymous_capture");
+    assert!(findings.is_empty(), "expected no UR_UNINIT_READ, got {findings:?}");
+}

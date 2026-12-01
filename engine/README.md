@@ -1846,8 +1846,10 @@ labs (`no_side_effect` and the lab notes):
 - Methods of the classpath are not judged; a call of one has an effect.
 - The table is for JDK 21; another JDK can differ.
 - Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
-  of its outer class, the captured values of a lambda, the copies javac makes of a nested `finally`, and the
-  slots of earlier `case` groups; `switch` counts as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
+  of its outer class, the captured values of a lambda, and the copies javac makes of a nested `finally`.
+  `switch` statements on `int`-like, boxed and enum selectors with constant labels are modelled (table or lookup
+  switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
+  expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
@@ -1985,7 +1987,7 @@ runs first gave it one (a field initializer or initializer block before the use,
   value's local (a postfix `x++` is not named, `Character.valueOf(c)` is `c`), field or called method, else the
   method; a local captured by an anonymous class is placed at the variable, not at `val$` (#2693).
 - RV_ABSOLUTE_VALUE_OF_HASHCODE: `Math.abs(int)` or `StrictMath.abs(int)` of `hashCode()` (any receiver, not
-  `super.`, a string constant or a receiver typed by an interface) or `System.identityHashCode`, directly or
+  `super.`, a string constant, also a concatenation javac folds such as `"x" + 1`, or a receiver typed by an interface, except a type variable bounded by several types, whose first bound may be an interface) or `System.identityHashCode`, directly or
   through a local holding only those; not `Objects.hashCode`,
   `Objects.hash` or `Arrays.hashCode`. RV_ABSOLUTE_VALUE_OF_RANDOM_INT: the same of `nextInt()` or `nextLong()`
   written against `java.util.Random` or `java.security.SecureRandom` (not a subclass, `ThreadLocalRandom` or
@@ -2019,10 +2021,10 @@ runs first gave it one (a field initializer or initializer block before the use,
   `cond ? a : b` (#2695, #2696).
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
-### Division casts, waits, thread starts, mutable enums and double-checked locking
+### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
 
-Five small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum and FindDoubleCheck.
+Six small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -2061,6 +2063,16 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   the field itself after the store and before the next `synchronized` block (`f.init()` of a method that may change
   fields, `f.x = 1`, `f[0] = 1`) is reported on its own line; a getter, a copy in a local, or a `volatile`
   flag is not. Priority 2. The `tail_doubles*` rows come from SpotBugs 4.9.3 (no 4.9.8 offline) and need a 4.9.8 re-run before merge.
+- MC_OVERRIDABLE_METHOD_CALL_IN_CLONE and MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT (`tail/overridable.rs`,
+  `tail_overridable*`): a target is overridable when it is not static, private or final, its class is not final and
+  is the class itself or one it extends (`Object` included); one finding per target and method, priority 2, on the
+  line of its first call, the SARIF place the target (with its class unless that is the calling class). In
+  `clone()`, only a call without arguments on the copy `super.clone()` returned after a cast (a cast local or an
+  `instanceof` binding too; a call on `this`, on another object or on an uncast copy is not reported). In a private
+  `readObject(ObjectInputStream)`, a call on any object with any arguments, plus what private or final methods of the
+  class called on `this` call, on the line of that call. Known gap: SpotBugs also follows lambda bodies there.
+  MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR is always priority 3 in the labs, so `-medium` hides it: the engine does
+  not compute it, SpotBugs just no longer runs the detector. The `tail_overridable*` rows come from SpotBugs 4.9.8.
 
 On the comparison code bases, SARIF results: guava 2 / 0 / 0 (WA_AWAIT_NOT_IN_LOOP), Nacos 1 / 0 / 0
 (ME_ENUM_FIELD_SETTER), commons-lang, jackson-databind, javaparser-core and mybatis-3 0 / 0 / 0. The saved

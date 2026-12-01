@@ -126,7 +126,7 @@ fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
         state = layout.group(*group, state, at + 1 == groups.len());
     }
     let silent = default.is_some_and(|at| {
-        at + 1 == groups.len() && statements(groups[at]).iter().all(|part| part.kind() == ";" || Some(part.id()) == layout.final_break)
+        at + 1 == groups.len() && statements(groups[at]).iter().all(|part| part.kind() == ";" || layout.final_break.contains(&part.id()))
     });
     let (before_default, target) = match default {
         Some(_) if silent => (before_default.unwrap_or(Last::Start), end),
