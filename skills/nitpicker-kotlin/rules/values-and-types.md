@@ -119,6 +119,9 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
   and `size` or `isEmpty()` on the source instead of on a `toList()` copy
   (`kotlin-source/RedundantStreamStep`); `any { }` instead of `find { } != null` and `filter { }`
   before `first()` or `count()` are detekt's.
+- Do repeated work once: look a reflective member up by its constant name before the loop, not in it
+  (`kotlin-source/ConstantLookupInLoop`), and keep the result of `resolve(key)` in a `val` instead of
+  calling it again after a null test (`kotlin-source/RepeatedCall`).
 - A `java.util.stream.Collectors` `toMap` value function or `groupingBy` classifier that can be `null`
   throws: use `associate` or `groupBy`, or filter or map the nulls first
   (`kotlin-source/NullMapValue`).
