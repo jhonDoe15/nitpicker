@@ -3,6 +3,8 @@ use super::trees::{decorator_name, decorators, has_version_option, options_have_
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind;
+use std::collections::HashMap;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Form {
@@ -51,31 +53,28 @@ fn extends_model(table: &NodeTable, class: u32) -> bool {
     })
 }
 
-fn is_init_of(table: &NodeTable, call: u32, name: &str) -> bool {
-    let callee = table.child(call, "expression").filter(|callee| table.kind(*callee) == kind::PROPERTY_ACCESS_EXPRESSION);
-    callee.is_some_and(|callee| {
-        table.child(callee, "name").is_some_and(|member| table.text(member).as_deref() == Some("init"))
-            && table.child(callee, "expression").is_some_and(|object| table.node_text(object) == name)
-    })
-}
-
-fn sequelize_init(table: &NodeTable, name: &str) -> Option<u32> {
-    let mut found = None;
+/// Every `X.init(...)` call of a model file by the name `X`, the last one winning as a whole-tree walk did.
+fn sequelize_inits(table: &NodeTable) -> HashMap<String, u32> {
+    let mut found = HashMap::new();
     let mut pending = vec![crate::typescript::types::nodes::ROOT];
     while let Some(node) = pending.pop() {
-        if table.kind(node) == kind::CALL_EXPRESSION && is_init_of(table, node, name) {
-            found = Some(node);
+        if table.kind(node) == kind::CALL_EXPRESSION
+            && let Some(callee) = table.child(node, "expression").filter(|callee| table.kind(*callee) == kind::PROPERTY_ACCESS_EXPRESSION)
+            && table.child(callee, "name").is_some_and(|member| table.text(member).as_deref() == Some("init"))
+            && let Some(object) = table.child(callee, "expression")
+        {
+            found.insert(table.node_text(object).to_string(), node);
         }
         pending.extend(table.children(node).collect::<Vec<_>>().into_iter().rev());
     }
     found
 }
 
-fn sequelize_mapping(table: &NodeTable, class: u32, name: &str) -> Mapping {
+fn sequelize_mapping(table: &NodeTable, class: u32, init_of: impl FnOnce() -> Option<u32>) -> Mapping {
     if let Some(decorator) = decorators(table, class).into_iter().find(|decorator| decorator_name(table, *decorator).as_deref() == Some("Table")) {
         return mapping_of(!has_version_option(table, table.child(decorator, "expression")));
     }
-    let init = if extends_model(table, class) { sequelize_init(table, name) } else { None };
+    let init = if extends_model(table, class) { init_of() } else { None };
     match init {
         None => Mapping::Unmapped,
         Some(init) => mapping_of(!options_have_version(table, &table.listed(init, "arguments").into_iter().skip(1).collect::<Vec<_>>())),
@@ -93,9 +92,11 @@ fn members_decorated(table: &NodeTable, class: u32, form: Form) -> bool {
 
 impl Types {
     fn entity_mapping(&mut self, class: &str, form: Form, name: &str) -> Option<Mapping> {
-        let (table, index, _) = self.entity_tree(class)?;
+        let (table, index, path) = self.entity_tree(class)?;
         if form == Form::Sequelize {
-            return Some(sequelize_mapping(&table, index, name));
+            let (path, wanted) = (path, name);
+            let inits = Rc::clone(self.sequelize_inits.entry(path).or_insert_with(|| Rc::new(sequelize_inits(&table))));
+            return Some(sequelize_mapping(&table, index, || inits.get(wanted).copied()));
         }
         if !decorators(&table, index).into_iter().any(|decorator| decorator_name(&table, decorator).as_deref() == Some("Entity")) {
             return Some(Mapping::Unmapped);
