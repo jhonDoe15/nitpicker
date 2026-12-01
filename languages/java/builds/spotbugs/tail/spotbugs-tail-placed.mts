@@ -29,6 +29,12 @@ export const ENUM_PATTERNS: readonly string[] = ['ME_ENUM_FIELD_SETTER', 'ME_MUT
 
 export const DOUBLE_CHECK_PATTERNS: readonly string[] = ['DC_DOUBLECHECK', 'DC_PARTIALLY_CONSTRUCTED'];
 
+export const OVERRIDABLE_PATTERNS: readonly string[] = [
+  'MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR',
+  'MC_OVERRIDABLE_METHOD_CALL_IN_CLONE',
+  'MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT',
+];
+
 export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IDivResultCastToDouble: DIVISION_PATTERNS,
   WaitInLoop: WAIT_PATTERNS,
@@ -39,6 +45,7 @@ export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindNonShortCircuit: CIRCUIT_PATTERNS,
   StaticCalendarDetector: CALENDAR_PATTERNS,
   FindFieldSelfAssignment: ASSIGNMENT_PATTERNS,
+  FindOverridableMethodCall: OVERRIDABLE_PATTERNS,
 };
 
 export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
@@ -71,5 +78,20 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
   DC_PARTIALLY_CONSTRUCTED: {
     text: 'Possible exposure of partially initialized object',
     levels: { 2: WARNING },
+  },
+  MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR: {
+    text: 'An overridable method is called from a constructor',
+    levels: { 3: NOTE },
+    placement: 'shown',
+  },
+  MC_OVERRIDABLE_METHOD_CALL_IN_CLONE: {
+    text: 'An overridable method is called from the clone() method.',
+    levels: { 2: NOTE },
+    placement: 'shown',
+  },
+  MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT: {
+    text: 'An overridable method is called from the readObject method.',
+    levels: { 2: NOTE },
+    placement: 'shown',
   },
 };
