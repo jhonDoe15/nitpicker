@@ -1339,6 +1339,11 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
   written methods, after the hand-written members of the same kind. A written constructor also holds the field
   initializers, which the source already gives: only the code on the constructor's own line counts.
 - A `@Synchronized` method is synchronized for SING_SINGLETON_GETTER_NOT_SYNCHRONIZED.
+- CT_CONSTRUCTOR_THROW also counts a constructor Lombok wrote that starts with the null check of a `@NonNull` field
+  (a `new NullPointerException` in its code), on the line of that check (#2596, fixture `lombok_written_throw`).
+- EI_EXPOSE_REP2 is not reported for the canonical constructor of a record when Lombok wrote it (a `@NonNull`
+  component), as SpotBugs skips what Lombok writes (#2596, fixture `lombok_written_record`). An `equals(Object)`
+  Lombok wrote in a superclass already counts for EQ_DOESNT_OVERRIDE_EQUALS (fixture `lombok_written_equals`).
 
 On these, Lombok modules leave the singleton, hiding and field patterns to the engine like other modules. Measured
 on mall (7 modules, Lombok 1.18.46), eladmin (5 modules, built with Lombok 1.18.36) and the 315 test sources of

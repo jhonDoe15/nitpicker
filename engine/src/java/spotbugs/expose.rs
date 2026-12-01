@@ -204,6 +204,8 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
         "constructor_declaration" => context.resolver.parameters(member.child_by_field_name("parameters")).0 == erased,
         _ => false,
     });
+    // Lombok writes the canonical constructor of a record with `@NonNull` components, and SpotBugs skips what it writes.
+    let lombok_canonical = super::lombok::written(context, own).any(|method| method.name == "<init>");
     let field_of = |component: Node| {
         let name = context.text(parameter_name(component)?);
         let (declaring, field) = index.field(own, name)?;
@@ -222,7 +224,7 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
             site.returned(class, context.line(class), &field);
         }
         let open = has_modifier(class, "public") || parent(class).is_some_and(|holder| holder.kind() == "interface_body");
-        if !canonical && open && component.kind() != "spread_parameter" {
+        if !canonical && !lombok_canonical && open && component.kind() != "spread_parameter" {
             let site = Site { label: names::method(context, own, class, None), ..site };
             site.stored(class, name_line, &field, &field.name);
         }
