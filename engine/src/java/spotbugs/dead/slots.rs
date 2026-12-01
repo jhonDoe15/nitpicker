@@ -266,7 +266,7 @@ fn escapes(context: &Context, node: Node) -> bool {
 }
 
 /// Whether a statement can finish and let the code after it run.
-pub(super) fn completes(node: Node) -> bool {
+pub(in crate::java::spotbugs) fn completes(node: Node) -> bool {
     match node.kind() {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
         "synchronized_statement" => node.child_by_field_name("body").is_none_or(completes),

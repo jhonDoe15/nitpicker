@@ -1,6 +1,7 @@
 //! The bytes of each expression and statement, for `size.rs`, and the ranges of a `try`.
 use super::super::Context;
-use super::size::{Size, literal};
+use super::size::{Size, floating, literal};
+use super::super::dead::slots::completes;
 use super::slots::Slots;
 use crate::engine::source::{children, named_children};
 use crate::java::javac::locals::Scopes;
@@ -17,11 +18,7 @@ impl<'t> Size<'_, '_, 't> {
         match node.kind() {
             "parenthesized_expression" => node.named_child(0).map_or(0, |inner| self.expression(inner)),
             "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => literal(text, node.kind()),
-            "decimal_floating_point_literal" | "hex_floating_point_literal" => {
-                let float = text.ends_with(['f', 'F']);
-                let small = matches!(text.trim_end_matches(['f', 'F', 'd', 'D']), "0.0" | "1.0" | "0" | "1" | "0." | "1.") || (float && text.starts_with("2.0"));
-                if small { 1 } else if float { 2 } else { 3 }
-            }
+            "decimal_floating_point_literal" | "hex_floating_point_literal" => floating(text, node.kind() == "hex_floating_point_literal", false),
             "true" | "false" | "null_literal" | "this" => 1,
             "character_literal" => {
                 let value = text.trim_matches('\'').chars().next().map_or(0, u32::from);
@@ -66,6 +63,9 @@ impl<'t> Size<'_, '_, 't> {
                 let operand = field("operand");
                 match operator {
                     "!" => operand.map_or(0, |operand| self.condition(operand)) + 5,
+                    "-" if operand.is_some_and(|operand| matches!(operand.kind(), "decimal_floating_point_literal" | "hex_floating_point_literal")) => {
+                        operand.map_or(0, |operand| floating(self.context.text(operand), operand.kind() == "hex_floating_point_literal", true))
+                    }
                     "-" if operand.is_some_and(|operand| operand.kind().ends_with("literal")) => literal(&format!("-{}", operand.map_or("", |operand| self.context.text(operand))), "decimal_integer_literal"),
                     "+" => operand.map_or(0, |operand| self.operand(operand)),
                     "~" => operand.map_or(0, |operand| self.operand(operand)) + 2,
@@ -194,7 +194,8 @@ impl<'t> Size<'_, '_, 't> {
                     self.statement(then);
                 }
                 if let Some(other) = field("alternative") {
-                    self.add(3);
+                    // The `goto` over the else part is left out when the then part cannot complete normally.
+                    self.add(3 * usize::from(field("consequence").is_none_or(completes)));
                     self.statement(other);
                 }
             }
@@ -250,7 +251,16 @@ impl<'t> Size<'_, '_, 't> {
                 }
                 self.try_clauses(node);
             }
-            "switch_expression" | "switch_statement" | "assert_statement" => self.add(LARGE),
+            // javac lowers `assert c : d` to `if (!$assertionsDisabled && !c) throw new AssertionError(d)`: a flag test
+            // (getstatic, ifne), the condition, and new, dup, invokespecial, athrow. A constant condition adds nothing.
+            "assert_statement" => {
+                let named = named_children(node);
+                let condition = named.first().map_or(0, |condition| if self.constant(*condition) { 0 } else { self.condition(*condition) });
+                // `AssertionError` has overloads for the primitive types, so the detail is not boxed.
+                let detail = named.get(1).map_or(0, |detail| self.expression(*detail));
+                self.add(6 + condition + 8 + detail);
+            }
+            "switch_expression" | "switch_statement" => self.add(LARGE),
             _ => {}
         }
     }

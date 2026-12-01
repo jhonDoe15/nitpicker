@@ -1,7 +1,8 @@
 //! How many bytes of code javac compiles for a part of a `try`: the length of a range of the exception table that a
 //! `catch` of the `try` covers. Worked out from the source, instruction by instruction as javac writes them (short
 //! forms for small constants and the first four local slots, `iinc`, `invokeinterface`, boxing calls, `checkcast`
-//! after a generic call whose result is used); `switch` and `assert` count as large.
+//! after a generic call whose result is used, `assert` as javac lowers it, no `goto` after an `if` whose then part cannot
+//! complete); `switch` counts as large.
 use super::super::Context;
 use super::slots::Slots;
 use crate::engine::source::named_children;
@@ -30,10 +31,12 @@ pub(super) fn literal(text: &str, kind: &str) -> usize {
     let clean: String = text.chars().filter(|letter| *letter != '_').collect();
     let long = clean.ends_with(['l', 'L']);
     let digits = clean.trim_end_matches(['l', 'L']);
+    // A hex, octal or binary literal may use the sign bit: `0xFFFFFFFF` is the int -1, as javac reads it.
+    let radix = |digits: &str, radix: u32| if long { u64::from_str_radix(digits, radix).ok().map(|value| value as i64) } else { u32::from_str_radix(digits, radix).ok().map(|value| i64::from(value as i32)) };
     let value = match kind {
-        "hex_integer_literal" => i64::from_str_radix(&digits[2..], 16).ok(),
-        "binary_integer_literal" => i64::from_str_radix(&digits[2..], 2).ok(),
-        "octal_integer_literal" => i64::from_str_radix(digits.trim_start_matches('0'), 8).ok().or(Some(0)),
+        "hex_integer_literal" => radix(&digits[2..], 16),
+        "binary_integer_literal" => radix(&digits[2..], 2),
+        "octal_integer_literal" => radix(digits.trim_start_matches('0'), 8).or(Some(0)),
         _ => digits.parse().ok(),
     };
     match (long, value) {
@@ -44,6 +47,17 @@ pub(super) fn literal(text: &str, kind: &str) -> usize {
         (false, Some(-32768..=32767)) => 3,
         _ => 2,
     }
+}
+
+/// The bytes that load a floating-point literal, `negative` for one under a unary minus: `fconst_0`, `fconst_1`,
+/// `fconst_2`, `dconst_0` and `dconst_1` for the values 0, 1 and 2 (not 2 for a double), else `ldc` or `ldc2_w`.
+/// Hexadecimal literals count as not small.
+pub(super) fn floating(text: &str, hex: bool, negative: bool) -> usize {
+    let clean: String = text.chars().filter(|letter| *letter != '_').collect();
+    let float = clean.ends_with(['f', 'F']);
+    let value = clean.trim_end_matches(['f', 'F', 'd', 'D']).parse::<f64>().ok().filter(|_| !hex && !negative);
+    let small = value.is_some_and(|value| if float { [0.0, 1.0, 2.0].contains(&value) } else { [0.0, 1.0].contains(&value) });
+    if small { 1 } else if float { 2 } else { 3 }
 }
 
 impl<'t> Size<'_, '_, 't> {

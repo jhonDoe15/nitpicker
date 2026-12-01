@@ -1780,7 +1780,7 @@ labs (`no_side_effect` and the lab notes):
 - The table is for JDK 21; another JDK can differ.
 - Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
   of its outer class, the captured values of a lambda, the copies javac makes of a nested `finally`, and the
-  slots of earlier `case` groups; `switch` and `assert` count as large. A size next to 30 or 300 bytes can be
+  slots of earlier `case` groups; `switch` counts as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
