@@ -11,6 +11,7 @@ mod initialization;
 use super::idioms::{Compiled, called, compiled};
 use super::{Context, names};
 use crate::engine::source::{ancestor, children, parent};
+use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::HashSet;
@@ -85,6 +86,31 @@ fn made_here(context: &Context, object: Node) -> Option<String> {
     current.child_by_field_name("type").and_then(|written| context.resolver.type_node(written)).map(|made| made.erased().name())
 }
 
+/// The generator class a local written as one class holds: its one `new` initializer, when nothing else stores into
+/// it. SpotBugs names the stored type, not the written one: `Random r = new SecureRandom()` calls `SecureRandom`.
+fn stored_in_local(context: &Context, object: Node) -> Option<String> {
+    if object.kind() != "identifier" || !matches!(context.resolver.binding(object, context.text(object)), Some(Binding::Local(_))) {
+        return None;
+    }
+    let name = context.text(object);
+    let body = ancestor(object, &["method_declaration", "constructor_declaration", "lambda_expression", "static_initializer", "initializer_block"])?;
+    let (mut made, mut stores) = (None, 0);
+    let mut pending = vec![body];
+    while let Some(node) = pending.pop() {
+        let named = |field: &str| node.child_by_field_name(field).is_some_and(|part| part.kind() == "identifier" && context.text(part) == name);
+        match node.kind() {
+            "variable_declarator" if named("name") => {
+                stores += 1;
+                made = node.child_by_field_name("value").and_then(|value| made_here(context, value));
+            }
+            "assignment_expression" | "update_expression" if named("left") => stores += 1,
+            _ => {}
+        }
+        pending.extend(children(node));
+    }
+    made.filter(|_| stores == 1)
+}
+
 fn generator_call(context: &Context, node: Node) -> Option<String> {
     if node.kind() != "method_invocation" {
         return None;
@@ -95,7 +121,7 @@ fn generator_call(context: &Context, node: Node) -> Option<String> {
     }
     let owner = written_owner(context, node).filter(|owner| GENERATORS.contains(&owner.as_str()))?;
     let call = context.resolver.resolve_call(node)?;
-    let owner = node.child_by_field_name("object").and_then(|object| made_here(context, object)).unwrap_or(owner);
+    let owner = node.child_by_field_name("object").and_then(|object| made_here(context, object).or_else(|| stored_in_local(context, object))).unwrap_or(owner);
     (!call.method.is_static).then(|| called(context, &owner, name, &call.method.parameters))
 }
 

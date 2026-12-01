@@ -128,7 +128,7 @@ impl<'t> Size<'_, '_, 't> {
             }
             let target = match label {
                 Some(label) => node.kind() == "labeled_statement" && node.named_child(0).is_some_and(|name| self.context.text(name) == label),
-                None => LOOPS.contains(&node.kind()) || (jump.kind() == "break_statement" && node.kind() == "switch_statement"),
+                None => LOOPS.contains(&node.kind()) || (jump.kind() == "break_statement" && matches!(node.kind(), "switch_statement" | "switch_expression")),
             };
             if target || matches!(node.kind(), "lambda_expression" | "class_body") {
                 return false;
@@ -138,8 +138,59 @@ impl<'t> Size<'_, '_, 't> {
         false
     }
 
+    /// Sizes the method code ahead of the `try` so `pc` is its offset, which the padding of a `switch` depends on:
+    /// the earlier statements of each enclosing block or case group, the condition of an enclosing `if` (and its
+    /// then part and `goto` when the `try` is in the else part), the init and condition of a loop, and the two
+    /// calls of a constructor that has no explicit one. Other shapes add 0, so the pad can be off by up to 3.
+    fn ahead(&mut self) {
+        let mut node = self.tried;
+        while let Some(holder) = crate::engine::source::parent(node) {
+            match holder.kind() {
+                "block" | "constructor_body" | "switch_block_statement_group" | "switch_rule" => {
+                    for earlier in named_children(holder).into_iter().take_while(|part| part.id() != node.id()) {
+                        if !matches!(earlier.kind(), "switch_label" | "line_comment" | "block_comment") {
+                            self.statement(earlier);
+                        }
+                    }
+                }
+                "if_statement" => {
+                    let bytes = holder.child_by_field_name("condition").map_or(0, |condition| self.condition(condition));
+                    self.add(bytes);
+                    let alternative = holder.child_by_field_name("alternative").is_some_and(|other| other.id() == node.id());
+                    if alternative {
+                        if let Some(then) = holder.child_by_field_name("consequence") {
+                            self.statement(then);
+                            self.add(3 * usize::from(completes(then)));
+                        }
+                    }
+                }
+                "while_statement" | "for_statement" => {
+                    for init in children(holder).into_iter().filter(|part| part.kind() == "local_variable_declaration") {
+                        self.statement(init);
+                    }
+                    for init in holder.children_by_field_name("init", &mut holder.walk()).filter(|part| part.kind() != "local_variable_declaration") {
+                        let bytes = self.expression(init) + usize::from(!matches!(init.kind(), "assignment_expression" | "update_expression"));
+                        self.add(bytes);
+                    }
+                    let bytes = holder.child_by_field_name("condition").map_or(0, |condition| self.condition(condition));
+                    self.add(bytes);
+                }
+                "constructor_declaration" => {
+                    let explicit = holder.child_by_field_name("body").is_some_and(|body| named_children(body).iter().any(|part| part.kind() == "explicit_constructor_invocation" || part.named_child(0).is_some_and(|inner| inner.kind() == "explicit_constructor_invocation")));
+                    self.add(4 * usize::from(!explicit));
+                }
+                "method_declaration" | "lambda_expression" | "class_body" | "static_initializer" => break,
+                _ => {}
+            }
+            node = holder;
+        }
+        self.total = 0;
+        self.entries.clear();
+    }
+
     pub(super) fn add(&mut self, bytes: usize) {
         self.total += bytes;
+        self.pc += bytes;
     }
 
     /// Ends the range at a jump out of the `try`; the code after it starts the next one.
@@ -260,7 +311,12 @@ impl<'t> Size<'_, '_, 't> {
                 let detail = named.get(1).map_or(0, |detail| self.expression(*detail));
                 self.add(6 + condition + 8 + detail);
             }
-            "switch_expression" | "switch_statement" => self.add(LARGE),
+            // The grammar parses a `switch` statement as a `switch_expression` in statement position.
+            "switch_statement" | "switch_expression" => {
+                if !self.switch(node) {
+                    self.add(LARGE);
+                }
+            }
             _ => {}
         }
     }
@@ -272,7 +328,8 @@ impl<'t> Size<'_, '_, 't> {
 pub fn ranges(context: &Context, tried: Node) -> Vec<(usize, usize, usize)> {
     let root = crate::engine::source::ancestor(tried, &["class_body"]).unwrap_or(tried);
     let resources = super::resources::of(tried);
-    let mut size = Size { context, slots: Slots::of(context, tried), scopes: Scopes::of(context.file, root), tried, finally: false, closes: 0, total: 0, entries: Vec::new() };
+    let mut size = Size { context, slots: Slots::of(context, tried), scopes: Scopes::of(context.file, root), tried, finally: false, closes: 0, total: 0, pc: 0, entries: Vec::new() };
+    size.ahead();
     size.finally = children(tried).iter().any(|part| part.kind() == "finally_clause");
     if let Some(body) = tried.child_by_field_name("body") {
         size.guarded(&resources, body);

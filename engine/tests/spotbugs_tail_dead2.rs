@@ -1,4 +1,4 @@
-//! Regression tests for SpotBugs DLS_DEAD_LOCAL_STORE tail issues #2728 and #2755.
+//! Regression tests for SpotBugs DLS_DEAD_LOCAL_STORE tail issues #2728, #2755 and #2781.
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
@@ -205,4 +205,37 @@ fn dead_stores_fixtures_no_regression() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
+}
+
+/// Issue #2781: a used compound assignment to a `short`, a killed `float` constant store behind a `double`
+/// parameter (which SpotBugs does not take for a parameter), and an unused `instanceof` pattern variable.
+#[test]
+fn issue_2781_double_assignment_and_pattern_variable() {
+    let src = r#"package p;
+public class X {
+    int f;
+    void d1() { int x = 0; short y = 0; x = x = y += 1; }
+    void inst(Object k) { int v = f; if (k instanceof String t) { } f = v; }
+    void dbl8(int a, double d, float fl) { fl = fl = 1; d = d = 1; }
+    float dbl9(int a, double d, float fl) { float g0 = fl; fl = fl = 1; d = d = 1; return fl + g0; }
+}
+"#;
+    let found: BTreeSet<(u64, String)> = run_spotbugs("2781", &[("p/X.java", src)])
+        .into_iter()
+        .filter(|row| row.1.starts_with("DLS_") || row.1.starts_with("IP_"))
+        .map(|row| (row.2, row.3))
+        .collect();
+    let expected: BTreeSet<(u64, String)> = [
+        (4, "Dead store to x in p.X.d1()"),
+        (5, "Dead store to $L3 in p.X.inst(Object)"),
+        (6, "Dead store to d in p.X.dbl8(int, double, float)"),
+        (6, "Dead store to fl in p.X.dbl8(int, double, float)"),
+        (6, "The parameter d to p.X.dbl8(int, double, float) is dead upon entry but overwritten"),
+        (7, "Dead store to d in p.X.dbl9(int, double, float)"),
+        (7, "The parameter d to p.X.dbl9(int, double, float) is dead upon entry but overwritten"),
+    ]
+    .into_iter()
+    .map(|(line, message)| (line, message.to_string()))
+    .collect();
+    assert_eq!(found, expected);
 }

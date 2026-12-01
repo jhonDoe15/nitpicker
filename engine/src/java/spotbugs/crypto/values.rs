@@ -11,9 +11,10 @@
 //! Calls (`String.valueOf`, `toUpperCase`), `new String(..)`, parameters and values captured by lambdas are
 //! unknown.
 use super::super::Context;
-use super::super::dumb::numbers::values::{reaching, writes};
+use super::super::dumb::numbers::values::{reaching, reaching_from, writes};
 use super::super::fields::field_key;
-use super::super::observed::BODIES;
+use super::super::observed::{BODIES, always_before_normal_flow};
+use crate::java::helpers::has_modifier;
 use crate::engine::source::{ancestor, walk};
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::{Binding, unwrap};
@@ -89,6 +90,11 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
         "cast_expression" if field("type").is_some_and(|kind| matches!(context.text(kind), "String" | "java.lang.String")) => {
             field("value").map_or(Held::Unknown, |value| held_at(context, value, depth + 1))
         }
+        "ternary_expression" if field("condition").and_then(|test| truth(context, test, depth + 1)).is_some() => {
+            let chosen = if field("condition").and_then(|test| truth(context, test, depth + 1)) == Some(true) { "consequence" } else { "alternative" };
+            field(chosen).map_or(Held::Unknown, |side| held_at(context, side, depth + 1))
+        }
+        "switch_expression" => arms(context, node, depth),
         "ternary_expression" => {
             let sides: Vec<Held> = ["consequence", "alternative"].iter().map(|side| field(side).map_or(Held::Unknown, |side| held_at(context, side, depth + 1))).collect();
             match &sides[..] {
@@ -289,12 +295,14 @@ fn loop_update(store: Node, usage: Node) -> bool {
 fn local(context: &Context, usage: Node, depth: usize) -> Held {
     let Some(body) = ancestor(usage, BODIES) else { return Held::Unknown };
     let name = context.text(usage);
-    let stores = reaching(usage, &writes(context, body, name), body);
-    let Some(first) = stores.first() else { return Held::Unknown };
+    let all = writes(context, body, name);
+    let floor = |store: Node<'_>| floor_of(context, store, usage, body, &all);
+    let stores = reaching_from(usage, &all, body, &floor);
+    let Some(first) = stores.first() else { return captured(context, usage, body, name) };
     if stores.iter().any(|store| store.kind() == "update_expression" && loop_update(*store, usage)) {
         return Held::Unknown;
     }
-    let always = first.end_byte() <= usage.start_byte() && super::super::observed::always_before(*first, usage, body);
+    let always = first.end_byte() <= usage.start_byte() && floor(*first).is_some();
     if !always && !declared_empty(context, body, name) {
         return Held::Unknown;
     }
@@ -318,4 +326,108 @@ fn local(context: &Context, usage: Node, depth: usize) -> Held {
         value = Some(text);
     }
     value.map_or(Held::Unknown, Held::Text)
+}
+
+/// Where the writes that reach a use start, when `store` always runs on the normal path: its own start, or the start of
+/// an `if`/`else` that stores on both sides (SpotBugs merges the two equal strings after the join).
+fn floor_of<'t>(context: &Context, store: Node<'t>, usage: Node<'t>, body: Node<'t>, all: &[Node<'t>]) -> Option<usize> {
+    if always_before_normal_flow(store, usage, body) {
+        return Some(store.start_byte());
+    }
+    let mut from = store;
+    let mut at = crate::engine::source::parent(store);
+    while let Some(node) = at.filter(|node| node.id() != body.id()) {
+        let branches = node.child_by_field_name("consequence").zip(node.child_by_field_name("alternative"));
+        if let Some((then, other)) = branches.filter(|_| node.kind() == "if_statement" && node.end_byte() <= usage.start_byte()) {
+            let (mine, rest) = if from.id() == then.id() { (then, other) } else { (other, then) };
+            let stores_in = |branch: Node<'t>| all.iter().any(|write| branch.start_byte() <= write.start_byte() && write.end_byte() <= branch.end_byte() && always_before_normal_flow(*write, usage, branch));
+            let _ = context;
+            if (from.id() == then.id() || from.id() == other.id()) && stores_in(mine) && stores_in(rest) && always_before_normal_flow(node, usage, body) {
+                return Some(node.start_byte());
+            }
+        }
+        from = node;
+        at = crate::engine::source::parent(node);
+    }
+    None
+}
+
+/// A `final` local with a constant string, read inside a lambda: a constant variable, which javac inlines.
+fn captured(context: &Context, usage: Node, body: Node, name: &str) -> Held {
+    let mut around = ancestor(body, BODIES);
+    while let Some(outer) = around {
+        let mut found = None;
+        walk(outer, |node| {
+            let named = node.kind() == "variable_declarator" && node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name);
+            let kept = node.parent().filter(|holder| holder.kind() == "local_variable_declaration" && has_modifier(*holder, "final"));
+            if named && kept.is_some() && node.start_byte() < usage.start_byte() {
+                found = node.child_by_field_name("value");
+            }
+        });
+        if let Some(value) = found {
+            return context.resolver.constant_string(unwrap(value)).map_or(Held::Unknown, Held::Text);
+        }
+        around = ancestor(outer, BODIES);
+    }
+    Held::Unknown
+}
+
+/// A condition javac folds: a constant `boolean`, a `final` local holding one, or `==`/`!=` of two constant strings.
+fn truth(context: &Context, node: Node, depth: usize) -> Option<bool> {
+    let node = unwrap(node);
+    if let Some(value) = context.resolver.constant_boolean(node) {
+        return Some(value);
+    }
+    if depth > DEPTH {
+        return None;
+    }
+    match node.kind() {
+        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => {
+            let body = ancestor(node, BODIES)?;
+            let name = context.text(node);
+            let mut value = None;
+            walk(body, |found| {
+                let named = found.kind() == "variable_declarator" && found.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name);
+                if named && found.parent().is_some_and(|holder| holder.kind() == "local_variable_declaration" && has_modifier(holder, "final")) {
+                    value = found.child_by_field_name("value");
+                }
+            });
+            truth(context, value?, depth + 1)
+        }
+        "binary_expression" => {
+            let operator = context.text(node.child_by_field_name("operator")?);
+            let left = context.resolver.constant_string(unwrap(node.child_by_field_name("left")?))?;
+            let right = context.resolver.constant_string(unwrap(node.child_by_field_name("right")?))?;
+            match operator {
+                "==" => Some(left == right),
+                "!=" => Some(left != right),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// A switch expression whose every arm gives the same string.
+fn arms(context: &Context, node: Node, depth: usize) -> Held {
+    let mut values: Vec<Node> = Vec::new();
+    walk(node, |part| match part.kind() {
+        "yield_statement" => values.extend(part.named_child(0)),
+        "switch_rule" => {
+            let last = part.named_child((part.named_child_count().saturating_sub(1)) as u32);
+            if let Some(expression) = last.filter(|last| last.kind() == "expression_statement") {
+                values.extend(expression.named_child(0));
+            }
+        }
+        _ => {}
+    });
+    let mut text: Option<String> = None;
+    for value in values {
+        let Some(given) = known(held_at(context, value, depth + 1)) else { return Held::Unknown };
+        if text.as_ref().is_some_and(|text| *text != given) {
+            return Held::Unknown;
+        }
+        text = Some(given);
+    }
+    text.map_or(Held::Unknown, Held::Text)
 }

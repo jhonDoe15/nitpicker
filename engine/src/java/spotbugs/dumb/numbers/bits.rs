@@ -1,7 +1,7 @@
 //! The bit operations of DumbMethods, measured on test code; each once per method and message, on the line in
 //! effect at the operation:
 //! - BIT_IOR_OF_SIGNED_BYTE / BIT_ADD_OF_SIGNED_BYTE: `|` or `+` (also `|=`, `+=`) of a signed byte and a value
-//!   whose low 8 bits are clear (see `values`), in either order; priority 1 on `long`, 2 on `int`.
+//!   whose low 8 bits are clear (see `values`), in either order, except an `|` directly under a `(byte)` cast; priority 1 on `long`, 2 on `int`.
 //! - INT_VACUOUS_BIT_OPERATION: `x & -1` on an `int`, `x | 0` or `x ^ 0` on an `int` or `long`, the constant
 //!   written second (also `&=`, `|=`, `^=`); `long & -1L` is not reported. The value is named by its local
 //!   variable (through copies), otherwise by the file and line; a value read from a field is not reported;
@@ -20,6 +20,18 @@ pub const IOR: &str = "BIT_IOR_OF_SIGNED_BYTE";
 pub const ADD: &str = "BIT_ADD_OF_SIGNED_BYTE";
 pub const VACUOUS: &str = "INT_VACUOUS_BIT_OPERATION";
 pub const REM: &str = "INT_BAD_REM_BY_1";
+
+/// Whether the node is the operand of a cast to `byte` (through parentheses): SpotBugs reports no OR of a signed
+/// byte whose result is narrowed back to a byte (`(byte) (b | 0x200)`).
+fn narrowed_to_byte(context: &Context, node: Node) -> bool {
+    let mut up = node.parent();
+    while let Some(parent) = up.filter(|parent| parent.kind() == "parenthesized_expression") {
+        up = parent.parent();
+    }
+    up.filter(|parent| parent.kind() == "cast_expression").is_some_and(|cast| {
+        cast.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "byte")
+    })
+}
 
 /// Whether a signed byte meets a value with clear low bits; a compound assignment's variable is judged by the
 /// values it holds before.
@@ -49,7 +61,7 @@ pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, found: &mut
         found.add(Found { pattern, node, line: line(), priority, message, place, arguments });
     };
     match operator {
-        "|" | "+" if context.wants(&[IOR, ADD]) && joins(context, node) => {
+        "|" | "+" if context.wants(&[IOR, ADD]) && joins(context, node) && !(operator == "|" && narrowed_to_byte(context, node)) => {
             let (pattern, word) = if operator == "|" { (IOR, "OR") } else { (ADD, "add") };
             let priority = if kind == "long" { 1 } else { 2 };
             add(found, pattern, priority, format!("Bitwise {word} of signed byte value computed in {label}"), None, vec![label.to_string()]);
