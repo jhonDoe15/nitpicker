@@ -1,23 +1,24 @@
-// A dependency-free scan of the files a module reads: the relative imports it declares and the
-// path literals it passes to the file system. It runs in CI jobs that have not run `npm ci`, so it
-// imports nothing but Node built-ins. The scan is a regular-expression superset of what the
-// TypeScript compiler reports as imports (import-graph.test.mts checks that against every file of
-// the repository): a spurious edge selects a test that did not need to run, a missing one would
-// skip a test that did.
 import path from 'node:path';
+import { pathLiterals } from './path-literals.mts';
 import { matchesPaths } from './paths.mts';
+
+export { pathLiterals };
 
 export const CODE_FILE = /\.(?:mts|mjs|cts|cjs|ts|js)$/u;
 
-export const RELATIVE_IMPORT = /(?:from|import)[\s(]*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
-export const RELATIVE_RE_EXPORT =
-  /export\s*(?:\*|\{[^}]*\})\s*from\s*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
+const RELATIVE_IMPORT = /(?:from|import)[\s(]*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
+const RELATIVE_RE_EXPORT = /export\s*(?:\*|\{[^}]*\})\s*from\s*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
 const REQUIRE_CALL = /\brequire\s*\(\s*['"`](\.{1,2}\/[^'"`$]+)['"`]\s*\)/gu;
-const STRING_LITERAL = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/gu;
-const ARGUMENT_GAP = /^\s*,\s*$/u;
-const PLAUSIBLE_PATH = /^[\w@.\-/]+$/u;
-const MAX_JOINED_PARTS = 6;
-const MAX_PATH_LENGTH = 200;
+const DYNAMIC_CALL = /(?<![\w$.])(import|require)\s*\(\s*/gu;
+const IDENTIFIER_START = /[A-Za-z_$(]/u;
+const ARGUMENT_END = /^\s*[,)]/u;
+const RELATIVE_PREFIX = /^\.{1,2}\//u;
+const MAX_CALL_LENGTH = 160;
+const QUOTE_END = new Map([
+  ["'", /'/u],
+  ['"', /"/u],
+  ['`', /`|\$\{/u],
+]);
 
 /** The node of a file that imports a module by an expression with no literal prefix. */
 export const OPAQUE_IMPORT = '*dynamic-import*';
@@ -44,13 +45,29 @@ export type ComputedImportReview = {
 export type Graph = ReadonlyMap<string, ReadonlySet<string>>;
 export type Reader = (file: string) => string;
 
+type ComputedImport = { readonly line: number; readonly call: string };
+
+type Universe = { readonly files: ReadonlySet<string>; readonly directories: ReadonlySet<string> };
+
+type Scan = {
+  readonly files: readonly string[];
+  readonly universe: Universe;
+  readonly read: Reader;
+  readonly reviews: readonly ComputedImportReview[];
+};
+
 function specifiersMatching(text: string, patterns: readonly RegExp[]): string[] {
   return patterns.flatMap((pattern) =>
     [...text.matchAll(pattern)].flatMap((match) => match[1] ?? []),
   );
 }
 
-/** Relative specifiers of `from`, `import`, `import()`, `export … from` and `require()`. */
+/**
+ * Relative specifiers of `from`, `import`, `import()`, `export … from` and `require()`. The scan
+ * is a regular-expression superset of what the TypeScript compiler reports as imports
+ * (import-graph.test.mts checks that against every file of the repository): a spurious edge
+ * selects a test that did not need to run, a missing one would skip a test that did.
+ */
 export function importSpecifiers(text: string): string[] {
   return [
     ...new Set(specifiersMatching(text, [RELATIVE_IMPORT, RELATIVE_RE_EXPORT, REQUIRE_CALL])),
@@ -61,9 +78,6 @@ export function reExportSpecifiers(text: string): string[] {
   return specifiersMatching(text, [RELATIVE_RE_EXPORT]);
 }
 
-const DYNAMIC_CALL = /(?<![\w$.])(import|require)\s*\(\s*/gu;
-const IDENTIFIER_START = /[A-Za-z_$(]/u;
-
 export type DynamicImports = {
   /** Literal prefixes of computed specifiers, such as `./rules/` in import(`./rules/${name}`). */
   readonly prefixes: readonly string[];
@@ -73,45 +87,50 @@ export type DynamicImports = {
   readonly computed: readonly ComputedImport[];
 };
 
-export type ComputedImport = { readonly line: number; readonly call: string };
-
-const MAX_CALL_LENGTH = 160;
-
-/** The source text of a call from `import(` or `require(` to its closing parenthesis. */
 function callText(text: string, start: number, argument: number): string {
   let depth = 1;
-  let at = argument;
-  for (; at < text.length && depth > 0; at += 1) {
-    if (text[at] === '(') {
-      depth += 1;
-    } else if (text[at] === ')') {
-      depth -= 1;
+  let end = text.length;
+  for (const paren of text.slice(argument).matchAll(/[()]/gu)) {
+    depth += paren[0] === '(' ? 1 : -1;
+    if (depth === 0) {
+      end = argument + paren.index + 1;
+      break;
     }
   }
   return text
-    .slice(start, at)
+    .slice(start, end)
     .replaceAll(/\s+/gu, ' ')
     .replace(/\( /u, '(')
     .slice(0, MAX_CALL_LENGTH);
 }
 
 function literalPrefix(rest: string): { prefix: string; plain: boolean } | undefined {
-  const quote = rest[0];
-  if (quote !== "'" && quote !== '"' && quote !== '`') {
+  const quote = rest[0] ?? '';
+  const stop = QUOTE_END.get(quote);
+  if (stop === undefined) {
     return undefined;
   }
-  let prefix = '';
-  for (let at = 1; at < rest.length; at += 1) {
-    const char = rest[at];
-    if (char === quote) {
-      return { prefix, plain: /^\s*[,)]/u.test(rest.slice(at + 1)) };
-    }
-    if (quote === '`' && char === '$' && rest[at + 1] === '{') {
-      return { prefix, plain: false };
-    }
-    prefix += char ?? '';
+  const body = rest.slice(1);
+  const hit = stop.exec(body);
+  if (hit === null) {
+    return { prefix: body, plain: false };
   }
-  return { prefix, plain: false };
+  const prefix = body.slice(0, hit.index);
+  return { prefix, plain: hit[0] === quote && ARGUMENT_END.test(body.slice(hit.index + 1)) };
+}
+
+function computedSpecifier(rest: string): { prefix?: string; opaque: boolean } {
+  const literal = literalPrefix(rest);
+  if (literal === undefined) {
+    return { opaque: IDENTIFIER_START.test(rest[0] ?? '') };
+  }
+  if (literal.plain) {
+    return { opaque: false };
+  }
+  if (RELATIVE_PREFIX.test(literal.prefix)) {
+    return { prefix: literal.prefix, opaque: false };
+  }
+  return { opaque: literal.prefix === '' };
 }
 
 /**
@@ -129,71 +148,30 @@ export function dynamicImports(text: string, file: string): DynamicImports {
       continue;
     }
     const argument = call.index + call[0].length;
-    const rest = text.slice(argument);
-    const literal = literalPrefix(rest);
-    let opaque = false;
-    if (literal === undefined) {
-      opaque = IDENTIFIER_START.test(rest[0] ?? '');
-    } else if (!literal.plain) {
-      if (/^\.{1,2}\//u.test(literal.prefix)) {
-        prefixes.push(literal.prefix);
-      } else {
-        opaque = literal.prefix === '';
-      }
+    const found = computedSpecifier(text.slice(argument));
+    if (found.prefix !== undefined) {
+      prefixes.push(found.prefix);
     }
-    if (opaque) {
-      computed.push({
-        line: text.slice(0, call.index).split('\n').length,
-        call: callText(text, call.index, argument),
-      });
+    if (found.opaque) {
+      const line = text.slice(0, call.index).split('\n').length;
+      computed.push({ line, call: callText(text, call.index, argument) });
     }
   }
   return { prefixes, opaque: computed.length > 0, computed };
 }
 
-function literalRuns(text: string): string[][] {
-  const runs: string[][] = [];
-  let previousEnd = -1;
-  for (const match of text.matchAll(STRING_LITERAL)) {
-    const value = match[1] ?? match[2] ?? match[3] ?? '';
-    const adjacent = previousEnd >= 0 && ARGUMENT_GAP.test(text.slice(previousEnd, match.index));
-    const last = runs.at(-1);
-    if (adjacent && last !== undefined) {
-      last.push(value);
-    } else {
-      runs.push([value]);
-    }
-    previousEnd = match.index + match[0].length;
+function addWithAncestors(directories: Set<string>, dir: string): void {
+  if (dir === '.' || directories.has(dir)) {
+    return;
   }
-  return runs;
-}
-
-/**
- * String literals that can name a path, and the joins of adjacent literal arguments:
- * `path.join(dir, 'fixtures', 'a.json')` yields `fixtures`, `a.json` and `fixtures/a.json`.
- */
-export function pathLiterals(text: string): string[] {
-  const found = new Set<string>();
-  for (const run of literalRuns(text)) {
-    for (let start = 0; start < run.length; start += 1) {
-      for (let end = start; end < Math.min(run.length, start + MAX_JOINED_PARTS); end += 1) {
-        const joined = run.slice(start, end + 1).join('/');
-        if (PLAUSIBLE_PATH.test(joined) && joined.length <= MAX_PATH_LENGTH) {
-          found.add(joined);
-        }
-      }
-    }
-  }
-  return [...found];
+  directories.add(dir);
+  addWithAncestors(directories, path.posix.dirname(dir));
 }
 
 function directoriesOf(files: Iterable<string>): Set<string> {
   const directories = new Set<string>();
   for (const file of files) {
-    for (let dir = path.posix.dirname(file); dir !== '.' && !directories.has(dir);) {
-      directories.add(dir);
-      dir = path.posix.dirname(dir);
-    }
+    addWithAncestors(directories, path.posix.dirname(file));
   }
   return directories;
 }
@@ -213,96 +191,92 @@ export function literalCandidates(file: string, literal: string): string[] {
   ];
 }
 
-function literalTargets(
-  file: string,
-  literal: string,
-  { files, directories, readsDirectories }: Universe & { readonly readsDirectories: boolean },
-): string[] {
-  const trimmed = literal.replace(/\/+$/u, '');
-  return literalCandidates(file, literal).filter((candidate) => {
-    if (candidate === file || !isInside(candidate)) {
-      return false;
-    }
-    if (files.has(candidate)) {
-      return true;
-    }
-    if (directories.has(candidate)) {
-      // A directory read as a whole counts only for tests and their support code, and only when
-      // the literal names a path, not a bare word; the repository root never counts.
-      return readsDirectories && trimmed.includes('/');
-    }
-    return false;
-  });
+function readsDirectories(file: string): boolean {
+  return /\.test\.|(?:^|\/)test-support\//u.test(file);
 }
 
-type Universe = { readonly files: ReadonlySet<string>; readonly directories: ReadonlySet<string> };
+function literalTargets(file: string, literal: string, universe: Universe): string[] {
+  const readsWholeDirectory = readsDirectories(file) && literal.replace(/\/+$/u, '').includes('/');
+  return literalCandidates(file, literal).filter(
+    (candidate) =>
+      candidate !== file &&
+      isInside(candidate) &&
+      (universe.files.has(candidate) ||
+        (readsWholeDirectory && universe.directories.has(candidate))),
+  );
+}
 
-/** Test code may read whole directories (fixtures); production code only names files. */
-export function readsDirectories(file: string): boolean {
-  return /\.test\.|(?:^|\/)test-support\//u.test(file);
+function treeOf(dir: string, prefix: string): string {
+  const named = prefix.endsWith('/') ? prefix : path.posix.dirname(prefix);
+  return path.posix.normalize(path.posix.join(dir, named)).replace(/\/+$/u, '');
+}
+
+function reviewTargets(file: string, call: string, scan: Scan): string[] {
+  const review = scan.reviews.find((entry) => entry.file === file && entry.calls.includes(call));
+  if (review === undefined || review.kind === 'unclear') {
+    return [OPAQUE_IMPORT];
+  }
+  if (review.kind !== 'repo-files') {
+    return [];
+  }
+  const loads = review.loads ?? [];
+  return [
+    `${LOADED_GLOB}${loads.join(' ')}`,
+    ...scan.files.filter((candidate) => matchesPaths(candidate, loads)),
+  ];
+}
+
+function computedTargets(file: string, text: string, scan: Scan): string[] {
+  const dir = path.posix.dirname(file);
+  const dynamic = dynamicImports(text, file);
+  return [
+    ...dynamic.prefixes.map((prefix) => treeOf(dir, prefix)).filter(isInside),
+    ...dynamic.computed.flatMap(({ call }) => reviewTargets(file, call, scan)),
+  ];
+}
+
+function fileTargets(file: string, scan: Scan): Set<string> {
+  const text = scan.read(file);
+  const dir = path.posix.dirname(file);
+  const targets = new Set([
+    ...importSpecifiers(text).map((specifier) =>
+      path.posix.normalize(path.posix.join(dir, specifier)),
+    ),
+    ...computedTargets(file, text, scan),
+    ...pathLiterals(text).flatMap((literal) => literalTargets(file, literal, scan.universe)),
+  ]);
+  targets.delete(file);
+  return targets;
 }
 
 /**
  * The edges of the `seeds` and of every code file they reach, as normalized repository paths. A
  * target that is not a tracked file or directory is kept too, so that a deleted file stays named
- * by whoever imported it.
+ * by whoever imported it. A path literal that names a directory counts only for tests and their
+ * support code, and only when the literal names a path, not a bare word; the repository root never
+ * counts, and production code only names files.
  */
 export function buildGraph(
   files: readonly string[],
   seeds: readonly string[],
-  read: Reader,
-  reviews: readonly ComputedImportReview[] = [],
+  source: { readonly read: Reader; readonly reviews?: readonly ComputedImportReview[] },
 ): Graph {
   const universe = { files: new Set(files), directories: directoriesOf(files) };
-  const reviewOf = (file: string, call: string): ComputedImportReview | undefined =>
-    reviews.find((review) => review.file === file && review.calls.includes(call));
+  const scan = { files, universe, read: source.read, reviews: source.reviews ?? [] };
   const graph = new Map<string, Set<string>>();
   const pending = [...seeds];
-  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+  for (const file of pending) {
     if (graph.has(file)) {
       continue;
     }
-    const text = read(file);
-    const dir = path.posix.dirname(file);
-    const targets = new Set<string>();
-    for (const specifier of importSpecifiers(text)) {
-      targets.add(path.posix.normalize(path.posix.join(dir, specifier)));
-    }
-    const dynamic = dynamicImports(text, file);
-    for (const prefix of dynamic.prefixes) {
-      const named = prefix.endsWith('/') ? prefix : path.posix.dirname(prefix);
-      const tree = path.posix.normalize(path.posix.join(dir, named)).replace(/\/+$/u, '');
-      if (isInside(tree)) {
-        targets.add(tree);
-      }
-    }
-    for (const { call } of dynamic.computed) {
-      const review = reviewOf(file, call);
-      if (review === undefined || review.kind === 'unclear') {
-        targets.add(OPAQUE_IMPORT);
-      } else if (review.kind === 'repo-files') {
-        const loads = review.loads ?? [];
-        targets.add(`${LOADED_GLOB}${loads.join(' ')}`);
-        for (const target of files.filter((candidate) => matchesPaths(candidate, loads))) {
-          targets.add(target);
-        }
-      }
-    }
-    for (const literal of pathLiterals(text)) {
-      for (const target of literalTargets(file, literal, {
-        ...universe,
-        readsDirectories: readsDirectories(file),
-      })) {
-        targets.add(target);
-      }
-    }
-    targets.delete(file);
+    const targets = fileTargets(file, scan);
     graph.set(file, targets);
-    pending.push(
-      ...[...targets].filter(
-        (target) => universe.files.has(target) && CODE_FILE.test(target) && !graph.has(target),
-      ),
-    );
+    for (const target of [...targets].filter(
+      (candidate) =>
+        universe.files.has(candidate) && CODE_FILE.test(candidate) && !graph.has(candidate),
+    )) {
+      pending.push(target);
+    }
   }
   return graph;
 }

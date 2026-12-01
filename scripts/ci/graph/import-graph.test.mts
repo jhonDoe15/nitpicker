@@ -15,9 +15,19 @@ import {
 } from './import-graph.mts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
+const hermeticGitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const GIT_TIMEOUT_MS = 60_000;
 
 function graphOf(files: Readonly<Record<string, string>>, seeds?: readonly string[]) {
-  return buildGraph(Object.keys(files), seeds ?? Object.keys(files), (file) => files[file] ?? '');
+  return buildGraph(Object.keys(files), seeds ?? Object.keys(files), {
+    read: (file) => files[file] ?? '',
+  });
+}
+
+function codeImportsOf(file: string): string[] {
+  return importSpecifiers(readFileSync(path.join(root, file), 'utf8'))
+    .map((specifier) => path.posix.join(path.posix.dirname(file), specifier))
+    .filter((target) => CODE_FILE.test(target));
 }
 
 describe('importSpecifiers', () => {
@@ -58,7 +68,7 @@ describe('importSpecifiers', () => {
 
 describe('dynamicImports', () => {
   it('reports the literal prefix of a computed specifier and an opaque one', () => {
-    expect(dynamicImports('await import(`./rules/${name}.mjs`);', 'core/a.mts')).toEqual({
+    expect(dynamicImports(`await import(\`./rules/\${name}.mjs\`);`, 'core/a.mts')).toEqual({
       prefixes: ['./rules/'],
       opaque: false,
       computed: [],
@@ -71,7 +81,7 @@ describe('dynamicImports', () => {
       opaque: true,
       computed: [{ line: 1, call: 'import(path)' }],
     });
-    expect(dynamicImports('await import(`${base}/x.mjs`);', 'core/a.mts').opaque).toBe(true);
+    expect(dynamicImports(`await import(\`\${base}/x.mjs\`);`, 'core/a.mts').opaque).toBe(true);
   });
 
   it('lists each computed call by line and by its text, whitespace collapsed', () => {
@@ -84,8 +94,7 @@ describe('dynamicImports', () => {
   });
 
   it('ignores literal specifiers, packages, regular expressions and Kotlin text', () => {
-    const text =
-      "import('./a.mts'); import('pkg'); import(`pkg/${x}`); /import(?:x)/; 'require(x > 0)'";
+    const text = `import('./a.mts'); import('pkg'); import(\`pkg/\${x}\`); /import(?:x)/; 'require(x > 0)'`;
 
     expect(dynamicImports(text, 'core/a.mts')).toEqual({
       prefixes: [],
@@ -109,21 +118,19 @@ describe('pathLiterals', () => {
       "path.join(import.meta.dirname, 'fixtures', 'sub', 'a.json'); new URL('b.json', import.meta.url);",
     );
 
-    expect(found).toEqual(
-      expect.arrayContaining([
-        'fixtures',
-        'sub',
-        'a.json',
-        'fixtures/sub',
-        'sub/a.json',
-        'fixtures/sub/a.json',
-        'b.json',
-      ]),
-    );
+    expect(found).toEqual([
+      'fixtures',
+      'fixtures/sub',
+      'fixtures/sub/a.json',
+      'sub',
+      'sub/a.json',
+      'a.json',
+      'b.json',
+    ]);
   });
 
   it('skips template literals with substitutions and text that is not a path', () => {
-    const found = pathLiterals("f(`${dir}/a.json`, 'two words', '--flag=1', 'x*');");
+    const found = pathLiterals(`f(\`\${dir}/a.json\`, 'two words', '--flag=1', 'x*');`);
 
     expect(found).toEqual([]);
   });
@@ -191,7 +198,7 @@ describe('buildGraph', () => {
 describe('buildGraph with computed imports', () => {
   it('links the tree a literal prefix names, and marks a prefix-less import as opaque', () => {
     const graph = graphOf({
-      'core/a.mts': 'await import(`./rules/${name}.mjs`);',
+      'core/a.mts': `await import(\`./rules/\${name}.mjs\`);`,
       'core/b.mts': 'await import(path);',
     });
 
@@ -206,16 +213,19 @@ describe('buildGraph with computed imports', () => {
       'core/presets/one.mts': '',
       'core/presets/two.json': '{}',
     };
-    const graph = buildGraph(Object.keys(files), ['core/a.mts'], (file) => files[file] ?? '', [
-      { file: 'core/a.mts', kind: 'project-files', calls: ['import(configPath)'], reason: 'r' },
-      {
-        file: 'core/a.mts',
-        kind: 'repo-files',
-        calls: ['import(registry(name))'],
-        loads: ['core/presets/*.mts'],
-        reason: 'r',
-      },
-    ]);
+    const graph = buildGraph(Object.keys(files), ['core/a.mts'], {
+      read: (file) => files[file] ?? '',
+      reviews: [
+        { file: 'core/a.mts', kind: 'project-files', calls: ['import(configPath)'], reason: 'r' },
+        {
+          file: 'core/a.mts',
+          kind: 'repo-files',
+          calls: ['import(registry(name))'],
+          loads: ['core/presets/*.mts'],
+          reason: 'r',
+        },
+      ],
+    });
 
     expect([...(graph.get('core/a.mts') ?? [])].toSorted()).toEqual(
       [OPAQUE_IMPORT, `${LOADED_GLOB}core/presets/*.mts`, 'core/presets/one.mts'].toSorted(),
@@ -226,6 +236,8 @@ describe('buildGraph with computed imports', () => {
 describe('the scanner on this repository', () => {
   const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
+    env: hermeticGitEnv,
+    timeout: GIT_TIMEOUT_MS,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
   })
@@ -249,15 +261,13 @@ describe('the scanner on this repository', () => {
   it('keeps the modules that CI runs before npm ci free of packages', () => {
     const modules = new Set<string>();
     const pending = ['scripts/ci/affected-tests.mts', 'scripts/ci/affected-jobs.mts'];
-    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
-      if (!modules.has(file)) {
-        modules.add(file);
-        const text = readFileSync(path.join(root, file), 'utf8');
-        pending.push(
-          ...importSpecifiers(text)
-            .map((specifier) => path.posix.join(path.posix.dirname(file), specifier))
-            .filter((target) => CODE_FILE.test(target)),
-        );
+    for (const file of pending) {
+      if (modules.has(file)) {
+        continue;
+      }
+      modules.add(file);
+      for (const target of codeImportsOf(file)) {
+        pending.push(target);
       }
     }
     const packages = [...modules].flatMap((file) =>
@@ -267,7 +277,7 @@ describe('the scanner on this repository', () => {
         ),
       ]
         .map((match) => match[1] ?? '')
-        .filter((specifier) => !specifier.startsWith('.') && !specifier.startsWith('node:'))
+        .filter((specifier) => !(specifier.startsWith('.') || specifier.startsWith('node:')))
         .map((specifier) => `${file} imports ${specifier}`),
     );
 

@@ -486,7 +486,6 @@
         "require(name)",
         "require(x > 0)",
         "import(pathToFileURL(file).href, )",
-        "import(`${base}/x.mjs`)",
         "import(path)",
         "import(registry(name))",
         "import(configPath)",

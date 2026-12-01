@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   type Areas,
   type Selection,
-  dependenciesOf,
+  createModel,
   loadAreas,
   select,
-  testFilesOf,
+  selectIn,
   unaccountedFiles,
   unreviewedComputedImports,
 } from './affected-tests.mts';
@@ -26,6 +26,18 @@ const AREAS: Areas = {
   ],
 };
 
+const NO_E2E = { java: [], kotlin: [], python: [], go: [] };
+
+function selectedOf(unit: readonly string[], why: Readonly<Record<string, string>>): Selection {
+  return {
+    mode: 'selected',
+    reason: `${String(unit.length)} of 7 test files can be affected by 1 changed files`,
+    unit,
+    e2e: NO_E2E,
+    why,
+  };
+}
+
 const FIXTURE: Readonly<Record<string, string>> = {
   'vitest.config.mts':
     "import './scripts/config-helper.mts';\nglobalSetup('./scripts/global.mts');",
@@ -44,7 +56,7 @@ const FIXTURE: Readonly<Record<string, string>> = {
   'core/dir/inside/file.txt': 'x',
   'core/prod.mts': "read('core/dir/inside');",
   'core/plugins/one.mts': '',
-  'core/loader.mts': 'await import(`./plugins/${name}.mjs`);',
+  'core/loader.mts': `await import(\`./plugins/\${name}.mjs\`);`,
   'core/loader.test.mts': "import './loader.mts';",
   'languages/a/java.e2e.test.mts': `const on = process.env.${suiteFlag('java')} === '1';`,
   'languages/a/python.e2e.test.mts': `const on = process.env.${suiteFlag('python')} === '1';`,
@@ -96,14 +108,12 @@ describe('select on a small repository', () => {
   });
 
   it('adds the tests that a rule names, and treats the other kinds of rule as covered', () => {
-    expect(selectFrom(['evals/data/case.json'])).toMatchObject({
-      mode: 'selected',
-      unit: ['evals/one.test.mts'],
-      why: { 'evals/one.test.mts': 'rule evals' },
-    });
+    expect(selectFrom(['evals/data/case.json'])).toEqual(
+      selectedOf(['evals/one.test.mts'], { 'evals/one.test.mts': 'rule evals' }),
+    );
     expect(selectFrom(['constraints.txt']).e2e.python).toEqual(['languages/a/python.e2e.test.mts']);
-    expect(selectFrom(['docs/guide.md'])).toMatchObject({ mode: 'selected', unit: [] });
-    expect(selectFrom(['engine/src/lib.rs'])).toMatchObject({ mode: 'selected', unit: [] });
+    expect(selectFrom(['docs/guide.md'])).toEqual(selectedOf([], {}));
+    expect(selectFrom(['engine/src/lib.rs'])).toEqual(selectedOf([], {}));
   });
 
   it('splits the selection by end-to-end suite', () => {
@@ -182,7 +192,7 @@ describe('select on a small repository', () => {
       ],
     };
     const pick = (changed: readonly string[], names = Object.keys(files)) =>
-      select(changed, names, { areas, read: (file) => files[file] ?? '' });
+      select(changed, names, { areas, complete: true, read: (file) => files[file] ?? '' });
 
     it('adds no edge for a project loader, edges to the globs of a repository loader, and keeps an unclear one opaque', () => {
       expect(pick(['core/leaf.mts']).unit).toEqual(['core/top.test.mts', 'core/unsure.test.mts']);
@@ -215,9 +225,10 @@ describe('select on a small repository', () => {
       expect(
         select(['core/leaf.mts'], Object.keys(changedCall), {
           areas,
+          complete: true,
           read: (file) => changedCall[file] ?? '',
         }).unit,
-      ).toContain('core/project.test.mts');
+      ).toEqual(['core/project.test.mts', 'core/top.test.mts', 'core/unsure.test.mts']);
     });
 
     it('names unlisted calls by file and line, and listed calls that no longer occur', () => {
@@ -240,7 +251,7 @@ describe('select on a small repository', () => {
 
   describe('runs every test when', () => {
     it('a changed path is in the run-everything list', () => {
-      expect(selectFrom(['package.json', 'core/leaf.mts'])).toMatchObject({ mode: 'all' });
+      expect(selectFrom(['package.json', 'core/leaf.mts']).mode).toBe('all');
       expect(selectFrom(['.github/workflows/typescript.yml']).mode).toBe('all');
     });
 
@@ -248,7 +259,7 @@ describe('select on a small repository', () => {
       const selection = selectFrom(['scripts/config-helper.mts']);
 
       expect(selection.mode).toBe('all');
-      expect(selection.reason).toContain('scripts/config-helper.mts');
+      expect(selection.reason).toBe('scripts/config-helper.mts configures how every test runs');
       expect(selection.unit).toHaveLength(7);
     });
 
@@ -256,7 +267,7 @@ describe('select on a small repository', () => {
       const selection = selectFrom(['orphan/script.sh']);
 
       expect(selection.mode).toBe('all');
-      expect(selection.reason).toContain('orphan/script.sh');
+      expect(selection.reason).toBe('orphan/script.sh is read by no test and matches no rule');
     });
 
     it('a deleted path is named by no import and no literal', () => {
@@ -270,7 +281,7 @@ describe('select on a small repository', () => {
       const selection = selectFrom(['core/leaf.mts'], FIXTURE, { throwing: true });
 
       expect(selection.mode).toBe('all');
-      expect(selection.reason).toContain('unreadable');
+      expect(selection.reason).toBe('the dependency graph could not be built (unreadable)');
     });
 
     it('the list of changed files is incomplete or empty', () => {
@@ -283,58 +294,102 @@ describe('select on a small repository', () => {
     it('by an import: the importing test runs', () => {
       const { 'core/leaf.mts': _gone, ...files } = FIXTURE;
 
-      expect(selectFrom(['core/leaf.mts'], files)).toMatchObject({
-        mode: 'selected',
-        unit: ['core/top.test.mts'],
-      });
+      expect(selectFrom(['core/leaf.mts'], files)).toEqual(
+        selectedOf(['core/top.test.mts'], {
+          'core/top.test.mts': 'core/leaf.mts <- core/middle.mts <- core/top.test.mts',
+        }),
+      );
     });
 
     it('by a literal: the reading test runs', () => {
       const { 'core/fixtures/data.json': _gone, ...files } = FIXTURE;
 
-      expect(selectFrom(['core/fixtures/data.json'], files)).toMatchObject({
-        mode: 'selected',
-        unit: ['core/reads.test.mts'],
-      });
+      expect(selectFrom(['core/fixtures/data.json'], files)).toEqual(
+        selectedOf(['core/reads.test.mts'], {
+          'core/reads.test.mts': 'core/fixtures/data.json <- core/reads.test.mts',
+        }),
+      );
     });
   });
 });
+
+const HERMETIC_GIT = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
+const GIT_TIMEOUT_MS = 60_000;
+const SEEDED_ROUNDS = 200;
+const SAMPLE_EVERY = 25;
+
+function random(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+function ancestorsOf(file: string): string[] {
+  const parts = file.split('/').slice(0, -1);
+  return parts.map((_, dropped) => parts.slice(0, parts.length - dropped).join('/'));
+}
 
 describe('select on this repository', () => {
   const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
     cwd: new URL('../..', import.meta.url),
     encoding: 'utf8',
+    env: HERMETIC_GIT,
     maxBuffer: 1 << 28,
+    timeout: GIT_TIMEOUT_MS,
   })
     .split('\n')
     .filter(Boolean);
   const areas = loadAreas();
-  const tests = testFilesOf(files);
-
-  function random(seed: number): () => number {
-    let state = seed;
-    return () => {
-      state = (state + 0x6d2b79f5) | 0;
-      let value = Math.imul(state ^ (state >>> 15), 1 | state);
-      value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-      return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32;
-    };
-  }
+  const model = createModel(files, {});
+  const tests = model.tests;
 
   function dependencySet(test: string): ReadonlySet<string> {
-    return dependenciesOf(test, files);
+    return new Set(model.closures.get(test)?.keys());
   }
 
-  function ancestorsOf(file: string): string[] {
-    const found: string[] = [];
-    for (let at = file.lastIndexOf('/'); at > 0; at = file.lastIndexOf('/', at - 1)) {
-      found.push(file.slice(0, at));
+  function mismatchOf(
+    changed: readonly string[],
+    closures: ReadonlyMap<string, ReadonlySet<string>>,
+  ): string[] {
+    const selection = selectIn(model, changed);
+    const forced = changed.some(
+      (file) =>
+        matchesPaths(file, areas.runAll) || selection.reason.startsWith(`${file} configures`),
+    );
+    const ruled = changed.some((file) =>
+      areas.rules.some((rule) => matchesPaths(file, rule.paths)),
+    );
+    if (selection.mode === 'all') {
+      const explained =
+        forced ||
+        selection.reason.includes('configures how every test runs') ||
+        selection.reason.includes('computed specifier');
+      return explained ? [] : [`${changed.join(', ')}: ran everything because ${selection.reason}`];
     }
-    return found;
+    const expected = tests.filter(
+      (test) =>
+        closures.get(test)?.has(OPAQUE_IMPORT) === true ||
+        changed.some((file) =>
+          [file, ...ancestorsOf(file)].some((node) => closures.get(test)?.has(node)),
+        ),
+    );
+    const agrees = selection.unit.join('\n') === expected.join('\n');
+    return ruled || agrees
+      ? []
+      : [
+          `${changed.join(', ')}: selected ${selection.unit.join(' ')} instead of ${expected.join(' ')}`,
+        ];
   }
 
   it('has every computed import() and require() reviewed in test-areas.json, and no stale review', () => {
-    // A new loader must be classified before it can change which tests run: see computedImports.
     expect(unreviewedComputedImports(files)).toEqual({ unlisted: [], stale: [] });
   });
 
@@ -348,49 +403,27 @@ describe('select on this repository', () => {
       .filter((node) => files.includes(node))
       .toSorted();
     const closures = new Map(tests.map((test) => [test, dependencySet(test)]));
-    for (let round = 0; round < 200; round += 1) {
+    const changeSets = Array.from({ length: SEEDED_ROUNDS }, () => {
       const size = 1 + Math.floor(next() * 3);
-      const changed = Array.from(
-        { length: size },
-        () => nodes[Math.floor(next() * nodes.length)] ?? '',
-      );
-      const selection = select(changed, files);
-      const forced = changed.some(
-        (file) =>
-          matchesPaths(file, areas.runAll) || selection.reason.startsWith(`${file} configures`),
-      );
-      const ruled = changed.some((file) =>
-        areas.rules.some((rule) => matchesPaths(file, rule.paths)),
-      );
-      if (selection.mode === 'all') {
-        expect(
-          forced ||
-            selection.reason.includes('configures how every test runs') ||
-            selection.reason.includes('computed specifier'),
-        ).toBe(true);
-      } else if (!ruled) {
-        const expected = tests.filter(
-          (test) =>
-            closures.get(test)?.has(OPAQUE_IMPORT) === true ||
-            changed.some((file) =>
-              [file, ...ancestorsOf(file)].some((node) => closures.get(test)?.has(node)),
-            ),
-        );
-        expect(selection.unit, changed.join(', ')).toEqual(expected);
-      }
-    }
+      return Array.from({ length: size }, () => nodes[Math.floor(next() * nodes.length)] ?? '');
+    });
+
+    expect(changeSets.flatMap((changed) => mismatchOf(changed, closures))).toEqual([]);
   });
 
   it('selects every test that depends on a path, or runs everything, for a sample of paths of each test', () => {
     const next = random(7);
-    for (const test of tests.filter((_, position) => position % 25 === 0)) {
+    const sample = tests.filter((_, position) => position % SAMPLE_EVERY === 0);
+    const misses = sample.flatMap((test) => {
       const closure = [...dependencySet(test)].filter((node) => files.includes(node));
       const node = closure[Math.floor(next() * closure.length)] ?? test;
-      const selection = select([node], files);
+      const selection = selectIn(model, [node]);
+      return selection.mode === 'all' || selection.unit.includes(test)
+        ? []
+        : [`${node} -> ${test}`];
+    });
 
-      expect(selection.mode === 'all' || selection.unit.includes(test), `${node} -> ${test}`).toBe(
-        true,
-      );
-    }
+    expect(sample.length).toBeGreaterThan(0);
+    expect(misses).toEqual([]);
   });
 });
