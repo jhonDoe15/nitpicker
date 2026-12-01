@@ -301,6 +301,7 @@
 ["e/F27TryThis.java", 14, 9],
 ["e/F28AssignBack.java", 137, 9],
 ["e/F28ReferenceOverload.java", 46, 52],
+["e/F29AssignBackTail.java", 95, 9],
 ["e/F29InferredTarget.java", 41, 5],
 ["e/F43Fa1.java", 15, 5],
 ["e/F43Fa11.java", 12, 5],
@@ -971,7 +972,7 @@
 ["s27pi/package-info.java", 12, 1]
 ]},
 "8": {
-"handed": ["com/google/common/html/types/S12InsideSafeHtml.java", "e/B4Unicode.java", "e/B4bIgnored.java", "e/B7Anonymous.java", "e/B7Branches.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/Iv3Print.java", "e/J5Iv13.java", "e/Returns.java", "e/S10Calls.java", "e/S10Junit.java", "e/S14StreamToString.java", "e/S15Calls.java", "e/S17Cast.java", "e/S18Optional.java", "e/S22FutureAsync.java", "e/S23Ignored.java", "e/S26GuardedBy4.java", "e/S26GuardedBy6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java"],
+"handed": ["com/google/common/html/types/S12InsideSafeHtml.java", "e/B4Unicode.java", "e/B4bIgnored.java", "e/B7Anonymous.java", "e/B7Branches.java", "e/F29AssignBackTail.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/Iv3Print.java", "e/J5Iv13.java", "e/Returns.java", "e/S10Calls.java", "e/S10Junit.java", "e/S14StreamToString.java", "e/S15Calls.java", "e/S17Cast.java", "e/S18Optional.java", "e/S22FutureAsync.java", "e/S23Ignored.java", "e/S26GuardedBy4.java", "e/S26GuardedBy6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java"],
 "rows": [
 ["com/google/common/html/types/S12InsideSafeHtml.java", 5, 36],
 ["e/B3Calls.java", 40, 24],
@@ -1037,6 +1038,7 @@
 ["e/F27InnerFragment.java", 22, 33],
 ["e/F27QualifiedSuper.java", 38, 22],
 ["e/F28AssignBack.java", 134, 14],
+["e/F29AssignBackTail.java", 73, 40],
 ["e/F43Fl3.java", 7, 18],
 ["e/F43Fp1.java", 45, 15],
 ["e/F43Fp2.java", 42, 15],
