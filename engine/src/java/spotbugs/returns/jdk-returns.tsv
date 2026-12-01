@@ -8155,6 +8155,7 @@ ip	javax.crypto.NoSuchPaddingException	getStackTrace		java.lang.Throwable
 ip	javax.crypto.NoSuchPaddingException	getSuppressed		java.lang.Throwable
 p	javax.crypto.NoSuchPaddingException	hashCode	
 ip	javax.crypto.NoSuchPaddingException	toString		java.lang.Throwable
+ip	javax.crypto.NullCipher	<init>	
 p	javax.crypto.NullCipher	equals	java.lang.Object
 ip	javax.crypto.NullCipher	getAlgorithm		javax.crypto.Cipher
 p	javax.crypto.NullCipher	getClass	
