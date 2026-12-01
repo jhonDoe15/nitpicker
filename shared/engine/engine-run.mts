@@ -30,11 +30,7 @@ export type EngineLaunch = (
   options: { readonly binary: string; readonly environment: EngineEnvironment },
 ) => EngineHandle;
 export type EngineLog = { write(text: string): unknown };
-export type EngineHooks = {
-  readonly run?: EngineStart;
-  readonly launch?: EngineLaunch;
-  readonly log?: EngineLog;
-};
+export type EngineHooks = { readonly run?: EngineStart; readonly log?: EngineLog };
 export type EngineCall = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
@@ -72,8 +68,6 @@ export function runEngineSync(
     : notStarted(result.error);
 }
 
-// Runs the engine in a helper process that records how it ended in a file, so the caller can keep
-// working synchronously (for example in a blocking spawnSync) and collect the result afterwards.
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
@@ -95,13 +89,21 @@ function recorded(done: string): EngineRun {
   return {
     status: typeof status === 'number' ? status : undefined,
     stdout: '',
-    stderr: String(fieldOf(text, 'stderr') ?? ''),
+    stderr: String(fieldOf(text, 'stderr')),
   };
 }
 
 export function startEngine(
   argumentList: readonly string[],
-  { binary, environment }: { readonly binary: string; readonly environment: EngineEnvironment },
+  {
+    binary,
+    environment,
+    timeoutMs = TOOL_RUN_CEILING_MS,
+  }: {
+    readonly binary: string;
+    readonly environment: EngineEnvironment;
+    readonly timeoutMs?: number;
+  },
 ): EngineHandle {
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
   const done = path.join(directory, 'done.json');
@@ -118,7 +120,7 @@ export function startEngine(
   child.unref();
   const started = child.pid !== undefined;
   return () => {
-    const deadline = Date.now() + TOOL_RUN_CEILING_MS;
+    const deadline = Date.now() + timeoutMs;
     while (started && !existsSync(done) && Date.now() < deadline) {
       sleep(POLL_MS);
     }

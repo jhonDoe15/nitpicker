@@ -7,12 +7,12 @@ import { engineFolders, engineWriting, type Started } from '../test-support/engi
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
-  spotbugsArgumentsFor,
   spotbugsOnEngine,
   spotbugsPlanOf,
   startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
+import { spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 const environment = { NITPICKER_ENGINE: process.execPath };
@@ -127,6 +127,18 @@ describe('spotbugsOnEngine', () => {
     ).toStrictEqual([]);
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(started).toStrictEqual([]);
+  });
+
+  it('runs the engine itself when no runner is given and leaves SpotBugs every pattern on failure', () => {
+    const plan = planIn();
+    const messages: string[] = [];
+
+    const added = spotbugsOnEngine(plan, environment, {
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(added).toStrictEqual([]);
+    expect(messages).toHaveLength(1);
   });
 
   it('tells the engine the release the module is compiled for, as javac concatenates strings by release', () => {
@@ -317,6 +329,19 @@ describe('startSpotbugsOnEngine', () => {
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(existsSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'))).toBe(false);
     expect(messages.join('')).toMatch(/SpotBugs runs them: broken/u);
+  });
+
+  it('runs the engine in its own process when no runner is given, and says when it fails', () => {
+    const plan = planIn();
+    const messages: string[] = [];
+
+    const engine = startSpotbugsOnEngine(plan, environment, {
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(engine?.finish()).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(messages).toHaveLength(1);
   });
 
   it('starts nothing when the engine cannot run these sources', () => {
