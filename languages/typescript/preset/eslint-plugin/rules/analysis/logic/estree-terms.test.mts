@@ -1,29 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { normalize, sameCondition } from '../../../../../../../shared/logic/normalize.mts';
 import { print } from '../../../../../../../shared/logic/print.mts';
 import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import { programOf } from '../../../test-support/parser-program.mts';
 import { toTerm, type TermOptions } from './estree-terms.mts';
-
-function isProgram(value: unknown): value is TSESTree.Program {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    value.type === 'Program' &&
-    'body' in value &&
-    Array.isArray(value.body)
-  );
-}
-
-function programOf(code: string): TSESTree.Program {
-  const result: unknown = tseslint.parser.parseForESLint(code);
-  if (typeof result === 'object' && result !== null && 'ast' in result && isProgram(result.ast)) {
-    return result.ast;
-  }
-  throw new TypeError('The parser did not return a program.');
-}
 
 function parsed(code: string, options: TermOptions = {}) {
   const ast = programOf(code);
