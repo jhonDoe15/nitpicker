@@ -1,6 +1,6 @@
 import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
 import { optionFacts } from './fact-builders.mts';
-import type { EngineRule } from './engine-rules.mts';
+import type { EngineRule } from './engine-rule-types.mts';
 
 export const COMPOSITION_ROOT_RULES: readonly (readonly [string, EngineRule])[] = [
   [

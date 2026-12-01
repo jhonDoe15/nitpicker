@@ -4,13 +4,10 @@ import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocki
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
-import type { EngineRule, FileFacts } from '../engine-rules.mts';
+import { kebab } from '../fact-builders.mts';
+import type { EngineRule, FileFacts } from '../engine-rule-types.mts';
 
 const layout = readLayout();
-
-export function kebab(word: string): string {
-  return word.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`);
-}
 
 export function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
   return (_filename, options) => {

@@ -142,7 +142,10 @@ describe('facts the engine rules get from the project', () => {
 
   it('tells the composition-root rules which files are roots and what the process rule allows', () => {
     const rules = {
-      'nitpicker/no-branch-in-composition-root': ['error', { compositionRootPattern: '^.*/src/a\\.ts$' }],
+      'nitpicker/no-branch-in-composition-root': [
+        'error',
+        { compositionRootPattern: '^.*/src/a\\.ts$' },
+      ],
       'nitpicker/no-process-access-outside-composition-root': [
         'error',
         { allowImportMetaEnv: true, allowBundlerEnv: false },
@@ -218,9 +221,14 @@ describe('conditions the engine asks about', () => {
   });
 
   it('tells the mutation rule whether the project sets one error handler for every mutation', () => {
-    const noCentralHandler = condition('react-mutation-drops-failure', 'no-central-mutation-handler');
+    const noCentralHandler = condition(
+      'react-mutation-drops-failure',
+      'no-central-mutation-handler',
+    );
     const answerFor = (client: string | undefined): boolean => {
-      const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-mutations-')));
+      const directory = realpathSync(
+        mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-mutations-')),
+      );
       mkdirSync(path.join(directory, 'src'));
       writeFileSync(path.join(directory, 'package.json'), '{}');
       if (client !== undefined) {

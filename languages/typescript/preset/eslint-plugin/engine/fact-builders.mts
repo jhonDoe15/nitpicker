@@ -1,5 +1,8 @@
-import { kebab } from './test-rules/test-rule-facts.mts';
-import type { FileFacts } from './engine-rules.mts';
+import type { FileFacts } from './engine-rule-types.mts';
+
+export function kebab(word: string): string {
+  return word.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`);
+}
 
 export function testRootOf(options: readonly unknown[]): string {
   const root: unknown = Reflect.get(Object(options[0]), 'testRoot');

@@ -1,4 +1,4 @@
-import type { Environment } from '../../../../../shared/processes/environment.mts';
+import type { EngineRule } from './engine-rule-types.mts';
 import { loggerShapesFact } from './logger-shapes-fact.mts';
 import { validationPhraseFact } from './validation-phrase-fact.mts';
 import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
@@ -39,24 +39,6 @@ function isProductionSource(relative: string): boolean {
     layout.isGeneratedPath(relative)
   );
 }
-
-export type FactProject = { readonly root: string; readonly environment: Environment };
-
-export type FileFacts = (
-  filename: string,
-  options: readonly unknown[],
-  project: FactProject,
-) => Record<string, string>;
-
-type Condition = (value: string, filename: string) => boolean;
-
-type Conditions = Readonly<Record<string, Condition>>;
-
-export type EngineRule = {
-  readonly facts?: FileFacts;
-  readonly conditions?: Conditions;
-  readonly needs?: 'types';
-};
 
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
   [
