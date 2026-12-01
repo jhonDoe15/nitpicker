@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TEST_FILE, TEST_FILES, suiteFiles } from '../e2e-gates.mts';
 import { type Durations, assignShards } from '../sequencer.mts';
@@ -106,4 +107,49 @@ export function selectedPlan({
     );
   }
   return { files, shards, indices };
+}
+
+type SuitePlan = Pick<SelectedPlan, 'files' | 'shards'>;
+
+/**
+ * The shard plan verify-e2e-shards.mts checks: every file of the suite, where no shard may be
+ * empty, or under a selection the plan of selectedPlan.
+ */
+export function suitePlan({
+  suiteFiles,
+  durations,
+  count,
+  selection,
+}: {
+  readonly suiteFiles: readonly string[];
+  readonly durations: Durations;
+  readonly count: number;
+  readonly selection: Selection | undefined;
+}): SuitePlan {
+  if (selection !== undefined) {
+    return selectedPlan({ suiteFiles, durations, count, selection });
+  }
+  const shards = assignShards(suiteFiles, durations, count);
+  assert.ok(
+    shards.every((shard) => shard.length > 0),
+    'a shard of the suite is empty',
+  );
+  return { files: suiteFiles, shards };
+}
+
+/**
+ * The arguments of verify-e2e-shards.mts: the suites to check, then optionally `--selection <file>`
+ * with the selection those suites run under.
+ */
+export function verifyArguments(args: readonly string[]): {
+  readonly languages: readonly string[];
+  readonly selection: Selection | undefined;
+} {
+  const at = args.indexOf('--selection');
+  if (at === -1) {
+    return { languages: args, selection: undefined };
+  }
+  const file = args[at + 1];
+  assert.ok(file !== undefined, '--selection needs a file');
+  return { languages: args.slice(0, at), selection: readSelection(file) };
 }

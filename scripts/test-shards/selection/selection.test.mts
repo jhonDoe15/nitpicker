@@ -1,7 +1,14 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TEST_FILES, suiteFlag } from '../e2e-gates.mts';
-import { includeUnder, readSelection, selectedPlan, testInclude } from './selection.mts';
+import {
+  includeUnder,
+  readSelection,
+  selectedPlan,
+  suitePlan,
+  testInclude,
+  verifyArguments,
+} from './selection.mts';
 import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
 
 const repository = temporaryRepositories('nitpicker-selection-');
@@ -22,6 +29,15 @@ describe('readSelection', () => {
     expect(readSelection(path.join(root, 'selection.json'))).toEqual({
       files: ['core/a.test.mts'],
       shards: [1, 3],
+    });
+  });
+
+  it('reads files with no expected shards', () => {
+    const root = repository({ 'selection.json': '{"files":["core/a.test.mts"]}' });
+
+    expect(readSelection(path.join(root, 'selection.json'))).toEqual({
+      files: ['core/a.test.mts'],
+      shards: undefined,
     });
   });
 
@@ -97,6 +113,59 @@ describe('selectedPlan', () => {
         selection: { files: ['a.test.mts'], shards: [1, 2] },
       }),
     ).toThrow('expects shards [1, 2] but its files fill [1]');
+  });
+});
+
+describe('suitePlan', () => {
+  const durations = new Map([
+    ['a.test.mts', 30],
+    ['b.test.mts', 20],
+  ]);
+  const suiteFiles = ['a.test.mts', 'b.test.mts'];
+
+  it('shards every file of the suite without a selection', () => {
+    expect(suitePlan({ suiteFiles, durations, count: 2, selection: undefined })).toEqual({
+      files: suiteFiles,
+      shards: [['a.test.mts'], ['b.test.mts']],
+    });
+  });
+
+  it('fails when the suite leaves a shard empty without a selection', () => {
+    expect(() => suitePlan({ suiteFiles, durations, count: 3, selection: undefined })).toThrow(
+      'a shard of the suite is empty',
+    );
+  });
+
+  it('shards only the selected files under a selection', () => {
+    const selection = { files: ['b.test.mts'], shards: undefined };
+
+    expect(suitePlan({ suiteFiles, durations, count: 2, selection })).toEqual({
+      files: ['b.test.mts'],
+      shards: [['b.test.mts'], []],
+      indices: [1],
+    });
+  });
+});
+
+describe('verifyArguments', () => {
+  it('takes every argument as a suite without --selection', () => {
+    expect(verifyArguments(['java', 'go'])).toEqual({
+      languages: ['java', 'go'],
+      selection: undefined,
+    });
+  });
+
+  it('reads the selection that follows the suites', () => {
+    const root = repository({ 'selection.json': '["core/a.test.mts"]' });
+
+    expect(verifyArguments(['java', '--selection', path.join(root, 'selection.json')])).toEqual({
+      languages: ['java'],
+      selection: { files: ['core/a.test.mts'], shards: undefined },
+    });
+  });
+
+  it('fails when --selection names no file', () => {
+    expect(() => verifyArguments(['java', '--selection'])).toThrow('--selection needs a file');
   });
 });
 
