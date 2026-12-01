@@ -19,8 +19,15 @@ import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/f
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
 
-export { GREW_MESSAGES, HELD_MESSAGES, MESSAGES } from './messages/policy-messages.mts';
-export { EXCEPTION_HINT, allowedForm, messageFields, renderMessage } from './messages/messages.mts';
+export {
+  EXCEPTION_HINT,
+  GREW_MESSAGES,
+  HELD_MESSAGES,
+  MESSAGES,
+  allowedForm,
+  messageFields,
+  renderMessage,
+} from './messages/messages.mts';
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
 

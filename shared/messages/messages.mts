@@ -1,3 +1,9 @@
+import {
+  SIZE_HELD_MESSAGES,
+  sizeGrewMessages,
+  sizeMessages,
+} from '../project-rules/size-rules.mts';
+import { sourceRuleMessages } from '../project-rules/source-rules.mts';
 import { textOf } from '../values/readers.mts';
 import { exceptionSentence } from './exception-sentence.mts';
 
@@ -126,3 +132,16 @@ export const BASE_HELD_MESSAGES = {
     '{name}: complexity {value} (limit {limit}), allowed because base was {base}; any increase fails.',
   crap: '{name}: CRAP {crap} (limit {limit}), allowed because base was {base}; any increase fails.',
 };
+
+export const MESSAGES = {
+  ...BASE_MESSAGES,
+  ...sizeMessages(EXCEPTION_HINT, allowedForm),
+  ...sourceRuleMessages(EXCEPTION_HINT, allowedForm),
+};
+
+export const GREW_MESSAGES = {
+  ...BASE_GREW_MESSAGES,
+  ...sizeGrewMessages(EXCEPTION_HINT, allowedForm),
+};
+
+export const HELD_MESSAGES = { ...BASE_HELD_MESSAGES, ...SIZE_HELD_MESSAGES };
