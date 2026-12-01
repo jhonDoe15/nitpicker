@@ -48,7 +48,7 @@ const FEATURES: &[&str] = &["http://apache.org/xml/features/disallow-doctype-dec
 const PROPERTIES: &[&str] = &["javax.xml.stream.supportDTD", "javax.xml.stream.isSupportingExternalEntities"];
 
 /// What javac loads with `ldc`, as far as it matters: a string, or something else that replaces it.
-enum Load {
+pub(super) enum Load {
     Text(String),
     Other,
 }
@@ -90,7 +90,7 @@ fn number(context: &Context, node: Node) -> Option<Load> {
 }
 
 /// The loads of a method in the order of its code, with the position of each node in it, and none inside another.
-fn loads<'a>(context: &Context, nodes: &[Node<'a>]) -> Vec<(usize, Node<'a>, Load)> {
+pub(super) fn loads<'a>(context: &Context, nodes: &[Node<'a>]) -> Vec<(usize, Node<'a>, Load)> {
     let mut found: Vec<(usize, Node, Load)> = Vec::new();
     for (index, node) in nodes.iter().copied().enumerate() {
         let inside = found.last().is_some_and(|(_, whole, _)| whole.start_byte() <= node.start_byte() && node.end_byte() <= whole.end_byte());
@@ -101,11 +101,16 @@ fn loads<'a>(context: &Context, nodes: &[Node<'a>]) -> Vec<(usize, Node<'a>, Loa
     found
 }
 
+/// The last two constants javac loads before a call has been made, the last one first, among its own arguments too.
+pub(super) fn recent<'l>(loads: &'l [(usize, Node, Load)], index: usize, call: Node) -> (Option<&'l Load>, Option<&'l Load>) {
+    let within = |node: Node| call.start_byte() <= node.start_byte() && node.end_byte() <= call.end_byte();
+    let mut seen = loads.iter().rev().filter(|(at, node, _)| *at < index || within(*node)).map(|(_, _, load)| load);
+    (seen.next(), seen.next())
+}
+
 /// Whether the last constant javac loads before a call has been made is one of these strings.
 fn after(loads: &[(usize, Node, Load)], index: usize, call: Node, names: &[&str]) -> bool {
-    let within = |node: Node| call.start_byte() <= node.start_byte() && node.end_byte() <= call.end_byte();
-    let last = loads.iter().rev().find(|(at, node, _)| *at < index || within(*node));
-    matches!(last, Some((_, _, Load::Text(text))) if names.contains(&text.as_str()))
+    matches!(recent(loads, index, call).0, Some(Load::Text(text)) if names.contains(&text.as_str()))
 }
 
 /// `false` as an argument: a constant, `Boolean.FALSE`, `Boolean.valueOf(false)`, or a `?:` of such.

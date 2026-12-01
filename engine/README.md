@@ -1246,9 +1246,8 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 ### XML parser patterns (FindSecBugs)
 
-Six FindSecBugs patterns of XML parsers and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
-`tests/fixtures/spotbugs/xml_parsers`, measured and left to the engine like the crypto patterns. The factories for
-transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are not ported yet.
+Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
+`tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
@@ -1278,10 +1277,36 @@ transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are
   API)`), listing `DocumentBuilder.parse(...)` as the argument; stream readers say `The XML parsing is vulnerable
   to XML External Entity attacks`.
 
+- XXE_DTD_TRANSFORM_FACTORY and XXE_XSLT_TRANSFORM_FACTORY (priority 2): reported together on the line of each call
+  of `TransformerFactory.newInstance` (any overload; `SAXTransformerFactory.newInstance` too, also through an
+  instance, the message naming the class written), once per method, pattern and line, whether or not the factory is
+  used (`newTransformer`, `newTemplates`, `newDefaultInstance`, a factory from a parameter or a field are not
+  reported, nor is a call written against a subclass). Both messages list `TransformerFactory.newInstance(...)`:
+  `The use of TransformerFactory.newInstance(...) (TransformerFactory) is vulnerable to XML External Entity attacks`
+  and `The use of TransformerFactory.newInstance(...) is vulnerable to XSLT External Entity attacks`. The settings
+  are those of the whole method (a lambda is its own), before or after the call, on any object: the DTD one is
+  dropped by `setAttribute(ACCESS_EXTERNAL_DTD, "")`, the XSLT one by `setAttribute(ACCESS_EXTERNAL_STYLESHEET, "")`,
+  both by `setFeature(FEATURE_SECURE_PROCESSING, true)`. The calls are read from the last constants javac loads
+  with `ldc`, like the parser calls: the attribute name is the last but one and the value must be the last, the
+  constant empty string (`"all"`, `" "`, `null`, a variable or a field set nothing); the feature name is the last
+  one and the value the constant `true` (`Boolean.TRUE`, a variable or a call set nothing). They can be taken back
+  by a later call: `setAttribute(DTD, "all")` or with a variable, and `setFeature(secure, false)` or any value that
+  javac ends with `false` (`!x`, `&&`, `||`, a comparison, a `?:` with `false` last). `setProperty`, other names
+  and other features set nothing.
+- XXE_SCHEMA_FACTORY (priority 1, `XML schema processing is vulnerable to XML External Entity attacks`): each
+  `SchemaFactory.newSchema` call (every overload, a factory from a parameter or a field too, nothing for a call
+  written against a subclass), with the same once-per-line rule and whole-method settings. Dropped by
+  `setFeature(secure-processing, true)`, or by `setProperty(ACCESS_EXTERNAL_DTD, "")` and
+  `setProperty(ACCESS_EXTERNAL_SCHEMA, "")` both, read like the attribute calls above (`setAttribute` and
+  `ACCESS_EXTERNAL_STYLESHEET` count for nothing). A setting here is never taken back.
+- XXE_VALIDATOR (priority 1, `XML validation is vulnerable to XML External Entity attacks`): each `Validator.validate`
+  call (both overloads, written against `Validator` itself), dropped like the schema factory by the same calls
+  on any object in the method.
+
 Known difference: the strings of `case` labels of a `switch` on strings are not followed as loads (javac writes
 them in hash order), so a `switch` between the name and `setFeature(name, ..)` is not seen.
 
-Labs: all findings and places the same (162, none missed or extra).
+Labs: all findings and places the same (parsers 162, factories 165 of the four new patterns, none missed or extra).
 
 ### Lombok
 
