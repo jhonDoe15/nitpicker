@@ -419,7 +419,9 @@ guessing (#2584):
 - `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
 - `Javadoc`: a field with a doc comment that gets a getter, setter, wither or builder setter. Lombok copies the
   comment to the accessor and strips sections and `@param` or `@return` lines from the field's own; Error Prone
-  then reports every finding in that comment at the start of the field.
+  then reports every finding in that comment at the start of the field. Static fields, and fields Lombok's
+  class-level annotations skip, are not listed, because Lombok writes no accessor for them and leaves their comment
+  alone: names starting with `$`, final fields for `@Setter`, and initialized final fields for `@With` and `@Builder`.
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
 

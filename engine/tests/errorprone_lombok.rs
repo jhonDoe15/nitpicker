@@ -135,9 +135,13 @@ fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed(
     let row = |file: &str, (line, column, feature): &(u64, u64, &str)| {
         (file.to_string(), *line, *column, feature.to_string())
     };
+    let constants = [(14, 3, "Javadoc")];
+    let fixed = [(13, 3, "Javadoc")];
+    let constants = constants.iter().map(|place| row("Constants.java", place));
+    let fixed = fixed.iter().map(|place| row("Fixed.java", place));
     let on_demand = on_demand.iter().map(|place| row("OnDemand.java", place));
     let rewritten = wanted.iter().map(|place| row("Rewritten.java", place));
-    let wanted: Vec<(String, u64, u64, String)> = on_demand.chain(rewritten).collect();
+    let wanted: Vec<(String, u64, u64, String)> = constants.chain(fixed).chain(on_demand).chain(rewritten).collect();
     assert_eq!(rewrite_rows("errorprone-lombok-rewrites"), wanted);
 }
 
