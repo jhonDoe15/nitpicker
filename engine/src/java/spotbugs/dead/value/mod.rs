@@ -67,7 +67,9 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>
         },
         "array_initializer" if filled(value) => Value::Other,
         "array_initializer" => Value::New,
-        "binary_expression" | "unary_expression" if tests(context, value) == Some(true) => Value::Other,
+        // A lone null test is reported; `&&` and `||` of null tests end in the constant javac pushes for the
+        // short-circuit, which SpotBugs takes for one (#2726).
+        "binary_expression" | "unary_expression" if !matches!(operator, Some("&&" | "||")) && tests(context, value) == Some(true) => Value::Other,
         "binary_expression" if operator.is_some_and(|operator| BOOLEAN.contains(&operator)) => Value::Constant { wide: false },
         "unary_expression" if operator == Some("!") => Value::Constant { wide: false },
         "ternary_expression" | "switch_expression" => {

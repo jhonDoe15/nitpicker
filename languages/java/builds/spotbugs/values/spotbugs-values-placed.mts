@@ -3,22 +3,24 @@ import type { Placed } from '../spotbugs-placed.mts';
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';
+const SHOWN = 'shown';
 
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
+  DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
 };
 
 export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   SR_NOT_CHECKED: {
     text: 'Method ignores results of InputStream.skip()',
     levels: { 1: WARNING, 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   RR_NOT_CHECKED: {
     text: 'Method ignores results of InputStream.read()',
     levels: { 1: WARNING, 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   UR_UNINIT_READ: {
     text: 'Uninitialized read of field in constructor',
@@ -27,7 +29,7 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   HARD_CODE_PASSWORD: {
     text: 'Hard coded password',
     levels: { 1: WARNING, 2: WARNING },
-    placement: 'shown',
+    placement: SHOWN,
   },
   UC_USELESS_CONDITION: {
     text: 'Condition has no effect',
@@ -40,7 +42,7 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   HARD_CODE_KEY: {
     text: 'Hard coded key',
     levels: { 1: WARNING, 2: WARNING },
-    placement: 'shown',
+    placement: SHOWN,
   },
   NP_OPTIONAL_RETURN_NULL: {
     text: 'Method with Optional return type returns explicit null',
@@ -49,6 +51,10 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
   EOS_BAD_END_OF_STREAM_CHECK: {
     text: 'Data read is converted before comparison to -1',
     levels: { 2: ERROR },
-    placement: 'shown',
+    placement: SHOWN,
+  },
+  RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED: {
+    text: 'Return value of putIfAbsent ignored, value passed to putIfAbsent reused',
+    levels: { 1: ERROR, 2: WARNING },
   },
 };
