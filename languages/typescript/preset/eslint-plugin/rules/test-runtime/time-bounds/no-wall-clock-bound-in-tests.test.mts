@@ -13,7 +13,9 @@ tester.run('no-wall-clock-bound-in-tests', rule, {
   valid: [
     timed('expect(Date.now() - start).toBeLessThan(1000);'),
     timed('expect(Date.now() - start).toBeLessThan(5000);'),
-    timed('expect(Date.now() - start).toBeGreaterThanOrEqual(100);'),
+    timed('expect(Date.now() - start).toBeGreaterThanOrEqual(1000);'),
+    timed('expect(Date.now() - start).toBeGreaterThan(5000);'),
+    timed('expect(result.duration).toBeGreaterThanOrEqual(100);'),
     timed('expect(Date.now() - start).not.toBeLessThan(100);'),
     timedPrecise('expect(Date.now() - start).toBeLessThan(100);'),
     timed('expect(performance.now() - start).toBeLessThan(100);'),
@@ -57,6 +59,11 @@ tester.run('no-wall-clock-bound-in-tests', rule, {
     timed('vi.spyOn(Date, "now"); expect(Date.now() - start).toBeLessThan(100);'),
   ],
   invalid: [
+    flagged(timed('expect(Date.now() - start).toBeGreaterThanOrEqual(100);')),
+    flagged(timed('expect(Date.now() - start).toBeGreaterThan(50);')),
+    flagged(timed('expect(Date.now() - start).to.be.at.least(100);')),
+    flagged(timed('assert.ok(Date.now() - start >= 100);')),
+    flagged(timed('expect(Date.now() - start > 100).toBe(true);')),
     flagged(timed('expect(Date.now() - start).toBeLessThan(500);')),
     flagged(timed('expect(Date.now() - start).toBeLessThanOrEqual(999);')),
     flagged(timedPrecise('expect(performance.now() - start).toBeLessThan(50);')),

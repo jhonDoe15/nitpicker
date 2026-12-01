@@ -241,7 +241,7 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   5,
   3,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   5,
   36
  ],
@@ -250,7 +250,7 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   6,
   3,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   6,
   58
  ],
@@ -259,7 +259,7 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   7,
   10,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   7,
   23
  ],
@@ -268,7 +268,7 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   7,
   10,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   7,
   32
  ],
@@ -277,7 +277,7 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   8,
   13,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   8,
   35
  ],
@@ -286,8 +286,26 @@
   "nitpicker/no-wall-clock-bound-in-tests",
   9,
   3,
-  "This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   9,
+  42
+ ],
+ [
+  "no-wall-clock-bound-in-tests/07.ts",
+  "nitpicker/no-wall-clock-bound-in-tests",
+  4,
+  3,
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  4,
+  64
+ ],
+ [
+  "no-wall-clock-bound-in-tests/07.ts",
+  "nitpicker/no-wall-clock-bound-in-tests",
+  5,
+  10,
+  "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
+  5,
   42
  ]
 ]
