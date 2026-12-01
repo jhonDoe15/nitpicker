@@ -917,6 +917,67 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/unreleased*`):
   returns counts as such a path). Each pattern at most once per method, on the line of the first such `lock()` call;
   both when one lock leaks on a normal path and another only on exception paths. Lambda bodies count as methods.
 
+### Open streams and database resources
+
+`src/java/spotbugs/resources/streams.rs` rebuilds FindOpenStream: `OS_OPEN_STREAM` and
+`ODR_OPEN_DATABASE_RESOURCE` (16 findings on the seven code bases: 15 and 1). It reuses the flow of the unreleased
+locks (`resources/flow.rs`): each open is a site, followed to every way out of the method. SpotBugs no longer runs
+FindOpenStream in real runs; the engine does not report the `_EXCEPTION_PATH` variants, which SpotBugs gives
+priority 3, so a `-medium` Java run never shows them (they stay in the pattern lists so the detector can be dropped).
+Reporting them at priority 3 under `NP_SB_LOW=1` is still to do.
+
+What SpotBugs does, as measured at `-medium` (`tests/fixtures/spotbugs/open_streams*`, `open_db*`):
+
+- A stream site is a `new` of any subtype of `InputStream`, `OutputStream`, `Reader`, `Writer` or `ZipFile`,
+  user and anonymous classes too, except the in-memory ones (`ByteArray*`, `CharArray*`, `String*`); and the calls
+  `Files.newInputStream`, `newOutputStream`, `newBufferedReader`, `newBufferedWriter` and
+  `Class.getResourceAsStream`. A `ClassLoader`'s `getResourceAsStream`, `URL.openStream`, a socket's or a
+  process's stream, `Files.lines`, `Scanner`, `RandomAccessFile` and `FileChannel` are no sites.
+- A `new` of a stream with a stream among its arguments is a wrapper, and the wrapped stream stays the site:
+  `new BufferedReader(new FileReader(f))` is one finding; so is a wrapper over a local on another line, and the
+  finding is on the line of the last wrapper's statement (the first line of the statement for a `new`, the line of
+  the name for a call). A wrapper over a parameter, a field, `System.out` or an in-memory stream is no site; a
+  wrapper made after the stream was closed opens it again (`wrapperClosedFirst`). With two wrappers made over the
+  same stream SpotBugs reports the first, the engine the last (not modelled).
+- A site is closed by `close()` on it or on a wrapper of it. It is not reported when it is returned, stored in a
+  field or an array, passed to any method or constructor other than a wrapper's, captured by a lambda or an
+  anonymous class, or named in try-with-resources (declared there, or `try (in)`). On the side of a
+  `== null` / `!= null` test where its variable is null, the site is no longer held.
+- A site leaves when a path without exception edges ends in a `return` or the end of the method holding it: a
+  path that ends in `throw` or in an endless loop does not count, and neither does a close that only an
+  exception path misses (`open_streams1`). One finding per method and type, at the first site in the
+  source; the others are "another instance" of it. The type is the base class of a `new` (`InputStream`,
+  `OutputStream`, `Reader`, `Writer`, `ZipFile`), the type a call returns (`Files.newBufferedReader` is a
+  `BufferedReader`, apart from `Reader`) and `Connection`, `Statement` or `PreparedStatement` (`prepareCall`
+  included). A `FileReader` and a `FileWriter` in one method give two findings, two `FileReader`s one.
+- `DriverManager.getConnection` and a `DataSource`'s `getConnection` are `Connection` sites (message
+  `may fail to close Connection`). `createStatement()` on a connection is a `Statement` site and `prepareStatement`
+  or `prepareCall` a `PreparedStatement` one, on the line of the call, unless the connection is a parameter of the
+  method; a field, a call result or a local all count, and closing the connection does not close its statements.
+  A `ResultSet` is no site.
+- The message is `<method label> may fail to close stream` (or `Connection`, `Statement`, `PreparedStatement`),
+  priority 2, place `function:<label>`; lambda bodies count as methods.
+
+Per-batch engine time and memory on the seven code bases are not recorded yet.
+
+### Dataflow patterns (#2264)
+
+The SpotBugs patterns that need dataflow, by analysis. Findings are those on the seven code bases.
+
+| Analysis | Patterns | SpotBugs findings | Status |
+| --- | --- | --- | --- |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` and `NP_GUARANTEED_DEREF` are in #2146 and #2267 |
+| Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
+| Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
+| Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
+| Casts | `BC_*`, `NP_NULL_INSTANCEOF` | see "Casts and `instanceof`" | engine |
+| Atomicity | `AT_*`, `AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION` | see "Thread patterns" | engine |
+| Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
+| Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
+| Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
+| Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
+
 ### Unchecked reads and uninitialized reads
 
 `src/java/spotbugs/values/` rebuilds ReadReturnShouldBeChecked (`SR_NOT_CHECKED`, `RR_NOT_CHECKED`) and

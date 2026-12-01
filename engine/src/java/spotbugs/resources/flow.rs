@@ -14,6 +14,8 @@ use tree_sitter::Node;
 pub enum Event {
     Open(String),
     Close(String),
+    /// Closes the sites of several objects at once, as a call that takes a resource as an argument does.
+    CloseAll(Vec<String>),
 }
 
 /// How one kind of resource reads the steps of a body.
@@ -22,9 +24,23 @@ pub trait Resource {
     fn throws(&self, context: &Context, step: Node) -> Option<Thrown> {
         throws(context, step)
     }
+    /// Whether the step can open a site, whatever the objects the variables hold.
+    fn may_open(&self, context: &Context, step: Node) -> bool {
+        matches!(self.event(context, step, &Keys::default()), Some(Event::Open(_)))
+    }
     /// Whether a close of the object a site opened still misses that site.
     fn parted(&self, _context: &Context, _open: Node, _close: Node) -> bool {
         false
+    }
+    /// The object a value is when the resource knows better than `Keys::of`: a wrapper stands for what it wraps,
+    /// and every call that opens something is an object of its own.
+    fn value(&self, _context: &Context, _node: Node, _keys: &Keys) -> Option<String> {
+        None
+    }
+    /// A test of whether an object is null: the object, and whether it is null where the test holds.
+    /// A null object holds no resource, so the sites of the object are released on that side.
+    fn nulled(&self, _context: &Context, _test: Node, _keys: &Keys) -> Option<(String, bool)> {
+        None
     }
 }
 
@@ -72,7 +88,7 @@ impl Keys {
             None => format!("value@{}", node.id()),
         }
     }
-    fn note(&mut self, context: &Context, step: Node) {
+    fn note(&mut self, context: &Context, step: Node, resource: &dyn Resource) {
         let (name, value) = match step.kind() {
             "variable_declarator" => (step.child_by_field_name("name"), step.child_by_field_name("value")),
             "assignment_expression" if step.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => {
@@ -83,14 +99,18 @@ impl Keys {
             _ => return,
         };
         if let (Some(name), Some(value)) = (name, value) {
-            let key = self.of(context, value);
+            let key = resource.value(context, unwrap(value), self).unwrap_or_else(|| self.of(context, value));
             self.0.insert(context.text(name).to_string(), key);
         }
     }
     fn merge(&mut self, other: &Keys) {
         for (name, key) in &other.0 {
             match self.0.get(name) {
-                Some(mine) if mine != key => {
+                // A resource that reads `null` as no object (`NULL`) leaves the other side's object.
+                Some(mine) if mine == NULL => {
+                    self.0.insert(name.clone(), key.clone());
+                }
+                Some(mine) if mine != key && key != NULL => {
                     self.0.insert(name.clone(), format!("merged:{name}"));
                 }
                 None => {
@@ -101,6 +121,9 @@ impl Keys {
         }
     }
 }
+
+/// The key a resource gives the value `null`.
+pub const NULL: &str = "null";
 
 /// Whether an object names a value, not a class.
 fn valued(context: &Context, object: Node) -> bool {
@@ -159,13 +182,26 @@ pub struct Leaks<'t> {
     pub closes: bool,
     /// Per site: whether some way from it reaches a close of any object.
     pub closed_after: Vec<bool>,
+    /// Per site: the object it last opened.
+    pub opened: Vec<String>,
+}
+
+/// A close of the objects `keys` names: every site of such an object stops being held.
+fn close(context: &Context, resource: &dyn Resource, state: &mut State, leaks: &mut Leaks, opened: &[String], keys: &[String], step: Node) {
+    leaks.closes = true;
+    for (site, held) in state.held.iter_mut().enumerate() {
+        leaks.closed_after[site] |= held[0] || held[1];
+        if keys.contains(&opened[site]) && !resource.parted(context, leaks.sites[site], step) {
+            *held = [false, false];
+        }
+    }
 }
 
 pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) -> Leaks<'t> {
     let mut sites = Vec::new();
     let mut site_of = BTreeMap::new();
     for step in graph.blocks.iter().flat_map(|block| &block.steps) {
-        if let Some(Event::Open(_)) = resource.event(context, *step, &Keys::default()) {
+        if resource.may_open(context, *step) {
             site_of.entry(step.id()).or_insert_with(|| {
                 sites.push(*step);
                 sites.len() - 1
@@ -174,7 +210,7 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
     }
     let count = sites.len();
     let none = vec![false; count];
-    let mut leaks = Leaks { sites, normal: none.clone(), exceptional: none.clone(), closes: false, closed_after: none };
+    let mut leaks = Leaks { sites, normal: none.clone(), exceptional: none.clone(), closes: false, closed_after: none, opened: Vec::new() };
     if count == 0 {
         return leaks;
     }
@@ -198,18 +234,11 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                     opened[site] = key.clone();
                     state.held[site] = state.reach;
                 }
-                Some(Event::Close(key)) => {
-                    leaks.closes = true;
-                    for (site, held) in state.held.iter_mut().enumerate() {
-                        leaks.closed_after[site] |= held[0] || held[1];
-                        if opened[site] == *key && !resource.parted(context, leaks.sites[site], *step) {
-                            *held = [false, false];
-                        }
-                    }
-                }
+                Some(Event::Close(key)) => close(context, resource, &mut state, &mut leaks, &opened, std::slice::from_ref(key), *step),
+                Some(Event::CloseAll(keys)) => close(context, resource, &mut state, &mut leaks, &opened, keys, *step),
                 None => {}
             }
-            state.keys.note(context, *step);
+            state.keys.note(context, *step, resource);
             let thrown = resource.throws(context, *step);
             if let Some(thrown) = thrown {
                 let (handlers, caught) = handled(context, here, &thrown);
@@ -235,7 +264,22 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                 }
             }
             Exit::Jump(to) => next.push((*to, state.clone())),
-            Exit::Branch(_, holds, fails) => next.extend([(*holds, state.clone()), (*fails, state.clone())]),
+            Exit::Branch(test, holds, fails) => {
+                let nulled = resource.nulled(context, *test, &state.keys);
+                for (to, side) in [(*holds, true), (*fails, false)] {
+                    let mut out = state.clone();
+                    if let Some((key, null_side)) = &nulled
+                        && *null_side == side
+                    {
+                        for (site, held) in out.held.iter_mut().enumerate() {
+                            if opened[site] == *key {
+                                *held = [false, false];
+                            }
+                        }
+                    }
+                    next.push((to, out));
+                }
+            }
             Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
         }
         for (to, value) in next {
@@ -253,6 +297,7 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
             }
         }
     }
+    leaks.opened = opened;
     for (state, normal) in exits {
         for (site, held) in state.held.iter().enumerate() {
             if normal && held[0] {
