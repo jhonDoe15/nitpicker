@@ -95,6 +95,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-assertion-in-loop', { facts: jsonFacts('assertionFunctionNames') }],
   ['no-blank-number-coercion', TYPED],
   ['no-btoa-on-runtime-text', {}],
+  ['no-cache-after-guard-fallback', {}],
   ['no-cache-write-in-transaction', {}],
   ['no-case-mixed-header-merge', {}],
   ['no-case-sensitive-path-compare', {}],
@@ -212,6 +213,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-switched-off-tests', {}],
   ['no-unhandled-void-promise', { needs: 'types', facts: jsonFacts('runners') }],
   ['no-unfiltered-soft-delete-read', { facts: jsonFacts('orms', 'filters') }],
+  ['no-unguarded-recursion-entry', {}],
   ['no-union-order-dependence', TYPED],
   [
     'no-unknown-in-domain',
