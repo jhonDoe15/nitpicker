@@ -1,6 +1,3 @@
-// The pure parts of skip-compare.mts: reading `time` output, comparing findings, naming the outcome of a source set from
-// the plan's log lines, and the tables. Kept apart so a test can run them without a JDK or the engine.
-
 export type Finding = {
   readonly file: string;
   readonly line: number;
@@ -15,7 +12,10 @@ export type Outcome = {
   readonly reason: string;
 };
 
-export type Difference = { readonly side: 'missed' | 'extra'; readonly finding: Finding };
+const MISSED = 'missed';
+const EXTRA = 'extra';
+
+type Difference = { readonly side: typeof MISSED | typeof EXTRA; readonly finding: Finding };
 
 export type SetResult = {
   readonly name: string;
@@ -74,18 +74,34 @@ export function inSequence(costs: readonly Cost[]): Cost {
   );
 }
 
-function keyOf({ file, line, column, message }: Finding): string {
-  return JSON.stringify([file, line, column, message.split('\n')[0]]);
+function firstLine(text: string): string {
+  return text.split('\n', 1).join('');
 }
 
-function counted(findings: readonly Finding[]): Map<string, { count: number; finding: Finding }> {
-  const counts = new Map<string, { count: number; finding: Finding }>();
+function keyOf({ file, line, column, message }: Finding): string {
+  return JSON.stringify([file, line, column, firstLine(message)]);
+}
+
+type Counted = Map<string, { count: number; finding: Finding }>;
+
+function counted(findings: readonly Finding[]): Counted {
+  const counts: Counted = new Map();
   for (const finding of findings) {
     const entry = counts.get(keyOf(finding)) ?? { count: 0, finding };
     entry.count += 1;
     counts.set(keyOf(finding), entry);
   }
   return counts;
+}
+
+function countIn(counts: Counted, key: string): number {
+  return counts.get(key)?.count ?? 0;
+}
+
+function surplus(side: Difference['side'], counts: Counted, other: Counted): Difference[] {
+  return [...counts].flatMap(([key, { count, finding }]) =>
+    Array.from({ length: Math.max(count - countIn(other, key), 0) }, () => ({ side, finding })),
+  );
 }
 
 /**
@@ -98,26 +114,13 @@ export function compareFindings(
 ): Pick<SetResult, 'same' | 'missed' | 'extra' | 'differences'> {
   const expected = counted(whole);
   const found = counted(planned);
-  let same = 0;
-  const differences: Difference[] = [];
-  for (const [key, { count, finding }] of expected) {
-    const got = found.get(key)?.count ?? 0;
-    same += Math.min(count, got);
-    differences.push(
-      ...Array<Difference>(Math.max(count - got, 0)).fill({ side: 'missed', finding }),
-    );
-  }
-  for (const [key, { count, finding }] of found) {
-    const had = expected.get(key)?.count ?? 0;
-    differences.push(
-      ...Array<Difference>(Math.max(count - had, 0)).fill({ side: 'extra', finding }),
-    );
-  }
+  const missed = surplus(MISSED, expected, found);
+  const extra = surplus(EXTRA, found, expected);
   return {
-    same,
-    missed: differences.filter(({ side }) => side === 'missed').length,
-    extra: differences.filter(({ side }) => side === 'extra').length,
-    differences,
+    same: whole.length - missed.length,
+    missed: missed.length,
+    extra: extra.length,
+    differences: [...missed, ...extra],
   };
 }
 
@@ -128,18 +131,22 @@ const FAILED_LINE =
   /^nitpicker: the engine did not run its Error Prone checks, Error Prone runs them: (.+)$/mu;
 const UNPLANNED = 'the engine step wrote no plan';
 
+function captured(pattern: RegExp, log: string): string | undefined {
+  return pattern.exec(log)?.[1];
+}
+
 /** The outcome of a source set from the log of the engine step, which says what Error Prone does and why. */
 export function outcomeOf(log: string): Outcome {
-  const none = NONE_LINE.exec(log);
-  if (none?.[1] !== undefined) {
-    return { kind: 'none', reason: none[1] };
+  const none = captured(NONE_LINE, log);
+  if (none !== undefined) {
+    return { kind: 'none', reason: none };
   }
-  const narrowed = NARROWED_LINE.exec(log);
-  if (narrowed?.[1] !== undefined) {
-    return { kind: 'narrowed', reason: `${narrowed[1]} checks the engine does not run` };
+  const narrowed = captured(NARROWED_LINE, log);
+  if (narrowed !== undefined) {
+    return { kind: 'narrowed', reason: `${narrowed} checks the engine does not run` };
   }
-  const whole = WHOLE_LINE.exec(log)?.[1] ?? FAILED_LINE.exec(log)?.[1];
-  return { kind: 'whole', reason: whole ?? UNPLANNED };
+  const reason = captured(WHOLE_LINE, log) ?? captured(FAILED_LINE, log) ?? UNPLANNED;
+  return { kind: 'whole', reason };
 }
 
 function seconds(ms: number): string {
@@ -161,7 +168,7 @@ function costCells({ wallMs, cpuMs, peakKb }: Cost): string[] {
 /** One row per source set: outcome, findings same / missed / extra, and wall s, CPU s and peak MB of both sides. */
 export function setTable(results: readonly SetResult[]): string {
   const header = [
-    ...['source set', 'outcome', 'same', 'missed', 'extra'],
+    ...['source set', 'outcome', 'same', MISSED, EXTRA],
     ...['whole wall s', 'whole cpu s', 'whole MB', 'plan wall s', 'plan cpu s', 'plan MB'],
   ];
   const rows = results.map((result) => [
@@ -170,13 +177,19 @@ export function setTable(results: readonly SetResult[]): string {
     ...costCells(result.whole),
     ...costCells(result.planned),
   ]);
-  return markdown([header, ...rows]);
+  return markdown(header, rows);
 }
 
-function markdown(rows: readonly (readonly string[])[]): string {
-  const [header = [], ...body] = rows;
-  const line = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
-  return [line(header), line(header.map(() => '---')), ...body.map(line)].join('\n');
+function markdownLine(cells: readonly string[]): string {
+  return `| ${cells.join(' | ')} |`;
+}
+
+function markdown(header: readonly string[], body: readonly (readonly string[])[]): string {
+  return [header, header.map(() => '---'), ...body].map(markdownLine).join('\n');
+}
+
+function totalOf(results: readonly SetResult[], pick: (result: SetResult) => number): number {
+  return results.reduce((sum, result) => sum + pick(result), 0);
 }
 
 /**
@@ -198,31 +211,31 @@ export function summary(project: string, results: readonly SetResult[]): string 
     });
   }
   const ranked = [...stays].toSorted(([, first], [, second]) => second.wallMs - first.wallMs);
-  const total = (pick: (result: SetResult) => number): number =>
-    results.reduce((sum, result) => sum + pick(result), 0);
   const whole = inSequence(results.map((result) => result.whole));
   const planned = inSequence(results.map((result) => result.planned));
   return [
     `## ${project}`,
     '',
-    markdown([['outcome', 'source sets', 'share'], ...shares]),
+    markdown(['outcome', 'source sets', 'share'], shares),
     '',
-    markdown([
+    markdown(
       ['reason Error Prone still compiles', 'source sets', 'whole run wall s'],
-      ...ranked.map(([reason, { sets, wallMs }]) => [reason, String(sets), seconds(wallMs)]),
-    ]),
+      ranked.map(([reason, { sets, wallMs }]) => [reason, String(sets), seconds(wallMs)]),
+    ),
     '',
     [
-      `Findings: same ${String(total((result) => result.same))}`,
-      `missed ${String(total((result) => result.missed))}`,
-      `extra ${String(total((result) => result.extra))}`,
+      `Findings: same ${String(totalOf(results, (result) => result.same))}`,
+      `${MISSED} ${String(totalOf(results, (result) => result.missed))}`,
+      `${EXTRA} ${String(totalOf(results, (result) => result.extra))}`,
     ].join(', '),
     '',
-    markdown([
+    markdown(
       ['Error Prone step', 'wall s', 'cpu s', 'peak MB'],
-      ['whole', ...costCells(whole)],
-      ['plan (engine and Error Prone)', ...costCells(planned)],
-    ]),
+      [
+        ['whole', ...costCells(whole)],
+        ['plan (engine and Error Prone)', ...costCells(planned)],
+      ],
+    ),
   ].join('\n');
 }
 
@@ -232,7 +245,7 @@ export function differenceList(results: readonly SetResult[]): string {
     .flatMap(({ name, differences }) =>
       differences.map(({ side, finding }) => {
         const place = `${finding.file}:${String(finding.line)}:${String(finding.column)}`;
-        return `${side} ${name} ${place} ${finding.message.split('\n')[0] ?? ''}`;
+        return `${side} ${name} ${place} ${finding.message.split('\n', 1).join('')}`;
       }),
     )
     .join('\n');

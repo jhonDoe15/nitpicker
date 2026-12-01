@@ -45,6 +45,17 @@ describe('timeOf', () => {
     expect(timeOf(stderr)).toEqual({ cpuMs: 1750, peakKb: 4096 });
   });
 
+  it('gives no peak when time printed no memory line', () => {
+    expect(timeOf('       3.50 real         4.00 user         0.50 sys\n')).toEqual({
+      cpuMs: 4500,
+      peakKb: 0,
+    });
+    expect(timeOf('\tUser time (seconds): 1.50\n\tSystem time (seconds): 0.25\n')).toEqual({
+      cpuMs: 1750,
+      peakKb: 0,
+    });
+  });
+
   it('gives zeros when time printed nothing', () => {
     expect(timeOf('warning: something')).toEqual({ cpuMs: 0, peakKb: 0 });
   });
@@ -97,6 +108,7 @@ describe('outcomeOf', () => {
       kind: 'whole',
       reason: 'boom',
     });
+    expect(outcomeOf('')).toEqual({ kind: 'whole', reason: 'the engine step wrote no plan' });
   });
 });
 
@@ -139,6 +151,30 @@ describe('tables', () => {
         '| --- | --- | --- | --- |',
         '| whole | 12.0 | 3.0 | 2 |',
         '| plan (engine and Error Prone) | 1.5 | 1.8 | 1 |',
+      ].join('\n'),
+    );
+  });
+
+  it('gives every outcome a zero share when there is no source set', () => {
+    expect(summary('empty', [])).toBe(
+      [
+        '## empty',
+        '',
+        '| outcome | source sets | share |',
+        '| --- | --- | --- |',
+        '| none | 0 | 0% |',
+        '| narrowed | 0 | 0% |',
+        '| whole | 0 | 0% |',
+        '',
+        '| reason Error Prone still compiles | source sets | whole run wall s |',
+        '| --- | --- | --- |',
+        '',
+        'Findings: same 0, missed 0, extra 0',
+        '',
+        '| Error Prone step | wall s | cpu s | peak MB |',
+        '| --- | --- | --- | --- |',
+        '| whole | 0.0 | 0.0 | 0 |',
+        '| plan (engine and Error Prone) | 0.0 | 0.0 | 0 |',
       ].join('\n'),
     );
   });
