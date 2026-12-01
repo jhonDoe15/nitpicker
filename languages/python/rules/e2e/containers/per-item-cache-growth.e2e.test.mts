@@ -9,10 +9,7 @@ describeRules('python per-item cache growth', () => {
     [
       'module dict and instance field, read back for the same item only',
       'from collections import defaultdict\n\n_TOKENS = {}\n_SEEN = defaultdict(list)\n\n\ndef lint_all(files):\n    for file in files:\n        _TOKENS[file.path] = tokenize(file.text)\n        lint(file, _TOKENS[file.path])\n\n\nclass Linter:\n    def __init__(self):\n        self.tokens = {}\n\n    def lint_all(self, files):\n        for file in files:\n            self.tokens.setdefault(file.path, tokenize(file.text))\n            lint(file, self.tokens.get(file.path))\n',
-      [
-        'per-item-cache-growth:9 _TOKENS',
-        'per-item-cache-growth:19 self.tokens',
-      ],
+      ['per-item-cache-growth:9 _TOKENS', 'per-item-cache-growth:19 self.tokens'],
     ],
     [
       'allows a cache read elsewhere, an eviction, a returned cache, a literal loop and a local',
