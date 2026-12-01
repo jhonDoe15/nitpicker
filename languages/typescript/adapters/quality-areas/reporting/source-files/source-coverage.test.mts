@@ -3,8 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
-import { COVERAGE_REPORT_PATH, readCoverageFindings } from './coverage-report.mts';
+import {
+  COVERAGE_REPORT_PATH,
+  coverageReportProblem,
+  readCoverageFindings,
+} from './coverage-report.mts';
 
+const TOOL_ERROR = 'tool-error';
 const roots: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -67,5 +72,34 @@ describe('a coverage report that is not an object', () => {
     expect(() => readCoverageFindings(testOptions({ projectRoot: root }), {})).toThrow(
       new TypeError('The coverage report is not an object'),
     );
+  });
+});
+
+describe('a coverage report that is not valid JSON', () => {
+  it('is reported as a tool error by the findings and by the report check', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-truncated-coverage-'));
+    roots.push(root);
+    mkdirSync(path.join(root, path.dirname(COVERAGE_REPORT_PATH)), { recursive: true });
+    writeFileSync(path.join(root, COVERAGE_REPORT_PATH), '{"a": {"b"');
+    const options = testOptions({ projectRoot: root });
+    const expected = {
+      rule: TOOL_ERROR,
+      identity: TOOL_ERROR,
+      classification: TOOL_ERROR,
+      path: COVERAGE_REPORT_PATH,
+      message:
+        'The coverage report is not valid JSON. Check the coverage provider and regenerate the report.',
+    };
+
+    expect(
+      readCoverageFindings(options, {}).map((finding) => ({
+        rule: finding.rule,
+        identity: finding.identity,
+        classification: finding.classification,
+        path: finding.path,
+        message: finding.message,
+      })),
+    ).toEqual([expected]);
+    expect(coverageReportProblem(options)?.message).toBe(expected.message);
   });
 });

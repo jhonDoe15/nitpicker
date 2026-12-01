@@ -16,19 +16,33 @@ function isCoverageReport(value: unknown): value is CoverageReport {
   return typeof value === 'object' && value !== null;
 }
 
-function readCoverageReport(options: QualityAreaOptions): CoverageReport {
-  const report: unknown = JSON.parse(
-    readFileSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH), 'utf8'),
-  );
+type ReadCoverage = { readonly report: CoverageReport } | { readonly unreadable: Finding };
+
+function readCoverageReport(options: QualityAreaOptions): ReadCoverage {
+  const text = readFileSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH), 'utf8');
+  let report: unknown;
+  try {
+    report = JSON.parse(text);
+  } catch {
+    return {
+      unreadable: toolErrorFinding(options, {
+        rule: 'tool-error',
+        path: COVERAGE_REPORT_PATH,
+        anchor: undefined,
+        message:
+          'The coverage report is not valid JSON. Check the coverage provider and regenerate the report.',
+      }),
+    };
+  }
   if (!isCoverageReport(report)) {
     throw new TypeError('The coverage report is not an object');
   }
-  return report;
+  return { report };
 }
 
-export function coverageReportProblem(
+function negativeCountProblem(
   options: QualityAreaOptions,
-  report = readCoverageReport(options),
+  report: CoverageReport,
 ): Finding | undefined {
   const broken = Object.entries(report).find(([, fileCoverage]) =>
     Object.values(fieldsOf(fieldOf(fileCoverage, 'b'))).some((counts) =>
@@ -47,17 +61,28 @@ export function coverageReportProblem(
   });
 }
 
+export function coverageReportProblem(options: QualityAreaOptions): Finding | undefined {
+  const read = readCoverageReport(options);
+  return 'unreadable' in read ? read.unreadable : negativeCountProblem(options, read.report);
+}
+
 export function readCoverageFindings(
   options: QualityAreaOptions,
   testReport: TestReport,
 ): Finding[] {
-  const report = readCoverageReport(options);
-  const problem = coverageReportProblem(options, report);
+  const read = readCoverageReport(options);
+  if ('unreadable' in read) {
+    return [read.unreadable];
+  }
+  const problem = negativeCountProblem(options, read.report);
   if (problem !== undefined) {
     return [problem];
   }
   return normalizeCoverage(
-    withBranchSourceHashes(sourceFilesCoverage(report, options.projectRoot), options.projectRoot),
+    withBranchSourceHashes(
+      sourceFilesCoverage(read.report, options.projectRoot),
+      options.projectRoot,
+    ),
     options.analyzerName,
     { projectRoot: options.projectRoot, testCount: testReport.numTotalTests },
   );

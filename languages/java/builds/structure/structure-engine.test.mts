@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -29,6 +29,19 @@ const writing: EngineStart = (argumentList) => {
 };
 
 describe('structureOnEngine', () => {
+  it('starts the engine binary itself when no runner is given', () => {
+    const { plan, environment, log } = setup();
+    writeFileSync(
+      environment.NITPICKER_ENGINE,
+      '#!/bin/sh\nprintf "[]\\n" > "$3"\nprintf "{}\\n" > "$5"\n',
+    );
+    chmodSync(environment.NITPICKER_ENGINE, 0o755);
+    expect(structureOnEngine(plan, environment)).toBe(true);
+    expect(readFileSync(plan.structure, 'utf8')).toBe('[]\n');
+    expect(readFileSync(plan.classes, 'utf8')).toBe('{}\n');
+    expect(readFileSync(log, 'utf8')).toBe('the engine wrote these reports\n');
+  });
+
   it('lets the engine write both reports and notes that it did', () => {
     const { plan, environment, log } = setup();
     const calls: (readonly string[])[] = [];

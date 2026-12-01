@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import {
@@ -27,13 +28,12 @@ const ELISION_OPTIONS = [
   'emitDecoratorMetadata',
 ];
 
-const extractionMetadata = URL.parse(
-  '../extract/transpile/meta.mjs',
-  import.meta.resolve('dependency-cruiser'),
+const extractionMetadata = pathToFileURL(
+  path.resolve(
+    path.dirname(fileURLToPath(import.meta.resolve('dependency-cruiser'))),
+    '../extract/transpile/meta.mjs',
+  ),
 );
-if (extractionMetadata === null) {
-  throw new Error('Cannot locate dependency-cruiser extraction metadata');
-}
 const metadata: unknown = await import(extractionMetadata.href);
 function stringExtensions(value: unknown): string[] {
   return listOf(value).filter((extension): extension is string => typeof extension === 'string');

@@ -51,10 +51,21 @@ function unreadConfigs(
   return unread;
 }
 
-function importsForBatch(
-  { files, tests, configs }: ImportBatch,
+function importsOfFile(
+  { file, config }: { file: string; config: string | undefined },
+  texts: ReadonlyMap<string, string>,
+  { tests, configs }: Pick<ImportBatch, 'tests' | 'configs'>,
   tree: BaseTree,
 ): string[] | undefined {
+  const text = texts.get(file);
+  const isAlias = config === undefined ? undefined : configs.get(config);
+  const imports =
+    text === undefined ? undefined : importedTargets(file, text, { ...tree, isAlias });
+  return imports === undefined || (tests.has(file) && imports.length === 0) ? undefined : imports;
+}
+
+function importsForBatch(batch: ImportBatch, tree: BaseTree): string[] | undefined {
+  const { files, configs } = batch;
   const active = files.map((file) => ({ file, config: configFor(file, tree.files) }));
   const unread = unreadConfigs(active, configs);
   const texts = tree.read([...files, ...unread]);
@@ -62,12 +73,9 @@ function importsForBatch(
     configs.set(config, aliasTestOf(texts.get(config)));
   }
   const imported: string[] = [];
-  for (const { file, config } of active) {
-    const text = texts.get(file);
-    const isAlias = config === undefined ? undefined : configs.get(config);
-    const imports =
-      text === undefined ? undefined : importedTargets(file, text, { ...tree, isAlias });
-    if (imports === undefined || (tests.has(file) && imports.length === 0)) {
+  for (const entry of active) {
+    const imports = importsOfFile(entry, texts, batch, tree);
+    if (imports === undefined) {
       return undefined;
     }
     for (const target of imports) {
