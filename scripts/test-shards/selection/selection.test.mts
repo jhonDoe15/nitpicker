@@ -194,13 +194,18 @@ describe('testInclude', () => {
   });
 
   it('intersects the selection with the files of an enabled suite', () => {
-    const selections = repository({ 'selection.json': '["core/a.test.mts"]' });
+    const checkout = repository({
+      'selection.json': '["core/a.test.mts","core/go.test.mts"]',
+      'core/a.test.mts': '',
+      'core/go.test.mts': `const on = process.env.${suiteFlag('go')} === '1';`,
+      'core/other-go.test.mts': `const on = process.env.${suiteFlag('go')} === '1';`,
+    });
 
     expect(
-      testInclude(root, {
-        NITPICKER_TEST_SELECTION: path.join(selections, 'selection.json'),
+      testInclude(checkout, {
+        NITPICKER_TEST_SELECTION: path.join(checkout, 'selection.json'),
         [suiteFlag('go')]: '1',
       }),
-    ).toEqual({ include: [], passWithNoTests: true });
+    ).toEqual({ include: ['core/go.test.mts'], passWithNoTests: true });
   });
 });
