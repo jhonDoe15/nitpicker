@@ -474,7 +474,8 @@ pub fn dereferenced_parameters<'a>(
 }
 
 /// Whether SpotBugs takes the result of a method declared in the file as possibly null on purpose: marked
-/// `@CheckForNull` (or a nickname, also on a method it overrides) or JSR-305 or SpotBugs `@Nullable` on itself.
+/// `@CheckForNull` (or a nickname), JSR-305 or SpotBugs `@Nullable`, `@UnknownNullness` or
+/// `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`, on itself or on a method it overrides.
 pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> bool {
     const NULLABLE: &[&str] = &[
         "javax.annotation.Nullable",
@@ -502,5 +503,5 @@ pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> boo
             .iter()
             .find(|method| method.name == name && method.parameters == parameters)
     });
-    found.is_some_and(|method| marks::method(index, own, method))
+    found.is_some_and(|method| marks::method(index, own, method) || marks::on_purpose(index, own, method))
 }

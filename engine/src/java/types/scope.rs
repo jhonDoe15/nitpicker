@@ -650,9 +650,13 @@ impl<'a> Resolver<'a> {
         let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
         let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
+        let mut annotations = self.annotation_names(member);
+        if self.nonnull_maybe(member) {
+            annotations.push(super::model::NONNULL_MAYBE.to_string());
+        }
         super::model::Detail {
             access,
-            annotations: self.annotation_names(member),
+            annotations,
             parameter_annotations,
             guards: self.guard_exprs(member),
             marked: String::new(),
@@ -660,6 +664,24 @@ impl<'a> Resolver<'a> {
             kept: self.kept_annotations(member),
             parameter_kept,
         }
+    }
+
+    /// Whether a declaration carries JSR-305 `@Nonnull(when = When.MAYBE | UNKNOWN | NEVER)`: SpotBugs reads these as
+    /// "may be null on purpose", unlike the default `ALWAYS`.
+    fn nonnull_maybe(&self, member: Node) -> bool {
+        let holder = super::super::helpers::modifiers(member);
+        let written = holder.map(children).unwrap_or_default().into_iter().filter(|part| part.kind() == "annotation");
+        written.filter(|annotation| {
+            let name = annotation.child_by_field_name("name").map(|name| self.file.text_of(name));
+            name.and_then(|name| self.class_name(member, name)).as_deref() == Some("javax.annotation.Nonnull")
+        }).any(|annotation| {
+            let pairs = annotation.child_by_field_name("arguments").map(children).unwrap_or_default();
+            pairs.into_iter().filter(|pair| pair.kind() == "element_value_pair").any(|pair| {
+                let key = pair.child_by_field_name("key").map(|key| self.file.text_of(key));
+                let value = pair.child_by_field_name("value").map(|value| self.file.text_of(value));
+                key == Some("when") && value.is_some_and(|value| matches!(value.rsplit('.').next(), Some("MAYBE" | "UNKNOWN" | "NEVER")))
+            })
+        })
     }
 
     /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.
