@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { TEST_FILE } from './e2e-gates.mts';
+import { type Durations, assignShards } from './sequencer.mts';
+import { fieldsOf, listOf } from '../json/fields.mts';
+
+/**
+ * A selection of test files written by scripts/ci/affected-tests.mts, as a JSON file: a list of
+ * repository-relative paths, or `{ "files": [...], "shards": [1, 3] }` where `shards` names the
+ * shards the selecting job expects to hold at least one file.
+ */
+export type Selection = {
+  readonly files: readonly string[];
+  readonly shards: readonly number[] | undefined;
+};
+
+function names(value: unknown, what: string): string[] {
+  const entries = listOf(value);
+  if (!entries.every((entry) => typeof entry === 'string')) {
+    throw new TypeError(`${what} must list file paths`);
+  }
+  return entries.filter((entry) => typeof entry === 'string');
+}
+
+export function readSelection(file: string): Selection {
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const fields = fieldsOf(parsed);
+  if (fields === undefined) {
+    return { files: names(parsed, `the selection ${file}`), shards: undefined };
+  }
+  const shards = fields['shards'];
+  return {
+    files: names(fields['files'], `the files of the selection ${file}`),
+    shards: shards === undefined ? undefined : listOf(shards).filter((s) => typeof s === 'number'),
+  };
+}
+
+/**
+ * The files vitest runs under a selection: the suite's files that the selection names, or, with no
+ * suite flag, the selected test files.
+ */
+export function includeUnder(
+  suite: readonly string[],
+  selection: Selection | undefined,
+  everything: readonly string[],
+): readonly string[] {
+  if (selection === undefined) {
+    return suite.length === 0 ? everything : suite;
+  }
+  const selected = new Set(selection.files);
+  return suite.length === 0
+    ? selection.files.filter((file) => TEST_FILE.test(file))
+    : suite.filter((file) => selected.has(file));
+}
+
+export type SelectedPlan = {
+  readonly files: readonly string[];
+  readonly shards: readonly (readonly string[])[];
+  /** The 1-based indices of the shards that hold a file. */
+  readonly indices: readonly number[];
+};
+
+/** The shard plan of the suite's files that a selection names; empty shards stay empty. */
+export function selectedPlan(
+  suiteFiles: readonly string[],
+  durations: Durations,
+  count: number,
+  selection: Selection,
+): SelectedPlan {
+  const selected = new Set(selection.files);
+  const files = suiteFiles.filter((file) => selected.has(file)).toSorted();
+  const shards = assignShards(files, durations, count);
+  const indices = shards.flatMap((shard, position) => (shard.length > 0 ? [position + 1] : []));
+  if (selection.shards !== undefined && selection.shards.join() !== indices.join()) {
+    throw new Error(
+      `the selection expects shards [${selection.shards.join(', ')}] but its files fill [${indices.join(', ')}]`,
+    );
+  }
+  return { files, shards, indices };
+}

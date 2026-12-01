@@ -23,6 +23,7 @@ import {
   readDurations,
   weightOf,
 } from './sequencer.mts';
+import { type Selection, readSelection, selectedPlan } from './selection.mts';
 import { fieldsOf } from '../json/fields.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 
@@ -173,7 +174,6 @@ async function assertShardPartition({
   const selections: string[][] = [];
   for (const index of matrix) {
     const selected = await selectedFiles(files, durations, { index, count: matrix.length });
-    assert.ok(selected.length > 0, `empty shard ${String(index)}`);
     assert.deepEqual(selected, (shards[index - 1] ?? []).toSorted());
     selections.push(selected);
   }
@@ -183,17 +183,29 @@ async function assertShardPartition({
 async function verifyLanguage(
   language: string,
   gates: Promise<Record<string, string[]>>,
-): Promise<{ cases: ListedCase[]; files: string[]; matrix: number[]; loads: number[] }> {
+  selection: Selection | undefined,
+): Promise<{ cases: ListedCase[]; files: readonly string[]; matrix: number[]; loads: number[] }> {
   const [expected, cases] = await Promise.all([gates, scriptCases(language)]);
   assert.deepEqual(
     cases.map(caseId).toSorted(),
     expected[language],
     `test:${language} must select exactly the cases that its E2E flag enables`,
   );
-  const files = [...new Set(cases.map(({ file }) => file))].toSorted();
-  const durations = readProfile(suiteFile(import.meta.dirname, `${language}-e2e.json`), files);
+  const suiteFiles = [...new Set(cases.map(({ file }) => file))].toSorted();
+  const durations = readProfile(suiteFile(import.meta.dirname, `${language}-e2e.json`), suiteFiles);
   const matrix = readMatrix(language);
-  const shards = assignShards(files, durations, matrix.length);
+  // A selection runs only the suite's files that it names, so a shard may hold none.
+  const plan: { files: readonly string[]; shards: readonly (readonly string[])[] } =
+    selection === undefined
+      ? { files: suiteFiles, shards: assignShards(suiteFiles, durations, matrix.length) }
+      : selectedPlan(suiteFiles, durations, matrix.length, selection);
+  const { files, shards } = plan;
+  if (selection === undefined) {
+    assert.ok(
+      shards.every((shard) => shard.length > 0),
+      'a shard of the suite is empty',
+    );
+  }
   await assertShardPartition({ files, durations, shards, matrix });
   const loads = shards.map((shard) =>
     shard.reduce((sum, file) => sum + weightOf(durations, file), 0),
@@ -209,10 +221,15 @@ function requestedLanguages(args: readonly string[]): readonly string[] {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const languages = requestedLanguages(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const selectionAt = args.indexOf('--selection');
+  const selectionFile = selectionAt === -1 ? undefined : args[selectionAt + 1];
+  assert.ok(selectionAt === -1 || selectionFile !== undefined, '--selection needs a file');
+  const selection = selectionFile === undefined ? undefined : readSelection(selectionFile);
+  const languages = requestedLanguages(selectionAt === -1 ? args : args.slice(0, selectionAt));
   const gates = suiteGates();
   for (const language of languages) {
-    const { cases, files, matrix, loads } = await verifyLanguage(language, gates);
+    const { cases, files, matrix, loads } = await verifyLanguage(language, gates, selection);
     console.log(
       JSON.stringify({
         language,

@@ -5,6 +5,7 @@ import {
   type DurationSequencer as Sequencer,
 } from './scripts/test-shards/sequencer.mts';
 import { TEST_FILES, suiteFiles } from './scripts/test-shards/e2e-gates.mts';
+import { includeUnder, readSelection } from './scripts/test-shards/selection.mts';
 
 const jvmEndToEnd =
   process.env['NITPICKER_JAVA_E2E'] === '1' || process.env['NITPICKER_KOTLIN_E2E'] === '1';
@@ -26,6 +27,11 @@ class DurationSequencer implements TestSequencer {
 }
 
 const suite = suiteFiles(import.meta.dirname, process.env);
+
+// scripts/ci/affected-tests.mts writes the files a change can affect; only those run.
+const selectionFile = process.env['NITPICKER_TEST_SELECTION'];
+const selection =
+  selectionFile === undefined || selectionFile === '' ? undefined : readSelection(selectionFile);
 
 const mavenCentralRetries = [
   '-Daether.connector.http.retryHandler.count=6',
@@ -50,7 +56,8 @@ export default defineConfig({
           }
         : {}),
     },
-    include: suite.length === 0 ? TEST_FILES : suite,
+    include: [...includeUnder(suite, selection, TEST_FILES)],
+    passWithNoTests: selection !== undefined,
     coverage: {
       provider: 'custom',
       customProviderModule: './scripts/test-coverage/coverage-provider.mts',
