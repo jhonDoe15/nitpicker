@@ -39,8 +39,9 @@ fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
     let known = ranges::known::Known::new(context);
     for method in methods {
         let mut found = Findings::default();
+        let narrowed = numbers::narrowed(context, method.member, &method.nodes);
         for node in method.nodes.iter().copied() {
-            numbers::check(context, node, &method.label, &mut found);
+            numbers::check(context, node, &method.label, &narrowed, &mut found);
             calls::check(context, own, method, node, &mut found);
             ranges::check(context, &known, own, node, &mut found);
         }

@@ -7,6 +7,7 @@ pub mod values;
 
 use super::found::Findings;
 use super::super::Context;
+use std::collections::HashSet;
 use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &[
@@ -20,11 +21,24 @@ pub const PATTERNS: &[&str] = &[
     compares::NONNEGATIVE,
 ];
 
-pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, found: &mut Findings<'a>) {
+/// The tests of a method that the tests before them left a nonnegative value, for the comparisons that check them
+/// against a constant of 0 or less (`values::conditions` follows the values).
+pub fn narrowed(context: &Context, method: Node, nodes: &[Node]) -> HashSet<usize> {
+    let against_zero = |node: &Node| {
+        node.kind() == "binary_expression"
+            && ["left", "right"].iter().any(|side| node.child_by_field_name(side).and_then(|side| values::whole(context, side)).is_some_and(|constant| constant <= 0))
+    };
+    if !context.wants(&[compares::NONNEGATIVE]) || !nodes.iter().any(against_zero) {
+        return HashSet::new();
+    }
+    super::super::values::conditions::nonnegative_tests(context, method)
+}
+
+pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, narrowed: &HashSet<usize>, found: &mut Findings<'a>) {
     match node.kind() {
         "binary_expression" => {
             bits::check(context, node, label, found);
-            compares::check(context, node, label, found);
+            compares::check(context, node, label, narrowed, found);
         }
         "assignment_expression" => bits::check(context, node, label, found),
         _ => {}

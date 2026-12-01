@@ -2,7 +2,7 @@
 //! UR_UNINIT_READ (FindUninitializedGet, see `uninit`), HARD_CODE_PASSWORD and HARD_CODE_KEY (see `secrets`),
 //! UC_USELESS_CONDITION and UC_USELESS_CONDITION_TYPE (RedundantConditions, see `conditions`), and
 //! EOS_BAD_END_OF_STREAM_CHECK (FindBadEndOfStreamCheck, see `streams`).
-mod conditions;
+pub(super) mod conditions;
 mod reads;
 mod secrets;
 mod streams;
