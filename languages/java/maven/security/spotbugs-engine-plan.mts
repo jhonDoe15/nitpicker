@@ -4,7 +4,8 @@ import { filesEndingWith } from '../../../../shared/filesystem.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import {
   type SpotbugsEnginePlan,
-  spotbugsOnEngine,
+  startSpotbugsOnEngine,
+  type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
@@ -114,7 +115,7 @@ export function spotbugsEnginePlan({
   };
 }
 
-export function spotbugsEngineArguments(
+export function startSpotbugsEngine(
   {
     module,
     reportDir,
@@ -125,10 +126,10 @@ export function spotbugsEngineArguments(
     readonly auxiliary: readonly string[];
   },
   engine: SpotbugsEngineInput | undefined,
-): string[] {
+): SpotbugsEngineStart | undefined {
   withoutSpotbugsEngineReport(reportDir);
   if (engine === undefined) {
-    return [];
+    return undefined;
   }
   const plan = spotbugsEnginePlan({
     module,
@@ -138,5 +139,5 @@ export function spotbugsEngineArguments(
     auxiliary,
     javaHome: jdkHome(engine.environment),
   });
-  return plan === undefined ? [] : spotbugsOnEngine(plan, engine.environment);
+  return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
 }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
-import { spotbugsEngineArguments, spotbugsEnginePlan } from './spotbugs-engine-plan.mts';
+import { spotbugsEnginePlan, startSpotbugsEngine } from './spotbugs-engine-plan.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-maven-');
 
@@ -139,7 +139,7 @@ describe('spotbugsEnginePlan', () => {
     const { module } = moduleIn('p/A', 'p/B');
 
     expect(
-      spotbugsEngineArguments({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
-    ).toStrictEqual([]);
+      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
+    ).toBeUndefined();
   });
 });

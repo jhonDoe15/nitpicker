@@ -3,10 +3,11 @@ import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
+  startEngine,
   writtenFile,
-  type EngineCall,
   type EngineEnvironment as Environment,
   type EngineHooks,
+  type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
@@ -182,11 +183,12 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
   ];
 }
 
-function engineReport(
+// Starts the engine and returns what collects its report, so a caller can overlap other work.
+function startReport(
   plan: SpotbugsEnginePlan,
   lombok: boolean,
-  { binary, environment, run }: EngineCall,
-): unknown {
+  { binary, environment, launch }: { binary: string; environment: Environment; launch: EngineLaunch },
+): () => unknown {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
     plan.sources.map((file) => `${file}\n`).join(''),
@@ -199,7 +201,7 @@ function engineReport(
       : [];
   const report = path.join(plan.reportDir, REPORT_FILE);
   rmSync(report, { force: true });
-  const { status, stderr } = run(
+  const wait = launch(
     [
       '--files',
       sources,
@@ -221,15 +223,18 @@ function engineReport(
       },
     },
   );
-  if (status !== 0) {
-    throw new Error(stderr.trim());
-  }
-  const parsed = parseJson(readFileSync(report, 'utf8'));
-  const unparsed = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
-  if (unparsed.length > 0) {
-    throw new Error(`it could not read ${unparsed[0] ?? ''}`);
-  }
-  return parsed;
+  return () => {
+    const { status, stderr } = wait();
+    if (status !== 0) {
+      throw new Error(stderr.trim());
+    }
+    const parsed = parseJson(readFileSync(report, 'utf8'));
+    const unparsed = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
+    if (unparsed.length > 0) {
+      throw new Error(`it could not read ${unparsed[0] ?? ''}`);
+    }
+    return parsed;
+  };
 }
 
 function engineSarif(report: unknown, patterns: readonly string[]): string {
@@ -269,29 +274,122 @@ function enginePatterns(plan: SpotbugsEnginePlan, lombok: boolean): readonly str
   return lombok ? withoutLombokWrites(ON_ENGINE, (plan.classes ?? []).length > 0) : ON_ENGINE;
 }
 
-export function spotbugsOnEngine(
-  plan: SpotbugsEnginePlan,
-  environment: Environment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options), log }: EngineHooks = {},
-): string[] {
+type Prepared = {
+  readonly binary: string;
+  readonly lombok: boolean;
+  readonly patterns: readonly string[];
+};
+
+function preparedFor(plan: SpotbugsEnginePlan, environment: Environment): Prepared | undefined {
   withoutSpotbugsEngineReport(plan.reportDir);
   const binary = findEngine(environment);
   const processors = processorsOn(plan);
   if (!usable(plan, binary) || processors === 'other') {
-    return [];
+    return undefined;
   }
   const lombok = processors === 'lombok';
-  const patterns = enginePatterns(plan, lombok);
+  return { binary, lombok, patterns: enginePatterns(plan, lombok) };
+}
+
+function launchOf({ run, launch }: EngineHooks, concurrent: boolean): EngineLaunch {
+  if (launch !== undefined) {
+    return launch;
+  }
+  if (concurrent && run === undefined) {
+    return startEngine;
+  }
+  const start = run ?? ((argumentList, options) => runEngineSync(argumentList, options));
+  return (argumentList, options) => {
+    const result = start(argumentList, options);
+    return () => result;
+  };
+}
+
+function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log']): string[] {
+  const reason = error instanceof Error ? error.message : String(error);
+  log?.write(
+    `nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
+  );
+  withoutSpotbugsEngineReport(plan.reportDir);
+  return [];
+}
+
+function reported(
+  plan: SpotbugsEnginePlan,
+  { patterns }: Prepared,
+  collect: () => unknown,
+  log: EngineHooks['log'],
+): boolean {
   try {
-    const report = engineReport(plan, lombok, { binary, environment, run });
-    writeFileSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF), engineSarif(report, patterns));
-    return spotbugsArgumentsFor(plan.reportDir, patterns);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    log?.write(
-      `nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
+    writeFileSync(
+      path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF),
+      engineSarif(collect(), patterns),
     );
-    withoutSpotbugsEngineReport(plan.reportDir);
+    return true;
+  } catch (error) {
+    failed(plan, error, log);
+    return false;
+  }
+}
+
+export function spotbugsOnEngine(
+  plan: SpotbugsEnginePlan,
+  environment: Environment,
+  hooks: EngineHooks = {},
+): string[] {
+  const prepared = preparedFor(plan, environment);
+  if (prepared === undefined) {
     return [];
+  }
+  const { binary, lombok, patterns } = prepared;
+  try {
+    const collect = startReport(plan, lombok, {
+      binary,
+      environment,
+      launch: launchOf(hooks, false),
+    });
+    return reported(plan, prepared, collect, hooks.log)
+      ? spotbugsArgumentsFor(plan.reportDir, patterns)
+      : [];
+  } catch (error) {
+    return failed(plan, error, hooks.log);
+  }
+}
+
+/**
+ * The engine's SpotBugs patterns running next to SpotBugs, so the step takes as long as SpotBugs
+ * alone. `arguments` filter the engine's patterns out of SpotBugs' report from the start, with no
+ * `-omitVisitors` since the engine may still fail; `finish` waits for the engine and returns false
+ * when it failed, which means SpotBugs has to run again without those arguments.
+ */
+export type SpotbugsEngineStart = {
+  readonly arguments: readonly string[];
+  finish(): boolean;
+};
+
+export function startSpotbugsOnEngine(
+  plan: SpotbugsEnginePlan,
+  environment: Environment,
+  hooks: EngineHooks = {},
+): SpotbugsEngineStart | undefined {
+  const prepared = preparedFor(plan, environment);
+  if (prepared === undefined) {
+    return undefined;
+  }
+  const { binary, lombok, patterns } = prepared;
+  const exclude = writtenFile(path.join(plan.reportDir, EXCLUDE_FILE), excludeFilter(patterns));
+  try {
+    const collect = startReport(plan, lombok, {
+      binary,
+      environment,
+      launch: launchOf(hooks, true),
+    });
+    return {
+      arguments: ['-exclude', exclude],
+      finish: () => reported(plan, prepared, collect, hooks.log),
+    };
+  } catch (error) {
+    failed(plan, error, hooks.log);
+    return undefined;
   }
 }

@@ -10,6 +10,7 @@ import {
   spotbugsArgumentsFor,
   spotbugsOnEngine,
   spotbugsPlanOf,
+  startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
 
@@ -255,5 +256,49 @@ describe('spotbugsOnEngine', () => {
       processorPath: [],
       javaHome: '/jdk',
     });
+  });
+});
+
+describe('startSpotbugsOnEngine', () => {
+  it('hands SpotBugs a filter for every engine pattern and no omitted detectors', () => {
+    const plan = planIn();
+    const started: Started[] = [];
+
+    const engine = startSpotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [finding('EI_EXPOSE_REP', RETURNED)] }, started),
+    });
+
+    expect(engine?.arguments).toStrictEqual([
+      '-exclude',
+      path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'),
+    ]);
+    expect(readFileSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'), 'utf8')).toContain(
+      ON_ENGINE.join(','),
+    );
+    expect(engine?.finish()).toBe(true);
+    expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
+      'EI_EXPOSE_REP',
+    ]);
+  });
+
+  it('says SpotBugs must run again, with no engine report left, when the engine fails', () => {
+    const plan = planIn();
+    const messages: string[] = [];
+
+    const engine = startSpotbugsOnEngine(plan, environment, {
+      run: () => ({ status: 3, stdout: '', stderr: 'broken' }),
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(engine?.finish()).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'))).toBe(false);
+    expect(messages.join('')).toMatch(/SpotBugs runs them: broken/u);
+  });
+
+  it('starts nothing when the engine cannot run these sources', () => {
+    const plan = planIn();
+
+    expect(startSpotbugsOnEngine({ ...plan, sources: [] }, environment)).toBeUndefined();
   });
 });

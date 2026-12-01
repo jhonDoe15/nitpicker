@@ -26,7 +26,7 @@ import {
 import { jdkHome } from './programs/jdk-home.mts';
 import { withoutSpotbugsEngineReport } from '../builds/spotbugs/spotbugs-engine.mts';
 import {
-  spotbugsEngineArguments,
+  startSpotbugsEngine,
   type SpotbugsEngineInput,
 } from './security/spotbugs-engine-plan.mts';
 
@@ -198,18 +198,8 @@ function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined 
     : handWrittenClasses({ module, reportDir, spawn, timeoutMs });
 }
 
-function spotbugsSettings(options: SpotbugsOptions, auxiliary: readonly string[]): string[] {
-  const { module, reportDir, configs, engine } = options;
-  const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
-  const added =
-    declared === undefined
-      ? spotbugsEngineArguments({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
-      : [];
-  return [...textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS)), ...added];
-}
-
 export function runSpotbugs(options: SpotbugsOptions): void {
-  const { module, reportDir, tools, auxClasspath = [], spawn, timeoutMs } = options;
+  const { module, reportDir, tools, configs, engine, auxClasspath = [], spawn, timeoutMs } = options;
   const report = path.join(reportDir, 'spotbugs.sarif');
   withoutSpotbugsEngineReport(reportDir);
   const auxiliary = auxiliaryEntries(module.outputDirectory, auxClasspath);
@@ -221,21 +211,35 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   const aux = targets === undefined ? auxiliary : [...auxiliary, module.outputDirectory];
   const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
-  runJava({
-    tool: 'SpotBugs',
-    classpath: tools['spotbugs'],
-    mainClass: 'edu.umd.cs.findbugs.FindBugs2',
-    ...spotbugsLaunch({
-      module,
-      report,
-      tools,
-      settings: spotbugsSettings(options, auxiliary),
-      auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
-      ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
-    }),
-    cwd: module.basedir,
-    accept: () => existsSync(report),
-    spawn,
-    timeoutMs,
-  });
+  const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
+  const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
+  // The engine's patterns run next to SpotBugs, which only filters them out of its report; if the
+  // engine fails, SpotBugs runs again with all of them.
+  const started =
+    declared === undefined
+      ? startSpotbugsEngine({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
+      : undefined;
+  const analyze = (added: readonly string[]): void => {
+    runJava({
+      tool: 'SpotBugs',
+      classpath: tools['spotbugs'],
+      mainClass: 'edu.umd.cs.findbugs.FindBugs2',
+      ...spotbugsLaunch({
+        module,
+        report,
+        tools,
+        settings: [...settings, ...added],
+        auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
+        ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
+      }),
+      cwd: module.basedir,
+      accept: () => existsSync(report),
+      spawn,
+      timeoutMs,
+    });
+  };
+  analyze(started?.arguments ?? []);
+  if (started?.finish() === false) {
+    analyze([]);
+  }
 }
