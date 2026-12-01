@@ -158,10 +158,22 @@ fn condition_mark(context: &Context, part: Node) -> Option<(usize, usize)> {
     Some((condition.start_byte(), context.line(marked)))
 }
 
-/// The line the compiled code gives a read or a test: the line of the statement, moved on by every method call
-/// that finished before it (the compiler marks the line of a call where it is made, after its arguments) and by
-/// the condition of a `?:` or a loop it is in or after (marked at its operator).
+/// The line the compiled code gives a read or a test. A read in a branch of a `?:` takes the branch's own line
+/// mark, which the shared javac line model of the comparison patterns knows; anywhere else it is the line of the
+/// statement, moved on by every method call that finished before it (the compiler marks the line of a call where
+/// it is made, after its arguments) and by the condition of a `?:` or a loop it is in or after (marked at its
+/// operator).
 fn load_line(context: &Context, node: Node) -> usize {
+    let mut inner = node;
+    while let Some(above) = parent(inner) {
+        if STATEMENTS.contains(&above.kind()) {
+            break;
+        }
+        if above.kind() == "ternary_expression" && above.child_by_field_name("condition") != Some(inner) {
+            return super::super::compare::lines::line(context, node);
+        }
+        inner = above;
+    }
     line_before(context, node, node.start_byte())
 }
 
