@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
-import { COVERAGE_REPORT_PATH, readCoverageFindings } from '../test-report.mts';
+import { COVERAGE_REPORT_PATH, readCoverageFindings } from './coverage-report.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -54,5 +54,18 @@ describe('coverage findings of a package with its code at the project root', () 
       'index.js',
       'lib/x.js',
     ]);
+  });
+});
+
+describe('a coverage report that is not an object', () => {
+  it('is rejected before any finding is read', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-null-coverage-'));
+    roots.push(root);
+    mkdirSync(path.join(root, path.dirname(COVERAGE_REPORT_PATH)), { recursive: true });
+    writeFileSync(path.join(root, COVERAGE_REPORT_PATH), 'null');
+
+    expect(() => readCoverageFindings(testOptions({ projectRoot: root }), {})).toThrow(
+      new TypeError('The coverage report is not an object'),
+    );
   });
 });

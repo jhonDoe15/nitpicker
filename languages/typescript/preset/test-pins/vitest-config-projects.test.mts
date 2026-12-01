@@ -14,6 +14,7 @@ const qualityConfig = path.join(
 const temporaryRoots: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -169,5 +170,46 @@ describe('the vitest config over a project config without test.projects', () => 
 
     expect(fieldOf(test, 'include')).toEqual(['src/dom/**/*.test.ts']);
     expect(await ran(root)).toEqual(['src/dom/b.test.ts passed']);
+  });
+});
+
+describe('the vitest config under nitpicker test timeouts', () => {
+  function stubTimeouts() {
+    vi.stubEnv('NITPICKER_TEST_TIMEOUT_SETUP', '/timeouts/setup.mjs');
+    vi.stubEnv('NITPICKER_TEST_TIMEOUT_LIMITS', '{"testTimeoutMs":1000}');
+  }
+  const timeoutsOf = (test: unknown) => [fieldOf(test, 'testTimeout'), fieldOf(test, 'setupFiles')];
+  const setTimeouts = [1000, ['/timeouts/setup.mjs']];
+
+  it('sets the timeouts on the root and on each inline project', async () => {
+    const root = setup(files);
+    stubTimeouts();
+    const test = await resolvedTest(root);
+
+    expect(timeoutsOf(test)).toEqual(setTimeouts);
+    expect(
+      listOf(fieldOf(test, 'projects')).map((project) => timeoutsOf(fieldOf(project, 'test'))),
+    ).toEqual([setTimeouts, setTimeouts]);
+  });
+
+  it('adds no projects to a config without them', async () => {
+    const root = setup({ ...withoutCase, 'vitest.config.mjs': 'export default { test: {} };' });
+    stubTimeouts();
+    const test = await resolvedTest(root);
+
+    expect([fieldOf(test, 'testTimeout'), fieldOf(test, 'projects')]).toEqual([1000, undefined]);
+  });
+
+  it('rejects projects given as functions', async () => {
+    const root = setup({
+      ...files,
+      'vitest.config.mjs':
+        "export default { test: { projects: [() => ({ test: { name: 'f' } })] } };",
+    });
+    stubTimeouts();
+
+    await expect(resolvedTest(root)).rejects.toThrow(
+      new Error('Nitpicker timeout scopes require inline Vitest projects.'),
+    );
   });
 });

@@ -13,7 +13,6 @@ import type {
   TestReport,
 } from '../../test-runners/typed/runner-types.mts';
 import {
-  type CoverageReport,
   type Failure,
   type FailureContext,
   type ProcessOutput,
@@ -25,14 +24,7 @@ import {
 } from '../typed/reporting.mts';
 import { listOf, textOf } from '../../../../../shared/values/readers.mts';
 
-export const COVERAGE_REPORT_PATH = 'reports/quality/coverage/coverage-final.json';
-
 export const TEST_CONSOLE_REPORT_PATH = 'reports/quality/test-console/report.json';
-
-import { sourceFilesCoverage } from './source-files/source-coverage.mts';
-import { normalizeCoverage } from './tests.mts';
-
-import { withBranchSourceHashes } from './source-hashes.mts';
 
 import {
   type ReportedAssertion,
@@ -57,10 +49,6 @@ function notLoaded(failures: readonly Failure[]): Failure[] {
 
 function hasEntries<T>(list: readonly T[]): list is readonly [T, ...T[]] {
   return list.length > 0;
-}
-
-function isCoverageReport(value: unknown): value is CoverageReport {
-  return typeof value === 'object' && value !== null;
 }
 
 type MockPin = { readonly mockPin?: RerunVerdict };
@@ -103,23 +91,6 @@ export function coverageFailureFindings(
       anchor: testsFailAnchor(options.snapshot),
     }),
   ];
-}
-
-export function readCoverageFindings(
-  options: QualityAreaOptions,
-  testReport: TestReport,
-): Finding[] {
-  const report: unknown = JSON.parse(
-    readFileSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH), 'utf8'),
-  );
-  if (!isCoverageReport(report)) {
-    throw new TypeError('The coverage report is not an object');
-  }
-  return normalizeCoverage(
-    withBranchSourceHashes(sourceFilesCoverage(report, options.projectRoot), options.projectRoot),
-    options.analyzerName,
-    { projectRoot: options.projectRoot, testCount: testReport.numTotalTests },
-  );
 }
 
 export function readTestReport(
@@ -201,7 +172,7 @@ function absoluteFile(projectRoot: string, name: unknown): string | undefined {
   return typeof name === 'string' ? path.resolve(projectRoot, name) : undefined;
 }
 
-function projectFile(projectRoot: string, name: unknown): string {
+export function projectFile(projectRoot: string, name: unknown): string {
   if (typeof name !== 'string') {
     return '<unknown test file>';
   }
@@ -209,7 +180,7 @@ function projectFile(projectRoot: string, name: unknown): string {
   return relativePath.startsWith('..') || path.isAbsolute(relativePath) ? name : relativePath;
 }
 
-function findingPath(file: string): string {
+export function findingPath(file: string): string {
   return file.startsWith('<') || file.startsWith('..') || path.isAbsolute(file) ? '.' : file;
 }
 
