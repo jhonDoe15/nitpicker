@@ -9,22 +9,6 @@ import {
   type EngineHooks,
 } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
-import { COMPARATOR_DETECTORS } from './equality/spotbugs-equality-placed.mts';
-import {
-  OPEN_STREAM_PATTERNS,
-  UNRELEASED_LOCK_PATTERNS,
-} from './resources/spotbugs-resources-placed.mts';
-import {
-  BOUND_PATTERNS,
-  BOXING_PATTERNS,
-  CALL_PATTERNS,
-  INVOCATION_PATTERNS,
-  NUMBER_PATTERNS,
-  THREAD_PATTERNS,
-  URL_PATTERNS,
-} from './spotbugs-dumb-placed.mts';
-import { TAIL_DETECTORS } from './tail/spotbugs-tail-placed.mts';
 import { engineSpotbugsFindingOf, spotbugsResultOf } from './spotbugs-results.mts';
 import {
   type ProcessorKind,
@@ -33,22 +17,8 @@ import {
   withoutLombokWrites,
 } from './spotbugs-lombok.mts';
 import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
-import {
-  DEAD_STORES,
-  LOCK_MONITORENTER,
-  ON_ENGINE,
-  SELF_ASSIGNMENTS,
-  SEQUENCE_ON_CONCURRENT,
-  SHARED_WRITES,
-  UNCHECKED_READS,
-  UNINITIALIZED_READ,
-  UNSYNC_GET,
-  USELESS_CONDITIONS,
-  USELESS_OBJECTS,
-  UTIL_MONITORENTER,
-  WRONG_MAP_ITERATOR,
-} from './spotbugs-patterns.mts';
-import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
+import { DETECTORS } from './spotbugs-detectors.mts';
+import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -70,76 +40,6 @@ const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
-const DETECTORS: Readonly<Record<string, readonly string[]>> = {
-  MultipleInstantiationsOfSingletons: [
-    'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
-    'SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR',
-    'SING_SINGLETON_IMPLEMENTS_CLONEABLE',
-    'SING_SINGLETON_IMPLEMENTS_CLONE_METHOD',
-    'SING_SINGLETON_IMPLEMENTS_SERIALIZABLE',
-    'SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE',
-  ],
-  CloneIdiom: ['CN_IDIOM', 'CN_IDIOM_NO_SUPER_CALL', 'CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE'],
-  ConstructorThrow: ['CT_CONSTRUCTOR_THROW'],
-  FindHiddenMethod: ['HSM_HIDING_METHOD'],
-  FindNakedNotify: ['NN_NAKED_NOTIFY'],
-  SharedVariableAtomicityDetector: SHARED_WRITES,
-  AtomicityProblem: [SEQUENCE_ON_CONCURRENT],
-  FindUnsyncGet: [UNSYNC_GET],
-  ReadReturnShouldBeChecked: UNCHECKED_READS,
-  FindUninitializedGet: [UNINITIALIZED_READ],
-  RedundantConditions: USELESS_CONDITIONS,
-  ConfusionBetweenInheritedAndOuterMethod: ['IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD'],
-  IteratorIdioms: ['IT_NO_SUCH_ELEMENT'],
-  DefaultEncodingDetector: ['DM_DEFAULT_ENCODING'],
-  FindUselessControlFlow: ['UCF_USELESS_CONTROL_FLOW', 'UCF_USELESS_CONTROL_FLOW_NEXT_LINE'],
-  URLProblems: URL_PATTERNS,
-  DumbMethodInvocations: INVOCATION_PATTERNS,
-  DumbMethods: [
-    ...BOXING_PATTERNS,
-    ...THREAD_PATTERNS,
-    ...NUMBER_PATTERNS,
-    ...CALL_PATTERNS,
-    ...BOUND_PATTERNS,
-    'BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS',
-    'DMI_RANDOM_USED_ONLY_ONCE',
-    'DMI_COLLECTION_OF_URLS',
-  ],
-  ...TAIL_DETECTORS,
-  ...COMPARATOR_DETECTORS,
-  DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
-  WrongMapIterator: [WRONG_MAP_ITERATOR],
-  BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
-  ...VALUE_DETECTORS,
-  FindDeadLocalStores: DEAD_STORES,
-  FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
-  FindUselessObjects: USELESS_OBJECTS,
-  FindBadCast2: CAST_PATTERNS,
-  FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
-  FindOpenStream: OPEN_STREAM_PATTERNS,
-  FindJSR166LockMonitorenter: [
-    LOCK_MONITORENTER,
-    UTIL_MONITORENTER,
-    'JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT',
-  ],
-  VolatileUsage: ['VO_VOLATILE_INCREMENT', 'VO_VOLATILE_REFERENCE_TO_ARRAY'],
-  SwitchFallthrough: [
-    'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH',
-    'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW',
-    'SF_SWITCH_FALLTHROUGH',
-    'SF_SWITCH_NO_DEFAULT',
-  ],
-  FindReturnRef: [
-    'EI_EXPOSE_REP',
-    'MS_EXPOSE_REP',
-    'EI_EXPOSE_REP2',
-    'EI_EXPOSE_STATIC_REP2',
-    'EI_EXPOSE_BUF',
-    'EI_EXPOSE_BUF2',
-    'EI_EXPOSE_STATIC_BUF2',
-    'MS_EXPOSE_BUF',
-  ],
-};
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
   return {

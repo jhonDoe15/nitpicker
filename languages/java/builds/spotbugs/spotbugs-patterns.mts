@@ -12,7 +12,8 @@ import {
 import { COOKIE_PATTERNS } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PATTERNS } from './crypto/spotbugs-crypto-placed.mts';
 import { COMPARATOR_PATTERNS } from './equality/spotbugs-equality-placed.mts';
-import { HASH_COMPARISONS, INJECTIONS } from './spotbugs-placed.mts';
+import { HASH_COMPARISONS } from './spotbugs-placed.mts';
+import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
