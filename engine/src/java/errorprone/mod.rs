@@ -35,6 +35,7 @@ mod docref;
 pub mod fixes;
 mod annotated;
 mod ban;
+mod profile;
 mod comments;
 mod parameter_comment;
 mod parameter_name;
@@ -1145,6 +1146,11 @@ impl FileRule for ErrorProne {
         true
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
+    fn finish(&self, _project: &Project, _out: &mut Vec<Finding>) {
+        if let Some(table) = profile::take() {
+            eprint!("{table}");
+        }
+    }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
@@ -1154,6 +1160,11 @@ impl FileRule for ErrorProne {
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
+        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+    }
+
+    /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
+    fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
         if paths_of("NP_EP_CONTEXT_ROOTS").iter().any(|root| std::path::Path::new(&file.path).starts_with(root)) {
             return;
         }
@@ -1182,16 +1193,31 @@ impl ErrorProne {
             !names.iter().all(|name| context.skipped(name))
                 && context.selected.as_ref().is_none_or(|selected| names.iter().any(|name| selected.iter().any(|one| one == name)))
         };
-        let checks: Vec<Check> = CHECKS.iter().filter(|(names, _)| wanted(names)).map(|(_, check)| *check).collect();
+        let checks: Vec<(&'static str, Check)> = CHECKS.iter().filter(|(names, _)| wanted(names)).map(|(names, check)| (names[0], *check)).collect();
+        let mut spent = vec![0u128; checks.len()];
         walk(file.tree.root_node(), |node| {
             if node.is_named() {
-                for check in &checks {
-                    check(&context, node);
+                for (at, (_, check)) in checks.iter().enumerate() {
+                    if profiling {
+                        let started = std::time::Instant::now();
+                        check(&context, node);
+                        spent[at] += started.elapsed().as_nanos();
+                    } else {
+                        check(&context, node);
+                    }
                 }
             }
         });
-        for (_, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
+        let mut file_spent = Vec::new();
+        for (names, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
+            let started = std::time::Instant::now();
             check(&context, file.tree.root_node());
+            if profiling {
+                file_spent.push((names[0], started.elapsed().as_nanos()));
+            }
+        }
+        if profiling {
+            profile::add(checks.iter().map(|(name, _)| *name).zip(spent).chain(file_spent));
         }
         let rewrites = if project.index.lombok { lombok_rewrites::rewrites(&context, file.tree.root_node()) } else { Vec::new() };
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
