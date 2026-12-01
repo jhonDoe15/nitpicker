@@ -50,8 +50,10 @@ export function isScanned(file: string): boolean {
 /** The directories above a file, nearest first: `a/b/c.ts` has `a/b` and `a`. */
 export function ancestors(file: string): string[] {
   const found: string[] = [];
-  for (let parent = path.posix.dirname(file); parent !== '.'; parent = path.posix.dirname(parent)) {
-    found.push(parent);
+  const directory = path.posix.dirname(file);
+  const segments = directory === '.' ? [] : directory.split('/');
+  for (const position of segments.keys()) {
+    found.push(segments.slice(0, segments.length - position).join('/'));
   }
   return found;
 }

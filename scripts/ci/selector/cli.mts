@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, openSync, writeSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LANGUAGES, REPOSITORY, type Language, repositoryPath } from './areas.mts';
@@ -135,6 +136,7 @@ function runTests(request: RunRequest, selectionFile: string | undefined): Promi
       cwd: REPOSITORY,
       stdio: 'inherit',
       detached: true,
+      timeout: TEST_RUN_TIMEOUT_MS,
       env: {
         ...request.environment,
         ...(selectionFile === undefined ? {} : { NITPICKER_TEST_SELECTION: selectionFile }),
@@ -150,7 +152,7 @@ function runTests(request: RunRequest, selectionFile: string | undefined): Promi
   process.once('SIGINT', stopGroup);
   process.once('SIGTERM', stopGroup);
   return new Promise((resolve) => {
-    function finish(code: number | null): void {
+    function finish(code: number | undefined): void {
       clearTimeout(timer);
       process.off('SIGINT', stopGroup);
       process.off('SIGTERM', stopGroup);
@@ -159,7 +161,9 @@ function runTests(request: RunRequest, selectionFile: string | undefined): Promi
     child.once('error', () => {
       finish(1);
     });
-    child.once('close', finish);
+    child.once('close', (code) => {
+      finish(code ?? undefined);
+    });
   });
 }
 
@@ -170,13 +174,13 @@ async function runSelection(request: RunRequest): Promise<number> {
     output.write(`No ${suite} test is affected.\n`);
     return 0;
   }
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-selection-'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'nitpicker-selection-'));
   try {
     const file = path.join(directory, 'selection.json');
     writeSelectionFile(file, files);
     return await runTests(request, selection.mode === 'all' ? undefined : file);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }
 

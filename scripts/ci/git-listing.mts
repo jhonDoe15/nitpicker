@@ -37,7 +37,9 @@ export function gitLines(
     } finally {
       closeSync(descriptor);
     }
-    return readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    return readFileSync(file, 'utf8')
+      .split(/\r\n|\r|\n/)
+      .filter(Boolean);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

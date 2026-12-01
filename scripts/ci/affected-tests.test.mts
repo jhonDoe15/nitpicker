@@ -397,7 +397,7 @@ describe('select on this repository', () => {
         : [`${node} -> ${test}`];
     });
 
-    expect(sample).not.toEqual([]);
+    expect(sample.length).toBeGreaterThan(0);
     expect(misses).toEqual([]);
   });
 });

@@ -161,12 +161,9 @@ export function dynamicImports(text: string, file: string): DynamicImports {
 }
 
 function addWithAncestors(directories: Set<string>, dir: string): void {
-  for (
-    let current = dir;
-    current !== '.' && !directories.has(current);
-    current = path.posix.dirname(current)
-  ) {
-    directories.add(current);
+  const segments = dir === '.' ? [] : dir.split('/');
+  for (const position of segments.keys()) {
+    directories.add(segments.slice(0, position + 1).join('/'));
   }
 }
 
