@@ -2,6 +2,7 @@
   {
     "tool": "python-rules",
     "rule": "per-item-cache-growth",
-    "mention": "pop"
+    "mention": "pop",
+    "alongside": ["module-level-mutable-state"]
   }
 ]
