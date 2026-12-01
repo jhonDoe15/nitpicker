@@ -194,6 +194,23 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
       }),
     },
   ],
+  [
+    'no-branch-in-composition-root',
+    {
+      facts: (filename, options) => ({
+        'composition-root': String(isCompositionRootFile({ filename, options })),
+      }),
+    },
+  ],
+  [
+    'no-process-access-outside-composition-root',
+    {
+      facts: (filename, options, project) => ({
+        'composition-root': String(isCompositionRootFile({ filename, options })),
+        ...optionFacts('allowImportMetaEnv', 'allowBundlerEnv')(filename, options, project),
+      }),
+    },
+  ],
   ['no-secret-in-log', {}],
   ['no-send-without-return', {}],
   ['no-server-or-worker-per-test', { facts: runnerWords('sharedSetupHook') }],

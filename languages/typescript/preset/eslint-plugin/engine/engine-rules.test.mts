@@ -55,6 +55,10 @@ describe('facts the engine rules get from the project', () => {
         expect.stringMatching(new RegExp(`^${name}\\.test-sources=.+test-sources\\.tsv$`, 'u')),
       ),
       'no-production-console.streams-allowed=false',
+      'no-branch-in-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=',
+      'no-process-access-outside-composition-root.allow-bundler-env=',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
       'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
@@ -133,6 +137,29 @@ describe('facts the engine rules get from the project', () => {
       'require-http-timeout.fetch=false',
       'require-http-timeout.node-fetch-timeout=false',
       'require-http-timeout.project-defaults=axios,got',
+    ]);
+  });
+
+  it('tells the composition-root rules which files are roots and what the process rule allows', () => {
+    const rules = {
+      'nitpicker/no-branch-in-composition-root': ['error', { compositionRootPattern: '^.*/src/a\\.ts$' }],
+      'nitpicker/no-process-access-outside-composition-root': [
+        'error',
+        { allowImportMetaEnv: true, allowBundlerEnv: false },
+      ],
+    };
+
+    expect(settingsOf(rules)).toEqual([
+      'no-branch-in-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
+    ]);
+    expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
+      'no-branch-in-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
     ]);
   });
 

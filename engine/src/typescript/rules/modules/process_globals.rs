@@ -10,8 +10,13 @@ fn is_named(node: Option<Node>, name: &str) -> bool {
     node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
 }
 
-fn is_entry_point(node: Node) -> bool {
+pub(crate) fn is_entry_point(node: Node) -> bool {
     node.is("MetaProperty") || (node.is("MemberExpression") && is_named(node.node("object"), "require") && is_named(node.node("property"), "main"))
+}
+
+/// `mentionsEntryPoint`: the node or anything under it is `import.meta` or `require.main`.
+pub(crate) fn mentions_entry_point(node: Node) -> bool {
+    node.descendants().into_iter().any(is_entry_point)
 }
 
 /// An ancestor `if` whose test mentions an entry point and whose test or consequent holds the node.
@@ -19,7 +24,7 @@ fn inside_main_guard(node: Node) -> bool {
     node.ancestors().filter(|ancestor| ancestor.is("IfStatement")).any(|guard| {
         let Some(test) = guard.node("test") else { return false };
         let held = test.contains(node) || guard.node("consequent").is_some_and(|consequent| consequent.contains(node));
-        held && test.descendants().into_iter().any(is_entry_point)
+        held && mentions_entry_point(test)
     })
 }
 
