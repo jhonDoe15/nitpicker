@@ -15472,5 +15472,22 @@
 ["url_maps4/p/A.java", "UC_USELESS_OBJECT_STACK", 118, "Useless object created in method p.A.l(URL)"],
 ["url_maps5/p/A.java", "UC_USELESS_OBJECT", 14, "Useless object stored in variable h of method p.A.both2(Set, URL)"],
 ["url_review4/p/A.java", "UC_USELESS_OBJECT", 63, "Useless object stored in variable hs2 of method p.A.t3(URL)"],
-["values_uc_review_b/rb3/B1.java", "UC_USELESS_OBJECT", 14, "Useless object stored in variable a of method rb3.B1.j()"]
+["values_uc_review_b/rb3/B1.java", "UC_USELESS_OBJECT", 14, "Useless object stored in variable a of method rb3.B1.j()"],
+["dead_records_finally/p/E.java", "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS", 4, "Equals method for p.E$C1 assumes the argument is of type E$C1"],
+["dead_records_finally/p/E.java", "DLS_DEAD_LOCAL_STORE", 4, "Dead store to s in p.E$C1.equals(Object)"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 4, "p.E$C1.equals(Object) checks for operand being a Long"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 4, "p.E$C1.equals(Object) checks for operand being a E$P"],
+["dead_records_finally/p/E.java", "NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT", 4, "p.E$C1.equals(Object) does not check for null argument"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 5, "p.E$C2.equals(Object) checks for operand being a E$P"],
+["dead_records_finally/p/E.java", "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE", 5, "Redundant nullcheck of s, which is known to be non-null in p.E$C2.equals(Object)"],
+["dead_records_finally/p/E.java", "DLS_DEAD_LOCAL_STORE", 6, "Dead store to $L4 in p.E$C3.equals(Object)"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 6, "p.E$C3.equals(Object) checks for operand being a Integer"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 6, "p.E$C3.equals(Object) checks for operand being a String"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 7, "p.E$C4.equals(Object) checks for operand being a Integer"],
+["dead_records_finally/p/E.java", "NP_LOAD_OF_KNOWN_NULL_VALUE", 7, "Load of known null value in p.E$C4.equals(Object)"],
+["dead_records_finally/p/E.java", "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS", 8, "Equals method for p.E$C5 assumes the argument is of type E$C5"],
+["dead_records_finally/p/E.java", "DLS_DEAD_LOCAL_STORE", 8, "Dead store to s in p.E$C5.equals(Object)"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 8, "p.E$C5.equals(Object) checks for operand being a Long"],
+["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 8, "p.E$C5.equals(Object) checks for operand being a E$P"],
+["dead_records_finally/p/E.java", "NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT", 8, "p.E$C5.equals(Object) does not check for null argument"]
 ]

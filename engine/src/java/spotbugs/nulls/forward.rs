@@ -740,6 +740,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         };
                         copies::set(&mut held, test.path, on_hold);
                         copies::set(&mut failed, test.path, on_fail);
+                        for bound in &test.binds {
+                            let full = &unit.finder.all[*bound].full;
+                            let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
+                            copies::set(&mut held, *bound, known);
+                        }
                     }
                     split[*holds] = true;
                     split[*fails] = true;

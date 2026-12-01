@@ -405,11 +405,12 @@ pub fn report<'a>(
     let mut named = HashSet::new();
     for (origin, node) in loads {
         if named.insert(*origin) {
-            context.report(
+            context.report_named(
                 KNOWN_NULL,
                 *node,
                 load_line(context, *node),
                 format!("Load of known null value in {label}"),
+                super::super::place::value(context, label, *node),
             );
         }
     }

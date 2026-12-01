@@ -120,6 +120,9 @@ pub struct Test {
     /// `Some(true)`: null where the test holds. `None`: only known not to be null where it holds (`instanceof`).
     pub null_holds: Option<bool>,
     pub node: usize,
+    /// Bindings of a record pattern in an `instanceof` that narrow the component's type: known not to be null where
+    /// the test holds, as the type test is false for null.
+    pub binds: Vec<usize>,
 }
 
 /// What is shared by the bodies of one file.
@@ -639,12 +642,37 @@ impl<'c, 'a> Unit<'c, 'a> {
         };
         let path = self.finder.of(tested)?;
         let compared = node.kind() == "binary_expression" && !by_this;
+        let binds = if node.kind() == "instanceof_expression" { self.narrowed_bindings(node) } else { Vec::new() };
         (!self.finder.all[path].volatile).then_some(Test {
             path,
             compared,
             null_holds,
             node: node.id(),
+            binds,
         })
+    }
+
+    /// The paths of the variables a record pattern binds with a type narrower than its component's: javac checks
+    /// the component's value with `instanceof`, so a variable that holds one is never null.
+    fn narrowed_bindings(&mut self, test: Node<'a>) -> Vec<usize> {
+        let mut names = Vec::new();
+        crate::engine::source::walk(test, |part| {
+            if part.kind() != "record_pattern_component" {
+                return;
+            }
+            let resolver = self.finder.context.resolver;
+            let parts: Vec<Node> = named_children(part).into_iter().filter(|inner| !inner.kind().ends_with("comment")).collect();
+            let [written, name] = parts.as_slice() else { return };
+            let narrowed = match (self.text(*written), resolver.record_component(part), resolver.type_node(*written)) {
+                ("var", _, _) => false,
+                (_, Some(component), Some(own)) => component.erased() != own.erased() && !matches!(own, Type::Primitive(_)),
+                _ => false,
+            };
+            if narrowed {
+                names.push(self.text(*name).to_string());
+            }
+        });
+        names.iter().map(|name| self.finder.local(name)).collect()
     }
 
     fn instance_access(&self, access: Node<'a>) -> bool {
