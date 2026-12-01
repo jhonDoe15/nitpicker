@@ -1,4 +1,7 @@
 [
+["n/Anonymous.java", 11, 19, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
+["n/Anonymous.java", 23, 13, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
+["n/Anonymous.java", 38, 18, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
 ["n/Differences.java", 68, 22, "[NullAway] dereferenced expression 'node.next()' is @Nullable"],
 ["n/Differences.java", 68, 28, "[NullAway] passing @Nullable parameter 'node.next().label()' where @NonNull is required"],
 ["n/Differences.java", 80, 11, "[NullAway] passing @Nullable parameter 'text' where @NonNull is required"],
@@ -127,11 +130,13 @@
 ["n/Marked.java", 126, 33, "[NullAway] parameter value is @NonNull, but parameter in superclass method n.off.On.take(java.lang.Object) is @Nullable"],
 ["n/Marked.java", 135, 20, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
 ["n/Marked.java", 136, 21, "[NullAway] dereferenced expression 'given.find()' is @Nullable"],
+["n/TryEdges.java", 14, 8, "[NullAway] dereferenced expression 'o' is @Nullable"],
+["n/TryEdges.java", 23, 8, "[NullAway] dereferenced expression 'o' is @Nullable"],
+["n/TryEdges.java", 29, 15, "[NullAway] unboxing of a @Nullable expression 'b'"],
+["n/TryEdges.java", 32, 8, "[NullAway] dereferenced expression 'o' is @Nullable"],
+["n/TryEdges.java", 41, 8, "[NullAway] dereferenced expression 'o' is @Nullable"],
 ["n/off/Off.java", 25, 25, "[NullAway] dereferenced expression 'value' is @Nullable"],
 ["n/off/On.java", 16, 21, "[NullAway] dereferenced expression 'value' is @Nullable"],
 ["plain/Unchecked.java", 48, 16, "[NullAway] initializer method does not guarantee @NonNull field 'value' (line 46) is initialized along all control-flow paths (remember to check for exceptions or early returns)."],
-["plain/Unchecked.java", 51, 13, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
-["n/Anonymous.java", 11, 19, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
-["n/Anonymous.java", 23, 13, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
-["n/Anonymous.java", 38, 18, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"]
+["plain/Unchecked.java", 51, 13, "[NullAway] returning @Nullable expression from method with @NonNull return type"]
 ]

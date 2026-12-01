@@ -167,9 +167,12 @@ impl<'t> Flow<'_, 't> {
     /// Whether the place a value is used in unboxes it. Unboxing is a dereference: the value is known to be
     /// non-null afterwards, and it happens as soon as the operand has been evaluated.
     pub(super) fn unboxes(&self, node: Node<'t>) -> bool {
-        if !self.maybe(node) {
-            return false;
-        }
+        self.maybe(node) && self.unboxed_place(node)
+    }
+
+    /// Whether the place a value is used in unboxes it, whatever the value is. The Checker Framework's graph
+    /// lets such a step throw.
+    pub(super) fn unboxed_place(&self, node: Node<'t>) -> bool {
         let Some(above) = parent(node) else { return false };
         let field = |name: &str| above.child_by_field_name(name);
         let operator = field("operator").map(|operator| operator.kind());

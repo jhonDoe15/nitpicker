@@ -627,6 +627,14 @@ impl<'a, 't> Flow<'a, 't> {
         let resolver = self.context.resolver;
         let unchecked = || vec!["java.lang.RuntimeException".to_string(), "java.lang.Error".to_string()];
         let null_pointer = "java.lang.NullPointerException".to_string();
+        // Array creation, integral division, unboxing and array access carry the unchecked roots in the
+        // Checker Framework's graph, so a handler for `Error` or `Throwable` is live after them.
+        let integral_division = node.kind() == "binary_expression"
+            && node.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "/" | "%"))
+            && resolver.type_of(node).is_some_and(|kind| matches!(kind.name().as_str(), "int" | "long" | "short" | "byte" | "char"));
+        if node.kind() == "array_creation_expression" || integral_division || self.unboxed_place(node) {
+            return unchecked();
+        }
         match node.kind() {
             "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" => match resolver.call_formals(node) {
                 Some((call, _)) => {
@@ -640,8 +648,13 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 None => unchecked(),
             },
-            "field_access" if !self.fixed(node, self.field(node)) => vec![null_pointer],
-            "array_access" => vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()],
+            // A read through `this` cannot throw.
+            "field_access" if !self.fixed(node, self.field(node)) && node.child_by_field_name("object").is_none_or(|object| strip(object).kind() != "this") => vec![null_pointer],
+            "array_access" => {
+                let mut all = vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()];
+                all.extend(unchecked());
+                all
+            }
             "cast_expression" => vec!["java.lang.ClassCastException".to_string()],
             "throw_statement" => {
                 let value = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment"));
