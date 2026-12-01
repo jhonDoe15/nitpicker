@@ -1,1 +1,7 @@
-[{"tool":"python-rules","rule":"early-wait-on-started-work","mention":"where the result is first used"}]
+[
+  {
+    "tool": "python-rules",
+    "rule": "early-wait-on-started-work",
+    "mention": "where the result is first used"
+  }
+]
