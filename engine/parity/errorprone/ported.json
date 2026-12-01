@@ -571,5 +571,6 @@
  "AssertThrowsMinimizer",
  "InlineMeValidator",
  "ASTHelpersSuggestions",
- "DeeplyNested"
+ "DeeplyNested",
+ "StatementSwitchToExpressionSwitch"
 ]

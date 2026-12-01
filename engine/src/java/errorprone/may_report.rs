@@ -44,7 +44,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("StatementSwitchToExpressionSwitch", SWITCH),
     ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Text(&["equals"])),

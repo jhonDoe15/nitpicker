@@ -145,13 +145,13 @@ fn same_as_error_prone((found, expected): (Rows, Rows), checks: usize) {
 
 #[test]
 fn error_prone_checks_report_what_error_prone_reports() {
-    same_as_error_prone(rows_of("errorprone", "_ErrorProne", "all"), 563);
+    same_as_error_prone(rows_of("errorprone", "_ErrorProne", "all"), 564);
 }
 
 /// `--test-only` is Error Prone's `-XepCompilingTestOnlyCode`; the rows come from Error Prone run with that flag.
 #[test]
 fn error_prone_checks_report_what_error_prone_reports_on_test_only_code() {
-    same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 549);
+    same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 550);
 }
 
 /// The CLI accepts single and comma-separated selections and reports exactly the requested findings.
@@ -202,7 +202,7 @@ fn error_prone_checks_read_sources_in_the_encoding_of_the_compile() {
 /// is left out: the rows come from a run with the fixture's package annotated.
 #[test]
 fn error_prone_checks_see_the_library_of_an_older_release() {
-    let only = Some("NewFileSystem,UnnecessaryParentheses");
+    let only = Some("NewFileSystem,UnnecessaryParentheses,StatementSwitchToExpressionSwitch");
     let (found, expected) = rows_with("release11", "_ErrorProne", "all", only, &["--release", "11"], "errorprone-release11");
     assert_eq!(found, expected);
 }

@@ -453,6 +453,7 @@
   "ShortCircuitBoolean",
   "ShouldHaveEvenArgs",
   "SizeGreaterThanOrEqualsZero",
+  "StatementSwitchToExpressionSwitch",
   "StaticAssignmentInConstructor",
   "StaticAssignmentOfThrowable",
   "StaticGuardedByInstance",

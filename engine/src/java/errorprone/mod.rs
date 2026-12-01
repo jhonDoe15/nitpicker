@@ -174,6 +174,7 @@ mod imports;
 mod finals;
 mod classes3;
 mod deadlock;
+mod statement_switch;
 mod switches;
 mod capital;
 mod dedupe;
@@ -678,6 +679,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["ClassCanBeStatic"], classes3::class_can_be_static),
     (&["InconsistentCapitalization"], capital::inconsistent_capitalization),
     (&["MissingCasesInEnumSwitch"], switches::missing_cases_in_enum_switch),
+    (&["StatementSwitchToExpressionSwitch"], statement_switch::statement_switch_to_expression_switch),
     (&["EqualsIncompatibleType"], equalsincompat::equals_incompatible_type),
     (&["ClassInitializationDeadlock"], deadlock::class_initialization_deadlock),
     (&["CatchAndPrintStackTrace"], catching::catch_and_print_stack_trace),
