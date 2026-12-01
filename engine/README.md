@@ -296,6 +296,11 @@ project, since nitpicker turns the check off in Error Prone when the annotation 
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
 
+`ReferenceEquality` and `BadInstanceof` run under `--rules _ErrorProne`, but a Java run leaves them to Error Prone:
+ReferenceEquality's suggested fix and BadInstanceof's message depend on Error Prone's nullness dataflow, which
+`nullness.rs` and `flow_nullness.rs` only approximate (ReferenceEquality differs on 35 Elasticsearch and 14
+jackson-databind findings). They move once that dataflow exists.
+
 `IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
 method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class
 (it needs the type of the outer instance).

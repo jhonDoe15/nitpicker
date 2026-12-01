@@ -270,6 +270,7 @@ mod tree_to_string;
 mod joda_checks;
 mod numeric_calls;
 mod contextual_misc;
+mod bad_instanceof;
 mod nested_instanceof;
 mod optional_nulls;
 mod mockito_setup;
@@ -907,6 +908,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["MultipleParallelOrSequentialCalls"], contextual_misc::multiple_parallel_or_sequential_calls),
     (&["NamedLikeContextualKeyword"], contextual_misc::named_like_contextual_keyword),
     (&["LiteEnumValueOf"], contextual_misc::lite_enum_value_of),
+    (&["BadInstanceof"], bad_instanceof::bad_instanceof),
     (&["NestedInstanceOfConditions"], nested_instanceof::nested_instance_of_conditions),
     (&["NonCanonicalStaticMemberImport"], nested_instanceof::non_canonical_static_member_import),
     (&["NullOptional"], optional_nulls::null_optional),

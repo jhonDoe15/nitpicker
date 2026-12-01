@@ -302,6 +302,7 @@
 ["e/F28AssignBack.java", 137, 9],
 ["e/F28ReferenceOverload.java", 46, 52],
 ["e/F29AssignBackTail.java", 95, 9],
+["e/F29BadInstanceof.java", 62, 9],
 ["e/F29InferredTarget.java", 41, 5],
 ["e/F43Fa1.java", 15, 5],
 ["e/F43Fa11.java", 12, 5],

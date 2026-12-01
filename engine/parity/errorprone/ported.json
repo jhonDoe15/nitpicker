@@ -388,6 +388,7 @@
  "MultipleParallelOrSequentialCalls",
  "NamedLikeContextualKeyword",
  "NestedInstanceOfConditions",
+ "BadInstanceof",
  "NonCanonicalStaticMemberImport",
  "NullOptional",
  "NullableConstructor",
