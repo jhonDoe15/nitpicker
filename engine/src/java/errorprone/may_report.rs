@@ -28,8 +28,6 @@ const NULL: Gate = Gate::Text(&["null"]);
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("ParcelableCreator", Gate::Android),
-    ("RectIntersectReturnValueIgnored", Gate::Android),
     ("UnsafeWildcard", Gate::Always),
     ("InlineMeInliner", Gate::Inlined),
     ("NullArgumentForNonNullParameter", Gate::Always),

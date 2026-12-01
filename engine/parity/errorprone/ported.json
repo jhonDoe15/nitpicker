@@ -523,6 +523,8 @@
  "WakelockReleasedDangerously",
  "IsLoggableTagLength",
  "BinderIdentityRestoredDangerously",
+ "ParcelableCreator",
+ "RectIntersectReturnValueIgnored",
  "MustBeClosedChecker",
  "NoAllocation",
  "SymbolToString",

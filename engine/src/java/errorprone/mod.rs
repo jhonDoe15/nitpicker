@@ -330,6 +330,8 @@ mod truth_checks;
 mod three_letter_zones;
 mod wakelock;
 mod binder_identity;
+mod parcelable_creator;
+mod rect_intersect;
 mod is_loggable;
 mod may_report;
 mod deep;
@@ -1046,6 +1048,8 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["WakelockReleasedDangerously"], wakelock::wakelock_released_dangerously),
     (&["IsLoggableTagLength"], is_loggable::is_loggable_tag_length),
     (&["BinderIdentityRestoredDangerously"], binder_identity::binder_identity_restored_dangerously),
+    (&["ParcelableCreator"], parcelable_creator::parcelable_creator),
+    (&["RectIntersectReturnValueIgnored"], rect_intersect::rect_intersect_return_value_ignored),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 
