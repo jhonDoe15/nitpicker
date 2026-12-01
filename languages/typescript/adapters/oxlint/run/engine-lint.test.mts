@@ -86,7 +86,9 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
 
   it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
     const legacy = createProject('nitpicker-engine-lint-legacy-', {
-      'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, baseUrl: '.' } }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: true, baseUrl: '.', types: [], lib: ['ES2022'] },
+      }),
       'src/a.ts': 'export const a = 1;\n',
       'src/b.ts': 'export const b = 1;\n',
     });
@@ -132,6 +134,16 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
 
 describe.skipIf(process.platform === 'win32')('testing-library rules on the engine', () => {
   const RULE = 'testing-library/no-debugging-utils';
+  const ENGINE_ARGUMENTS = [
+    'typescript-lint',
+    '--files',
+    'files.tsv',
+    '--rules',
+    RULE,
+    '--testing-library-scope',
+    '--out',
+    'findings.json',
+  ];
   const run = async (group: Partial<PlanGroup>) => {
     rmSync(argumentsFile, { force: true });
     rmSync(listFile, { force: true });
@@ -147,32 +159,39 @@ describe.skipIf(process.platform === 'win32')('testing-library rules on the engi
       (engine) => Promise.resolve(engine),
     );
     const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-    return { engineArguments: read(argumentsFile).trim().split(' '), listed: read(listFile) };
+    const engineArguments = read(argumentsFile).trim().split(' ').filter(Boolean);
+    return {
+      engineArguments: engineArguments.map((part) =>
+        path.isAbsolute(part) ? path.basename(part) : part,
+      ),
+      listed: read(listFile).replaceAll(root, '<root>'),
+    };
   };
 
   it('sends the project utils module as the fallback and keeps the import-following scope', async () => {
     const { engineArguments, listed } = await run({
       settings: { 'testing-library/utils-module': 'own-render' },
     });
-    expect(engineArguments).toContain('--testing-library-scope');
-    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(RULE);
-    expect(listed).toContain('testing-library/fallback-utils-module=own-render');
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe(
+      '<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=own-render\n',
+    );
   });
 
   it('sends an empty fallback for a group without settings', async () => {
     const { engineArguments, listed } = await run({});
-    expect(engineArguments).toContain('--testing-library-scope');
-    expect(listed).toContain('testing-library/fallback-utils-module=\n');
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe('<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=\n');
   });
 
   it('keeps the rule on the bridge when the group sets another testing-library setting', async () => {
-    const { engineArguments } = await run({
+    const outcome = await run({
       settings: {
         'testing-library/utils-module': 'own-render',
         'testing-library/custom-renders': ['renderApp'],
       },
     });
-    expect(engineArguments).not.toContain('--testing-library-scope');
+    expect(outcome).toEqual({ engineArguments: [], listed: '' });
   });
 });
 
