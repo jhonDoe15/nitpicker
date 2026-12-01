@@ -37,4 +37,7 @@ public class A {
     void e36(Boolean a, Boolean b) { try { u(); } finally { if (a == b) {} } }
     void e37(Boolean a, Boolean b) { try { u(); } catch (RuntimeException e) { if (a == b) {} } }
     void e38(Boolean a, Boolean b) { synchronized (this) { u(); } if (a == b) {} }
+    void e21(Boolean a, Boolean b, int k) { while (c()) { switch (k) { case 1: if (a == b) break; } } }
+    void e22(Boolean a, Boolean b, int k) { switch (k) { case 1: if (a == b) break; } }
+    void e24(Boolean a, Boolean b, int k) { switch (k) { case 1: if (a == b) break; else break; } }
 }

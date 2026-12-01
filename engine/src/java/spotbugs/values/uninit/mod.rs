@@ -5,7 +5,8 @@
 //! counts; it is not reported inside a loop javac jumps back in (see `loops`), nor at priority 2 when javac follows it
 //! with `ifnonnull` (see `checks`), and `field++` or `field += x` is no read. Nothing counts after a call made on the
 //! class itself or a `start` call (see `walk`), a `super.` call or a `new` of the class.
-//! An anonymous class or enum constant body has the implicit constructor javac writes for it, named after its binary name.
+//! An anonymous class or enum constant body has the implicit constructor javac writes for it, named after its binary name,
+//! and only its initializers to run; an anonymous class whose constructor takes more than the instance around it is skipped.
 //! A constructor with a parameter whose class name starts with the class's own is skipped.
 //!
 //! Priority 1 names the parameter the constructor probably meant: of the parameters of the field's erased type the
@@ -164,8 +165,16 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         if skipped(context, own, &parameters) {
             continue;
         }
-        let label = if anonymous { Some(names::anonymous(context, own, class)) } else { statements::member_label(context, own, class, constructor.unwrap_or(class)) };
-        let Some(label) = label else { continue };
+        let label = if anonymous {
+            let label = names::anonymous(context, own, class);
+            if class.kind() == "object_creation_expression" && label.contains(',') {
+                continue;
+            }
+            label
+        } else {
+            let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else { continue };
+            label
+        };
         let mut walk = walk::Walk::new(context, own);
         let statements: Vec<Node> = constructor.and_then(|constructor| constructor.child_by_field_name("body")).map(children).unwrap_or_default();
         let (first, rest) = match statements.iter().position(|part| part.kind() == "explicit_constructor_invocation") {

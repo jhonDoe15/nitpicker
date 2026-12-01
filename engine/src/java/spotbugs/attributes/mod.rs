@@ -1,7 +1,8 @@
 //! Patterns about fields other code can reach: PA_PUBLIC_PRIMITIVE_ATTRIBUTE (a public field the class itself
-//! sets outside its constructors), MS_SHOULD_BE_FINAL and MS_PKGPROTECT (a public or protected static field that
-//! code could change), and SS_SHOULD_BE_STATIC (a final instance field set to a constant). The first three hang on
-//! what every class of the run stores into and reads from the field, so each file notes that and the run decides.
+//! sets outside its constructors), the ten MS_* patterns of SpotBugs' MutableStaticFields (a public or protected
+//! static field that code could change or that exposes a mutable array or collection), and SS_SHOULD_BE_STATIC (a
+//! final instance field set to a constant). The field patterns hang on what every class of the run stores into and
+//! reads from the field, so each file notes that and the run decides.
 mod constants;
 mod dropped;
 mod settle;
@@ -15,7 +16,7 @@ pub use writes::line as line_of;
 use super::Context;
 use super::fields::field_key;
 use crate::engine::source::{parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{annotation_names, has_modifier};
 use std::collections::HashSet;
 use tree_sitter::Node;
 use writes::Order;
@@ -25,9 +26,23 @@ pub const PATTERNS: &[&str] = &[
     "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
     "MS_SHOULD_BE_FINAL",
     "MS_PKGPROTECT",
+    "MS_FINAL_PKGPROTECT",
+    "MS_SHOULD_BE_REFACTORED_TO_BE_FINAL",
+    "MS_MUTABLE_HASHTABLE",
+    "MS_OOI_PKGPROTECT",
+    "MS_MUTABLE_ARRAY",
+    "MS_CANNOT_BE_FINAL",
+    "MS_MUTABLE_COLLECTION",
+    "MS_MUTABLE_COLLECTION_PKGPROTECT",
     unread::UNREAD,
     unread::UNREAD_OPEN,
+    unread::UNUSED,
+    unread::UNUSED_OPEN,
+    unread::UNWRITTEN,
 ];
+
+/// Annotations that say nothing about who sets or reads a field.
+const HARMLESS: &[&str] = &["Nullable", "NonNull", "Nonnull", "Deprecated", "SuppressWarnings", "SuppressFBWarnings"];
 
 #[derive(Clone)]
 /// One load or store of a field of the run.
@@ -49,6 +64,8 @@ pub struct Write {
     pub line: usize,
     /// The stored value is an array with no elements.
     pub empty: bool,
+    /// The stored value is a new mutable collection (`new ArrayList<>()`, `Arrays.asList(..)`).
+    pub collection: bool,
     /// The store sits in a method named `init` or `initialize`, which SpotBugs takes for part of construction.
     pub setup: bool,
 }
@@ -150,6 +167,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 order = (Phase::StaticInit, 0, 0, order.3);
             }
             let empty = value.is_some_and(|value| writes::empty_array(context, value));
+            let collection = value.is_some_and(|value| writes::mutable_collection(context, value));
             let setup = writes::setup(context, node);
             let line = writes::line(context, node, store);
             let code = writes::code(node, &mut known.borrow_mut());
@@ -171,6 +189,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 file: path.clone(),
                 line,
                 empty,
+                collection,
                 setup,
             });
         };
@@ -193,6 +212,14 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 && super::lombok::reads_field(context, declaration)
             {
                 off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
+            }
+            // A field with an annotation of its own (`@Inject`, `@Autowired`, a JPA mapping) is set or read by a
+            // framework, so it is neither unused nor unwritten.
+            if annotation_names(&context.file, declaration)
+                .into_iter()
+                .any(|name| !HARMLESS.contains(&name.rsplit('.').next().unwrap_or(name)))
+            {
+                off.extend([unread::UNUSED, unread::UNUSED_OPEN, unread::UNWRITTEN]);
             }
             notes.quiet.push((key.clone(), (path.clone(), off)));
             let constant = has_modifier(declaration, "final")
@@ -307,6 +334,7 @@ fn written_accesses(context: &Context, names: &HashSet<String>, notes: &mut Note
                     file: path.clone(),
                     line: access.line,
                     empty: false,
+                    collection: false,
                     setup: false,
                 });
             }

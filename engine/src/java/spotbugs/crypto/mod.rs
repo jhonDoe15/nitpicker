@@ -17,9 +17,10 @@ use super::taint::lines::line as invoke_line;
 use super::{Context, place};
 use algorithms::Use;
 use crate::engine::finding::Finding;
-use summary::{Fields, Waiting};
+use crate::java::types::expr::{Binding, unwrap};
+use summary::{Des, Fields, Waiting};
 use tree_sitter::Node;
-use values::{Held, held};
+use values::{Held, held, loaded};
 
 pub const PATTERNS: &[&str] = &[
     algorithms::INTEGRITY,
@@ -87,32 +88,46 @@ fn patterns_of(used: Use) -> &'static [&'static str] {
 
 /// The calls of one method that name an algorithm, line by line.
 fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &Fields) {
-    let mut lines: Vec<(usize, Node<'a>, Vec<(Use, Held)>)> = Vec::new();
+    let mut lines: Vec<(usize, Node<'a>, Vec<(Use, Held)>, Vec<Des>)> = Vec::new();
     for node in method.nodes.iter().copied().filter(|node| CALLS.contains(&node.kind())) {
         let Some((used, given)) = algorithm(context, own, node) else { continue };
         let value = match given {
             Ok(argument) => held(context, argument),
             Err(fixed) => Held::Text(fixed.to_string()),
         };
+        let mut des = Vec::new();
+        if let (Use::Cipher | Use::KeyGenerator, Ok(argument)) = (used, given) {
+            match &value {
+                // A local gives DES_USAGE what its stores load (`loaded`), not the text they add up to (`w += "S"`).
+                Held::Text(_) if unwrap(argument).kind() == "identifier" && matches!(context.resolver.binding(unwrap(argument), context.text(unwrap(argument))), Some(Binding::Local(_))) => {}
+                Held::Text(text) => des.push(Des::Text(text.clone())),
+                Held::Field(key) => des.push(Des::Field(key.clone(), own.to_string())),
+                Held::Unknown => {}
+            }
+            des.extend(loaded(context, argument).into_iter().map(Des::Text));
+        }
         let line = invoke_line(context, node);
-        match lines.iter_mut().find(|(known, _, _)| *known == line) {
-            Some((_, _, calls)) => calls.push((used, value)),
-            None => lines.push((line, node, vec![(used, value)])),
+        match lines.iter_mut().find(|(known, _, _, _)| *known == line) {
+            Some((_, _, calls, known)) => {
+                calls.push((used, value));
+                known.extend(des);
+            }
+            None => lines.push((line, node, vec![(used, value)], des)),
         }
     }
     let place = place::function(&method.label);
-    for (line, at, calls) in lines {
+    for (line, at, calls, des) in lines {
         let skeletons: Vec<Finding> = calls
             .iter()
             .flat_map(|(used, _)| patterns_of(*used).iter())
             .filter_map(|pattern| context.finding_listed(pattern, at, line, String::new(), place.clone(), Vec::new()))
             .collect();
-        let waiting = Waiting { calls, findings: skeletons };
+        let waiting = Waiting { calls, des, findings: skeletons };
         if waiting.calls.iter().any(|(_, value)| matches!(value, Held::Field(_))) {
             fields.wait(waiting);
             continue;
         }
-        for finding in waiting.made(&|_| None) {
+        for finding in waiting.made(&|_| None, &|_, _| false) {
             context.push(finding);
         }
     }

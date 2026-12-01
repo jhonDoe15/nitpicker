@@ -63,11 +63,12 @@ impl Floats {
     }
 }
 
-/// The two sides of an `==` or `!=` that compares as `double` or `float`, each with whether it has that type before
-/// javac converts it.
+/// The two sides of a comparison that compares as `double` or `float`, each with whether it has that type before
+/// javac converts it. `==` and `!=` are always candidates; `<`, `>`, `<=` and `>=` only matter against a NaN constant.
+
 fn sides<'t>(context: &Context, compare: Node<'t>) -> Option<((Node<'t>, bool), (Node<'t>, bool))> {
     let operator = compare.child_by_field_name("operator").map(|operator| context.text(operator))?;
-    if !matches!(operator, "==" | "!=") {
+    if !matches!(operator, "==" | "!=" | "<" | ">" | "<=" | ">=") {
         return None;
     }
     let (left, right) = (compare.child_by_field_name("left")?, compare.child_by_field_name("right")?);
@@ -119,6 +120,7 @@ pub fn floats<'a>(context: &Context<'a>, declared: &[Node<'a>], floats: &Floats)
             let mut doomed = false;
             for compare in method.nodes.iter().copied().filter(|node| node.kind() == "binary_expression") {
                 let Some(((left, left_kept), (right, right_kept))) = sides(context, compare) else { continue };
+                let relational = !matches!(compare.child_by_field_name("operator").map(|operator| context.text(operator)), Some("==" | "!="));
                 let line = lines::after(context, compare);
                 let place = place::function(&method.label);
                 let folded = (values::constant(context, left), values::constant(context, right));
@@ -128,6 +130,9 @@ pub fn floats<'a>(context: &Context<'a>, declared: &[Node<'a>], floats: &Floats)
                         let message = format!("Doomed test for equality to NaN in {}", method.label);
                         context.report_listed(NOT_A_NUMBER, compare, line, message, place, 1, vec![method.label.clone()]);
                     }
+                    continue;
+                }
+                if relational {
                     continue;
                 }
                 let integral = matches!(folded, (Some(Folded::Integral), _) | (_, Some(Folded::Integral)));

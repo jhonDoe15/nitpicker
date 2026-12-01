@@ -3,7 +3,7 @@
 //! UC_USELESS_CONDITION and UC_USELESS_CONDITION_TYPE (RedundantConditions, see `conditions`), and
 //! EOS_BAD_END_OF_STREAM_CHECK (FindBadEndOfStreamCheck, see `streams`), and
 //! RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED (DontIgnoreResultOfPutIfAbsent, see `puts`).
-pub(super) mod conditions;
+pub(in crate::java::spotbugs) mod conditions;
 mod puts;
 mod reads;
 mod secrets;

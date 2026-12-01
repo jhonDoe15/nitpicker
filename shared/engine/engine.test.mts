@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import {
   readEngineLines,
   readEngineLinesSync,
 } from './engine-rows.mts';
-import { runEngine, runEngineSync } from './engine-run.mts';
+import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
 
 const parsedLine: (text: string) => unknown = JSON.parse;
 const host = { platform: 'linux', arch: 'x64', root: '/package' };
@@ -54,8 +54,32 @@ describe('running the engine', () => {
     expect(await runEngine(['-e', script], { binary: node })).toEqual(expected);
   });
 
+  it('lets the caller work while the engine runs, then collects status, stderr and the report', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-start-'));
+    const marker = path.join(directory, 'marker');
+    const script = `require("fs").writeFileSync(${JSON.stringify(marker)}, "x"); process.stderr.write("why"); process.exit(3)`;
+    try {
+      const wait = startEngine(['-e', script], { binary: node, environment: { ...process.env } });
+      expect(wait()).toEqual({ status: 3, stdout: '', stderr: 'why' });
+      expect(readFileSync(marker, 'utf8')).toBe('x');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('gives up on an engine that outlives the deadline, reporting it did not finish', () => {
+    const wait = startEngine(['-e', 'setTimeout(() => undefined, 2000)'], {
+      binary: node,
+      environment: { ...process.env },
+      timeoutMs: 50,
+    });
+
+    expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
+  });
+
   it('reports a binary that cannot start as a run without status', async () => {
     const missing = path.join(tmpdir(), 'no-such-nitpicker-engine');
+    expect(startEngine([], { binary: missing, environment: {} })().status).toBeUndefined();
     expect(runEngineSync([], { binary: missing }).status).toBeUndefined();
     expect((await runEngine([], { binary: missing })).status).toBeUndefined();
   });

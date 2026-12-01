@@ -1,9 +1,11 @@
-import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
-import { COMPARATOR_DETECTORS } from './equality/spotbugs-equality-placed.mts';
+import path from 'node:path';
+import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
+import { CAST_PATTERNS } from '../casts/spotbugs-casts-placed.mts';
+import { COMPARATOR_DETECTORS } from '../equality/spotbugs-equality-placed.mts';
 import {
   OPEN_STREAM_PATTERNS,
   UNRELEASED_LOCK_PATTERNS,
-} from './resources/spotbugs-resources-placed.mts';
+} from '../resources/spotbugs-resources-placed.mts';
 import {
   BOUND_PATTERNS,
   BOXING_PATTERNS,
@@ -12,8 +14,9 @@ import {
   NUMBER_PATTERNS,
   THREAD_PATTERNS,
   URL_PATTERNS,
-} from './spotbugs-dumb-placed.mts';
-import { TAIL_DETECTORS } from './tail/spotbugs-tail-placed.mts';
+} from '../spotbugs-dumb-placed.mts';
+import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
   LOCK_MONITORENTER,
@@ -21,8 +24,9 @@ import {
   SELF_ASSIGNMENTS,
   SEQUENCE_ON_CONCURRENT,
   SHARED_WRITES,
-  SYNC_AND_NULL_CHECK,
   SLEEP_WITH_LOCK,
+  STRING_CONCATENATION,
+  SYNC_AND_NULL_CHECK,
   TWO_LOCK_WAIT,
   UNCHECKED_READS,
   UNINITIALIZED_READ,
@@ -32,10 +36,11 @@ import {
   USELESS_OBJECTS,
   UTIL_MONITORENTER,
   WRONG_MAP_ITERATOR,
-} from './spotbugs-patterns.mts';
-import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
+} from '../spotbugs-patterns.mts';
+import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
 
-export const DETECTORS: Readonly<Record<string, readonly string[]>> = {
+export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MultipleInstantiationsOfSingletons: [
     'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
     'SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR',
@@ -81,6 +86,7 @@ export const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
   ...VALUE_DETECTORS,
+  StringConcatenation: [STRING_CONCATENATION],
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
   FindUselessObjects: USELESS_OBJECTS,
@@ -99,6 +105,7 @@ export const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SF_SWITCH_FALLTHROUGH',
     'SF_SWITCH_NO_DEFAULT',
   ],
+  MutableStaticFields: MUTABLE_STATIC_PATTERNS,
   FindReturnRef: [
     'EI_EXPOSE_REP',
     'MS_EXPOSE_REP',
@@ -110,3 +117,37 @@ export const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'MS_EXPOSE_BUF',
   ],
 };
+
+function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
+  return Object.entries(DETECTORS).filter(([, reported]) =>
+    reported.every((pattern) => patterns.includes(pattern)),
+  );
+}
+
+function excludeFilter(patterns: readonly string[]): string {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<FindBugsFilter>',
+    '  <Match>',
+    `    <Bug pattern="${patterns.join(',')}"/>`,
+    '  </Match>',
+    '</FindBugsFilter>',
+    '',
+  ].join('\n');
+}
+
+export function writtenExclude(reportDir: string, patterns: readonly string[]): string {
+  return writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(patterns));
+}
+
+export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
+  const omitted = omittedDetectors(patterns);
+  const skipped = new Set(omitted.flatMap(([, reported]) => reported));
+  const excluded = patterns.filter((pattern) => !skipped.has(pattern));
+  return [
+    ...(omitted.length === 0
+      ? []
+      : ['-omitVisitors', omitted.map(([detector]) => detector).join(',')]),
+    ...(excluded.length === 0 ? [] : ['-exclude', writtenExclude(reportDir, excluded)]),
+  ];
+}

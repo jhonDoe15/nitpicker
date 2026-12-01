@@ -19,6 +19,14 @@ export const THREADS_PLACED: Readonly<Record<string, Placed>> = {
     text: "An increment to a volatile field isn't atomic",
     levels: { 2: WARNING },
   },
+  VO_VOLATILE_REFERENCE_TO_ARRAY: {
+    text: "A volatile reference to an array doesn't treat the array elements as volatile",
+    levels: { 2: WARNING },
+  },
+  JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT: {
+    text: 'Using monitor style wait methods on util.concurrent abstraction',
+    levels: { 1: WARNING, 2: WARNING },
+  },
   AT_STALE_THREAD_WRITE_OF_PRIMITIVE: {
     text: 'This write of this shared primitive variable may not be visible to other threads',
     levels: { 2: WARNING },

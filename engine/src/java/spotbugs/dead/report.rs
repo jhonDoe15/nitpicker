@@ -94,7 +94,7 @@ fn priority(
     iinc: bool,
     shadows: bool,
 ) -> u8 {
-    let (layout, parameter) = (method.layout, var.kind == Kind::Parameter);
+    let (layout, parameter) = (method.layout, var.kind == Kind::Parameter && !var.late);
     if entry(method, var) {
         return 1;
     }
@@ -131,6 +131,8 @@ pub fn report(method: &Method) {
             || !fate.dead
             || method.handlers.contains(&line(context, fate.node))
             || (value::duplicated(fate.node, &var.ty) && !entry(method, var))
+            || value::narrowed(method.context, fate.node, &var.ty)
+            || (fate.killed && (var.kind != Kind::Parameter || var.late) && value::dup_constant(method.context, method.layout, fate.node, &var.ty))
         {
             continue;
         }
@@ -147,7 +149,7 @@ pub fn report(method: &Method) {
                 pattern: RETURN,
                 node: fate.node,
                 name,
-                priority: if var.kind == Kind::Parameter { 1 } else { 2 },
+                priority: if var.kind == Kind::Parameter && !var.late { 1 } else { 2 },
             });
             continue;
         }
@@ -186,7 +188,7 @@ fn shared(layout: &Layout, var: usize) -> bool {
         .any(|(index, other)| index != var && other.slot == layout.vars[var].slot)
 }
 fn entry(method: &Method, var: &Var) -> bool {
-    var.kind == Kind::Parameter && !method.live.read_on_entry(var.slot)
+    var.kind == Kind::Parameter && !var.late && !method.live.read_on_entry(var.slot)
 }
 
 /// Stores never reported: to a handler's exception, a resource, a variable of a `switch` pattern, and the
@@ -246,6 +248,7 @@ fn overwritten<'a>(method: &Method<'_, 'a>, fates: &[&Fate<'a>], found: &mut Vec
     for fate in ordered {
         let var = &method.layout.vars[fate.var];
         if var.kind != Kind::Parameter
+            || var.late
             || method.compact
             || method.live.read_on_entry(var.slot)
             || !seen.insert(fate.var)

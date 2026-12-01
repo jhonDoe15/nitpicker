@@ -1,3 +1,4 @@
+import { MUTABLE_STATIC_PATTERNS } from './fields/spotbugs-fields-placed.mts';
 import { CAST_PATTERNS } from './casts/spotbugs-casts-placed.mts';
 import { RESOURCE_PATTERNS } from './resources/spotbugs-resources-placed.mts';
 import {
@@ -17,7 +18,9 @@ import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
+  DOUBLE_CHECK_PATTERNS,
   ENUM_PATTERNS,
+  OVERRIDABLE_PATTERNS,
   START_PATTERNS,
   WAIT_PATTERNS,
 } from './tail/spotbugs-tail-placed.mts';
@@ -28,6 +31,7 @@ import {
   FLOAT_PATTERNS,
 } from './tail/spotbugs-tail-logic-placed.mts';
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
+import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
 
 export const WRONG_MAP_ITERATOR = 'WMI_WRONG_MAP_ITERATOR';
 export const LOCK_MONITORENTER = 'JLM_JSR166_LOCK_MONITORENTER';
@@ -54,6 +58,7 @@ export const USELESS_OBJECTS: readonly string[] = [
   'UC_USELESS_OBJECT_STACK',
   'UC_USELESS_VOID_METHOD',
 ];
+export const STRING_CONCATENATION = 'SBSC_USE_STRINGBUFFER_CONCATENATION';
 export const SEQUENCE_ON_CONCURRENT = 'AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION';
 export const UNSYNC_GET = 'UG_SYNC_SET_UNSYNC_GET';
 export const SLEEP_WITH_LOCK = 'SWL_SLEEP_WITH_LOCK_HELD';
@@ -89,8 +94,12 @@ export const ON_ENGINE: readonly string[] = [
   UTIL_MONITORENTER,
   'PREDICTABLE_RANDOM',
   'VO_VOLATILE_INCREMENT',
+  'VO_VOLATILE_REFERENCE_TO_ARRAY',
+  'JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT',
   WRONG_MAP_ITERATOR,
   'SF_SWITCH_FALLTHROUGH',
+  'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH',
+  'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW',
   'SF_SWITCH_NO_DEFAULT',
   'SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR',
   'SING_SINGLETON_IMPLEMENTS_SERIALIZABLE',
@@ -109,8 +118,7 @@ export const ON_ENGINE: readonly string[] = [
   'NP_BOOLEAN_RETURN_NULL',
   'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
   'PA_PUBLIC_PRIMITIVE_ATTRIBUTE',
-  'MS_SHOULD_BE_FINAL',
-  'MS_PKGPROTECT',
+  ...MUTABLE_STATIC_PATTERNS,
   'SS_SHOULD_BE_STATIC',
   'HSM_HIDING_METHOD',
   'NN_NAKED_NOTIFY',
@@ -140,6 +148,9 @@ export const ON_ENGINE: readonly string[] = [
   'IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION',
   'URF_UNREAD_FIELD',
   'URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD',
+  'UUF_UNUSED_FIELD',
+  'UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD',
+  'UWF_UNWRITTEN_FIELD',
   'RV_RETURN_VALUE_IGNORED_BAD_PRACTICE',
   'RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT',
   'BX_UNBOXING_IMMEDIATELY_REBOXED',
@@ -157,6 +168,8 @@ export const ON_ENGINE: readonly string[] = [
   ...WAIT_PATTERNS,
   ...START_PATTERNS,
   ...ENUM_PATTERNS,
+  ...DOUBLE_CHECK_PATTERNS,
+  ...OVERRIDABLE_PATTERNS,
   ...VALUE_PATTERNS,
   ...BOUND_PATTERNS,
   ...FLOAT_PATTERNS,
@@ -165,28 +178,31 @@ export const ON_ENGINE: readonly string[] = [
   ...CRYPTO_PATTERNS,
   ...TLS_PATTERNS,
   ...COOKIE_PATTERNS,
+  ...XML_PATTERNS,
   ...ASSIGNMENT_PATTERNS,
   ...RESOURCE_PATTERNS,
   ...COMPARATOR_PATTERNS,
+  STRING_CONCATENATION,
 ];
 
 export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
   'SING_',
   'HSM_',
   'PA_',
-  'MS_SHOULD_BE_FINAL',
-  'MS_PKGPROTECT',
+  ...MUTABLE_STATIC_PATTERNS,
   'SS_',
   'DLS_',
+  'UG_',
   'IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN',
 ];
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',
-  'UG_',
   'SWL_',
   'TLW_',
   'MWN_',
   'URF_',
+  'UUF_',
+  'UWF_',
   'UR_',
   'UC_',
   'NM_METHOD_NAMING_CONVENTION',

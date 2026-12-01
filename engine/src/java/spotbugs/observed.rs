@@ -158,6 +158,30 @@ pub(super) fn always_before(store: Node, usage: Node, body: Node) -> bool {
     true
 }
 
+/// `always_before` on the normal path only, as SpotBugs' operand stack walks it: the exceptional edges of a `try` are
+/// ignored, so a store in its block or `finally` always runs, and a `do` body runs once.
+pub(super) fn always_before_normal_flow(store: Node, usage: Node, body: Node) -> bool {
+    let mut from = store;
+    let mut at = parent(store);
+    while let Some(node) = at {
+        if node.id() == body.id() {
+            return true;
+        }
+        let around = node.start_byte() <= usage.start_byte() && usage.end_byte() <= node.end_byte();
+        let passes = match node.kind() {
+            "try_statement" => from.kind() != "catch_clause",
+            "do_statement" => from.id() != node.child_by_field_name("condition").map_or(0, |c| c.id()),
+            _ => false,
+        };
+        if BRANCHES.contains(&node.kind()) && !around && !passes {
+            return false;
+        }
+        from = node;
+        at = parent(node);
+    }
+    true
+}
+
 /// The values a local variable may hold at a use: the last one always given to it before, and any given after that
 /// on a branch. SpotBugs merges the types of values that meet.
 pub fn local_values<'t>(context: &Context, usage: Node<'t>, name: &str) -> Vec<Node<'t>> {

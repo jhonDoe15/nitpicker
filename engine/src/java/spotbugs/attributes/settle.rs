@@ -4,13 +4,22 @@
 //!   named `init` or `initialize` or a nested class does not). Any type. Priority 2. It sits on the first load or
 //!   store SpotBugs meets in the whole run, in the file of the class that makes it.
 //! - MS_*: a public or protected static field of a class whose compiled form is public (a member class declared
-//!   public or protected, or one inside an interface). Without a load anywhere in the run the finding is priority
-//!   3, which `-medium` hides. A class of another package that loads or stores the field turns MS_PKGPROTECT
-//!   into MS_MUTABLE_ARRAY or MS_CANNOT_BE_FINAL. A final field: MS_PKGPROTECT when it is an array not known to
-//!   be empty. A field stored outside the static initializer of its class: MS_PKGPROTECT. Otherwise a field that is an array not
-//!   known to be empty, or a `Hashtable`, is MS_FINAL_PKGPROTECT; one the static initializer stores more than
-//!   once is MS_SHOULD_BE_REFACTORED_TO_BE_FINAL; the rest are MS_SHOULD_BE_FINAL, priority 1 for a non-array
-//!   object, else 2. They sit on the first store of the static initializer, or on no line.
+//!   public or protected, or one inside an interface; the fields of an interface count, they are final). Without
+//!   a load anywhere in the run the finding is priority 3, which `-medium` hides. "Abroad" means a class of
+//!   another package loads or stores the field.
+//!   - Final field: an array not known to be empty is MS_MUTABLE_ARRAY abroad (priority 2 for a primitive element
+//!     type, else 1), else MS_PKGPROTECT (MS_OOI_PKGPROTECT in an interface). A `Hashtable` is MS_MUTABLE_HASHTABLE
+//!     (2) abroad, else MS_MUTABLE_COLLECTION_PKGPROTECT (MS_OOI_PKGPROTECT). A field of a `Collection` or `Map`
+//!     type set to a new `ArrayList`, `LinkedList`, `HashMap`, `HashSet`, `TreeMap`, `TreeSet`, `IdentityHashMap`
+//!     or `Hashtable` (a subclass counts) or to `Arrays.asList(..)` is MS_MUTABLE_COLLECTION (1) abroad, else
+//!     MS_MUTABLE_COLLECTION_PKGPROTECT (MS_OOI_PKGPROTECT). Anything else is quiet.
+//!   - Stored outside the static initializer of its class: MS_PKGPROTECT, abroad MS_MUTABLE_ARRAY or
+//!     MS_MUTABLE_HASHTABLE (1) for those types, else MS_CANNOT_BE_FINAL (2).
+//!   - Otherwise an array not known to be empty or a `Hashtable` is MS_FINAL_PKGPROTECT, abroad MS_MUTABLE_ARRAY
+//!     or MS_MUTABLE_HASHTABLE (1); one the static initializer stores more than once is
+//!     MS_SHOULD_BE_REFACTORED_TO_BE_FINAL; the rest are MS_SHOULD_BE_FINAL. Both take priority 1 for a
+//!     non-array object, else 2.
+//!   They sit on the first store of the static initializer, or on no line.
 use super::super::order::Visits;
 use super::Phase;
 use super::{Notes, Write, initializes, sets_inside};
@@ -127,12 +136,27 @@ impl Attributes {
                 let first = first.as_ref().ok_or(declared_in);
                 let message = match rule {
                     "MS_SHOULD_BE_FINAL" => format!("{name} isn't final but should be"),
+                    "MS_SHOULD_BE_REFACTORED_TO_BE_FINAL" => format!("{name} isn't final but should be refactored to be so"),
+                    "MS_FINAL_PKGPROTECT" => format!("{name} should be both final and package protected"),
+                    "MS_OOI_PKGPROTECT" => format!("{name} should be moved out of an interface and made package protected"),
+                    "MS_MUTABLE_ARRAY" => format!("{name} is a mutable array"),
+                    "MS_MUTABLE_HASHTABLE" => format!("{name} is a mutable Hashtable"),
+                    "MS_MUTABLE_COLLECTION" => format!("{name} is a mutable collection"),
+                    "MS_MUTABLE_COLLECTION_PKGPROTECT" => format!("{name} is a mutable collection which should be package protected"),
+                    "MS_CANNOT_BE_FINAL" => format!("{name} isn't final and cannot be protected from malicious code"),
                     _ => format!("{name} should be package protected"),
                 };
                 out.push(finding(rule, message, first, place.clone(), priority, name.clone(), &info.package));
             }
             if let Some(rule) = super::unread::unread(index, literals, info, declared, stores).filter(|rule| !off.contains(rule)) {
                 let first = super::unread::first_store(stores, ranked.get_or_insert_with(|| (visits.take().expect("visits once"))()));
+                let first = first.as_ref().ok_or(declared_in);
+                let message = super::unread::message(rule, &name);
+                out.push(finding(rule, message, first, place.clone(), 2, name.clone(), &info.package));
+            }
+            if let Some(rule) = super::unread::untouched(index, literals, info, declared, stores).filter(|rule| !off.contains(rule)) {
+                // An unused field has no access to sit on, so it takes the declaring file; an unwritten one sits on the first load.
+                let first = super::unread::first_access(stores, ranked.get_or_insert_with(|| (visits.take().expect("visits once"))()), false);
                 let first = first.as_ref().ok_or(declared_in);
                 let message = super::unread::message(rule, &name);
                 out.push(finding(rule, message, first, place.clone(), 2, name.clone(), &info.package));
@@ -145,25 +169,63 @@ fn plain_class(info: &ClassInfo) -> bool {
     !nested(info) && !info.is_interface && info.flags & (flag::ENUM | flag::ANNOTATION) == 0
 }
 
+/// The MS_* pattern and priority of a field, from where it is stored and who reads it (measured on test code).
 fn mutable_static(index: &TypeIndex, info: &ClassInfo, declared: &Field, accesses: &[Write]) -> Option<(&'static str, u8)> {
     let is = |bit: u32| declared.flags & bit != 0;
     let read = accesses.iter().any(|access| !access.store);
     let abroad = accesses.iter().any(|access| access.package != info.package);
     let stores: Vec<&Write> = accesses.iter().filter(|access| access.store).collect();
-    if !read || !is(flag::STATIC) || !is(flag::PUBLIC | flag::PROTECTED) || info.is_interface || !compiled_public(index, info) {
+    if !read || !is(flag::STATIC) || !is(flag::PUBLIC | flag::PROTECTED) || !compiled_public(index, info) {
         return None;
     }
     let initial: Vec<&&Write> = stores.iter().filter(|write| initializes(write)).collect();
     let array = matches!(declared.kind, Type::Array(_));
+    let table = declared.kind.name() == "java.util.Hashtable";
     let empty = array && initial.len() == 1 && initial[0].empty;
+    let mut element = &declared.kind;
+    while let Type::Array(inner) = element {
+        element = inner;
+    }
+    let primitive = matches!(element, Type::Primitive(_));
+    // Code of another package can reach the field; for a constant of an interface the same package gets it
+    // moved out instead of made package protected.
+    let protect = if info.is_interface { "MS_OOI_PKGPROTECT" } else { "MS_PKGPROTECT" };
     if is(flag::FINAL) {
-        return (array && !empty && !abroad).then_some(("MS_PKGPROTECT", 2));
+        if array && !empty {
+            return Some(if abroad { ("MS_MUTABLE_ARRAY", if primitive { 2 } else { 1 }) } else { (protect, 2) });
+        }
+        if table {
+            return Some(if abroad { ("MS_MUTABLE_HASHTABLE", 2) } else if info.is_interface { (protect, 2) } else { ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2) });
+        }
+        let collection = matches!(declared.kind, Type::Class(..))
+            && ["java.util.Collection", "java.util.Map"].iter().any(|of| index.is_subtype(&declared.kind.name(), of))
+            && initial.iter().any(|write| write.collection);
+        return collection.then_some(if abroad {
+            ("MS_MUTABLE_COLLECTION", 1)
+        } else if info.is_interface {
+            (protect, 2)
+        } else {
+            ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2)
+        });
     }
+    let exposed = (array && !empty) || table;
+    // Non-final, so the exposed kinds are priority 1 once another package reaches them.
+    let abroad_kind = if array { "MS_MUTABLE_ARRAY" } else { "MS_MUTABLE_HASHTABLE" };
     if stores.iter().any(|write| !initializes(write)) {
-        return (!abroad).then_some(("MS_PKGPROTECT", 2));
+        return Some(if !abroad {
+            ("MS_PKGPROTECT", 2)
+        } else if array || table {
+            (abroad_kind, 1)
+        } else {
+            ("MS_CANNOT_BE_FINAL", 2)
+        });
     }
-    if (array && !empty) || declared.kind.name() == "java.util.Hashtable" || initial.len() > 1 {
-        return None;
+    if exposed {
+        return Some(if abroad { (abroad_kind, 1) } else { ("MS_FINAL_PKGPROTECT", 2) });
     }
-    Some(("MS_SHOULD_BE_FINAL", if matches!(declared.kind, Type::Class(..)) { 1 } else { 2 }))
+    let object = matches!(declared.kind, Type::Class(..));
+    if initial.len() > 1 {
+        return Some(("MS_SHOULD_BE_REFACTORED_TO_BE_FINAL", if object { 1 } else { 2 }));
+    }
+    Some(("MS_SHOULD_BE_FINAL", if object { 1 } else { 2 }))
 }

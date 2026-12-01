@@ -1,10 +1,11 @@
-//! SF_SWITCH_FALLTHROUGH and SF_SWITCH_NO_DEFAULT. SpotBugs reads the compiled switch: a case falls through when
+//! SF_SWITCH_FALLTHROUGH, SF_SWITCH_NO_DEFAULT and the two SF_DEAD_STORE patterns. SpotBugs reads the compiled switch: a case falls through when
 //! the instruction just before its code can run on into it, and the default is missing when the default jump
 //! lands on code that the last case runs into and no jump goes past it. The cases are laid out the way javac
 //! emits them (see the layout module). Each pattern is reported once per method.
-use super::super::Context;
+use super::super::{Context, names, place};
 use super::layout::{Last, Layout, State, final_break, is_default, statements};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
+use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use std::cell::RefCell;
 use tree_sitter::Node;
@@ -72,7 +73,7 @@ fn empty_null_rule(context: &Context, group: Node) -> bool {
 }
 
 fn statement_switch(node: Node) -> bool {
-    node.parent().is_some_and(|holder| {
+    parent(node).is_some_and(|holder| {
         matches!(
             holder.kind(),
             "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "if_statement" | "while_statement" | "for_statement"
@@ -81,10 +82,10 @@ fn statement_switch(node: Node) -> bool {
     })
 }
 
-/// One switch statement's falls (each falling case's last line), whether a fall stores a field the next case overwrites,
+/// One switch statement's falls (each falling case's last line), the stores a fall makes useless,
 /// and the line a missing default would be reported at.
-fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
-    let Some(body) = node.child_by_field_name("body") else { return (Vec::new(), false, None) };
+fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, Option<usize>) {
+    let Some(body) = node.child_by_field_name("body") else { return (Vec::new(), Vec::new(), None) };
     let groups: Vec<Node> = children(body).into_iter().filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule")).collect();
     let patterns = groups.iter().flat_map(|group| children(*group)).filter(|part| part.kind() == "switch_label").any(|label| {
         named_children(label).iter().any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern" | "guard" | "null_literal"))
@@ -103,6 +104,8 @@ fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
     let layout = Layout { context, final_break: final_break(body), end, targets: &targets };
     let mut state = State { last: Last::Start, alive: true, pending: false };
     let mut falls = Vec::new();
+    // Whether the case before each case can run on into it, the jump to a default included.
+    let mut falls_into = vec![false; groups.len() + 1];
     let mut before_default = None;
     for (at, group) in groups.iter().enumerate() {
         if at > 0 {
@@ -112,6 +115,9 @@ fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
             } else if let Last::Runs(line) | Last::Back(line) = state.last {
                 falls.push((line, at));
             }
+        }
+        if at > 0 && !empty(at - 1) && matches!(state.last, Last::Runs(_) | Last::Back(_)) {
+            falls_into[at] = true;
         }
         state = State { alive: true, pending: false, ..state };
         if default.is_none() && at + 2 == groups.len() && empty_null_rule(context, groups[at + 1]) {
@@ -126,7 +132,7 @@ fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
         state = layout.group(*group, state, at + 1 == groups.len());
     }
     let silent = default.is_some_and(|at| {
-        at + 1 == groups.len() && statements(groups[at]).iter().all(|part| part.kind() == ";" || Some(part.id()) == layout.final_break)
+        at + 1 == groups.len() && statements(groups[at]).iter().all(|part| part.kind() == ";" || layout.final_break.contains(&part.id()))
     });
     let (before_default, target) = match default {
         Some(_) if silent => (before_default.unwrap_or(Last::Start), end),
@@ -146,46 +152,155 @@ fn judge(context: &Context, node: Node) -> (Vec<usize>, bool, Option<usize>) {
         },
     };
     let missing = reaches && !patterns && !(default.is_none() && covers_enum(context, node, &groups));
-    let dead = falls.iter().any(|(_, at)| overwritten(context, groups[at - 1], groups[*at]));
-    (falls.iter().map(|(line, _)| *line).collect(), dead, missing.then(|| context.line(node)))
-}
-
-/// The fields a case gives a value with a plain `=` statement.
-fn stored_fields(context: &Context, group: Node) -> Vec<(String, String)> {
-    statements(group)
-        .into_iter()
-        .filter(|part| part.kind() == "expression_statement")
-        .filter_map(|part| part.named_child(0))
-        .filter(|assignment| assignment.kind() == "assignment_expression" && assignment.child_by_field_name("operator").is_some_and(|op| context.text(op) == "="))
-        .filter_map(|assignment| super::super::observed::field_key(context, assignment.child_by_field_name("left")?))
-        .collect()
-}
-
-/// Whether a field the falling case stores is stored again by the next case before anything reads it: SpotBugs
-/// then reports the fall through with high priority, however many cases fall through.
-fn overwritten(context: &Context, from: Node, into: Node) -> bool {
-    let stored = stored_fields(context, from);
-    if stored.is_empty() {
-        return false;
+    for (_, at) in &falls {
+        falls_into[*at] = true;
     }
-    let mut read: Vec<(String, String)> = Vec::new();
-    for part in statements(into) {
-        let assignment = part.named_child(0).filter(|inner| part.kind() == "expression_statement" && inner.kind() == "assignment_expression");
-        if let Some(assignment) = assignment.filter(|inner| inner.child_by_field_name("operator").is_some_and(|op| context.text(op) == "=")) {
-            let mut used = Vec::new();
-            if let Some(value) = assignment.child_by_field_name("right") {
-                crate::engine::source::walk(value, |inner| used.extend(super::super::observed::field_key(context, inner)));
+    let lost = lost_stores(context, &groups, &falls_into);
+    (falls.iter().map(|(line, _)| *line).collect(), lost, missing.then(|| context.line(node)))
+}
+
+/// A field or a local variable a case stores to.
+#[derive(Clone, PartialEq)]
+enum Var {
+    Field(String, String),
+    Local(String),
+}
+
+/// A store a fall through makes useless: the statement that overwrites it (or the `throw` it falls into), the
+/// variable, and whether the next case throws instead of overwriting.
+struct Lost<'t> {
+    at: Node<'t>,
+    var: Var,
+    to_throw: bool,
+}
+
+fn variable(context: &Context, node: Node) -> Option<Var> {
+    match node.kind() {
+        "identifier" => match context.resolver.binding(node, context.text(node)) {
+            Some(Binding::Local(_)) => Some(Var::Local(context.text(node).to_string())),
+            _ => super::super::observed::field_key(context, node).map(|(class, name)| Var::Field(class, name)),
+        },
+        "field_access" => super::super::observed::field_key(context, node).map(|(class, name)| Var::Field(class, name)),
+        _ => None,
+    }
+}
+
+fn plain_store<'t>(context: &Context, part: Node<'t>) -> Option<Node<'t>> {
+    part.named_child(0).filter(|inner| {
+        part.kind() == "expression_statement" && inner.kind() == "assignment_expression" && inner.child_by_field_name("operator").is_some_and(|op| context.text(op) == "=")
+    })
+}
+
+/// The variable an expression statement stores to: an assignment of any kind, or `++` and `--`.
+fn stored_by(context: &Context, part: Node) -> Option<Var> {
+    let expression = part.named_child(0).filter(|_| part.kind() == "expression_statement")?;
+    match expression.kind() {
+        "assignment_expression" => variable(context, expression.child_by_field_name("left")?),
+        "update_expression" => variable(context, crate::java::types::expr::unwrap(expression.named_child(0)?)),
+        _ => None,
+    }
+}
+
+/// The variables a statement stores to on a path that goes on to the end of the case. A block with a jump out of the
+/// case (`return`, `throw`, and `break` or `continue` outside a loop) never reaches the end, so its stores are left
+/// out; code in a loop, an `if` or a `try` counts. A nested switch and a lambda are not looked into.
+fn reaching_stores(context: &Context, node: Node, in_loop: bool, out: &mut Vec<Var>) {
+    match node.kind() {
+        "expression_statement" => out.extend(stored_by(context, node)),
+        "block" | "switch_block_statement_group" | "switch_rule" => {
+            let parts = statements(node);
+            let top = node.kind() != "block";
+            let leaves = |part: &Node| match part.kind() {
+                "return_statement" | "throw_statement" | "yield_statement" => true,
+                "break_statement" | "continue_statement" => !in_loop,
+                _ => false,
+            };
+            if top || !parts.iter().any(leaves) {
+                for part in parts {
+                    reaching_stores(context, part, in_loop, out);
+                }
             }
-            read.extend(used);
-            let target = assignment.child_by_field_name("left").and_then(|left| super::super::observed::field_key(context, left));
-            if target.is_some_and(|target| stored.contains(&target) && !read.contains(&target)) {
-                return true;
+        }
+        "if_statement" => {
+            for part in named_children(node).into_iter().skip(1) {
+                reaching_stores(context, part, in_loop, out);
             }
+        }
+        "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => {
+            if let Some(body) = node.child_by_field_name("body") {
+                reaching_stores(context, body, true, out);
+            }
+        }
+        "labeled_statement" | "synchronized_statement" | "try_statement" | "try_with_resources_statement" | "catch_clause" | "finally_clause" => {
+            for part in named_children(node).into_iter().filter(|part| matches!(part.kind(), "block" | "catch_clause" | "finally_clause" | "expression_statement" | "if_statement")) {
+                reaching_stores(context, part, in_loop, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn stored_vars(context: &Context, group: Node) -> Vec<Var> {
+    let mut out = Vec::new();
+    reaching_stores(context, group, false, &mut out);
+    out
+}
+
+/// Drops the variables an expression reads from the stores still waiting for one.
+fn read_by(context: &Context, node: Node, pending: &mut Vec<Var>) {
+    crate::engine::source::walk(node, |inner| {
+        if matches!(inner.kind(), "identifier" | "field_access") {
+            if let Some(var) = variable(context, inner) {
+                pending.retain(|stored| *stored != var);
+            }
+        }
+    });
+}
+
+/// The stores a case falls into overwrite, or lose to a `throw`, before anything reads them. A store lives on through
+/// the cases that fall through one after the other, so a case that neither reads nor stores it does not save it.
+/// SpotBugs reports a lost field only when it is overwritten; a throw loses only locals.
+fn lost_stores<'t>(context: &Context, groups: &[Node<'t>], falls_into: &[bool]) -> Vec<Lost<'t>> {
+    let mut lost = Vec::new();
+    let mut carried: Vec<Var> = Vec::new();
+    for (at, group) in groups.iter().enumerate() {
+        let parts = statements(*group);
+        if parts.is_empty() && group.kind() == "switch_block_statement_group" {
             continue;
         }
-        crate::engine::source::walk(part, |inner| read.extend(super::super::observed::field_key(context, inner)));
+        let mut pending = std::mem::take(&mut carried);
+        for part in &parts {
+            if let Some(assignment) = plain_store(context, *part) {
+                let left = assignment.child_by_field_name("left");
+                if let Some(value) = assignment.child_by_field_name("right") {
+                    read_by(context, value, &mut pending);
+                }
+                if let Some(left) = left.filter(|left| !matches!(left.kind(), "identifier" | "field_access")) {
+                    read_by(context, left, &mut pending);
+                }
+                if let Some(var) = left.and_then(|left| variable(context, left)) {
+                    if pending.contains(&var) {
+                        pending.retain(|stored| *stored != var);
+                        lost.push(Lost { at: assignment, var, to_throw: false });
+                    }
+                }
+                continue;
+            }
+            read_by(context, *part, &mut pending);
+            if part.kind() == "throw_statement" {
+                lost.extend(pending.drain(..).filter(|var| matches!(var, Var::Local(_))).map(|var| Lost { at: *part, var, to_throw: true }));
+            }
+        }
+        if falls_into.get(at + 1).copied().unwrap_or(false) {
+            for var in stored_vars(context, *group) {
+                if !pending.contains(&var) {
+                    pending.push(var);
+                }
+            }
+            carried = pending;
+        }
     }
-    false
+    lost
 }
 
 /// SpotBugs' `SwitchFallthrough.foundSwitchNoDefault` skips `SF_SWITCH_NO_DEFAULT` when the nearest
@@ -210,11 +325,11 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
                 let header = member.child_by_field_name("name").unwrap_or(member);
                 record(context.line(header));
             }
-            if let Some(class_body) = member.parent() {
+            if let Some(class_body) = parent(member) {
                 collect_instance_initializers(context, class_body, &mut record);
             }
         } else if member.kind() == "static_initializer" {
-            if let Some(class_body) = member.parent() {
+            if let Some(class_body) = parent(member) {
                 collect_static_initializers(context, class_body, member.start_byte(), &mut record);
             }
         }
@@ -416,18 +531,40 @@ fn collect_expr_lines(context: &Context, node: Node, before_byte: usize, record:
 
 pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
     let mut falls: Vec<usize> = Vec::new();
-    let mut dead = false;
+    let mut lost: Vec<Lost> = Vec::new();
     let mut missing: Option<usize> = None;
     for node in nodes.iter().filter(|node| node.kind() == "switch_expression" && statement_switch(**node)) {
-        let (fall, overwrites, absent) = judge(context, *node);
+        let (fall, stores, absent) = judge(context, *node);
         falls.extend(fall);
-        dead |= overwrites;
+        lost.extend(stores);
         let absent = absent.filter(|&line| !preceding_line_gap(context, member, *node, line));
         missing = missing.or(absent);
     }
-    if let Some(line) = falls.first().copied().filter(|_| falls.len() < 4 || dead) {
+    if let Some(line) = falls.first().copied().filter(|_| falls.len() < 4 || !lost.is_empty()) {
         let message = format!("Switch statement found in {label} where one case falls through to the next case");
         context.report_placed("SF_SWITCH_FALLTHROUGH", member, line, message, super::super::place::function(label), 2);
+    }
+    // SpotBugs keeps one finding for a variable in a method, and the first one found.
+    let mut seen: Vec<(bool, &Var)> = Vec::new();
+    for store in &lost {
+        if seen.contains(&(store.to_throw, &store.var)) {
+            continue;
+        }
+        seen.push((store.to_throw, &store.var));
+        let (name, place) = match &store.var {
+            Var::Field(class, field) => {
+                let binary = names::binary(context, class);
+                (format!("{}.{field}", binary.rsplit('.').next().unwrap_or(&binary)), place::member(context, class, field))
+            }
+            Var::Local(name) => (name.clone(), place::variable(label, name)),
+        };
+        let (pattern, how) = if store.to_throw {
+            ("SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW", "lost here due to switch statement fall through to throw")
+        } else {
+            ("SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH", "overwritten here due to switch statement fall through")
+        };
+        let message = format!("Value of {name} from previous case is {how}");
+        context.report_placed(pattern, store.at, context.line(store.at), message, place, 1);
     }
     if let Some(line) = missing {
         let message = format!("Switch statement found in {label} where default case is missing");

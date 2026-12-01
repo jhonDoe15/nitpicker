@@ -290,22 +290,24 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 continue;
             }
             let message = format!("Null pointer dereference of {name} in {label}");
+            // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
+            let thrown = strip(first.at).kind() == "identifier" && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
             context.report_listed(
                 ALWAYS,
                 first.at,
                 at,
                 message,
                 place,
-                1,
+                if thrown { 2 } else { 1 },
                 vec![name, label.to_string()],
             );
         } else {
-            context.report(
-                SOME_PATH,
-                first.at,
-                at,
-                format!("Possible null pointer dereference of {name} in {label}"),
-            );
+            // A local that is null on one path is named like NP_ALWAYS_NULL names it; other values keep no place.
+            let message = format!("Possible null pointer dereference of {name} in {label}");
+            match unit.finder.all.iter().find(|path| path.shown == name && !path.field) {
+                Some(_) => context.report_named(SOME_PATH, first.at, at, message, super::place::variable(label, &name)),
+                None => context.report(SOME_PATH, first.at, at, message),
+            }
         }
     }
 }

@@ -10,6 +10,8 @@ import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
+import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
+import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
 
 const RELATIVE = 'relative';
 const ERROR = 'error';
@@ -35,7 +37,15 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   },
   SF_SWITCH_FALLTHROUGH: {
     text: 'Switch statement found where one case falls through to the next case',
-    levels: { 2: NOTE },
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH: {
+    text: 'Dead store due to switch statement fall through',
+    levels: { 1: ERROR },
+  },
+  SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW: {
+    text: 'Dead store due to switch statement fall through to throw',
+    levels: { 1: ERROR },
   },
   SF_SWITCH_NO_DEFAULT: {
     text: 'Switch statement found where default case is missing',
@@ -149,14 +159,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Primitive field is public',
     levels: { 2: NOTE },
   },
-  MS_SHOULD_BE_FINAL: {
-    text: "Field isn't final but should be",
-    levels: { 1: NOTE, 2: NOTE },
-  },
-  MS_PKGPROTECT: {
-    text: 'Field should be package protected',
-    levels: { 2: NOTE },
-  },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
     levels: { 2: NOTE },
@@ -197,11 +199,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: WARNING, 2: NOTE },
     classNamed: [1, 2],
   },
-  URF_UNREAD_FIELD: { text: 'Unread field', levels: { 2: NOTE } },
-  URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD: {
-    text: 'Unread public/protected field',
-    levels: { 2: NOTE },
-  },
   RV_RETURN_VALUE_IGNORED_BAD_PRACTICE: {
     text: 'Method ignores exceptional return value',
     levels: { 2: NOTE },
@@ -229,6 +226,8 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
   ...COOKIE_PLACED,
+  ...XML_PLACED,
+  ...FIELD_PLACED,
   ...EQUALITY_PLACED,
   ...THREADS_PLACED,
   ...TAINT_PLACED,
