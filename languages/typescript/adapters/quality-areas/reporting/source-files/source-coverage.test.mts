@@ -56,3 +56,16 @@ describe('coverage findings of a package with its code at the project root', () 
     ]);
   });
 });
+
+describe('a coverage report that is not an object', () => {
+  it('is rejected before any finding is read', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-null-coverage-'));
+    roots.push(root);
+    mkdirSync(path.join(root, path.dirname(COVERAGE_REPORT_PATH)), { recursive: true });
+    writeFileSync(path.join(root, COVERAGE_REPORT_PATH), 'null');
+
+    expect(() => readCoverageFindings(testOptions({ projectRoot: root }), {})).toThrow(
+      new TypeError('The coverage report is not an object'),
+    );
+  });
+});

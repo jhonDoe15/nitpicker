@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
@@ -41,6 +41,20 @@ function recorded(report: object, coverage: object = {}): string {
   });
 }
 
+const NEGATIVE_COUNT_ERROR = {
+  rule: 'tool-error',
+  identity: 'tool-error',
+  classification: 'tool-error',
+  path: 'src/a.ts',
+  message:
+    'The coverage report contains a negative branch count. Check the coverage provider and regenerate the report.',
+};
+
+function negativeCoverage(projectRoot: string): object {
+  const file = path.join(projectRoot, 'src/a.ts');
+  return { [file]: { b: { '0': [1, -1] }, branchMap: { '0': { loc: { start: { line: 1 } } } } } };
+}
+
 afterEach(() => {
   projectRun.calls = 0;
 });
@@ -71,25 +85,39 @@ describe('coverage from test results recorded before the run', () => {
 
   it('reports negative branch counts as a tool error for coverage and CRAP', async () => {
     const options = optionsFor('head', undefined);
-    const file = path.join(options.projectRoot, 'src/a.ts');
-    const results = recorded(
-      { numTotalTests: 1 },
-      { [file]: { b: { '0': [1, -1] }, branchMap: { '0': { loc: { start: { line: 1 } } } } } },
-    );
+    const results = recorded({ numTotalTests: 1 }, negativeCoverage(options.projectRoot));
     const coverage = await runCoverage(
       { ...options, preparedTestResults: path.join(results, 'results') },
       output,
     );
-    const error = {
-      rule: 'tool-error',
-      identity: 'tool-error',
-      classification: 'tool-error',
-      path: 'src/a.ts',
-      message:
-        'The coverage report contains a negative branch count. Check the coverage provider and regenerate the report.',
+    expect(coverage).toEqual([{ ...NEGATIVE_COUNT_ERROR, tool: options.analyzerName }]);
+    expect(runCrap({ ...options, analyzerName: 'crap' })).toEqual([
+      { ...NEGATIVE_COUNT_ERROR, tool: 'crap' },
+    ]);
+  });
+
+  it('keeps no copy of a project test coverage report with negative branch counts', async () => {
+    const options = optionsFor('head', '');
+    const report = path.join(options.projectRoot, COVERAGE_REPORT_PATH);
+    mkdirSync(path.dirname(report), { recursive: true });
+    writeFileSync(report, JSON.stringify(negativeCoverage(options.projectRoot)));
+    const kept = path.join(options.projectRoot, 'kept');
+
+    const run = {
+      failed: false,
+      report: { numTotalTests: 1 },
+      result: { status: 0, stdout: '', stderr: '' },
+      runnerName: 'Vitest',
+      runner: 'vitest',
+      precedingCommands: [],
     };
-    expect(coverage).toEqual([{ ...error, tool: options.analyzerName }]);
-    expect(runCrap({ ...options, analyzerName: 'crap' })).toEqual([{ ...error, tool: 'crap' }]);
+
+    const findings = await runCoverage({ ...options, keepCoverageReport: kept }, output, () =>
+      Promise.resolve(run),
+    );
+
+    expect(findings).toEqual([{ ...NEGATIVE_COUNT_ERROR, tool: options.analyzerName }]);
+    expect(existsSync(kept)).toBe(false);
   });
 
   it('runs the project tests when no results are recorded', async () => {

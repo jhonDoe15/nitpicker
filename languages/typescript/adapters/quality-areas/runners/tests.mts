@@ -61,12 +61,13 @@ async function preparedCoverage(
 export async function runCoverage(
   options: QualityAreaOptions,
   output: TextOutput,
+  runTests = runProjectTests,
 ): Promise<Finding[]> {
   const prepared = options.preparedTestResults;
   if (prepared !== undefined && prepared !== '') {
     return preparedCoverage(options, prepared);
   }
-  const run = await runProjectTests(options);
+  const run = await runTests(options);
   if (run.failed) {
     await rm(path.join(options.projectRoot, COVERAGE_REPORT_PATH), { force: true });
     const mockPin = await mockPinVerdict(options, run, output);
