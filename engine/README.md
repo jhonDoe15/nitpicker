@@ -1952,10 +1952,10 @@ runs first gave it one (a field initializer or initializer block before the use,
   `cond ? a : b` (#2695, #2696).
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
-### Division casts, waits, thread starts and mutable enums
+### Division casts, waits, thread starts, mutable enums and double-checked locking
 
-Four small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor and MutableEnum.
+Five small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum and FindDoubleCheck.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -1984,6 +1984,16 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor a
   `f = g = p` sets both fields, a nested enum's public fields are left out. Once per method and field, priority 2.
   A `do` loop and `try`-with-resources are taken as jumps. Known gap: SpotBugs still reports a store after or in a
   `switch`; the engine takes the switch as a jump. With Lombok this pattern stays in SpotBugs (generated setters).
+- DC_DOUBLECHECK: the first `synchronized` block of a method (SpotBugs stops looking after the first monitor)
+  guarded by a check of one field just before it (`f == null` around it, `f != null` when the block is the `else`
+  or follows an `if` that returns a plain value, or a `boolean` field, which needs a block of about 34 bytes of
+  bytecode to count: a two-statement block on a static flag is silent), the same field checked first thing in the
+  block (a local copied from the field on the line before counts, on either check), and a later `f = ...` store.
+  A `volatile` field is not reported; a `String` is not. Priority 2, on the line of the outer check, one per method.
+- DC_PARTIALLY_CONSTRUCTED: the same shape on a `volatile` reference or array field: the first change made through
+  the field itself after the store and before the next `synchronized` block (`f.init()` of a method that may change
+  fields, `f.x = 1`, `f[0] = 1`) is reported on its own line; a getter, a copy in a local, or a `volatile`
+  flag is not. Priority 2. The `tail_doubles*` rows come from SpotBugs 4.9.3 (no 4.9.8 offline) and need a 4.9.8 re-run before merge.
 
 On the comparison code bases, SARIF results: guava 2 / 0 / 0 (WA_AWAIT_NOT_IN_LOOP), Nacos 1 / 0 / 0
 (ME_ENUM_FIELD_SETTER), commons-lang, jackson-databind, javaparser-core and mybatis-3 0 / 0 / 0. The saved

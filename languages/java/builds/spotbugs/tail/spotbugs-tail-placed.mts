@@ -27,11 +27,14 @@ export const START_PATTERNS: readonly string[] = ['SC_START_IN_CTOR'];
 
 export const ENUM_PATTERNS: readonly string[] = ['ME_ENUM_FIELD_SETTER', 'ME_MUTABLE_ENUM_FIELD'];
 
+export const DOUBLE_CHECK_PATTERNS: readonly string[] = ['DC_DOUBLECHECK', 'DC_PARTIALLY_CONSTRUCTED'];
+
 export const TAIL_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IDivResultCastToDouble: DIVISION_PATTERNS,
   WaitInLoop: WAIT_PATTERNS,
   StartInConstructor: START_PATTERNS,
   MutableEnum: ENUM_PATTERNS,
+  FindDoubleCheck: DOUBLE_CHECK_PATTERNS,
   FindFloatEquality: FLOAT_PATTERNS,
   FindNonShortCircuit: CIRCUIT_PATTERNS,
   StaticCalendarDetector: CALENDAR_PATTERNS,
@@ -64,4 +67,9 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 2: NOTE },
   },
   ME_MUTABLE_ENUM_FIELD: { text: 'Enum field is public and mutable', levels: { 2: NOTE } },
+  DC_DOUBLECHECK: { text: 'Possible double-check of field', levels: { 2: WARNING } },
+  DC_PARTIALLY_CONSTRUCTED: {
+    text: 'Possible exposure of partially initialized object',
+    levels: { 2: WARNING },
+  },
 };

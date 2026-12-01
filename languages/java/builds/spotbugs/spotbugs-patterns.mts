@@ -16,6 +16,7 @@ import { INJECTIONS } from './spotbugs-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
+  DOUBLE_CHECK_PATTERNS,
   ENUM_PATTERNS,
   START_PATTERNS,
   WAIT_PATTERNS,
@@ -136,6 +137,7 @@ export const ON_ENGINE: readonly string[] = [
   ...WAIT_PATTERNS,
   ...START_PATTERNS,
   ...ENUM_PATTERNS,
+  ...DOUBLE_CHECK_PATTERNS,
   ...VALUE_PATTERNS,
   ...BOUND_PATTERNS,
   ...FLOAT_PATTERNS,

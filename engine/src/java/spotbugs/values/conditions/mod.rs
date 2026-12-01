@@ -10,7 +10,7 @@
 //! first in priority, then the last in the code. Never reported: a test of an `assert`, a test whose two sides go to
 //! the same code, and a test the type decides of any type but `short`, `char` and `byte`, of a `char` against a
 //! constant of 0 or less, or of a `byte` against anything but -128.
-mod calls;
+pub(in crate::java::spotbugs) mod calls;
 mod flow;
 mod keys;
 mod ranges;

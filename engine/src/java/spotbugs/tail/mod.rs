@@ -1,6 +1,7 @@
 //! Small SpotBugs detectors of the long tail, one per module: IDivResultCastToDouble (`casts`), WaitInLoop
-//! (`waits`), StartInConstructor (`starts`) and MutableEnum (`enums`).
+//! (`waits`), StartInConstructor (`starts`), MutableEnum (`enums`) and FindDoubleCheck (`doubles`).
 mod casts;
+mod doubles;
 mod enums;
 mod starts;
 mod waits;
@@ -20,6 +21,8 @@ pub const PATTERNS: &[&str] = &[
     starts::START,
     enums::SETTER,
     enums::MUTABLE,
+    doubles::DOUBLE,
+    doubles::PARTIAL,
 ];
 
 pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
@@ -33,6 +36,7 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     waits::check(context, &methods);
     starts::check(context, &own, class, &methods);
     enums::check(context, &own, class);
+    doubles::check(context, &own, &methods);
 }
 
 /// The calls and other nodes of a method in the order of the instructions javac writes for them: an expression
