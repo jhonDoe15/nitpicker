@@ -35,11 +35,25 @@ pub fn primitive(context: &Context, node: Node) -> Option<&'static str> {
 
 /// The value of a `final` field of a class of this file initialized with a constant.
 fn source_constant(context: &Context, node: Node, depth: usize) -> Option<Constant> {
+    source_initializer(context, node, depth, true)
+}
+
+/// The constant a field of a class of this file is initialized with, `final` or not: SpotBugs sees an instance
+/// field's initializer where the engine otherwise needs a constant.
+pub fn initializer_constant(context: &Context, node: Node) -> Option<Constant> {
+    let node = unwrap(node);
+    if !matches!(node.kind(), "identifier" | "field_access") || local(context, node) {
+        return None;
+    }
+    source_initializer(context, node, 0, false)
+}
+
+fn source_initializer(context: &Context, node: Node, depth: usize, final_only: bool) -> Option<Constant> {
     let (class, name) = super::super::super::fields::field_key(context, node)?;
     let declaration = *context.classes.get(&class)?;
     let body = declaration.child_by_field_name("body")?;
     for member in crate::engine::source::children(body).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {
-        let fixed = member.kind() == "constant_declaration" || crate::java::helpers::has_modifier(member, "final");
+        let fixed = !final_only || member.kind() == "constant_declaration" || crate::java::helpers::has_modifier(member, "final");
         let kind = member.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
         for declarator in crate::java::helpers::declarators(member) {
             if fixed && declarator.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) {
@@ -64,7 +78,35 @@ fn folded_at(context: &Context, node: Node, depth: usize) -> Option<Constant> {
     }
     match node.kind() {
         "identifier" | "field_access" => source_constant(context, node, depth),
+        "ternary_expression" => folded_ternary(context, node, depth),
         _ => None,
+    }
+}
+
+/// The value of a constant condition, also a comparison with `Double.NaN` or `Float.NaN`: false for every
+/// operator but `!=`, which the type index has no value to fold.
+pub fn constant_condition(context: &Context, node: Node) -> Option<bool> {
+    let node = unwrap(node);
+    if node.kind() == "binary_expression" {
+        let nan = |side: &str| node.child_by_field_name(side).is_some_and(|side| matches!(context.text(unwrap(side)), "Double.NaN" | "Float.NaN"));
+        match operator(context, node) {
+            "<" | "<=" | ">" | ">=" | "==" if nan("left") || nan("right") => return Some(false),
+            "!=" if nan("left") || nan("right") => return Some(true),
+            _ => {}
+        }
+    }
+    context.resolver.constant_boolean(node)
+}
+
+/// A ternary whose condition javac folds, as the arm it picks promoted to the wider type of its two arms.
+fn folded_ternary(context: &Context, node: Node, depth: usize) -> Option<Constant> {
+    let holds = constant_condition(context, node.child_by_field_name("condition")?)?;
+    let (picked, other) = if holds { ("consequence", "alternative") } else { ("alternative", "consequence") };
+    let value = folded_at(context, node.child_by_field_name(picked)?, depth + 1)?;
+    let wider = ["double", "float", "long"].into_iter().find(|kind| [picked, other].iter().any(|side| node.child_by_field_name(side).is_some_and(|side| primitive(context, side) == Some(kind))));
+    match wider {
+        Some(kind) => crate::java::types::constant::cast(kind, value),
+        None => Some(value),
     }
 }
 

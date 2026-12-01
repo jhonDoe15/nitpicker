@@ -19,7 +19,7 @@ use super::super::super::idioms::encoding::written_owner;
 use super::super::super::taint::lines::line as invoke_line;
 use super::super::found::{Found, Findings};
 use super::super::numbers::source::called_place;
-use super::super::numbers::values::{folded, operator, primitive, stores, text_constant, text_on_all_paths, whole};
+use super::super::numbers::values::{constant_condition, folded, initializer_constant, operator, primitive, stores, text_constant, text_on_all_paths, whole};
 use super::randoms::{arguments, call_line, static_of};
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::unwrap;
@@ -155,7 +155,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
         match (call.declaring.as_str(), &call.method.parameters[..]) {
             ("java.math.BigDecimal", [Type::Primitive("double")]) => {
                 let [argument] = listed[..] else { return };
-                let Some(Constant::Double(value)) = folded(context, argument) else { return };
+                let Some(Constant::Double(value)) = folded(context, argument).or_else(|| initializer_constant(context, argument)) else { return };
                 let Some(text) = java_text(value).filter(|text| text.len() <= 8 && !exact(text)) else { return };
                 let place = Some(called_place(context, node, "java.math.BigDecimal.valueOf(double)"));
                 add(BIG_DECIMAL, 2, invoke_line(context, node), format!("BigDecimal constructed from {text} in {label}"), place, vec![text, label.to_string()]);
@@ -181,6 +181,12 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
         }
         ("longBitsToDouble", [argument]) if static_of(context, node).as_deref() == Some("java.lang.Double") => {
             let mut value = unwrap(*argument);
+            // javac keeps only the arm of a ternary with a constant condition.
+            while value.kind() == "ternary_expression" {
+                let Some(holds) = constant_condition(context, value.child_by_field_name("condition").unwrap_or(value)) else { break };
+                let Some(arm) = value.child_by_field_name(if holds { "consequence" } else { "alternative" }) else { break };
+                value = unwrap(arm);
+            }
             if value.kind() == "cast_expression" {
                 value = value.child_by_field_name("value").map(unwrap).unwrap_or(value);
             }
