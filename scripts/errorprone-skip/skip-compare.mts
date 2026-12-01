@@ -2,7 +2,7 @@
 // the runner does today, and the plan (the engine step, then Error Prone on what it leaves). Prints per source set the
 // outcome with its reason, the findings same / missed / extra, and wall time, CPU time and peak memory of both sides,
 // then the project's summary.
-// Usage: node engine/parity/errorprone/skip-compare.mts --java <jdk 21 or newer java> --work <empty dir> [--json <out>]
+// Usage: node scripts/errorprone-skip/skip-compare.mts --java <jdk 21 or newer java> --work <empty dir> [--json <out>]
 //          <project name> <arguments file or folder of .args files>...
 // The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`); keep them
 // together with the project's build output, whose class folders they name. NITPICKER_ENGINE names the engine binary.
@@ -21,10 +21,10 @@ import path from 'node:path';
 import {
   errorProneOnEngine,
   javaHomeOf,
-} from '../../../languages/java/builds/errorprone/errorprone-engine.mts';
-import { ENGINE_REPORT } from '../../../languages/java/builds/errorprone/engine-diagnostics.mts';
-import { argumentFilesToCompile } from '../../../languages/java/builds/errorprone/errorprone-engine.mts';
-import type { EngineRun } from '../../../shared/engine/engine-run.mts';
+} from '../../languages/java/builds/errorprone/errorprone-engine.mts';
+import { ENGINE_REPORT } from '../../languages/java/builds/errorprone/engine-diagnostics.mts';
+import { argumentFilesToCompile } from '../../languages/java/builds/errorprone/errorprone-engine.mts';
+import type { EngineRun } from '../../shared/engine/engine-run.mts';
 import {
   compareFindings,
   differenceList,
@@ -40,7 +40,7 @@ import {
 
 const GRADLE_ERRORPRONE = path.resolve(
   import.meta.dirname,
-  '../../../languages/java/gradle/errorprone',
+  '../../languages/java/gradle/errorprone',
 );
 const COMPILER_PACKAGES = [
   'api',

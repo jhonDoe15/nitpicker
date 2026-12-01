@@ -8,7 +8,7 @@ import {
   summary,
   timeOf,
   type SetResult,
-} from '../../engine/parity/errorprone/skip-compare-tables.mts';
+} from './skip-compare-tables.mts';
 
 const finding = (line: number, message = '[Check] text\n  more') => ({
   file: 'A.java',
@@ -56,11 +56,15 @@ describe('compareFindings', () => {
       [finding(1), finding(2), finding(2)],
       [finding(1, '[Check] text'), finding(2), finding(9)],
     );
-    expect(compared).toMatchObject({ same: 2, missed: 1, extra: 1 });
-    expect(compared.differences.map(({ side, finding: row }) => [side, row.line])).toEqual([
-      ['missed', 2],
-      ['extra', 9],
-    ]);
+    expect(compared).toEqual({
+      same: 2,
+      missed: 1,
+      extra: 1,
+      differences: [
+        { side: 'missed', finding: finding(2) },
+        { side: 'extra', finding: finding(9) },
+      ],
+    });
   });
 });
 
@@ -114,9 +118,29 @@ describe('tables', () => {
       result({ outcome: slow, whole: { wallMs: 9000, cpuMs: 0, peakKb: 0 } }),
       result({}),
     ]);
-    expect(text.indexOf('slow reason')).toBeLessThan(text.indexOf('fast reason'));
-    expect(text).toContain('| none | 1 | 33% |');
-    expect(text).toContain('| whole | 2 | 67% |');
+    expect(text).toBe(
+      [
+        '## demo',
+        '',
+        '| outcome | source sets | share |',
+        '| --- | --- | --- |',
+        '| none | 1 | 33% |',
+        '| narrowed | 0 | 0% |',
+        '| whole | 2 | 67% |',
+        '',
+        '| reason Error Prone still compiles | source sets | whole run wall s |',
+        '| --- | --- | --- |',
+        '| whole: slow reason | 1 | 9.0 |',
+        '| whole: fast reason | 1 | 1.0 |',
+        '',
+        'Findings: same 0, missed 0, extra 0',
+        '',
+        '| Error Prone step | wall s | cpu s | peak MB |',
+        '| --- | --- | --- | --- |',
+        '| whole | 12.0 | 3.0 | 2 |',
+        '| plan (engine and Error Prone) | 1.5 | 1.8 | 1 |',
+      ].join('\n'),
+    );
   });
 
   it('prints a row per source set and lists every difference', () => {
@@ -125,7 +149,15 @@ describe('tables', () => {
       missed: 1,
       differences: [{ side: 'missed', finding: finding(4) }],
     });
-    expect(setTable([differing])).toContain('| test | none:');
+    expect(setTable([differing])).toBe(
+      [
+        '| source set | outcome | same | missed | extra | whole wall s | whole cpu s | whole MB |' +
+          ' plan wall s | plan cpu s | plan MB |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| test | none: the engine ran every check that can report there | 0 | 1 | 0 | 2.0 | 3.0 |' +
+          ' 2 | 0.5 | 0.6 | 1 |',
+      ].join('\n'),
+    );
     expect(differenceList([differing])).toBe('missed test A.java:4:3 [Check] text');
   });
 });
