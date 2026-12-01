@@ -89,6 +89,12 @@ impl<'a, 's> Scopes<'a, 's> {
             };
         }
         let scoping = semantic.scoping();
+        // Nesting depth of each scope, found once from its parent: counting ancestors inside the sort key costs a walk
+        // per comparison, which is quadratic on deeply nested input.
+        let mut depths = vec![0usize; scoping.scopes_len()];
+        for scope in scoping.scope_descendants_from_root() {
+            depths[scope.index()] = scoping.scope_parent_id(scope).map_or(0, |parent| depths[parent.index()] + 1);
+        }
         let mut spans: Vec<(u32, u32, ScopeId)> = scoping
             .scope_descendants_from_root()
             .map(|scope| {
@@ -96,7 +102,7 @@ impl<'a, 's> Scopes<'a, 's> {
                 (span.start, span.end, scope)
             })
             .collect();
-        spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), scoping.scope_ancestors(*scope).count()));
+        spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), depths[scope.index()]));
         let holders = Self::holders(&spans);
         Scopes { semantic, view, identifiers, blocks, uses, spans, holders }
     }
@@ -352,5 +358,28 @@ mod tests {
     #[test]
     fn top_level_await_before_a_newline_is_one_expression_in_a_module() {
         crate::typescript::with_parsed_module("a.mts", "await\nx;", |file| assert_eq!(file.program.body.len(), 1));
+    }
+
+    /// Building the scopes of deeply nested blocks takes time linear in the depth: 200,000 levels cost a fraction of a
+    /// second, where a walk per scope took ten seconds or more.
+    #[test]
+    fn deeply_nested_blocks_are_scoped_in_linear_time() {
+        let depth = 200_000;
+        let text = format!("{}{}", "{".repeat(depth), "}".repeat(depth));
+        let spent = std::thread::Builder::new()
+            .stack_size(crate::typescript::rules::STACK)
+            .spawn(move || {
+                crate::typescript::with_parsed("a.ts", &text, |file| {
+                    let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+                    let view = View::of(file.program.to_estree_json(true, true), file.halves);
+                    let started = std::time::Instant::now();
+                    Scopes::of(&built.semantic, &view);
+                    started.elapsed()
+                })
+            })
+            .expect("thread")
+            .join()
+            .expect("scopes");
+        assert!(spent < std::time::Duration::from_secs(4), "scopes of {depth} nested blocks took {spent:?}");
     }
 }
