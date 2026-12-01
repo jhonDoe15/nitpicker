@@ -82,5 +82,15 @@
  "await-power.ts",
  "octal-eight.ts",
  "octal-ten.ts",
- "octal-zero.ts"
+ "octal-zero.ts",
+ "for-in-let.ts",
+ "for-in-let.js",
+ "for-in-let.cjs",
+ "for-await-in.cjs",
+ "decorated-export-named.ts",
+ "decorated-export-all.ts",
+ "predicate-function.ts",
+ "predicate-var.ts",
+ "await-default-newline.ts",
+ "await-param.ts"
 ]

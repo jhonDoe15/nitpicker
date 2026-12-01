@@ -699,3 +699,26 @@ class A { m(a: string): void; m(a: number): void; m(a: any) {} }
 class A { x = 1; x = 2; }
 === static-and-instance.ts
 class A { static m() {} m() {} }
+=== for-in-let.ts
+for (let in x);
+=== for-in-let.js
+for (let in x);
+=== for-in-let.cjs
+for (let in x);
+=== for-await-in.cjs
+for (await in x);
+=== decorated-export-named.ts
+@d export { A }
+=== decorated-export-all.ts
+@d export * from 'x'
+=== predicate-function.ts
+function f(): function is T {}
+=== predicate-var.ts
+function f(): var is T {}
+=== await-default-newline.ts
+async function g() { (a = await
+x) => 1 }
+=== await-param.ts
+async function g() { (await) => 1 }
+=== await-regex-body.ts
+async function g() { await /x/ }
