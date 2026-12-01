@@ -119,7 +119,7 @@ export const BASE_GREW_MESSAGES = {
   crap: `{name} CRAP rose from {base} to {crap} (limit {limit}). ${allowedForm('Put new code in a new function and cover it with tests.')}`,
 };
 
-export const BASE_HELD_MESSAGES = {
+const BASE_HELD_MESSAGES = {
   lines:
     '{name}: {value} lines (limit {limit}), allowed because base was {base}; any increase fails.',
   statements:
