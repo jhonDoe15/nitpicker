@@ -2,7 +2,8 @@
         message="Write the query as constant text (a text block) and pass values as bind parameters; for a list of values use NamedParameterJdbcTemplate or JdbcClient with in (:ids). Joining or formatting values into SQL or JPQL allows injection. A column name chosen from a fixed list can be intended.">
     <priority>1</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $scope := function($node) {
+let $declaredVariables := //(FieldDeclaration | LocalVariableDeclaration)/VariableDeclarator,
+    $scope := function($node) {
   $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::FieldDeclaration][1]
 },
     $parts := function($expression) {
@@ -13,8 +14,7 @@ let $scope := function($node) {
   exists($node[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')]
     [exists(@ConstValue)
      or (let $name := @Name,
-             $declared := ancestor::CompilationUnit//(FieldDeclaration | LocalVariableDeclaration)
-               /VariableDeclarator[VariableId/@Name = $name]
+             $declared := $declaredVariables[VariableId/@Name = $name]
          return exists($declared) and (every $d in $declared satisfies
            ($d/parent::LocalVariableDeclaration[pmd-java:modifiers() = 'final']
             or $d/parent::FieldDeclaration[pmd-java:modifiers() = 'final'][pmd-java:modifiers() = 'static'])

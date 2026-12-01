@@ -2,7 +2,9 @@
         message="Release this resource when the context closes: shut it down, close it or cancel it in a @PreDestroy method (shutdown, then shutdownNow when awaitTermination times out), DisposableBean.destroy, AutoCloseable.close or SmartLifecycle.stop, or declare it as its own @Bean or as a ThreadPoolTaskExecutor bean, which Spring closes. Spring closes only the beans it created, so this one keeps its threads or connections after the context closes, and non-daemon threads keep the JVM running.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $resource := function($e) {
+let $beanDestroyMethods := //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
+      /AnnotationMemberList/MemberValuePair[@Name = 'destroyMethod']//StringLiteral/@ConstValue,
+    $resource := function($e) {
   exists($e[pmd-java:typeIs('java.lang.AutoCloseable') or pmd-java:typeIs('java.util.concurrent.ExecutorService')
       or pmd-java:typeIs('java.util.Timer') or pmd-java:typeIs('io.netty.util.concurrent.EventExecutorGroup')
       or pmd-java:typeIs('org.springframework.beans.factory.DisposableBean')]
@@ -63,8 +65,7 @@ return //ClassDeclaration[ModifierList/Annotation[
          or FormalParameters/FormalParameter[pmd-java:typeIs('org.springframework.context.event.ContextClosedEvent')]
          or ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.event.EventListener')]
            //ClassLiteral/ClassType[pmd-java:typeIs('org.springframework.context.event.ContextClosedEvent')]
-         or (@Arity = 0 and @Name = //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
-           /AnnotationMemberList/MemberValuePair[@Name = 'destroyMethod']//StringLiteral/@ConstValue)],
+         or (@Arity = 0 and @Name = $beanDestroyMethods)],
        $released := exists($owners) and (exists($body//MethodCall[
          (@MethodName = $releases and $field(*[1], $name))
          or (matches(@MethodName, 'shutdown|close|stop|terminate|dispose|destroy|release|cancel', 'i')

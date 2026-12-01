@@ -106,11 +106,6 @@
       "reason": "Recorded Error Prone message catalogue that the engine parity tests compare against row for row."
     },
     {
-      "rule": "pmd-xpath-rule-mistake",
-      "paths": ["languages/java/gradle/**"],
-      "reason": "The PMD rulesets nitpicker ships scan the file inside predicates in 12 rules; rewriting them is #2378."
-    },
-    {
       "rule": "exports",
       "paths": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.mts"],
       "name": "isTypedOnEngine",

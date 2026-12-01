@@ -1,9 +1,11 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { trackedFiles } from '../tracked-files.mts';
 import { pmdXPathMistakeFindings } from './xpath-findings.mts';
 
 const { createGitRepository } = useGitFixtures();
+const packageRoot = path.resolve(import.meta.dirname, '../../..');
 
 function reported(xpaths: Record<string, string>, before = ''): string[] {
   const rules = Object.entries(xpaths)
@@ -89,6 +91,18 @@ describe('pmd-xpath-rule-mistake', () => {
         Single: '//M[lower-case(@Name) = "a"][starts-with(Block/@Image, "x")]',
         Counting: '//M[string(count(FormalParameters/FormalParameter)) = "1"]',
       }),
+    ).toEqual([]);
+  });
+
+  it('finds no mistake in the rulesets nitpicker ships', () => {
+    const shipped = trackedFiles(packageRoot).filter((file) =>
+      file.startsWith('languages/java/gradle/'),
+    );
+    expect(
+      pmdXPathMistakeFindings('repository-hygiene', {
+        projectRoot: packageRoot,
+        files: shipped,
+      }).map(({ identity }) => identity),
     ).toEqual([]);
   });
 });

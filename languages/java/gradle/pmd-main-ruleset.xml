@@ -30,7 +30,7 @@ let $key := function($e) {
           $neg := exists($g/self::UnaryExpression[@Operator = '!'])
       return
         if ($c/self::MethodCall[@MethodName = ('startsWith', 'endsWith')][ArgumentList/@Size = 1][ArgumentList/StringLiteral][$key(*[1]) = $k])
-        then map { 'kind': if ($c/@MethodName = 'startsWith') then 'prefix' else 'suffix', 'len': xs:integer($c/ArgumentList/StringLiteral/@Length), 'text': string($c/ArgumentList/StringLiteral/@ConstValue), 'neg': $neg }
+        then map { 'kind': if ($c/@MethodName = 'startsWith') then 'prefix' else 'suffix', 'len': xs:integer($c/ArgumentList/StringLiteral[1]/@Length), 'text': string($c/ArgumentList/StringLiteral[1]/@ConstValue), 'neg': $neg }
         else if ($c/self::InfixExpression[@Operator = ('==', '!=')][*[2][self::CharLiteral]]
                    [*[1][self::MethodCall][@MethodName = 'charAt'][ArgumentList/@Size = 1][$key(*[1]) = $k]])
         then (let $at := $c/*[1]/ArgumentList/*[1]
@@ -192,7 +192,8 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[pmd-java:matchesSig('java.math.BigDecimal#divide(java.math.BigDecimal)')]
+let $fieldDeclarators := //FieldDeclaration/VariableDeclarator
+return //MethodCall[pmd-java:matchesSig('java.math.BigDecimal#divide(java.math.BigDecimal)')]
   [let $strip := function($n, $self) {
          if ($n = 0) then 0 else if ($n mod 2 = 0) then $self($n idiv 2, $self) else if ($n mod 5 = 0) then $self($n idiv 5, $self) else $n
        },
@@ -227,7 +228,7 @@ return
                        //VariableDeclarator[VariableId[@Name = $n]]
            return exists($d) and (every $v in $d satisfies exists($v/*[2]) and ($tenPower($v/*[2]) or $exact($v/*[2])))]
      or $a[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')]
-          [let $n := @Name, $d := //FieldDeclaration/VariableDeclarator[VariableId[@Name = $n]] return empty($d) or $exact($d/*[2])])]
+          [let $n := @Name, $d := $fieldDeclarators[VariableId[@Name = $n]] return empty($d) or $exact($d/*[2])])]
   [not(ancestor::Block[parent::TryStatement[CatchClause//ClassType
         [pmd-java:typeIs('java.lang.ArithmeticException') or pmd-java:typeIsExactly('java.lang.Exception')
          or pmd-java:typeIsExactly('java.lang.RuntimeException') or pmd-java:typeIsExactly('java.lang.Throwable')]]])]
@@ -241,7 +242,8 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall
+let $declarators := //VariableDeclarator
+return //MethodCall
   [(@MethodName = 'join' and ArgumentList[@Size = 0]
       and *[1][pmd-java:typeIs('java.util.concurrent.CompletableFuture') or pmd-java:typeIs('java.util.concurrent.ForkJoinTask')])
     or (@MethodName = 'get' and ArgumentList[@Size = 0] and *[1][pmd-java:typeIs('java.util.concurrent.Future')])
@@ -254,7 +256,7 @@ return
     or (pmd-java:matchesSig('java.lang.Thread#sleep(_*)') and not(ArgumentList/*[1][self::NumericLiteral][@ValueAsInt = 0]))]
   [not(@MethodName = 'put')
    or (let $queue := string(*[1]/@Name)
-       return empty(ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $queue]/ConstructorCall
+       return empty($declarators[VariableId/@Name = $queue]/ConstructorCall
          [ClassType[@SimpleName = 'LinkedTransferQueue'] or (ClassType[@SimpleName = ('LinkedBlockingQueue', 'LinkedBlockingDeque')]
                                                               and ArgumentList[@Size = 0])]))]
   [let $lambda := ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration][1][self::LambdaExpression],
@@ -267,7 +269,7 @@ return
        $method := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
    return exists($stage)
      and not($receiver = $lambda/LambdaParameterList//VariableId/@Name)
-     and empty(ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $receiver]/*[2]
+     and empty($declarators[VariableId/@Name = $receiver]/*[2]
                  /descendant-or-self::MethodCall[@MethodName = ('completedFuture', 'failedFuture', 'completedStage')])
      and not($receiver = $stage/*[1]/descendant-or-self::*[self::VariableAccess or self::FieldAccess]/@Name)
      and not($receiver = $method//ForeachStatement/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name)
@@ -462,7 +464,8 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
+let $variableIds := //VariableId
+return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
   [*[1][not(self::ClassLiteral)][pmd-java:typeIs('java.lang.Class')]
         [not(self::MethodCall[@MethodName = ('annotationType', 'getDeclaringClass')])]
         [not((self::VariableAccess | self::FieldAccess)
@@ -474,7 +477,7 @@ return
                      or pmd-java:typeIsExactly('java.lang.Boolean') or pmd-java:typeIsExactly('java.lang.Character')]])]
         [let $name := @Name
          return not(self::VariableAccess
-                    and exists(ancestor::CompilationUnit//VariableId[@Name = $name]
+                    and exists($variableIds[@Name = $name]
                                  /ancestor::*[self::FieldDeclaration or self::FormalParameter
                                               or self::LocalVariableDeclaration][1]//ClassType[@SimpleName = 'Enum']))]]
   [let $call := .,
@@ -3169,7 +3172,8 @@ return //MethodCall[@MethodName = $levels][ArgumentList/@Size >= 2]
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//FieldDeclaration/VariableDeclarator/MethodCall
+let $typesInFile := //*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]/@SimpleName
+return //FieldDeclaration/VariableDeclarator/MethodCall
   [@MethodName = ('getLogger', 'getLog', 'get', 'getFormatterLogger')]
   [*[1][(self::TypeExpression/ClassType/@SimpleName, self::AmbiguousName/@Name)
         = ('LoggerFactory', 'LogManager', 'Logger', 'LogFactory', 'Log', 'Logging', 'System')]]
@@ -3178,13 +3182,11 @@ return //MethodCall[@MethodName = $levels][ArgumentList/@Size >= 2]
   [let $named := ArgumentList/*[1]/descendant-or-self::ClassLiteral/*[1]/@SimpleName,
        $own := ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
                            or self::AnnotationTypeDeclaration],
-       $inFile := ancestor::CompilationUnit//*[self::ClassDeclaration or self::EnumDeclaration
-                           or self::RecordDeclaration]/@SimpleName,
        $parents := $own/(ExtendsList | ImplementsList)/ClassType/@SimpleName,
        $words := function($n) { tokenize(replace($n, '([a-z0-9])([A-Z])', '$1 $2'), ' ') },
        $a := $words($own[last()]/@SimpleName),
        $b := $words($named)
-   return exists($named) and not($named = ($inFile, $parents))
+   return exists($named) and not($named = ($typesInFile, $parents))
      and not(contains($own[last()]/@SimpleName, $named) or contains($named, $own[last()]/@SimpleName))
      and ($a[last()] = $b[last()] or ($a[1] = $b[1] and $a[2] = $b[2] and count($a) = count($b)))]
 ]]></value>
@@ -6189,9 +6191,10 @@ return $arg[empty(ancestor::CatchClause[CatchParameter//ClassType[@SimpleName = 
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[@MethodName = 'getInstance'][*[1][self::TypeExpression][pmd-java:typeIs('javax.crypto.Mac')]]
+let $declarators := //VariableDeclarator
+return //MethodCall[@MethodName = 'getInstance'][*[1][self::TypeExpression][pmd-java:typeIs('javax.crypto.Mac')]]
   [ArgumentList/*[1][let $name := self::VariableAccess/@Name
-     return (string(@ConstValue), //VariableDeclarator[VariableId/@Name = $name]/StringLiteral/@ConstValue)
+     return (string(@ConstValue), $declarators[VariableId/@Name = $name]/StringLiteral/@ConstValue)
        [matches(., '^hmac(md2|md4|md5)$', 'i')]]]
 | //MethodCall[@MethodName = 'hmacMd5'][*[1][self::TypeExpression][pmd-java:typeIs('com.google.common.hash.Hashing')]]
 | //MethodCall[starts-with(@MethodName, 'hmacMd5') or @MethodName = 'getHmacMd5']
@@ -6348,6 +6351,9 @@ return (
     <properties>
       <property name="xpath">
         <value><![CDATA[
+let $mainMethods := //MethodDeclaration[@Name = 'main'][VoidType][pmd-java:modifiers() = 'static']
+  [count(FormalParameters/FormalParameter) = 1]
+return
 (
   //MethodCall
     [pmd-java:matchesSig('java.lang.System#getenv(_*)')
@@ -6365,8 +6371,7 @@ return (
 )
 [not(ArgumentList/*[1][self::StringLiteral]
   [matches(@ConstValue, '^(java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks')])]
-[not(ancestor::CompilationUnit//MethodDeclaration[@Name = 'main'][VoidType][pmd-java:modifiers() = 'static']
-  [count(FormalParameters/FormalParameter) = 1])]
+[empty($mainMethods)]
 [not(ancestor::*/ModifierList/Annotation[
   pmd-java:typeIs('org.springframework.context.annotation.Configuration')
   or pmd-java:typeIs('org.springframework.boot.autoconfigure.SpringBootApplication')
