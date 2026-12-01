@@ -111,6 +111,15 @@ describe('select on a small repository', () => {
     expect(selectFrom(['engine/src/lib.rs'])).toEqual(selectedOf([], {}));
   });
 
+  it('keeps the chain of a test that a change selected before a rule names it', () => {
+    expect(selectFrom(['evals/one.test.mts', 'evals/data/case.json'])).toEqual({
+      ...selectedOf(['evals/one.test.mts'], {
+        'evals/one.test.mts': 'evals/one.test.mts <- evals/one.test.mts',
+      }),
+      reason: '1 of 7 test files can be affected by 2 changed files',
+    });
+  });
+
   it('splits the selection by end-to-end suite', () => {
     const selection = selectFrom(['languages/a/java.e2e.test.mts', 'core/leaf.mts']);
 

@@ -103,6 +103,19 @@ describe('dynamicImports', () => {
     });
   });
 
+  it('keeps the prefix of a specifier the text leaves open, and finds none after a bare call', () => {
+    expect(dynamicImports("await import('./rules/", 'core/a.mts')).toEqual({
+      prefixes: ['./rules/'],
+      opaque: false,
+      computed: [],
+    });
+    expect(dynamicImports('await import(', 'core/a.mts')).toEqual({
+      prefixes: [],
+      opaque: false,
+      computed: [],
+    });
+  });
+
   it('counts require only where it can be called', () => {
     expect(dynamicImports('require(name);', 'core/a.cjs').opaque).toBe(true);
     expect(dynamicImports('require(name);', 'core/a.mts').opaque).toBe(false);
@@ -204,6 +217,23 @@ describe('buildGraph with computed imports', () => {
 
     expect([...(graph.get('core/a.mts') ?? [])]).toEqual(['core/rules']);
     expect([...(graph.get('core/b.mts') ?? [])]).toEqual([OPAQUE_IMPORT]);
+  });
+
+  it('links the folder of a prefix that ends inside a file name', () => {
+    const graph = graphOf({ 'core/a.mts': `await import(\`./rules/rule-\${name}.mjs\`);` });
+
+    expect([...(graph.get('core/a.mts') ?? [])]).toEqual(['core/rules']);
+  });
+
+  it('links only the glob node of a repository loader whose review lists no loads', () => {
+    const graph = buildGraph(['core/a.mts', 'core/b.mts'], ['core/a.mts'], {
+      read: () => 'await import(registry(name));',
+      reviews: [
+        { file: 'core/a.mts', kind: 'repo-files', calls: ['import(registry(name))'], reason: 'r' },
+      ],
+    });
+
+    expect([...(graph.get('core/a.mts') ?? [])]).toEqual([LOADED_GLOB]);
   });
 
   it('follows the review of a computed call: no edge, edges to its globs, or opaque', () => {

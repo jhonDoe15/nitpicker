@@ -58,7 +58,7 @@ type Scan = {
 
 function specifiersMatching(text: string, patterns: readonly RegExp[]): string[] {
   return patterns.flatMap((pattern) =>
-    [...text.matchAll(pattern)].flatMap((match) => match[1] ?? []),
+    [...text.matchAll(pattern)].flatMap((match) => match.slice(1, 2)),
   );
 }
 

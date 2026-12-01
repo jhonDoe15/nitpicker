@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Fields, fieldsOf, listOf } from '../json/fields.mts';
 import { isFile } from '../../shared/filesystem.mts';
+import { containedPath } from '../../shared/paths/contained-path.mts';
 import { importSpecifiers, reExportSpecifiers } from '../ci/graph/import-graph.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
 
@@ -25,7 +26,7 @@ export function suiteFlag(language: string): string {
 }
 
 function flagsRead(text: string): string[] {
-  return [...text.matchAll(FLAG_READ)].flatMap((match) => match[1] ?? []);
+  return [...text.matchAll(FLAG_READ)].flatMap((match) => match.slice(1, 2));
 }
 
 export const TEST_FILE = /^(?:(?:core|shared|languages|scripts)\/|evals\/).*\.test\.m[jt]s$/u;
@@ -67,7 +68,13 @@ export function gateCandidatesOf(tests: readonly string[], sources: Sources): Ga
 export function gateCandidates(root: string): GateCandidate[] {
   const tests = globSync(TEST_FILES, { cwd: root }).map((file) => file.split(path.sep).join('/'));
   return gateCandidatesOf(tests, {
-    read: (file) => readFileSync(insideRoot(root, file) ?? outsideRoot(root, file), 'utf8'),
+    read: (file) =>
+      readFileSync(
+        containedPath(path.resolve(root), file, {
+          outside: (name) => `${name} is outside ${root}`,
+        }),
+        'utf8',
+      ),
     exists: (file) => {
       const full = insideRoot(root, file);
       return full !== undefined && isFile(full);
@@ -82,10 +89,6 @@ function insideRoot(root: string, file: string): string | undefined {
     return undefined;
   }
   return full;
-}
-
-function outsideRoot(root: string, file: string): never {
-  throw new Error(`${file} is outside ${root}`);
 }
 
 export function suiteFiles(root: string, environment: Environment): string[] {

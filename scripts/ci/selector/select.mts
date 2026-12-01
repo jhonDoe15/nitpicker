@@ -1,3 +1,4 @@
+import { messageOf } from '../../../shared/values/readers.mts';
 import {
   LOADED_GLOB,
   OPAQUE_IMPORT,
@@ -183,7 +184,7 @@ function buildOrExplain(repoFiles: readonly string[], options: Options): Model |
   try {
     return createModel(repoFiles, options);
   } catch (error) {
-    return `the dependency graph could not be built (${error instanceof Error ? error.message : String(error)})`;
+    return `the dependency graph could not be built (${messageOf(error)})`;
   }
 }
 

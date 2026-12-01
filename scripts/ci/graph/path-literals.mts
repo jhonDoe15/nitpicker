@@ -8,7 +8,7 @@ function literalRuns(text: string): string[][] {
   const runs: string[][] = [];
   let previousEnd = -1;
   for (const match of text.matchAll(STRING_LITERAL)) {
-    const value = match[1] ?? match[2] ?? match[3] ?? '';
+    const value = match.slice(1).join('');
     const adjacent = previousEnd >= 0 && ARGUMENT_GAP.test(text.slice(previousEnd, match.index));
     const last = runs.at(-1);
     if (adjacent && last !== undefined) {
