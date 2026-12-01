@@ -1665,6 +1665,7 @@
 ["hiding4/q/A.java", "HSM_HIDING_METHOD", 18, "function:q.E$F.f()"],
 ["hiding4/q/A.java", "HSM_HIDING_METHOD", 19, "function:q.G.f()"],
 ["hiding4/q/A.java", "HSM_HIDING_METHOD", 19, "function:q.G.f()"],
+["hiding5/p/B.java", "HSM_HIDING_METHOD", 3, "function:p.B.hw(int)"],
 ["dead_stores11/p/R.java", "DLS_DEAD_LOCAL_STORE", 10, "variable:p.R.a1()#x"],
 ["dead_stores11/p/R.java", "DLS_DEAD_LOCAL_STORE", 17, "variable:p.R.a2()#x"],
 ["dead_stores11/p/R.java", "DLS_DEAD_LOCAL_STORE", 24, "variable:p.R.a3()#?"],

@@ -1333,7 +1333,8 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
   for it) and names it from its descriptor. No non-private constructor, no finding.
 - A class's first line, where class findings sit, is the lowest line of any method in the class file.
 - HSM_HIDING_METHOD counts the static methods Lombok writes (static getters and setters, `builder()`) on both sides:
-  a hand-written static method hides a written one and a written one hides a hand-written one.
+  a hand-written static method hides a written one and a written one hides a hand-written one; a private written
+  static counts as hidden, a private one in the subclass hides nothing.
 - PA_PUBLIC_PRIMITIVE_ATTRIBUTE, MS_SHOULD_BE_FINAL and MS_PKGPROTECT count the loads and stores in the code of the
   written methods, after the hand-written members of the same kind. A written constructor also holds the field
   initializers, which the source already gives: only the code on the constructor's own line counts.
@@ -1499,10 +1500,12 @@ still runs in SpotBugs for its other patterns.
 ### Method patterns
 
 HSM_HIDING_METHOD (#2263, `src/java/spotbugs/methods/hiding.rs`, labs in `tests/fixtures/spotbugs/hiding*`): a
-static method that is not private hides a static, not private method of a superclass with the same name and the
-same erased descriptor, return type included. Each superclass in the chain that declares one gives its own finding,
+static method that is not private hides a static method of a superclass with the same name and the same erased
+descriptor, return type included. The superclass's method may be private: SpotBugs counts it too (#2603), Lombok's
+`@Setter(AccessLevel.PRIVATE)` statics among them. Each superclass in the chain that declares one gives its own finding,
 library classes too (`Thread.currentThread()`); a package-private method of a superclass in another package counts.
-`main(String[])` is skipped (`main(int)` is not); static methods of interfaces and private methods are not hidden.
+`main(String[])` is skipped (`main(int)` is not); static methods of interfaces are not hidden, and a private method
+of the class itself does not hide.
 Priority 2, level `error`, line = the method's first line, arguments the signature with simple parameter types,
 the simple binary name of the class (`N1`, `1L` for a local class, `1` for an anonymous one) and of the
 superclass. The SARIF name drops the package only when the superclass is in the class's own package (`B.f()`, but
