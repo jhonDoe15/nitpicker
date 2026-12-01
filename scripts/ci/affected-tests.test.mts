@@ -10,8 +10,8 @@ import {
   unaccountedFiles,
   unreviewedComputedImports,
 } from './affected-tests.mts';
-import { OPAQUE_IMPORT } from './import-graph.mts';
-import { matchesPaths } from './paths.mts';
+import { OPAQUE_IMPORT } from './graph/import-graph.mts';
+import { matchesPaths } from './graph/paths.mts';
 import { suiteFlag } from '../test-shards/e2e-gates.mts';
 
 const AREAS: Areas = {

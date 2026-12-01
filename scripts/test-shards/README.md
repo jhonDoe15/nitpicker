@@ -325,7 +325,7 @@ On a pull request the `changes` job of each workflow selects the test files the 
 whose index is not listed runs none of its steps. The listed shards set `NITPICKER_TEST_SELECTION`
 to a JSON file (a list of files, or `{ "files": [...], "shards": [...] }`) and `vitest.config.mts`
 intersects it with the include list, or with the enabled suite's files, so the sequencer shards
-exactly the files that the `changes` job planned. `selection.mts` reads the file.
+exactly the files that the `changes` job planned. `selection/selection.mts` reads the file.
 
 `node scripts/test-shards/verify-e2e-shards.mts <language> --selection <file>` checks the same
 plan: the files are the suite's files that the selection names, each is in exactly one shard, and

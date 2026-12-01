@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { TEST_FILE, TEST_FILES, suiteFiles } from './e2e-gates.mts';
-import { type Durations, assignShards } from './sequencer.mts';
-import { fieldsOf, listOf } from '../json/fields.mts';
-import type { Environment } from '../../shared/processes/environment.mts';
+import { TEST_FILE, TEST_FILES, suiteFiles } from '../e2e-gates.mts';
+import { type Durations, assignShards } from '../sequencer.mts';
+import { fieldsOf, listOf } from '../../json/fields.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 
 /**
  * A selection of test files written by scripts/ci/affected-tests.mts, as a JSON file: a list of

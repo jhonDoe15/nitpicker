@@ -480,7 +480,7 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
-      "file": "scripts/ci/import-graph.test.mts",
+      "file": "scripts/ci/graph/import-graph.test.mts",
       "kind": "not-a-call",
       "calls": [
         "require(name)",

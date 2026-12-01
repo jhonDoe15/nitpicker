@@ -1,7 +1,7 @@
 // Checks the selector against a tool we did not write. Vitest derives the tests a change affects
 // from its own module graph (`vitest related`); for a seeded sample of change sets, every test that
 // Vitest lists must be in our selection, or our selection must be "all". A test Vitest lists and we
-// do not is a missed edge in import-graph.mts, so the fix belongs in the scanner, not the check.
+// do not is a missed edge in graph/import-graph.mts, so the fix belongs in the scanner, not the check.
 //
 //   node scripts/ci/verify-affected-tests.mts
 //   NITPICKER_VERIFY_SAMPLE=200 NITPICKER_VERIFY_SEED=7 node scripts/ci/verify-affected-tests.mts

@@ -168,7 +168,7 @@ The test shards of the `typescript` workflow and the shards of the `java-e2e`, `
 `python-e2e` and `go-e2e` workflows run only the test files that the pull request can affect. Each
 workflow's `changes` job (`scripts/ci/affected-jobs.mts`) asks `scripts/ci/affected-tests.mts`, which
 reads the repository's own dependency graph: every code file's relative imports and the path
-literals it passes to the file system (`scripts/ci/import-graph.mts`). A test is selected when a
+literals it passes to the file system (`scripts/ci/graph/import-graph.mts`). A test is selected when a
 changed file is in its dependency closure; `scripts/ci/test-areas.json` names the few paths the
 graph cannot see (the Rust engine, eval scenarios, prose that no test reads). The jobs and their
 names do not change, so the required checks stay the same: a shard that holds none of the selected
@@ -193,7 +193,7 @@ The `typescript` workflow always runs its other jobs (container smoke test, inst
 test, self-gate) in full; only its test shards are selected.
 
 Where the graph cannot decide, the selector chooses more tests, because running a few extra tests
-costs less than skipping a needed one. These choices are made in `scripts/ci/import-graph.mts` and
+costs less than skipping a needed one. These choices are made in `scripts/ci/graph/import-graph.mts` and
 `scripts/ci/affected-tests.mts`, each with a comment:
 
 - Path literals are matched against the file's directory and the repository root, and each literal

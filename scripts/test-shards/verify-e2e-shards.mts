@@ -23,7 +23,7 @@ import {
   readDurations,
   weightOf,
 } from './sequencer.mts';
-import { type Selection, readSelection, selectedPlan } from './selection.mts';
+import { type Selection, readSelection, selectedPlan } from './selection/selection.mts';
 import { fieldsOf } from '../json/fields.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 

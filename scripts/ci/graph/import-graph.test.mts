@@ -14,7 +14,7 @@ import {
   reExportSpecifiers,
 } from './import-graph.mts';
 
-const root = path.resolve(import.meta.dirname, '../..');
+const root = path.resolve(import.meta.dirname, '../../..');
 
 function graphOf(files: Readonly<Record<string, string>>, seeds?: readonly string[]) {
   return buildGraph(Object.keys(files), seeds ?? Object.keys(files), (file) => files[file] ?? '');

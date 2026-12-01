@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TEST_FILES, suiteFlag } from './e2e-gates.mts';
+import { TEST_FILES, suiteFlag } from '../e2e-gates.mts';
 import { includeUnder, readSelection, selectedPlan, testInclude } from './selection.mts';
-import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
+import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
 
 const repository = temporaryRepositories('nitpicker-selection-');
 
@@ -89,7 +89,7 @@ describe('selectedPlan', () => {
 });
 
 describe('testInclude', () => {
-  const root = path.resolve(import.meta.dirname, '../..');
+  const root = path.resolve(import.meta.dirname, '../../..');
 
   it('runs every test file without a selection', () => {
     expect(testInclude(root, { NITPICKER_TEST_SELECTION: '' })).toEqual({

@@ -4,7 +4,7 @@ import {
   createDurationSequencer,
   type DurationSequencer as Sequencer,
 } from './scripts/test-shards/sequencer.mts';
-import { testInclude } from './scripts/test-shards/selection.mts';
+import { testInclude } from './scripts/test-shards/selection/selection.mts';
 
 const jvmEndToEnd =
   process.env['NITPICKER_JAVA_E2E'] === '1' || process.env['NITPICKER_KOTLIN_E2E'] === '1';

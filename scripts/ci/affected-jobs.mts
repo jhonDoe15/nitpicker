@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Language } from './affected-tests.mts';
-import { matchesPaths } from './paths.mts';
+import { matchesPaths } from './graph/paths.mts';
 
 export { matchesPaths };
 

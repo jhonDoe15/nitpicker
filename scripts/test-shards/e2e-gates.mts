@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Fields, fieldsOf, listOf } from '../json/fields.mts';
 import { isFile } from '../../shared/filesystem.mts';
-import { importSpecifiers, reExportSpecifiers } from '../ci/import-graph.mts';
+import { importSpecifiers, reExportSpecifiers } from '../ci/graph/import-graph.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
 
 export type GateCandidate = { readonly file: string; readonly flags: readonly string[] };

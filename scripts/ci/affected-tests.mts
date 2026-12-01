@@ -1,5 +1,5 @@
 // Chooses the tests a change can affect from the repository's own dependency graph: the relative
-// imports and path literals of every code file (import-graph.mts). A test is selected when a
+// imports and path literals of every code file (graph/import-graph.mts). A test is selected when a
 // changed path is in its dependency closure, or when a rule of test-areas.json names it. Anything
 // the graph cannot vouch for makes every test run, so a mistake costs time, never coverage.
 //
@@ -22,8 +22,8 @@ import {
   dynamicImports,
   literalCandidates,
   pathLiterals,
-} from './import-graph.mts';
-import { matchesPaths } from './paths.mts';
+} from './graph/import-graph.mts';
+import { matchesPaths } from './graph/paths.mts';
 
 export const LANGUAGES = ['java', 'kotlin', 'python', 'go'] as const;
 export type Language = (typeof LANGUAGES)[number];
