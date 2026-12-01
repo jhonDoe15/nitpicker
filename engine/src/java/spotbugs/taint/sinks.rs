@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 /// The bodies of a class: methods, constructors and initializers, each with its parameters and the method it is.
-fn bodies<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<(Node<'a>, Option<Node<'a>>, Option<Key>)> {
+pub(super) fn bodies<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<(Node<'a>, Option<Node<'a>>, Option<Key>)> {
     let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
     let Some(body) = body else { return Vec::new() };
     let mut members = children(body);
@@ -43,7 +43,7 @@ fn bodies<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<(Node<'a
 
 /// The lambdas of a body, the body itself when it is one and those inside other lambdas too, but not those of
 /// classes declared in it.
-fn lambdas(body: Node) -> Vec<Node> {
+pub(super) fn lambdas(body: Node) -> Vec<Node> {
     let mut found = Vec::new();
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -137,7 +137,7 @@ fn note(context: &Context, file: &str, own: &str, body: Node, parameters: Option
 }
 
 /// The methods a sink is in: an anonymous class's `new` runs in that class's constructor.
-fn places(context: &Context, node: Node) -> Vec<String> {
+pub(super) fn places(context: &Context, node: Node) -> Vec<String> {
     let anonymous = children(node).into_iter().find(|part| part.kind() == "class_body").and_then(|_| context.resolver.scope.names.get(&node.id()));
     match anonymous {
         Some(own) => vec![crate::java::spotbugs::names::anonymous(context, own, node)],

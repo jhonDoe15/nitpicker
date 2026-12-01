@@ -46,6 +46,8 @@ export const INJECTIONS: readonly string[] = [
   'LDAP_INJECTION',
 ];
 
+export const HASH_COMPARISONS: readonly string[] = ['UNSAFE_HASH_EQUALS'];
+
 export const PLACED: Readonly<Record<string, Placed>> = {
   DCN_NULLPOINTER_EXCEPTION: { text: 'NullPointerException caught', levels: { 2: NOTE } },
   JLM_JSR166_LOCK_MONITORENTER: {
@@ -240,6 +242,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   SQL_INJECTION_JPA: { text: 'Potential SQL/JPQL Injection (JPA)', levels: INJECTION_LEVELS },
   COMMAND_INJECTION: { text: 'Potential Command Injection', levels: INJECTION_LEVELS },
   LDAP_INJECTION: { text: 'Potential LDAP Injection', levels: INJECTION_LEVELS },
+  UNSAFE_HASH_EQUALS: { text: 'Unsafe hash equals', levels: { 2: WARNING } },
   NM_METHOD_NAMING_CONVENTION: {
     text: 'Method names should start with a lower case letter',
     levels: { 2: NOTE },

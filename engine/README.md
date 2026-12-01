@@ -1162,6 +1162,17 @@ SpotBugs' SARIF gives for the fixtures, and the SARIF results of real runs match
 
 `REC_CATCH_EXCEPTION` is described under "Ignored results, reboxing and caught exceptions".
 
+### Unsafe hash comparison (FindSecBugs)
+
+`UNSAFE_HASH_EQUALS` (#2471, `src/java/spotbugs/taint/hashes.rs`) is a name-based taint analysis, not a class-shape
+check: a local or parameter named like a hash (`hash`, `md5`, `digest` or `sha`, but not `shad`, `shap`, `shall`,
+`share` or `sharp` alone) is the source, and `String.equals(Object)` or `Arrays.equals(byte[], byte[])` with a
+tainted side is the sink, reported at priority 2 on the method and the line of the call's `(`. Fields, catch
+parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
+`valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
+follows locals without regard to statement order and reads called methods of the same file only. The fixture
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
+
 ### Injection patterns (FindSecBugs)
 
 `PATH_TRAVERSAL_IN`, `PATH_TRAVERSAL_OUT`, `SQL_INJECTION_JDBC`, `SQL_INJECTION_SPRING_JDBC`, `SQL_INJECTION_JPA`,

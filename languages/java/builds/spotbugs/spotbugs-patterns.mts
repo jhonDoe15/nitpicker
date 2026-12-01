@@ -12,7 +12,7 @@ import {
 import { COOKIE_PATTERNS } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PATTERNS } from './crypto/spotbugs-crypto-placed.mts';
 import { COMPARATOR_PATTERNS } from './equality/spotbugs-equality-placed.mts';
-import { INJECTIONS } from './spotbugs-placed.mts';
+import { HASH_COMPARISONS, INJECTIONS } from './spotbugs-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
@@ -116,6 +116,7 @@ export const ON_ENGINE: readonly string[] = [
   'UCF_USELESS_CONTROL_FLOW',
   'UCF_USELESS_CONTROL_FLOW_NEXT_LINE',
   ...INJECTIONS,
+  ...HASH_COMPARISONS,
   'NM_METHOD_NAMING_CONVENTION',
   'NM_FIELD_NAMING_CONVENTION',
   'NM_CLASS_NOT_EXCEPTION',
