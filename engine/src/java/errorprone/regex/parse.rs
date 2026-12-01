@@ -134,7 +134,12 @@ impl Parser {
                 },
                 '[' => {
                     self.class(true)?;
-                    single()
+                    if self.flags & super::CANON_EQ != 0 {
+                        // Under CANON_EQ the JDK builds an NFCCharProperty, not a plain class.
+                        (vec![Node::Grapheme], Kind::Other)
+                    } else {
+                        single()
+                    }
                 }
                 '\\' => {
                     self.at += 1;

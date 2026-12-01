@@ -101,6 +101,10 @@ impl Parser {
             'p' | 'P' if place == Place::RangeEnd => self.unsupported(start),
             'p' | 'P' => {
                 self.family()?;
+                if place == Place::Sequence && self.flags & super::CANON_EQ != 0 {
+                    // Under CANON_EQ the JDK builds an NFCCharProperty, not a plain class.
+                    return Ok(Escaped::Other(Node::Grapheme));
+                }
                 Ok(Escaped::Class)
             }
             'u' => self.unicode(),

@@ -29,7 +29,6 @@ import java.util.regex.PatternSyntaxException;
  * </ul>
  */
 public class RegexProbe {
-  private static final Pattern CANONICAL_FLAG = Pattern.compile("\\(\\?[a-zA-Z-]*c");
 
   private static final String[] TOKENS = {"a", "b", "z", "1", "0", "9", "(", ")", "[", "]", "{", "}", "|", "*", "+",
       "?", "^", "$", ".", "-", "&", "&&", ",", "#", " ", "\n", "<", ">", "=", "!", ":", "\\", "\\\\", "\\d", "\\w",
@@ -84,9 +83,7 @@ public class RegexProbe {
   }
 
   static String compile(String pattern, int flags) {
-    boolean canonical = (flags & Pattern.CANON_EQ) != 0 || CANONICAL_FLAG.matcher(pattern).find();
-    boolean behind = pattern.contains("(?<=") || pattern.contains("(?<!");
-    if (canonical && (behind || (flags & Pattern.CANON_EQ) != 0 && !pattern.chars().allMatch(c -> c < 128))) {
+    if ((flags & Pattern.CANON_EQ) != 0 && !pattern.chars().allMatch(c -> c < 128)) {
       return "skip: canonical equivalence";
     }
     try {

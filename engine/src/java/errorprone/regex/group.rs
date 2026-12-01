@@ -95,12 +95,8 @@ impl Parser {
         } else {
             Shape::Capturing
         };
-        let canonical = self.flags & super::CANON_EQ != 0;
         let body = self.expression()?;
         let close = self.peek();
-        if matches!(shape, Shape::Behind) && (canonical || self.flags & super::CANON_EQ != 0) {
-            return Err(super::Failure::Unknown);
-        }
         if matches!(shape, Shape::Behind) && !bounded(&body) {
             return fail("Look-behind group does not have an obvious maximum length", self.at - 1);
         }

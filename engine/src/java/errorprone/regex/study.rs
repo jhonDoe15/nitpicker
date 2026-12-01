@@ -8,7 +8,8 @@ pub(super) enum Node {
     Width(i32, i32),
     /// A line break: one or two characters.
     LineBreak,
-    /// A grapheme cluster.
+    /// A grapheme cluster, or under CANON_EQ a class or \p property (NFCCharProperty): at least one
+    /// character, no maximum counted.
     Grapheme,
     /// A back reference: no known maximum.
     Reference,
