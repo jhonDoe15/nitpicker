@@ -1,6 +1,6 @@
 import type { EngineRule } from './typed/rule-facts.mts';
-import { loggerShapesFact } from './logger-shapes-fact.mts';
-import { validationPhraseFact } from './validation-phrase-fact.mts';
+import { loggerShapesFact } from './library-facts/logger-shapes-fact.mts';
+import { validationPhraseFact } from './library-facts/validation-phrase-fact.mts';
 import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';

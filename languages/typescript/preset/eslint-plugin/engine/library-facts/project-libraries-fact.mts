@@ -1,8 +1,8 @@
-import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { memoized } from '../../../../../shared/values/caching/memoized.mts';
-import { librariesForFile as untypedLibrariesForFile } from '../../libraries/file-libraries.mts';
-import { readHeadPolicy as untypedReadHeadPolicy } from '../../head-policy.mts';
-import type { LibraryChoices, PluginHeadPolicy } from '../rules/typed/policy-views.mts';
+import type { Environment } from '../../../../../../shared/processes/environment.mts';
+import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
+import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
+import { readHeadPolicy as untypedReadHeadPolicy } from '../../../head-policy.mts';
+import type { LibraryChoices, PluginHeadPolicy } from '../../rules/typed/policy-views.mts';
 
 const librariesForFile: (
   context: { readonly filename: string; readonly cwd: string },
