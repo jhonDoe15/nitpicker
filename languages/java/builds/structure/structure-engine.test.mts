@@ -57,7 +57,11 @@ describe('structureOnEngine', () => {
   it('leaves the module to StructureMetrics when the engine declines it', () => {
     const { plan, environment, log } = setup();
     const written: string[] = [];
-    const run: EngineStart = () => ({ status: 3, stdout: '', stderr: 'Broken.java: syntax error\n' });
+    const run: EngineStart = () => ({
+      status: 3,
+      stdout: '',
+      stderr: 'Broken.java: syntax error\n',
+    });
     const accepted = structureOnEngine(plan, environment, {
       run,
       log: { write: (text) => written.push(text) },
