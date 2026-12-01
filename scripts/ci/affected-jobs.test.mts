@@ -9,6 +9,7 @@ import {
   matchesPaths,
   pushPaths,
   selectJobs,
+  selectSuiteJobs,
   selectWorkflowJobs,
 } from './affected-jobs.mts';
 import { fieldAt, fieldsOf, listOf } from '../json/fields.mts';
@@ -258,10 +259,21 @@ describe('selectWorkflowJobs', () => {
   });
 });
 
+const SUITE_SHARDS: Readonly<Record<string, { suite: string; shards: number }>> = {
+  'typescript.yml': { suite: 'unit', shards: 3 },
+  'java-e2e.yml': { suite: 'java', shards: 4 },
+  'kotlin-e2e.yml': { suite: 'kotlin', shards: 3 },
+  'python-e2e.yml': { suite: 'python', shards: 2 },
+  'go-e2e.yml': { suite: 'go', shards: 1 },
+};
+
 function selectionStep(name: string): string {
+  const suite = SUITE_SHARDS[name];
+  const extra =
+    suite === undefined ? '' : `, suite: '${suite.suite}', shards: ${String(suite.shards)}`;
   return [
     'const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);',
-    `await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/${name}' });`,
+    `await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/${name}'${extra} });`,
     '',
   ].join('\n');
 }
@@ -279,20 +291,29 @@ function ungatedJobs(parsed: unknown): string[] {
 }
 
 describe('workflows that select their jobs from the changed files', () => {
-  it('are every workflow that runs on the run-ci label except the typescript one', () => {
+  it('are every workflow that runs on the run-ci label', () => {
     const labeled = workflows
       .filter(({ parsed }) =>
         listOf(fieldAt(parsed, 'on', 'pull_request', 'types')).includes('labeled'),
       )
       .map(({ name }) => name);
 
-    expect(selecting.map(({ name }) => name)).toEqual(
-      labeled.filter((name) => name !== 'typescript.yml'),
-    );
+    expect(selecting.map(({ name }) => name)).toEqual(labeled);
   });
 
+  const pathSelecting = selecting.filter(({ name }) => SUITE_SHARDS[name] === undefined);
+
   it.each(selecting.map(({ name }) => name))(
-    '%s: lists its own file and the selection in its paths and selects with its own paths',
+    '%s: selects with the script of the selection',
+    (name) => {
+      expect(
+        fieldAt(workflowNamed(name).parsed, 'jobs', 'changes', 'steps', -1, 'with', 'script'),
+      ).toBe(selectionStep(name));
+    },
+  );
+
+  it.each(pathSelecting.map(({ name }) => name))(
+    '%s: lists its own file and the selection in its paths',
     (name) => {
       const { parsed } = workflowNamed(name);
       const own: unknown[] = ['scripts/ci/**', `.github/workflows/${name}`];
@@ -300,13 +321,10 @@ describe('workflows that select their jobs from the changed files', () => {
       expect(
         listOf(fieldAt(parsed, 'on', 'push', 'paths')).filter((pattern) => own.includes(pattern)),
       ).toEqual(own);
-      expect(fieldAt(parsed, 'jobs', 'changes', 'steps', -1, 'with', 'script')).toBe(
-        selectionStep(name),
-      );
     },
   );
 
-  it.each(selecting.map(({ name }) => name))('%s: gates every job on the selection', (name) => {
+  it.each(pathSelecting.map(({ name }) => name))('%s: gates every job on the selection', (name) => {
     const { parsed } = workflowNamed(name);
 
     expect(ungatedJobs(parsed)).toEqual([]);
@@ -324,8 +342,47 @@ describe('workflows that select their jobs from the changed files', () => {
       ]).toEqual([
         "github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')",
         { contents: 'read', 'pull-requests': 'read' },
-        { 'sparse-checkout': '.github/workflows\nscripts/ci\n' },
+        SUITE_SHARDS[name] === undefined
+          ? { 'sparse-checkout': '.github/workflows\nscripts/ci\n' }
+          : { 'fetch-depth': 0 },
       ]);
+    },
+  );
+
+  const suiteWorkflows = selecting.filter(
+    ({ name }) => name !== 'typescript.yml' && SUITE_SHARDS[name] !== undefined,
+  );
+
+  it.each(suiteWorkflows.map(({ name }) => name))(
+    '%s: runs the steps of a shard only when the selection has files for it, and writes the selection for the runner',
+    (name) => {
+      const language = name.replace('-e2e.yml', '');
+      const shard = fieldAt(workflowNamed(name).parsed, 'jobs', `${language}-shard`);
+      const steps = listOf(fieldAt(shard, 'steps'));
+
+      expect(fieldAt(shard, 'env', 'SHARD_RUNS')).toBe(
+        '${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}',
+      );
+      expect(
+        steps.filter((step) => !String(fieldAt(step, 'if')).includes("env.SHARD_RUNS == 'true'")),
+      ).toEqual([]);
+      expect(
+        steps.some((step) => String(fieldAt(step, 'run')).includes('NITPICKER_TEST_SELECTION=')),
+      ).toBe(true);
+    },
+  );
+
+  it.each(suiteWorkflows.map(({ name }) => name))(
+    '%s: hands the selection to the shard plan check',
+    (name) => {
+      const language = name.replace('-e2e.yml', '');
+      const runs = listOf(
+        fieldAt(workflowNamed(name).parsed, 'jobs', `${language}-shard-plan`, 'steps'),
+      ).map((step) => String(fieldAt(step, 'run')));
+
+      expect(
+        runs.some((run) => run.includes(`verify-e2e-shards.mts ${language} --selection`)),
+      ).toBe(true);
     },
   );
 });
@@ -347,9 +404,11 @@ describe('the required checks of the typescript workflow', () => {
     ]);
     expect(fieldAt(jobs, 'test', 'steps', 0, 'run')).toBe(
       [
-        'if [ "$RESULT" = skipped ]; then',
+        'if [ "$CHANGES" = skipped ]; then',
         '  echo "::error::The tests did not run: add the run-ci label to run CI on this pull request."',
         'fi',
+        'test "$CHANGES" = success',
+        'if [ "$SHARDS" = \'[]\' ]; then exit 0; fi',
         'test "$RESULT" = success',
         '',
       ].join('\n'),
@@ -412,7 +471,7 @@ describe('the required checks of the typescript workflow', () => {
       gate: fieldAt(gateStep, 'run'),
       results: fieldAt(gateStep, 'env', 'NITPICKER_TEST_RESULTS'),
     }).toEqual({
-      needs: 'test-shard',
+      needs: ['changes', 'test-shard'],
       shardRecords: true,
       shardsSkip: true,
       gate: 'node core/cli.mts --analyzer coverage --analyzer crap --output reports/self-gate-tests',
@@ -426,5 +485,70 @@ describe('the required checks of the typescript workflow', () => {
     );
 
     expect(labeled.filter(({ text }) => text.includes('github.event.label.name'))).toEqual([]);
+  });
+});
+
+describe('selectSuiteJobs', () => {
+  const repoFiles = [
+    'core/a.mts',
+    'core/a.test.mts',
+    'core/b.test.mts',
+    'languages/x/y.e2e.test.mts',
+  ];
+  const contents: Readonly<Record<string, string>> = {
+    'core/a.mts': '',
+    'core/a.test.mts': "import './a.mts';",
+    'core/b.test.mts': '',
+    'languages/x/y.e2e.test.mts': "const on = process.env.NITPICKER_JAVA_E2E === '1';",
+  };
+  const options = {
+    areas: { runAll: ['package.json'], runAllRoots: [], setupFiles: {}, rules: [] },
+    read: (file: string) => contents[file] ?? '',
+  };
+  const durations = new Map([['core/a.test.mts', 5]]);
+
+  function pick(
+    overrides: Partial<Parameters<typeof selectSuiteJobs>[0]> & { changed?: readonly string[] },
+  ): ReturnType<typeof selectSuiteJobs> {
+    const changed = overrides.changed ?? ['core/a.mts'];
+    return selectSuiteJobs({
+      event: 'pull_request',
+      labels: ['run-ci'],
+      changes: { entries: changed.map((file) => [file]), total: changed.length },
+      suite: 'unit',
+      shardCount: 3,
+      repoFiles,
+      durations,
+      options,
+      ...overrides,
+    });
+  }
+
+  it('selects the files a change can affect and the shards that hold them', () => {
+    expect(pick({})).toMatchObject({ run: true, files: ['core/a.test.mts'], shards: [1] });
+  });
+
+  it('skips a suite that the change cannot affect', () => {
+    expect(pick({ suite: 'java' })).toMatchObject({ run: false, files: [], shards: [] });
+  });
+
+  it('selects the end-to-end files of the suite', () => {
+    expect(
+      pick({ suite: 'java', changed: ['languages/x/y.e2e.test.mts'], shardCount: 2 }),
+    ).toMatchObject({
+      run: true,
+      files: ['languages/x/y.e2e.test.mts'],
+      shards: [1],
+    });
+  });
+
+  it.each([
+    ['a push', { event: 'push' }],
+    ['a run-all-ci label', { labels: ['run-ci', 'run-all-ci'] }],
+    ['files that could not be listed', { changes: undefined }],
+    ['an incomplete listing', { changes: { entries: [['core/a.mts']], total: 5 } }],
+    ['a path that configures every test', { changed: ['package.json'] }],
+  ])('runs every test and every shard for %s', (_name, override) => {
+    expect(pick(override)).toMatchObject({ run: true, files: undefined, shards: [1, 2, 3] });
   });
 });
