@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
+  androidCompatible,
   argumentSetOf,
   encodingOf,
   generatedRoots,
@@ -35,7 +36,14 @@ import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
 import { excludedFile, handedBack } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
-import { handBackOf, joinedHandBacks, keptRows, mayReportOf, recompiledHandBacks, rowsOf } from './skip/plan-rows.mts';
+import {
+  handBackOf,
+  joinedHandBacks,
+  keptRows,
+  mayReportOf,
+  recompiledHandBacks,
+  rowsOf,
+} from './skip/plan-rows.mts';
 import {
   auditEnvironment,
   contextFiles,
@@ -120,6 +128,7 @@ function engineReport(
       ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
       ...levelArguments(head),
       ...(testOnly(head) ? ['--test-only'] : []),
+      ...(androidCompatible(head) ? ['--android-compatible'] : []),
       ...(encoding === undefined ? [] : ['--encoding', encoding]),
       ...['--out', report],
     ],

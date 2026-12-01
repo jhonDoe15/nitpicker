@@ -196,6 +196,22 @@ describe('errorProneOnEngine', () => {
     expect(unset).not.toContain('--source');
   });
 
+  it('runs the engine in its Android mode only when the compile sets -XDandroidCompatible=true', () => {
+    const started: Started[] = [];
+    for (const lines of [
+      ['--project-arg=-XDandroidCompatible=true'],
+      ['--project-arg=-XDandroidCompatible'],
+      [],
+    ]) {
+      const { plan, environment } = setup(...lines);
+      errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
+    }
+
+    expect(
+      started.map(({ argumentList }) => argumentList.includes('--android-compatible')),
+    ).toStrictEqual([true, false, false]);
+  });
+
   it('gives the module path to the engine apart from the class path', () => {
     const { plan, environment } = setup('--module-path', '/mods/a.jar');
     const started: Started[] = [];

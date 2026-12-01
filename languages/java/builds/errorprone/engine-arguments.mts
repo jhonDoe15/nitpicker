@@ -55,6 +55,16 @@ export function projectArguments(head: readonly string[]): string[] {
   return valuesAfter(head, PROJECT_ARG);
 }
 
+/**
+ * Whether the compile runs Error Prone in its Android mode: only the javac option `-XDandroidCompatible=true` turns it
+ * on there (applying the Android Gradle plugin does not), so the engine follows that option to stay exact.
+ */
+export function androidCompatible(head: readonly string[]): boolean {
+  return projectArguments(head).some(
+    (argument) => argument.toLowerCase() === '-xdandroidcompatible=true',
+  );
+}
+
 export function ownClasses(head: readonly string[]): string[] {
   return valuesAfter(head, OWN_CLASSES).flatMap(entriesOf);
 }
