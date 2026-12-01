@@ -27,7 +27,10 @@ export const START_PATTERNS: readonly string[] = ['SC_START_IN_CTOR'];
 
 export const ENUM_PATTERNS: readonly string[] = ['ME_ENUM_FIELD_SETTER', 'ME_MUTABLE_ENUM_FIELD'];
 
-export const DOUBLE_CHECK_PATTERNS: readonly string[] = ['DC_DOUBLECHECK', 'DC_PARTIALLY_CONSTRUCTED'];
+export const DOUBLE_CHECK_PATTERNS: readonly string[] = [
+  'DC_DOUBLECHECK',
+  'DC_PARTIALLY_CONSTRUCTED',
+];
 
 export const OVERRIDABLE_PATTERNS: readonly string[] = [
   'MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR',
