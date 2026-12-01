@@ -53,8 +53,11 @@ function unreadConfigs(
 
 function importsOfFile(
   { file, config }: { file: string; config: string | undefined },
-  texts: ReadonlyMap<string, string>,
-  { tests, configs }: Pick<ImportBatch, 'tests' | 'configs'>,
+  {
+    texts,
+    tests,
+    configs,
+  }: Pick<ImportBatch, 'tests' | 'configs'> & { readonly texts: ReadonlyMap<string, string> },
   tree: BaseTree,
 ): string[] | undefined {
   const text = texts.get(file);
@@ -73,8 +76,9 @@ function importsForBatch(batch: ImportBatch, tree: BaseTree): string[] | undefin
     configs.set(config, aliasTestOf(texts.get(config)));
   }
   const imported: string[] = [];
+  const context = { ...batch, texts };
   for (const entry of active) {
-    const imports = importsOfFile(entry, texts, batch, tree);
+    const imports = importsOfFile(entry, context, tree);
     if (imports === undefined) {
       return undefined;
     }
