@@ -30,6 +30,7 @@ describe('the E2E gate candidates', () => {
       'docs/other.test.mjs': `const on = ${ENV}.NITPICKER_JAVA_E2E === '1';\n`,
       'languages/a/folder/inner.mjs': 'export const inner = 1;\n',
       'languages/a/folder.test.mjs': 'const code = "import { inner } from \'./folder\';";\n',
+      'languages/a/outside.test.mjs': "import { on } from '../../../outside/support.mjs';\n",
     });
 
     expect(gateCandidates(root)).toEqual([
