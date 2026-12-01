@@ -82,7 +82,9 @@ describe('repository action pins', () => {
         key: `${prefix}${hash}`,
         'restore-keys': `${prefix}\n`,
       });
-      expect(save?.['if']).toBe(expression(onMain));
+      expect(save?.['if']).toBe(
+        expression(job === 'samples' ? onMain : `env.SHARD_RUNS == 'true' && (${onMain})`),
+      );
       expect(fieldsOf(stepUsing('actions/cache/save@', 'modules-2')?.['with'])?.['key']).toBe(
         `${prefix}${hash}`,
       );
