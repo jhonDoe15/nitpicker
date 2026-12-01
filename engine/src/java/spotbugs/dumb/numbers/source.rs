@@ -29,6 +29,38 @@ fn copied<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
     local.then_some(value)
 }
 
+/// A local of the code around an anonymous or local class, read in that class: its bytecode reads the synthetic
+/// field `val$<name>`, so SpotBugs places the finding at that member. A lambda keeps the variable, so the search
+/// for the class stops at one.
+fn captured(context: &Context, usage: Node) -> Option<Source> {
+    let name = context.text(usage);
+    let mut at = crate::engine::source::parent(usage);
+    while let Some(node) = at {
+        match node.kind() {
+            "lambda_expression" => return None,
+            "class_body" if crate::engine::source::parent(node).is_some_and(|owner| matches!(owner.kind(), "object_creation_expression" | "local_class_declaration")) => {
+                let outside = matches!(context.resolver.binding(node, name), Some(Binding::Local(_)));
+                let class = enclosing_types(context.resolver.scope, usage).into_iter().next()?;
+                return outside.then(|| Source::Field(class, format!("val${name}")));
+            }
+            _ => {}
+        }
+        at = crate::engine::source::parent(node);
+    }
+    None
+}
+
+/// `source`, but a local captured by an anonymous or local class is its `val$` field; only bad comparisons are
+/// measured to be placed so, the bit operations keep naming the variable.
+pub fn compared_source(context: &Context, node: Node) -> Source {
+    let value = unwrap(node);
+    let field = (value.kind() == "identifier").then(|| captured(context, value)).flatten();
+    match (source(context, node, 0), field) {
+        (Source::Local(_), Some(field)) => field,
+        (other, _) => other,
+    }
+}
+
 pub fn source(context: &Context, node: Node, depth: usize) -> Source {
     let node = unwrap(node);
     if depth > 6 {

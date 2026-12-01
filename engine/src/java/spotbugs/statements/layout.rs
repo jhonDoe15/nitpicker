@@ -32,8 +32,8 @@ pub(super) struct State {
 
 pub(super) struct Layout<'c, 'a> {
     pub(super) context: &'c Context<'a>,
-    /// The `break` that ends the whole switch emits nothing.
-    pub(super) final_break: Option<usize>,
+    /// The `break`s that end the whole switch emit nothing.
+    pub(super) final_break: Vec<usize>,
     /// Where the switch ends, as a source offset.
     pub(super) end: usize,
     /// Where each forward jump emitted so far lands, as a source offset; past the switch is `usize::MAX`.
@@ -137,7 +137,7 @@ impl Layout<'_, '_> {
             "synchronized_statement" | "try_with_resources_statement" => State { last: Last::Returns, alive: false, pending: false },
             "try_statement" => self.try_statement(node, state),
             "break_statement" => {
-                if self.final_break == Some(node.id()) {
+                if self.final_break.contains(&node.id()) {
                     return state;
                 }
                 let target = match named_children(node).into_iter().find(|part| part.kind() == "identifier") {
@@ -335,14 +335,31 @@ fn ends_body(looped: Node, statement: Node) -> bool {
     false
 }
 
-/// The `break` written last in a switch, which javac drops since it would jump to the next instruction.
-pub(super) fn final_break(body: Node) -> Option<usize> {
-    let last = children(body).into_iter().filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule")).last()?;
-    let mut statement = statements(last).into_iter().last()?;
-    while statement.kind() == "block" {
-        statement = statements(statement).into_iter().last()?;
+/// The `break`s written last in a switch, which javac drops since each would jump to the next instruction: a plain
+/// last `break`, or, when the last statement is an `if`, the breaks that end all of its branches (javac drops every
+/// goto that then lands on the next instruction, one after another).
+pub(super) fn final_break(body: Node) -> Vec<usize> {
+    let last = children(body).into_iter().filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule")).last();
+    last.and_then(statements_last).and_then(ending_breaks).unwrap_or_default()
+}
+
+fn statements_last(group: Node) -> Option<Node> {
+    statements(group).into_iter().last()
+}
+
+fn ending_breaks(statement: Node) -> Option<Vec<usize>> {
+    match statement.kind() {
+        "block" => statements_last(statement).and_then(ending_breaks),
+        "break_statement" => named_children(statement).iter().all(|part| part.kind() != "identifier").then(|| vec![statement.id()]),
+        "if_statement" => {
+            let mut ends = ending_breaks(statement.child_by_field_name("consequence")?)?;
+            if let Some(other) = statement.child_by_field_name("alternative") {
+                ends.extend(ending_breaks(other)?);
+            }
+            Some(ends)
+        }
+        _ => None,
     }
-    (statement.kind() == "break_statement" && named_children(statement).iter().all(|part| part.kind() != "identifier")).then_some(statement.id())
 }
 
 pub(super) fn is_default(group: Node) -> bool {

@@ -7,12 +7,12 @@ import { engineFolders, engineWriting, type Started } from '../test-support/engi
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
-  spotbugsArgumentsFor,
   spotbugsOnEngine,
   spotbugsPlanOf,
   startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
+import { spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 const environment = { NITPICKER_ENGINE: process.execPath };
@@ -56,7 +56,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
+      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -129,6 +129,18 @@ describe('spotbugsOnEngine', () => {
     expect(started).toStrictEqual([]);
   });
 
+  it('runs the engine itself when no runner is given and leaves SpotBugs every pattern on failure', () => {
+    const plan = planIn();
+    const messages: string[] = [];
+
+    const added = spotbugsOnEngine(plan, environment, {
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(added).toStrictEqual([]);
+    expect(messages).toHaveLength(1);
+  });
+
   it('tells the engine the release the module is compiled for, as javac concatenates strings by release', () => {
     const plan = planIn();
     const started: Started[] = [];
@@ -169,10 +181,10 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 2)).toStrictEqual([
       '-omitVisitors',
-      'CloneIdiom,ConstructorThrow,FindNakedNotify,ReadReturnShouldBeChecked,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
+      'CloneIdiom,ConstructorThrow,FindNakedNotify,ReadReturnShouldBeChecked,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
     ]);
     expect(plain[1]).toBe(
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
+      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock',
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
@@ -316,6 +328,19 @@ describe('startSpotbugsOnEngine', () => {
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(existsSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'))).toBe(false);
     expect(messages.join('')).toMatch(/SpotBugs runs them: broken/u);
+  });
+
+  it('runs the engine in its own process when no runner is given, and says when it fails', () => {
+    const plan = planIn();
+    const messages: string[] = [];
+
+    const engine = startSpotbugsOnEngine(plan, environment, {
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(engine?.finish()).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(messages).toHaveLength(1);
   });
 
   it('starts nothing when the engine cannot run these sources', () => {

@@ -1,8 +1,51 @@
 //! Which fields of a class something other than the written stores may set before a read.
 use super::super::super::Context;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, walk};
+use crate::java::Java;
 use crate::java::types::expr::unwrap;
+use crate::java::types::scope::{FileScope, Resolver};
+use std::collections::HashSet;
 use tree_sitter::Node;
+
+/// Whether a source file other than this one stores into the field. SpotBugs reads the stores of every class of the
+/// run, so a field of wider access than `private` is only followed here when no other file can change it. The
+/// files are parsed again the first time a field asks; a store into a class the file cannot tell counts for any
+/// class's field of that name.
+pub fn stored_elsewhere(context: &Context, key: &(String, String)) -> bool {
+    let project = context.project;
+    let elsewhere = context.elsewhere;
+    let writers = project.writers.get_or_init(|| {
+        let mut paths: Vec<&String> = project.sources.values().collect();
+        paths.sort();
+        paths.dedup();
+        let mut found: std::collections::HashMap<(String, String), HashSet<String>> = std::collections::HashMap::new();
+        for file in paths.iter().filter_map(|path| crate::engine::runner::parse(&(*path).into(), &Java)) {
+            let scope = FileScope::of(&file);
+            let resolver = Resolver::new(&project.index, &file, &scope);
+            let (other, _) = Context::of(&resolver, project, elsewhere, Some(Vec::new()));
+            walk(file.tree.root_node(), |node| {
+                let target = match node.kind() {
+                    "assignment_expression" => node.child_by_field_name("left"),
+                    "update_expression" => named_children(node).into_iter().find(|part| matches!(part.kind(), "identifier" | "field_access")),
+                    _ => None,
+                };
+                let Some(target) = target.map(unwrap) else { return };
+                let key = match super::super::super::fields::field_key(&other, target) {
+                    Some(key) => key,
+                    None if target.kind() == "field_access" => match target.child_by_field_name("field") {
+                        Some(field) => ("?".to_string(), other.text(field).to_string()),
+                        None => return,
+                    },
+                    None => return,
+                };
+                found.entry(key).or_default().insert(file.path.clone());
+            });
+        }
+        found
+    });
+    let other = |files: Option<&HashSet<String>>| files.is_some_and(|files| files.iter().any(|path| *path != context.file.path));
+    other(writers.get(key)) || other(writers.get(&("?".to_string(), key.1.clone())))
+}
 
 const LOMBOK_WRITERS: &[&str] = &["Setter", "Data", "Builder", "SuperBuilder", "AllArgsConstructor", "With", "Wither"];
 

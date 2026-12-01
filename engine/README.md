@@ -1168,7 +1168,7 @@ detectors yet, #2633); their patterns are excluded there and come from the engin
   handed through `new String(..)`, `String.valueOf`, `toUpperCase`, `toLowerCase`, `substring` or a method of the
   code's own (also through a local), and for a static field of the same class whose initializer does, or any static
   field a static block sets. It is not reported for an instance field, a static field of another class with an
-  initializer, `w += "S"` or `"DES" + p`. More folds SpotBugs makes are #2767.
+  initializer, `w += "S"` or `"DES" + p`. A string stored in a `try` block or `finally`, on both sides of an `if`/`else`, in a `do` body or by a switch expression, a `final` local read in a lambda, and a `?:` on a constant condition are folded too (a `catch` store is not).
 - CUSTOM_MESSAGE_DIGEST: a class whose direct superclass is `java.security.MessageDigest` (abstract, local and
   anonymous ones too, not `MessageDigestSpi` or a subclass of such a class), on the first line of the class.
 - NULL_CIPHER and HAZELCAST_SYMMETRIC_ENCRYPTION: each call of the constructor of `NullCipher` or Hazelcast's
@@ -1254,9 +1254,8 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 ### XML parser patterns (FindSecBugs)
 
-Six FindSecBugs patterns of XML parsers and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
-`tests/fixtures/spotbugs/xml_parsers`, measured and left to the engine like the crypto patterns. The factories for
-transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are not ported yet.
+Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
+`tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
@@ -1286,10 +1285,36 @@ transformers and schemas (TransformerFactoryDetector, SchemaFactoryDetector) are
   API)`), listing `DocumentBuilder.parse(...)` as the argument; stream readers say `The XML parsing is vulnerable
   to XML External Entity attacks`.
 
+- XXE_DTD_TRANSFORM_FACTORY and XXE_XSLT_TRANSFORM_FACTORY (priority 2): reported together on the line of each call
+  of `TransformerFactory.newInstance` (any overload; `SAXTransformerFactory.newInstance` too, also through an
+  instance, the message naming the class written), once per method, pattern and line, whether or not the factory is
+  used (`newTransformer`, `newTemplates`, `newDefaultInstance`, a factory from a parameter or a field are not
+  reported, nor is a call written against a subclass). Both messages list `TransformerFactory.newInstance(...)`:
+  `The use of TransformerFactory.newInstance(...) (TransformerFactory) is vulnerable to XML External Entity attacks`
+  and `The use of TransformerFactory.newInstance(...) is vulnerable to XSLT External Entity attacks`. The settings
+  are those of the whole method (a lambda is its own), before or after the call, on any object: the DTD one is
+  dropped by `setAttribute(ACCESS_EXTERNAL_DTD, "")`, the XSLT one by `setAttribute(ACCESS_EXTERNAL_STYLESHEET, "")`,
+  both by `setFeature(FEATURE_SECURE_PROCESSING, true)`. The calls are read from the last constants javac loads
+  with `ldc`, like the parser calls: the attribute name is the last but one and the value must be the last, the
+  constant empty string (`"all"`, `" "`, `null`, a variable or a field set nothing); the feature name is the last
+  one and the value the constant `true` (`Boolean.TRUE`, a variable or a call set nothing). They can be taken back
+  by a later call: `setAttribute(DTD, "all")` or with a variable, and `setFeature(secure, false)` or any value that
+  javac ends with `false` (`!x`, `&&`, `||`, a comparison, a `?:` with `false` last). `setProperty`, other names
+  and other features set nothing.
+- XXE_SCHEMA_FACTORY (priority 1, `XML schema processing is vulnerable to XML External Entity attacks`): each
+  `SchemaFactory.newSchema` call (every overload, a factory from a parameter or a field too, nothing for a call
+  written against a subclass), with the same once-per-line rule and whole-method settings. Dropped by
+  `setFeature(secure-processing, true)`, or by `setProperty(ACCESS_EXTERNAL_DTD, "")` and
+  `setProperty(ACCESS_EXTERNAL_SCHEMA, "")` both, read like the attribute calls above (`setAttribute` and
+  `ACCESS_EXTERNAL_STYLESHEET` count for nothing). A setting here is never taken back.
+- XXE_VALIDATOR (priority 1, `XML validation is vulnerable to XML External Entity attacks`): each `Validator.validate`
+  call (both overloads, written against `Validator` itself), dropped like the schema factory by the same calls
+  on any object in the method.
+
 Known difference: the strings of `case` labels of a `switch` on strings are not followed as loads (javac writes
 them in hash order), so a `switch` between the name and `setFeature(name, ..)` is not seen.
 
-Labs: all findings and places the same (162, none missed or extra).
+Labs: all findings and places the same (parsers 162, factories 165 of the four new patterns, none missed or extra).
 
 ### Lombok
 
@@ -1861,8 +1886,10 @@ labs (`no_side_effect` and the lab notes):
 - Methods of the classpath are not judged; a call of one has an effect.
 - The table is for JDK 21; another JDK can differ.
 - Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
-  of its outer class, the captured values of a lambda, the copies javac makes of a nested `finally`, and the
-  slots of earlier `case` groups; `switch` counts as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
+  of its outer class, the captured values of a lambda, and the copies javac makes of a nested `finally`.
+  `switch` statements on `int`-like, boxed and enum selectors with constant labels are modelled (table or lookup
+  switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
+  expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
@@ -2000,7 +2027,7 @@ runs first gave it one (a field initializer or initializer block before the use,
   value's local (a postfix `x++` is not named, `Character.valueOf(c)` is `c`), field or called method, else the
   method; a local captured by an anonymous class is placed at the variable, not at `val$` (#2693).
 - RV_ABSOLUTE_VALUE_OF_HASHCODE: `Math.abs(int)` or `StrictMath.abs(int)` of `hashCode()` (any receiver, not
-  `super.`, a string constant or a receiver typed by an interface) or `System.identityHashCode`, directly or
+  `super.`, a string constant, also a concatenation javac folds such as `"x" + 1`, or a receiver typed by an interface, except a type variable bounded by several types, whose first bound may be an interface) or `System.identityHashCode`, directly or
   through a local holding only those; not `Objects.hashCode`,
   `Objects.hash` or `Arrays.hashCode`. RV_ABSOLUTE_VALUE_OF_RANDOM_INT: the same of `nextInt()` or `nextLong()`
   written against `java.util.Random` or `java.security.SecureRandom` (not a subclass, `ThreadLocalRandom` or
@@ -2034,10 +2061,10 @@ runs first gave it one (a field initializer or initializer block before the use,
   `cond ? a : b` (#2695, #2696).
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
-### Division casts, waits, thread starts, mutable enums and double-checked locking
+### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
 
-Five small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
-SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum and FindDoubleCheck.
+Six small detectors of the long tail (#2535, `src/java/spotbugs/tail/`), labs in `tests/fixtures/spotbugs/tail_*`.
+SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, MutableEnum, FindDoubleCheck and FindOverridableMethodCall.
 - ICAST_IDIV_CAST_TO_DOUBLE: an `int` or `long` division (not one javac folds) whose result javac converts to
   `float` or `double` right away: a cast, an assignment, an argument, a return, the other operand of arithmetic or
   a comparison, a branch of a `double` conditional or switch. SpotBugs looks at the instruction just before the
@@ -2076,6 +2103,16 @@ SpotBugs no longer runs IDivResultCastToDouble, WaitInLoop, StartInConstructor, 
   the field itself after the store and before the next `synchronized` block (`f.init()` of a method that may change
   fields, `f.x = 1`, `f[0] = 1`) is reported on its own line; a getter, a copy in a local, or a `volatile`
   flag is not. Priority 2. The `tail_doubles*` rows come from SpotBugs 4.9.3 (no 4.9.8 offline) and need a 4.9.8 re-run before merge.
+- MC_OVERRIDABLE_METHOD_CALL_IN_CLONE and MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT (`tail/overridable.rs`,
+  `tail_overridable*`): a target is overridable when it is not static, private or final, its class is not final and
+  is the class itself or one it extends (`Object` included); one finding per target and method, priority 2, on the
+  line of its first call, the SARIF place the target (with its class unless that is the calling class). In
+  `clone()`, only a call without arguments on the copy `super.clone()` returned after a cast (a cast local or an
+  `instanceof` binding too; a call on `this`, on another object or on an uncast copy is not reported). In a private
+  `readObject(ObjectInputStream)`, a call on any object with any arguments, plus what private or final methods of the
+  class called on `this` call, on the line of that call. Known gap: SpotBugs also follows lambda bodies there.
+  MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR is always priority 3 in the labs, so `-medium` hides it: the engine does
+  not compute it, SpotBugs just no longer runs the detector. The `tail_overridable*` rows come from SpotBugs 4.9.8.
 
 On the comparison code bases, SARIF results: guava 2 / 0 / 0 (WA_AWAIT_NOT_IN_LOOP), Nacos 1 / 0 / 0
 (ME_ENUM_FIELD_SETTER), commons-lang, jackson-databind, javaparser-core and mybatis-3 0 / 0 / 0. The saved

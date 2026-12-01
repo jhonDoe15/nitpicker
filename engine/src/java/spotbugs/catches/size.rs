@@ -2,7 +2,7 @@
 //! `catch` of the `try` covers. Worked out from the source, instruction by instruction as javac writes them (short
 //! forms for small constants and the first four local slots, `iinc`, `invokeinterface`, boxing calls, `checkcast`
 //! after a generic call whose result is used, `assert` as javac lowers it, no `goto` after an `if` whose then part cannot
-//! complete); `switch` counts as large.
+//! complete, `switch` statements on int-like and enum selectors with constant labels); other `switch` forms count as large.
 use super::super::Context;
 use super::slots::Slots;
 use crate::engine::source::named_children;
@@ -23,6 +23,8 @@ pub struct Size<'c, 'a, 't> {
     pub closes: usize,
     pub tried: Node<'t>,
     pub total: usize,
+    /// The method-relative offset of the next byte: `add` moves it, `split` leaves it, `tableswitch` and `lookupswitch` pad to it.
+    pub pc: usize,
     /// The ranges ended so far: their bytes and where in the source each ends.
     pub entries: Vec<(usize, usize)>,
 }

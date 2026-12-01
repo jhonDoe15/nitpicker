@@ -15,6 +15,8 @@ use super::super::numbers::source::called_place;
 use super::known::Known;
 use super::{Broke, INDEX, LENGTH, OFFSET, Out, add, outside, shown};
 use crate::java::types::model::Type;
+use crate::engine::source::named_children;
+use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 
 pub fn index<'a>(context: &Context<'a>, known: &Known<'_, 'a>, node: Node<'a>, found: &mut Findings<'a>) {
@@ -51,10 +53,80 @@ fn checked<'a>(context: &Context<'a>, own: &str, node: Node<'a>) -> Option<(bool
         let copies = call.declaring == "java.lang.System" && name == "arraycopy" && parameters.len() == 5;
         return copies.then(|| (true, listed, called(context, "java.lang.System", name, parameters)));
     }
-    let owner = written_owner(context, own, node)?;
+    let owner = stored_owner(context, node).or_else(|| written_owner(context, own, node))?;
     let io = owner.strip_prefix("java.io.").is_some_and(|rest| !rest.contains('.'));
     let wanted = io && matches!(name, "read" | "write") && parameters.len() == 3 && element(parameters.first(), &["byte", "char"]) && ints(&parameters[1..]);
     wanted.then(|| (false, listed, called(context, &owner, name, parameters)))
+}
+
+/// The class SpotBugs names for a call on a field of the same class when every store to that field (its initializer
+/// and each assignment in the file) is of one class: `static OutputStream out = System.out;` calls `PrintStream`.
+fn stored_owner(context: &Context, node: Node) -> Option<String> {
+    let object = node.child_by_field_name("object")?;
+    let name = match object.kind() {
+        "identifier" => context.text(object),
+        "field_access" if object.child_by_field_name("object").is_some_and(|this| this.kind() == "this") => context.text(object.child_by_field_name("field")?),
+        _ => return None,
+    };
+    let mut scope = node.parent();
+    while let Some(up) = scope {
+        if matches!(up.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") && shadows(context, up, name) && object.kind() == "identifier" {
+            return None;
+        }
+        scope = up.parent();
+    }
+    let mut root = node;
+    while let Some(up) = root.parent() {
+        root = up;
+    }
+    let mut stores: Vec<Node> = Vec::new();
+    let mut declared = 0;
+    let mut stack = vec![root];
+    while let Some(next) = stack.pop() {
+        match next.kind() {
+            "field_declaration" => {
+                for declarator in named_children(next).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                    if declarator.child_by_field_name("name").is_some_and(|part| context.text(part) == name) {
+                        declared += 1;
+                        stores.extend(declarator.child_by_field_name("value"));
+                    }
+                }
+            }
+            "assignment_expression" => {
+                let left = next.child_by_field_name("left").map(unwrap);
+                let target = left.and_then(|left| if left.kind() == "field_access" { left.child_by_field_name("field") } else { Some(left) });
+                if target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name) {
+                    stores.extend(next.child_by_field_name("right"));
+                }
+            }
+            _ => {}
+        }
+        stack.extend(named_children(next));
+    }
+    if declared != 1 {
+        return None;
+    }
+    let mut owners = stores.into_iter().map(|store| match context.resolver.type_of(store)?.erased() {
+        Type::Class(class, _) => Some(class),
+        _ => None,
+    });
+    let first = owners.next()??;
+    owners.all(|owner| owner.as_ref() == Some(&first)).then_some(first)
+}
+
+/// Whether a method or lambda declares a parameter or local variable of that name.
+fn shadows(context: &Context, scope: Node, name: &str) -> bool {
+    let mut stack = vec![scope];
+    while let Some(next) = stack.pop() {
+        if matches!(next.kind(), "variable_declarator" | "formal_parameter" | "spread_parameter" | "catch_formal_parameter" | "inferred_parameters") {
+            let named = next.child_by_field_name("name").is_some_and(|part| context.text(part) == name);
+            if named || (next.kind() == "inferred_parameters" && named_children(next).iter().any(|part| context.text(*part) == name)) {
+                return true;
+            }
+        }
+        stack.extend(named_children(next));
+    }
+    false
 }
 
 pub fn call<'a>(context: &Context<'a>, known: &Known<'_, 'a>, own: &str, node: Node<'a>, found: &mut Findings<'a>) {

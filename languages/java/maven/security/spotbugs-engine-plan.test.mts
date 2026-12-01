@@ -163,4 +163,13 @@ describe('spotbugsEnginePlan', () => {
       startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
     ).toBeUndefined();
   });
+
+  it('does not start the engine when a source was not compiled', () => {
+    const { module } = moduleIn('p/A');
+    const engine = { compileClasspath: [], environment: {} };
+
+    expect(
+      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, engine),
+    ).toBeUndefined();
+  });
 });

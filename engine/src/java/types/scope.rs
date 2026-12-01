@@ -1072,6 +1072,25 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// The value of a final primitive numeric field whose initializer is a constant expression, in the form
+    /// `Field::number` keeps: the value itself, or its IEEE bits for a `float` or `double`. Names in the
+    /// initializer count once the index knows their fields, which the later member passes provide.
+    fn field_number(&self, kind: &Type, value: Node) -> Option<i64> {
+        let Type::Primitive(name) = kind else { return None };
+        if !matches!(*name, "byte" | "short" | "int" | "char" | "long" | "float" | "double") {
+            return None;
+        }
+        use super::constant::Constant;
+        Some(match super::constant::cast(name, self.constant_number(value)?)? {
+            Constant::Int(number) => i64::from(number),
+            Constant::Long(number) => number,
+            Constant::Char(number) => i64::from(number),
+            Constant::Float(number) => i64::from(number.to_bits()),
+            Constant::Double(number) => number.to_bits() as i64,
+            Constant::Bool(_) => return None,
+        })
+    }
+
     pub fn members(&self, declaration: Node, info: &mut ClassInfo) {
         let body = declaration.field("body").or_else(|| children(declaration).into_iter().find(|part| part.kind() == "class_body"));
         let Some(body) = body else { return };
@@ -1140,12 +1159,7 @@ impl<'a> Resolver<'a> {
                                 .then(|| declarator.field("value"))
                                 .flatten()
                                 .and_then(|value| self.joined(value).or_else(|| matches!(value.kind(), "true" | "false").then(|| value.kind().to_string()))),
-                            number: (matches!(&kind, Type::Primitive("int")) && (info.is_interface || has(member, "final")))
-                                .then(|| declarator.field("value"))
-                                .flatten()
-                                .map(|value| self.file.text_of(value).replace('_', ""))
-                                .filter(|digits| digits == "0" || !digits.starts_with('0'))
-                                .and_then(|digits| digits.parse().ok()),
+                            number: (info.is_interface || has(member, "final")).then(|| declarator.field("value")).flatten().and_then(|value| self.field_number(&kind, value)),
                             fixed: (info.is_interface || (has(member, "final") && has(member, "static"))).then(|| declarator.field("value")).flatten().and_then(
                                 |value| {
                                     let mut uses = Vec::new();

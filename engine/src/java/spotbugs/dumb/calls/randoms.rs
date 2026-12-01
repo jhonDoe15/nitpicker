@@ -14,7 +14,7 @@
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;
 use super::super::found::{Found, Findings};
-use super::super::numbers::values::{held, operator, primitive, stores, text_constant};
+use super::super::numbers::values::{folded, held, operator, primitive, stores, text_constant};
 use crate::engine::source::{ancestor, named_children, parent, walk};
 use crate::java::spotbugs::taint::lines::after;
 use crate::java::types::expr::unwrap;
@@ -59,11 +59,32 @@ enum Signed {
     Random,
 }
 
+/// The text javac folds a concatenation to: string constants joined with each other or with constant numbers.
+fn folded_text(context: &Context, node: Node) -> bool {
+    let node = unwrap(node);
+    if text_constant(context, node).is_some() {
+        return true;
+    }
+    if node.kind() != "binary_expression" || operator(context, node) != "+" {
+        return false;
+    }
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    let part = |side: Node| folded_text(context, side) || folded(context, side).is_some();
+    (folded_text(context, left) || folded_text(context, right)) && part(left) && part(right)
+}
+
 /// Whether `hashCode()` is written against a class (not an interface) and not on a string constant.
+/// A type variable with several bounds is erased to its first, yet SpotBugs still reports it even when that
+/// bound is an interface: the index names it `First&Second`.
 fn class_hash(context: &Context, own: &str, call: Node) -> bool {
     let object = call.child_by_field_name("object").map(unwrap);
-    if object.is_some_and(|object| object.kind() == "super" || text_constant(context, object).is_some()) {
+    if object.is_some_and(|object| object.kind() == "super" || folded_text(context, object)) {
         return false;
+    }
+    if let Some(object) = object.filter(|object| object.kind() != "this") {
+        if matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if name.contains('&')) {
+            return true;
+        }
     }
     let receiver = match object {
         Some(object) if object.kind() != "this" => context.resolver.type_of(object).map(|kind| kind.erased()),

@@ -81,11 +81,45 @@ fn same(all: Vec<Option<Type>>) -> Option<Type> {
 
 const DEPTH: usize = 6;
 
+/// A final field the file only ever initialises with the `null` literal: SpotBugs types it as the null type, so
+/// calls on it are named against `Object` and it is not tracked as its declared type.
+fn null_final(context: &Context, key: &(String, String), flags: u32) -> bool {
+    if flags & flag::FINAL == 0 {
+        return false;
+    }
+    let stores = field_stores(context);
+    let values = stores.get(key).map(Vec::as_slice).unwrap_or_default();
+    !values.is_empty() && values.iter().all(|value| unwrap(*value).kind() == "null_literal")
+}
+
+/// Whether a value reads a final field typed as null by SpotBugs (see `null_final`).
+pub fn reads_null_final(context: &Context, value: Node) -> bool {
+    let value = unwrap(value);
+    let resolver = context.resolver;
+    let (key, flags) = match value.kind() {
+        "identifier" => match resolver.binding(value, context.text(value)) {
+            Some(Binding::Field(_, declaring, field)) => ((declaring.name.clone(), field.name.clone()), field.flags),
+            _ => return false,
+        },
+        "field_access" => {
+            let Some(key) = field_key(context, value) else { return false };
+            let Some((_, field)) = resolver.index.field(&key.0, &key.1) else { return false };
+            let flags = field.flags;
+            (key, flags)
+        }
+        _ => return false,
+    };
+    flags & flag::PUBLIC == 0 && context.classes.contains_key(&key.0) && null_final(context, &key, flags)
+}
+
 /// A field's type as SpotBugs tracks it: what the class stores in it when that is always one type, nothing when the
 /// stores differ, and the declared type for a public field or one the file never stores.
-fn field_tracked(context: &Context, key: &(String, String), declared: Type, public: bool, depth: usize) -> Option<Type> {
-    if public || !context.classes.contains_key(&key.0) {
+fn field_tracked(context: &Context, key: &(String, String), declared: Type, flags: u32, depth: usize) -> Option<Type> {
+    if flags & flag::PUBLIC != 0 || !context.classes.contains_key(&key.0) {
         return Some(declared);
+    }
+    if null_final(context, key, flags) {
+        return None;
     }
     let stores = field_stores(context);
     let values: Vec<Node> = stores.get(key).into_iter().flatten().map(|value| unwrap(*value)).filter(|value| value.kind() != "null_literal").collect();
@@ -117,7 +151,7 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
         }
         "identifier" => match resolver.binding(value, context.text(value)) {
             Some(Binding::Field(_, declaring, field)) => {
-                field_tracked(context, &(declaring.name.clone(), field.name.clone()), field.kind.clone(), field.flags & flag::PUBLIC != 0, depth)
+                field_tracked(context, &(declaring.name.clone(), field.name.clone()), field.kind.clone(), field.flags, depth)
             }
             Some(Binding::Local(declared)) => {
                 let held = local_values(context, value, context.text(value));
@@ -132,8 +166,8 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
         "field_access" => {
             let declared = resolver.type_of(value)?;
             let Some(key) = field_key(context, value) else { return Some(declared) };
-            let public = resolver.index.field(&key.0, &key.1).is_some_and(|(_, field)| field.flags & flag::PUBLIC != 0);
-            field_tracked(context, &key, declared, public, depth)
+            let flags = resolver.index.field(&key.0, &key.1).map_or(0, |(_, field)| field.flags);
+            field_tracked(context, &key, declared, flags, depth)
         }
         _ => resolver.type_of(value),
     }

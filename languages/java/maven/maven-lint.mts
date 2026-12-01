@@ -24,11 +24,11 @@ import {
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
 import { jdkHome } from './programs/jdk-home.mts';
-import { withoutSpotbugsEngineReport } from '../builds/spotbugs/spotbugs-engine.mts';
 import {
-  startSpotbugsEngine,
-  type SpotbugsEngineInput,
-} from './security/spotbugs-engine-plan.mts';
+  type SpotbugsEngineStart,
+  withoutSpotbugsEngineReport,
+} from '../builds/spotbugs/spotbugs-engine.mts';
+import { startSpotbugsEngine, type SpotbugsEngineInput } from './security/spotbugs-engine-plan.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runCheckstyle, writeCheckstyleSetup } from './lint/maven-checkstyle.mts';
@@ -198,8 +198,40 @@ function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined 
     : handWrittenClasses({ module, reportDir, spawn, timeoutMs });
 }
 
+function settingsNextToEngine(
+  { module, reportDir, configs, engine }: SpotbugsOptions,
+  auxiliary: readonly string[],
+): { settings: readonly string[]; started: SpotbugsEngineStart | undefined } {
+  const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
+  const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
+  const started =
+    declared === undefined
+      ? startSpotbugsEngine({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
+      : undefined;
+  return { settings, started };
+}
+
+function analyzeNextToEngine(
+  started: SpotbugsEngineStart | undefined,
+  analyze: (added: readonly string[]) => void,
+): void {
+  analyze(started?.arguments ?? []);
+  if (started?.finish() === false) {
+    analyze([]);
+  }
+}
+
 export function runSpotbugs(options: SpotbugsOptions): void {
-  const { module, reportDir, tools, configs, engine, auxClasspath = [], spawn, timeoutMs } = options;
+  const {
+    module,
+    reportDir,
+    tools,
+    configs,
+    engine,
+    auxClasspath = [],
+    spawn,
+    timeoutMs,
+  } = options;
   const report = path.join(reportDir, 'spotbugs.sarif');
   withoutSpotbugsEngineReport(reportDir);
   const auxiliary = auxiliaryEntries(module.outputDirectory, auxClasspath);
@@ -211,14 +243,7 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   const aux = targets === undefined ? auxiliary : [...auxiliary, module.outputDirectory];
   const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
-  const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
-  const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
-  // The engine's patterns run next to SpotBugs, which only filters them out of its report; if the
-  // engine fails, SpotBugs runs again with all of them.
-  const started =
-    declared === undefined
-      ? startSpotbugsEngine({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
-      : undefined;
+  const { settings, started } = settingsNextToEngine(options, auxiliary);
   const analyze = (added: readonly string[]): void => {
     runJava({
       tool: 'SpotBugs',
@@ -238,8 +263,5 @@ export function runSpotbugs(options: SpotbugsOptions): void {
       timeoutMs,
     });
   };
-  analyze(started?.arguments ?? []);
-  if (started?.finish() === false) {
-    analyze([]);
-  }
+  analyzeNextToEngine(started, analyze);
 }

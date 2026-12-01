@@ -18,6 +18,7 @@ import {
   DIVISION_PATTERNS,
   DOUBLE_CHECK_PATTERNS,
   ENUM_PATTERNS,
+  OVERRIDABLE_PATTERNS,
   START_PATTERNS,
   WAIT_PATTERNS,
 } from './tail/spotbugs-tail-placed.mts';
@@ -140,6 +141,7 @@ export const ON_ENGINE: readonly string[] = [
   ...START_PATTERNS,
   ...ENUM_PATTERNS,
   ...DOUBLE_CHECK_PATTERNS,
+  ...OVERRIDABLE_PATTERNS,
   ...VALUE_PATTERNS,
   ...BOUND_PATTERNS,
   ...FLOAT_PATTERNS,

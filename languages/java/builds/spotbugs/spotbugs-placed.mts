@@ -8,30 +8,9 @@ import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
-
-export type Placed = {
-  readonly text: string;
-  readonly levels: Readonly<Record<number, string>>;
-  readonly classNamed?: readonly number[];
-  readonly placement?: 'arguments' | 'relative' | 'shown';
-  readonly fieldsUnderMethod?: true;
-};
+import type { Placed } from './placed/spotbugs-placed-type.mts';
 
 const RELATIVE = 'relative';
-const NAMED_PLACEMENT: Readonly<Record<NonNullable<Placed['placement']>, boolean>> = {
-  arguments: false,
-  relative: true,
-  shown: true,
-};
-
-export function placesByName(placed: Placed): boolean {
-  return placed.placement !== undefined && NAMED_PLACEMENT[placed.placement];
-}
-
-export function placesByArguments(placed: Placed): boolean {
-  return placed.placement === 'arguments';
-}
-
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';

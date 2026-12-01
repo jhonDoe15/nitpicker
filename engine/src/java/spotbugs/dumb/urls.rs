@@ -10,9 +10,10 @@
 //! - A call javac writes against `java.util.Map` or `java.util.HashMap` named `get`, or `java.util.Set` or
 //!   `java.util.HashSet` named `contains`, with an argument tracked as `java.net.URL`: once per method, at the first.
 //! - DMI_BLOCKING_METHODS_ON_URL: `equals(Object)` or `hashCode()` called on a receiver declared `java.net.URL`;
-//!   once per method and called method.
+//!   once per method and called method. A final field the file only initialises with `null` is typed as the null
+//!   type by SpotBugs, so a call on it is named against `Object` and it is not tracked as a URL.
 use super::super::idioms::Compiled;
-use super::super::idioms::encoding::{tracked, written_owner};
+use super::super::idioms::encoding::{reads_null_final, tracked, written_owner};
 use super::super::classes::lines;
 use super::super::{Context, names, place};
 use crate::engine::source::{children, named_children, walk};
@@ -237,6 +238,9 @@ fn queries(context: &Context, own: &str, node: Node, name: &str) -> bool {
 
 fn blocking(context: &Context, node: Node, name: &str) -> Option<String> {
     let object = node.child_by_field_name("object")?;
+    if reads_null_final(context, object) {
+        return None;
+    }
     let declared = context.resolver.type_of(object)?;
     let wanted = match (name, arity(node)) {
         ("equals", 1) => "java.net.URL.equals(Object)",

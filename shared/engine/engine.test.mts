@@ -67,6 +67,16 @@ describe('running the engine', () => {
     }
   });
 
+  it('gives up on an engine that outlives the deadline, reporting it did not finish', () => {
+    const wait = startEngine(['-e', 'setTimeout(() => undefined, 2000)'], {
+      binary: node,
+      environment: { ...process.env },
+      timeoutMs: 50,
+    });
+
+    expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
+  });
+
   it('reports a binary that cannot start as a run without status', async () => {
     const missing = path.join(tmpdir(), 'no-such-nitpicker-engine');
     expect(startEngine([], { binary: missing, environment: {} })().status).toBeUndefined();
