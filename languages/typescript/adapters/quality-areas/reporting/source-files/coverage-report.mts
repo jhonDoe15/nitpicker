@@ -5,11 +5,10 @@ import type { Finding } from '../../../static-checks/shared.mts';
 import type { TestReport } from '../../../test-runners/typed/runner-types.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import type { CoverageReport } from '../../typed/reporting.mts';
-import { parseReportJson } from '../../runners/tooling.mts';
 import { withBranchSourceHashes } from '../source-hashes.mts';
+import { sourceFilesCoverage } from './source-coverage.mts';
 import { findingPath, projectFile, toolErrorFinding } from '../test-report.mts';
 import { normalizeCoverage } from '../tests.mts';
-import { sourceFilesCoverage } from './source-coverage.mts';
 
 export const COVERAGE_REPORT_PATH = 'reports/quality/coverage/coverage-final.json';
 
@@ -18,7 +17,7 @@ function isCoverageReport(value: unknown): value is CoverageReport {
 }
 
 function readCoverageReport(options: QualityAreaOptions): CoverageReport {
-  const report = parseReportJson(
+  const report: unknown = JSON.parse(
     readFileSync(path.join(options.projectRoot, COVERAGE_REPORT_PATH), 'utf8'),
   );
   if (!isCoverageReport(report)) {
