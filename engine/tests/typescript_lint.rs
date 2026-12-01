@@ -92,3 +92,23 @@ fn react_test_rules_report_what_the_eslint_rules_report() {
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
     assert_eq!(sorted(found), rows(&root.join("expected").join("typescript-react-tests.json")));
 }
+
+fn own_render_rows(setting: Option<&str>) -> Vec<Row> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-scope");
+    let name = "src/own-render.test.tsx";
+    let list = std::env::temp_dir().join(format!("nitpicker-engine-own-render-{}-{}.tsv", setting.is_some(), std::process::id()));
+    let extra = setting.map(|value| format!("\ttesting-library/fallback-utils-module={value}")).unwrap_or_default();
+    std::fs::write(&list, format!("{}\t{name}{extra}", project.join(name).display())).expect("list");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--testing-library-scope"]).arg("--files").arg(&list).output().expect("engine runs");
+    let _ = std::fs::remove_file(&list);
+    assert!(output.status.success());
+    testing_library(serde_json::from_slice(&output.stdout).expect("json"))
+}
+
+#[test]
+fn a_file_that_reaches_no_helper_takes_the_projects_utils_module() {
+    let found = own_render_rows(Some("own-render"));
+    assert_eq!(found.len(), 1, "the project's own render helper counts: {found:?}");
+    assert_eq!(found[0][1], "testing-library/prefer-screen-queries");
+    assert!(own_render_rows(None).is_empty(), "the default module does not match the helper");
+}

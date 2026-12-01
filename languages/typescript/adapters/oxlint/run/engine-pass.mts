@@ -72,7 +72,6 @@ async function engineRequests(): Promise<EngineRequests> {
 
 const TESTING_LIBRARY_PREFIX = 'testing-library/';
 const UTILS_MODULE_SETTING = 'testing-library/utils-module';
-const ENGINE_UTILS_MODULE = 'test-utils';
 
 type EngineRules = {
   readonly ids: readonly string[];
@@ -95,15 +94,30 @@ function listedLine(
 ) {
   const filename = path.join(projectRoot, file);
   const project = { root: projectRoot, environment };
+  const value = utilsModuleOf(group);
+  const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
+    ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]
+    : [];
   return [
     filename,
     file,
     ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
+    ...fallback,
   ].join('\t');
 }
 
+function utilsModuleOf(group: PlanGroup): unknown {
+  return fieldOf(group.settings, UTILS_MODULE_SETTING);
+}
+
+// The engine knows only the utils-module setting of testing-library; any other one keeps the group on the bridge.
 function hasEngineSettings(group: PlanGroup): boolean {
-  return fieldOf(group.settings, UTILS_MODULE_SETTING) === ENGINE_UTILS_MODULE;
+  const settings = group.settings;
+  const others = Object.keys(settings ?? {}).filter(
+    (key) => key.startsWith(TESTING_LIBRARY_PREFIX) && key !== UTILS_MODULE_SETTING,
+  );
+  const value = utilsModuleOf(group);
+  return others.length === 0 && (value === undefined || typeof value === 'string');
 }
 
 function testingLibraryOnEngine(groups: readonly PlanGroup[]): boolean {

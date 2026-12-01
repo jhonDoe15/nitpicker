@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
@@ -93,6 +93,52 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
     expect(engineArguments).not.toContain('--compiler');
     expect(coverage.rules.size).toBe(0);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('testing-library rules on the engine', () => {
+  const RULE = 'testing-library/no-debugging-utils';
+  const run = async (group: Partial<PlanGroup>) => {
+    rmSync(argumentsFile, { force: true });
+    rmSync(listFile, { force: true });
+    await withEngineLint(
+      {
+        ...enginePass(undefined),
+        plan: {
+          ...typedPlan,
+          typedPluginRules: [],
+          groups: [{ files: ['src/a.ts'], rules: { [RULE]: 'error' }, ...group }],
+        },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+    return { engineArguments: read(argumentsFile).trim().split(' '), listed: read(listFile) };
+  };
+
+  it('sends the project utils module as the fallback and keeps the import-following scope', async () => {
+    const { engineArguments, listed } = await run({
+      settings: { 'testing-library/utils-module': 'own-render' },
+    });
+    expect(engineArguments).toContain('--testing-library-scope');
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(RULE);
+    expect(listed).toContain('testing-library/fallback-utils-module=own-render');
+  });
+
+  it('sends an empty fallback for a group without settings', async () => {
+    const { engineArguments, listed } = await run({});
+    expect(engineArguments).toContain('--testing-library-scope');
+    expect(listed).toContain('testing-library/fallback-utils-module=\n');
+  });
+
+  it('keeps the rule on the bridge when the group sets another testing-library setting', async () => {
+    const { engineArguments } = await run({
+      settings: {
+        'testing-library/utils-module': 'own-render',
+        'testing-library/custom-renders': ['renderApp'],
+      },
+    });
+    expect(engineArguments).not.toContain('--testing-library-scope');
   });
 });
 
