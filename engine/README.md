@@ -1201,8 +1201,7 @@ Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/
 - UNENCRYPTED_SOCKET, UNENCRYPTED_SERVER_SOCKET and DEFAULT_HTTP_CLIENT (priority 2): each call of a constructor of
   `java.net.Socket`, `java.net.ServerSocket` and the no-argument one of Apache HttpClient's `DefaultHttpClient`:
   `new`, an anonymous class, and a direct subclass's constructors (`super(..)` written or not). The socket message
-  names the class whose code makes the call (the anonymous class for one). Factories are not calls. The body of an
-  enum constant is not followed yet (#2796).
+  names the class whose code makes the call (the anonymous class for one, an enum constant with a body too). Factories are not calls.
 - INSECURE_SMTP_SSL (priority 1, with FindSecBugs' leading space and spelling): each `setSSLOnConnect(true)` in a
   method that never calls `setSSLCheckServerIdentity(true)` written against the same class, for calls written
   against Commons Email's `Email`, `MultiPartEmail`, `HtmlEmail` or `ImageHtmlEmail` (not `SimpleEmail`, not a
@@ -1230,7 +1229,7 @@ measured and left to the engine like the crypto patterns. Servlet's `javax` and 
   constant `true` counts (a constant `?:` or `final` constant local too), wherever the call is. Parentheses and a
   cast between the `new` and the local do not matter; a cookie returned, passed or stored without a local is not
   followed. On the line of the `new`. Lambdas, static initializers and the initializers a constructor runs are
-  methods like any other. Code javac leaves out (a `catch` of an empty `try`) is still read (#2796).
+  methods like any other. A `catch` of a `try` whose body makes no code is left out, as javac leaves it out.
 - COOKIE_PERSISTENT (priority 2): `setMaxAge(age)` written against `Cookie` itself with an age of 31536000 seconds
   or more, the age judged as the crypto names are (`int` and `Integer` fields and locals too, arithmetic of known
   numbers, `x++`, `x--` and `x op= v`, casts to `int` or `long`, `Integer.valueOf`; a `for` loop's update makes its

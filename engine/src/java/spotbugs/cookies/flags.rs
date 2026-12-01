@@ -5,14 +5,15 @@
 //! count, and one on a variable that later reuses the slot counts for every cookie stored there before. Only the
 //! constant `true` (a `final` constant local too) counts, wherever the call is (in a branch too). A cookie returned or passed on without a local,
 //! or stored in a field, is not followed. Priority 2, on the line of the `new`, once per line and method. Lambdas,
-//! static initializers and the instance initializers a constructor runs are methods like any other.
+//! static initializers and the instance initializers a constructor runs are methods like any other. A `catch` of a `try` whose body
+//! makes no code is left out, as javac leaves it out.
 use super::super::Context;
 use super::super::dead::slots::{Layout, layout};
 use super::super::idioms::encoding::written_owner;
 use super::super::taint::lines::line as invoke_line;
 use super::super::place;
 use super::super::classes::lines::delegates;
-use super::super::idioms::Compiled;
+use super::super::idioms::{Compiled, writes_nothing};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::has_modifier;
 use tree_sitter::Node;
@@ -48,6 +49,14 @@ fn stored(context: &Context, layout: &Layout, creation: Node) -> Option<u16> {
         }
         _ => None,
     }
+}
+
+/// Whether the node is in a `catch` of a `try` whose body makes no code: javac writes no handler for it.
+fn in_dropped_handler(context: &Context, node: Node) -> bool {
+    std::iter::successors(parent(node), |holder| parent(*holder)).any(|holder| {
+        holder.kind() == "catch_clause"
+            && parent(holder).is_some_and(|attempt| attempt.kind() == "try_statement" && attempt.child_by_field_name("body").is_some_and(|body| writes_nothing(context, body)))
+    })
 }
 
 fn cookie(context: &Context, node: Node) -> Option<String> {
@@ -105,7 +114,7 @@ fn method<'a>(context: &Context<'a>, own: &str, class: Node<'a>, method: &Compil
     let nodes = &method.nodes;
     let mut seen: Vec<(&str, usize)> = Vec::new();
     for creation in nodes.iter().copied().filter(|node| node.kind() == "object_creation_expression") {
-        let Some(class_name) = cookie(context, creation) else { continue };
+        let Some(class_name) = cookie(context, creation).filter(|_| !in_dropped_handler(context, creation)) else { continue };
         let Some(slot) = stored(context, &layout, creation) else { continue };
         for (pattern, name, message) in FLAGS {
             let set = flagged(context, own, &layout, nodes, name, &class_name).into_iter().any(|(at, after)| at == slot && after > creation.start_byte());

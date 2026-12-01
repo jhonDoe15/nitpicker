@@ -80,7 +80,7 @@ pub fn compiled<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<Co
         }
     }
     if constructors == 0 && !interface && !instance.is_empty() {
-        let label = if class.kind() == "object_creation_expression" { Some(names::anonymous(context, own, class)) } else { member_label(context, own, class, class) };
+        let label = if matches!(class.kind(), "object_creation_expression" | "enum_constant") { Some(names::anonymous(context, own, class)) } else { member_label(context, own, class, class) };
         let nodes = collect(&instance, &mut lambdas);
         if let Some(label) = label {
             out.push(Compiled { label, member: class, nodes, lambda: false });
@@ -113,6 +113,8 @@ pub fn called(context: &Context, class: &str, name: &str, parameters: &[crate::j
     }
     format!("{shown}.{name}({})", listed.join(", "))
 }
+
+pub use control::writes_nothing;
 
 pub fn idioms<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(&[outer::PATTERN, iterators::PATTERN, encoding::PATTERN, control::USELESS, control::NEXT_LINE]) {
