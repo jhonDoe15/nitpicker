@@ -269,6 +269,23 @@ pub fn duplicated(node: Node, kind: &Option<Type>) -> bool {
     reference && node.kind() == "assignment_expression" && used(node)
 }
 
+/// A used compound assignment to a `byte`, `short` or `char` (`s += 1` is `iadd`, `i2s`, `dup`, `istore`): SpotBugs
+/// does not report its store.
+pub fn narrowed(context: &Context, node: Node, kind: &Option<Type>) -> bool {
+    let compound = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) != "=");
+    node.kind() == "assignment_expression" && compound && used(node) && matches!(kind, Some(Type::Primitive("byte" | "short" | "char")))
+}
+
+/// A used assignment of a constant: the constant is `dup`ed and stored, and SpotBugs does not report that store of a
+/// local when a later store overwrites it.
+pub fn dup_constant(context: &Context, layout: &Layout, node: Node, kind: &Option<Type>) -> bool {
+    let plain = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
+    if node.kind() != "assignment_expression" || !plain || !used(node) {
+        return false;
+    }
+    node.child_by_field_name("right").is_some_and(|right| matches!(of(context, layout, right, kind), Value::Constant { .. }))
+}
+
 /// Whether a value is boxed or unboxed on its way into a variable: a call to `valueOf` or to `intValue` and the like.
 pub fn boxes(to: &Option<Type>, from: &Option<Type>) -> bool {
     match (to, from) {
