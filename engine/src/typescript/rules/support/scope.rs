@@ -269,6 +269,9 @@ impl<'a, 's> Scopes<'a, 's> {
         };
         let span = declared.span();
         let block = if matches!(declared, AstKind::Program(_)) { Some(self.view.program()) } else { self.blocks.get(&(span.start, span.end)).map(|index| self.view.at(*index)) };
+        // oxc scopes a catch clause with its parameter and its body as one scope held by the body; ESLint's catch
+        // scope has the clause as its block.
+        let block = block.map(|node| node.parent().filter(|clause| node.is("BlockStatement") && clause.is("CatchClause") && clause.node("body") == Some(node)).unwrap_or(node));
         block.map(|node| (kind, node))
     }
 
@@ -332,5 +335,22 @@ mod tests {
     #[test]
     fn a_value_declaration_is_found_either_way() {
         assert_eq!(answers("a.ts", "declare function load(id: string): number;\ninterface load { cached: boolean }\nload('a');", "load"), (true, true));
+    }
+
+    #[test]
+    fn a_catch_parameter_is_scoped_by_its_clause() {
+        crate::typescript::with_parsed("a.ts", "try {} catch (e) { e; }", |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let parameter = view.nodes().find(|node| node.is("Identifier") && node.name().as_deref() == Some("e")).expect("identifier");
+            let (kind, block) = scopes.scope_of(scopes.variable_named(parameter).expect("variable")).expect("scope");
+            assert_eq!((kind, block.kind()), (ScopeKind::Block, "CatchClause"));
+        });
+    }
+
+    #[test]
+    fn top_level_await_before_a_newline_is_one_expression_in_a_module() {
+        crate::typescript::with_parsed_module("a.mts", "await\nx;", |file| assert_eq!(file.program.body.len(), 1));
     }
 }

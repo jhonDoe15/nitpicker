@@ -11,6 +11,7 @@ fn cases() -> Vec<(&'static str, String, bool)> {
     vec![
         ("open_brace.ts", format!("tag`{KEY}\\u{{`;"), true),
         ("octal.ts", format!("tag`{KEY}\\1`;"), true),
+        ("leading_zero_octal.ts", format!("tag`{KEY}\\01`;"), true),
         ("big_code_point.ts", format!("tag`{KEY}\\u{{110000}}`;"), true),
         ("escaped_backslash_before_x.ts", format!("tag`{KEY}\\\\x`;"), false),
         ("untagged_valid.ts", format!("const a = `{KEY}\\u0041`;"), true),

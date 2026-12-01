@@ -147,3 +147,17 @@ x; }
 const o = (x) => { class x {}
 async function x() {}
 x; };
+=== annex-b-block-function.js
+function f(b) { { function a() {} } a; }
+=== type-and-namespace.ts
+type x = 1; namespace x {} x;
+=== 109.cjs
+function o() { x: ;
+{ function x() {} }
+x; }
+=== 120.cjs
+function o() { { function x() {} }
+function x() {}
+x; }
+=== 130.cjs
+function f({a}, a) { return function g() { { function a() {} } a; }; }

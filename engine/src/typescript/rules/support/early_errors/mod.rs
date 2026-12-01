@@ -1,6 +1,7 @@
 //! The parse and semantic errors that make a file `!parse`: those typescript-estree also refuses. The TypeScript
 //! parser leaves `await` and `yield` placement, redeclarations, class members declared twice, private names outside
 //! a class and `??` mixed with `&&` or `||` to the type checker, so a file with only those errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
+mod divergences;
 mod redeclarations;
 mod syntax;
 
@@ -39,6 +40,9 @@ pub fn parsed(file: &ParsedFile) -> Verdict {
 }
 
 pub fn refused(built: &SemanticBuilderReturn) -> bool {
+    if divergences::differs(&built.semantic) {
+        return true;
+    }
     if built.diagnostics.is_empty() {
         return false;
     }
