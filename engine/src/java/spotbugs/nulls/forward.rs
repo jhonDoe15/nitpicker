@@ -335,14 +335,16 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         "variable_declarator" | "assignment_expression"
                     )
                 });
-                State::of(
-                    NULL,
-                    self.origin(
-                        step.id(),
-                        Kind::Constant,
-                        if stored { None } else { Some("null") },
-                    ),
-                )
+                // A cast `null` is a value SpotBugs cannot name: its message and place say "?".
+                let cast = parent(step).is_some_and(|above| above.kind() == "cast_expression");
+                let name = if stored {
+                    None
+                } else if cast {
+                    Some("?")
+                } else {
+                    Some("null")
+                };
+                State::of(NULL, self.origin(step.id(), Kind::Constant, name))
             }
             "method_invocation" if self.unit.nonnull_calls.contains_key(&step.id()) => {
                 self.created(step)

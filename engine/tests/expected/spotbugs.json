@@ -15489,5 +15489,6 @@
 ["dead_records_finally/p/E.java", "DLS_DEAD_LOCAL_STORE", 8, "Dead store to s in p.E$C5.equals(Object)"],
 ["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 8, "p.E$C5.equals(Object) checks for operand being a Long"],
 ["dead_records_finally/p/E.java", "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS", 8, "p.E$C5.equals(Object) checks for operand being a E$P"],
-["dead_records_finally/p/E.java", "NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT", 8, "p.E$C5.equals(Object) does not check for null argument"]
+["dead_records_finally/p/E.java", "NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT", 8, "p.E$C5.equals(Object) does not check for null argument"],
+["null_cast/p/D.java", "NP_ALWAYS_NULL", 5, "Null pointer dereference of ? in p.D.nulls(Runnable)"]
 ]
