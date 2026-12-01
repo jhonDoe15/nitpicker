@@ -15,7 +15,7 @@ const USE_MUTATION = 'useMutation';
 const UNKNOWN = 'unknown';
 const hookNamePattern = /^use[A-Z][A-Za-z0-9]*$/u;
 const optionsName = /opt|config|handlers|callbacks/iu;
-const centralHandler =
+export const centralHandler =
   /new\s+MutationCache\s*\(\s*\{[^]{0,400}?\bonError\b|\bmutations\s*:\s*\{[^}]{0,400}?\bonError\b/u;
 
 function importedFrom(definitions: readonly TSESLint.Scope.Definition[]): string | undefined {

@@ -189,4 +189,26 @@ describe('conditions the engine asks about', () => {
       true,
     ]);
   });
+
+  it('tells the mutation rule whether the project sets one error handler for every mutation', () => {
+    const noCentralHandler = condition('react-mutation-drops-failure', 'no-central-mutation-handler');
+    const answerFor = (client: string | undefined): boolean => {
+      const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-mutations-')));
+      mkdirSync(path.join(directory, 'src'));
+      writeFileSync(path.join(directory, 'package.json'), '{}');
+      if (client !== undefined) {
+        writeFileSync(path.join(directory, 'src/client.ts'), client);
+      }
+      try {
+        return noCentralHandler('', path.join(directory, 'src/panel.tsx'));
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+
+    expect([
+      answerFor(undefined),
+      answerFor('export const cache = new MutationCache({ onError: report });'),
+    ]).toEqual([true, false]);
+  });
 });

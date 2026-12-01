@@ -1,0 +1,146 @@
+[
+ [
+  "hooks.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  12,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  12,
+  49
+ ],
+ [
+  "hooks.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  15,
+  10,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  15,
+  53
+ ],
+ [
+  "hooks.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  18,
+  26,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  18,
+  69
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  56,
+  11,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  56,
+  62
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  58,
+  35,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  58,
+  83
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  61,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  61,
+  79
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  63,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  63,
+  41
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  65,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  65,
+  49
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  66,
+  29,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  66,
+  82
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  70,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  70,
+  55
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  71,
+  24,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  71,
+  76
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  73,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  73,
+  49
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  74,
+  29,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  74,
+  82
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  77,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  77,
+  46
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  78,
+  3,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  78,
+  47
+ ],
+ [
+  "panel.tsx",
+  "nitpicker/react-mutation-drops-failure",
+  88,
+  11,
+  "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation.",
+  88,
+  48
+ ]
+]

@@ -15,6 +15,8 @@ import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
+import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
+import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
 import { kebab, runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
@@ -251,6 +253,15 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     { facts: (_filename, options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
   ],
   ['react-test-no-implementation-details', {}],
+  [
+    'react-mutation-drops-failure',
+    {
+      conditions: {
+        'no-central-mutation-handler': (_value, filename) =>
+          !projectSourceMatches(filename, centralHandler),
+      },
+    },
+  ],
   ['require-client-timeout', {}],
   ['require-error-listener', {}],
   ['require-http-timeout', { facts: optionFacts('fetch', 'nodeFetchTimeout', 'projectDefaults') }],
