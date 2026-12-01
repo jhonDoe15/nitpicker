@@ -72,7 +72,7 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>
         "unary_expression" if operator == Some("!") => Value::Constant { wide: false },
         "ternary_expression" | "switch_expression" => {
             let null_test = value.kind() == "ternary_expression"
-                && boolean_arms(value)
+                && boolean_arms(context, value)
                 && value.child_by_field_name("condition").is_some_and(|condition| tests(context, condition) == Some(true));
             match last_arm(value).map(|last| of(context, layout, last, target)) {
                 Some(Value::Copy(_) | Value::Field) | None => Value::Other,
@@ -185,9 +185,15 @@ fn field(context: &Context, layout: &Layout, node: Node) -> Value {
     }
 }
 
-fn boolean_arms(node: Node) -> bool {
-    let arms = (node.child_by_field_name("consequence").map(unwrap), node.child_by_field_name("alternative").map(unwrap));
-    matches!(arms, (Some(a), Some(b)) if matches!((a.kind(), b.kind()), ("true", "false") | ("false", "true")))
+/// Whether the arms are `true` and `false`, or `1` and `0`, which compile to the same instructions.
+fn boolean_arms(context: &Context, node: Node) -> bool {
+    let bit = |arm: Option<Node>| match unwrap(arm?).kind() {
+        "true" => Some(1),
+        "false" => Some(0),
+        "decimal_integer_literal" => context.text(unwrap(arm?)).parse::<u8>().ok().filter(|value| *value <= 1),
+        _ => None,
+    };
+    matches!((bit(node.child_by_field_name("consequence")), bit(node.child_by_field_name("alternative"))), (Some(a), Some(b)) if a != b)
 }
 
 /// The value under the casts the compiler writes no instruction for.

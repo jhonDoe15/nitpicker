@@ -273,13 +273,15 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 continue;
             }
             let message = format!("Null pointer dereference of {name} in {label}");
+            // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
+            let thrown = strip(first.at).kind() == "identifier" && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
             context.report_listed(
                 ALWAYS,
                 first.at,
                 at,
                 message,
                 place,
-                1,
+                if thrown { 2 } else { 1 },
                 vec![name, label.to_string()],
             );
         } else {
