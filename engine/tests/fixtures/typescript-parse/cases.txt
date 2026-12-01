@@ -712,3 +712,43 @@ x) => 1 }
 async function g() { (await) => 1 }
 === await-regex-body.ts
 async function g() { await /x/ }
+=== early-delete.ts
+"use strict"; delete a;
+=== early-use-strict-params.ts
+function f(a = 1) { "use strict"; }
+=== early-two-constructors.ts
+class C { constructor() {} constructor() {} }
+=== early-private-twice.ts
+class C { #a; #a; }
+=== early-super-call.ts
+super();
+=== early-super-member.ts
+super.x;
+=== early-super-underived.ts
+class C { constructor() { super(); } }
+=== early-break.ts
+break;
+=== early-continue.ts
+continue;
+=== early-undefined-label.ts
+a: { break b; }
+=== early-let-name.ts
+let let = 1;
+=== early-let-name.cjs
+let let = 1;
+=== early-const-let-name.ts
+const let = 1;
+=== early-abstract-method.ts
+class C { abstract m(): void; }
+=== early-abstract-property.ts
+class C { abstract p: number; }
+=== early-missing-implementation.ts
+class C { m(): void; }
+=== early-export-assignment.ts
+export = x; export const y = 1;
+=== early-decorated-abstract-method.ts
+class C { @d abstract m(): void; }
+=== early-decorated-abstract-accessor.ts
+const C = class { @d abstract accessor p: number; };
+=== early-decorated-overload.ts
+class C { @d m(): void; @d m() {} }

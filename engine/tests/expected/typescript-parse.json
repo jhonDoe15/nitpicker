@@ -92,5 +92,8 @@
  "predicate-function.ts",
  "predicate-var.ts",
  "await-default-newline.ts",
- "await-param.ts"
+ "await-param.ts",
+ "early-decorated-abstract-method.ts",
+ "early-decorated-abstract-accessor.ts",
+ "early-decorated-overload.ts"
 ]

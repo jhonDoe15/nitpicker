@@ -191,6 +191,8 @@ impl<'a> Visit<'a> for Check<'_> {
         let modifiers = self.modifiers(&it.decorators, it.span, &it.key);
         self.refused |= modifiers.iter().any(|word| matches!(*word, "default" | "readonly" | "in" | "out"));
         self.refused |= it.kind == MethodDefinitionKind::Constructor && !it.decorators.is_empty();
+        // A decorated method without a body is an overload, and TypeScript refuses decorators on those.
+        self.refused |= !it.decorators.is_empty() && it.value.body.is_none();
         let implemented = it.kind != MethodDefinitionKind::Get && it.value.body.is_some();
         if implemented && self.declarations.last() == Some(&true) {
             let parameters = &it.value.params;
@@ -201,7 +203,11 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_property_definition(&mut self, it: &PropertyDefinition<'a>) {
-        self.refused |= self.modifiers(&it.decorators, it.span, &it.key).contains(&"default");
+        let modifiers = self.modifiers(&it.decorators, it.span, &it.key);
+        let (default, abstracted) = (modifiers.contains(&"default"), modifiers.contains(&"abstract"));
+        self.refused |= default;
+        // TypeScript does not take a decorator on an abstract member of a class expression.
+        self.refused |= !it.decorators.is_empty() && abstracted && self.declarations.last() == Some(&false);
         match &it.value {
             Some(value) => {
                 self.functions.push(Scope { awaiting: false, plain: false, in_parameters: false });
@@ -213,7 +219,10 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_accessor_property(&mut self, it: &AccessorProperty<'a>) {
-        self.refused |= self.modifiers(&it.decorators, it.span, &it.key).contains(&"default");
+        let modifiers = self.modifiers(&it.decorators, it.span, &it.key);
+        let (default, abstracted) = (modifiers.contains(&"default"), modifiers.contains(&"abstract"));
+        self.refused |= default;
+        self.refused |= !it.decorators.is_empty() && abstracted && self.declarations.last() == Some(&false);
         match &it.value {
             Some(value) => self.nest(value.span(), |check| walk::walk_accessor_property(check, it)),
             None => walk::walk_accessor_property(self, it),

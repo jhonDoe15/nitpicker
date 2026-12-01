@@ -107,8 +107,6 @@ const enum x { A }
 x; }
 === 133.ts
 const f = (a, ...a) => { enum a {} a; };
-=== 161.ts
-export default class { @d abstract p: number; }
 === 162.ts
 declare class C { @d [k]() {} }
 === 192.ts
@@ -161,3 +159,12 @@ function x() {}
 x; }
 === 130.cjs
 function f({a}, a) { return function g() { { function a() {} } a; }; }
+=== assign-optional-chain.ts
+// oxc stops at the invalid assignment target and leaves no tree to lint
+a?.b = 1;
+=== assign-literal.ts
+// oxc stops at the invalid assignment target and leaves no tree to lint
+1 = 2;
+=== regex-repeated-flag.ts
+// oxc stops at the repeated regular expression flag and leaves no tree to lint
+/a/gg;
