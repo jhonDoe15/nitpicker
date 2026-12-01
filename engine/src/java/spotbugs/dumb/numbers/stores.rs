@@ -49,6 +49,12 @@ pub fn writes<'t>(context: &Context, body: Node<'t>, name: &str) -> Vec<Node<'t>
 
 /// Which of the writes of a local reach a use, as `stores` counts them.
 pub fn reaching<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>) -> Vec<Node<'t>> {
+    reaching_from(usage, writes, body, &|store| always_before(store, usage, body).then(|| store.start_byte()))
+}
+
+/// `reaching` with the caller's own idea of a write that always runs: `floor` gives the position from which the writes
+/// reach the use (a write's own start, or the start of the `if`/`else` that stores on both sides), or `None` when it is conditional.
+pub fn reaching_from<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>, floor: &dyn Fn(Node<'t>) -> Option<usize>) -> Vec<Node<'t>> {
     let mut found: Vec<(usize, Node)> = Vec::new();
     for node in writes.iter().copied() {
         let at = if node.end_byte() <= usage.start_byte() { Some(node.start_byte()) } else { loop_start(usage, node, body) };
@@ -57,9 +63,8 @@ pub fn reaching<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>) -> Vec
         }
     }
     found.sort_by_key(|(at, _)| *at);
-    let found: Vec<Node> = found.into_iter().map(|(_, node)| node).collect();
-    let first = found.iter().rposition(|store| store.end_byte() <= usage.start_byte() && always_before(*store, usage, body)).unwrap_or(0);
-    found[first..].to_vec()
+    let start = found.iter().filter(|(_, store)| store.end_byte() <= usage.start_byte()).filter_map(|(_, store)| floor(*store)).max().unwrap_or(0);
+    found.into_iter().filter(|(at, _)| *at >= start).map(|(_, node)| node).collect()
 }
 
 pub fn local(context: &Context, node: Node) -> bool {

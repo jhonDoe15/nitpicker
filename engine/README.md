@@ -1160,7 +1160,7 @@ detectors yet, #2633); their patterns are excluded there and come from the engin
   handed through `new String(..)`, `String.valueOf`, `toUpperCase`, `toLowerCase`, `substring` or a method of the
   code's own (also through a local), and for a static field of the same class whose initializer does, or any static
   field a static block sets. It is not reported for an instance field, a static field of another class with an
-  initializer, `w += "S"` or `"DES" + p`. More folds SpotBugs makes are #2767.
+  initializer, `w += "S"` or `"DES" + p`. A string stored in a `try` block or `finally`, on both sides of an `if`/`else`, in a `do` body or by a switch expression, a `final` local read in a lambda, and a `?:` on a constant condition are folded too (a `catch` store is not).
 - CUSTOM_MESSAGE_DIGEST: a class whose direct superclass is `java.security.MessageDigest` (abstract, local and
   anonymous ones too, not `MessageDigestSpi` or a subclass of such a class), on the first line of the class.
 - NULL_CIPHER and HAZELCAST_SYMMETRIC_ENCRYPTION: each call of the constructor of `NullCipher` or Hazelcast's
