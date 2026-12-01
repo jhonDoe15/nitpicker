@@ -402,3 +402,38 @@ pub fn empty_array(context: &Context, value: Node) -> bool {
         _ => false,
     }
 }
+
+/// Classes whose instances SpotBugs counts as a mutable collection when a static field is set to one (measured:
+/// a class that extends one of them counts too, `Vector`, `PriorityQueue`, `ArrayDeque`, the concurrent and the
+/// weak collections do not).
+const MUTABLE_COLLECTIONS: &[&str] = &[
+    "java.util.ArrayList",
+    "java.util.LinkedList",
+    "java.util.HashMap",
+    "java.util.HashSet",
+    "java.util.TreeMap",
+    "java.util.TreeSet",
+    "java.util.IdentityHashMap",
+    "java.util.Hashtable",
+];
+
+/// Whether a stored value is a new mutable collection: a constructor of one of the classes above (an anonymous
+/// subclass included) or `Arrays.asList`. Only the value itself counts, as SpotBugs sees the last call that makes
+/// it: a wrapper such as `Collections.unmodifiableList(new ArrayList<>())`, a local variable or a call to one's own
+/// method does not, and of a `?:` the last branch decides.
+pub fn mutable_collection(context: &Context, value: Node) -> bool {
+    let value = crate::java::types::expr::unwrap(value);
+    match value.kind() {
+        "object_creation_expression" => {
+            let made = value.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
+            let Some(crate::java::types::model::Type::Class(name, _)) = made else { return false };
+            MUTABLE_COLLECTIONS.iter().any(|class| context.resolver.index.is_subtype(&name, class))
+        }
+        "method_invocation" => context
+            .resolver
+            .resolve_call(value)
+            .is_some_and(|call| call.declaring == "java.util.Arrays" && call.method.name == "asList"),
+        "ternary_expression" => value.child_by_field_name("alternative").is_some_and(|last| mutable_collection(context, last)),
+        _ => false,
+    }
+}

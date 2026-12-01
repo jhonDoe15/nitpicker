@@ -1484,7 +1484,8 @@ Open differences, each measured with a lab: SpotBugs also knows JDK classes that
 names (`Comparator.naturalOrder()`, or a run that loads `ObjectInputStream`, makes a serializable `Comparator` known,
 turning a `Comparator` field from priority 2 into 3); the engine does not, so it reports such a field at priority 2.
 
-On the six comparison code bases, SARIF results, same / missed / extra: commons-lang 0 / 0 / 0, MyBatis 4 / 0 / 0,
+On the six comparison code bases, SARIF results of the patterns above except the eight MS_* ones added later (not
+measured there), same / missed / extra: commons-lang 0 / 0 / 0, MyBatis 4 / 0 / 0,
 Guava 41 / 0 / 0, jackson-databind 42 / 0 / 0, javaparser-core 2 / 0 / 0, Nacos 82 / 0 / 0. `SerializableIdiom`
 still runs in SpotBugs for its other patterns.
 
@@ -1620,27 +1621,43 @@ a `switch` written as a statement each start a statement of their own).
   counts; a constructor, the static initializer, a method named `init` or `initialize`, and nested, local or
   anonymous classes do not. The finding sits on the first load or store of the field SpotBugs meets in the whole
   run, in the classes' visiting order (see `order.rs`), in the file of the class that makes it.
-- MS_SHOULD_BE_FINAL and MS_PKGPROTECT, level `note`: a public or protected static field of a class whose compiled
-  form is public (a member class declared public or protected, or a member of an interface counts; interfaces
-  themselves report other patterns). Without a load anywhere in the run the finding has priority 3, which SpotBugs
-  hides. A final field is MS_PKGPROTECT (priority 2) when it is an array not known to be empty (`{}`, `new T[0]`).
-  A field stored outside its class's static initializer is MS_PKGPROTECT (priority 2). Otherwise an array not
-  known to be empty or a `Hashtable` is MS_FINAL_PKGPROTECT, a field the static initializer stores more than
-  once is MS_SHOULD_BE_REFACTORED_TO_BE_FINAL, and the rest are MS_SHOULD_BE_FINAL: priority 1 for a non-array
-  object, else 2. A load or store by a class of another package turns MS_PKGPROTECT into MS_MUTABLE_ARRAY or
-  MS_CANNOT_BE_FINAL. The finding sits on the first load or store of the field in any class's static initializer
-  (field initializers and enum constants included), in visiting order, or on no line.
+- The ten MS_* patterns of `MutableStaticFields`, level `note`: a public or protected static field of a class whose
+  compiled form is public (a member class declared public or protected, or a member of an interface counts; the
+  fields of an interface are final). Without a load anywhere in the run the finding has priority 3, which
+  SpotBugs hides. A class of another package that loads or stores the field makes the field "abroad".
+  - A final field that is an array not known to be empty (`{}`, `new T[0]`): MS_MUTABLE_ARRAY when abroad
+    (priority 2 for a primitive element type, else 1), else MS_PKGPROTECT (priority 2), MS_OOI_PKGPROTECT in an
+    interface.
+  - A final `Hashtable`, by its declared type: MS_MUTABLE_HASHTABLE (priority 2) when abroad, else
+    MS_MUTABLE_COLLECTION_PKGPROTECT, MS_OOI_PKGPROTECT in an interface.
+  - A final field of a `Collection` or `Map` type set to a new `ArrayList`, `LinkedList`, `HashMap`, `HashSet`,
+    `TreeMap`, `TreeSet`, `IdentityHashMap` or `Hashtable` (a subclass counts, an anonymous one too) or to
+    `Arrays.asList(..)`: MS_MUTABLE_COLLECTION (priority 1) when abroad, else MS_MUTABLE_COLLECTION_PKGPROTECT
+    (priority 2), MS_OOI_PKGPROTECT in an interface. Only the value counts: `Vector`, `ArrayDeque`, the
+    concurrent collections, `Collections.unmodifiableList(new ArrayList<>())`, `List.of`, a local variable, a call
+    to a method of the code base and a field typed `Object` are quiet, and of a `?:` the last branch decides.
+  - A non-final field stored outside its class's static initializer: MS_PKGPROTECT (priority 2); when abroad
+    MS_MUTABLE_ARRAY or MS_MUTABLE_HASHTABLE (priority 1) for those types, else MS_CANNOT_BE_FINAL (priority 2).
+  - Otherwise a non-final array not known to be empty or a `Hashtable` is MS_FINAL_PKGPROTECT (priority 2), or
+    when abroad MS_MUTABLE_ARRAY or MS_MUTABLE_HASHTABLE (priority 1). A field the static initializer stores more
+    than once is MS_SHOULD_BE_REFACTORED_TO_BE_FINAL, and the rest are MS_SHOULD_BE_FINAL: both priority 1 for a
+    non-array object, else 2.
+
+  The finding sits on the first load or store of the field in any class's static initializer (field initializers
+  and enum constants included), in visiting order, or on no line.
 - SS_SHOULD_BE_STATIC, priority 2, level `note`: a final instance field of a primitive type or `String` set to a
   compile-time constant, in any class (nested, local, anonymous and enums too), on the first line of the field's
   declaration, annotations included. The constant may use other such fields of the class (`final int e = a + 1;`).
 
-On the six comparison code bases, SARIF results, same / missed / extra: commons-lang 5 / 0 / 0, MyBatis 1 / 0 / 0,
+On the six comparison code bases, SARIF results of the patterns above except the eight MS_* ones added later (not
+measured there), same / missed / extra: commons-lang 5 / 0 / 0, MyBatis 1 / 0 / 0,
 Guava 0 / 0 / 0, jackson-databind 5 / 1 / 1, javaparser-core 13 / 0 / 0, Nacos 39 / 0 / 0. The jackson-databind
 difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `PotentialCreators` before
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes`, `MutableStaticFields` and `UnreadFields` still run in SpotBugs for their other patterns.
+`FindPublicAttributes` and `UnreadFields` still run in SpotBugs for their other patterns; `MutableStaticFields` is
+omitted from SpotBugs.
 
 ### Boolean reference comparisons
 
@@ -1679,7 +1696,8 @@ such a loop, and a comparison in a `finally` block still give two places. An ini
 is named after that body's constructor (`new p.E$1(String, int)`), and a record's component read in its methods is
 its final field.
 
-On the six comparison code bases, SARIF results, same / missed / extra: commons-lang 1 / 0 / 0, jackson-databind
+On the six comparison code bases, SARIF results of the patterns above except the eight MS_* ones added later (not
+measured there), same / missed / extra: commons-lang 1 / 0 / 0, jackson-databind
 15 / 0 / 0, the other four 0 / 0 / 0. Differences left on hand-written edge cases (final fields where values meet,
 the line of a merged finding, `var` loop variables, pattern switch guards) are in #2599. `FindRefComparison` still runs in SpotBugs for its other patterns.
 

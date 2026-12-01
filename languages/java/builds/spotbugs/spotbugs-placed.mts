@@ -238,6 +238,38 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Field should be package protected',
     levels: { 2: NOTE },
   },
+  MS_FINAL_PKGPROTECT: {
+    text: 'Field should be both final and package protected',
+    levels: { 2: NOTE },
+  },
+  MS_SHOULD_BE_REFACTORED_TO_BE_FINAL: {
+    text: "Field isn't final but should be refactored to be so",
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  MS_MUTABLE_HASHTABLE: {
+    text: 'Field is a mutable Hashtable',
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  MS_OOI_PKGPROTECT: {
+    text: 'Field should be moved out of an interface and made package protected',
+    levels: { 2: NOTE },
+  },
+  MS_MUTABLE_ARRAY: {
+    text: 'Field is a mutable array',
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  MS_CANNOT_BE_FINAL: {
+    text: "Field isn't final and cannot be protected from malicious code",
+    levels: { 2: NOTE },
+  },
+  MS_MUTABLE_COLLECTION: {
+    text: 'Field is a mutable collection',
+    levels: { 1: NOTE },
+  },
+  MS_MUTABLE_COLLECTION_PKGPROTECT: {
+    text: 'Field is a mutable collection which should be package protected',
+    levels: { 2: NOTE },
+  },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
     levels: { 2: NOTE },
