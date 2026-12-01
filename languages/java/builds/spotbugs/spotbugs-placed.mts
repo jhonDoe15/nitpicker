@@ -46,6 +46,8 @@ export const INJECTIONS: readonly string[] = [
   'LDAP_INJECTION',
   'SCALA_PATH_TRAVERSAL_IN',
   'SCALA_COMMAND_INJECTION',
+  'UNVALIDATED_REDIRECT',
+  'URLCONNECTION_SSRF_FD',
 ];
 
 export const PLACED: Readonly<Record<string, Placed>> = {
@@ -267,6 +269,11 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: INJECTION_LEVELS,
   },
   SCALA_COMMAND_INJECTION: { text: 'Potential Command Injection (Scala)', levels: INJECTION_LEVELS },
+  UNVALIDATED_REDIRECT: { text: 'Unvalidated Redirect', levels: INJECTION_LEVELS },
+  URLCONNECTION_SSRF_FD: {
+    text: 'URLConnection Server-Side Request Forgery (SSRF) and File Disclosure',
+    levels: INJECTION_LEVELS,
+  },
   NM_METHOD_NAMING_CONVENTION: {
     text: 'Method names should start with a lower case letter',
     levels: { 2: NOTE },

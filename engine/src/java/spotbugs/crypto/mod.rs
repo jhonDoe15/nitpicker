@@ -10,7 +10,7 @@ mod hex;
 pub mod material;
 mod shapes;
 pub mod summary;
-mod values;
+pub(in crate::java::spotbugs) mod values;
 
 use super::idioms::{Compiled, compiled};
 use super::taint::lines::line as invoke_line;

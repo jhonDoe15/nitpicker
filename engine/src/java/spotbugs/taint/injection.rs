@@ -7,7 +7,11 @@
 //!   constructors count too: `new Sub(path)` of a `File` subclass is a sink, and so is its `super(path)`.
 //! - The finding names the call as compiled: the class the call names, with the method's descriptor.
 //! - With several sink positions, the last position whose value is not a safe value that comes from no parameter
-//!   decides the finding alone, as a single sink argument would.
+//!   decides the finding alone, as a single sink argument would. The receiver of a `this` sink comes after the
+//!   arguments.
+//! - The redirect and outgoing-request patterns come from FindSecBugs plugin detectors, which match the class a call
+//!   names exactly (`exact` rows): a wrapper or another implementation of the response is no sink. A header is a
+//!   redirect only when its name is the constant `Location` in any case.
 use crate::engine::source::children;
 use crate::java::spotbugs::Context;
 use crate::java::spotbugs::names;
@@ -27,10 +31,23 @@ pub const PATTERNS: &[&str] = &[
     "LDAP_INJECTION",
     "SCALA_PATH_TRAVERSAL_IN",
     "SCALA_COMMAND_INJECTION",
+    "UNVALIDATED_REDIRECT",
+    "URLCONNECTION_SSRF_FD",
 ];
 
-/// The rows of one class and method: the pattern and its sink positions, or `None` for a method that is not a sink.
-type Rows = HashMap<(String, String, String), Option<(&'static str, Vec<usize>)>>;
+/// One sink row: the pattern, the argument positions, and whether the receiver (`this`) is a sink, the call is a
+/// header whose name must be `Location` (`header`), or only a call that names this very class counts (`exact`).
+#[derive(Clone)]
+struct Row {
+    pattern: &'static str,
+    positions: Vec<usize>,
+    receiver: bool,
+    header: bool,
+    exact: bool,
+}
+
+/// The rows of one class and method, or `None` for a method that is not a sink.
+type Rows = HashMap<(String, String, String), Option<Row>>;
 
 fn rows() -> &'static Rows {
     static ROWS: OnceLock<Rows> = OnceLock::new();
@@ -39,24 +56,29 @@ fn rows() -> &'static Rows {
         for line in include_str!("injection-sinks.tsv").lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
             let parts: Vec<&str> = line.split('\t').collect();
             let [pattern, owner, name, parameters, positions] = parts[..] else { continue };
-            let positions: Vec<usize> = positions.split(',').filter_map(|position| position.parse().ok()).collect();
-            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| (*pattern, positions));
+            let tokens: Vec<&str> = positions.split(',').collect();
+            let flag = |name: &str| tokens.contains(&name);
+            let (receiver, header, exact) = (flag("this"), flag("header"), flag("exact"));
+            let positions: Vec<usize> = tokens.iter().filter_map(|position| position.parse().ok()).collect();
+            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row { pattern, positions, receiver, header, exact });
             rows.insert((owner.to_string(), name.to_string(), parameters.to_string()), found);
         }
         rows
     })
 }
 
-/// A sink call: the pattern, the positions of its sink arguments, and the call as the finding names it.
+/// A sink call: the pattern, the positions of its sink arguments, whether its receiver is a sink and whether it
+/// is a header call, and the call as the finding names it.
 pub struct Sink {
     pub pattern: &'static str,
     pub positions: Vec<usize>,
+    pub receiver: bool,
+    pub header: bool,
     pub named: String,
 }
 
-/// The pattern and sink positions of a method named on a value of class `start`, from the nearest class on the
-/// way up that has a row for it.
-fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<(&'static str, Vec<usize>)> {
+/// The row of a method named on a value of class `start`, from the nearest class on the way up that has one.
+fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<Row> {
     let rows = rows();
     let mut pending = VecDeque::from([start.to_string()]);
     let mut seen = HashSet::new();
@@ -65,6 +87,9 @@ fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<(
             continue;
         }
         if let Some(found) = rows.get(&(class.clone(), name.to_string(), parameters.to_string())) {
+            if found.as_ref().is_some_and(|row| row.exact) && class != start {
+                continue;
+            }
             return found.clone();
         }
         if let Some(info) = context.resolver.index.get(&class) {
@@ -133,11 +158,18 @@ pub fn sink(context: &Context, node: Node, own: &str) -> Option<Sink> {
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let name = if node.kind() == "method_invocation" { call.method.name.clone() } else { "<init>".to_string() };
     let class = owner(context, node, own, &call);
-    let (pattern, positions) = row(context, &class, &name, &parameters.join(","))?;
+    let Row { pattern, positions, receiver, header, .. } = row(context, &class, &name, &parameters.join(","))?;
     let given: String = call.method.parameters.iter().map(|kind| descriptor(context, kind)).collect();
     let returned = if name == "<init>" { "V".to_string() } else { descriptor(context, &call.method.returns) };
     let named = format!("{}.{name}({given}){returned}", names::binary(context, &class).replace('.', "/"));
-    Some(Sink { pattern, positions, named })
+    Some(Sink { pattern, positions, receiver, header, named })
+}
+
+/// Whether the header a call sets is a redirect: its name is the constant `Location`, in any case. A name that is
+/// another constant, or not a constant at all, makes no finding.
+pub fn header_named(context: &Context, node: Node) -> bool {
+    let first = node.child_by_field_name("arguments").map(crate::engine::source::named_children).and_then(|arguments| arguments.into_iter().find(|part| !part.kind().ends_with("comment")));
+    first.is_some_and(|name| matches!(crate::java::spotbugs::crypto::values::held(context, name), crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")))
 }
 
 /// The finding's message, as FindSecBugs words it for the pattern.
@@ -151,6 +183,8 @@ pub fn message(pattern: &str, named: &str) -> String {
         "COMMAND_INJECTION" => format!("This usage of {named} can be vulnerable to Command Injection"),
         "SCALA_PATH_TRAVERSAL_IN" => format!("This Scala API ({named}) reads a file whose location might be specified by user input"),
         "SCALA_COMMAND_INJECTION" => "The command execution could be vulnerable to injection".to_string(),
+        "UNVALIDATED_REDIRECT" => "The following redirection could be used by an attacker to redirect users to a phishing website.".to_string(),
+        "URLCONNECTION_SSRF_FD" => "This web server request could be used by an attacker to expose internal services and filesystem.".to_string(),
         _ => format!("This use of {named} can be vulnerable to LDAP injection"),
     }
 }

@@ -1196,6 +1196,34 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
   on the engine.
 
+#### Redirects and outgoing requests (#2529)
+
+`UNVALIDATED_REDIRECT` and `URLCONNECTION_SSRF_FD` use the same layer, priorities and waiting rules (fixture
+`taint_web`, labs on a fixture of servlet stubs for `javax` and `jakarta` and on every public method and
+constructor of `java.net.URL`, `URI`, `URLConnection` and `HttpURLConnection`). Their messages are fixed text.
+What was measured:
+
+- `HttpServletResponse.sendRedirect(String)` is a sink on its argument, for `javax` and `jakarta` alike. The
+  detectors match the class the call names exactly: a call on `HttpServletResponseWrapper` or on another
+  implementation of the response reports nothing (`exact` rows).
+- `setHeader` and `addHeader(String, String)` are sinks on the value only when the name is the constant
+  `Location`, in any case; a constant that holds it counts, a local too. Any other constant name, and a name that
+  is not a constant (a parameter, a field, a tainted value, a concatenation), report nothing. A tainted value
+  handed straight to the header reports nothing either; a value that comes from a parameter waits for the run, and a
+  caller that hands it a tainted value raises it to priority 1. The engine reads the constant name through the
+  crypto values (`held`), so a name FindSecBugs derives from a call on a constant, such as `LOCATION.toLowerCase()`,
+  is not found.
+- The receiver of `URL.openConnection()`, `openConnection(Proxy)`, `openStream()`, `getContent()` and
+  `getContent(Class[])` is a sink (a `this` position, after the arguments); `openConnection(Proxy)` is a sink on its
+  argument too. A constant receiver reports nothing, `URLConnection.getInputStream()` is no sink, and `URL`,
+  `URI` and `HttpURLConnection` have no other sink.
+- Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
+  `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
+  concatenation with a tainted part is unknown, priority 2.
+- The detectors (`SSRFDetector`, `UnvalidatedRedirectDetector`) are FindSecBugs plugin detectors that
+  `-omitVisitors` cannot name until #2633, so they keep running in SpotBugs and the engine's patterns are excluded
+  there, as for the other injection patterns.
+
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
 10 / 2 / 0, Nacos 246 / 0 / 3. Elasticsearch could not be built for this run. The engine needs the library jars

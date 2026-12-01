@@ -4,6 +4,11 @@
 # at each position, with nitpicker's own sink files (languages/java/gradle/security) in place.
 # pattern, owner, method, erased parameter types, the positions that are sinks (from 0). A call is a sink when the
 # class it names or one of its supertypes has a row for its method; a row with pattern - stops the search there.
+# Positions may also hold tokens: this (the receiver is a sink, after the arguments), header (the call is a redirect
+# only when its first argument is the constant Location, in any case), exact (only a call that names this very class
+# counts, not a subclass or an implementation of it). The redirect and outgoing-request rows were measured by lab runs
+# that hand an unknown value at each position of every public method and constructor of java.net.URL, URI,
+# URLConnection and HttpURLConnection, and of stubs of the javax and jakarta HttpServletResponse and its wrapper.
 -	org.springframework.ldap.core.DirContextAdapter	lookup	java.lang.String	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.lang.String[]	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.util.List	0
@@ -368,3 +373,14 @@ SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.namedparam.NamedParamete
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate	update	java.lang.String,org.springframework.jdbc.core.namedparam.SqlParameterSource,org.springframework.jdbc.support.KeyHolder	0
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate	update	java.lang.String,org.springframework.jdbc.core.namedparam.SqlParameterSource,org.springframework.jdbc.support.KeyHolder,java.lang.String[]	0
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.simple.JdbcClient	sql	java.lang.String	0
+UNVALIDATED_REDIRECT	javax.servlet.http.HttpServletResponse	sendRedirect	java.lang.String	0,exact
+UNVALIDATED_REDIRECT	javax.servlet.http.HttpServletResponse	setHeader	java.lang.String,java.lang.String	1,header,exact
+UNVALIDATED_REDIRECT	javax.servlet.http.HttpServletResponse	addHeader	java.lang.String,java.lang.String	1,header,exact
+UNVALIDATED_REDIRECT	jakarta.servlet.http.HttpServletResponse	sendRedirect	java.lang.String	0,exact
+UNVALIDATED_REDIRECT	jakarta.servlet.http.HttpServletResponse	setHeader	java.lang.String,java.lang.String	1,header,exact
+UNVALIDATED_REDIRECT	jakarta.servlet.http.HttpServletResponse	addHeader	java.lang.String,java.lang.String	1,header,exact
+URLCONNECTION_SSRF_FD	java.net.URL	openConnection		this
+URLCONNECTION_SSRF_FD	java.net.URL	openConnection	java.net.Proxy	0,this
+URLCONNECTION_SSRF_FD	java.net.URL	openStream		this
+URLCONNECTION_SSRF_FD	java.net.URL	getContent		this
+URLCONNECTION_SSRF_FD	java.net.URL	getContent	java.lang.Class[]	this
