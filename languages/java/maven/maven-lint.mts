@@ -222,16 +222,7 @@ function analyzeNextToEngine(
 }
 
 export function runSpotbugs(options: SpotbugsOptions): void {
-  const {
-    module,
-    reportDir,
-    tools,
-    configs,
-    engine,
-    auxClasspath = [],
-    spawn,
-    timeoutMs,
-  } = options;
+  const { module, reportDir, tools, auxClasspath = [], spawn, timeoutMs } = options;
   const report = path.join(reportDir, 'spotbugs.sarif');
   withoutSpotbugsEngineReport(reportDir);
   const auxiliary = auxiliaryEntries(module.outputDirectory, auxClasspath);
@@ -244,7 +235,7 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
   const { settings, started } = settingsNextToEngine(options, auxiliary);
-  const analyze = (added: readonly string[]): void => {
+  function analyze(added: readonly string[]): void {
     runJava({
       tool: 'SpotBugs',
       classpath: tools['spotbugs'],
@@ -262,6 +253,6 @@ export function runSpotbugs(options: SpotbugsOptions): void {
       spawn,
       timeoutMs,
     });
-  };
+  }
   analyzeNextToEngine(started, analyze);
 }
