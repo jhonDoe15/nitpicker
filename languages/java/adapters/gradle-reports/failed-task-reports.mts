@@ -1,18 +1,18 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-// What a failed tool task leaves behind is replaced by what a tool that did not run leaves, so the
-// readers see "not run" and the task's partial output is never read. A task missing from this
-// map is one whose missing report some reader still throws on, so its project is skipped.
-type NotRun = {
+type NotRunReports = {
   readonly blank?: Readonly<Record<string, string>>;
   readonly remove?: readonly string[];
 };
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
-const NOT_RUN_REASON = (task: string): string => `its Gradle task ${task} failed`;
 
-const NOT_RUN_BY_TASK: Readonly<Record<string, NotRun>> = {
+function notRunReason(task: string): string {
+  return `its Gradle task ${task} failed`;
+}
+
+const NOT_RUN_BY_TASK: Readonly<Record<string, NotRunReports>> = {
   nitpickerCpd: { remove: ['cpd.xml', 'cpd-failed.txt'] },
   nitpickerPmd: { blank: { 'pmd.sarif': EMPTY_SARIF } },
   nitpickerSpotbugs: { blank: { 'spotbugs.sarif': EMPTY_SARIF } },
@@ -20,9 +20,9 @@ const NOT_RUN_BY_TASK: Readonly<Record<string, NotRun>> = {
   nitpickerCheckstyleConfig: { blank: { 'checkstyle.xml': '<checkstyle></checkstyle>' } },
   nitpickerJacoco: { blank: { 'jacoco.xml': '<report name="no main classes"></report>' } },
   nitpickerErrorProne: {
-    blank: { 'errorprone-skipped.txt': NOT_RUN_REASON('nitpickerErrorProne') },
+    blank: { 'errorprone-skipped.txt': notRunReason('nitpickerErrorProne') },
   },
-  nitpickerStructure: { blank: { 'structure-skipped.txt': NOT_RUN_REASON('nitpickerStructure') } },
+  nitpickerStructure: { blank: { 'structure-skipped.txt': notRunReason('nitpickerStructure') } },
 };
 
 export function toolTaskKeepsProject(task: string): boolean {

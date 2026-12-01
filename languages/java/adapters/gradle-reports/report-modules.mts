@@ -14,6 +14,10 @@ type ReportModule = Readonly<Record<string, unknown>> & {
   readonly manifest: Manifest;
 };
 type SkippedModule = { readonly path: string; readonly dir: string };
+type FailedModules = {
+  readonly projects: ReadonlySet<string>;
+  readonly tasks?: ReadonlyMap<string, readonly string[]>;
+};
 type ReportModules = {
   readonly modules: ReportModule[];
   readonly manifest: Manifest;
@@ -173,18 +177,18 @@ export function readReportModules(
 export function readFinishedModules(
   reportBase: string,
   preset: string,
-  failedProjects: ReadonlySet<string>,
-  failedTasks: ReadonlyMap<string, readonly string[]> = new Map(),
+  failed: FailedModules,
 ): ReportModules {
+  const { projects, tasks = new Map<string, readonly string[]>() } = failed;
   const modules: ReportModule[] = [];
   const skipped: SkippedModule[] = [];
   for (const entry of listedModules(reportBase, preset)) {
     const projectPath = textOf(fieldOf(entry, 'path'));
-    const module = failedProjects.has(projectPath) ? undefined : readModule(reportBase, entry);
+    const module = projects.has(projectPath) ? undefined : readModule(reportBase, entry);
     if (module === undefined) {
       skipped.push({ path: projectPath, dir: textOf(fieldOf(entry, 'dir')) });
     } else {
-      markTasksNotRun(module.reportRoot, failedTasks.get(projectPath) ?? []);
+      markTasksNotRun(module.reportRoot, tasks.get(projectPath) ?? []);
       modules.push(module);
     }
   }

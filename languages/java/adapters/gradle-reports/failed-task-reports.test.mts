@@ -1,25 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { markTasksNotRun, toolTaskKeepsProject } from './failed-task-reports.mts';
 import { readFinishedModules } from './report-modules.mts';
 
-const roots: string[] = [];
-function base(files: Record<string, string>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'failed-task-reports-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
-    writeFileSync(path.join(root, name), text);
-  }
-  return root;
-}
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const base = scratchTrees('failed-task-reports-');
 
 describe('a failed tool task', () => {
   it('keeps its project except for nitpickerJava and tasks without a not-run reading', () => {
@@ -47,6 +33,7 @@ describe('a failed tool task', () => {
       'nitpickerJacoco',
       'nitpickerCpd',
       'nitpickerErrorProne',
+      'nitpickerForbiddenApis',
     ]);
 
     const read = (name: string): string => readFileSync(path.join(root, name), 'utf8');
@@ -55,13 +42,13 @@ describe('a failed tool task', () => {
       read('jacoco.xml'),
       existsSync(path.join(root, 'cpd.xml')),
       read('errorprone-skipped.txt'),
-      read('spotbugs.sarif').includes('"results"'),
+      read('spotbugs.sarif'),
     ]).toEqual([
       '{"version":"2.1.0","runs":[]}',
       '<report name="no main classes"></report>',
       false,
       'its Gradle task nitpickerErrorProne failed',
-      true,
+      '{"version":"2.1.0","runs":[{"results":[1]}]}',
     ]);
   });
 
@@ -77,12 +64,10 @@ describe('a failed tool task', () => {
       'module-b/pmd.sarif': '{"kept":true}',
     });
 
-    const report = readFinishedModules(
-      root,
-      'java',
-      new Set(),
-      new Map([[':a', ['nitpickerPmd']]]),
-    );
+    const report = readFinishedModules(root, 'java', {
+      projects: new Set(),
+      tasks: new Map([[':a', ['nitpickerPmd']]]),
+    });
 
     expect([
       report.modules.map((module) => module.path),

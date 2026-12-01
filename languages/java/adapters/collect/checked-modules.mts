@@ -17,12 +17,10 @@ function finishedModules(
   { reportBase, preset }: ReportPlace,
 ): ReportModules | undefined {
   try {
-    return readFinishedModules(
-      reportBase,
-      preset,
-      failedProjects(failedTools),
-      failedTasksByProject(failedTools),
-    );
+    return readFinishedModules(reportBase, preset, {
+      projects: failedProjects(failedTools),
+      tasks: failedTasksByProject(failedTools),
+    });
   } catch (error) {
     if (failedTools.stoppedAfterMinutes === undefined) {
       throw error;

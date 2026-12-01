@@ -34,6 +34,8 @@ const ROOT_PROJECT = ':';
 const MAX_REASON_LENGTH = 600;
 const MAX_NAMED_PROJECTS = 10;
 const DEADLINE_IDENTITY = 'deadline';
+const GRADLE_TOOL = 'gradle';
+const TOOL_ERROR = 'tool-error';
 
 function reasonOf(first: string, rest: string): string {
   const configuration = !first.startsWith('Execution failed for');
@@ -103,8 +105,6 @@ export function failedToolRecord(): FailedToolRecord {
   };
 }
 
-// A project whose only failed tasks are ones with a not-run reading (see failed-task-reports.mts)
-// still has its other reports read. Any other failed task, nitpickerJava included, skips it.
 function skipsProject({ task }: FailedToolTask): boolean {
   return !toolTaskKeepsProject(task);
 }
@@ -112,11 +112,13 @@ function skipsProject({ task }: FailedToolTask): boolean {
 export function failedTasksByProject(
   noted: FailedToolTasks,
 ): ReadonlyMap<string, readonly string[]> {
-  const byProject = new Map<string, string[]>();
-  for (const { project, task } of noted.tasks.filter((failed) => !skipsProject(failed))) {
-    byProject.set(project, [...(byProject.get(project) ?? []), task]);
-  }
-  return byProject;
+  const kept = noted.tasks.filter((failed) => !skipsProject(failed));
+  return new Map(
+    [...Map.groupBy(kept, ({ project }) => project)].map(([project, failed]) => [
+      project,
+      failed.map(({ task }) => task),
+    ]),
+  );
 }
 
 export function failedProjects(noted: FailedToolTasks): ReadonlySet<string> {
@@ -135,14 +137,14 @@ export function keptModuleFindings(
         ? []
         : [
             {
-              tool: 'gradle',
+              tool: GRADLE_TOOL,
               rule: MODULE_BUILD_FAILED_RULE,
               path: module.dir === '' ? '.' : module.dir,
               identity: `${MODULE_BUILD_FAILED_RULE}:${project}:${task}`,
               message:
                 `The nitpicker task ${task} failed in Gradle project ${project}, so its findings are ` +
                 `missing; the project's other checks ran. Gradle: ${reason}`,
-              classification: 'tool-error' as const,
+              classification: TOOL_ERROR,
             },
           ];
     });
@@ -152,7 +154,7 @@ function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number)
   const named = skipped.slice(0, MAX_NAMED_PROJECTS).map(({ path: project }) => project);
   const more = skipped.length - named.length;
   return {
-    tool: 'gradle',
+    tool: GRADLE_TOOL,
     rule: MODULE_BUILD_FAILED_RULE,
     path: '.',
     identity: `${MODULE_BUILD_FAILED_RULE}:${DEADLINE_IDENTITY}`,
@@ -161,7 +163,7 @@ function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number)
       `${String(skipped.length)} Gradle projects finished (${named.join(', ')}` +
       `${more > 0 ? ` and ${String(more)} more` : ''}); the projects that finished were checked. ` +
       'Set NITPICKER_GRADLE_TIMEOUT_MINUTES to give each Gradle command more time',
-    classification: 'tool-error',
+    classification: TOOL_ERROR,
   };
 }
 
@@ -180,14 +182,14 @@ export function skippedModuleFindings(
         ? `it was not checked because a project it depends on failed (${failedNames})`
         : own.map(({ task, reason }) => `${task} failed: ${reason}`).join('; ');
     return {
-      tool: 'gradle',
+      tool: GRADLE_TOOL,
       rule: MODULE_BUILD_FAILED_RULE,
       path: dir === '' ? '.' : dir,
       identity: `${MODULE_BUILD_FAILED_RULE}:${project}`,
       message:
         `A nitpicker tool task failed in Gradle project ${project}, so its checks did not run; ` +
         `the other projects were checked. Gradle: ${cause}`,
-      classification: 'tool-error',
+      classification: TOOL_ERROR,
     };
   });
 }

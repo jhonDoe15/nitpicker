@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   failedProjects,
+  failedTasksByProject,
   failedToolTasks,
   failedToolRecord,
   keptModuleFindings,
@@ -203,6 +204,21 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
 });
 
 describe('a failed PMD or Jacoco task', () => {
+  it('is listed by project with the other kept tasks of its project, apart from skipping tasks', () => {
+    const output = [
+      FORBIDDEN,
+      ROOT_PMD,
+      failure(3, "Execution failed for task ':nitpickerJacoco'.", '> Jacoco failed'),
+      validationFailure(4, ':clients', 'A problem was'),
+    ].join('\n\n');
+    const noted: FailedToolTasks = { tasks: failedToolTasks(output) ?? [], error: undefined };
+
+    expect([...failedTasksByProject(noted)]).toEqual([
+      [':', ['nitpickerPmd', 'nitpickerJacoco']],
+      [':clients', ['nitpickerCpd']],
+    ]);
+  });
+
   it('keeps its project and is reported as a tool error naming the task', () => {
     const noted: FailedToolTasks = { tasks: failedToolTasks(ROOT_PMD) ?? [], error: undefined };
     expect([...failedProjects(noted)]).toEqual([]);
@@ -232,9 +248,10 @@ describe('a failed CPD task', () => {
         rule: 'module-build-failed',
         path: 'clients',
         identity: 'module-build-failed::clients:nitpickerCpd',
-        message: expect.stringContaining(
-          "The nitpicker task nitpickerCpd failed in Gradle project :clients, so its findings are missing; the project's other checks ran.",
-        ) as string,
+        message:
+          'The nitpicker task nitpickerCpd failed in Gradle project :clients, so its findings are missing; ' +
+          "the project's other checks ran. Gradle: Task ':clients:nitpickerCpd' uses this output of task " +
+          "':clients:processMessages' without declaring an explicit or implicit dependency.",
         classification: 'tool-error',
       },
     ]);
