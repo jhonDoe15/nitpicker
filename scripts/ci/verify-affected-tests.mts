@@ -20,7 +20,6 @@ const CODE = /\.(?:mts|mjs|cts|cjs|ts|js)$/u;
 const SAMPLED_DIRECTORY = /^(?:core|shared|languages|scripts)\//u;
 
 type Oracle = {
-  /** The tests Vitest's module graph relates to the changed files. */
   readonly related: (changed: readonly string[]) => Promise<string[]>;
   readonly close: () => Promise<void>;
 };
@@ -52,11 +51,6 @@ function reachedCode(model: Model, code: ReadonlySet<string>): string[] {
   return [...reached].filter((file) => code.has(file)).toSorted();
 }
 
-/**
- * A seeded sample of change sets. Half of the sampled files come from the dependency sets of our
- * own graph, so that the sample holds files tests really depend on; the rest come from anywhere in
- * the code, which finds edges that only Vitest sees.
- */
 function changeSets(model: Model, count: number, seed: number): string[][] {
   const next = random(seed);
   const code = new Set(
@@ -64,7 +58,9 @@ function changeSets(model: Model, count: number, seed: number): string[][] {
   );
   const everywhere = [...code];
   const reached = reachedCode(model, code);
-  const pick = (from: readonly string[]): string => from[Math.floor(next() * from.length)] ?? '';
+  function pick(from: readonly string[]): string {
+    return from[Math.floor(next() * from.length)] ?? '';
+  }
   return Array.from({ length: count }, () => {
     const size = 1 + Math.floor(next() * MAX_FILES_PER_CHANGE);
     return Array.from({ length: size }, () => pick(next() < REACHED_SHARE ? reached : everywhere));
@@ -140,7 +136,7 @@ export async function main(): Promise<number> {
   const count = Number(process.env['NITPICKER_VERIFY_SAMPLE'] || DEFAULT_SAMPLE);
   const seed = Number(process.env['NITPICKER_VERIFY_SEED'] || DEFAULT_SEED);
   const started = performance.now();
-  const model = createModel(tracked(root), {});
+  const model = createModel(tracked(root, process.env), {});
   const { everything, misses } = await compareAll(model, count, seed);
   const seconds = Math.round((performance.now() - started) / 1000);
   process.stdout.write(

@@ -30,5 +30,5 @@ if (
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
-  process.exitCode = main(process.argv.slice(2), process.stdout);
+  process.exitCode = await main(process.argv.slice(2), process.stdout, process.env);
 }

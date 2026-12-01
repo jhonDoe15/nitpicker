@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,7 @@ type Cli = {
 };
 
 type RunRequest = {
+  readonly environment: NodeJS.ProcessEnv;
   readonly selection: Selection;
   readonly suite: Suite;
   readonly extra: readonly string[];
@@ -125,25 +126,44 @@ function writeSelectionFile(file: string, files: readonly string[]): void {
   }
 }
 
-function runTests(request: RunRequest, selectionFile: string | undefined): number {
+function runTests(request: RunRequest, selectionFile: string | undefined): Promise<number> {
   const script = request.suite === UNIT_SUITE ? 'test' : `test:${request.suite}`;
-  const { status } = spawnSync(
+  const child = spawn(
     'npm',
     ['run', script, ...(request.extra.length > 0 ? ['--', ...request.extra] : [])],
     {
       cwd: REPOSITORY,
       stdio: 'inherit',
-      timeout: TEST_RUN_TIMEOUT_MS,
+      detached: true,
       env: {
-        ...process.env,
+        ...request.environment,
         ...(selectionFile === undefined ? {} : { NITPICKER_TEST_SELECTION: selectionFile }),
       },
     },
   );
-  return status ?? 1;
+  function stopGroup(): void {
+    if (child.pid !== undefined) {
+      process.kill(-child.pid, 'SIGTERM');
+    }
+  }
+  const timer = setTimeout(stopGroup, TEST_RUN_TIMEOUT_MS);
+  process.once('SIGINT', stopGroup);
+  process.once('SIGTERM', stopGroup);
+  return new Promise((resolve) => {
+    function finish(code: number | null): void {
+      clearTimeout(timer);
+      process.off('SIGINT', stopGroup);
+      process.off('SIGTERM', stopGroup);
+      resolve(code ?? 1);
+    }
+    child.once('error', () => {
+      finish(1);
+    });
+    child.once('close', finish);
+  });
 }
 
-function runSelection(request: RunRequest): number {
+async function runSelection(request: RunRequest): Promise<number> {
   const { selection, suite, output } = request;
   const files = listed(selection, suite);
   if (selection.mode === 'selected' && files.length === 0) {
@@ -154,7 +174,7 @@ function runSelection(request: RunRequest): number {
   try {
     const file = path.join(directory, 'selection.json');
     writeSelectionFile(file, files);
-    return runTests(request, selection.mode === 'all' ? undefined : file);
+    return await runTests(request, selection.mode === 'all' ? undefined : file);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -168,14 +188,24 @@ function runSelection(request: RunRequest): number {
  *
  * It prints the selection, or with `--run` runs the suite's npm script on it.
  */
-export function main(args: readonly string[], output: Output): number {
+export async function main(
+  args: readonly string[],
+  output: Output,
+  environment: NodeJS.ProcessEnv,
+): Promise<number> {
   const cli = parseArguments(args);
   if (cli.base === undefined && cli.changed === undefined) {
     throw new Error('pass --base <ref> or --changed <file,...>');
   }
   const selection = select(cli.changed ?? changedSince(cli.base ?? ''), checkout());
   if (cli.run) {
-    return runSelection({ selection, suite: cli.suite ?? UNIT_SUITE, extra: cli.extra, output });
+    return await runSelection({
+      environment,
+      selection,
+      suite: cli.suite ?? UNIT_SUITE,
+      extra: cli.extra,
+      output,
+    });
   }
   const text = cli.json
     ? JSON.stringify(selection, null, 2)

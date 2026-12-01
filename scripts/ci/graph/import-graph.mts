@@ -161,11 +161,13 @@ export function dynamicImports(text: string, file: string): DynamicImports {
 }
 
 function addWithAncestors(directories: Set<string>, dir: string): void {
-  if (dir === '.' || directories.has(dir)) {
-    return;
+  for (
+    let current = dir;
+    current !== '.' && !directories.has(current);
+    current = path.posix.dirname(current)
+  ) {
+    directories.add(current);
   }
-  directories.add(dir);
-  addWithAncestors(directories, path.posix.dirname(dir));
 }
 
 function directoriesOf(files: Iterable<string>): Set<string> {

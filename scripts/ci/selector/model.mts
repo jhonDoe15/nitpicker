@@ -49,8 +49,11 @@ export function isScanned(file: string): boolean {
 
 /** The directories above a file, nearest first: `a/b/c.ts` has `a/b` and `a`. */
 export function ancestors(file: string): string[] {
-  const parent = path.posix.dirname(file);
-  return parent === '.' ? [] : [parent, ...ancestors(parent)];
+  const found: string[] = [];
+  for (let parent = path.posix.dirname(file); parent !== '.'; parent = path.posix.dirname(parent)) {
+    found.push(parent);
+  }
+  return found;
 }
 
 function reachable(graph: Graph, start: string): Map<string, string> {

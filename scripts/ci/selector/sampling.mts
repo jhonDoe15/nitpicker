@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { gitLines } from '../git-listing.mts';
 
 const MULBERRY_INCREMENT = 0x6d2b79f5;
 const MULBERRY_FIRST_SHIFT = 15;
@@ -6,13 +6,7 @@ const MULBERRY_SECOND_SHIFT = 7;
 const MULBERRY_SECOND_MIXER = 61;
 const MULBERRY_LAST_SHIFT = 14;
 const UINT32_RANGE = 4_294_967_296;
-const LISTING_BUFFER_BYTES = 268_435_456;
 const LISTING_TIMEOUT_MS = 60_000;
-const HERMETIC_GIT = {
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-};
 
 /** A seeded mulberry32 generator: each call returns the next number in [0, 1), the same for a seed. */
 export function random(seed: number): () => number {
@@ -29,14 +23,10 @@ export function random(seed: number): () => number {
 }
 
 /** Every file of the checkout at `root`: tracked files and untracked ones that are not ignored. */
-export function tracked(root: string): string[] {
-  return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+export function tracked(root: string, environment: NodeJS.ProcessEnv): string[] {
+  return gitLines(['ls-files', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
-    encoding: 'utf8',
-    env: HERMETIC_GIT,
-    maxBuffer: LISTING_BUFFER_BYTES,
-    timeout: LISTING_TIMEOUT_MS,
-  })
-    .split('\n')
-    .filter(Boolean);
+    environment: { ...environment, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    timeoutMs: LISTING_TIMEOUT_MS,
+  });
 }

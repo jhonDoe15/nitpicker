@@ -19,7 +19,6 @@ export type Selection = {
 
 /** The sources of the checkout, and whether the list of changed paths is known to be whole. */
 export type SelectOptions = Options & {
-  /** False when the list of changed paths may be missing entries. */
   readonly complete: boolean;
 };
 
@@ -159,14 +158,11 @@ function selectionOf(
 }
 
 /**
- * The tests that the changed paths can affect in a model of the checkout. Every choice is
- * conservative and can only select more tests: an empty list, a path that configures how every
- * test runs, or a changed file that imports a module by an expression with no literal prefix
- * (unreviewed, or reviewed as unclear in test-areas.json) and so can reach any file, makes every
- * test run. A test whose closure holds such a file can load any file, so it always runs. A rule
- * and the graph both add their tests (a path matched by a `none` rule still selects the tests that
- * name it in a literal), several matching rules all apply, and a test chain already explained by
- * a rule is replaced by the graph chain without dropping the test.
+ * The tests the changed paths can affect in a model of the checkout. Every choice can only select
+ * more tests: an empty list, a path that configures every test, or a changed file with a computed
+ * import of no literal prefix (unreviewed, or unclear in test-areas.json) makes every test run, and
+ * a test whose closure holds such a file always runs. Rules and the graph both add tests, even for
+ * a `none` rule's path (tests naming it in a literal); the graph chain replaces a rule's chain.
  */
 export function selectIn(model: Model, changedPaths: readonly string[]): Selection {
   const changed = [...new Set(changedPaths)].toSorted();
@@ -192,12 +188,11 @@ function buildOrExplain(repoFiles: readonly string[], options: Options): Model |
 }
 
 /**
- * Chooses the tests a change can affect from the repository's own dependency graph: the relative
- * imports and path literals of every code file (graph/import-graph.mts). A test is selected when a
- * changed path is in its dependency closure, or when a rule of test-areas.json names it. Anything
+ * Chooses the tests a change can affect from the repository's own dependency graph (relative
+ * imports and path literals, graph/import-graph.mts) and the rules of test-areas.json. Anything
  * the graph cannot vouch for makes every test run, so a mistake costs time, never coverage.
- * `repoFiles` is every file of the checkout after the change, so a changed path that is not in it
- * was deleted. This builds a model for the call; use createModel and selectIn for many calls.
+ * `repoFiles` is every file after the change, so a changed path not in it was deleted. This builds
+ * a model per call; use createModel and selectIn for many calls.
  */
 export function select(
   changedPaths: readonly string[],

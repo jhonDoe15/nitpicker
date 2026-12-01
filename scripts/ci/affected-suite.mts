@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { type Options, select } from './affected-tests.mts';
+import { gitLines } from './git-listing.mts';
 import {
   type Changes,
   PULL_REQUEST,
@@ -8,13 +8,12 @@ import {
   type SuiteSelection,
   type WorkflowScript,
   listChanges,
-} from './affected-jobs.mts';
+} from './workflow-script.mts';
 import { type Durations, assignShards, readDurations } from '../test-shards/sequencer.mts';
 
 const MAX_FILES_JSON = 100_000;
 const RUN_ALL_LABEL = 'run-all-ci';
 const GIT_LISTING_TIMEOUT_MS = 60_000;
-const MAX_GIT_LISTING_BYTES = 256 * 1024 * 1024;
 
 function everyShard(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index + 1);
@@ -81,14 +80,10 @@ export function selectSuiteJobs(request: SuiteRequest): SuiteSelection {
 }
 
 function trackedFiles(): string[] {
-  return execFileSync('git', ['ls-files'], {
+  return gitLines(['ls-files'], {
     cwd: path.resolve(import.meta.dirname, '../..'),
-    encoding: 'utf8',
-    maxBuffer: MAX_GIT_LISTING_BYTES,
-    timeout: GIT_LISTING_TIMEOUT_MS,
-  })
-    .split('\n')
-    .filter(Boolean);
+    timeoutMs: GIT_LISTING_TIMEOUT_MS,
+  });
 }
 
 function profile(suite: Suite): Durations {

@@ -320,7 +320,7 @@ const SEEDED_ROUNDS = 200;
 const SAMPLE_EVERY = 25;
 
 describe('select on this repository', () => {
-  const files = tracked(ROOT);
+  const files = tracked(ROOT, process.env);
   const areas = loadAreas();
   const model = createModel(files, {});
   const tests = model.tests;
@@ -397,7 +397,7 @@ describe('select on this repository', () => {
         : [`${node} -> ${test}`];
     });
 
-    expect(sample.length).toBeGreaterThan(0);
+    expect(sample).not.toEqual([]);
     expect(misses).toEqual([]);
   });
 });

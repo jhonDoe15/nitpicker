@@ -2,15 +2,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { matchesPaths, pushPaths, selectJobs, selectWorkflowJobs } from './affected-jobs.mts';
 import {
   type ChangedFile,
   type Changes,
+  PULL_REQUEST,
   type WorkflowScript,
-  matchesPaths,
-  pushPaths,
-  selectJobs,
-  selectWorkflowJobs,
-} from './affected-jobs.mts';
+} from './workflow-script.mts';
 import { fieldAt, fieldsOf, listOf } from '../json/fields.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -113,7 +111,7 @@ describe('selectJobs', () => {
   it('runs when a changed file is in the paths and names that file', () => {
     expect(
       selectJobs({
-        event: 'pull_request',
+        event: PULL_REQUEST,
         changes: changes('docs/usage.md', 'languages/java/adapters/java-runner.mjs'),
         patterns: PATTERNS,
       }),
@@ -125,7 +123,7 @@ describe('selectJobs', () => {
 
   it('skips when no changed file is in the paths', () => {
     const selection = selectJobs({
-      event: 'pull_request',
+      event: PULL_REQUEST,
       changes: changes('docs/usage.md', 'languages/python/rules/rules.mjs'),
       patterns: PATTERNS,
     });
@@ -139,7 +137,7 @@ describe('selectJobs', () => {
   it('runs when a renamed file moved out of the paths', () => {
     const renamed = changes(['docs/java-runner.mjs', 'languages/java/adapters/java-runner.mjs']);
 
-    expect(selectJobs({ event: 'pull_request', changes: renamed, patterns: PATTERNS }).run).toBe(
+    expect(selectJobs({ event: PULL_REQUEST, changes: renamed, patterns: PATTERNS }).run).toBe(
       true,
     );
   });
@@ -149,16 +147,16 @@ describe('selectJobs', () => {
     const partial = { entries: docs.entries, total: 3001 };
     const uncounted = { entries: docs.entries, total: undefined };
 
-    expect(selectJobs({ event: 'pull_request', changes: undefined, patterns: PATTERNS }).run).toBe(
+    expect(selectJobs({ event: PULL_REQUEST, changes: undefined, patterns: PATTERNS }).run).toBe(
       true,
     );
-    expect(selectJobs({ event: 'pull_request', changes: partial, patterns: PATTERNS }).run).toBe(
+    expect(selectJobs({ event: PULL_REQUEST, changes: partial, patterns: PATTERNS }).run).toBe(
       true,
     );
-    expect(selectJobs({ event: 'pull_request', changes: uncounted, patterns: PATTERNS }).run).toBe(
+    expect(selectJobs({ event: PULL_REQUEST, changes: uncounted, patterns: PATTERNS }).run).toBe(
       true,
     );
-    expect(selectJobs({ event: 'pull_request', changes: docs, patterns: [] }).run).toBe(true);
+    expect(selectJobs({ event: PULL_REQUEST, changes: docs, patterns: [] }).run).toBe(true);
   });
 });
 
@@ -211,7 +209,7 @@ describe('selectWorkflowJobs', () => {
 
   it('skips the jobs of a pull request that changes none of the paths', async () => {
     const { calls, script } = actionsScript({
-      eventName: 'pull_request',
+      eventName: PULL_REQUEST,
       files: [{ filename: 'docs/usage.md' }, { filename: 'languages/go/go.mjs' }],
     });
 
@@ -228,7 +226,7 @@ describe('selectWorkflowJobs', () => {
 
   it('runs the jobs when a file moved out of the paths', async () => {
     const { calls, script } = actionsScript({
-      eventName: 'pull_request',
+      eventName: PULL_REQUEST,
       files: [{ filename: 'docs/old.mjs', previous_filename: 'languages/java/old.mjs' }],
     });
 
@@ -237,7 +235,7 @@ describe('selectWorkflowJobs', () => {
   });
 
   it('runs the jobs with a warning when the files cannot be listed', async () => {
-    const { calls, script } = actionsScript({ eventName: 'pull_request', failure: 'rate limited' });
+    const { calls, script } = actionsScript({ eventName: PULL_REQUEST, failure: 'rate limited' });
 
     expect(await selectWorkflowJobs(script)).toBe(true);
     expect(calls.slice(1)).toEqual([
@@ -293,7 +291,7 @@ describe('workflows that select their jobs from the changed files', () => {
   it('are every workflow that runs on the run-ci label', () => {
     const labeled = workflows
       .filter(({ parsed }) =>
-        listOf(fieldAt(parsed, 'on', 'pull_request', 'types')).includes('labeled'),
+        listOf(fieldAt(parsed, 'on', PULL_REQUEST, 'types')).includes('labeled'),
       )
       .map(({ name }) => name);
 
@@ -480,7 +478,7 @@ describe('the required checks of the typescript workflow', () => {
 
   it('lets no workflow that runs on a label look at which label was added', () => {
     const labeled = workflows.filter(({ parsed }) =>
-      listOf(fieldAt(parsed, 'on', 'pull_request', 'types')).includes('labeled'),
+      listOf(fieldAt(parsed, 'on', PULL_REQUEST, 'types')).includes('labeled'),
     );
 
     expect(labeled.filter(({ text }) => text.includes('github.event.label.name'))).toEqual([]);

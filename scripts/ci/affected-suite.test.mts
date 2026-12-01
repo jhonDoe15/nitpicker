@@ -50,7 +50,7 @@ describe('selectSuiteJobs', () => {
   it('selects the files a change can affect and the shards that hold them', () => {
     expect(pick({})).toEqual({
       run: true,
-      reason: expect.any(String),
+      reason: '1 of 3 test files can be affected by 1 changed files; 1 of them in the unit suite',
       files: ['core/a.test.mts'],
       shards: [1],
     });
@@ -59,7 +59,7 @@ describe('selectSuiteJobs', () => {
   it('skips a suite that the change cannot affect', () => {
     expect(pick({ suite: 'java' })).toEqual({
       run: false,
-      reason: expect.any(String),
+      reason: '1 of 3 test files can be affected by 1 changed files; 0 of them in the java suite',
       files: [],
       shards: [],
     });
@@ -69,7 +69,7 @@ describe('selectSuiteJobs', () => {
     expect(pick({ suite: 'java', changed: ['languages/x/y.e2e.test.mts'], shardCount: 2 })).toEqual(
       {
         run: true,
-        reason: expect.any(String),
+        reason: '1 of 3 test files can be affected by 1 changed files; 1 of them in the java suite',
         files: ['languages/x/y.e2e.test.mts'],
         shards: [1],
       },
@@ -77,15 +77,31 @@ describe('selectSuiteJobs', () => {
   });
 
   it.each([
-    ['a push', { event: 'push' }],
-    ['a run-all-ci label', { labels: ['run-ci', 'run-all-ci'] }],
-    ['files that could not be listed', { changes: undefined }],
-    ['an incomplete listing', { changes: { entries: [['core/a.mts']], total: 5 } }],
-    ['a path that configures every test', { changed: ['package.json'] }],
-  ])('runs every test and every shard for %s', (_name, override) => {
+    ['a push', { event: 'push' }, 'a push run checks everything'],
+    [
+      'a run-all-ci label',
+      { labels: ['run-ci', 'run-all-ci'] },
+      'the pull request has the run-all-ci label, so everything runs',
+    ],
+    [
+      'files that could not be listed',
+      { changes: undefined },
+      'the list of changed files is incomplete',
+    ],
+    [
+      'an incomplete listing',
+      { changes: { entries: [['core/a.mts']], total: 5 } },
+      'the list of changed files is incomplete',
+    ],
+    [
+      'a path that configures every test',
+      { changed: ['package.json'] },
+      'package.json configures how every test runs',
+    ],
+  ])('runs every test and every shard for %s', (_name, override, reason) => {
     expect(pick(override)).toEqual({
       run: true,
-      reason: expect.any(String),
+      reason,
       files: undefined,
       shards: [1, 2, 3],
     });
