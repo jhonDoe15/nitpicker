@@ -14,6 +14,7 @@ import {
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { ENGINE_CHECKS, NULL_AWAY } from './engine-checks.mts';
 import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
+import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
 
@@ -22,7 +23,10 @@ const LEFT = ENABLED_CHECKS.filter(
   (check) => !ENGINE_CHECKS.includes(check) && check !== IMMUTABLE,
 );
 const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
-const ON_ENGINE = ENGINE_CHECKS.filter((check) => !IMMUTABLE_NAMED.includes(check));
+// Plugin checks that are quiet at the default level never run on the engine.
+const ON_ENGINE = ENGINE_CHECKS.filter(
+  (check) => !IMMUTABLE_NAMED.includes(check) && !QUIET_AT_SUGGESTION.includes(check),
+);
 
 type Setup = {
   readonly plan: ErrorProneEnginePlan;
