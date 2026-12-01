@@ -471,7 +471,7 @@ describe('the required checks of the typescript workflow', () => {
       needs: ['changes', 'test-shard'],
       shardRecords: true,
       shardsSkip: true,
-      gate: 'node core/cli.mts --analyzer coverage --analyzer crap --output reports/self-gate-tests',
+      gate: 'node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap --output reports/self-gate-tests',
       results: 'reports/test-results',
     });
   });

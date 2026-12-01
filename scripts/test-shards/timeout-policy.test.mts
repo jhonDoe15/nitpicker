@@ -23,6 +23,30 @@ const FIX_SUITE_LIMITS = {
   hookTimeoutMs: INTEGRATION_HOOK_TIMEOUT_MS,
   hookDeclarationCeilingMs: INTEGRATION_HOOK_TIMEOUT_MS,
 };
+// One file runs a single long test (~227 s in CI), so it gets the hook deadline as its test
+// deadline; its declaration ceilings stay at the integration default.
+const KOTLIN_REVIEW_FILE =
+  'languages/java/adapters/kotlin-e2e/review-rules/kotlin-preset-review-rules-findings.e2e.test.mts';
+const KOTLIN_REVIEW_LIMITS = {
+  language: 'kotlin',
+  project: 'kotlin-review-e2e',
+  testTimeoutMs: INTEGRATION_HOOK_TIMEOUT_MS,
+  testDeclarationCeilingMs: INTEGRATION_TEST_TIMEOUT_MS,
+  hookTimeoutMs: INTEGRATION_HOOK_TIMEOUT_MS,
+  hookDeclarationCeilingMs: INTEGRATION_HOOK_TIMEOUT_MS,
+};
+
+function expectedLimitsOf(file: string): object {
+  if (file.startsWith(FIX_SUITE)) return FIX_SUITE_LIMITS;
+  if (file === KOTLIN_REVIEW_FILE) return KOTLIN_REVIEW_LIMITS;
+  return {
+    language: 'typescript',
+    testTimeoutMs: INTEGRATION_TEST_TIMEOUT_MS,
+    testDeclarationCeilingMs: INTEGRATION_TEST_TIMEOUT_MS,
+    hookTimeoutMs: INTEGRATION_HOOK_TIMEOUT_MS,
+    hookDeclarationCeilingMs: INTEGRATION_HOOK_TIMEOUT_MS,
+  };
+}
 
 describe('repository JVM suite deadlines', () => {
   it.each(['java', 'kotlin'])(
@@ -38,19 +62,7 @@ describe('repository JVM suite deadlines', () => {
           const integration = isIntegrationTestFor(file, policy);
           return resolveTestTimeouts(policy, { file, integration });
         }),
-      ).toEqual(
-        files.map((file) =>
-          file.startsWith(FIX_SUITE)
-            ? FIX_SUITE_LIMITS
-            : {
-                language: 'typescript',
-                testTimeoutMs: INTEGRATION_TEST_TIMEOUT_MS,
-                testDeclarationCeilingMs: INTEGRATION_TEST_TIMEOUT_MS,
-                hookTimeoutMs: INTEGRATION_HOOK_TIMEOUT_MS,
-                hookDeclarationCeilingMs: INTEGRATION_HOOK_TIMEOUT_MS,
-              },
-        ),
-      );
+      ).toEqual(files.map(expectedLimitsOf));
     },
   );
   it('keeps ordinary checks strict without turning the JVM rule off', () => {
