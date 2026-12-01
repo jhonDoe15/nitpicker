@@ -1195,7 +1195,7 @@ impl ErrorProne {
                 });
             }
         }
-        let resolver = &Resolver::new(&project.index, file, scope);
+        let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));

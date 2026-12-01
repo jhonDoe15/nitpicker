@@ -2258,7 +2258,7 @@ impl<'a> Resolver<'a> {
             }
             return None;
         }
-        if self.skipped.get() == before || self.busy.borrow().is_empty() {
+        if self.skipped.get() == before || (!self.exact && self.busy.borrow().is_empty()) {
             self.cache.borrow_mut().insert(expression.id(), kind.clone());
         }
         kind
