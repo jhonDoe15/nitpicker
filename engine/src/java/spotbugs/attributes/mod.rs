@@ -15,7 +15,7 @@ pub use writes::line as line_of;
 use super::Context;
 use super::fields::field_key;
 use crate::engine::source::{parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{annotation_names, has_modifier};
 use std::collections::HashSet;
 use tree_sitter::Node;
 use writes::Order;
@@ -27,7 +27,13 @@ pub const PATTERNS: &[&str] = &[
     "MS_PKGPROTECT",
     unread::UNREAD,
     unread::UNREAD_OPEN,
+    unread::UNUSED,
+    unread::UNUSED_OPEN,
+    unread::UNWRITTEN,
 ];
+
+/// Annotations that say nothing about who sets or reads a field.
+const HARMLESS: &[&str] = &["Nullable", "NonNull", "Nonnull", "Deprecated", "SuppressWarnings", "SuppressFBWarnings"];
 
 #[derive(Clone)]
 /// One load or store of a field of the run.
@@ -193,6 +199,14 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 && super::lombok::reads_field(context, declaration)
             {
                 off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
+            }
+            // A field with an annotation of its own (`@Inject`, `@Autowired`, a JPA mapping) is set or read by a
+            // framework, so it is neither unused nor unwritten.
+            if annotation_names(&context.file, declaration)
+                .into_iter()
+                .any(|name| !HARMLESS.contains(&name.rsplit('.').next().unwrap_or(name)))
+            {
+                off.extend([unread::UNUSED, unread::UNUSED_OPEN, unread::UNWRITTEN]);
             }
             notes.quiet.push((key.clone(), (path.clone(), off)));
             let constant = has_modifier(declaration, "final")

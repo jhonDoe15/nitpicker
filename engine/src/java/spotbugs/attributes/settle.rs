@@ -137,6 +137,13 @@ impl Attributes {
                 let message = super::unread::message(rule, &name);
                 out.push(finding(rule, message, first, place.clone(), 2, name.clone(), &info.package));
             }
+            if let Some(rule) = super::unread::untouched(index, literals, info, declared, stores).filter(|rule| !off.contains(rule)) {
+                // An unused field has no access to sit on, so it takes the declaring file; an unwritten one sits on the first load.
+                let first = super::unread::first_access(stores, ranked.get_or_insert_with(|| (visits.take().expect("visits once"))()), false);
+                let first = first.as_ref().ok_or(declared_in);
+                let message = super::unread::message(rule, &name);
+                out.push(finding(rule, message, first, place.clone(), 2, name.clone(), &info.package));
+            }
         }
     }
 }

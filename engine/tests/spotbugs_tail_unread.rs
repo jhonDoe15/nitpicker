@@ -153,3 +153,39 @@ public class V {
         ]
     );
 }
+
+#[test]
+fn unused_and_unwritten_fields_report_and_framework_fields_do_not() {
+    let findings = run_spotbugs(
+        "unused_unwritten",
+        r#"package p;
+public class V {
+    private int unused;
+    public int openUnused;
+    private String unwritten;
+    private int both;
+    @Inject private String injected;
+    String read() { return unwritten + both; }
+    void set() { both = 1; }
+}
+@interface Inject {}
+"#,
+    );
+    let mut got: Vec<_> = findings
+        .into_iter()
+        .filter(|(rule, _, _)| rule.starts_with("UUF_") || rule.starts_with("UWF_"))
+        .map(|(rule, _, message)| (rule, message))
+        .collect();
+    got.sort();
+    assert_eq!(
+        got,
+        vec![
+            ("UUF_UNUSED_FIELD".to_string(), "Unused field: p.V.unused".to_string()),
+            (
+                "UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD".to_string(),
+                "Unused public or protected field: p.V.openUnused".to_string()
+            ),
+            ("UWF_UNWRITTEN_FIELD".to_string(), "Unwritten field: p.V.unwritten".to_string()),
+        ]
+    );
+}
