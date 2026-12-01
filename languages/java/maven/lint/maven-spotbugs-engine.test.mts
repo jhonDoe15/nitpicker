@@ -40,7 +40,7 @@ function runWith(engineFails: boolean): { readonly runs: string[][]; readonly re
   const engine = script(path.join(basedir, 'engine'), [
     "const fs = require('node:fs');",
     "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
-    "fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));",
+    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
   ]);
   const source = path.join(basedir, 'src');
   const classes = path.join(basedir, 'target/classes');

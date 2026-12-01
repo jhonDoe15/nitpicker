@@ -6,6 +6,7 @@ import {
   startEngine,
   writtenFile,
   type EngineEnvironment as Environment,
+  type EngineHandle,
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
@@ -82,15 +83,7 @@ function levelArguments(plan: SpotbugsEnginePlan): string[] {
   return plan.source === undefined ? [] : ['--source', plan.source];
 }
 
-function startReport(
-  plan: SpotbugsEnginePlan,
-  lombok: boolean,
-  {
-    binary,
-    environment,
-    launch,
-  }: { binary: string; environment: Environment; launch: EngineLaunch },
-): () => unknown {
+function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
     plan.sources.map((file) => `${file}\n`).join(''),
@@ -101,43 +94,52 @@ function startReport(
     lombok && classes.length > 0
       ? ['--classes', writtenFile(path.join(plan.reportDir, CLASSES_FILE), classes.join('\n'))]
       : [];
+  return [
+    '--files',
+    sources,
+    '--rules',
+    '_SpotBugs',
+    '--classpath',
+    lookup,
+    ...(lombok ? ['--lombok'] : []),
+    ...compiled,
+    ...levelArguments(plan),
+  ];
+}
+
+function collected(wait: EngineHandle, report: string): unknown {
+  const { status, stderr } = wait();
+  if (status !== 0) {
+    throw new Error(stderr.trim());
+  }
+  const parsed = parseJson(readFileSync(report, 'utf8'));
+  const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
+  if (unparsed !== undefined) {
+    throw new Error(`it could not read ${unparsed}`);
+  }
+  return parsed;
+}
+
+function startReport(
+  plan: SpotbugsEnginePlan,
+  lombok: boolean,
+  {
+    binary,
+    environment,
+    launch,
+  }: { binary: string; environment: Environment; launch: EngineLaunch },
+): () => unknown {
   const report = path.join(plan.reportDir, REPORT_FILE);
   rmSync(report, { force: true });
-  const wait = launch(
-    [
-      '--files',
-      sources,
-      '--rules',
-      '_SpotBugs',
-      '--classpath',
-      lookup,
-      ...(lombok ? ['--lombok'] : []),
-      ...compiled,
-      ...levelArguments(plan),
-      '--out',
-      report,
-    ],
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_SB_ONLY: ON_ENGINE.join(','),
-        NITPICKER_JDK: plan.javaHome,
-      },
+  const wait = launch([...inputArguments(plan, lombok), '--out', report], {
+    binary,
+    environment: {
+      ...environment,
+      NP_SB_ONLY: ON_ENGINE.join(','),
+      NITPICKER_JDK: plan.javaHome,
     },
-  );
-  return () => {
-    const { status, stderr } = wait();
-    if (status !== 0) {
-      throw new Error(stderr.trim());
-    }
-    const parsed = parseJson(readFileSync(report, 'utf8'));
-    const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
-    if (unparsed !== undefined) {
-      throw new Error(`it could not read ${unparsed}`);
-    }
-    return parsed;
-  };
+  });
+  return () => collected(wait, report);
 }
 
 function engineSarif(report: unknown, patterns: readonly string[]): string {
@@ -216,8 +218,7 @@ function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log'
 
 function reported(
   plan: SpotbugsEnginePlan,
-  { patterns }: Prepared,
-  collect: () => unknown,
+  { patterns, collect }: { patterns: readonly string[]; collect: () => unknown },
   log: EngineHooks['log'],
 ): boolean {
   try {
@@ -248,7 +249,7 @@ export function spotbugsOnEngine(
       environment,
       launch: launchOf(hooks, false),
     });
-    return reported(plan, prepared, collect, hooks.log)
+    return reported(plan, { patterns, collect }, hooks.log)
       ? spotbugsArgumentsFor(plan.reportDir, patterns)
       : [];
   } catch (error) {
@@ -286,7 +287,7 @@ export function startSpotbugsOnEngine(
     });
     return {
       arguments: ['-exclude', exclude],
-      finish: () => reported(plan, prepared, collect, hooks.log),
+      finish: () => reported(plan, { patterns, collect }, hooks.log),
     };
   } catch (error) {
     failed(plan, error, hooks.log);
