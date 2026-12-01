@@ -39,6 +39,8 @@ const RANKED_KEYS = [
 ];
 const ADDED_KEYS = ['testRunnerNodeArgs', 'checkerNodeArgs'];
 const IGNORE_PATTERNS = 'ignorePatterns';
+const VITEST = 'vitest';
+const RELATED = 'related';
 const LIST_KEYS = [...ADDED_KEYS, IGNORE_PATTERNS];
 const TIMEOUT_FLOORS = { timeoutMS: 5000, timeoutFactor: 1.5, dryRunTimeoutMinutes: 5 };
 const STATIC_IGNORED = 'Static mutant (and "ignoreStatic" was enabled)';
@@ -63,6 +65,10 @@ function malformedKey(config: StrykerConfig): [string, string] | undefined {
     ['mutator.excludedMutations', fieldOf(mutator, 'excludedMutations')],
   ];
   const list = lists.find(([, value]) => value !== undefined && !isStringList(value));
+  const related = fieldOf(fieldOf(config, VITEST), RELATED);
+  if (related !== undefined && typeof related !== 'boolean') {
+    return ['vitest.related', 'true or false'];
+  }
   const timeout = Object.keys(TIMEOUT_FLOORS).find((key) => {
     const value = fieldOf(config, key);
     return (
@@ -90,10 +96,37 @@ export function readStrykerProjectConfig(projectRoot: string): StrykerConfig {
       missingProjectConfig(STRYKER_TOOL, `a Stryker config (${STRYKER_PROJECT_FILES.join(', ')})`),
     );
   }
+  const config = readConfigObject(projectRoot, name);
   return checkedTypes(
-    picked(readConfigObject(projectRoot, name), [...RANKED_KEYS, ...LIST_KEYS]),
+    {
+      ...picked(config, [...RANKED_KEYS, ...LIST_KEYS]),
+      ...vitestRelated(config),
+    },
     name,
   );
+}
+
+// Only `vitest.related` is read from the project: the Vitest config file stays nitpicker's.
+function vitestRelated(config: StrykerConfig): StrykerConfig {
+  const related = fieldOf(fieldOf(config, VITEST), RELATED);
+  return related === undefined ? {} : { [VITEST]: { [RELATED]: related } };
+}
+
+// Lets a project run only the tests that import a mutated module in Stryker's initial run
+// (`related: true`) instead of its whole suite, ranked like the other project options.
+function layeredVitest(
+  config: StrykerConfig,
+  project: StrykerConfig,
+  nitpickerFirst: boolean,
+): StrykerConfig {
+  const base = fieldOf(config, VITEST);
+  const related = fieldOf(fieldOf(project, VITEST), RELATED);
+  if (!isPlainObject(base) || related === undefined) {
+    return {};
+  }
+  return nitpickerFirst && fieldOf(base, RELATED) !== undefined
+    ? {}
+    : { [VITEST]: { ...base, [RELATED]: related } };
 }
 
 function projectStrykerConfig(settings: ToolSettings | undefined): StrykerConfig | undefined {
@@ -138,6 +171,7 @@ export function layeredStrykerConfig(
   return {
     ...config,
     ...ranked,
+    ...layeredVitest(config, project, nitpickerFirst),
     ...flooredTimeouts(config, ranked),
     ...Object.fromEntries(
       ADDED_KEYS.filter((key) => fieldOf(project, key) !== undefined).map((key) => [
