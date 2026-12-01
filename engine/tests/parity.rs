@@ -508,3 +508,24 @@ fn ported_rules_report_what_pmd_reports_with_its_messages() {
     let extra: Vec<_> = found.iter().filter(|row| !expected.contains(row)).collect();
     assert!(missed.is_empty() && extra.is_empty() && found.len() == expected.len(), "missed {missed:?}, extra {extra:?}");
 }
+
+/// The rule follows a method reference or lambda into a method of the same class, which a single XPath query
+/// over the call alone cannot. The expected lines are written by hand from the fixture's comments.
+#[test]
+fn a_batch_whose_helper_rethrows_a_per_input_failure_is_reported() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-batches-{}.json", std::process::id()));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(root.join("fixtures").join("batches"))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .env("NP_XPATH_RULES", root.join("rules").join("all.json"))
+        .env("NP_XPATH_ONLY", "AllOrNothingBatch")
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let lines: Vec<u64> = report["findings"].as_array().expect("findings").iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    assert_eq!(lines, [15, 20, 25, 30]);
+}
