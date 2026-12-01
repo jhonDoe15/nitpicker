@@ -1,4 +1,4 @@
-import type { Placed } from './spotbugs-placed.mts';
+import type { Placed } from './typed/placement.mts';
 
 const ERROR = 'error';
 const NOTE = 'note';
@@ -83,9 +83,21 @@ const ERROR_TWO = { 2: ERROR };
 
 const BOUND_PLACED: Readonly<Record<string, Placed>> = {
   RANGE_ARRAY_INDEX: { text: 'Array index is out of bounds', levels: ERROR_TWO },
-  RANGE_ARRAY_OFFSET: { text: 'Array offset is out of bounds', levels: ERROR_TWO, placement: SHOWN },
-  RANGE_ARRAY_LENGTH: { text: 'Array length is out of bounds', levels: ERROR_TWO, placement: SHOWN },
-  RANGE_STRING_INDEX: { text: 'String index is out of bounds', levels: ERROR_TWO, placement: SHOWN },
+  RANGE_ARRAY_OFFSET: {
+    text: 'Array offset is out of bounds',
+    levels: ERROR_TWO,
+    placement: SHOWN,
+  },
+  RANGE_ARRAY_LENGTH: {
+    text: 'Array length is out of bounds',
+    levels: ERROR_TWO,
+    placement: SHOWN,
+  },
+  RANGE_STRING_INDEX: {
+    text: 'String index is out of bounds',
+    levels: ERROR_TWO,
+    placement: SHOWN,
+  },
   NP_IMMEDIATE_DEREFERENCE_OF_READLINE: {
     text: 'Immediate dereference of the result of readLine()',
     levels: { 2: NOTE },
@@ -95,7 +107,11 @@ const BOUND_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR },
     placement: SHOWN,
   },
-  DMI_ARGUMENTS_WRONG_ORDER: { text: 'Reversed method arguments', levels: ERROR_TWO, placement: SHOWN },
+  DMI_ARGUMENTS_WRONG_ORDER: {
+    text: 'Reversed method arguments',
+    levels: ERROR_TWO,
+    placement: SHOWN,
+  },
   DMI_CALLING_NEXT_FROM_HASNEXT: { text: 'hasNext method invokes next', levels: ERROR_TWO },
   DMI_DOH: { text: "D'oh! A nonsensical method invocation", levels: ERROR_TWO, placement: SHOWN },
   DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD: {
@@ -159,7 +175,10 @@ const CALL_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR },
     placement: SHOWN,
   },
-  DM_INVALID_MIN_MAX: { text: 'Incorrect combination of Math.max and Math.min', levels: { 1: ERROR } },
+  DM_INVALID_MIN_MAX: {
+    text: 'Incorrect combination of Math.max and Math.min',
+    levels: { 1: ERROR },
+  },
 };
 
 const INVOCATION_PLACED: Readonly<Record<string, Placed>> = {

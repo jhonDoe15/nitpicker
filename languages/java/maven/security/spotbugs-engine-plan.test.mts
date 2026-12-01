@@ -30,6 +30,19 @@ function moduleIn(...compiled: readonly string[]) {
   };
 }
 
+function expectedPlan(root: string, output: string) {
+  return {
+    reportDir: '/r',
+    sources: ['A', 'B', 'package-info'].map((name) =>
+      path.join(root, `src/main/java/p/${name}.java`),
+    ),
+    classpath: [],
+    classes: [output],
+    processorPath: [],
+    javaHome: '/jdk',
+  };
+}
+
 describe('spotbugsEnginePlan', () => {
   it('hands the engine every Java source javac compiled', () => {
     const { root, module } = moduleIn('p/A', 'p/B');
@@ -91,14 +104,7 @@ describe('spotbugsEnginePlan', () => {
     const declared = (...paths: string[]) =>
       spotbugsEnginePlan({ ...options, module, compiler: compilerOf({ processorPaths: paths }) });
     const planned = (fields: object) => ({
-      reportDir: '/r',
-      sources: ['A', 'B', 'package-info'].map((name) =>
-        path.join(root, `src/main/java/p/${name}.java`),
-      ),
-      classpath: [],
-      classes: [module.outputDirectory],
-      processorPath: [],
-      javaHome: '/jdk',
+      ...expectedPlan(root, module.outputDirectory),
       ...fields,
     });
 
@@ -121,16 +127,9 @@ describe('spotbugsEnginePlan', () => {
     const output = path.join(root, 'target/generated-sources/annotations');
     mkdirSync(path.join(output, 'p'), { recursive: true });
 
-    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toStrictEqual({
-      reportDir: '/r',
-      sources: ['A', 'B', 'package-info'].map((name) =>
-        path.join(root, `src/main/java/p/${name}.java`),
-      ),
-      classpath: [],
-      classes: [module.outputDirectory],
-      processorPath: [],
-      javaHome: '/jdk',
-    });
+    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toStrictEqual(
+      expectedPlan(root, module.outputDirectory),
+    );
     writeFileSync(path.join(output, 'p/G.java'), '');
     expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toBeUndefined();
   });
