@@ -10,7 +10,8 @@ import {
   relativeName,
   withoutPackage,
 } from './names/spotbugs-names.mts';
-import { PLACED, placesByArguments, placesByName, type Placed } from './spotbugs-placed.mts';
+import { PLACED } from './spotbugs-placed.mts';
+import { placesByArguments, placesByName, type Placed } from './placed/spotbugs-placed-type.mts';
 
 export type EngineSpotbugsFinding = {
   readonly file: string;

@@ -1,4 +1,4 @@
-import type { Placed } from '../spotbugs-placed.mts';
+import type { Placed } from '../placed/spotbugs-placed-type.mts';
 
 const NOTE = 'note';
 
