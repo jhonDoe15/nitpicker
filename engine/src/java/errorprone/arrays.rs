@@ -16,6 +16,10 @@ fn first_dimension_end(dimensions: Node) -> Option<usize> {
 
 fn check_dimensions(context: &Context, tree: Node, written: Node, dimensions: Option<Node>, name: Node) {
     let Some(end) = dimensions.and_then(first_dimension_end) else { return };
+    // Brackets that carry a type-use annotation are not C-style: Error Prone leaves them alone.
+    if dimensions.is_some_and(|brackets| children(brackets).iter().any(|part| matches!(part.kind(), "marker_annotation" | "annotation"))) {
+        return;
+    }
     let start = written.end_byte();
     if start >= end {
         return;

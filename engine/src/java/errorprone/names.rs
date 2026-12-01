@@ -159,8 +159,24 @@ pub fn type_parameter_unused_in_formals(context: &Context, node: Node) {
 const CHAINS: &[&str] = &["scoped_type_identifier", "scoped_identifier", "field_access"];
 const BAD_NESTED: &[&str] = &["Builder", "BuilderFactory", "Callback", "Class", "Enum", "Factory", "Type", "Key", "Id", "Provider"];
 
+/// The dotted text of a name, leaving out type-use annotations such as the one in `java.util.@Nullable List`.
+fn without_annotations(context: &Context, node: Node) -> String {
+    let mut text = String::new();
+    let mut at = node.start_byte();
+    for part in children(node).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")) {
+        text.push_str(&context.file.text[at..part.start_byte()]);
+        at = part.end_byte();
+    }
+    text.push_str(&context.file.text[at..node.end_byte()]);
+    text
+}
+
 fn dotted(context: &Context, node: Node) -> Option<String> {
-    let text: String = context.text(node).chars().filter(|letter| !letter.is_whitespace()).collect();
+    let text: String = if node.kind() == "scoped_type_identifier" {
+        without_annotations(context, node).chars().filter(|letter| !letter.is_whitespace()).collect()
+    } else {
+        context.text(node).chars().filter(|letter| !letter.is_whitespace()).collect()
+    };
     let plain = !text.is_empty() && text.split('.').all(|part| !part.is_empty() && part.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '$')));
     plain.then_some(text)
 }

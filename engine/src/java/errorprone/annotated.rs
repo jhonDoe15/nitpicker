@@ -115,8 +115,9 @@ fn variable(context: &Context, node: Node) {
 
 /// Error Prone's rule for one declaration. `element` is none for a class, whose annotations all go before.
 fn handle(context: &Context, declaration: Node, reported: Node, name: Option<&str>, end: usize, at: usize, element: Option<Element>) {
-    let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return };
-    let annotations = annotations_in(modifiers);
+    // A method's annotations written after its type parameters are children of the declaration, not of its modifiers.
+    let mut annotations = crate::java::helpers::modifiers(declaration).map(annotations_in).unwrap_or_default();
+    annotations.extend(annotations_in(declaration));
     check(context, declaration, reported, name, (declaration.start_byte(), end), &annotations, at, element);
 }
 
