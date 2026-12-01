@@ -242,6 +242,7 @@ function stubEngine(name: string, body: readonly string[]): string {
       'while [ $# -gt 0 ]; do',
       '  if [ "$1" = "--out" ]; then out="$2"; fi',
       '  if [ "$1" = "--files" ]; then list="$2"; fi',
+      '  if [ "$1" = "--extensions" ]; then extensions="$2"; fi',
       '  shift',
       'done',
       ...body,
@@ -257,6 +258,7 @@ describe.skipIf(process.platform === 'win32')('engine runs for the import graph'
   const working = stubEngine('working-engine.sh', [
     `echo '${FOUND}' > "$out"`,
     `cp "$list" ${JSON.stringify(path.join(folder, 'listed.tsv'))}`,
+    `printf '%s' "$extensions" > ${JSON.stringify(path.join(folder, 'extensions.txt'))}`,
   ]);
   const failing = stubEngine('failing-engine.sh', ['echo "broken engine" >&2', 'exit 3']);
 
@@ -270,6 +272,16 @@ describe.skipIf(process.platform === 'win32')('engine runs for the import graph'
     expect(readFileSync(path.join(folder, 'listed.tsv'), 'utf8')).toBe(
       `${path.join(folder, 'a.ts')}\ta.ts\n`,
     );
+  });
+
+  it('passes the dependency resolver extension order to the engine', () => {
+    const extraction = engineExtraction(
+      { baseDirectory: folder, files: ['a.ts'], extensions: ['.ts', '.js'] },
+      { ...process.env, NITPICKER_ENGINE: working },
+    );
+
+    expect([...extraction.keys()]).toEqual(['a.ts']);
+    expect(readFileSync(path.join(folder, 'extensions.txt'), 'utf8')).toBe('.ts,.js');
   });
 
   it('skips the engine when it is switched off or has no file to read', () => {
