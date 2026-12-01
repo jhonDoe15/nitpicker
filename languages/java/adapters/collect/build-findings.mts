@@ -26,6 +26,7 @@ import { openGradleHosts } from '../../builds/host/gradle/gradle-hosts.mts';
 import {
   type FailedToolRecord,
   failedToolRecord,
+  keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules } from './checked-modules.mts';
@@ -188,6 +189,7 @@ function gradleFindings(
     findings: [
       ...findingsOf(fieldOf(read, 'findings')),
       ...design,
+      ...keptModuleFindings(report.modules, failedTools),
       ...skippedModuleFindings(report.skipped, failedTools),
     ],
     imports: fieldOf(read, 'imports'),

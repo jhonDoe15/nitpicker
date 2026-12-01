@@ -3,6 +3,7 @@ import {
   failedProjects,
   failedToolTasks,
   failedToolRecord,
+  keptModuleFindings,
   skippedModuleFindings,
 } from './failed-tool-tasks.mts';
 import type { FailedToolTasks } from './failed-tool-tasks.mts';
@@ -198,5 +199,35 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
       },
     ]);
     expect(skippedModuleFindings([], noted)).toEqual([]);
+  });
+});
+
+describe('a failed CPD task', () => {
+  const noted: FailedToolTasks = {
+    tasks: failedToolTasks(validationFailure(1, ':clients', 'A problem was')) ?? [],
+    error: undefined,
+  };
+
+  it('keeps its project, so the other tools of that project are still read', () => {
+    expect([...failedProjects(noted)]).toEqual([]);
+    expect([...failedProjects({ ...noted, tasks: failedToolTasks(FORBIDDEN) ?? [] })]).toEqual([
+      ':docs:processor',
+    ]);
+  });
+
+  it('is reported as a tool error naming the task, on the project it ran in', () => {
+    expect(keptModuleFindings([{ path: ':clients', dir: 'clients' }], noted)).toEqual([
+      {
+        tool: 'gradle',
+        rule: 'module-build-failed',
+        path: 'clients',
+        identity: 'module-build-failed::clients:nitpickerCpd',
+        message: expect.stringContaining(
+          "The nitpicker task nitpickerCpd failed in Gradle project :clients, so its findings are missing; the project's other checks ran.",
+        ) as string,
+        classification: 'tool-error',
+      },
+    ]);
+    expect(keptModuleFindings([{ path: ':other', dir: 'other' }], noted)).toEqual([]);
   });
 });

@@ -102,8 +102,41 @@ export function failedToolRecord(): FailedToolRecord {
   };
 }
 
+// Tasks whose missing report is already read as "tool not run", so a project whose only failed
+// tasks are these still has every other tool's reports read. Any other failed task skips the project.
+const TASKS_WITH_OWN_NOT_RUN_READER = new Set(['nitpickerCpd']);
+
+function skipsProject({ task }: FailedToolTask): boolean {
+  return !TASKS_WITH_OWN_NOT_RUN_READER.has(task);
+}
+
 export function failedProjects(noted: FailedToolTasks): ReadonlySet<string> {
-  return new Set(noted.tasks.map(({ project }) => project));
+  return new Set(noted.tasks.filter(skipsProject).map(({ project }) => project));
+}
+
+export function keptModuleFindings(
+  modules: readonly SkippedModule[],
+  { tasks }: FailedToolTasks,
+): JavaFinding[] {
+  return tasks
+    .filter((task) => !skipsProject(task))
+    .flatMap(({ project, task, reason }) => {
+      const module = modules.find(({ path: candidate }) => candidate === project);
+      return module === undefined
+        ? []
+        : [
+            {
+              tool: 'gradle',
+              rule: MODULE_BUILD_FAILED_RULE,
+              path: module.dir === '' ? '.' : module.dir,
+              identity: `${MODULE_BUILD_FAILED_RULE}:${project}:${task}`,
+              message:
+                `The nitpicker task ${task} failed in Gradle project ${project}, so its findings are ` +
+                `missing; the project's other checks ran. Gradle: ${reason}`,
+              classification: 'tool-error' as const,
+            },
+          ];
+    });
 }
 
 function stoppedBuildFinding(skipped: readonly SkippedModule[], minutes: number): JavaFinding {
