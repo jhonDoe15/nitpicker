@@ -10,6 +10,7 @@ import {
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';
+const SHOWN = 'shown';
 
 export const DIVISION_PATTERNS: readonly string[] = [
   'ICAST_IDIV_CAST_TO_DOUBLE',
@@ -70,7 +71,7 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
   SC_START_IN_CTOR: {
     text: 'Constructor invokes Thread.start()',
     levels: { 1: WARNING, 2: WARNING },
-    placement: 'shown',
+    placement: SHOWN,
   },
   ME_ENUM_FIELD_SETTER: {
     text: 'Public enum method unconditionally sets its field',
@@ -85,16 +86,16 @@ export const TAIL_PLACED: Readonly<Record<string, Placed>> = {
   MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR: {
     text: 'An overridable method is called from a constructor',
     levels: { 3: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   MC_OVERRIDABLE_METHOD_CALL_IN_CLONE: {
     text: 'An overridable method is called from the clone() method.',
     levels: { 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT: {
     text: 'An overridable method is called from the readObject method.',
     levels: { 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
 };
