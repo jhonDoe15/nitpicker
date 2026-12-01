@@ -213,6 +213,22 @@ function changedClass(report: unknown, name: string, setting: Setting): boolean 
   return rewritten !== undefined;
 }
 
+function loggedRewrites(
+  report: unknown,
+  { name, checks }: { name: string; checks: readonly string[] },
+  setting: Setting,
+): ReturnType<typeof lombokRewritesOf> {
+  const [feature] = lombokRewriteNotes(report);
+  const rewrites = lombokRewritesOf(report, checks);
+  if (feature !== undefined) {
+    const files = `${String(rewrites.size)} files of ${name}`;
+    setting.log?.write(
+      `nitpicker: Error Prone checks ${files} where Lombok rewrites written code (${feature})\n`,
+    );
+  }
+  return rewrites;
+}
+
 function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const engineSet = engineSetOf(file, setting);
   if (engineSet === undefined) {
@@ -226,13 +242,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     return [];
   }
   const found = rowsOf(report, selected.checks, unreportedRoots(set));
-  const [feature] = lombokRewriteNotes(report);
-  const rewrites = lombokRewritesOf(report, selected.checks);
-  if (feature !== undefined) {
-    setting.log?.write(
-      `nitpicker: Error Prone checks ${String(rewrites.size)} files of ${name} where Lombok rewrites written code (${feature})\n`,
-    );
-  }
+  const rewrites = loggedRewrites(report, { name, checks: selected.checks }, setting);
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(

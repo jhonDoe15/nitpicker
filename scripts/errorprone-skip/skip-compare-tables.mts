@@ -88,7 +88,10 @@ function counted(findings: readonly Finding[]): Map<string, { count: number; fin
   return counts;
 }
 
-/** What the plan reports against whole Error Prone: findings in both, only in whole (missed) and only in the plan (extra). */
+/**
+ * What the plan reports against whole Error Prone: findings in both, only in whole (missed) and
+ * only in the plan (extra).
+ */
 export function compareFindings(
   whole: readonly Finding[],
   planned: readonly Finding[],
@@ -209,7 +212,11 @@ export function summary(project: string, results: readonly SetResult[]): string 
       ...ranked.map(([reason, { sets, wallMs }]) => [reason, String(sets), seconds(wallMs)]),
     ]),
     '',
-    `Findings: same ${String(total((result) => result.same))}, missed ${String(total((result) => result.missed))}, extra ${String(total((result) => result.extra))}`,
+    [
+      `Findings: same ${String(total((result) => result.same))}`,
+      `missed ${String(total((result) => result.missed))}`,
+      `extra ${String(total((result) => result.extra))}`,
+    ].join(', '),
     '',
     markdown([
       ['Error Prone step', 'wall s', 'cpu s', 'peak MB'],
@@ -223,10 +230,10 @@ export function summary(project: string, results: readonly SetResult[]): string 
 export function differenceList(results: readonly SetResult[]): string {
   return results
     .flatMap(({ name, differences }) =>
-      differences.map(
-        ({ side, finding }) =>
-          `${side} ${name} ${finding.file}:${String(finding.line)}:${String(finding.column)} ${finding.message.split('\n')[0] ?? ''}`,
-      ),
+      differences.map(({ side, finding }) => {
+        const place = `${finding.file}:${String(finding.line)}:${String(finding.column)}`;
+        return `${side} ${name} ${place} ${finding.message.split('\n')[0] ?? ''}`;
+      }),
     )
     .join('\n');
 }

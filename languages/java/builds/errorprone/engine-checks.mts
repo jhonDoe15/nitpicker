@@ -87,7 +87,8 @@ function runsOnEngine(check: string, levels: CheckLevels): boolean {
 
 /**
  * The engine's checks that Error Prone's runner would run on the source set at warning level and without a project
- * option they read; NullAway only on main sources with own packages, and not where Lombok runs (the corpus ran with it off).
+ * option they read; NullAway only on main sources with own packages, and not where Lombok runs (the corpus ran
+ * with it off).
  */
 export function engineChecksFor(
   set: ArgumentSet,
