@@ -329,6 +329,7 @@ mod assert_throws;
 mod truth_checks;
 mod three_letter_zones;
 mod wakelock;
+mod binder_identity;
 mod is_loggable;
 mod may_report;
 mod deep;
@@ -1044,6 +1045,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["ThreeLetterTimeZoneID"], three_letter_zones::three_letter_time_zone_id),
     (&["WakelockReleasedDangerously"], wakelock::wakelock_released_dangerously),
     (&["IsLoggableTagLength"], is_loggable::is_loggable_tag_length),
+    (&["BinderIdentityRestoredDangerously"], binder_identity::binder_identity_restored_dangerously),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 

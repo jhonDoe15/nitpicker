@@ -46,6 +46,7 @@
   "BareDotMetacharacter",
   "BigDecimalEquals",
   "BigDecimalLiteralDouble",
+  "BinderIdentityRestoredDangerously",
   "BindingToUnqualifiedCommonType",
   "BooleanLiteral",
   "BoxedPrimitiveConstructor",
