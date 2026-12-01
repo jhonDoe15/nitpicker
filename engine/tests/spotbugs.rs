@@ -99,11 +99,12 @@ fn findings_name_the_place_spotbugs_sarif_names() {
     let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-places.json")).expect("expected")).expect("rows");
     expected.sort();
     let cases: BTreeSet<String> = expected.iter().filter_map(|row| row.0.split('/').next().map(String::from)).collect();
-    let rules: BTreeSet<String> = expected.iter().map(|row| row.1.clone()).collect();
+    // A fixture is checked for the rules it lists, so one with findings of other rules can list only some of them.
+    let rules: BTreeSet<(String, String)> = expected.iter().filter_map(|row| row.0.split('/').next().map(|case| (case.to_string(), row.1.clone()))).collect();
     let mut found: Vec<Row> = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| rules.contains(&row.1));
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| rules.contains(&(name.clone(), row.1.clone())));
         let kept = |place: &str| place.split(['|', '@']).next().unwrap_or_default().to_string();
         found.extend(listed.map(|((file, rule, line, place), listed)| {
             let place = under_method(&rule, &kept(&place), &listed);
