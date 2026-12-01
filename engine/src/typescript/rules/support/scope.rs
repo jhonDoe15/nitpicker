@@ -134,7 +134,7 @@ impl<'a, 's> Scopes<'a, 's> {
 
     pub fn variable_named(&self, identifier: Node) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
-        match self.uses.get(&identifier.start()) {
+        let found = match self.uses.get(&identifier.start()) {
             Some(Use::Reference(reference)) => scoping.get_reference(*reference).symbol_id(),
             Some(Use::Binding(symbol)) => Some(*symbol),
             None => {
@@ -143,14 +143,33 @@ impl<'a, 's> Scopes<'a, 's> {
                     scoping.get_bindings(scope).iter().find(|(bound, _)| bound.as_str() == name.as_ref()).map(|(_, symbol)| *symbol)
                 })
             }
-        }
+        };
+        found.filter(|symbol| !self.only_dotted_namespace_head(*symbol))
+    }
+
+    /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
+    /// scope manager does not: the outer or global `a` stays the one rules see.
+    fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
+        let scoping = self.semantic.scoping();
+        let nodes = self.semantic.nodes();
+        let redeclared = scoping.symbol_redeclarations(symbol);
+        let declared: Vec<(u32, AstKind)> = if redeclared.is_empty() {
+            vec![(scoping.symbol_span(symbol).start, nodes.kind(scoping.symbol_declaration(symbol)))]
+        } else {
+            redeclared.iter().map(|again| (again.span.start, nodes.kind(again.declaration))).collect()
+        };
+        declared.into_iter().all(|(start, declaration)| {
+            let Some(name) = self.identifier_at(start) else { return false };
+            matches!(declaration, AstKind::TSNamespaceDeclaration(_))
+                && std::iter::once(name).chain(name.ancestors()).find(|node| node.is("TSModuleDeclaration")).is_some_and(|module| module.node("id") != Some(name))
+        })
     }
 
     /// The variable a name has in the scope at an offset, as `scope.set` looked up along the chain.
     pub fn variable_by_name(&self, name: &str, offset: u32) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
         scoping.scope_ancestors(self.scope_at(offset)).find_map(|scope| {
-            scoping.get_bindings(scope).iter().find(|(bound, _)| bound.as_str() == name).map(|(_, symbol)| *symbol)
+            scoping.get_bindings(scope).iter().find(|(bound, symbol)| bound.as_str() == name && !self.only_dotted_namespace_head(**symbol)).map(|(_, symbol)| *symbol)
         })
     }
 
@@ -341,6 +360,17 @@ mod tests {
     #[test]
     fn a_value_declaration_is_found_either_way() {
         assert_eq!(answers("a.ts", "declare function load(id: string): number;\ninterface load { cached: boolean }\nload('a');", "load"), (true, true));
+    }
+
+    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name stays
+    /// visible to rules; a plain namespace still declares its name.
+    #[test]
+    fn the_first_name_of_a_dotted_namespace_is_not_declared() {
+        for head in ["namespace", "declare namespace", "module"] {
+            assert_eq!(answers("a.ts", &format!("{head} fetch.inner {{ export const a = 1; }}\nfetch('/x');"), "fetch"), (false, false), "{head}");
+        }
+        assert_eq!(answers("a.ts", "function helper(id: any) { return id; }\nnamespace helper.x { }\nhelper(1);", "helper"), (true, true));
+        assert_eq!(answers("a.ts", "namespace fetch { }\nfetch;", "fetch"), (false, true));
     }
 
     #[test]
