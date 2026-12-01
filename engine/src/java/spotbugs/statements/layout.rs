@@ -2,7 +2,7 @@
 //! forward jumps land. A `break` at the very end emits nothing, a loop's exit is chained to the `break` after it, a
 //! `finally` or `synchronized` block ends with the handler that rethrows.
 use super::super::Context;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
 use std::cell::RefCell;
 use tree_sitter::Node;
 
@@ -73,20 +73,20 @@ impl Layout<'_, '_> {
 
     /// Where a labelled `break` lands: after its statement inside the switch, or past the switch.
     fn labelled_target(&self, node: Node, label: &str) -> usize {
-        let mut at = node.parent();
+        let mut at = parent(node);
         while let Some(holder) = at {
             let named = holder.kind() == "labeled_statement" && holder.named_child(0).is_some_and(|name| self.context.text(name) == label);
             if named {
                 return if holder.end_byte() <= self.end { holder.end_byte() } else { usize::MAX };
             }
-            at = holder.parent();
+            at = parent(holder);
         }
         usize::MAX
     }
 
     /// A `continue`: back to a loop's start, or forward to the update of a `for` loop or the test of a `do`.
     fn continue_statement(&self, node: Node, state: State) -> State {
-        let mut at = node.parent();
+        let mut at = parent(node);
         let mut inner = node;
         while let Some(holder) = at {
             if matches!(holder.kind(), "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement") {
@@ -108,7 +108,7 @@ impl Layout<'_, '_> {
             if holder.kind() == "switch_expression" && holder.child_by_field_name("body").is_some_and(|body| body.end_byte() == self.end) {
                 inner = holder;
             }
-            at = holder.parent();
+            at = parent(holder);
         }
         state
     }
@@ -169,24 +169,24 @@ impl Layout<'_, '_> {
     }
 
     fn loop_end(&self, node: Node) -> usize {
-        let mut at = node.parent();
+        let mut at = parent(node);
         while let Some(holder) = at {
             if matches!(holder.kind(), "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" | "switch_expression") {
                 return holder.end_byte();
             }
-            at = holder.parent();
+            at = parent(holder);
         }
         usize::MAX
     }
 
     /// Whether a `break` leaves the switch being laid out, not a loop or switch inside it.
     fn own_break(&self, node: Node) -> bool {
-        let mut at = node.parent();
+        let mut at = parent(node);
         while let Some(holder) = at {
             match holder.kind() {
                 "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => return false,
                 "switch_expression" => return true,
-                _ => at = holder.parent(),
+                _ => at = parent(holder),
             }
         }
         false
@@ -323,7 +323,7 @@ fn jumps_only(node: Node) -> bool {
 /// Whether a statement is the last thing a loop's body runs, so that what follows it is the loop's update.
 fn ends_body(looped: Node, statement: Node) -> bool {
     let mut at = statement;
-    while let Some(holder) = at.parent() {
+    while let Some(holder) = parent(at) {
         if holder.id() == looped.id() {
             return true;
         }

@@ -172,6 +172,14 @@ blanked (kept when a class is declared inside). The outlines are dropped before 
 parsed again for its rules and dropped when they are done, so the peak does not grow with the full trees of the
 whole project. Class files are listed at start and read on first use.
 
+## Speed rules for engine code
+
+- Ask `engine::source::parent(node)`, never `node.parent()`, in code that runs per node. tree-sitter finds a
+  parent by walking down from the root, so a walk up a tree of depth d costs d squared; the parent table that
+  `ParentTable::of` builds per file answers in constant time. A method with a 3,000-branch `else if` chain
+  took 10 s for one SpotBugs pattern before the statement patterns followed this rule;
+  `tests/spotbugs_deep_nesting.rs` guards the time.
+
 ## PMD behaviour the engine copies
 
 - A query that fails at run time on a file gives no findings for that rule and file. The report lists it as

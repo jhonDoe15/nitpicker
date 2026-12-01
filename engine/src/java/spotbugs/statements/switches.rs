@@ -4,7 +4,7 @@
 //! emits them (see the layout module). Each pattern is reported once per method.
 use super::super::Context;
 use super::layout::{Last, Layout, State, final_break, is_default, statements};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::Type;
 use std::cell::RefCell;
 use tree_sitter::Node;
@@ -72,7 +72,7 @@ fn empty_null_rule(context: &Context, group: Node) -> bool {
 }
 
 fn statement_switch(node: Node) -> bool {
-    node.parent().is_some_and(|holder| {
+    parent(node).is_some_and(|holder| {
         matches!(
             holder.kind(),
             "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "if_statement" | "while_statement" | "for_statement"
@@ -210,11 +210,11 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
                 let header = member.child_by_field_name("name").unwrap_or(member);
                 record(context.line(header));
             }
-            if let Some(class_body) = member.parent() {
+            if let Some(class_body) = parent(member) {
                 collect_instance_initializers(context, class_body, &mut record);
             }
         } else if member.kind() == "static_initializer" {
-            if let Some(class_body) = member.parent() {
+            if let Some(class_body) = parent(member) {
                 collect_static_initializers(context, class_body, member.start_byte(), &mut record);
             }
         }
