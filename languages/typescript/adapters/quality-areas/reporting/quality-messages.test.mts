@@ -282,6 +282,21 @@ describe('mutation skip', () => {
     });
   });
 
+  it('names the tests that fail in the initial Stryker run', () => {
+    const message = [
+      'One or more tests failed in the initial test run:',
+      '\tbilling.test.mts > charges tax',
+      '\t\tAssertionError: expected 1 to be 2',
+      '\tsandbox.test.mts > reads node_modules',
+      '\t\tError: Dependencies are not installed',
+      'ConfigError: There were failed tests in the initial test run.',
+    ].join('\n');
+
+    expect(mutationSkipFor(message)?.message).toContain(
+      "Failing in Stryker's initial run: billing.test.mts > charges tax; sandbox.test.mts > reads node_modules.",
+    );
+  });
+
   it('skips mutation when no test ran because test files failed to load', () => {
     expect(
       mutationSkipFor(
