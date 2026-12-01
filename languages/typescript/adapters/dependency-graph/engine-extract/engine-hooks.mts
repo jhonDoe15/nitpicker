@@ -42,7 +42,7 @@ function stringExtensions(value: unknown): string[] {
 const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
 const extracted = new Map<string, EngineExtraction>();
 const resolvedByDirectory = new Map<string, string>();
-const resolution = { extensions: scannableExtensions };
+const resolution: { extensions: readonly string[] } = { extensions: scannableExtensions };
 const RESOLVE_PLUGIN = 'TsconfigPathsPlugin';
 
 function isEngineFile(fileName: string): boolean {
