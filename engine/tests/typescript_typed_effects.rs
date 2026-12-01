@@ -11,6 +11,8 @@ const REMOTE_CALLS: [&str; 2] = ["no-remote-call-in-transaction", "no-remote-cal
 const WRITES: [&str; 4] = ["no-retry-without-idempotency", "no-dual-write", "no-stale-retry-after-conflict", "no-unisolated-job-loop"];
 const LOOPS: [&str; 2] = ["no-lazy-relation-in-loop", "no-io-in-loop"];
 const ROWS: [&str; 2] = ["no-whole-rows-for-one-value", "no-loaded-rows-saved-back"];
+/// Exchanges for the fixture project: 566 with one question per alias and per file, 505 batched.
+const LIMIT: u64 = 540;
 const LOOKUPS: [&str; 1] = ["no-lookup-per-element"];
 
 fn compiler() -> Option<PathBuf> {
@@ -150,4 +152,39 @@ fn every_file_stays_with_the_plugin_without_the_compiler() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(rows.len(), files.iter().filter(|file| file.contains("/case-")).count());
     assert!(rows.iter().all(|row| row[1] == "!types"));
+}
+
+/// Questions about aliases and file origins are asked in batches, so the number of exchanges with the compiler
+/// stays far below one per heritage clause or program file.
+#[test]
+fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; round trips not counted");
+        return;
+    };
+    let (root, files) = project("typescript-typed-effects", "trips");
+    let list = root.join("list.tsv");
+    let sources = test_sources(root.as_path(), &files);
+    let settings = format!("no-remote-call-in-transaction.test-sources={}", sources.display());
+    let linted: Vec<String> = files.iter().filter(|file| file.contains("/case-")).map(|file| format!("{}\t{file}\t{settings}", root.join(file).display())).collect();
+    std::fs::write(&list, linted.join("\n")).expect("list");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", "no-remote-call-in-transaction", "--files"])
+        .arg(&list)
+        .arg("--out")
+        .arg(root.join("rows.json"))
+        .arg("--compiler")
+        .arg(&compiler)
+        .arg("--project")
+        .arg(root.join("tsconfig.json"))
+        .env("NITPICKER_ENGINE_TRACE", "1")
+        .current_dir(&root)
+        .output()
+        .expect("engine runs");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(output.status.success());
+    let text = String::from_utf8_lossy(&output.stderr);
+    let trips: u64 = text.lines().find_map(|line| line.strip_prefix("compiler round trips: ")).expect("trace line").trim().parse().expect("number");
+    eprintln!("round trips: {trips}");
+    assert!(trips < LIMIT, "{trips} round trips");
 }

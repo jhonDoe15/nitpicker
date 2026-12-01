@@ -380,6 +380,9 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
             for file in files {
                 findings.extend(lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types)));
             }
+            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+                eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+            }
         }
         _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types"))),
         _ => {}

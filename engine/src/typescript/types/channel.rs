@@ -19,6 +19,8 @@ pub struct Channel {
     input: BufWriter<ChildStdin>,
     output: BufReader<ChildStdout>,
     pub requests: u64,
+    /// Exchanges the engine waited on: a batch of questions written together counts once.
+    pub round_trips: u64,
     pub sent: u64,
     pub received: u64,
     pub waited: Duration,
@@ -40,7 +42,7 @@ impl Channel {
             .spawn()?;
         let input = BufWriter::with_capacity(1 << 16, child.stdin.take().expect("stdin"));
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
-        Ok(Channel { child, input, output, requests: 0, sent: 0, received: 0, waited: Duration::ZERO })
+        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO })
     }
 
     pub fn process_id(&self) -> u32 {
@@ -51,6 +53,7 @@ impl Channel {
         let started = Instant::now();
         let answer = self.exchange(method, payload).map_err(|error| format!("{method}: {error}"))?;
         self.requests += 1;
+        self.round_trips += 1;
         self.sent += payload.len() as u64;
         self.waited += started.elapsed();
         match answer {
@@ -84,6 +87,7 @@ impl Channel {
         })
         .map_err(|error| format!("{method}: {error}"))?;
         self.requests += payloads.len() as u64;
+        self.round_trips += 1;
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();
         self.waited += started.elapsed();
         answers
