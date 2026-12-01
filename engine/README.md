@@ -1341,6 +1341,12 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
 - A `@Synchronized` method is synchronized for SING_SINGLETON_GETTER_NOT_SYNCHRONIZED.
 - CT_CONSTRUCTOR_THROW also counts a constructor Lombok wrote that starts with the null check of a `@NonNull` field
   (a `new NullPointerException` in its code), on the line of that check (#2596, fixture `lombok_written_throw`).
+- UG_SYNC_SET_UNSYNC_GET also counts a getter Lombok wrote (`@Getter`, `@Data`) next to a hand-written `synchronized`
+  setter of the same suffix, on the first line of the getter's code in the class file (#2654, fixture
+  `lombok_written_getter`, class files compiled with Lombok 1.18.38). SpotBugs adds the getter with `addMethod`,
+  which does not skip written members, and skips only private, static and native methods, so the engine does the
+  same; Lombok writes no `synchronized` setter, so only the getter side needs the class file. A private or static
+  written getter is not reported.
 - EI_EXPOSE_REP2 is not reported for the canonical constructor of a record when Lombok wrote it (a `@NonNull`
   component), as SpotBugs skips what Lombok writes (#2596, fixture `lombok_written_record`). An `equals(Object)`
   Lombok wrote in a superclass already counts for EQ_DOESNT_OVERRIDE_EQUALS (fixture `lombok_written_equals`).
@@ -1352,7 +1358,7 @@ Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, the
   `lombok_written_calls`; before, with `--classes` the dropped getter and `build()` waited for a summary that never
   came and the finding went). Compared with SpotBugs 4.9.8 on the fixture's class files: the same four rows.
 
-On these, Lombok modules leave the singleton, hiding and field patterns to the engine like other modules. Measured
+On these, Lombok modules leave the singleton, hiding, field and unsynchronized-getter (UG) patterns to the engine like other modules. Measured
 on mall (7 modules, Lombok 1.18.46), eladmin (5 modules, built with Lombok 1.18.36) and the 315 test sources of
 Lombok 1.18.36 that compile alone: the moved patterns are identical to SpotBugs at the SARIF level; the other
 differences on Lombok code are listed in #2596.
@@ -1745,7 +1751,7 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
   `for` or `?:`. One finding per `put`, on the line of its `(`.
 - UG_SYNC_SET_UNSYNC_GET, priority 2, level `warning`, place: the setter: a non-static, non-private method `getX`
   with a body that is not `synchronized`, in a class with a `synchronized` non-static `setX` (same suffix, any
-  parameters), on the getter's first line.
+  parameters), on the getter's first line. A getter Lombok wrote counts too, see the Lombok section above.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch

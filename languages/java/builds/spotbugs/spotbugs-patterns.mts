@@ -163,11 +163,11 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
   'MS_PKGPROTECT',
   'SS_',
   'DLS_',
+  'UG_',
   'IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN',
 ];
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',
-  'UG_',
   'URF_',
   'UR_',
   'UC_',

@@ -206,7 +206,6 @@ describe('spotbugsOnEngine', () => {
     expect(left).toStrictEqual([
       'SharedVariableAtomicityDetector',
       'AtomicityProblem',
-      'FindUnsyncGet',
       'FindUninitializedGet',
       'RedundantConditions',
       'MutableEnum',
