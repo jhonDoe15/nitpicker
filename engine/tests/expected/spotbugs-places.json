@@ -11042,6 +11042,7 @@
 ["optional_returns/p/OH5.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OH5.c()"],
 ["optional_returns/p/OH6.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OH6.c()"],
 ["optional_returns/p/OH9.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OH9.c()"],
+["optional_returns/p/OJ1.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OJ1.c(int)"],
 ["optional_returns/p/OI4.java", "DLS_DEAD_LOCAL_STORE", 3, "variable:p.OI4.c(Object)#r"],
 ["optional_returns/p/OI4.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OI4.c(Object)"],
 ["optional_returns/p/OI5.java", "NP_OPTIONAL_RETURN_NULL", 3, "function:p.OI5.c(boolean)"],

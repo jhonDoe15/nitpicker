@@ -13304,6 +13304,7 @@
 ["optional_returns/p/OH5.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OH5.c() has Optional return type and returns explicit null"],
 ["optional_returns/p/OH6.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OH6.c() has Optional return type and returns explicit null"],
 ["optional_returns/p/OH9.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OH9.c() has Optional return type and returns explicit null"],
+["optional_returns/p/OJ1.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OJ1.c(int) has Optional return type and returns explicit null"],
 ["optional_returns/p/OI4.java", "DLS_DEAD_LOCAL_STORE", 3, "Dead store to r in p.OI4.c(Object)"],
 ["optional_returns/p/OI4.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OI4.c(Object) has Optional return type and returns explicit null"],
 ["optional_returns/p/OI5.java", "NP_OPTIONAL_RETURN_NULL", 3, "p.OI5.c(boolean) has Optional return type and returns explicit null"],

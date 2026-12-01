@@ -74,11 +74,22 @@ fn statements(block: Node) -> Vec<Node> {
 
 const STATEMENT_HOLDERS: [&str; 10] = ["block", "constructor_body", "switch_block_statement_group", "labeled_statement", "if_statement", "while_statement", "do_statement", "for_statement", "enhanced_for_statement", "expression_statement"];
 
+/// Whether a `switch` rule belongs to a switch expression whose value is used: its parent is not a statement, or is
+/// the body of a rule of another such switch (`default -> switch (y) { ... };`), whose arms then yield values too.
+fn yields_value(arm: Node) -> bool {
+    let Some(switch) = crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).filter(|switch| switch.kind() == "switch_expression") else { return false };
+    match parent(switch) {
+        Some(used) if used.kind() == "expression_statement" => parent(used).is_some_and(|outer| outer.kind() == "switch_rule" && yields_value(outer)),
+        Some(used) => !STATEMENT_HOLDERS.contains(&used.kind()),
+        None => true,
+    }
+}
+
 /// Whether the code drops the value of a call or `new` expression.
 fn dropped(context: &Context, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
-        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).is_some_and(|switch| switch.kind() == "switch_expression" && !parent(switch).is_some_and(|used| STATEMENT_HOLDERS.contains(&used.kind())))),
+        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && yields_value(arm)),
         "field_access" | "method_invocation" if holder.child_by_field_name("object").is_some_and(|object| object.id() == node.id()) => static_member(context, holder),
         "for_statement" => ["update", "init"].iter().any(|field| holder.children_by_field_name(field, &mut holder.walk()).any(|part| part.id() == node.id())),
         "lambda_expression" => {
