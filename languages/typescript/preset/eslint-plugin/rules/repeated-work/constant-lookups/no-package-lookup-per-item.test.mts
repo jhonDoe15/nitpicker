@@ -40,5 +40,9 @@ tester.run('no-package-lookup-per-item', rule, {
       code: `import { findPackageJSON } from 'node:module';\nfunction manifest() { return findPackageJSON('typescript', import.meta.url); }\nexport function names(files: string[]) { return files.flatMap((file) => [manifest(), file]); }`,
       errors: [LOOKUP('findPackageJSON')],
     },
+    {
+      code: `${HEAD}const cache: { api?: unknown } = {};\nfunction typescript() { cache.api = createRequire(import.meta.url)('typescript'); return cache.api; }\nexport function names(files: string[]) { return files.map((file) => String(typescript()) + file); }`,
+      errors: [LOOKUP('createRequire')],
+    },
   ],
 });

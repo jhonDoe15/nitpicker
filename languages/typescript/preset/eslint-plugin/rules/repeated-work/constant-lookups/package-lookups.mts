@@ -30,9 +30,6 @@ function calleeName(callee: TSESTree.Node): string | undefined {
     : nameOf(value);
 }
 
-// `createRequire(...)`, `findPackageJSON(...)`, `require.resolve(...)` and `import.meta.resolve(...)`
-// look an installed package or a module file up on disk. A `createRequire(...)` that is only the
-// receiver of `.resolve` is left to the `.resolve` call, so one lookup is reported once.
 export function isPackageLookup(call: TSESTree.CallExpression): boolean {
   const callee = unwrapped(call.callee);
   const name = calleeName(callee) ?? '';
@@ -50,8 +47,6 @@ export function isPackageLookup(call: TSESTree.CallExpression): boolean {
   );
 }
 
-// The arguments that decide what is found: the call's own, and those of a `createRequire(...)`
-// receiver, whose base path picks the folder the search starts in.
 export function lookupInputs(call: TSESTree.CallExpression): TSESTree.Node[] {
   const callee = unwrapped(call.callee);
   const receiver =

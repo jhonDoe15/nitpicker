@@ -12,8 +12,6 @@ function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
   return ancestorsOf(node).find(isFunction);
 }
 
-// A function that stores the result in a variable declared outside it, or reads a `Map` or `Set`
-// before looking, already remembers the answer.
 function remembers(sourceCode: SourceCode, fn: FunctionNode): boolean {
   return (
     readsMemo(fn.body, () => true) ||
