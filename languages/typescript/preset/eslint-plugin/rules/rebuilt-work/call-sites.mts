@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf, type SourceContext } from '../analysis/constant-resolution.mts';
 import { innermostRepeat } from '../repeated-work/support/loop-invariance.mts';
-import { depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst, functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
 
 const MANY_CALLS = 3;
@@ -15,17 +15,6 @@ function methodCalls(method: TSESTree.MethodDefinition): TSESTree.CallExpression
       node.callee.object.type === AST_NODE_TYPES.ThisExpression &&
       nameOf(node.callee.property) === name,
   );
-}
-
-function bindingOf(fn: FunctionNode): TSESTree.Identifier | undefined {
-  if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id ?? undefined;
-  }
-  const { parent } = fn;
-  return parent.type === AST_NODE_TYPES.VariableDeclarator &&
-    parent.id.type === AST_NODE_TYPES.Identifier
-    ? parent.id
-    : undefined;
 }
 
 function functionCalls(
@@ -45,7 +34,7 @@ function callsOf(context: SourceContext, fn: FunctionNode): TSESTree.CallExpress
   if (parent.type === AST_NODE_TYPES.MethodDefinition && parent.value === fn && !parent.static) {
     return methodCalls(parent);
   }
-  const binding = bindingOf(fn);
+  const binding = functionBinding(fn);
   return binding === undefined ? [] : functionCalls(context, binding);
 }
 
