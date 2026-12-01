@@ -82,6 +82,7 @@
 ["Pairs.java", "SystemPrintln", 56, 9],
 ["Pairs.java", "SystemPrintln", 62, 9],
 ["Pairs.java", "SystemPrintln", 68, 9],
+["Reads.java", "AllOrNothingBatch", 44, 26],
 ["Reads.java", "ReadAllBeforePass", 20, 18],
 ["Reads.java", "ReadAllBeforePass", 53, 24],
 ["Reads.java", "SystemPrintln", 70, 7],

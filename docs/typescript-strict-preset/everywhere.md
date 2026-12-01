@@ -2261,7 +2261,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `@typescript-eslint/parser`, `@typescript-eslint/typescript-estree`) outside a `try` with a `catch` and without
   `.catch(...)`. One unreadable or unparsable file rejects the call and loses every finished result. Not reported:
   other `parse` calls (`Date.parse`, `url.parse`, `path.parse`, `schema.parse`), loops (`for...of`, `forEach`) and
-  `map` over a variable that is not a file list, Java (not covered yet), `Promise.allSettled`, callbacks that catch per input, a `Promise.all` inside a `try`, results that are not
+  `map` over a variable that is not a file list, Java (`pmd/AllOrNothingBatch`), `Promise.allSettled`, callbacks that catch per input, a `Promise.all` inside a `try`, results that are not
   collected, other collections and `throw` statements.
 - Keywords of a programming language are not matched with a regular expression over raw source text
   (`nitpicker/no-keyword-regex-over-source`, production files). Reported: a regex (literal or `new RegExp` with a

@@ -4,7 +4,7 @@
 use super::Context;
 use super::javadoc::comment_before;
 use crate::engine::source::{ancestor, children, parent, walk};
-use crate::java::helpers::modifiers;
+use crate::java::helpers::{declarators, has_modifier, modifiers};
 use tree_sitter::Node;
 
 /// One use of a rewriting feature: where it is written and its name.
@@ -29,6 +29,28 @@ const REWRITING: &[(&str, &str)] = &[
 const ACCESSORS: &[&str] = &[
     "lombok.Getter", "lombok.Setter", "lombok.Data", "lombok.Value", "lombok.experimental.Value", "lombok.With",
     "lombok.experimental.Wither", "lombok.experimental.WithBy", "lombok.Builder", "lombok.experimental.SuperBuilder",
+];
+/// What a class-level accessor annotation leaves without an accessor, besides static fields and `$` names.
+#[derive(Clone, Copy)]
+enum Skips {
+    Nothing,
+    Final,
+    InitializedFinal,
+}
+/// The class-level accessor annotations with the fields their handler skips.
+const CLASS_ACCESSORS: &[(&str, Skips)] = &[
+    ("lombok.Getter", Skips::Nothing),
+    ("lombok.Data", Skips::Nothing),
+    ("lombok.Value", Skips::Nothing),
+    ("lombok.experimental.Value", Skips::Nothing),
+    // HandleSetter skips final fields.
+    ("lombok.Setter", Skips::Final),
+    // HandleWith, HandleBuilder and HandleSuperBuilder skip final fields that have an initializer.
+    ("lombok.With", Skips::InitializedFinal),
+    ("lombok.experimental.Wither", Skips::InitializedFinal),
+    ("lombok.experimental.WithBy", Skips::InitializedFinal),
+    ("lombok.Builder", Skips::InitializedFinal),
+    ("lombok.experimental.SuperBuilder", Skips::InitializedFinal),
 ];
 /// Other Lombok annotations this module looks at: `NonNull`, and the ones that take `onX` arguments.
 const OTHERS: &[&str] = &[
@@ -101,14 +123,41 @@ fn lazy(context: &Context, annotation: Node) -> bool {
     lazy.filter_map(|pair| pair.child_by_field_name("value")).any(|value| context.text(value) != "false")
 }
 
-/// A field with a doc comment that gets an accessor: Lombok copies the comment and rewrites the field's own.
+/// A field with a doc comment that gets an accessor: Lombok copies the comment and rewrites the field's own. A field
+/// annotation always asks for one; a class annotation does not for the fields its handler skips, and Lombok leaves
+/// the comment of a field it writes no accessor for alone.
 fn documented_accessor_field(context: &Context, field: Node) -> bool {
     if comment_before(context, field).is_none() {
         return false;
     }
-    let asks = |node: Node| annotations(node).into_iter().any(|annotation| named(context, annotation, ACCESSORS));
-    let class = parent(field).and_then(parent).filter(|class| TYPES.contains(&class.kind()));
-    asks(field) || class.is_some_and(asks)
+    if annotations(field).into_iter().any(|annotation| named(context, annotation, ACCESSORS)) {
+        return true;
+    }
+    let Some(class) = parent(field).and_then(parent).filter(|class| TYPES.contains(&class.kind())) else {
+        return false;
+    };
+    // Interface fields are implicitly static.
+    if has_modifier(field, "static") || class.kind() == "interface_declaration" {
+        return false;
+    }
+    let is_final = has_modifier(field, "final");
+    let written = |skips: Skips, declarator: Node| {
+        let name = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+        // Every class-level handler skips names starting with `$`.
+        if name.starts_with('$') {
+            return false;
+        }
+        match skips {
+            Skips::Nothing => true,
+            Skips::Final => !is_final,
+            Skips::InitializedFinal => !(is_final && declarator.child_by_field_name("value").is_some()),
+        }
+    };
+    annotations(class).into_iter().any(|annotation| {
+        let Some(name) = full_name(context, annotation) else { return false };
+        let Some((_, skips)) = CLASS_ACCESSORS.iter().find(|(full, _)| *full == name) else { return false };
+        declarators(field).into_iter().any(|declarator| written(*skips, declarator))
+    })
 }
 
 /// Every place in the file where Lombok rewrites written code that the engine does not model.

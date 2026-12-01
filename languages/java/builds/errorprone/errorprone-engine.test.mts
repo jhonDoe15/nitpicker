@@ -129,7 +129,7 @@ describe('errorProneOnEngine', () => {
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(generated, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(source, 'IdentifierName'), arguments: ['demo.Marked'] },
-      mayReportIn(source, 'StatementSwitchToExpressionSwitch,NotAsked'),
+      mayReportIn(source, 'RefactorSwitch,NotAsked'),
       mayReportIn(generated),
     ];
 
@@ -145,7 +145,7 @@ describe('errorProneOnEngine', () => {
       source,
       '',
     ]);
-    expect(lines).not.toContain('--errorprone-flag=-Xep:StatementSwitchToExpressionSwitch:OFF');
+    expect(lines).not.toContain('--errorprone-flag=-Xep:RefactorSwitch:OFF');
     expect(
       lines.filter((line) => /-Xep:(?:SwitchDefault|Immutable):OFF$/u.test(line)).toSorted(),
     ).toStrictEqual([
@@ -159,7 +159,7 @@ describe('errorProneOnEngine', () => {
     );
     expect(reported).toStrictEqual([JSON.stringify(['[IdentifierName] found', ['demo.Marked']])]);
     expect(notes).toStrictEqual([
-      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: StatementSwitchToExpressionSwitch\n',
+      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: RefactorSwitch\n',
     ]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([argumentFile]);
   });
@@ -194,6 +194,22 @@ describe('errorProneOnEngine', () => {
     expect(patched?.slice(-4, -2)).toStrictEqual(['--source', '17']);
     expect(unset).not.toContain('--release');
     expect(unset).not.toContain('--source');
+  });
+
+  it('runs the engine in its Android mode only when the compile sets -XDandroidCompatible=true', () => {
+    const started: Started[] = [];
+    for (const lines of [
+      ['--project-arg=-XDandroidCompatible=true'],
+      ['--project-arg=-XDandroidCompatible'],
+      [],
+    ]) {
+      const { plan, environment } = setup(...lines);
+      errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
+    }
+
+    expect(
+      started.map(({ argumentList }) => argumentList.includes('--android-compatible')),
+    ).toStrictEqual([true, false, false]);
   });
 
   it('gives the module path to the engine apart from the class path', () => {

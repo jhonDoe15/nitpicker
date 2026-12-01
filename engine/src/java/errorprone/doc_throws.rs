@@ -3,6 +3,7 @@ use super::doc::Kind;
 use super::fixes::Fix;
 use super::hierarchy::declared_method;
 use super::javadoc::{Documented, Element};
+use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "The documented method doesn't actually throw this checked exception.";
@@ -19,7 +20,12 @@ pub(super) fn invalid_throws(documented: &Documented, declaration: Node) {
             return;
         }
         let Some(reference) = tree.children.first().filter(|part| part.kind == Kind::Reference) else { return };
-        let Some(class) = context.resolver.class_name(declaration, reference.name.trim()) else { return };
+        let name = reference.name.trim();
+        // A type variable of the method or an enclosing class hides a class of the same name, as in javac.
+        if type_parameter(context.file, declaration, name).is_some() {
+            return;
+        }
+        let Some(class) = context.resolver.class_name(declaration, name) else { return };
         if index.get(&class).is_none() || index.is_subtype(&class, "java.lang.Error") || index.is_subtype(&class, "java.lang.RuntimeException") {
             return;
         }

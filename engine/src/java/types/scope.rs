@@ -135,6 +135,9 @@ pub struct Resolver<'a> {
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
     pub(super) symbolic: bool,
+    /// An answer worked out while a guard refused part of the work is never cached, so a cached type does not depend on
+    /// which question came first. Off for PMD, whose own answers depend on that order and are matched as they are.
+    pub(super) exact: bool,
     /// Bounded wildcards keep their kind, for types that are printed.
     bounded: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
@@ -205,7 +208,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -226,6 +229,11 @@ impl<'a> Resolver<'a> {
             current = around;
         }
         inner.id()
+    }
+
+    /// A resolver whose cached types do not depend on the order of the questions, as javac's do.
+    pub fn exact(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
+        Resolver { exact: true, ..Resolver::new(index, file, scope) }
     }
 
     /// A second resolver for the same file whose types keep the type variables in scope, as javac prints them.
@@ -647,12 +655,19 @@ impl<'a> Resolver<'a> {
             }
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
-        let parameter_annotations = parameters
-            .into_iter()
-            .filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
-            .map(|parameter| self.annotation_names(parameter))
-            .collect();
-        super::model::Detail { access, annotations: self.annotation_names(member), parameter_annotations, guards: self.guard_exprs(member), marked: String::new(), nullable_types: Vec::new(), kept: self.kept_annotations(member) }
+        let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
+        super::model::Detail {
+            access,
+            annotations: self.annotation_names(member),
+            parameter_annotations,
+            guards: self.guard_exprs(member),
+            marked: String::new(),
+            nullable_types: Vec::new(),
+            kept: self.kept_annotations(member),
+            parameter_kept,
+        }
     }
 
     /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.
@@ -743,8 +758,12 @@ impl<'a> Resolver<'a> {
             let base = match kind {
                 "enum_constant" => crate::engine::source::parent(declaration).and_then(|body| crate::engine::source::parent(body)).and_then(|owner| self.scope.names.get(&owner.id())).map(|owner| Type::class(owner)),
                 // `new Foo<>() {}`: the diamond stands for type arguments, so the parent is not a raw type.
+                // `outer.new Inner() {}` takes `Inner` from the member classes of the type of `outer`, as the constructor does.
                 _ => declaration.field("type").and_then(|written| {
-                    let kind = self.written(written, true)?;
+                    let kind = match self.written_creation(declaration) {
+                        Some(kind @ Type::Class(..)) => kind,
+                        _ => self.written(written, true)?,
+                    };
                     let diamond = written.kind() == "generic_type" && matches!(&kind, Type::Class(_, given) if given.is_empty());
                     Some(if diamond { self.index.declared(&kind.name()) } else { kind })
                 }),
@@ -807,7 +826,7 @@ impl<'a> Resolver<'a> {
             immutable_parameters,
             setter_like: false,
             null_nicknames: Vec::new(),
-            incompatible: if kind == "annotation_type_declaration" { self.listed_modifiers(declaration, INCOMPATIBLE, &["value", "modifier"]) } else { Vec::new() },
+            incompatible: if kind == "annotation_type_declaration" { [self.listed_modifiers(declaration, INCOMPATIBLE, &["value"]), self.listed_modifiers(declaration, INCOMPATIBLE, &["modifier"])].concat() } else { Vec::new() },
             required: if kind == "annotation_type_declaration" {
                 [self.listed_modifiers(declaration, REQUIRED, &["value"]), self.listed_modifiers(declaration, REQUIRED, &["modifier"])].concat()
             } else {

@@ -594,7 +594,7 @@ preset's configuration, found by probing each pair. `errorprone/AnnotationPositi
 Checkstyle's `AnnotationLocation` is gone: both suppression files turn `AnnotationLocation` off,
 so Checkstyle never reports it. `errorprone/HardCodedSdCardPath` over PMD `DoNotHardCodeSDCard`
 is gone: the Error Prone check reports only under the javac option `-XDandroidCompatible=true`,
-which the runner does not set, so only PMD reports a hard-coded `/sdcard` path.
+which the runner does not set itself (a project that sets it gets the engine's Android mode, `--android-compatible`), so only PMD reports a hard-coded `/sdcard` path.
 `errorprone/ClassName` over `checkstyle/OuterTypeFilename` has the `file` scope: Error Prone names
 the first line of the file and Checkstyle the class line. SpotBugs reports `MS_MUTABLE_ARRAY` and
 `MS_PKGPROTECT` for a public static final array only when something reads the field (outside its

@@ -208,8 +208,8 @@ struct Attributes<'a> {
     marks: u32,
     /// Constant pool entries of the strings in `containerOf` of `@Immutable`.
     held: Vec<u16>,
-    /// Constant names listed by `@IncompatibleModifiers`.
-    incompatible: Vec<&'a [u8]>,
+    /// Constant names listed by `@IncompatibleModifiers`: those of `value`, then those of `modifier`.
+    incompatible: [Vec<&'a [u8]>; 2],
     /// Constant names listed by `@RequiredModifiers`: those of `value`, then those of `modifier`.
     required: [Vec<&'a [u8]>; 2],
     /// Positions of the type parameters with `@ImmutableTypeParameter`.
@@ -232,6 +232,7 @@ struct Attributes<'a> {
     mock: bool,
     /// The annotations of `annotation_values::KEPT`, with their element values.
     kept: Vec<Kept>,
+    parameter_kept: Vec<Vec<Kept>>,
 }
 
 fn starter(descriptor: &[u8]) -> bool {
@@ -469,8 +470,11 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
                 if kind == b"Lcom/google/errorprone/annotations/IncompatibleModifiers;" {
                     reader.at = begin + 2;
                     for _ in 0..reader.u2()? {
-                        reader.skip(2)?;
-                        enum_names(reader, utf8, &mut found.incompatible)?;
+                        match utf8(reader.u2()?) {
+                            Some(b"value") => enum_names(reader, utf8, &mut found.incompatible[0])?,
+                            Some(b"modifier") => enum_names(reader, utf8, &mut found.incompatible[1])?,
+                            _ => skip_element(reader)?,
+                        }
                     }
                 }
                 if kind == b"Lcom/google/errorprone/annotations/RequiredModifiers;" {
@@ -552,9 +556,19 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
             if found.parameter_annotations.len() < count {
                 found.parameter_annotations.resize(count, Vec::new());
             }
+            if found.parameter_kept.len() < count {
+                found.parameter_kept.resize(count, Vec::new());
+            }
             for at in 0..count {
                 for _ in 0..reader.u2()? {
-                    let kind = utf8(skip_annotation(reader)?)?;
+                    let begin = reader.at;
+                    let kind = utf8(reader.u2()?)?;
+                    reader.at = begin;
+                    if kept_kind(kind) {
+                        found.parameter_kept[at].extend(kept_annotation(reader, utf8));
+                    } else {
+                        skip_annotation(reader)?;
+                    }
                     if (kind.ends_with(b"/Nullable;") || kind.ends_with(b"/CheckForNull;") || kind.ends_with(b"/ParametricNullness;")) && at < 64 {
                         found.nullable_parameters |= 1 << at;
                     }
@@ -799,6 +813,9 @@ fn drop_enclosing_instance(method: &mut Method, signature: Option<&[u8]>) {
     if method.detail.parameter_annotations.len() == count {
         method.detail.parameter_annotations.remove(0);
     }
+    if method.detail.parameter_kept.len() == count {
+        method.detail.parameter_kept.remove(0);
+    }
     method.nullable_parameters >>= 1;
 }
 
@@ -972,6 +989,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     marked: String::new(),
                     nullable_types: Vec::new(),
                     kept: std::mem::take(&mut found.kept),
+                    parameter_kept: std::mem::take(&mut found.parameter_kept),
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
@@ -1071,7 +1089,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         targets: found.targets,
         setter_like,
         null_nicknames,
-        incompatible: found.incompatible.iter().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
+        incompatible: found.incompatible.iter().flatten().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
         required: found.required.iter().flatten().map(|name| String::from_utf8_lossy(name).into_owned()).collect(),
         class_annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
         outer_instance: Some(own_inner),

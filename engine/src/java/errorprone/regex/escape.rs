@@ -101,6 +101,10 @@ impl Parser {
             'p' | 'P' if place == Place::RangeEnd => self.unsupported(start),
             'p' | 'P' => {
                 self.family()?;
+                if place == Place::Sequence && self.flags & super::CANON_EQ != 0 {
+                    // Under CANON_EQ the JDK builds an NFCCharProperty, not a plain class.
+                    return Ok(Escaped::Other(Node::Grapheme));
+                }
                 Ok(Escaped::Class)
             }
             'u' => self.unicode(),
@@ -172,8 +176,17 @@ impl Parser {
             }
         };
         let name: String = self.text[open + 1..close].iter().map(|c| char::from_u32(*c).unwrap_or('\u{fffd}')).collect();
-        let trimmed = name.trim_matches(|c: char| c <= ' ');
-        if trimmed.is_empty() || trimmed.chars().any(|c| !c.is_ascii_alphanumeric() && c != ' ' && c != '-') || trimmed.contains("  ") {
+        // Character.codePointOf trims, upper-cases and looks the name up; the table is complete for the JDKs it was
+        // probed on, so a well-formed name missing from it is only reported there.
+        let key = name.trim_matches(|c: char| c <= ' ').to_uppercase();
+        if let Some(value) = super::names::character(&key, self.jdk) {
+            return Ok(Escaped::Char(value));
+        }
+        if super::names::character_by_rule(&key) {
+            return Err(Failure::Unknown);
+        }
+        let never = key.is_empty() || key.contains("  ") || key.chars().any(|c| !c.is_ascii_alphanumeric() && !" -()".contains(c));
+        if never || (17..=21).contains(&self.jdk) {
             return fail(format!("Unknown character name [{name}]"), close);
         }
         Err(Failure::Unknown)

@@ -69,9 +69,9 @@ pub fn rewritten(file: &SourceFile, scope: &FileScope, directories: &[PathBuf], 
         let place = declaration.child_by_field_name("name").unwrap_or(*declaration).start_position();
         let message = match class_file(binary, directories) {
             None => Some("no class file".to_string()),
-            Some(class) => written(file, *declaration, binary)
-                .first_difference(&compiled_members(&class))
-                .or_else(|| index.get(name).and_then(|info| shape_difference(file, *declaration, info, &class, index))),
+            Some(class) => written(file, *declaration, binary, &class, modifiers_follow_class_file(file, *declaration))
+                .first_difference(&compiled_members(&class, directories, modifiers_follow_class_file(file, *declaration)))
+                .or_else(|| index.get(name).and_then(|info| shape_difference(file, *declaration, info, &class, index, modifiers_follow_class_file(file, *declaration)))),
         };
         if let Some(what) = message {
             found.push(Rewritten { line: place.row + 1, column: place.column + 1, message: format!("{binary}: {what}") });
@@ -87,7 +87,7 @@ pub fn rewritten(file: &SourceFile, scope: &FileScope, directories: &[PathBuf], 
 }
 
 /// The binary name of a class the type index names `package.Outer.1Local`: `package.Outer$1Local`.
-fn binary_name(package: &str, name: &str) -> String {
+pub(super) fn binary_name(package: &str, name: &str) -> String {
     match name.strip_prefix(package).and_then(|rest| rest.strip_prefix('.')).filter(|_| !package.is_empty()) {
         Some(rest) => format!("{package}.{}", rest.replace('.', "$")),
         None => name.replace('.', "$"),
@@ -121,7 +121,28 @@ pub(super) fn body_members(declaration: Node) -> Vec<Node> {
     members
 }
 
-fn written(file: &SourceFile, declaration: Node, binary: &str) -> Members {
+/// Whether Lombok may have changed the modifiers of what the class declares (`@UtilityClass` makes members static,
+/// `@Value` and `@FieldDefaults` set field access and `final`): the class or a class around it carries one of them.
+/// The class file then says what the modifiers are, and the audit does not compare them.
+pub(super) fn modifiers_follow_class_file(file: &SourceFile, declaration: Node) -> bool {
+    let mut at = Some(declaration);
+    while let Some(node) = at {
+        if TYPE_KINDS.contains(&node.kind())
+            && crate::java::helpers::annotation_names(file, node).into_iter().any(|name| matches!(name.rsplit('.').next(), Some("UtilityClass" | "Value" | "FieldDefaults")))
+        {
+            return true;
+        }
+        at = node.parent();
+    }
+    false
+}
+
+/// `static` joins a member's key only when the modifiers are compared.
+fn key_static(fixed: bool, follows: bool) -> bool {
+    fixed && !follows
+}
+
+fn written(file: &SourceFile, declaration: Node, binary: &str, class: &CompiledClass, follows: bool) -> Members {
     let mut members = Members::default();
     let kind = declaration.kind();
     let mut canonical = false;
@@ -133,7 +154,7 @@ fn written(file: &SourceFile, declaration: Node, binary: &str) -> Members {
     if let Some(body) = declaration.child_by_field_name("body").filter(|_| kind == "enum_declaration") {
         for constant in named_children(body).into_iter().filter(|part| part.kind() == "enum_constant") {
             if let Some(name) = constant.child_by_field_name("name") {
-                Members::add(&mut members.fields, &field_key(file.text_of(name), true));
+                Members::add(&mut members.fields, &field_key(file.text_of(name), key_static(true, follows)));
             }
         }
     }
@@ -144,14 +165,14 @@ fn written(file: &SourceFile, declaration: Node, binary: &str) -> Members {
                 let mut cursor = member.walk();
                 for declarator in member.children_by_field_name("declarator", &mut cursor) {
                     if let Some(name) = declarator.child_by_field_name("name") {
-                        Members::add(&mut members.fields, &field_key(file.text_of(name), fixed));
+                        Members::add(&mut members.fields, &field_key(file.text_of(name), key_static(fixed, follows)));
                     }
                 }
             }
             "method_declaration" | "annotation_type_element_declaration" => {
                 if let Some(name) = member.child_by_field_name("name") {
                     let count = parameter_types(file, member).len();
-                    Members::add(&mut members.methods, &method_key(file.text_of(name), count, has_modifier(member, "static")));
+                    Members::add(&mut members.methods, &method_key(file.text_of(name), count, key_static(has_modifier(member, "static"), follows)));
                 }
             }
             "constructor_declaration" => {
@@ -173,7 +194,8 @@ fn written(file: &SourceFile, declaration: Node, binary: &str) -> Members {
     }
     match kind {
         "object_creation_expression" | "enum_constant" => members.constructors = 1,
-        "class_declaration" | "enum_declaration" if members.constructors == 0 => members.constructors = 1,
+        // Lombok writes a constructor (`@NoArgsConstructor`, `@Value`), so javac adds no default one.
+        "class_declaration" | "enum_declaration" if members.constructors == 0 && !class.methods.iter().any(|method| method.name == "<init>" && method.generated) => members.constructors = 1,
         "enum_declaration" => {}
         "record_declaration" => {
             if !canonical {
@@ -189,8 +211,8 @@ fn written(file: &SourceFile, declaration: Node, binary: &str) -> Members {
         _ => {}
     }
     if kind == "enum_declaration" {
-        Members::add(&mut members.methods, &method_key("values", 0, true));
-        Members::add(&mut members.methods, &method_key("valueOf", 1, true));
+        Members::add(&mut members.methods, &method_key("values", 0, key_static(true, follows)));
+        Members::add(&mut members.methods, &method_key("valueOf", 1, key_static(true, follows)));
     }
     members
 }
@@ -251,14 +273,18 @@ fn parameter_name(parameter: Node) -> Option<Node> {
     })
 }
 
-fn parameter_types(file: &SourceFile, method: Node) -> Vec<String> {
+/// The parameters a method declares, without a receiver parameter.
+pub(super) fn parameter_nodes<'t>(file: &SourceFile, method: Node<'t>) -> Vec<Node<'t>> {
     let Some(parameters) = method.child_by_field_name("parameters") else { return Vec::new() };
     named_children(parameters)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .filter(|part| parameter_name(*part).is_none_or(|name| !is_receiver(file.text_of(name))))
-        .map(|part| parameter_type(file, part))
         .collect()
+}
+
+fn parameter_types(file: &SourceFile, method: Node) -> Vec<String> {
+    parameter_nodes(file, method).into_iter().map(|part| parameter_type(file, part)).collect()
 }
 
 fn parameter_type(file: &SourceFile, parameter: Node) -> String {
@@ -278,19 +304,21 @@ fn method_key(name: &str, parameters: usize, fixed: bool) -> String {
     if fixed { format!("static {name}/{parameters}") } else { format!("{name}/{parameters}") }
 }
 
-fn compiled_members(class: &CompiledClass) -> Members {
+/// What javac wrote that the source accounts for: members Lombok wrote (`@lombok.Generated`) are left out, as are the
+/// member classes it wrote whole, and `static` is dropped from a key when Lombok may have changed it.
+fn compiled_members(class: &CompiledClass, directories: &[PathBuf], follows: bool) -> Members {
     let mut members = Members::default();
-    for field in class.fields.iter().filter(|field| field.access & ACC_SYNTHETIC == 0) {
-        Members::add(&mut members.fields, &field_key(&field.name, field.access & ACC_STATIC != 0));
+    for field in class.fields.iter().filter(|field| field.access & ACC_SYNTHETIC == 0 && !field.generated) {
+        Members::add(&mut members.fields, &field_key(&field.name, key_static(field.access & ACC_STATIC != 0, follows)));
     }
-    for method in class.methods.iter().filter(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0) {
+    for method in class.methods.iter().filter(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0 && !method.generated) {
         match method.name.as_str() {
             "<clinit>" => {}
             "<init>" => members.constructors += 1,
-            name => Members::add(&mut members.methods, &method_key(name, shown_parameters(&method.descriptor).len(), method.access & ACC_STATIC != 0)),
+            name => Members::add(&mut members.methods, &method_key(name, shown_parameters(&method.descriptor).len(), key_static(method.access & ACC_STATIC != 0, follows))),
         }
     }
-    for member in &class.members {
+    for member in class.members.iter().filter(|member| !class_file(member, directories).is_some_and(|inner| inner.generated)) {
         Members::add(&mut members.classes, member);
     }
     members

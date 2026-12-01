@@ -51,8 +51,20 @@ fn class_members<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     members
 }
 
+/// A record's components are its fields, but the tree declares them as parameters of the record, not as field declarations.
+fn record_components<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+    let Some(record) = crate::engine::source::ancestor(call, &["class_body"]).and_then(parent).filter(|up| up.kind() == "record_declaration") else { return Vec::new() };
+    record.child_by_field_name("parameters").map(|list| named_children(list).into_iter().filter(|part| part.kind() == "formal_parameter").collect()).unwrap_or_default()
+}
+
 fn field_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {
     let mut names = Vec::new();
+    for component in record_components(call) {
+        let Some(name) = component.child_by_field_name("name") else { continue };
+        if is_collection(context, context.resolver.declared_type(component, None)) {
+            names.push(context.text(name).to_string());
+        }
+    }
     for member in class_members(call).into_iter().filter(|part| part.kind() == "field_declaration") {
         for declarator in declarators(member) {
             let Some(name) = declarator.child_by_field_name("name") else { continue };

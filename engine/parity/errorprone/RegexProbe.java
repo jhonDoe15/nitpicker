@@ -21,15 +21,14 @@ import java.util.regex.PatternSyntaxException;
  *   <li>{@code gen <seed> <count> [tokens]}: random patterns and flags, one per line.
  *   <li>{@code check}: reads pattern and flags lines and writes them with the message Pattern.compile throws on this JDK,
  *       the format of tests/expected/regex-cases-*.tsv.
+ *   <li>{@code characters}: the code points {@code Character.codePointOf} resolves by name, as hex code point and
+ *       name, without the "block hex" names it resolves by rule (names/characters.tsv, merged over JDKs by the
+ *       first one that knows a name).
  *   <li>{@code properties}: the property names \p{...} accepts on this JDK, as kind and name (names/properties.tsv).
  *       Needs {@code --add-opens java.base/java.lang=ALL-UNNAMED}.
  * </ul>
  */
 public class RegexProbe {
-  private static final Pattern CANONICAL_FLAG = Pattern.compile("\\(\\?[a-zA-Z-]*c");
-
-  private static final Pattern CHARACTER_NAME =
-      Pattern.compile("\\\\N\\{[\\x00-\\x20]*[A-Za-z0-9-]+( [A-Za-z0-9-]+)*[\\x00-\\x20]*\\}");
 
   private static final String[] TOKENS = {"a", "b", "z", "1", "0", "9", "(", ")", "[", "]", "{", "}", "|", "*", "+",
       "?", "^", "$", ".", "-", "&", "&&", ",", "#", " ", "\n", "<", ">", "=", "!", ":", "\\", "\\\\", "\\d", "\\w",
@@ -84,13 +83,8 @@ public class RegexProbe {
   }
 
   static String compile(String pattern, int flags) {
-    boolean canonical = (flags & Pattern.CANON_EQ) != 0 || CANONICAL_FLAG.matcher(pattern).find();
-    boolean behind = pattern.contains("(?<=") || pattern.contains("(?<!");
-    if (canonical && (behind || (flags & Pattern.CANON_EQ) != 0 && !pattern.chars().allMatch(c -> c < 128))) {
+    if ((flags & Pattern.CANON_EQ) != 0 && !pattern.chars().allMatch(c -> c < 128)) {
       return "skip: canonical equivalence";
-    }
-    if (CHARACTER_NAME.matcher(pattern).find()) {
-      return "skip: character name";
     }
     try {
       Pattern.compile(pattern, flags);
@@ -117,6 +111,20 @@ public class RegexProbe {
 
   static boolean known(String body) {
     return compile("\\p{" + body + "}", 0).isEmpty();
+  }
+
+  static void characters(PrintStream out) {
+    for (int cp = 0; cp <= Character.MAX_CODE_POINT; cp++) {
+      String name = Character.getName(cp);
+      if (name == null) {
+        continue;
+      }
+      Character.UnicodeBlock block = Character.UnicodeBlock.of(cp);
+      String byRule = (block == null ? "" : block.toString().replace('_', ' ') + " ") + Integer.toHexString(cp).toUpperCase();
+      if (!name.equals(byRule) && Character.codePointOf(name) == cp) {
+        out.println(Integer.toHexString(cp).toUpperCase() + "\t" + name);
+      }
+    }
   }
 
   @SuppressWarnings("unchecked")
@@ -175,6 +183,7 @@ public class RegexProbe {
     switch (arguments[0]) {
       case "gen" -> generate(Long.parseLong(arguments[1]), Integer.parseInt(arguments[2]),
           arguments.length > 3 ? Integer.parseInt(arguments[3]) : 8, out);
+      case "characters" -> characters(out);
       case "properties" -> properties(out);
       default -> {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));

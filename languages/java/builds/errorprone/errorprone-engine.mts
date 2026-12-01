@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
+  androidCompatible,
   argumentSetOf,
   encodingOf,
   generatedRoots,
@@ -127,6 +128,7 @@ function engineReport(
       ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
       ...levelArguments(head),
       ...(testOnly(head) ? ['--test-only'] : []),
+      ...(androidCompatible(head) ? ['--android-compatible'] : []),
       ...(encoding === undefined ? [] : ['--encoding', encoding]),
       ...['--out', report],
     ],

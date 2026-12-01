@@ -60,6 +60,10 @@ fn main() {
         java::cpd::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("java-structure") {
+        java::structure::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-structure") {
         typescript_structure(&args[1..]);
         return;
@@ -99,6 +103,12 @@ fn main() {
                 let listed = std::fs::read_to_string(&args[index]).unwrap_or_else(|_| args[index].clone());
                 options.classes.extend(listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim())));
             }
+            "--audit-calls" => {
+                index += 1;
+                value(index);
+                let listed = std::fs::read_to_string(&args[index]).unwrap_or_else(|_| args[index].clone());
+                options.audit_calls.extend(listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim())));
+            }
             "--lombok" => options.lombok = true,
             "--android-compatible" => options.android_compatible = true,
             "--test-only" => options.test_only = true,
@@ -111,6 +121,9 @@ fn main() {
             other => roots.push(PathBuf::from(other)),
         }
         index += 1;
+    }
+    if !options.audit_calls.is_empty() {
+        only = Some(vec!["_CallAudit".into()]);
     }
     // Generated sources nest expressions thousands deep (one string built from thousands of pieces); the walks
     // over them recurse, so the workers get a large stack. Only the part that is used takes memory.
@@ -139,7 +152,7 @@ fn main() {
     let listed = started.elapsed();
     let result = pool.install(|| engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options));
     let analyzed = started.elapsed();
-    let report = serde_json::json!({
+    let mut report = serde_json::json!({
         "language": language.id(),
         "files": result.files,
         "lines": result.lines,
@@ -149,6 +162,9 @@ fn main() {
         "functions": result.functions,
         "duplicates": result.duplicates,
     });
+    if !options.audit_calls.is_empty() {
+        report["callAudit"] = java::errorprone::call_audit::counts();
+    }
     let text = serde_json::to_string(&report).expect("json");
     match out {
         Some(path) => std::fs::write(path, text).expect("write"),

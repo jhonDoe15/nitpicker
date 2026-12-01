@@ -68,39 +68,62 @@ pub fn constant(context: &Context, expression: Node) -> bool {
     super::already_pure::Constants::new(context).expression(expression).is_some()
 }
 
-/// The leftmost name of a chain of calls, when it is a variable: `a` for `a.b().c()`.
-fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, Type)> {
+/// Whether a call is written `X.super.m()`: the object is followed by a `super` token (a plain `super.m()` has `super` as its object).
+fn qualified_super(call: Node) -> bool {
+    let object = call.child_by_field_name("object").map(|object| object.id());
+    call.kind() == "method_invocation" && children(call).iter().any(|part| part.kind() == "super" && Some(part.id()) != object)
+}
+
+/// The type `X.super` has: an interface `X` itself, or the superclass of the class `X` (the enclosing class for a plain
+/// `super`), type arguments kept.
+fn super_type(context: &Context, owner: &str) -> Option<Type> {
+    let info = context.resolver.index.get(owner)?;
+    let above = if info.is_interface { owner } else { info.superclass.as_deref()? };
+    Some(info.generic_supers.iter().find(|kind| kind.name() == above).cloned().unwrap_or_else(|| Type::class(above)))
+}
+
+/// The leftmost name of a chain of calls, when it is a variable: `a` for `a.b().c()`. For `super.m()` and
+/// `X.super.m()` the text that stands for the receiver, `super` and `X.super`.
+fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, String, Type)> {
     call.child_by_field_name("object")?;
     let mut current = call;
+    let mut qualifier = None;
     while current.kind() == "method_invocation" {
-        current = current.child_by_field_name("object")?;
+        let object = current.child_by_field_name("object")?;
+        if qualified_super(current) {
+            qualifier = Some(object);
+        }
+        current = object;
+    }
+    if let Some(object) = qualifier {
+        let Some(Receiver::Static(owner)) = context.resolver.receiver(object) else { return None };
+        return Some((object, format!("{}.super", context.text(object)), super_type(context, &owner)?));
     }
     if current.kind() == "super" {
         let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, current)?;
-        let info = context.resolver.index.get(&owner)?;
-        let above = info.superclass.as_deref()?;
-        let generic = info.generic_supers.iter().find(|kind| kind.name() == above).cloned();
-        return Some((current, generic.unwrap_or_else(|| Type::class(above))));
+        return Some((current, "super".to_string(), super_type(context, &owner)?));
     }
     if !matches!(current.kind(), "identifier" | "field_access") || context.text(current) == "this" || context.text(current).ends_with(".this") {
         return None;
     }
     match context.resolver.receiver(current)? {
-        Receiver::Value(kind) => Some((current, written_type(context, current).unwrap_or(kind))),
+        Receiver::Value(kind) => Some((current, context.text(current).to_string(), written_type(context, current).unwrap_or(kind))),
         Receiver::Static(_) => None,
     }
 }
 
 /// Assignability that also compares type arguments: `Future<Void>` does not go into a `Future<String>`.
 fn assignable(context: &Context, at: Node, from: &Type, to: &Type) -> bool {
-    if matches!(to, Type::Wildcard) {
+    if matches!(to, Type::Wildcard) || matches!(from, Type::Wildcard) {
         return false;
     }
     if matches!(to, Type::Variable(_)) {
         return from == to;
     }
     if let Type::Variable(name) = from {
-        let bound = crate::java::types::scope::type_parameter(context.file, at, name)
+        // A variable that no declaration around the call names is the callee's own: javac infers it, usually to its bound.
+        let Some(declared) = crate::java::types::scope::type_parameter(context.file, at, name) else { return false };
+        let bound = Some(declared)
             .and_then(|parameter| children(parameter).into_iter().find(|child| child.kind() == "type_bound"))
             .and_then(|bound| bound.named_child(0))
             .and_then(|bound| context.resolver.symbolic().type_node(bound));
@@ -131,7 +154,7 @@ fn written_type(context: &Context, name: Node) -> Option<Type> {
                 }
             }
             Some(Named::Variable(_)) => None,
-            Some(Named::Other(parameter)) if implicit(parameter) => lambda_parameter(context, parameter).or_else(|| symbolic.declared_type(parameter, None)),
+            Some(Named::Other(parameter)) if implicit(context, parameter) => lambda_parameter(context, parameter).or_else(|| symbolic.declared_type(parameter, None)),
             Some(Named::Other(parameter)) => symbolic.declared_type(parameter, None),
             None => None,
         };
@@ -163,8 +186,16 @@ fn written_type(context: &Context, name: Node) -> Option<Type> {
 
 const CAPTURED: &str = "?";
 
-fn implicit(parameter: Node) -> bool {
-    parameter.kind() == "identifier" && parent(parameter).is_some_and(|holder| matches!(holder.kind(), "lambda_expression" | "inferred_parameters"))
+/// A lambda parameter without a written type: a bare name, or a `var` one.
+fn implicit(context: &Context, parameter: Node) -> bool {
+    match parameter.kind() {
+        "identifier" => parent(parameter).is_some_and(|holder| matches!(holder.kind(), "lambda_expression" | "inferred_parameters")),
+        "formal_parameter" => {
+            parameter.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "var")
+                && parent(parameter).and_then(parent).is_some_and(|holder| holder.kind() == "lambda_expression")
+        }
+        _ => false,
+    }
 }
 
 /// The type javac infers for an implicitly typed lambda parameter, where it is a type variable or a captured
@@ -187,6 +218,9 @@ fn lambda_parameter(context: &Context, parameter: Node) -> Option<Type> {
 /// The type a `var` local takes from its value; a wildcard when the two resolvers disagree, as for a value whose type
 /// javac takes from a captured wildcard.
 fn inferred_type(context: &Context, value: Node) -> Type {
+    if value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body") {
+        return Type::Wildcard;
+    }
     match (context.resolver.symbolic().type_of(value), context.resolver.type_of(value)) {
         (Some(kept @ Type::Variable(_)), _) => kept,
         (Some(kept), Some(plain)) if kept.erased() == plain.erased() => kept,
@@ -275,7 +309,7 @@ pub fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
         fixes.push(Fix::new().insert(call.end_byte(), ".isTrue()"));
         blanket = false;
     }
-    if let (true, Some((root, held)), Some(result)) = (is_call, root_assignable(context, call), result.as_ref()) {
+    if let (true, Some((root, root_text, held)), Some(result)) = (is_call, root_assignable(context, call), result.as_ref()) {
         let direct = call.child_by_field_name("object").is_some_and(|object| object.id() == root.id());
         let kept = match &held {
             Type::Variable(name) => variable_result(context, call, name),
@@ -284,8 +318,11 @@ pub fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
             }),
             _ => None,
         };
-        if assignable(context, call, kept.as_ref().unwrap_or(result), &held) {
-            fixes.push(Fix::new().insert(call.start_byte(), format!("{} = ", context.text(root))));
+        let from = kept.as_ref().unwrap_or(result);
+        // A result typed by the callee's own type parameter is inferred by javac, never the receiver's variable of that name.
+        let own = matches!(from, Type::Variable(name) if context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.type_parameters.contains(name)));
+        if !own && assignable(context, call, from, &held) {
+            fixes.push(Fix::new().insert(call.start_byte(), format!("{root_text} = ")));
         }
     }
     let place = statement(call);

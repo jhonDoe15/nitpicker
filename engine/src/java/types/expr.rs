@@ -646,6 +646,9 @@ impl<'a> Resolver<'a> {
                 let kind = expression.field("type").filter(|kind| kind.kind() == "integral_type" || kind.kind() == "floating_point_type")?;
                 cast(self.file.text_of(kind), operand("value")?)
             }
+            "identifier" if matches!(self.binding(expression, self.file.text_of(expression)), Some(Binding::Local(_))) => {
+                self.local_constant(expression)
+            }
             "identifier" | "field_access" => {
                 let field = self.constant_field_of(expression)?;
                 let number = field.number?;
@@ -660,6 +663,30 @@ impl<'a> Resolver<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The value of a `final` local with a primitive type and a constant initializer (JLS 4.12.4), converted to
+    /// the declared type so `final byte k = 5` stays a `byte`-typed constant.
+    fn local_constant(&self, usage: Node) -> Option<Constant> {
+        let name = self.file.text_of(usage);
+        let mut scope = crate::engine::source::parent(usage);
+        while let Some(node) = scope {
+            if matches!(node.kind(), "block" | "constructor_body" | "switch_block_statement_group") {
+                let declared = self.locals_of(node);
+                if let Some((_, _, statement, declarator)) = declared.iter().find(|local| local.0 == name && local.1 <= usage.start_byte()) {
+                    let statement = node.child(*statement)?;
+                    let declarator = statement.child(*declarator)?;
+                    if !super::super::helpers::has_modifier(statement, "final") {
+                        return None;
+                    }
+                    let value = self.constant_number(declarator.field("value")?)?;
+                    let written = self.file.text_of(statement.field("type")?);
+                    return if self.inferred_local(written) { Some(value) } else { cast(written, value) };
+                }
+            }
+            scope = crate::engine::source::parent(node);
+        }
+        None
     }
 
     /// The `String` constants of final fields of a class that read other constants or choose between constants:
@@ -715,14 +742,14 @@ impl<'a> Resolver<'a> {
     fn patterns_around<'n>(&self, usage: Node<'n>) -> Option<(Node<'n>, std::rc::Rc<Vec<(usize, String, Option<Type>)>>)> {
         let mut scope = crate::engine::source::parent(usage);
         while let Some(node) = scope {
-            if matches!(node.kind(), "method_declaration" | "constructor_declaration" | "class_body") {
+            if matches!(node.kind(), "method_declaration" | "constructor_declaration" | "class_body" | "enum_body" | "program") {
                 if let Some(known) = self.patterns.borrow().get(&node.id()).cloned() {
                     return Some((node, known));
                 }
                 let mut listed = Vec::new();
                 let own = |candidate: Node| {
                     let mut at = crate::engine::source::parent(candidate);
-                    while let Some(above) = at.filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "class_body")) {
+                    while let Some(above) = at.filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "class_body" | "enum_body" | "program")) {
                         at = crate::engine::source::parent(above);
                     }
                     at == Some(node)
@@ -796,7 +823,9 @@ impl<'a> Resolver<'a> {
             (Shape::Typed(kind), _) => self.assignable(kind, formal, strict),
             (Shape::Function(..), Type::Class(name, _)) if name == "?" || name == OBJECT || !self.index.has(name) => true,
             (Shape::Function(arity, plain, valued, primitive), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
-                let unboxed = strict && *primitive && !matches!(method.returns, Type::Primitive(_));
+                // A result that is a type variable (`Callable<T>`) takes the boxed value in the first phase too, so `submit(this::count)`
+                // with an `int` result picks `submit(Callable<T>)`; only a concrete boxed result (`Supplier<Integer>`) waits.
+                let unboxed = strict && *primitive && !matches!(method.returns, Type::Primitive(_)) && !matches!(method.generic_returns, Type::Variable(_));
                 let fitting = if method.returns == Type::Primitive("void") { *plain } else { *valued && !unboxed };
                 fitting && (arity.is_empty() || arity.contains(&method.parameters.len()))
             }),
@@ -932,6 +961,44 @@ impl<'a> Resolver<'a> {
     fn spent(&self) -> bool {
         self.work.set(self.work.get() + 1);
         self.work.get() > WORK_LIMIT
+    }
+
+    /// The anonymous class a receiver has as its own type: `new X() { ... }` itself, or a `var` local that this
+    /// declaration initializes with one. javac gives such a receiver the anonymous type, not `X`.
+    pub fn anonymous_type_of(&self, object: Node) -> Option<String> {
+        let object = unwrap(object);
+        let creation = |node: Node| node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body");
+        if creation(object) {
+            return self.scope.names.get(&object.id()).cloned();
+        }
+        if object.kind() != "identifier" {
+            return None;
+        }
+        let name = self.file.text_of(object);
+        let mut scope = crate::engine::source::parent(object);
+        while let Some(node) = scope {
+            if matches!(node.kind(), "block" | "constructor_body" | "switch_block_statement_group") {
+                for statement in children(node).into_iter().filter(|statement| statement.kind() == "local_variable_declaration" && statement.end_byte() <= object.start_byte()) {
+                    for declarator in children(statement).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                        if declarator.field("name").is_some_and(|written| self.file.text_of(written) == name) {
+                            let var = statement.field("type").is_some_and(|written| self.file.text_of(written) == "var");
+                            let value = declarator.field("value").map(unwrap).filter(|value| creation(*value))?;
+                            return self.scope.names.get(&value.id()).filter(|_| var).cloned();
+                        }
+                    }
+                }
+            }
+            scope = crate::engine::source::parent(node);
+        }
+        None
+    }
+
+    /// The method a call resolves to when its receiver is taken to have the class `owner`, nearest declaration first.
+    pub fn resolve_call_on(&self, call: Node, owner: &str) -> Option<Call> {
+        let name = self.file.text_of(call.field("name")?);
+        let shapes = self.shapes(call);
+        let candidates = self.index.methods(owner, name);
+        self.in_turn(call, || self.select(Type::class(owner), &candidates, &shapes))
     }
 
     /// The method a call resolves to, when name, receiver and argument types leave one candidate.
@@ -1342,7 +1409,7 @@ impl<'a> Resolver<'a> {
 
     /// The class a creation names. `outer.new Inner()` looks `Inner` up among the member classes of the type of
     /// `outer` and its supertypes.
-    fn written_creation(&self, creation: Node) -> Option<Type> {
+    pub(super) fn written_creation(&self, creation: Node) -> Option<Type> {
         let kind = creation.field("type")?;
         let before_new = children(creation).into_iter().take_while(|part| part.kind() != "new");
         let outer = before_new.filter(|part| part.is_named() && !part.kind().ends_with("comment") && !part.kind().ends_with("annotation")).last();
@@ -1510,7 +1577,18 @@ impl<'a> Resolver<'a> {
 
     /// The type a method reference looks its method up in, and whether that is a value's type.
     pub fn reference_owner(&self, reference: Node) -> Option<(Type, bool)> {
-        Some(match self.receiver(*children(reference).first()?) {
+        let first = *children(reference).first()?;
+        // `Outer.super::name` parses as a type named `Outer.super`: a value of Outer's superclass, or of the interface.
+        let text: String = self.file.text_of(first).split_whitespace().collect();
+        if let Some(outer) = text.strip_suffix(".super") {
+            let owner = self.class_name(first, outer).filter(|name| self.index.has(name))?;
+            let kind = match self.index.get(&owner) {
+                Some(info) if info.is_interface => Type::class(&owner),
+                _ => self.type_of_super(&owner)?,
+            };
+            return Some((kind, true));
+        }
+        Some(match self.receiver(first) {
             Some(Receiver::Value(kind)) => (kind, true),
             Some(Receiver::Static(owner)) => (Type::class(&owner), false),
             None => (self.type_node(*children(reference).first()?)?, false),
@@ -1630,6 +1708,14 @@ impl<'a> Resolver<'a> {
         kind
     }
 
+    /// The anonymous class a `new X() { ... }` expression declares, by the name the file's classes are numbered with.
+    fn anonymous_class(&self, creation: Node) -> Option<Type> {
+        if creation.kind() != "object_creation_expression" || !children(creation).iter().any(|part| part.kind() == "class_body") {
+            return None;
+        }
+        self.scope.names.get(&creation.id()).map(|name| Type::class(name))
+    }
+
     fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> HashMap<String, Type> {
         let mut map = self.index.member_map(&resolved.receiver, &resolved.declaring);
         let method = &resolved.method;
@@ -1674,6 +1760,9 @@ impl<'a> Resolver<'a> {
             }
             let actual = if self.is_busy(argument) {
                 None
+            } else if let Some(anonymous) = (method.name == "<init>").then(|| self.anonymous_class(argument)).flatten() {
+                // A compiler-made constructor can name the anonymous class of an argument.
+                Some(anonymous)
             } else if nested {
                 self.settled(argument)
             } else {
@@ -1709,9 +1798,13 @@ impl<'a> Resolver<'a> {
             if argument.kind() == "method_reference" {
                 let (declared, unbound) = self.reference_parameters(argument).unwrap_or_default();
                 let mut bounded = HashMap::new();
+                let decided = inferred.clone();
                 for (wanted, declared) in taken.iter().zip(declared) {
                     self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut inferred });
                 }
+                // The reference's parameter types only bound a variable from above: one that other arguments already
+                // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
+                inferred.extend(decided);
                 if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
@@ -2203,7 +2296,7 @@ impl<'a> Resolver<'a> {
             }
             return None;
         }
-        if self.skipped.get() == before || self.busy.borrow().is_empty() {
+        if self.skipped.get() == before || (!self.exact && self.busy.borrow().is_empty()) {
             self.cache.borrow_mut().insert(expression.id(), kind.clone());
         }
         kind

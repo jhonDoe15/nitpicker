@@ -1,5 +1,7 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+mod capture;
 mod collection_types;
+mod incompatible_argument;
 mod compiled;
 mod doc;
 mod javac_print;
@@ -33,6 +35,7 @@ mod docref;
 pub mod fixes;
 mod annotated;
 mod ban;
+mod profile;
 mod comments;
 mod parameter_comment;
 mod parameter_name;
@@ -172,6 +175,8 @@ mod imports;
 mod finals;
 mod classes3;
 mod deadlock;
+mod statement_switch;
+mod returns_null_collection;
 mod switches;
 mod capital;
 mod dedupe;
@@ -265,6 +270,7 @@ mod tree_to_string;
 mod joda_checks;
 mod numeric_calls;
 mod contextual_misc;
+mod bad_instanceof;
 mod nested_instanceof;
 mod optional_nulls;
 mod mockito_setup;
@@ -323,6 +329,10 @@ mod assert_throws;
 mod truth_checks;
 mod three_letter_zones;
 mod wakelock;
+mod binder_identity;
+mod parcelable_creator;
+mod rect_intersect;
+mod is_loggable;
 mod may_report;
 mod deep;
 mod restricted;
@@ -338,8 +348,10 @@ mod flogger_args;
 mod no_allocation;
 mod must_be_closed;
 mod must_be_closed_fix;
+pub mod call_audit;
 mod processor_audit;
 mod processor_shapes;
+mod processor_values;
 mod lombok_rewrites;
 
 use super::types::project::JavaProject;
@@ -527,6 +539,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["MissingTestCall"], terminating_call::missing_test_call),
     (&["OperatorPrecedence"], operators::operator_precedence),
     (&["ReferenceEquality"], operators::reference_equality),
+    (&["MemorySegmentReferenceEquality"], operators::memory_segment_reference_equality),
     (&["UngroupedOverloads"], members::ungrouped_overloads),
     (&["MissingOverride"], members::missing_override),
     (&["PrivateConstructorForUtilityClass"], members::private_constructor_for_utility_class),
@@ -674,6 +687,8 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["ClassCanBeStatic"], classes3::class_can_be_static),
     (&["InconsistentCapitalization"], capital::inconsistent_capitalization),
     (&["MissingCasesInEnumSwitch"], switches::missing_cases_in_enum_switch),
+    (&["StatementSwitchToExpressionSwitch"], statement_switch::statement_switch_to_expression_switch),
+    (&["ReturnsNullCollection"], returns_null_collection::returns_null_collection),
     (&["EqualsIncompatibleType"], equalsincompat::equals_incompatible_type),
     (&["ClassInitializationDeadlock"], deadlock::class_initialization_deadlock),
     (&["CatchAndPrintStackTrace"], catching::catch_and_print_stack_trace),
@@ -739,6 +754,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["RequiredModifiers"], guice::required_modifiers),
     (&["RestrictedApi"], restricted::restricted_api),
     (&["CollectionIncompatibleType"], collection_types::collection_incompatible_type),
+    (&["IncompatibleArgumentType"], incompatible_argument::incompatible_argument_type),
     (&["JUnit4SetUpNotRun"], junit_init::set_up_not_run),
     (&["JUnit4TearDownNotRun"], junit_init::tear_down_not_run),
     (&["JUnit4ClassAnnotationNonStatic"], junit_init::class_annotation_non_static),
@@ -897,6 +913,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["MultipleParallelOrSequentialCalls"], contextual_misc::multiple_parallel_or_sequential_calls),
     (&["NamedLikeContextualKeyword"], contextual_misc::named_like_contextual_keyword),
     (&["LiteEnumValueOf"], contextual_misc::lite_enum_value_of),
+    (&["BadInstanceof"], bad_instanceof::bad_instanceof),
     (&["NestedInstanceOfConditions"], nested_instanceof::nested_instance_of_conditions),
     (&["NonCanonicalStaticMemberImport"], nested_instanceof::non_canonical_static_member_import),
     (&["NullOptional"], optional_nulls::null_optional),
@@ -1030,6 +1047,10 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["AssertThrowsMultipleStatements"], assert_throws::assert_throws_multiple_statements),
     (&["ThreeLetterTimeZoneID"], three_letter_zones::three_letter_time_zone_id),
     (&["WakelockReleasedDangerously"], wakelock::wakelock_released_dangerously),
+    (&["IsLoggableTagLength"], is_loggable::is_loggable_tag_length),
+    (&["BinderIdentityRestoredDangerously"], binder_identity::binder_identity_restored_dangerously),
+    (&["ParcelableCreator"], parcelable_creator::parcelable_creator),
+    (&["RectIntersectReturnValueIgnored"], rect_intersect::rect_intersect_return_value_ignored),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 
@@ -1081,7 +1102,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
-const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail")];
+const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
 
 pub struct ErrorProne;
 
@@ -1116,6 +1137,18 @@ fn twice_analyzed(file: &SourceFile) -> bool {
         && crate::engine::source::children(file.tree.root_node()).into_iter().any(|part| CLASS_KINDS.contains(&part.kind()))
 }
 
+/// The copy javac's second analysis of a `package-info.java` reports: ReturnValueIgnored no longer offers the
+/// `var unused = ...` fix there, only removing the line.
+fn second_pass(mut finding: Finding) -> Finding {
+    if finding.rule != "ReturnValueIgnored" {
+        return finding;
+    }
+    let Some(start) = finding.message.find("'var unused") else { return finding };
+    let Some(end) = finding.message[start..].find("' or ").map(|at| start + at + "' or ".len()) else { return finding };
+    finding.message.replace_range(start..end, "");
+    finding
+}
+
 impl FileRule for ErrorProne {
     fn id(&self) -> &'static str {
         "_ErrorProne"
@@ -1124,6 +1157,11 @@ impl FileRule for ErrorProne {
         true
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
+    fn finish(&self, _project: &Project, _out: &mut Vec<Finding>) {
+        if let Some(table) = profile::take() {
+            eprint!("{table}");
+        }
+    }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
@@ -1133,6 +1171,11 @@ impl FileRule for ErrorProne {
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
+        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+    }
+
+    /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
+    fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
         if paths_of("NP_EP_CONTEXT_ROOTS").iter().any(|root| std::path::Path::new(&file.path).starts_with(root)) {
             return;
         }
@@ -1152,7 +1195,7 @@ impl ErrorProne {
                 });
             }
         }
-        let resolver = &Resolver::new(&project.index, file, scope);
+        let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
@@ -1161,16 +1204,31 @@ impl ErrorProne {
             !names.iter().all(|name| context.skipped(name))
                 && context.selected.as_ref().is_none_or(|selected| names.iter().any(|name| selected.iter().any(|one| one == name)))
         };
-        let checks: Vec<Check> = CHECKS.iter().filter(|(names, _)| wanted(names)).map(|(_, check)| *check).collect();
+        let checks: Vec<(&'static str, Check)> = CHECKS.iter().filter(|(names, _)| wanted(names)).map(|(names, check)| (names[0], *check)).collect();
+        let mut spent = vec![0u128; checks.len()];
         walk(file.tree.root_node(), |node| {
             if node.is_named() {
-                for check in &checks {
-                    check(&context, node);
+                for (at, (_, check)) in checks.iter().enumerate() {
+                    if profiling {
+                        let started = std::time::Instant::now();
+                        check(&context, node);
+                        spent[at] += started.elapsed().as_nanos();
+                    } else {
+                        check(&context, node);
+                    }
                 }
             }
         });
-        for (_, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
+        let mut file_spent = Vec::new();
+        for (names, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
+            let started = std::time::Instant::now();
             check(&context, file.tree.root_node());
+            if profiling {
+                file_spent.push((names[0], started.elapsed().as_nanos()));
+            }
+        }
+        if profiling {
+            profile::add(checks.iter().map(|(name, _)| *name).zip(spent).chain(file_spent));
         }
         let rewrites = if project.index.lombok { lombok_rewrites::rewrites(&context, file.tree.root_node()) } else { Vec::new() };
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
@@ -1189,7 +1247,7 @@ impl ErrorProne {
             });
         }
         if twice_analyzed(file) {
-            found = found.into_iter().flat_map(|finding| [finding.clone(), finding]).collect();
+            found = found.into_iter().flat_map(|finding| { let second = second_pass(finding.clone()); [finding, second] }).collect();
         }
         out.append(&mut found);
         if !handed.is_empty() {

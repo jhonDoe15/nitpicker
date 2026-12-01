@@ -223,7 +223,7 @@ describe('engineChecksFor', () => {
     ).toStrictEqual([]);
     expect(
       ENGINE_CHECKS.filter((check) =>
-        ['ReferenceEquality', 'UnnecessaryMethodReference'].includes(check),
+        ['ReferenceEquality', 'BadInstanceof', 'UnnecessaryMethodReference'].includes(check),
       ),
     ).toStrictEqual([]);
   });

@@ -1,0 +1,6 @@
+[
+ {"name": "VariableAccess", "file": "test", "message": "VariableAccess", "xpath": "//VariableAccess"},
+ {"name": "AmbiguousName", "file": "test", "message": "AmbiguousName", "xpath": "//AmbiguousName"},
+ {"name": "FieldAccess", "file": "test", "message": "FieldAccess", "xpath": "//FieldAccess"},
+ {"name": "TypeExpression", "file": "test", "message": "TypeExpression", "xpath": "//TypeExpression"}
+]

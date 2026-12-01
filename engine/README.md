@@ -17,6 +17,7 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
   (`suppress.rs`) and the rule runner (`rules.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
 - `parity/`: scripts that ask PMD for its findings and compare.
+- `../scripts/errorprone-skip/skip-compare.mts` runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both.
 
 ## Run
 
@@ -285,6 +286,7 @@ function, standard library versions).
 `JavaUtilDate`, `StringCaseLocaleUsage`, `MissingOverride`, `ReferenceEquality`, `PrivateConstructorForUtilityClass`
 and `InconsistentOverloads`, and the ones added since: `parity/errorprone/ported.json` lists every check. A finding carries the check, the line and column javac reports for it, and the
 message; `@SuppressWarnings` with the check name or `all` hides it. `NP_EP_ONLY=<check>` runs one check.
+`NP_EP_PROFILE=1` times every check on every node and prints the checks by total time (CPU of all threads) to stderr when the run ends.
 
 `tests/expected/errorprone.json` holds what Error Prone reported for `tests/fixtures/errorprone`. For a real
 project, `parity/errorprone/ErrorProneRun.java` compiles a source list with Error Prone and writes its findings
@@ -294,6 +296,15 @@ and the time of each check, and `parity/errorprone/compare.py report.json ep.jso
 project, since nitpicker turns the check off in Error Prone when the annotation is out of reach. The fixtures
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
+
+`ReferenceEquality` and `BadInstanceof` run under `--rules _ErrorProne`, but a Java run leaves them to Error Prone:
+ReferenceEquality's suggested fix and BadInstanceof's message depend on Error Prone's nullness dataflow, which
+`nullness.rs` and `flow_nullness.rs` only approximate (ReferenceEquality differs on 35 Elasticsearch and 14
+jackson-databind findings). They move once that dataflow exists.
+
+`IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
+method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class
+(it needs the type of the outer instance).
 
 The checks are ports of Error Prone's (Apache-2.0, see `NOTICE` at the root of the repository). The doc comment
 parser under them (`doc.rs`, `docparse.rs`, `doctags.rs`, `docref.rs`) is written from the Documentation Comment
@@ -335,15 +346,34 @@ anonymous ones by javac's numbering (`Outer$1`, `Outer$1Local`), with its class 
 `static`, constructors by count and member classes by name, leaving out what javac adds itself (synthetic and bridge
 members, default constructors, enum and record members). Then the class's superclass, interfaces and access, each
 member's erased types against the type index, its access bits and the annotations javac kept, added or dropped
-(`processor_shapes.rs`; a dropped one only when the index read its type from a class file); a type the index could
-not resolve compares by its written name, and a repeated annotation by its container. A class file beside the file's classes that none
+(`processor_shapes.rs`; a dropped one only when the index knows the annotation type's retention, from a class file or
+its source), each annotation's element values and the count of a repeated one, parameter annotations, type-use
+annotations, `transient`, the `throws` clause and a literal constant value (`processor_values.rs`; a value the engine
+cannot fold, such as a constant expression, is not compared); a type the index could not resolve compares by its
+written name, an annotation written once accounts for one class-file annotation only, and a repeated annotation
+compares by its container. A class file beside the file's classes that none
 of them accounts for, other than javac's synthetic helpers, counts too. A difference, or a class without a class
 file, is a `_Rewritten` row; the source set then goes whole to Error Prone and the log names the class and member.
-Lombok source sets go to Error Prone without the comparison. Not compared: code, constant values, `throws` clauses,
-`transient`, annotation values, parameter and type-use annotations, and the constructors of local and anonymous
-classes (javac adds the captured variables to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
+Lombok source sets still go to Error Prone as a whole (the runner gate), but the comparison itself accepts what Lombok
+writes: members and member classes marked `@lombok.Generated` are accounted for, and where `@UtilityClass`, `@Value` or
+`@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583). Not compared: code, constant
+values that are not literals, and the constructors of local and anonymous classes (javac adds the captured variables
+to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
-of their source (`errorprone-processors-shapes`).
+of their source (`errorprone-processors-shapes`); the Lombok fixture passes the comparison with no row.
+
+### Auditing call resolution (`--audit-calls`)
+
+A development mode that cross-checks the engine's type answers without Error Prone. `--audit-calls <class dirs>` (a file
+or a `:`/newline list, like `--classes`) runs only the `_CallAudit` rule: for every method call in a source file it
+compares the method the engine resolves with the invoke instructions (`invokevirtual`, `invokespecial`, `invokestatic`,
+`invokeinterface`) javac wrote on the same line of the file's class files (javac puts a call at its opening parenthesis).
+Methods match by name and erased descriptor; owners are not compared, since javac writes the qualifying type and the
+engine the declaring one, and a `MethodHandle` or `VarHandle` call matches by name. A row is a call that differs, that
+the engine left unresolved or that has no instruction on its line, or a file with no class file; the report also gets
+`callAudit` with `compared`, `matched`, `differ`, `unresolved` and `unmatched`. Constructors, method references and
+`invokedynamic` are not audited. `tests/call_audit.rs` runs it over `tests/fixtures/call-audit`, compiled with
+`javac --release 17` together with `call-audit-context` (not given to the engine) into `call-audit-classes`.
 
 ### Error Prone on code Lombok rewrote
 
@@ -390,7 +420,9 @@ guessing (#2584):
 - `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
 - `Javadoc`: a field with a doc comment that gets a getter, setter, wither or builder setter. Lombok copies the
   comment to the accessor and strips sections and `@param` or `@return` lines from the field's own; Error Prone
-  then reports every finding in that comment at the start of the field.
+  then reports every finding in that comment at the start of the field. Static fields, and fields Lombok's
+  class-level annotations skip, are not listed, because Lombok writes no accessor for them and leaves their comment
+  alone: names starting with `$`, final fields for `@Setter`, and initialized final fields for `@With` and `@Builder`.
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
 
@@ -2182,6 +2214,12 @@ source, as `javac` 21 makes them (#2138; the open differences are in #2140). The
 class files `javac` writes for `tests/fixtures/javac`; `tests/expected/javac.json` holds what `javap` shows for
 them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the names of a source list, and
 `parity/javac/compare.py report.json <classes dir> [-v]` compares them with compiled classes.
+
+`--rules _JavacLint` is the start of reporting the `-Xlint` warnings from the type index instead of a second
+compile (#2430). It reports `rawtypes` alone for now, as `found raw type: List` at the line of the name, without
+honoring `@SuppressWarnings`, and nothing in the TypeScript side reads it yet. `tests/javac_lint.rs` compares it
+with the warnings `javac` 21 gives for `tests/fixtures/javac-lint`; `parity/javac/lint.sh` writes
+`tests/expected/javac-lint.json` again.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then

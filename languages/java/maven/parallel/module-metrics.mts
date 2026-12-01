@@ -12,6 +12,8 @@ import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { handWrittenRoots } from '../generated/generated-roots.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
+import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
+import { structureOnEngine } from '../../builds/structure/structure-engine.mts';
 
 const STRUCTURE_TOOL = 'StructureMetrics';
 
@@ -22,6 +24,29 @@ export function runStructure(options: MetricsOptions): void {
   const roots = handWrittenRoots(module, textsOf(module['sourceRoots']), options['configs'])
     .filter((root) => existsSync(root))
     .map((root) => textOf(relativeTo(module.basedir, root)));
+  const environment = options['environment'];
+  if (
+    environment !== undefined &&
+    structureOnEngine(
+      {
+        structure: path.join(options.reportDir, 'structure.json'),
+        classes: path.join(options.reportDir, 'classes.json'),
+        projectDir: module.basedir,
+        roots,
+      },
+      environmentOf(environment),
+    )
+  ) {
+    return;
+  }
+  runStructureWithJdk(options, module, roots);
+}
+
+function runStructureWithJdk(
+  options: MetricsOptions,
+  module: ReturnType<typeof mavenModuleOf>,
+  roots: readonly string[],
+): void {
   callUntyped(skipWithoutJdk, { reportDir: options.reportDir, file: STRUCTURE_SKIPPED }, () => {
     const jdk = callUntyped(structureJava, {
       level: callUntyped(sourceLevel, module['compiler']),

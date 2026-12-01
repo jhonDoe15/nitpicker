@@ -95,12 +95,34 @@ pub fn assignments(context: &Context, scope: Node, name: &str, after: usize) -> 
             "update_expression" => node.named_child(0),
             _ => None,
         };
-        if target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name) {
+        if target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name) && !in_unreached_update(node) {
             count += 1;
             compound |= node.kind() == "update_expression" || node.child_by_field_name("operator").is_some_and(|op| context.text(op) != "=");
         }
     });
     (count, compound)
+}
+
+/// Whether a node is in the update of a `for` whose body always leaves it by `break`, `return` or `throw` and has no
+/// `continue`: javac's flow analysis takes that code as unreachable, where an assignment does not make a variable
+/// that is already set stop being effectively final.
+fn in_unreached_update(node: Node) -> bool {
+    let mut at = parent(node);
+    while let Some(above) = at {
+        if above.kind() == "for_statement" {
+            let in_update = above.child_by_field_name("update").is_some_and(|update| update.start_byte() <= node.start_byte() && node.end_byte() <= update.end_byte());
+            return in_update && above.child_by_field_name("body").is_some_and(never_completes);
+        }
+        at = parent(above);
+    }
+    false
+}
+
+fn never_completes(body: Node) -> bool {
+    let last = if body.kind() == "block" { named_children(body).into_iter().filter(|part| !part.kind().ends_with("comment")).last() } else { Some(body) };
+    let mut continues = false;
+    walk(body, |inner| continues |= inner.kind() == "continue_statement");
+    !continues && last.is_some_and(|last| matches!(last.kind(), "break_statement" | "return_statement" | "throw_statement"))
 }
 
 /// Whether an assignment to the variable sits in a loop that is inside the variable's scope: it can run again.

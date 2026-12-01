@@ -61,8 +61,7 @@ impl<'t> Flow<'_, 't> {
                 eprintln!("   arg {} may {} known {:?}", self.context.text(actual).lines().next().unwrap_or(""), self.may_be_null(actual), self.known(strip(actual)));
             }
         }
-        let Some((call, formals)) = resolved else { return };
-        let call = anonymous_override(self.context, node, call, &formals);
+        let Some(call) = anonymous_override(self.context, node, resolved.map(|(call, _)| call)) else { return };
         let formals = call.method.parameters.len();
         if formals == 0 {
             return;
@@ -168,9 +167,12 @@ impl<'t> Flow<'_, 't> {
     /// Whether the place a value is used in unboxes it. Unboxing is a dereference: the value is known to be
     /// non-null afterwards, and it happens as soon as the operand has been evaluated.
     pub(super) fn unboxes(&self, node: Node<'t>) -> bool {
-        if !self.maybe(node) {
-            return false;
-        }
+        self.maybe(node) && self.unboxed_place(node)
+    }
+
+    /// Whether the place a value is used in unboxes it, whatever the value is. The Checker Framework's graph
+    /// lets such a step throw.
+    pub(super) fn unboxed_place(&self, node: Node<'t>) -> bool {
         let Some(above) = parent(node) else { return false };
         let field = |name: &str| above.child_by_field_name(name);
         let operator = field("operator").map(|operator| operator.kind());
@@ -316,24 +318,14 @@ pub(super) fn overriding(context: &Context, method: Node) {
     }
 }
 
-/// A call on `new X() { ... }` calls the method the anonymous class declares when it overrides the one found in `X`,
-/// as javac binds it.
-pub(super) fn anonymous_override(context: &Context, call_node: Node, mut call: crate::java::types::expr::Call, formals: &[Type]) -> crate::java::types::expr::Call {
-    let Some(object) = call_node.child_by_field_name("object").map(unwrap) else { return call };
-    if object.kind() != "object_creation_expression" || !children(object).iter().any(|part| part.kind() == "class_body") {
-        return call;
-    }
-    let Some(name) = context.resolver.scope.names.get(&object.id()) else { return call };
-    let Some(info) = context.resolver.index.get(name) else { return call };
-    let own = info.methods.iter().find(|method| method.name == call.method.name && !method.is_static && {
-        let fitted = formals.len() == method.parameters.len() && formals.iter().zip(&method.parameters).all(|(formal, own)| formal.erased() == *own);
-        method.parameters == call.method.parameters || fitted
-    });
-    if let Some(own) = own {
-        call.declaring = info.name.clone();
-        call.method = own.clone();
-    }
-    call
+/// A call on `new X() { ... }`, or on a `var` holding one, binds against the anonymous class as javac does: the
+/// methods its body declares first (a more specific overload, or one `X` lacks), then the inherited ones.
+pub(super) fn anonymous_override(context: &Context, call_node: Node, call: Option<crate::java::types::expr::Call>) -> Option<crate::java::types::expr::Call> {
+    let own = call_node
+        .child_by_field_name("object")
+        .and_then(|object| context.resolver.anonymous_type_of(object))
+        .and_then(|name| context.resolver.resolve_call_on(call_node, &name));
+    own.or(call)
 }
 
 /// The parameter positions a library model table gives for exactly this method of this class.

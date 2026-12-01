@@ -388,6 +388,7 @@
  "MultipleParallelOrSequentialCalls",
  "NamedLikeContextualKeyword",
  "NestedInstanceOfConditions",
+ "BadInstanceof",
  "NonCanonicalStaticMemberImport",
  "NullOptional",
  "NullableConstructor",
@@ -520,6 +521,10 @@
  "UnrecognisedJavadocTag",
  "UrlInSee",
  "WakelockReleasedDangerously",
+ "IsLoggableTagLength",
+ "BinderIdentityRestoredDangerously",
+ "ParcelableCreator",
+ "RectIntersectReturnValueIgnored",
  "MustBeClosedChecker",
  "NoAllocation",
  "SymbolToString",
@@ -535,6 +540,8 @@
  "RequiredModifiers",
  "RestrictedApi",
  "CollectionIncompatibleType",
+ "IncompatibleArgumentType",
+ "MemorySegmentReferenceEquality",
  "FallThrough",
  "MissingDefault",
  "SwitchDefault",
@@ -569,5 +576,7 @@
  "AssertThrowsMinimizer",
  "InlineMeValidator",
  "ASTHelpersSuggestions",
- "DeeplyNested"
+ "DeeplyNested",
+ "StatementSwitchToExpressionSwitch",
+ "ReturnsNullCollection"
 ]

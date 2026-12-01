@@ -188,3 +188,33 @@ pub fn reference_equality(context: &Context, node: Node) {
     let fixes = super::equality_fix::fixes(context, node, context.text(own));
     context.report_fixed("ReferenceEquality", node, own.start_byte(), "Comparison using reference equality instead of value equality", &fixes);
 }
+
+const MEMORY_SEGMENT: &str = "java.lang.foreign.MemorySegment";
+
+/// MemorySegmentReferenceEquality: `==` or `!=` where neither operand is the `null` literal and both are subtypes of
+/// `MemorySegment` (a parenthesized `null` has the null type, a subtype of everything, as in javac). The check stays
+/// quiet when the JDK on the class path does not have the class.
+pub fn memory_segment_reference_equality(context: &Context, node: Node) {
+    if node.kind() != "binary_expression" {
+        return;
+    }
+    let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };
+    let index = context.resolver.index;
+    if index.get(MEMORY_SEGMENT).is_none() {
+        return;
+    }
+    for side in ["left", "right"] {
+        let Some(operand) = node.child_by_field_name(side) else { return };
+        let segment = operand.kind() != "null_literal"
+            && match context.resolver.type_of(operand) {
+                Some(Type::Null) => true,
+                Some(Type::Class(name, _)) => index.is_subtype(&name, MEMORY_SEGMENT),
+                _ => false,
+            };
+        if !segment {
+            return;
+        }
+    }
+    let fixes = super::equality::equality_fixes(context, node);
+    context.report_fixed("MemorySegmentReferenceEquality", node, own.start_byte(), "Do not compare MemorySegments using reference equality.", &fixes);
+}

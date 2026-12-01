@@ -145,13 +145,13 @@ fn same_as_error_prone((found, expected): (Rows, Rows), checks: usize) {
 
 #[test]
 fn error_prone_checks_report_what_error_prone_reports() {
-    same_as_error_prone(rows_of("errorprone", "_ErrorProne", "all"), 562);
+    same_as_error_prone(rows_of("errorprone", "_ErrorProne", "all"), 566);
 }
 
 /// `--test-only` is Error Prone's `-XepCompilingTestOnlyCode`; the rows come from Error Prone run with that flag.
 #[test]
 fn error_prone_checks_report_what_error_prone_reports_on_test_only_code() {
-    same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 548);
+    same_as_error_prone(rows_with("errorprone", "_ErrorProne", "all", None, &["--test-only"], "errorprone-test-only"), 552);
 }
 
 /// The CLI accepts single and comma-separated selections and reports exactly the requested findings.
@@ -202,7 +202,7 @@ fn error_prone_checks_read_sources_in_the_encoding_of_the_compile() {
 /// is left out: the rows come from a run with the fixture's package annotated.
 #[test]
 fn error_prone_checks_see_the_library_of_an_older_release() {
-    let only = Some("NewFileSystem,UnnecessaryParentheses");
+    let only = Some("NewFileSystem,UnnecessaryParentheses,StatementSwitchToExpressionSwitch");
     let (found, expected) = rows_with("release11", "_ErrorProne", "all", only, &["--release", "11"], "errorprone-release11");
     assert_eq!(found, expected);
 }
@@ -310,6 +310,11 @@ fn names_before_a_dot_and_compact_initializers_are_read_like_pmd() {
     same_as_pmd("receivers", "receivers");
 }
 
+#[test]
+fn unresolved_names_and_scoped_patterns_are_classified_like_pmd() {
+    same_as_pmd("names", "names");
+}
+
 fn override_lines(release: &str) -> Vec<u64> {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("release");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-release-{release}-{}.json", std::process::id()));
@@ -372,7 +377,7 @@ fn null_away_reports_what_null_away_reports() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("nullaway");
     let (missed, extra, count) = null_away_differences(&source, &source, "n", None, "nullaway.json");
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(count, 132);
+    assert_eq!(count, 140);
 }
 
 /// The Error Prone fixtures, with the top-level packages of the sources as NullAway's annotated packages. Classes in
@@ -507,4 +512,25 @@ fn ported_rules_report_what_pmd_reports_with_its_messages() {
     let missed: Vec<_> = expected.iter().filter(|row| !found.contains(row)).collect();
     let extra: Vec<_> = found.iter().filter(|row| !expected.contains(row)).collect();
     assert!(missed.is_empty() && extra.is_empty() && found.len() == expected.len(), "missed {missed:?}, extra {extra:?}");
+}
+
+/// The rule follows a method reference or lambda into a method of the same class, which a single XPath query
+/// over the call alone cannot. The expected lines are written by hand from the fixture's comments.
+#[test]
+fn a_batch_whose_helper_rethrows_a_per_input_failure_is_reported() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-batches-{}.json", std::process::id()));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(root.join("fixtures").join("batches"))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .env("NP_XPATH_RULES", root.join("rules").join("all.json"))
+        .env("NP_XPATH_ONLY", "AllOrNothingBatch")
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let lines: Vec<u64> = report["findings"].as_array().expect("findings").iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    assert_eq!(lines, [15, 20, 25, 30]);
 }

@@ -91,7 +91,7 @@ pub fn try_fail_to_assert_throws(context: &Context, tree: Node, throwing: &[Stat
     let (last, hoisted) = throwing.split_last()?;
     let parameter = catch_parameter(clause)?;
     let body = clause.child_by_field_name("body")?;
-    let caught = statements(body);
+    let caught = super::assert_throws::block_statements(body);
     let mut fix = Fix::new();
     let mut suffix = "";
     if let Some(resources) = tree.child_by_field_name("resources") {

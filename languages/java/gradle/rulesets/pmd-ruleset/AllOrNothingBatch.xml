@@ -1,0 +1,41 @@
+  <rule name="AllOrNothingBatch" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="One input that fails here aborts the whole stream and discards the results of every other input, because the helper rethrows the failure as an unchecked exception. Decide per input: catch the failure in the lambda or helper and return a skipped-input or error result, then fail at the end if the caller needs that. An exception fits only when one bad input must void the whole batch.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $inputs := '^(?:files|paths|filePaths|fileNames|modules|projects|packages)$|[a-z](?:Files|Paths|FilePaths|FileNames|Modules|Projects|Packages)$',
+    $named := function($input) as xs:boolean {
+      exists($input[self::VariableAccess or self::FieldAccess][matches(@Name, $inputs)]
+             | $input[self::MethodCall][matches(@MethodName, $inputs, 'i')])
+    },
+    $streamed := function($receiver) as xs:boolean {
+      exists($receiver[self::MethodCall][@MethodName = ('stream', 'parallelStream')]/*[1][$named(.)])
+    },
+    $rethrows := function($helper) as xs:boolean {
+      exists($helper//CatchClause[CatchParameter//ClassType[pmd-java:typeIs('java.io.IOException')
+                                    or pmd-java:typeIs('java.text.ParseException')
+                                    or pmd-java:typeIs('java.io.UncheckedIOException')
+                                    or ends-with(@SimpleName, 'ParseException')
+                                    or ends-with(@SimpleName, 'ProcessingException')]]
+                 //ThrowStatement/ConstructorCall[pmd-java:typeIs('java.lang.RuntimeException')])
+      or exists($helper//SwitchArrowBranch[SwitchLabel[@Default = true()]]
+                 /ThrowStatement/ConstructorCall[pmd-java:typeIs('java.lang.RuntimeException')])
+    },
+    $reaches := function($call) as xs:boolean {
+      let $class := $call/ancestor::ClassDeclaration[1],
+          $names := ($call/ArgumentList/MethodReference[*[1][self::ThisExpression or .//ClassType[@SimpleName = $class/@SimpleName]]]/@MethodName,
+                     $call/ArgumentList/LambdaExpression//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]/@MethodName)
+      return exists($class/ClassBody/MethodDeclaration[@Name = $names][$rethrows(.)])
+    }
+return //MethodCall
+  [not(ancestor::Block[parent::TryStatement[CatchClause]])]
+  [let $me := . return
+   ($streamed(*[1]) and @MethodName = ('map', 'flatMap')
+      and exists(parent::MethodCall[@MethodName = ('toList', 'toArray', 'collect', 'toSet')][*[1] is $me]))
+   or (@MethodName = 'forEach' and ($streamed(*[1]) or $named(*[1])))]
+  [$reaches(.)]
+]]></value>
+      </property>
+    </properties>
+  </rule>

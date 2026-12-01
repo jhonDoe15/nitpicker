@@ -1,5 +1,6 @@
 {
   "pmd/AffixLengthMismatch": ["bug"],
+  "pmd/AllOrNothingBatch": ["reliability"],
   "pmd/AnnotationAttributeNotResolved": ["bug", "spring"],
   "pmd/AssertNotNullWrongCheck": ["bug", "spring"],
   "pmd/AssignmentInOperand": ["maintainability"],
