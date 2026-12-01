@@ -21,4 +21,12 @@ function allowed(subject: string): string {
 
 export const LOOP_IO_HINTS: readonly RuleHint[] = [
   { tool: RULES_TOOL, rules: ['io-in-loop'], describe, allowed },
+  {
+    tool: RULES_TOOL,
+    rules: ['early-wait-on-started-work'],
+    describe: (subject) =>
+      `\`${subject}\` is awaited before independent work that does not use its result`,
+    allowed:
+      'Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row it writes, a required order).',
+  },
 ];

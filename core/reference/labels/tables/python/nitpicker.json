@@ -118,6 +118,7 @@
   "python-rules/permission-name-without-app-label": ["bug", "security"],
   "python-rules/precondition-message-names-other-value": ["bug"],
   "python-rules/prefix-without-boundary": ["bug", "security"],
+  "python-rules/early-wait-on-started-work": ["performance", "async"],
   "python-rules/per-item-cache-growth": ["performance"],
   "python-rules/presence-truthiness": ["bug"],
   "python-rules/process-env-access": ["maintainability"],

@@ -1369,6 +1369,13 @@ transaction.atomic():`, `@transaction.atomic`, `session.begin()`, `engine.begin(
   `include_in_schema=False`, are public and are not counted. Django function and class views with
   `login_required` or mixins, Flask `MethodView.decorators` and the service-level form (a request id that reaches a
   repository without an access check) are not judged.
+- `early-wait-on-started-work` (a broad rule) reports `r = await task` where `task` was started earlier in the same
+  block by `create_task`, `ensure_future` or `run_in_executor`, and `r = fut.result()` (or `fut.result(timeout)`) where
+  `fut` came from `.submit(...)`, when `r` is first read three or more statements later after statements that do work
+  (calls other than accessors, logging, `math` and `json`), do not mention the task and do not return, raise, break or
+  continue. While the wait blocks, that independent work does not run; the allowed form moves the wait to where `r` is
+  first used. A wait in the body of a `try`, a task named for synchronization (`done_event`, `lock`, `ready`), a result
+  that is never read, and test files are left alone. The Java and TypeScript presets run the same check.
 - `per-item-cache-growth` (a broad rule) reports a module-level or `self` dict (`{}`, `dict()`, `defaultdict(...)`,
   `OrderedDict()`) that a `for` loop fills with one entry per item (`cache[key] = v`, `cache.setdefault(key, v)`, the
   key built from the loop item) and reads back only for the same item (`cache[key]`, `cache.get(key)`), when every use

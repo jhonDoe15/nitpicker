@@ -47,6 +47,7 @@
   "pmd/SimpleDateFormatNeedsLocale",
   "pmd/SwitchStmtsShouldHaveDefault",
   "pmd/UseLocaleWithCaseConversions",
+  "python-rules/early-wait-on-started-work",
   "python-rules/falsy-default",
   "python-rules/number-truthiness",
   "python-rules/per-item-cache-growth",

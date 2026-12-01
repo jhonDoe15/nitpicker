@@ -753,7 +753,7 @@ first read three or more statements later after statements that do work (calls o
 `JSON`), do not mention `task` and do not leave the block. Java runs the same check as `pmd/EarlyWaitOnStartedWork` on
 `Future.get()`, `get(timeout, unit)` and `join()` of a future started by `supplyAsync`, `runAsync`, `submit`, `schedule`
 or `sendAsync`, and on `Thread.join()` of a thread started in the same block whose lambda only calls methods of locals
-created in the block before it (its result is first used where a later statement reads one of those locals).
+created in the block before it (its result is first used where a later statement reads one of those locals). Python has `early-wait-on-started-work` (a broad script rule) for `r = await task` of a task started by `create_task`, `ensure_future` or `run_in_executor`, and `r = fut.result()` of a future from `.submit(...)`, in the same block.
 
 `nitpicker/no-accumulating-group-spread` (production source, in `eslint-lint`) reports a group of a
 `Map` or object spread into a new array that replaces it on every step of a loop or iteration
