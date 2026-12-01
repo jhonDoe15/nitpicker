@@ -1,6 +1,7 @@
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
+import type { Environment } from '../processes/environment.mts';
 
 const CHUNK_BYTES = 1024 * 1024;
 
@@ -83,6 +84,18 @@ export function engineFindings(report: unknown): EngineFinding[] {
 
 export function readEngineFindings(file: string): EngineFinding[] {
   return engineFindings(parsed(readFileSync(file, 'utf8')));
+}
+
+// Counting fallbacks to ESLint per project, for #2558: one stderr line per file the engine leaves to ESLint.
+export function traceFallbacks(findings: readonly EngineFinding[], environment: Environment): void {
+  if (!environment['NITPICKER_ENGINE_TRACE']) {
+    return;
+  }
+  for (const { file, rule, message } of findings) {
+    if (rule === PARSE_FAILURE_RULE || rule === NO_TYPES_RULE) {
+      process.stderr.write(`nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`);
+    }
+  }
 }
 
 function filesWithout(

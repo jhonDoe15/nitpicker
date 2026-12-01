@@ -313,34 +313,40 @@ impl Selection {
     }
 }
 
-fn unparsed(display: &str, rule: &str) -> Vec<Reported> {
-    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: String::new(), symbol: None, priority: None, arguments: None }.into()]
+/// The marker row that leaves a file to ESLint; its message says why, for counting fallbacks per project.
+fn unparsed(display: &str, rule: &str, reason: &str) -> Vec<Reported> {
+    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: reason.to_string(), symbol: None, priority: None, arguments: None }.into()]
 }
 
+const MODULE_REFUSED: &str = "await read as a name at the top level of a module";
+
 fn lint_file(path: &str, display: &str, settings: &[String], (selected, rules, view): (&[&'static str], &[Rule], bool), types: Option<&std::cell::RefCell<typed::types::Types>>) -> Vec<Reported> {
-    let Ok(text) = std::fs::read_to_string(path) else { return unparsed(display, "!parse") };
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => return unparsed(display, "!parse", &format!("cannot read the file: {error}")),
+    };
     if let Some(types) = types
         && !types.borrow_mut().enter(path, &text)
     {
-        return unparsed(display, "!types");
+        return unparsed(display, "!types", "the file is not in the TypeScript project");
     }
     let lint = |file: &super::ParsedFile| lint_parsed(file, display, settings, (selected, rules, view), types);
     match super::with_parsed(path, &text, lint) {
         Some(findings) => findings,
-        None => super::with_parsed_module(path, &text, lint).unwrap_or_else(|| unparsed(display, "!parse")),
+        None => super::with_parsed_module(path, &text, lint).unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED)),
     }
 }
 
 /// The findings on a parsed file, or none when the file is to be parsed again as a module.
 fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (selected, rules, view): (&[&'static str], &[Rule], bool), types: Option<&std::cell::RefCell<typed::types::Types>>) -> Option<Vec<Reported>> {
     match support::early_errors::parsed(file) {
-        support::early_errors::Verdict::Refused => return Some(unparsed(display, "!parse")),
+        support::early_errors::Verdict::Refused(reason) => return Some(unparsed(display, "!parse", &reason)),
         support::early_errors::Verdict::Module => return None,
         support::early_errors::Verdict::Linted => {}
     }
     let built = SemanticBuilder::new().with_build_nodes(true).with_check_syntax_error(true).build(file.program);
-    if support::early_errors::refused(&built) {
-        return Some(unparsed(display, "!parse"));
+    if let Some(reason) = support::early_errors::refused(&built) {
+        return Some(unparsed(display, "!parse", &reason));
     }
     let semantic = built.semantic;
     let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true)));
@@ -350,8 +356,8 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     for rule in rules {
         rule(&mut context);
     }
-    if types.is_some_and(|types| types.borrow().refused.is_some()) {
-        return Some(unparsed(display, "!types"));
+    if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
+        return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));
     }
     Some(context.findings)
 }
@@ -381,13 +387,13 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
                 findings.extend(lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types)));
             }
         }
-        _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types"))),
+        _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
         _ => {}
     }
     findings.sort_by(|left, right| {
         let (left, right) = (&left.finding, &right.finding);
         left.file.cmp(&right.file).then(left.line.cmp(&right.line)).then(left.column.cmp(&right.column))
     });
-    findings.dedup_by(|later, earlier| later.finding.rule.starts_with('!') && later.finding == earlier.finding);
+    findings.dedup_by(|later, earlier| later.finding.rule.starts_with('!') && later.finding.file == earlier.finding.file && later.finding.rule == earlier.finding.rule);
     findings
 }

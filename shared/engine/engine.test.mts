@@ -1,13 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { engineCandidates, findEngine } from './engine-binary.mts';
 import {
   engineFindings,
   parsedFiles,
   readEngineLines,
   readEngineLinesSync,
+  traceFallbacks,
 } from './engine-rows.mts';
 import { runEngine, runEngineSync } from './engine-run.mts';
 
@@ -132,5 +133,34 @@ describe('reading what the engine wrote', () => {
     const values = [...readEngineLinesSync(file, parsedLine)];
     rmSync(directory, { recursive: true });
     expect(values).toEqual([{ file: 'a.ts' }, { text: long }, { file: 'b.ts' }]);
+  });
+});
+
+describe('tracing the files that fall back to ESLint', () => {
+  const findings = [
+    { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+    {
+      file: 'b.ts',
+      rule: '!types',
+      line: 1,
+      column: 1,
+      message: 'the file is not in the TypeScript project',
+    },
+    { file: 'c.ts', rule: 'some-rule', line: 3, column: 1, message: 'a finding' },
+  ];
+
+  it('writes one line per marker row when the trace variable is set, and nothing without it', () => {
+    const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      traceFallbacks(findings, {});
+      expect(write).not.toHaveBeenCalled();
+      traceFallbacks(findings, { NITPICKER_ENGINE_TRACE: '1' });
+      expect(write.mock.calls.map(([line]) => line)).toEqual([
+        'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
+        'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
+      ]);
+    } finally {
+      write.mockRestore();
+    }
   });
 });

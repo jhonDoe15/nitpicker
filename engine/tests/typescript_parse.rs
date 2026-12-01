@@ -58,3 +58,12 @@ fn files_read_otherwise_than_eslint_reads_them_stay_unparsed() {
     let names: Vec<String> = cases("stricter.txt").into_iter().map(|(name, _)| name).collect();
     assert_eq!(unparsed("stricter.txt"), names);
 }
+
+#[test]
+fn every_unparsed_row_says_why() {
+    let files = vec![("with.js".to_string(), "\"use strict\"; with (a) {}\n".to_string())];
+    let rows = lint(&scratch("reason"), &files, "no-weak-hash");
+    let unparsed: Vec<&Row> = rows.iter().filter(|row| row[1] == "!parse").collect();
+    assert_eq!(unparsed.len(), 1);
+    assert!(unparsed.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{unparsed:?}");
+}

@@ -8,6 +8,15 @@ function isRejected(result: LintResult): boolean {
   return result.messages.some(isCompilerRejection);
 }
 
+function traceRejections(results: readonly LintResult[], rejected: ReadonlySet<string>): void {
+  for (const { filePath, messages } of results) {
+    const message = messages.find(isCompilerRejection)?.message;
+    if (rejected.has(filePath) && message !== undefined) {
+      process.stderr.write(`nitpicker: ${filePath} falls back to ESLint (TS): ${message}\n`);
+    }
+  }
+}
+
 export async function withRejectedFilesRelinted(
   results: readonly LintResult[],
   { projectRoot, lintFiles }: { readonly projectRoot: string; readonly lintFiles: FileLinter },
@@ -15,6 +24,9 @@ export async function withRejectedFilesRelinted(
   const rejected = new Set(results.filter(isRejected).map(({ filePath }) => filePath));
   if (rejected.size === 0) {
     return [...results];
+  }
+  if (process.env['NITPICKER_ENGINE_TRACE']) {
+    traceRejections(results, rejected);
   }
   const patterns = [...rejected].map((file) =>
     path.relative(projectRoot, file).replaceAll('\\', '/'),
