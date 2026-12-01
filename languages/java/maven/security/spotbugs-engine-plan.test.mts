@@ -69,7 +69,7 @@ describe('spotbugsEnginePlan', () => {
   });
 
   it('carries the compiler release and source level to the engine', () => {
-    const { module } = moduleIn('p/A', 'p/B');
+    const { root, module } = moduleIn('p/A', 'p/B');
     const options = {
       module,
       reportDir: '/r',
@@ -83,9 +83,13 @@ describe('spotbugsEnginePlan', () => {
       compiler: compilerOf({ release: '8', source: '11' }),
     });
 
-    expect(plan).toMatchObject({ release: '8', source: '11' });
-    expect(spotbugsEnginePlan({ ...options, compiler: compilerOf({}) })).not.toHaveProperty(
-      'release',
+    expect(plan).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      release: '8',
+      source: '11',
+    });
+    expect(spotbugsEnginePlan({ ...options, compiler: compilerOf({}) })).toStrictEqual(
+      expectedPlan(root, module.outputDirectory),
     );
   });
 

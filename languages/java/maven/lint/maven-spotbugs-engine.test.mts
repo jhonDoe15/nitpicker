@@ -6,6 +6,10 @@ import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
 
+const EMPTY_SARIF = JSON.stringify({
+  version: '2.1.0',
+  runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+});
 const roots: string[] = [];
 
 afterEach(() => {
@@ -79,7 +83,7 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(runs).toHaveLength(1);
     expect(runs[0]).not.toContain('-omitVisitors');
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toContain('"runs"');
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
   it('runs SpotBugs again with every pattern when the engine fails', () => {

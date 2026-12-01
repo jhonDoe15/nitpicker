@@ -12,10 +12,11 @@ import {
   startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
-import { spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
+import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 const environment = { NITPICKER_ENGINE: process.execPath };
+const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
 const THROWN =
   'Exception thrown in class p.A at new p.A() will leave the constructor. The object under construction ' +
@@ -148,7 +149,7 @@ describe('spotbugsOnEngine', () => {
 
     spotbugsOnEngine({ ...plan, release: '8', source: '11' }, environment, { run });
     spotbugsOnEngine({ ...plan, source: '1.8' }, environment, { run });
-    spotbugsOnEngine({ ...plan, release: '${java.version}' }, environment, { run });
+    spotbugsOnEngine({ ...plan, release: UNRESOLVED_RELEASE }, environment, { run });
     spotbugsOnEngine(plan, environment, { run });
 
     const levels = started.map(({ argumentList }) =>
@@ -160,8 +161,24 @@ describe('spotbugsOnEngine', () => {
   it('reads the release and source level from the plan the build writes', () => {
     expect(
       spotbugsPlanOf({ reportDir: '/r', sources: [], release: '17', source: '11', javaHome: '/j' }),
-    ).toMatchObject({ release: '17', source: '11' });
-    expect(spotbugsPlanOf({ reportDir: '/r', javaHome: '/j' })).not.toHaveProperty('release');
+    ).toStrictEqual({
+      reportDir: '/r',
+      sources: [],
+      classpath: [],
+      classes: [],
+      processorPath: [],
+      release: '17',
+      source: '11',
+      javaHome: '/j',
+    });
+    expect(spotbugsPlanOf({ reportDir: '/r', javaHome: '/j' })).toStrictEqual({
+      reportDir: '/r',
+      sources: [],
+      classpath: [],
+      classes: [],
+      processorPath: [],
+      javaHome: '/j',
+    });
   });
 
   it('tells the engine that Lombok ran, so it knows the members Lombok writes', () => {
@@ -267,7 +284,7 @@ describe('spotbugsOnEngine', () => {
   it('skips a detector whose patterns all run on the engine and filters out the others', () => {
     const plan = planIn();
     const exposed = ['EI_EXPOSE_REP', 'MS_EXPOSE_REP'];
-    const exclude = path.join(plan.reportDir, 'spotbugs-engine-exclude.xml');
+    const exclude = path.join(plan.reportDir, EXCLUDE_FILE);
 
     expect(
       spotbugsArgumentsFor(plan.reportDir, ['CT_CONSTRUCTOR_THROW', ...exposed]),
@@ -316,13 +333,18 @@ describe('startSpotbugsOnEngine', () => {
       run: engineWriting({ findings: [finding('EI_EXPOSE_REP', RETURNED)] }, started),
     });
 
-    expect(engine?.arguments).toStrictEqual([
-      '-exclude',
-      path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'),
-    ]);
-    expect(
-      readFileSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'), 'utf8'),
-    ).toContain(ON_ENGINE.join(','));
+    expect(engine?.arguments).toStrictEqual(['-exclude', path.join(plan.reportDir, EXCLUDE_FILE)]);
+    expect(readFileSync(path.join(plan.reportDir, EXCLUDE_FILE), 'utf8')).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<FindBugsFilter>',
+        '  <Match>',
+        `    <Bug pattern="${ON_ENGINE.join(',')}"/>`,
+        '  </Match>',
+        '</FindBugsFilter>',
+        '',
+      ].join('\n'),
+    );
     expect(engine?.finish()).toBe(true);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
       'EI_EXPOSE_REP',
@@ -340,8 +362,10 @@ describe('startSpotbugsOnEngine', () => {
 
     expect(engine?.finish()).toBe(false);
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
-    expect(existsSync(path.join(plan.reportDir, 'spotbugs-engine-exclude.xml'))).toBe(false);
-    expect(messages.join('')).toMatch(/SpotBugs runs them: broken/u);
+    expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(false);
+    expect(messages).toEqual([
+      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: broken\n',
+    ]);
   });
 
   it('runs the engine in its own process when no runner is given, and says when it fails', () => {

@@ -17,7 +17,7 @@ const configs: StageConfig[] = [
 
 function heldPlainPass({ typedFails }: { readonly typedFails: boolean }) {
   const events: string[] = [];
-  const plain = Promise.withResolvers<void>();
+  const plain = Promise.withResolvers<undefined>();
   async function spawnReport(command: readonly string[]): Promise<unknown> {
     const kind = command.includes('--type-aware') ? 'typed' : 'plain';
     events.push(`start ${kind}`);
@@ -29,7 +29,10 @@ function heldPlainPass({ typedFails }: { readonly typedFails: boolean }) {
     events.push(`end ${kind}`);
     return { diagnostics: [] };
   }
-  return { events, releasePlain: plain.resolve, spawnReport };
+  function releasePlain(): void {
+    plain.resolve(undefined);
+  }
+  return { events, releasePlain, spawnReport };
 }
 
 async function outcomeOf(work: Promise<unknown>, events: string[]): Promise<string> {
@@ -57,7 +60,7 @@ async function lintWithMemory(memory: number, typedFails: boolean) {
     }),
     events,
   );
-  await expect.poll(() => events.at(-1)).not.toBe(undefined);
+  await expect.poll(() => events.length > 0).toBe(true);
   return { events, releasePlain, outcome };
 }
 
