@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped, type FunctionNode } from '../../typed/syntax-views.mts';
 
 type MessageId = 'pairPerCell';
@@ -19,7 +19,7 @@ function isLoop(node: TSESTree.Node): boolean {
 
 function loopDepth(node: TSESTree.Node, boundary: TSESTree.Node): number {
   let depth = 0;
-  for (let at: TSESTree.Node | undefined = node.parent; at !== undefined; at = at.parent) {
+  for (const at of ancestorsOf(node)) {
     if (at === boundary) {
       return depth;
     }
@@ -28,7 +28,6 @@ function loopDepth(node: TSESTree.Node, boundary: TSESTree.Node): number {
   return depth;
 }
 
-// The array or object literal a `yield` inside two or more nested loops builds for each step.
 function builtPair(generator: FunctionNode): TSESTree.Node | undefined {
   let found: TSESTree.Node | undefined;
   someNode(generator.body, (node) => {
@@ -74,10 +73,10 @@ function destructuredNames(left: TSESTree.ForOfStatement['left']): string[] {
     return [];
   }
   const [declarator] = left.declarations;
-  const pattern = declarator?.id;
+  const pattern = declarator.id;
   if (
-    pattern?.type !== AST_NODE_TYPES.ArrayPattern &&
-    pattern?.type !== AST_NODE_TYPES.ObjectPattern
+    pattern.type !== AST_NODE_TYPES.ArrayPattern &&
+    pattern.type !== AST_NODE_TYPES.ObjectPattern
   ) {
     return [];
   }
@@ -104,7 +103,6 @@ function indexesWith(body: TSESTree.Node, names: readonly string[]): boolean {
   );
 }
 
-// A loop that stops early (`break`, `return`) may rely on the generator being lazy.
 function exitsEarly(body: TSESTree.Node): boolean {
   return someNode(
     body,

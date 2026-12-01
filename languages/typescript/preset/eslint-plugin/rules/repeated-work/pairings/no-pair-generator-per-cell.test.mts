@@ -15,6 +15,9 @@ tester.run('no-pair-generator-per-cell', rule, {
     `${CELLS}for (const [i, j] of cells(rows, columns)) { if (table[i * width + j] === 1) { break; } }`,
     `${CELLS}for (const pair of cells(rows, columns)) { table[pair[0]] = 0; }`,
     `declare function cells(rows: number[], columns: number[]): Iterable<[number, number]>;\nfor (const [i, j] of cells(rows, columns)) { table[i * width + j] = 0; }`,
+    `for (const [i, j] of cells(rows, columns)) { table[i * width + j] = 0; }`,
+    `var cells = function* (rows: number[], columns: number[]) { for (const i of rows) { for (const j of columns) { yield [i, j]; } } };\nvar cells = 1;\nfor (const [i, j] of cells(rows, columns)) { table[i * width + j] = 0; }`,
+    `${CELLS}let i: number, j: number;\nfor ([i, j] of cells(rows, columns)) { table[i * width + j] = 0; }`,
   ],
   invalid: [
     {
