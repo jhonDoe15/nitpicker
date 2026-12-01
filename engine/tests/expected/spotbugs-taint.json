@@ -90,6 +90,8 @@
 ["taint_fields/p/U.java", 50, 2],
 ["taint_fields/p/U.java", 51, 2],
 ["taint_fields/p/U.java", 53, 2],
+["taint_iterables/p/F.java", 17, 2],
+["taint_iterables/p/F.java", 18, 2],
 ["taint_jdk/p/J.java", 6, 2],
 ["taint_jdk/p/J.java", 9, 2],
 ["taint_jdk/p/J.java", 10, 2],

@@ -842,6 +842,8 @@
 ["stores/p/B.java", "EI_EXPOSE_REP2", 61, "new p.B$R2(Date) may expose internal representation by storing an externally mutable object into B$R2.date"],
 ["stores/p/B.java", "EI_EXPOSE_REP2", 62, "new p.B$R3(Date) may expose internal representation by storing an externally mutable object into B$R3.date"],
 ["stores/p/B.java", "EI_EXPOSE_STATIC_REP2", 15, "p.B.setSdate(Date) may expose internal static state by storing a mutable object into a static field p.B.sdate"],
+["taint_iterables/p/F.java", "PATH_TRAVERSAL_IN", 17, "This API (java/io/File.<init>(Ljava/lang/String;)V) reads a file whose location might be specified by user input"],
+["taint_iterables/p/F.java", "PATH_TRAVERSAL_IN", 18, "This API (java/io/File.<init>(Ljava/lang/String;)V) reads a file whose location might be specified by user input"],
 ["widened/p/T.java", "EI_EXPOSE_REP", 22, "p.T.g1() may expose internal representation by returning T.e1"],
 ["widened/p/T.java", "EI_EXPOSE_REP", 23, "p.T.g2() may expose internal representation by returning T.e2"],
 ["widened/p/T.java", "EI_EXPOSE_REP", 26, "p.T.g5() may expose internal representation by returning T.e5"],

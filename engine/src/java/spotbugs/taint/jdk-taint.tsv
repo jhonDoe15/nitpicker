@@ -154,6 +154,10 @@ java.util.Arrays	asList	java.lang.Object[]	arg0
 java.util.ArrayList	<init>		safe	
 java.util.ArrayList	<init>	java.util.Collection	arg0	
 java.util.HashMap	<init>		safe	
+java.util.HashSet	<init>		safe	
+java.util.ArrayDeque	<init>		safe	
+java.util.LinkedList	<init>		safe	
+java.util.Map	keySet		this	
 java.lang.Object	<init>		unknown	
 javax.servlet.ServletRequest	getParameter	java.lang.String	tainted	
 javax.servlet.ServletRequest	getParameterValues	java.lang.String	tainted	
