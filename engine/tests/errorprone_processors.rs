@@ -120,7 +120,11 @@ fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> 
 /// `fixtures/errorprone-processors-shapes` is the source; its class files were compiled from
 /// `errorprone-processors-shapes-rewritten`, which changes what a rewriting processor could change without touching
 /// member names or counts. `Kept.java` compiles to what it says: javac's own members and repeated forms are no change,
-/// and `Top$Alone.java` is a top-level class whose name only looks like one of `Top`'s.
+/// and `Top$Alone.java` is a top-level class whose name only looks like one of `Top`'s. `Values.java` changes what
+/// the first pass left alone: annotation values and counts, parameter and type-use annotations, `transient`, `throws`
+/// and constants, with its `Same` class compiled unchanged; its stubs `ext.Flag` and `ext2.Flag` stand for an
+/// annotation the index cannot resolve (`import ext.*`). The class files were built with
+/// `javac -d out audit/Values.java ext/Flag.java ext2/Flag.java` in `-rewritten`, keeping `out/audit/Values*.class`.
 #[test]
 fn classes_whose_types_access_annotations_or_local_and_anonymous_classes_differ_from_their_class_files_are_named() {
     let report = rows_of_messages("errorprone-processors-shapes", "errorprone-processors-shapes-classes");
@@ -140,6 +144,20 @@ fn classes_whose_types_access_annotations_or_local_and_anonymous_classes_differ_
         ("audit/Types.java", 36, "audit.Types$Listed: interfaces java.io.Serializable"),
         ("audit/Types.java", 38, "audit.Types$Spread: method all([Ljava/lang/String;)V access"),
         ("audit/Types.java", 42, "audit.Types$Dropped: method old()V annotation java.lang.Deprecated dropped"),
+        ("audit/Values.java", 55, "audit.Values$Changed: field field annotation audit.Values$Mark value"),
+        ("audit/Values.java", 60, "audit.Values$ChangedMethod: method run()V annotation audit.Values$Mark value"),
+        ("audit/Values.java", 65, "audit.Values$Counted: method run()V annotation audit.Values$Dup count"),
+        ("audit/Values.java", 71, "audit.Values$Lost: method run()V annotation audit.Values.Mark dropped"),
+        ("audit/Values.java", 76, "audit.Values$Parameters: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values$Mark value"),
+        ("audit/Values.java", 80, "audit.Values$ParameterAdded: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark"),
+        ("audit/Values.java", 84, "audit.Values$ParameterLost: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark dropped"),
+        ("audit/Values.java", 88, "audit.Values$Typed: method name()Ljava/lang/String; annotation audit.Values.Use dropped"),
+        ("audit/Values.java", 94, "audit.Values$TypedAdded: method name()Ljava/lang/String; type annotation audit.Values.Use"),
+        ("audit/Values.java", 100, "audit.Values$Cached: field cache transient"),
+        ("audit/Values.java", 104, "audit.Values$Throwing: method run()V throws"),
+        ("audit/Values.java", 108, "audit.Values$Text: field CS constant"),
+        ("audit/Values.java", 112, "audit.Values$Number: field N constant"),
+        ("audit/Values.java", 116, "audit.Values$Named: method run()V annotation ext2.Flag"),
     ];
     assert_eq!(report, wanted.map(|(file, line, message)| (file.to_string(), line, message.to_string())));
 }

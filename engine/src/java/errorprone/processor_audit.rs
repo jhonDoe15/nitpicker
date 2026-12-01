@@ -273,14 +273,18 @@ fn parameter_name(parameter: Node) -> Option<Node> {
     })
 }
 
-fn parameter_types(file: &SourceFile, method: Node) -> Vec<String> {
+/// The parameters a method declares, without a receiver parameter.
+pub(super) fn parameter_nodes<'t>(file: &SourceFile, method: Node<'t>) -> Vec<Node<'t>> {
     let Some(parameters) = method.child_by_field_name("parameters") else { return Vec::new() };
     named_children(parameters)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .filter(|part| parameter_name(*part).is_none_or(|name| !is_receiver(file.text_of(name))))
-        .map(|part| parameter_type(file, part))
         .collect()
+}
+
+fn parameter_types(file: &SourceFile, method: Node) -> Vec<String> {
+    parameter_nodes(file, method).into_iter().map(|part| parameter_type(file, part)).collect()
 }
 
 fn parameter_type(file: &SourceFile, parameter: Node) -> String {

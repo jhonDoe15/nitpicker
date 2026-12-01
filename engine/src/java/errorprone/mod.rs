@@ -351,6 +351,7 @@ mod must_be_closed_fix;
 pub mod call_audit;
 mod processor_audit;
 mod processor_shapes;
+mod processor_values;
 mod lombok_rewrites;
 
 use super::types::project::JavaProject;

@@ -345,15 +345,19 @@ anonymous ones by javac's numbering (`Outer$1`, `Outer$1Local`), with its class 
 `static`, constructors by count and member classes by name, leaving out what javac adds itself (synthetic and bridge
 members, default constructors, enum and record members). Then the class's superclass, interfaces and access, each
 member's erased types against the type index, its access bits and the annotations javac kept, added or dropped
-(`processor_shapes.rs`; a dropped one only when the index read its type from a class file); a type the index could
-not resolve compares by its written name, and a repeated annotation by its container. A class file beside the file's classes that none
+(`processor_shapes.rs`; a dropped one only when the index knows the annotation type's retention, from a class file or
+its source), each annotation's element values and the count of a repeated one, parameter annotations, type-use
+annotations, `transient`, the `throws` clause and a literal constant value (`processor_values.rs`; a value the engine
+cannot fold, such as a constant expression, is not compared); a type the index could not resolve compares by its
+written name, an annotation written once accounts for one class-file annotation only, and a repeated annotation
+compares by its container. A class file beside the file's classes that none
 of them accounts for, other than javac's synthetic helpers, counts too. A difference, or a class without a class
 file, is a `_Rewritten` row; the source set then goes whole to Error Prone and the log names the class and member.
 Lombok source sets still go to Error Prone as a whole (the runner gate), but the comparison itself accepts what Lombok
 writes: members and member classes marked `@lombok.Generated` are accounted for, and where `@UtilityClass`, `@Value` or
-`@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583). Not compared: code, constant values, `throws` clauses,
-`transient`, annotation values, parameter and type-use annotations, and the constructors of local and anonymous
-classes (javac adds the captured variables to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
+`@FieldDefaults` apply the class file decides `static`, `final` and field access (#2583). Not compared: code, constant
+values that are not literals, and the constructors of local and anonymous classes (javac adds the captured variables
+to them). `tests/errorprone_processors.rs` holds an AutoValue and MapStruct project with Error Prone's rows, Java
 shapes javac adds members to, the Lombok fixture the comparison flags and class files compiled from a changed copy
 of their source (`errorprone-processors-shapes`); the Lombok fixture passes the comparison with no row.
 
