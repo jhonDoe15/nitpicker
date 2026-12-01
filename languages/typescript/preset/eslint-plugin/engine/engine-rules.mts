@@ -151,6 +151,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-io-in-loop', EFFECTS],
   ['no-lazy-relation-in-loop', TYPED],
   ['no-lossy-utf8-decode', {}],
+  ['no-malformed-query-text', {}],
   ['no-local-time-zone', TYPED],
   ['no-loaded-rows-saved-back', TYPED],
   ['no-lookup-as-presence', TYPED],
