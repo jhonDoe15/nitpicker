@@ -115,12 +115,14 @@ function changeSets(model: Model, count: number, seed: number): string[][] {
   });
 }
 
-function missesFor(
-  model: Model,
-  changeSet: readonly string[],
-  selection: Selection,
-  vitestTests: readonly string[],
-): Miss[] {
+type Comparison = {
+  readonly model: Model;
+  readonly changeSet: readonly string[];
+  readonly selection: Selection;
+  readonly vitestTests: readonly string[];
+};
+
+function missesFor({ model, changeSet, selection, vitestTests }: Comparison): Miss[] {
   if (selection.mode === 'all') {
     return [];
   }
@@ -146,7 +148,7 @@ async function compareAll(
       const vitestTests = await oracle.related(changeSet);
       const selection = selectIn(model, changeSet);
       everything += selection.mode === 'all' ? 1 : 0;
-      for (const miss of missesFor(model, changeSet, selection, vitestTests)) {
+      for (const miss of missesFor({ model, changeSet, selection, vitestTests })) {
         misses.push(miss);
       }
     }
