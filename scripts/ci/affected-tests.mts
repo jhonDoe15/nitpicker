@@ -14,6 +14,7 @@ import { TEST_FILE, gateCandidatesOf, suiteFlag } from '../test-shards/e2e-gates
 import {
   CODE_FILE,
   type Graph,
+  OPAQUE_IMPORT,
   type Reader,
   buildGraph,
   literalCandidates,
@@ -254,6 +255,10 @@ function literalReaders(model: Model, deleted: string): string[] {
     );
 }
 
+// Conservative choices, each of which can only select more tests: a rule and the graph both add
+// their tests (a path matched by a `none` rule still selects the tests that name it in a
+// literal); several matching rules all apply; and a test chain already explained by a rule is
+// replaced by the graph chain without dropping the test.
 function selectedBy(model: Model, changed: string, selected: Map<string, string>): boolean {
   let covered = false;
   const named = model.files.has(changed) ? [changed] : [changed, ...literalReaders(model, changed)];
@@ -315,7 +320,17 @@ export function select(
   if (forced !== undefined) {
     return everything(model, `${forced} configures how every test runs`);
   }
+  // Conservative: a changed file that imports a module by an expression with no literal prefix can
+  // reach any file, so every test runs.
+  const opaqueFile = changed.find((file) => model.graph.get(file)?.has(OPAQUE_IMPORT) === true);
+  if (opaqueFile !== undefined) {
+    return everything(model, `${opaqueFile} imports a module by a computed specifier`);
+  }
   const selected = new Map<string, string>();
+  // Conservative: a test whose closure holds such a file can load any file, so it always runs.
+  for (const test of model.index.get(OPAQUE_IMPORT) ?? []) {
+    selected.set(test, chain(model, test, OPAQUE_IMPORT, 'any change'));
+  }
   for (const file of changed) {
     if (!selectedBy(model, file, selected)) {
       return everything(

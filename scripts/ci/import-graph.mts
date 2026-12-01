@@ -8,15 +8,18 @@ import path from 'node:path';
 
 export const CODE_FILE = /\.(?:mts|mjs|cts|cjs|ts|js)$/u;
 
-export const RELATIVE_IMPORT = /(?:from|import)[\s(]*['"`](\.{1,2}\/[^'"`]+)['"`]/gu;
+export const RELATIVE_IMPORT = /(?:from|import)[\s(]*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
 export const RELATIVE_RE_EXPORT =
-  /export\s*(?:\*|\{[^}]*\})\s*from\s*['"`](\.{1,2}\/[^'"`]+)['"`]/gu;
-const REQUIRE_CALL = /\brequire\s*\(\s*['"`](\.{1,2}\/[^'"`]+)['"`]\s*\)/gu;
+  /export\s*(?:\*|\{[^}]*\})\s*from\s*['"`](\.{1,2}\/[^'"`$]+)['"`]/gu;
+const REQUIRE_CALL = /\brequire\s*\(\s*['"`](\.{1,2}\/[^'"`$]+)['"`]\s*\)/gu;
 const STRING_LITERAL = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/gu;
 const ARGUMENT_GAP = /^\s*,\s*$/u;
 const PLAUSIBLE_PATH = /^[\w@.\-/]+$/u;
 const MAX_JOINED_PARTS = 6;
 const MAX_PATH_LENGTH = 200;
+
+/** The node of a file that imports a module by an expression with no literal prefix. */
+export const OPAQUE_IMPORT = '*dynamic-import*';
 
 export type Graph = ReadonlyMap<string, ReadonlySet<string>>;
 export type Reader = (file: string) => string;
@@ -36,6 +39,64 @@ export function importSpecifiers(text: string): string[] {
 
 export function reExportSpecifiers(text: string): string[] {
   return specifiersMatching(text, [RELATIVE_RE_EXPORT]);
+}
+
+const DYNAMIC_CALL = /(?<![\w$.])(import|require)\s*\(\s*/gu;
+const IDENTIFIER_START = /[A-Za-z_$(]/u;
+
+export type DynamicImports = {
+  /** Literal prefixes of computed specifiers, such as `./rules/` in import(`./rules/${name}`). */
+  readonly prefixes: readonly string[];
+  /** True when a specifier has no literal prefix at all: it can name any file. */
+  readonly opaque: boolean;
+};
+
+function literalPrefix(rest: string): { prefix: string; plain: boolean } | undefined {
+  const quote = rest[0];
+  if (quote !== "'" && quote !== '"' && quote !== '`') {
+    return undefined;
+  }
+  let prefix = '';
+  for (let at = 1; at < rest.length; at += 1) {
+    const char = rest[at];
+    if (char === quote) {
+      return { prefix, plain: /^\s*[,)]/u.test(rest.slice(at + 1)) };
+    }
+    if (quote === '`' && char === '$' && rest[at + 1] === '{') {
+      return { prefix, plain: false };
+    }
+    prefix += char ?? '';
+  }
+  return { prefix, plain: false };
+}
+
+/**
+ * Dynamic `import()` and `require()` whose specifier is computed. Conservative on purpose: a
+ * computed specifier makes the file depend on the whole tree its literal prefix names, or on any
+ * file when there is no prefix. `require` counts only in files that can call it, because the word
+ * also fills Kotlin and Java sources held in string literals.
+ */
+export function dynamicImports(text: string, file: string): DynamicImports {
+  const requires = !/\.m[jt]s$/u.test(file) || text.includes('createRequire');
+  const prefixes: string[] = [];
+  let opaque = false;
+  for (const call of text.matchAll(DYNAMIC_CALL)) {
+    if (call[1] === 'require' && !requires) {
+      continue;
+    }
+    const rest = text.slice(call.index + call[0].length);
+    const literal = literalPrefix(rest);
+    if (literal === undefined) {
+      opaque ||= IDENTIFIER_START.test(rest[0] ?? '');
+    } else if (!literal.plain) {
+      if (/^\.{1,2}\//u.test(literal.prefix)) {
+        prefixes.push(literal.prefix);
+      } else if (literal.prefix === '') {
+        opaque = true;
+      }
+    }
+  }
+  return { prefixes, opaque };
 }
 
 function literalRuns(text: string): string[][] {
@@ -151,6 +212,17 @@ export function buildGraph(
     const targets = new Set<string>();
     for (const specifier of importSpecifiers(text)) {
       targets.add(path.posix.normalize(path.posix.join(dir, specifier)));
+    }
+    const dynamic = dynamicImports(text, file);
+    for (const prefix of dynamic.prefixes) {
+      const named = prefix.endsWith('/') ? prefix : path.posix.dirname(prefix);
+      const tree = path.posix.normalize(path.posix.join(dir, named)).replace(/\/+$/u, '');
+      if (isInside(tree)) {
+        targets.add(tree);
+      }
+    }
+    if (dynamic.opaque) {
+      targets.add(OPAQUE_IMPORT);
     }
     for (const literal of pathLiterals(text)) {
       for (const target of literalTargets(file, literal, {

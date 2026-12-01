@@ -9,6 +9,7 @@ import {
   testFilesOf,
   unaccountedFiles,
 } from './affected-tests.mts';
+import { OPAQUE_IMPORT } from './import-graph.mts';
 import { matchesPaths } from './paths.mts';
 
 const AREAS: Areas = {
@@ -40,6 +41,9 @@ const FIXTURE: Readonly<Record<string, string>> = {
   'core/fixtures/data.json': '{}',
   'core/dir/inside/file.txt': 'x',
   'core/prod.mts': "read('core/dir/inside');",
+  'core/plugins/one.mts': '',
+  'core/loader.mts': 'await import(`./plugins/${name}.mjs`);',
+  'core/loader.test.mts': "import './loader.mts';",
   'languages/a/java.e2e.test.mts': "const on = process.env.NITPICKER_JAVA_E2E === '1';",
   'languages/a/python.e2e.test.mts': "const on = process.env.NITPICKER_PYTHON_E2E === '1';",
   'evals/one.test.mts': '',
@@ -121,6 +125,24 @@ describe('select on a small repository', () => {
     );
   });
 
+  it('selects a test that imports by a computed specifier for every file under the literal prefix', () => {
+    expect(selectFrom(['core/plugins/one.mts']).unit).toEqual(['core/loader.test.mts']);
+  });
+
+  it('always selects a test whose closure imports by an expression with no prefix, and runs all when such a file changes', () => {
+    const files = {
+      ...FIXTURE,
+      'core/opaque.mts': 'await import(target);',
+      'core/opaque.test.mts': "import './opaque.mts';",
+    };
+
+    expect(selectFrom(['core/leaf.mts'], files).unit).toEqual([
+      'core/opaque.test.mts',
+      'core/top.test.mts',
+    ]);
+    expect(selectFrom(['core/opaque.mts'], files).mode).toBe('all');
+  });
+
   describe('runs every test when', () => {
     it('a changed path is in the run-everything list', () => {
       expect(selectFrom(['package.json', 'core/leaf.mts'])).toMatchObject({ mode: 'all' });
@@ -132,7 +154,7 @@ describe('select on a small repository', () => {
 
       expect(selection.mode).toBe('all');
       expect(selection.reason).toContain('scripts/config-helper.mts');
-      expect(selection.unit).toHaveLength(6);
+      expect(selection.unit).toHaveLength(7);
     });
 
     it('a changed path is read by no test and matches no rule', () => {
@@ -241,12 +263,18 @@ describe('select on this repository', () => {
         areas.rules.some((rule) => matchesPaths(file, rule.paths)),
       );
       if (selection.mode === 'all') {
-        expect(forced || selection.reason.includes('configures how every test runs')).toBe(true);
+        expect(
+          forced ||
+            selection.reason.includes('configures how every test runs') ||
+            selection.reason.includes('computed specifier'),
+        ).toBe(true);
       } else if (!ruled) {
-        const expected = tests.filter((test) =>
-          changed.some((file) =>
-            [file, ...ancestorsOf(file)].some((node) => closures.get(test)?.has(node)),
-          ),
+        const expected = tests.filter(
+          (test) =>
+            closures.get(test)?.has(OPAQUE_IMPORT) === true ||
+            changed.some((file) =>
+              [file, ...ancestorsOf(file)].some((node) => closures.get(test)?.has(node)),
+            ),
         );
         expect(selection.unit, changed.join(', ')).toEqual(expected);
       }

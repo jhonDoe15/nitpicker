@@ -5,7 +5,9 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   CODE_FILE,
+  OPAQUE_IMPORT,
   buildGraph,
+  dynamicImports,
   importSpecifiers,
   pathLiterals,
   reExportSpecifiers,
@@ -50,6 +52,38 @@ describe('importSpecifiers', () => {
     expect(reExportSpecifiers("export * from './c.mts';\nimport x from './x.mts';")).toEqual([
       './c.mts',
     ]);
+  });
+});
+
+describe('dynamicImports', () => {
+  it('reports the literal prefix of a computed specifier and an opaque one', () => {
+    expect(dynamicImports('await import(`./rules/${name}.mjs`);', 'core/a.mts')).toEqual({
+      prefixes: ['./rules/'],
+      opaque: false,
+    });
+    expect(dynamicImports("await import('./rules/' + name);", 'core/a.mts').prefixes).toEqual([
+      './rules/',
+    ]);
+    expect(dynamicImports('await import(path);', 'core/a.mts')).toEqual({
+      prefixes: [],
+      opaque: true,
+    });
+    expect(dynamicImports('await import(`${base}/x.mjs`);', 'core/a.mts').opaque).toBe(true);
+  });
+
+  it('ignores literal specifiers, packages, regular expressions and Kotlin text', () => {
+    const text =
+      "import('./a.mts'); import('pkg'); import(`pkg/${x}`); /import(?:x)/; 'require(x > 0)'";
+
+    expect(dynamicImports(text, 'core/a.mts')).toEqual({ prefixes: [], opaque: false });
+  });
+
+  it('counts require only where it can be called', () => {
+    expect(dynamicImports('require(name);', 'core/a.cjs').opaque).toBe(true);
+    expect(dynamicImports('require(name);', 'core/a.mts').opaque).toBe(false);
+    expect(
+      dynamicImports('const require = createRequire(x); require(name);', 'core/a.mts').opaque,
+    ).toBe(true);
   });
 });
 
@@ -135,6 +169,18 @@ describe('buildGraph', () => {
       'core/c.mts',
       'core/fixtures/b.mts',
     ]);
+  });
+});
+
+describe('buildGraph with computed imports', () => {
+  it('links the tree a literal prefix names, and marks a prefix-less import as opaque', () => {
+    const graph = graphOf({
+      'core/a.mts': 'await import(`./rules/${name}.mjs`);',
+      'core/b.mts': 'await import(path);',
+    });
+
+    expect([...(graph.get('core/a.mts') ?? [])]).toEqual(['core/rules']);
+    expect([...(graph.get('core/b.mts') ?? [])]).toEqual([OPAQUE_IMPORT]);
   });
 });
 
