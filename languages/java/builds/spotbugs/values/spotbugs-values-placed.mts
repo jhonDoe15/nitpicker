@@ -7,6 +7,7 @@ const NOTE = 'note';
 export const VALUE_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   OptionalReturnNull: ['NP_OPTIONAL_RETURN_NULL'],
   FindBadEndOfStreamCheck: ['EOS_BAD_END_OF_STREAM_CHECK'],
+  DontIgnoreResultOfPutIfAbsent: ['RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED'],
 };
 
 export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
@@ -50,5 +51,9 @@ export const VALUES_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Data read is converted before comparison to -1',
     levels: { 2: ERROR },
     placement: 'shown',
+  },
+  RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED: {
+    text: 'Return value of putIfAbsent ignored, value passed to putIfAbsent reused',
+    levels: { 1: ERROR, 2: WARNING },
   },
 };

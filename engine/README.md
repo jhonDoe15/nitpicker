@@ -996,12 +996,12 @@ the engine does not see. Measured (`tests/fixtures/spotbugs/values_uc_*`):
   constructors as not), JDK constructors beyond the measured ones (treated as not changing fields), a `char` against
   a negative constant inside a narrowed range.
 
-### Optional nulls and end-of-stream casts
+### Optional nulls, end-of-stream casts and ignored `putIfAbsent`
 
-Two detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
-`src/java/spotbugs/methods/booleans.rs`) and FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
-`src/java/spotbugs/values/streams/`). Both run on the engine in real runs and SpotBugs no
-longer runs either detector. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
+Three detectors SpotBugs never fired on the benchmark projects: OptionalReturnNull (`NP_OPTIONAL_RETURN_NULL`, in
+`src/java/spotbugs/methods/booleans.rs`), FindBadEndOfStreamCheck (`EOS_BAD_END_OF_STREAM_CHECK`,
+`src/java/spotbugs/values/streams/`) and DontIgnoreResultOfPutIfAbsent (below). All run on the engine in real runs and
+SpotBugs no longer runs any of them. Measured one class per SpotBugs run (`tests/fixtures/spotbugs/optional_returns`,
 `end_of_stream*`):
 
 - `NP_OPTIONAL_RETURN_NULL` follows `NP_BOOLEAN_RETURN_NULL` (a `null` handed straight to `return`, also as the
@@ -1028,6 +1028,16 @@ longer runs either detector. Measured one class per SpotBugs run (`tests/fixture
     loop head meets it). A write in an `if` that falls through ends it. A cast value in a variable counts the
     same. Not matched: a `catch` handler entered after the write by an explicit `throw` still sees the first
     variable as not written in SpotBugs, and not in the engine.
+- `RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED` (DontIgnoreResultOfPutIfAbsent, `src/java/spotbugs/values/puts.rs`,
+  `tests/fixtures/spotbugs/values_puts1`): a statement `putIfAbsent` on a subtype of `ConcurrentMap` (not a `HashMap`)
+  whose value argument is a local or parameter (through parentheses and casts) that is read again afterwards, or in
+  the next round of a loop the call is in; not in lambda bodies, and not for a field, a `new` or a constant. The
+  other arm of an `if` or `switch`, code after a `return` or `throw` of the same block, and code after a write that
+  always runs first do not count. The message names the variable the value was first held in (`w = v` names `v`) and
+  the compiled method, one per method and variable on the first call's line; the SARIF place is the variable
+  under the called method. The priority follows the value's type (1 for arrays, collections, maps and classes that
+  hold one, 2 for interfaces, abstract classes and classes with a non-final field, 3 otherwise, which a `-medium`
+  run does not report); JDK classes are told by name.
 - Not copied yet: for both patterns, a result marked nullable in other ways SpotBugs honours (an inherited
   JSR-305 or SpotBugs `@Nullable`, `@Nonnull(when = MAYBE)` and the like, `@UnknownNullness`).
 
