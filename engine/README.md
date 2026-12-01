@@ -1712,7 +1712,7 @@ the line of a merged finding, `var` loop variables, pattern switch guards) are i
 ### Thread patterns
 
 Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/concurrent/`, labs in
-`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait`, `mismatched_wait` and `sync_null_check`).
+`tests/fixtures/spotbugs/atomicity*`, `unsync_get`, `sleep_lock`, `two_lock_wait`, `mismatched_wait`, `sync_null_check` and `thread_resource`).
 
 - SharedVariableAtomicityDetector (AT_STALE_THREAD_WRITE_OF_PRIMITIVE, AT_NONATOMIC_64BIT_PRIMITIVE,
   AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE), priority 2, level `warning`, place: the field. It looks at one class
@@ -1761,13 +1761,18 @@ Thread patterns (#2522, `src/java/spotbugs/threads/` and `src/java/spotbugs/conc
   behind `!`, `&&`, `||`, the condition of a `?:` and braces. An instance field, a local copy, `null == F`, a
   different field, a call or a statement before the check, a lambda, and a `synchronized` method do not count. One
   finding per block, on the line of the checking statement.
+- AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD (ResourceInMultipleThreadsDetector): reports nothing in any lab run of
+  SpotBugs 4.9.8 at `-effort:default`. The labs in `tests/fixtures/spotbugs/thread_resource` use non-thread-safe
+  collections, builders, I/O, JDBC and `Random` or `Scanner` fields and captured locals in lambdas, anonymous
+  `Runnable`s, `Thread` subclasses and executor tasks, next to `java.util.concurrent` and atomic types, `synchronized`
+  access, static and chained calls; none yields a finding. The engine therefore reports nothing for the pattern and
+  only omits the detector from Java runs, so SpotBugs does not spend time on it.
 
-The four were not re-measured offline on the seven code bases.
+The five were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 and
-ResourceInMultipleThreadsDetector of #2522 still run in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 of #2522 still runs in SpotBugs.
 
 ### Naming, unread fields, random and initialization
 
