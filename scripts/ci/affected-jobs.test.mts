@@ -9,7 +9,6 @@ import {
   matchesPaths,
   pushPaths,
   selectJobs,
-  selectSuiteJobs,
   selectWorkflowJobs,
 } from './affected-jobs.mts';
 import { fieldAt, fieldsOf, listOf } from '../json/fields.mts';
@@ -485,70 +484,5 @@ describe('the required checks of the typescript workflow', () => {
     );
 
     expect(labeled.filter(({ text }) => text.includes('github.event.label.name'))).toEqual([]);
-  });
-});
-
-describe('selectSuiteJobs', () => {
-  const repoFiles = [
-    'core/a.mts',
-    'core/a.test.mts',
-    'core/b.test.mts',
-    'languages/x/y.e2e.test.mts',
-  ];
-  const contents: Readonly<Record<string, string>> = {
-    'core/a.mts': '',
-    'core/a.test.mts': "import './a.mts';",
-    'core/b.test.mts': '',
-    'languages/x/y.e2e.test.mts': "const on = process.env.NITPICKER_JAVA_E2E === '1';",
-  };
-  const options = {
-    areas: { runAll: ['package.json'], runAllRoots: [], setupFiles: {}, rules: [] },
-    read: (file: string) => contents[file] ?? '',
-  };
-  const durations = new Map([['core/a.test.mts', 5]]);
-
-  function pick(
-    overrides: Partial<Parameters<typeof selectSuiteJobs>[0]> & { changed?: readonly string[] },
-  ): ReturnType<typeof selectSuiteJobs> {
-    const changed = overrides.changed ?? ['core/a.mts'];
-    return selectSuiteJobs({
-      event: 'pull_request',
-      labels: ['run-ci'],
-      changes: { entries: changed.map((file) => [file]), total: changed.length },
-      suite: 'unit',
-      shardCount: 3,
-      repoFiles,
-      durations,
-      options,
-      ...overrides,
-    });
-  }
-
-  it('selects the files a change can affect and the shards that hold them', () => {
-    expect(pick({})).toMatchObject({ run: true, files: ['core/a.test.mts'], shards: [1] });
-  });
-
-  it('skips a suite that the change cannot affect', () => {
-    expect(pick({ suite: 'java' })).toMatchObject({ run: false, files: [], shards: [] });
-  });
-
-  it('selects the end-to-end files of the suite', () => {
-    expect(
-      pick({ suite: 'java', changed: ['languages/x/y.e2e.test.mts'], shardCount: 2 }),
-    ).toMatchObject({
-      run: true,
-      files: ['languages/x/y.e2e.test.mts'],
-      shards: [1],
-    });
-  });
-
-  it.each([
-    ['a push', { event: 'push' }],
-    ['a run-all-ci label', { labels: ['run-ci', 'run-all-ci'] }],
-    ['files that could not be listed', { changes: undefined }],
-    ['an incomplete listing', { changes: { entries: [['core/a.mts']], total: 5 } }],
-    ['a path that configures every test', { changed: ['package.json'] }],
-  ])('runs every test and every shard for %s', (_name, override) => {
-    expect(pick(override)).toMatchObject({ run: true, files: undefined, shards: [1, 2, 3] });
   });
 });

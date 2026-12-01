@@ -462,6 +462,12 @@
       "reason": "Workflow script text held in a string literal."
     },
     {
+      "file": "scripts/ci/affected-suite.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(process.cwd() + '/scripts/ci/affected-jobs.mts')"],
+      "reason": "Script text for a child Node process, held in a string literal; it loads a copy of scripts/ci in a temporary folder, and scripts/ci/** runs every test."
+    },
+    {
       "file": "scripts/ci/affected-tests.test.mts",
       "kind": "not-a-call",
       "calls": [
