@@ -8,7 +8,7 @@ type Row = Vec<serde_json::Value>;
 
 const RULES: &str = concat!(
     "no-external-executables-in-unit-tests,no-internal-module-mocks,no-wait-for-with-fake-timers,preserve-error-cause,",
-    "require-error-listener,structured-catch-logging,time-unit-mismatch"
+    "require-error-listener,structured-catch-logging,time-unit-mismatch,no-throw,no-module-level-let,no-process-globals-outside-main-guard"
 );
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {

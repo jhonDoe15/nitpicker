@@ -285,6 +285,9 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     },
   ],
   ['time-unit-mismatch', {}],
+  ['no-throw', {}],
+  ['no-module-level-let', {}],
+  ['no-process-globals-outside-main-guard', {}],
   ...TEST_ENGINE_RULES,
 ]);
 
