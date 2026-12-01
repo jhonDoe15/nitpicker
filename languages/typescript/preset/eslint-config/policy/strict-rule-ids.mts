@@ -68,6 +68,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-repeated-keyed-scan',
   'nitpicker/no-replacing-collection-merge',
   'nitpicker/no-filtered-positional-pairing',
+  'nitpicker/no-pair-generator-per-cell',
   'nitpicker/no-stat-per-listed-entry',
   'nitpicker/no-repeated-parse-per-item',
   'nitpicker/no-loop-invariant-copy',

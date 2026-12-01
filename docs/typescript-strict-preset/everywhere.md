@@ -369,6 +369,12 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   of the time of the walk. A stat whose `size` or `mtime` is read, a listing with options and a
   stat of another path (such as a file inside the entry) are not reported. Allowed form: `readdirSync(dir, { withFileTypes: true })`
   and the entry's own `isDirectory()` and `isFile()`.
+- `nitpicker/no-pair-generator-per-cell`: a generator that builds a new array or object for every cell
+  of a nested loop, in all production code (not in tests). It reports a `for...of` that destructures each
+  item of a generator function declared in the same file and indexes an array with the parts, when the
+  generator yields an array or object literal inside two or more nested loops. Not reported: a loop with
+  `break` or `return`, a generator that yields existing values, or a consumer that does not index with
+  the parts. Loop over the two lists directly, with plain nested `for...of` loops.
 - `nitpicker/no-filtered-positional-pairing`: a list filtered before it is paired by position with a
   list that was not filtered the same way, in all production code (not in tests). It reports a
   `map`, `flatMap`, `forEach`, `some` or `every` callback whose index reads `other[i]`, a counted

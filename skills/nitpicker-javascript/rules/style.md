@@ -143,6 +143,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   replacing it with `set` or `Object.assign` (`nitpicker/no-replacing-collection-merge`).
 - Pair two lists by position before filtering either of them, never after
   (`nitpicker/no-filtered-positional-pairing`).
+- Loop over two lists with plain nested `for...of` loops, not a generator that builds a new `[a, b]` for
+  every cell (`nitpicker/no-pair-generator-per-cell`).
 - List a directory with `{ withFileTypes: true }` and ask each entry its kind, instead of a `stat`
   call per entry (`nitpicker/no-stat-per-listed-entry`).
 - Parse a field that many items share (a message, a rule, a path) once per distinct value, not once

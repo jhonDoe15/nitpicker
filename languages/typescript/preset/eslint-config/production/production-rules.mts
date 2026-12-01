@@ -34,6 +34,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-repeated-keyed-scan': 'error',
   'nitpicker/no-replacing-collection-merge': 'error',
   'nitpicker/no-filtered-positional-pairing': 'error',
+  'nitpicker/no-pair-generator-per-cell': 'error',
   'nitpicker/no-stat-per-listed-entry': 'error',
   'nitpicker/no-repeated-parse-per-item': 'error',
   'nitpicker/no-loop-invariant-copy': 'error',

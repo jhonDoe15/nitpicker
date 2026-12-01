@@ -774,6 +774,12 @@ kind is read from it.
 is filtered and then paired by position (an index callback, a counted loop, `zip`) with a list that
 was not filtered the same way.
 
+`nitpicker/no-pair-generator-per-cell` (production source, in `eslint-lint`) reports a `for...of` that
+destructures each item of a generator function declared in the same file and indexes an array with the
+parts, when the generator yields an array or object literal built inside two or more nested loops. Not
+reported: a loop that exits early with `break` or `return`, a generator that yields existing values, or a
+consumer that does not index with the destructured parts. The fix is to loop over the two lists directly.
+
 `nitpicker/no-replacing-collection-merge` (production source, in `eslint-lint`) reports maps of
 collections merged from several sources with `set` or `Object.assign`, which replaces the values of
 a key seen twice.
