@@ -50,7 +50,7 @@ function builtPair(generator: FunctionNode): TSESTree.Node | undefined {
 function singleDefinitionNode(
   sourceCode: SourceCode,
   call: TSESTree.Node,
-): TSESTree.Node | null | undefined {
+): TSESTree.Node | undefined {
   if (
     call.type !== AST_NODE_TYPES.CallExpression ||
     call.callee.type !== AST_NODE_TYPES.Identifier
@@ -62,7 +62,7 @@ function singleDefinitionNode(
     return undefined;
   }
   return definition.node.type === AST_NODE_TYPES.VariableDeclarator
-    ? definition.node.init
+    ? (definition.node.init ?? undefined)
     : definition.node;
 }
 
