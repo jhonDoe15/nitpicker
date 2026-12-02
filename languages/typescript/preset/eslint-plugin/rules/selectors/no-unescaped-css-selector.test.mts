@@ -16,6 +16,7 @@ tester.run('no-unescaped-css-selector', rule, {
     { code: 'document.querySelector("#" + CSS.escape(id));' },
     { code: 'document.querySelector("#main");' },
     { code: `const id = "main"; document.querySelector(\`#\${id}\`);` },
+    { code: `const width = 5; document.querySelector(\`#\${width}\`);` },
     { code: `document.querySelectorAll(\`li:nth-child(\${index})\`);` },
     { code: `document.querySelector(\`[data-index="\${items.length}"]\`);` },
     { code: `document.querySelector(\`\${rootSelector} > li\`);` },

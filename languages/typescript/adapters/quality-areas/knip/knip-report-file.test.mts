@@ -40,7 +40,7 @@ describe('the report knip writes to a file', () => {
     const options = testOptions({ projectRoot: project, liveProjectRoot: project });
     const seen: string[] = [];
     knipReport(options, {}, (request) => {
-      const args = request.arguments_ ?? [];
+      const args = request.arguments_;
       const reportFile = request.environment?.[KNIP_REPORT_FILE_VARIABLE] ?? '';
       seen.push(args[args.indexOf('--config') + 1] ?? '', reportFile);
       writeFileSync(reportFile, '{}');

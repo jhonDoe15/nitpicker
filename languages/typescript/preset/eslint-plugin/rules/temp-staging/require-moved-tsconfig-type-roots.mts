@@ -76,13 +76,15 @@ function extendsSibling(config: TSESTree.ObjectExpression): boolean {
 
 function accessRoot(identifier: TSESTree.Node): TSESTree.Node {
   const chain = [identifier];
+  let root = identifier;
   for (const current of chain) {
     const { parent } = current;
     if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === current) {
       chain.push(parent);
+      root = parent;
     }
   }
-  return chain.at(-1) ?? identifier;
+  return root;
 }
 
 function isMutated(context: SourceContext, node: TSESTree.Node | undefined): boolean {

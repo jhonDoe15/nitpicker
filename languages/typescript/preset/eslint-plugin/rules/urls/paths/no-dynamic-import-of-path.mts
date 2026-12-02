@@ -94,16 +94,7 @@ function isNamedPathValue(context: RuleContext, written: TSESTree.Node, value: T
   );
 }
 
-function pathOutcome(walk: Walk, { node, depth }: Pending): boolean | Pending[] {
-  const { context, imported } = walk;
-  const written = unwrapOf(node, ASSERTION_FORMS);
-  const value = unwrapOf(resolveConstant(context, written), ASSERTION_FORMS);
-  if (written.type === AST_NODE_TYPES.Identifier && isNamedPath(written)) {
-    return isNamedPathValue(context, written, value);
-  }
-  if (value.type === AST_NODE_TYPES.CallExpression) {
-    return isPathCall(value, imported);
-  }
+function structureOutcome(value: TSESTree.Node, depth: number): boolean | Pending[] {
   if (value.type === AST_NODE_TYPES.BinaryExpression) {
     return value.operator === '+' ? deeper([value.left, value.right], depth) : false;
   }
@@ -114,6 +105,19 @@ function pathOutcome(walk: Walk, { node, depth }: Pending): boolean | Pending[] 
     return CURRENT_DIRECTORY_NAMES.has(value.name);
   }
   return value.type === AST_NODE_TYPES.MemberExpression && isCurrentDirectory(value);
+}
+
+function pathOutcome(walk: Walk, { node, depth }: Pending): boolean | Pending[] {
+  const { context, imported } = walk;
+  const written = unwrapOf(node, ASSERTION_FORMS);
+  const value = unwrapOf(resolveConstant(context, written), ASSERTION_FORMS);
+  if (written.type === AST_NODE_TYPES.Identifier && isNamedPath(written)) {
+    return isNamedPathValue(context, written, value);
+  }
+  if (value.type === AST_NODE_TYPES.CallExpression) {
+    return isPathCall(value, imported);
+  }
+  return structureOutcome(value, depth);
 }
 
 function isPathValue(node: TSESTree.Node, walk: Walk): boolean {

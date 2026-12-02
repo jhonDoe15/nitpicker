@@ -161,6 +161,14 @@ function objectState(
   return resolvable ? MISSING : UNKNOWN;
 }
 
+function isUrlValue(context: Context, node: TSESTree.Node, resolved: TSESTree.Node): boolean {
+  return (
+    resolved.type === AST_NODE_TYPES.Literal ||
+    resolved.type === AST_NODE_TYPES.TemplateLiteral ||
+    isUrlType(context, node)
+  );
+}
+
 export function configState(
   context: Context,
   node: TSESTree.Node | undefined,
@@ -170,11 +178,7 @@ export function configState(
     return MISSING;
   }
   const resolved = unwrapped(resolveConstant(context, unwrapped(node)));
-  if (
-    resolved.type === AST_NODE_TYPES.Literal ||
-    resolved.type === AST_NODE_TYPES.TemplateLiteral ||
-    isUrlType(context, node)
-  ) {
+  if (isUrlValue(context, node, resolved)) {
     return 'url';
   }
   if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {

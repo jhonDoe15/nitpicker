@@ -6,6 +6,7 @@ import {
   resolveConstant,
   resolveFunction,
 } from '../../analysis/constant-resolution.mts';
+import { isGlobalName } from '../../async/operations/syntax-nodes.mts';
 import { memberName, typeServices, type Context } from '../../security/security-values.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { descendants, skipped } from '../io-origin.mts';
@@ -107,11 +108,10 @@ export function isSelector(context: Context, node: TSESTree.Node): boolean {
   return isFunctionNode(target) || resolveFunction(context, target) !== undefined;
 }
 
-function isUndefined(context: Context, node: TSESTree.Node): boolean {
+function isInfinity(context: Context, target: TSESTree.Node): boolean {
   return (
-    node.type === AST_NODE_TYPES.Identifier &&
-    node.name === 'undefined' &&
-    (findVariable(context, node, 'undefined')?.defs.length ?? 0) === 0
+    isGlobalName(context, target, 'Infinity') ||
+    (target.type === AST_NODE_TYPES.MemberExpression && memberName(target) === 'POSITIVE_INFINITY')
   );
 }
 
@@ -120,14 +120,9 @@ export function isUnlimited(context: Context, node: TSESTree.Node | undefined): 
     return true;
   }
   const target = skipped(resolveConstant(context, skipped(node)));
-  const infinite =
-    (target.type === AST_NODE_TYPES.Identifier &&
-      target.name === 'Infinity' &&
-      (findVariable(context, target, 'Infinity')?.defs.length ?? 0) === 0) ||
-    (target.type === AST_NODE_TYPES.MemberExpression && memberName(target) === 'POSITIVE_INFINITY');
   return (
-    infinite ||
-    isUndefined(context, target) ||
+    isInfinity(context, target) ||
+    isGlobalName(context, target, 'undefined') ||
     constantNumber(context, node) === Number.POSITIVE_INFINITY
   );
 }

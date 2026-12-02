@@ -82,25 +82,35 @@ function memberIsRuntime(context: Context, value: TSESTree.MemberExpression): bo
   );
 }
 
-function nameOutcome(context: Context, node: TSESTree.Identifier, depth: number): Outcome {
-  const [definition] = findVariable(context, node, node.name)?.defs ?? [];
-  if (definition?.type !== TSESLint.Scope.DefinitionType.Variable || !URL_NAME.test(node.name)) {
-    return false;
-  }
-  const { init, id } = definition.node;
-  if (init === null) {
-    return false;
-  }
-  if (id.type === AST_NODE_TYPES.Identifier) {
-    const resolved = resolveConstant(context, node);
-    return resolved === node ? false : [{ node: resolved, depth: depth + 1 }];
-  }
+function destructuredOutcome(init: TSESTree.Node): boolean {
   const source = rootName(init);
   return (
     source !== undefined &&
     !WRAPPER_PROPS.has(source) &&
     init.type !== AST_NODE_TYPES.CallExpression
   );
+}
+
+function urlDeclarator(
+  context: Context,
+  node: TSESTree.Identifier,
+): TSESTree.VariableDeclarator | undefined {
+  const [definition] = findVariable(context, node, node.name)?.defs ?? [];
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable && URL_NAME.test(node.name)
+    ? definition.node
+    : undefined;
+}
+
+function nameOutcome(context: Context, node: TSESTree.Identifier, depth: number): Outcome {
+  const declarator = urlDeclarator(context, node);
+  if (declarator === undefined || declarator.init === null) {
+    return false;
+  }
+  if (declarator.id.type !== AST_NODE_TYPES.Identifier) {
+    return destructuredOutcome(declarator.init);
+  }
+  const resolved = resolveConstant(context, node);
+  return resolved === node ? false : [{ node: resolved, depth: depth + 1 }];
 }
 
 function runtimeOutcome(context: Context, { node, depth }: Pending): Outcome {

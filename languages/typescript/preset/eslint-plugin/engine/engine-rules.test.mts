@@ -125,6 +125,7 @@ describe('facts the engine rules get from the project', () => {
 
   it('passes the rule options on', () => {
     const rules = {
+      'nitpicker/cognitive-complexity': ['error', 25],
       'nitpicker/no-test-helpers-in-source': ['error', { testRoot: 'spec', colocated: true }],
       'nitpicker/no-production-console': ['error', { allowStandardStreams: true }],
       'nitpicker/no-assertion-in-loop': ['error', { assertionFunctionNames: ['check'] }],
@@ -141,6 +142,7 @@ describe('facts the engine rules get from the project', () => {
     };
 
     expect(settingsOf(rules)).toEqual([
+      'cognitive-complexity.max=25',
       'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=true',
       'no-test-helpers-in-source.test-root=spec',

@@ -237,24 +237,42 @@ function rowsProblem(call: TSESTree.CallExpression, context: Context): Problem |
     : undefined;
 }
 
-function valueProblem(value: TSESTree.Node, scope: Scope): Problem | undefined {
-  const chain = [unwrapValue(value)];
-  for (const current of chain) {
+type Resolved = { readonly inner: TSESTree.Node; readonly direct: boolean };
+
+function resolvedValue(value: TSESTree.Node, context: Context): Resolved | undefined {
+  let inner = unwrapValue(value);
+  const seen = new Set([inner]);
+  for (const current of seen) {
     if (current.type !== AST_NODE_TYPES.Identifier) {
       break;
     }
-    const origin = resolveConstant(scope.context, current);
-    if (chain.includes(unwrapValue(origin))) {
+    inner = unwrapValue(resolveConstant(context, current));
+    if (seen.has(inner)) {
       return undefined;
     }
-    chain.push(unwrapValue(origin));
+    seen.add(inner);
   }
-  const inner = chain[chain.length - 1] ?? value;
-  const direct = chain.length === 1;
+  return { inner, direct: seen.size === 1 };
+}
+
+function emptyProblem(
+  value: TSESTree.Node,
+  array: TSESTree.ArrayExpression,
+  scope: Scope,
+): Problem | undefined {
+  return array.elements.length === 0 && !isGuardedByKeys(value, scope)
+    ? { kind: 'empty', node: value }
+    : undefined;
+}
+
+function valueProblem(value: TSESTree.Node, scope: Scope): Problem | undefined {
+  const resolved = resolvedValue(value, scope.context);
+  if (resolved === undefined) {
+    return undefined;
+  }
+  const { inner, direct } = resolved;
   if (inner.type === AST_NODE_TYPES.ArrayExpression) {
-    return direct && inner.elements.length === 0 && !isGuardedByKeys(value, scope)
-      ? { kind: 'empty', node: value }
-      : undefined;
+    return direct ? emptyProblem(value, inner, scope) : undefined;
   }
   return inner.type === AST_NODE_TYPES.CallExpression
     ? (mapProblem(inner, scope) ?? rowsProblem(inner, scope.context))

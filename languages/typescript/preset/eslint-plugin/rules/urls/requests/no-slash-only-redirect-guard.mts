@@ -141,30 +141,38 @@ function usesTarget(context: RuleContext, region: TSESTree.Node, text: string): 
   );
 }
 
+function sinkArgument(node: TSESTree.CallExpression): TSESTree.Expression | undefined {
+  const [argument] = node.arguments;
+  return isSink(node) && argument?.type !== AST_NODE_TYPES.SpreadElement ? argument : undefined;
+}
+
+function leadingValue(argument: TSESTree.Expression): TSESTree.Node | undefined {
+  const leading = chainOf<TSESTree.Node>(argument, (current) =>
+    current.type === AST_NODE_TYPES.BinaryExpression ? current.left : undefined,
+  ).reduce((_previous, link) => link, argument);
+  const first = leading.type === AST_NODE_TYPES.TemplateLiteral ? leading.expressions[0] : leading;
+  return first === undefined ? undefined : unwrapOf(first, ASSERTION_FORMS);
+}
+
+function isUrlConstruction(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.NewExpression &&
+    node.callee.type === AST_NODE_TYPES.Identifier &&
+    node.callee.name === 'URL' &&
+    node.arguments[0] !== undefined
+  );
+}
+
 function pathnameSink(
   context: RuleContext,
   node: TSESTree.CallExpression,
 ): TSESTree.Node | undefined {
-  const [argument] = node.arguments;
-  if (!isSink(node) || argument === undefined || argument.type === AST_NODE_TYPES.SpreadElement) {
-    return undefined;
-  }
-  const leading =
-    chainOf<TSESTree.Node>(argument, (current) =>
-      current.type === AST_NODE_TYPES.BinaryExpression ? current.left : undefined,
-    ).at(-1) ?? argument;
-  const first = leading.type === AST_NODE_TYPES.TemplateLiteral ? leading.expressions[0] : leading;
-  const value = first === undefined ? undefined : unwrapOf(first, ASSERTION_FORMS);
+  const argument = sinkArgument(node);
+  const value = argument === undefined ? undefined : leadingValue(argument);
   if (value?.type !== AST_NODE_TYPES.MemberExpression || nameOf(value.property) !== 'pathname') {
     return undefined;
   }
-  const parsed = resolveConstant(context, value.object);
-  return parsed.type === AST_NODE_TYPES.NewExpression &&
-    parsed.callee.type === AST_NODE_TYPES.Identifier &&
-    parsed.callee.name === 'URL' &&
-    parsed.arguments[0] !== undefined
-    ? argument
-    : undefined;
+  return isUrlConstruction(resolveConstant(context, value.object)) ? argument : undefined;
 }
 
 function scopeText(sourceCode: SourceCode, node: TSESTree.Node): string {

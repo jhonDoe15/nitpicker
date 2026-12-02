@@ -109,7 +109,11 @@ function peeled(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function peel(node: TSESTree.Node): TSESTree.Node {
-  return chainOf(node, peeled).at(-1) ?? node;
+  let innermost = node;
+  for (const link of chainOf(node, peeled)) {
+    innermost = link;
+  }
+  return innermost;
 }
 
 function lastJoinArgument(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
@@ -176,6 +180,10 @@ function isMaskingCall(value: TSESTree.CallExpression): boolean {
   return (MASKING_VALUE.test(name) && !isJsonCall(value)) || isMaskingHelper(name);
 }
 
+function isMaskingValue(value: TSESTree.Node | undefined): boolean {
+  return value?.type === AST_NODE_TYPES.CallExpression && isMaskingCall(value);
+}
+
 function passesThroughMasking(context: SourceContext, start: TSESTree.Node | undefined): boolean {
   const pending: Pending[] = [{ node: start, depth: 0 }];
   const seen = new Set<TSESTree.Node>();
@@ -185,7 +193,7 @@ function passesThroughMasking(context: SourceContext, start: TSESTree.Node | und
     }
     seen.add(node);
     const value = chainOf(resolveConstant(context, node), peeled).at(-1);
-    if (value?.type === AST_NODE_TYPES.CallExpression && isMaskingCall(value)) {
+    if (isMaskingValue(value)) {
       return true;
     }
     for (const child of maskingChildren(value)) {

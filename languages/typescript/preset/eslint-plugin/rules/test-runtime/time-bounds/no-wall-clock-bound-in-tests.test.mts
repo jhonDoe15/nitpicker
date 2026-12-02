@@ -53,6 +53,7 @@ tester.run('no-wall-clock-bound-in-tests', rule, {
     timed('let took; expect(took).toBeLessThan(100);'),
     'it("is fast", (took) => { run(); expect(took).toBeLessThan(100); });',
     timed('let a = Date.now(); a = performance.now(); expect(Date.now() - a).toBeLessThan(100);'),
+    timed('let a = Date.now(); a++; expect(Date.now() - a).toBeLessThan(100);'),
     timed('const took = compute(); expect(took).toBeLessThan(100);'),
     timed('const took = Date.now() + start; expect(took).toBeLessThan(100);'),
     timed('vi.stubGlobal("Date", fake); expect(Date.now() - start).toBeLessThan(100);'),

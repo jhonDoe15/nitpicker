@@ -29,6 +29,14 @@ function linksOf(call: TSESTree.CallExpression): TSESTree.CallExpression[] {
   return chain;
 }
 
+function rootCall(call: TSESTree.CallExpression): TSESTree.CallExpression {
+  let root = call;
+  for (const link of linksOf(call)) {
+    root = link;
+  }
+  return root;
+}
+
 export function combinedEntries(context: Context, call: TSESTree.CallExpression): TSESTree.Node[] {
   const list = unwrapped(resolveConstant(context, unwrapped(call.arguments[0])));
   return (list?.type === AST_NODE_TYPES.ArrayExpression ? list.elements : []).filter(
@@ -101,7 +109,7 @@ export function operationsIn(context: Context, entry: TSESTree.Node): TSESTree.C
         inner.map((child) => ({ node: child, depth: depth + 1 })),
       );
     } else if (target.type === AST_NODE_TYPES.CallExpression) {
-      found.push(linksOf(target).at(-1) ?? target);
+      found.push(rootCall(target));
     }
   }
   return found;

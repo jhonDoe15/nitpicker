@@ -106,19 +106,22 @@ export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): b
   return false;
 }
 
+const LEADING_BOUNDARY = /^[.@/]/u;
+
+function templateStartsWithBoundary(node: TSESTree.TemplateLiteral): boolean {
+  return node.quasis.slice(0, 1).some((quasi) => LEADING_BOUNDARY.test(String(quasi.value.cooked)));
+}
+
 export function startsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
   const pending = [node];
   for (const item of pending) {
     const resolved = resolveConstant(context, item);
     const text = stringValue(resolved);
     if (text !== undefined) {
-      return text === '' || '.@/'.includes(text[0] ?? '');
+      return text === '' || LEADING_BOUNDARY.test(text);
     }
     if (resolved.type === AST_NODE_TYPES.TemplateLiteral) {
-      return (
-        (resolved.quasis[0]?.value.cooked ?? '') !== '' &&
-        '.@/'.includes(resolved.quasis[0]?.value.cooked?.[0] ?? '')
-      );
+      return templateStartsWithBoundary(resolved);
     }
     if (resolved.type === AST_NODE_TYPES.BinaryExpression && resolved.operator === '+') {
       pending.push(resolved.left);

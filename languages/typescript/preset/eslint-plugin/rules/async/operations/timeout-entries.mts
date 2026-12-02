@@ -183,7 +183,7 @@ function chainedTimer(
   let thrown = false;
   for (const current of chain) {
     const target = unwrapped(resolveConstant(scope.context, unwrapped(current)));
-    const found = chain.length > MAX_DEPTH + 1 ? undefined : find(target);
+    const found = find(target);
     if (found !== undefined) {
       return { ...found, rejects: found.rejects || thrown };
     }

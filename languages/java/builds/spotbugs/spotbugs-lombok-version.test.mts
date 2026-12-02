@@ -42,6 +42,16 @@ describe('Lombok versions', () => {
     expect(lombokVersionOf([jar])).toBe('1.18.34');
   });
 
+  it('skips an entry that is not a readable archive', () => {
+    const root = projectWith({});
+    const broken = path.join(root, 'broken.jar');
+    const jar = path.join(root, 'lombok.jar');
+    writeFileSync(broken, 'not a zip archive');
+    writeFileSync(jar, zipOf({ 'META-INF/MANIFEST.MF': 'Lombok-Version: 1.18.34\n' }));
+
+    expect(lombokVersionOf([broken, jar])).toBe('1.18.34');
+  });
+
   it('knows that Lombok marks what it writes as generated from 1.18.34 on', () => {
     expect(
       ['1.18.34', '1.18.46', '1.19.0', '2.0.0', '1.18.34-edge', '1.18.36-SNAPSHOT', '1.20.0'].map(

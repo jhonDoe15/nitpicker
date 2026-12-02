@@ -26,6 +26,8 @@ tester.run('no-unchecked-url-sink', rule, {
     'function F({ record }) { return <a href={record.id}>x</a>; }',
     'const a = <a href={model.name}>x</a>;',
     'function F({ item }) { return <a href={item.href}>x</a>; }',
+    'function F({ record }) { let url = record.url; return <a href={url}>x</a>; }',
+    'function F() { let url; return <a href={url}>x</a>; }',
     'const a = <a href={model.url ? "/x" : "#"}>x</a>;',
     'const a = <div href={model.url}>x</div>;',
     'const a = <iframe src="https://example.test/embed" />;',

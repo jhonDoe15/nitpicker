@@ -2,7 +2,6 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import {
   findVariable,
   resolveConstant,
-  stringValue,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
 import { nameOf } from '../../typed/node-views.mts';
@@ -35,7 +34,6 @@ const FILE_OWNERS = new Set([
   'fsExtra',
   'fileSystem',
 ]);
-const FILE_EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,7}$/u;
 const NON_PROBE_MODES = new Set(['X_OK', 'W_OK']);
 
 function fileCallName(node: TSESTree.CallExpression): string | undefined {
@@ -80,14 +78,6 @@ export function readCallPath(node: TSESTree.CallExpression): TSESTree.Node | und
 
 const CONFIG_NAME =
   /^(?:options|opts|config|configuration|settings|params|args|input|ctx|context)$|config|option|setting/iu;
-function endsWithFileName(context: SourceContext, node: TSESTree.Node): boolean {
-  const value = unwrapOf(resolveConstant(context, node), ASSERTION_FORMS);
-  if (value.type === AST_NODE_TYPES.TemplateLiteral) {
-    return FILE_EXTENSION.test(value.quasis.at(-1)?.value.cooked ?? '');
-  }
-  const text = stringValue(value);
-  return text !== undefined && FILE_EXTENSION.test(text);
-}
 
 const ITERATION_CALLS = new Set([
   'map',
@@ -140,7 +130,6 @@ export function isConfiguredPath(context: SourceContext, node: TSESTree.Node): b
   }
   return (
     value.type === AST_NODE_TYPES.MemberExpression &&
-    !endsWithFileName(context, value) &&
     rootsOf(value).some((name) => CONFIG_NAME.test(name))
   );
 }
