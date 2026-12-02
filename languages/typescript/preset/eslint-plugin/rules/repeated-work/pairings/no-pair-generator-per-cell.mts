@@ -47,6 +47,10 @@ function builtPair(generator: FunctionNode): TSESTree.Node | undefined {
   return found;
 }
 
+function definedValue(node: TSESLint.Scope.Definition['node']): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.VariableDeclarator ? (node.init ?? undefined) : node;
+}
+
 function singleDefinitionNode(
   sourceCode: SourceCode,
   call: TSESTree.Node,
@@ -61,9 +65,7 @@ function singleDefinitionNode(
   if (definition === undefined || others.length > 0) {
     return undefined;
   }
-  return definition.node.type === AST_NODE_TYPES.VariableDeclarator
-    ? (definition.node.init ?? undefined)
-    : definition.node;
+  return definedValue(definition.node);
 }
 
 function generatorOf(sourceCode: SourceCode, call: TSESTree.Node): FunctionNode | undefined {
