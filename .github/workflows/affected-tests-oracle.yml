@@ -1,0 +1,42 @@
+name: affected-tests-oracle
+
+# Checks the test selector (scripts/ci/affected-tests.mts) against Vitest's own module graph: for a
+# seeded sample of change sets, every test Vitest relates to the change must be in our selection.
+# It needs `npm ci` and takes minutes, so it is its own workflow, not part of the unit shards. It runs
+# on pushes to main and integration, and on a pull request that changes the selector, the test runner
+# configuration or the rules.
+on:
+  push:
+    branches: [main, integration]
+  pull_request:
+    paths:
+      - 'scripts/ci/**'
+      - 'scripts/test-shards/**'
+      - 'vitest.config.mts'
+      - 'scripts/ci/test-areas.json'
+      - '.github/workflows/affected-tests-oracle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref_name || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # A larger sample on a push, where there is no one waiting for the check.
+      NITPICKER_VERIFY_SAMPLE: ${{ github.event_name == 'pull_request' && '25' || '100' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run test:affected:verify

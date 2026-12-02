@@ -33,8 +33,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/integration' }}
 
 jobs:
-  # On a pull request, the jobs below run only when the pull request changes a file in this
-  # workflow's push paths, or when the changed files cannot be listed. Other runs check everything.
+  # On a pull request, the jobs below run only the test files of this suite that the change can
+  # affect (scripts/ci/affected-tests.mts, CONTRIBUTING.md), and only the shards that hold one. A
+  # pull request that affects none skips them. Other runs, a `run-all-ci` label and changes that
+  # cannot be listed or selected check everything.
   changes:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
@@ -44,23 +46,27 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.select.outputs.run }}
+      files: ${{ steps.select.outputs.files }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: |
-            .github/workflows
-            scripts/ci
+          fetch-depth: 0
       - id: select
         uses: actions/github-script@v8.0.0
         with:
           script: |
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
-            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/java-e2e.yml' });
+            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/java-e2e.yml', suite: 'java', shards: 4 });
 
   java-shard:
     name: java shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: changes
     if: needs.changes.outputs.run == 'true'
+    env:
+      # A shard that holds none of the selected files still runs, so the job names stay the same,
+      # but its steps are skipped.
+      SHARD_RUNS: ${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}
     runs-on: ubuntu-latest
     # Files run serially inside each isolated shard to avoid competing JVM builds.
     timeout-minutes: 60
@@ -71,11 +77,13 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7.0.1
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+        if: env.SHARD_RUNS == 'true'
       # Maven comes with the runner image. The Maven and Gradle dependency caches restore on every run and are
       # saved only from a green run on main: Maven and Gradle remember a failed download as missing, so a cache
       # saved by a failed run fails every later run. Raise the v2 in the keys to drop every stored entry.
@@ -86,6 +94,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+        if: env.SHARD_RUNS == 'true'
       - id: maven-cache
         uses: actions/cache/restore@v5.1.0
         with:
@@ -93,6 +102,7 @@ jobs:
           key: java-m2-v2-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('languages/java/maven/fixtures/**/pom.xml', 'languages/java/gradle/nitpicker.init.gradle') }}
           restore-keys: |
             java-m2-v2-${{ runner.os }}-${{ matrix.shard }}-
+        if: env.SHARD_RUNS == 'true'
       # The Checkstyle, PMD, SpotBugs, Error Prone, palantir-java-format and PIT jars the init script resolves, and the plugins the fixture projects use.
       - id: gradle-cache
         uses: actions/cache/restore@v5.1.0
@@ -103,6 +113,7 @@ jobs:
           key: java-gradle-v2-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             java-gradle-v2-${{ runner.os }}-${{ matrix.shard }}-
+        if: env.SHARD_RUNS == 'true'
       - uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: 8.14.3
@@ -111,23 +122,36 @@ jobs:
           # restores its own exact entry, read-only, until the entries above exist on main.
           cache-provider: basic
           cache-disabled: ${{ github.event_name != 'pull_request' }}
+        if: env.SHARD_RUNS == 'true'
       - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - name: Write the test selection
+        if: env.SHARD_RUNS == 'true'
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
+          fi
       - name: Java end-to-end suite
         run: npm run test:java -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/java-e2e/shard-${{ matrix.shard }}.json
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/cache/save@v5.1.0
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true' }}
+        if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true') }}
         with:
           path: ~/.m2/repository
           key: java-m2-v2-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('languages/java/maven/fixtures/**/pom.xml', 'languages/java/gradle/nitpicker.init.gradle') }}
       - uses: actions/cache/save@v5.1.0
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true') }}
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
           key: java-gradle-v2-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && env.SHARD_RUNS == 'true'
         with:
           name: java-e2e-${{ matrix.shard }}-${{ github.run_attempt }}
           path: reports/java-e2e/
@@ -148,7 +172,17 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - run: node scripts/test-shards/verify-e2e-shards.mts java
+      - name: Verify the shard plan of the selection
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            node scripts/test-shards/verify-e2e-shards.mts java --selection "$RUNNER_TEMP/selection.json"
+          else
+            node scripts/test-shards/verify-e2e-shards.mts java
+          fi
 
   java:
     if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
