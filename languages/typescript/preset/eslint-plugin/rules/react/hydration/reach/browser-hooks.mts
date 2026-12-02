@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../../modules/module-resolution.mts';
+import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../../../shared/values/caching/cached-value.mts';
 import { ts, withoutParentheses } from '../../../typed/typescript-views.mts';
 import { moduleFactsOf, type ModuleFacts } from '../../module-values/module-facts.mts';
@@ -84,7 +85,7 @@ function isTypeofCombination(expression: TypeScript.Expression): boolean {
     if (operands.length === 0 && !isTypeofComparison(node)) {
       return false;
     }
-    pending.push(...operands);
+    appendAll(pending, operands);
   }
   return true;
 }

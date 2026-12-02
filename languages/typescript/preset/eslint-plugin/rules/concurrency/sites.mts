@@ -34,7 +34,7 @@ const MAX_DEPTH = 4;
 function isGlobalPromise(context: Context, node: TSESTree.Node): boolean {
   const target = skipped(resolveConstant(context, skipped(node)));
   return (
-    target?.type === AST_NODE_TYPES.Identifier &&
+    target.type === AST_NODE_TYPES.Identifier &&
     target.name === 'Promise' &&
     (findVariable(context, target, 'Promise')?.defs.length ?? 0) === 0
   );
@@ -60,7 +60,7 @@ function readsSize(node: TSESTree.Node): node is TSESTree.MemberExpression {
 
 function sizeOwner(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {
   const target = skipped(resolveConstant(context, skipped(node)));
-  const member = target === undefined ? undefined : [...descendants(target)].find(readsSize);
+  const member = [...descendants(target)].find(readsSize);
   return member === undefined ? undefined : skipped(member.object);
 }
 
@@ -206,9 +206,6 @@ function mappingStep(context: Context, target: TSESTree.Node): Step {
     return { sites: [], next: [] };
   }
   const resolved = resolveConstant(context, target);
-  if (resolved === undefined) {
-    return { sites: [], next: [] };
-  }
   const empty = resolved.type === AST_NODE_TYPES.ArrayExpression && resolved.elements.length === 0;
   return resolved === target || empty
     ? { sites: pushed(context, target), next: [] }

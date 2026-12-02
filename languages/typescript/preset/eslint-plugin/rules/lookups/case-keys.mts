@@ -73,7 +73,7 @@ function constructed(node: TSESTree.NewExpression): string[] | undefined {
 }
 
 export function literalKeys(context: SourceContext, collection: Node): string[] | undefined {
-  const resolved = unwrapped(resolveConstant(context, collection) ?? collection);
+  const resolved = unwrapped(resolveConstant(context, collection));
   if (resolved.type === AST_NODE_TYPES.ArrayExpression) {
     return literalsOf(resolved.elements);
   }

@@ -101,7 +101,7 @@ function isArgumentList(context: SourceContext, node: TSESTree.Node | undefined)
   if (!node || node.type === AST_NODE_TYPES.SpreadElement) {
     return node !== undefined;
   }
-  return resolveConstant(context, node)?.type !== AST_NODE_TYPES.ObjectExpression;
+  return resolveConstant(context, node).type !== AST_NODE_TYPES.ObjectExpression;
 }
 
 function argumentFormSubprocess(

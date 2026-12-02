@@ -75,9 +75,14 @@ function extendsSibling(config: TSESTree.ObjectExpression): boolean {
 }
 
 function accessRoot(identifier: TSESTree.Node): TSESTree.Node {
+  const chain = [identifier];
   let root = identifier;
-  while (root.parent?.type === AST_NODE_TYPES.MemberExpression && root.parent.object === root) {
-    root = root.parent;
+  for (const current of chain) {
+    const { parent } = current;
+    if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === current) {
+      chain.push(parent);
+      root = parent;
+    }
   }
   return root;
 }

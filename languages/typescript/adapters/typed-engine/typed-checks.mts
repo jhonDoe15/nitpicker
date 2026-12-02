@@ -143,7 +143,12 @@ function projectGroups(parts: readonly TypedCheckPart[]): Map<string, IndexedPar
   const groups = new Map<string, IndexedPart[]>();
   for (const [index, part] of parts.entries()) {
     const key = JSON.stringify(part.project);
-    groups.set(key, [...(groups.get(key) ?? []), { index, part }]);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [{ index, part }]);
+    } else {
+      group.push({ index, part });
+    }
   }
   return groups;
 }

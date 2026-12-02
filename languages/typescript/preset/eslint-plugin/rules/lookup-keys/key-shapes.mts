@@ -62,13 +62,13 @@ export function compositeParts(
   node: TSESTree.Node,
 ): readonly TSESTree.Node[] | undefined {
   const value = resolveConstant(context, node);
-  if (value?.type === AST_NODE_TYPES.TemplateLiteral) {
+  if (value.type === AST_NODE_TYPES.TemplateLiteral) {
     return templateParts(value);
   }
-  if (value?.type === AST_NODE_TYPES.CallExpression) {
+  if (value.type === AST_NODE_TYPES.CallExpression) {
     return joinParts(value);
   }
-  return value?.type === AST_NODE_TYPES.BinaryExpression && value.operator === '+'
+  return value.type === AST_NODE_TYPES.BinaryExpression && value.operator === '+'
     ? concatenatedParts(value)
     : undefined;
 }

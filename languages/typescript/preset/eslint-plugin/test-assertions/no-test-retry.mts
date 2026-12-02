@@ -62,14 +62,14 @@ function isOff(context: Context, node: TSESTree.Node): boolean {
   const value = resolveConstant(context, node);
   return (
     constantNumber(context, node) === 0 ||
-    (value?.type === AST_NODE_TYPES.Literal && (value.value === false || value.value === null)) ||
-    (value?.type === AST_NODE_TYPES.Identifier && value.name === 'undefined')
+    (value.type === AST_NODE_TYPES.Literal && (value.value === false || value.value === null)) ||
+    (value.type === AST_NODE_TYPES.Identifier && value.name === 'undefined')
   );
 }
 
 function retryLeaves(context: Context, node: TSESTree.Node): TSESTree.Node[] {
   const resolved = resolveConstant(context, node);
-  if (resolved?.type !== AST_NODE_TYPES.ObjectExpression) {
+  if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {
     return [node];
   }
   return resolved.properties.map((property) =>

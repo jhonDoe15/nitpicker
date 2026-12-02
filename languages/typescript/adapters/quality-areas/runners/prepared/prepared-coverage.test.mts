@@ -1,22 +1,29 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { testOptions } from '../../../test-runners/typed/test-options.mts';
 import { COVERAGE_REPORT_PATH } from '../../reporting/source-files/coverage-report.mts';
 import { runCoverage, runCrap } from '../tests.mts';
 
-const projectRun = vi.hoisted(() => ({ calls: 0 }));
-
-vi.mock('../../../test-runners/run-project-tests.mts', () => ({
-  runProjectTests: () => {
-    projectRun.calls += 1;
-    return Promise.resolve({ failed: false, report: { numTotalTests: 0 }, runnerName: 'Vitest' });
-  },
-}));
-
 const tree = scratchTrees('prepared-coverage-');
 const output = { write: () => true };
+
+function countingTestRun() {
+  const projectRun = { calls: 0 };
+  const run = () => {
+    projectRun.calls += 1;
+    return Promise.resolve({
+      failed: false,
+      report: { numTotalTests: 0 },
+      result: { status: 0, stdout: '', stderr: '' },
+      runnerName: 'Vitest',
+      runner: 'vitest',
+      precedingCommands: [],
+    });
+  };
+  return { projectRun, run };
+}
 
 const PROJECT = {
   'package.json': '{"name":"app","private":true}',
@@ -55,13 +62,14 @@ function negativeCoverage(projectRoot: string): object {
   return { [file]: { b: { '0': [1, -1] }, branchMap: { '0': { loc: { start: { line: 1 } } } } } };
 }
 
-afterEach(() => {
-  projectRun.calls = 0;
-});
-
 describe('coverage from test results recorded before the run', () => {
   it('reports the base tests as not run', async () => {
-    const findings = await runCoverage(optionsFor('base', recorded({ numTotalTests: 1 })), output);
+    const { projectRun, run } = countingTestRun();
+    const findings = await runCoverage(
+      optionsFor('base', recorded({ numTotalTests: 1 })),
+      output,
+      run,
+    );
 
     expect(findings.map(({ rule }) => rule)).toEqual(['tests-not-run-on-base']);
     expect(projectRun.calls).toBe(0);
@@ -76,8 +84,9 @@ describe('coverage from test results recorded before the run', () => {
   });
 
   it('reads the coverage of recorded passing tests', async () => {
+    const { projectRun, run } = countingTestRun();
     const options = optionsFor('head', path.join(recorded({ numTotalTests: 1 }), 'results'));
-    const findings = await runCoverage(options, output);
+    const findings = await runCoverage(options, output, run);
 
     expect(findings.filter(({ classification }) => classification === 'tool-error')).toEqual([]);
     expect(projectRun.calls).toBe(0);
@@ -121,26 +130,34 @@ describe('coverage from test results recorded before the run', () => {
   });
 
   it('runs the project tests when no results are recorded', async () => {
-    const findings = await runCoverage(optionsFor('head', ''), output);
+    const { projectRun, run } = countingTestRun();
+    const findings = await runCoverage(optionsFor('head', ''), output, run);
 
     expect(findings.map(({ rule }) => rule)).toEqual(['tests-not-run']);
     expect(projectRun.calls).toBe(1);
   });
 });
 
+const SEE_DOCS =
+  ' See https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md#tests-fail-on-the-base';
+const BASE_NOT_RUN = `CRAP did not run: there is no coverage report, because the base tests were not run.${SEE_DOCS}`;
+const TESTS_FAIL_HEAD =
+  'CRAP did not run: there is no coverage report, because the project tests fail.';
+const TESTS_FAIL = `CRAP did not run: there is no coverage report, because the project tests fail.${SEE_DOCS}`;
+
 describe('CRAP without a coverage report', () => {
   it.each([
-    ['base', 'results', 'because the base tests were not run'],
-    ['base', '', 'because the project tests fail'],
-    ['base', undefined, 'because the project tests fail'],
-    ['head', 'results', 'because the project tests fail'],
+    ['base', 'results', BASE_NOT_RUN],
+    ['base', '', TESTS_FAIL],
+    ['base', undefined, TESTS_FAIL],
+    ['head', 'results', TESTS_FAIL_HEAD],
   ] as const)(
     'explains the skip for the %s snapshot with results %j',
     (snapshot, prepared, reason) => {
       const findings = runCrap(optionsFor(snapshot, prepared));
 
       expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
-        ['tests-failed-skipped', expect.stringContaining(reason)],
+        ['tests-failed-skipped', reason],
       ]);
     },
   );

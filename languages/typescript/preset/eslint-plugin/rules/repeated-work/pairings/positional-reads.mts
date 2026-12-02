@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { contains, propertyName, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { isFixedTable } from './filtered-lists.mts';
 import { isPlainPath, pathRoot } from '../support/plain-paths.mts';
@@ -46,15 +46,14 @@ export function indexedLists(
 
 function lengthOwner(node: TSESTree.Node): TSESTree.Node | undefined {
   return node.type === AST_NODE_TYPES.MemberExpression &&
-    !node.computed &&
     node.property.type === AST_NODE_TYPES.Identifier &&
-    node.property.name === 'length'
+    propertyName(node) === 'length'
     ? node.object
     : undefined;
 }
 
 function lengthBound(
-  test: TSESTree.Expression | null,
+  test: TSESTree.ForStatement['test'],
   index: string | undefined,
 ): TSESTree.Node | undefined {
   return test?.type === AST_NODE_TYPES.BinaryExpression &&

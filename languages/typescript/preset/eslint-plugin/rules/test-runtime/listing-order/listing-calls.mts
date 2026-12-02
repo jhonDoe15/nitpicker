@@ -67,7 +67,7 @@ function addSpecifier(
   }
 }
 
-function requiredModule(node: TSESTree.Expression | null): string | undefined {
+function requiredModule(node: TSESTree.VariableDeclarator['init']): string | undefined {
   const call = node?.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node;
   const source = requiredLiteral(call);
   return typeof source === 'string' ? source : undefined;

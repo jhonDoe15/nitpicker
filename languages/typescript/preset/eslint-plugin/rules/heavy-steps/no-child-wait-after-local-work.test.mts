@@ -35,14 +35,16 @@ tester.run('no-child-wait-after-local-work', rule, {
     invalid(
       'export const run = async (o) => { const local = analyze(o); const typed = await execa("tsc", ["-p", o.root]); const all = [local, typed]; return all; };',
     ),
+    invalid(
+      'export const run = async function (o) { const local = analyze(o); const typed = await runTypeChecker(o); return [...local, ...typed]; };',
+    ),
   ],
 });
 
 describe('referencesOf', () => {
   const found: number[] = [];
   const probe: TSESLint.RuleModule<'none'> = {
-    meta: { type: 'problem', schema: [], messages: { none: 'none' } },
-    defaultOptions: [],
+    meta: { type: 'problem', schema: [], messages: { none: 'none' }, defaultOptions: [] },
     create: (context) => ({
       CallExpression: (node) => {
         const { sourceCode } = context;

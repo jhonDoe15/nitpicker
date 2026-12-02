@@ -95,10 +95,10 @@ function textParts(
   if (stringValue(value) !== undefined) {
     return [];
   }
-  if (value?.type === AST_NODE_TYPES.BinaryExpression && value.operator === '+') {
+  if (value.type === AST_NODE_TYPES.BinaryExpression && value.operator === '+') {
     return [value.left, value.right];
   }
-  return value?.type === AST_NODE_TYPES.TemplateLiteral ? value.expressions : undefined;
+  return value.type === AST_NODE_TYPES.TemplateLiteral ? value.expressions : undefined;
 }
 
 function isConstantText(context: SourceContext, node: TSESTree.Node): boolean {
@@ -128,7 +128,7 @@ function isUrlValue(context: SourceContext, node: TSESTree.Node): boolean {
   return (
     isParsedMember(value) ||
     isUrlTyped(context, value) ||
-    (resolved?.type === AST_NODE_TYPES.NewExpression && isUrlConstructor(resolved.callee))
+    (resolved.type === AST_NODE_TYPES.NewExpression && isUrlConstructor(resolved.callee))
   );
 }
 

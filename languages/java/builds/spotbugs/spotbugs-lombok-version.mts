@@ -7,24 +7,33 @@ const VERSION_LINE = /^Lombok-Version:\s*(\S+)/mu;
 const LOMBOK_COORDINATE = 'org.projectlombok:lombok:';
 const FIRST_MARKING: readonly number[] = [1, 18, 34];
 
-function manifestOf(entry: string): string | undefined {
+type ManifestRead =
+  | { readonly kind: 'read'; readonly text: string | undefined }
+  | { readonly kind: 'unreadable'; readonly cause: unknown };
+
+function manifestOf(entry: string): ManifestRead {
   try {
     if (!existsSync(entry)) {
-      return undefined;
+      return { kind: 'read', text: undefined };
     }
     if (statSync(entry).isDirectory()) {
       const file = path.join(entry, MANIFEST);
-      return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+      return { kind: 'read', text: existsSync(file) ? readFileSync(file, 'utf8') : undefined };
     }
-    return zipEntryOf(entry, MANIFEST);
-  } catch {
-    return undefined;
+    return { kind: 'read', text: zipEntryOf(entry, MANIFEST) };
+  } catch (error) {
+    return { kind: 'unreadable', cause: error };
   }
+}
+
+function manifestTextOf(entry: string): string {
+  const manifest = manifestOf(entry);
+  return manifest.kind === 'read' ? (manifest.text ?? '') : '';
 }
 
 export function lombokVersionOf(entries: readonly string[]): string | undefined {
   for (const entry of entries) {
-    const version = VERSION_LINE.exec(manifestOf(entry) ?? '')?.[1];
+    const version = VERSION_LINE.exec(manifestTextOf(entry))?.[1];
     if (version !== undefined) {
       return version;
     }

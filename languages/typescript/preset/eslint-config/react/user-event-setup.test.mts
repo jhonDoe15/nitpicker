@@ -83,6 +83,6 @@ describe('testing-library rules the engine ran', () => {
 
     expect(
       result?.messages.filter((message) => message.ruleId === ruleId).map(({ message }) => message),
-    ).toEqual([expect.stringContaining('replayed')]);
+    ).toEqual(["replayed., with `import { userEvent } from '@testing-library/user-event'`."]);
   });
 });

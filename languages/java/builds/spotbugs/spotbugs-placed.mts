@@ -14,6 +14,7 @@ import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
 
 const RELATIVE = 'relative';
+const SHOWN = 'shown';
 const ERROR = 'error';
 const WARNING = 'warning';
 const NOTE = 'note';
@@ -166,7 +167,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN: {
     text: 'Suspicious reference comparison of Boolean values',
     levels: { 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   UNSAFE_HASH_EQUALS: { text: 'Unsafe hash equals', levels: { 2: WARNING } },
   NM_METHOD_NAMING_CONVENTION: {
@@ -202,17 +203,17 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   RV_RETURN_VALUE_IGNORED_BAD_PRACTICE: {
     text: 'Method ignores exceptional return value',
     levels: { 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT: {
     text: 'Return value of method without side effect is ignored',
     levels: { 1: NOTE, 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   BX_UNBOXING_IMMEDIATELY_REBOXED: {
     text: 'Boxed value is unboxed and then immediately reboxed',
     levels: { 2: NOTE },
-    placement: 'shown',
+    placement: SHOWN,
   },
   REC_CATCH_EXCEPTION: {
     text: 'Exception is caught when Exception is not thrown',

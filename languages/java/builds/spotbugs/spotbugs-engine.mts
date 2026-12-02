@@ -19,7 +19,7 @@ import {
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import { engineSpotbugsFindingOf, spotbugsResultOf } from './spotbugs-results.mts';
+import { engineSpotbugsFindingOf, spotbugsResultOf } from './results/spotbugs-results.mts';
 import {
   type ProcessorKind,
   lombokMarksGenerated,
@@ -178,7 +178,8 @@ export function withoutSpotbugsEngineReport(reportDir: string): void {
 }
 
 function enginePatterns(plan: SpotbugsEnginePlan, lombok: boolean): readonly string[] {
-  return lombok ? withoutLombokWrites(ON_ENGINE, (plan.classes ?? []).length > 0) : ON_ENGINE;
+  const classes = (plan.classes ?? []).length > 0 ? 'compiled' : 'uncompiled';
+  return lombok ? withoutLombokWrites(ON_ENGINE, classes) : ON_ENGINE;
 }
 
 type Prepared = {

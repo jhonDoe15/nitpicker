@@ -88,8 +88,8 @@ function stubEngine(): string {
       'const value = (flag) => args[args.indexOf(flag) + 1];',
       "const checks = value('--checks').split(',');",
       `const calls = ${JSON.stringify(path.join(stubFolder, 'calls.txt'))};`,
-      "appendFileSync(calls, `${readFileSync(value('--project'), 'utf8')} ${checks}\\n`);",
-      'const answers = Object.fromEntries(checks.map((check) => [check, `answered ${check}`]));',
+      "appendFileSync(calls, readFileSync(value('--project'), 'utf8') + ' ' + checks + '\\n');",
+      "const answers = Object.fromEntries(checks.map((check) => [check, 'answered ' + check]));",
       "writeFileSync(value('--out'), JSON.stringify({ checks: answers }));",
     ].join('\n'),
   );

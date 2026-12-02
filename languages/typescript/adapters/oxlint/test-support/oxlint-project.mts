@@ -44,7 +44,7 @@ function noResidualRun(): never {
 }
 
 export function lintProject(request: LintProjectRequest): ReturnType<typeof lintWithOxlint> {
-  const { root, patterns, projectConfigName, runEslintCli = noResidualRun } = request;
+  const { root, patterns, projectConfigName, runEslintCli = noResidualRun, spawnReport } = request;
   const projectConfigPath =
     projectConfigName === undefined ? undefined : path.join(root, projectConfigName);
   return lintWithOxlint({
@@ -59,5 +59,6 @@ export function lintProject(request: LintProjectRequest): ReturnType<typeof lint
         : { NITPICKER_DIFF_ESLINT_PROJECT_CONFIG: projectConfigPath }),
     },
     runEslintCli,
+    spawnReport,
   });
 }

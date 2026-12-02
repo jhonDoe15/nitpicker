@@ -12,7 +12,7 @@ export type GuardUse = {
 const GUARD_TYPES = new Set(['Set', 'Map', 'WeakSet', 'WeakMap']);
 const KEYED = new Set(['add', 'has', 'set', 'get', 'delete']);
 
-function isGuardValue(node: TSESTree.Node | null | undefined): boolean {
+function isGuardValue(node: TSESTree.VariableDeclarator['init'] | undefined): boolean {
   return (
     node?.type === AST_NODE_TYPES.NewExpression && GUARD_TYPES.has(String(nameOf(node.callee)))
   );

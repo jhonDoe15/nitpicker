@@ -105,14 +105,14 @@ function isReordered(reference: TSESLint.Scope.Reference): boolean {
   );
 }
 
-function soleDeclarator(variable: TSESLint.Scope.Variable): TSESTree.Expression | null {
+function soleDeclarator(variable: TSESLint.Scope.Variable): TSESTree.Expression | undefined {
   const [definition] = variable.defs;
   const declarator = definition?.node;
   const isSole =
     variable.defs.length === 1 &&
     declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
     declarator.id.type === AST_NODE_TYPES.Identifier;
-  return isSole ? declarator.init : null;
+  return isSole ? (declarator.init ?? undefined) : undefined;
 }
 
 function holdsListing(
@@ -125,7 +125,7 @@ function holdsListing(
     return false;
   }
   const init = soleDeclarator(variable);
-  if (init === null) {
+  if (init === undefined) {
     return false;
   }
   const writes = variable.references.filter(

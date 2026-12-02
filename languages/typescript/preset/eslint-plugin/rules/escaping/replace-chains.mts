@@ -18,7 +18,7 @@ function patternTest(
   node: TSESTree.Node,
 ): { test: (text: string) => boolean; source: string } | undefined {
   const plain = resolveConstant(context, node);
-  if (plain?.type === AST_NODE_TYPES.Literal && 'regex' in plain) {
+  if (plain.type === AST_NODE_TYPES.Literal && 'regex' in plain) {
     const pattern = new RegExp(plain.regex.pattern, plain.regex.flags.replace(/[gy]/gu, ''));
     return { test: (text) => pattern.test(text), source: plain.regex.pattern };
   }

@@ -169,19 +169,24 @@ function leafVerdict(context: SourceContext, target: Node): Verdict {
   return target.type === AST_NODE_TYPES.UnaryExpression;
 }
 
+function isPlainValue(env: SafeEnv, target: Node): boolean {
+  return (
+    target.type === AST_NODE_TYPES.Literal ||
+    stringValue(target) !== undefined ||
+    (env.typeOf !== undefined && isPlainType(env.typeOf(target)))
+  );
+}
+
 function verdictOf(env: SafeEnv, node: Node, depth: number): Verdict {
   const named = unwrapped(node);
   if (named.type === AST_NODE_TYPES.Identifier && SAFE_NAME.test(named.name)) {
     return true;
   }
   const target = unwrapped(resolveConstant(env.context, named));
-  if (target === undefined || depth > MAX_DEPTH) {
+  if (depth > MAX_DEPTH) {
     return false;
   }
-  if (target.type === AST_NODE_TYPES.Literal || stringValue(target) !== undefined) {
-    return true;
-  }
-  if (env.typeOf !== undefined && isPlainType(env.typeOf(target))) {
+  if (isPlainValue(env, target)) {
     return true;
   }
   return compoundOperands(target) ?? leafVerdict(env.context, target);

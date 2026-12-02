@@ -104,7 +104,7 @@ function argumentTimeouts(
       hook: hook || HOOK_TIMEOUT_KEYS.includes(property.key.name),
     }));
   }
-  return resolveConstant(context, argument)?.type === AST_NODE_TYPES.ObjectExpression
+  return resolveConstant(context, argument).type === AST_NODE_TYPES.ObjectExpression
     ? []
     : [{ node: argument, hook }];
 }

@@ -75,7 +75,7 @@ function regExpArgument(target: TSESTree.Node | undefined): string | undefined {
 
 export function regexPattern(context: SourceContext, node: TSESTree.Node): string | undefined {
   const target = resolveConstant(context, node);
-  if (target?.type === AST_NODE_TYPES.Literal && 'regex' in target) {
+  if (target.type === AST_NODE_TYPES.Literal && 'regex' in target) {
     return target.regex.pattern;
   }
   return regExpArgument(target);
@@ -109,8 +109,11 @@ function peeled(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function peel(node: TSESTree.Node): TSESTree.Node {
-  const inner = peeled(node);
-  return inner === undefined ? node : peel(inner);
+  let innermost = node;
+  for (const link of chainOf(node, peeled)) {
+    innermost = link;
+  }
+  return innermost;
 }
 
 function lastJoinArgument(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
@@ -177,6 +180,10 @@ function isMaskingCall(value: TSESTree.CallExpression): boolean {
   return (MASKING_VALUE.test(name) && !isJsonCall(value)) || isMaskingHelper(name);
 }
 
+function isMaskingValue(value: TSESTree.Node | undefined): boolean {
+  return value?.type === AST_NODE_TYPES.CallExpression && isMaskingCall(value);
+}
+
 function passesThroughMasking(context: SourceContext, start: TSESTree.Node | undefined): boolean {
   const pending: Pending[] = [{ node: start, depth: 0 }];
   const seen = new Set<TSESTree.Node>();
@@ -186,10 +193,12 @@ function passesThroughMasking(context: SourceContext, start: TSESTree.Node | und
     }
     seen.add(node);
     const value = chainOf(resolveConstant(context, node), peeled).at(-1);
-    if (value?.type === AST_NODE_TYPES.CallExpression && isMaskingCall(value)) {
+    if (isMaskingValue(value)) {
       return true;
     }
-    pending.push(...maskingChildren(value).map((child) => ({ node: child, depth: depth + 1 })));
+    for (const child of maskingChildren(value)) {
+      pending.push({ node: child, depth: depth + 1 });
+    }
   }
   return false;
 }
@@ -257,7 +266,7 @@ export function holdsSourceText(context: SourceContext, node: TSESTree.Node): bo
     return !(maskedParameter(context, text) || passesThroughMasking(context, text));
   }
   const resolved = text.type === AST_NODE_TYPES.Identifier ? resolveConstant(context, text) : text;
-  return resolved !== undefined && readsSourceFile(resolved);
+  return readsSourceFile(resolved);
 }
 
 export function skipsCommentsIn(scope: TSESTree.Node): boolean {

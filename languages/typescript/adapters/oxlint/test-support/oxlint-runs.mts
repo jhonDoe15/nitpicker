@@ -1,3 +1,4 @@
+import type { ReportSpawner } from '../run/stage-lint.mts';
 import type { LintEngineOptions, RunEslintCli } from '../../lint-engine/typed/tools.mts';
 import { parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -6,6 +7,7 @@ export type LintProjectRequest = {
   readonly patterns: readonly string[];
   readonly projectConfigName?: string | undefined;
   readonly runEslintCli?: RunEslintCli;
+  readonly spawnReport?: ReportSpawner;
 };
 
 export function oxlintOptions(root: string, patterns: readonly string[]): LintEngineOptions {

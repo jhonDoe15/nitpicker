@@ -98,7 +98,7 @@ function branchOutcome(branch: TSESTree.Node | undefined): Outcome {
 function joinedName(context: SourceContext, argument: TSESTree.Node): string | undefined {
   const joined = resolveConstant(context, argument);
   if (
-    joined?.type !== AST_NODE_TYPES.CallExpression ||
+    joined.type !== AST_NODE_TYPES.CallExpression ||
     !JOINS.has(lastName(joined.callee)) ||
     joined.arguments.length !== 2
   ) {

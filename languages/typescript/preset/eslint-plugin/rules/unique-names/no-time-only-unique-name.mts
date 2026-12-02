@@ -86,6 +86,15 @@ function isTimeId(context: Context, node: TSESTree.Node): boolean {
   return !(LABEL_NAMES.has(name) && DATE_ONLY.test(context.sourceCode.getText(node)));
 }
 
+function timeOnlyFilePath(context: Context, node: TSESTree.CallExpression) {
+  const [first] = node.arguments;
+  if (!WRITERS.has(calleeName(node)) || first === undefined) {
+    return undefined;
+  }
+  const path = resolveConstant(context, first);
+  return TEXT_FORMS.has(path.type) && isTimeOnlyText(context, path) ? path : undefined;
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -113,16 +122,15 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     }
     return {
       CallExpression(node: TSESTree.CallExpression) {
-        const [first] = node.arguments;
         if (!isJoin(node) && isTimeId(context, node)) {
           report(node, 'id');
         } else if (isJoin(node) && node.arguments.some(mentionsTmpdir)) {
           if (isTimeOnlyText(context, node)) {
             report(node, DIRECTORY);
           }
-        } else if (WRITERS.has(calleeName(node)) && first !== undefined) {
-          const path = resolveConstant(context, first) ?? first;
-          if (TEXT_FORMS.has(path.type) && isTimeOnlyText(context, path)) {
+        } else {
+          const path = timeOnlyFilePath(context, node);
+          if (path !== undefined) {
             report(path, 'file');
           }
         }

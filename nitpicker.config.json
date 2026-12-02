@@ -257,6 +257,23 @@
         "languages/typescript/preset/unused-api/test-support/project.mts"
       ],
       "reason": "Test support: CI runs these suites a second time with NITPICKER_TYPED_ENGINE=required, so the analyzers under test get the environment the test process was started with, plus the policy file of the case."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/spotbugs.json"],
+      "reason": "Recorded SpotBugs findings that the engine parity tests compare against row for row."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/spotbugs-places.json"],
+      "reason": "Recorded SpotBugs finding places that the engine parity tests compare against row for row."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/adapters/quality-areas/runners/prepared/prepared-results.mts"
+      ],
+      "reason": "The directory is the one NITPICKER_TEST_RESULTS names, which may be anywhere on disk by design, and the file names joined to it are constants of this module."
     }
   ],
   "analyzerTimeoutMinutes": {

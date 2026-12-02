@@ -21,7 +21,7 @@ const MUTATORS = new Set([
 const VIEWS = new Set(['values', 'keys', 'entries']);
 const MODULE_SCOPES = new Set(['module', 'global']);
 
-function writtenOut(value: TSESTree.Node | null | undefined): boolean {
+function writtenOut(value: TSESTree.PropertyDefinition['value'] | undefined): boolean {
   if (
     value?.type === AST_NODE_TYPES.ArrayExpression ||
     value?.type === AST_NODE_TYPES.ObjectExpression
@@ -32,12 +32,13 @@ function writtenOut(value: TSESTree.Node | null | undefined): boolean {
   return first?.type === AST_NODE_TYPES.ArrayExpression;
 }
 
-function unwrapped(node: TSESTree.Node): TSESTree.Node | null | undefined {
+function unwrapped(node: TSESTree.Node): TSESTree.Node | undefined {
   const inner = node.type === AST_NODE_TYPES.ArrayExpression ? node.elements[0] : node;
-  return inner?.type === AST_NODE_TYPES.SpreadElement ? inner.argument : inner;
+  const target = inner?.type === AST_NODE_TYPES.SpreadElement ? inner.argument : inner;
+  return target ?? undefined;
 }
 
-function viewTarget(node: TSESTree.Node | null | undefined): TSESTree.Node | undefined {
+function viewTarget(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
   return node?.type === AST_NODE_TYPES.CallExpression &&
     node.arguments.length === 0 &&
     node.callee.type === AST_NODE_TYPES.MemberExpression &&

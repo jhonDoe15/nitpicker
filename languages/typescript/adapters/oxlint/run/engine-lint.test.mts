@@ -7,13 +7,16 @@ import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
 import { withEngineLint } from './engine-pass.mts';
 import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
+import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { residualResults } from './residual-run.mts';
 
 const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
 const PLAIN_RULE = 'nitpicker/no-silent-catch';
 
 const root = createProject('nitpicker-engine-lint-', {
-  'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true } }),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
+  }),
   'src/a.ts': 'export const a = 1;\n',
   'src/b.ts': 'export const b = 1;\n',
 });
@@ -52,35 +55,47 @@ function enginePass(projectConfigPath: string | undefined) {
 
 describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
   it('runs typed plugin rules on the engine with the project types and replays the findings', async () => {
-    const { coverage, replay } = await withEngineLint(
+    const { coverage, replay, replayFile } = await withEngineLint(
       enginePass(path.join(root, 'tsconfig.json')),
-      ({ environment, coverage }) =>
-        Promise.resolve({
-          coverage,
-          replay: readFileSync(String(environment[ENGINE_FINDINGS_FILE]), 'utf8'),
-        }),
+      ({ environment, coverage }) => {
+        const replayFile = String(environment[ENGINE_FINDINGS_FILE]);
+        return Promise.resolve({ coverage, replay: readFileSync(replayFile, 'utf8'), replayFile });
+      },
     );
-    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
 
-    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(
+    expect(readFileSync(argumentsFile, 'utf8').trim().split(' ')).toEqual([
+      'typescript-lint',
+      '--files',
+      path.join(path.dirname(replayFile), 'files.tsv'),
+      '--rules',
       'no-mutating-method-in-domain,no-silent-catch',
-    );
-    expect(engineArguments[engineArguments.indexOf('--project') + 1]).toBe(
+      '--compiler',
+      nativeCompilerPath(),
+      '--project',
       path.join(root, 'tsconfig.json'),
-    );
-    expect(engineArguments).toContain('--compiler');
+      '--out',
+      path.join(path.dirname(replayFile), 'findings.json'),
+    ]);
     expect(coverage).toEqual({
       rules: new Set([TYPED_RULE]),
       files: new Set(['src/a.ts', 'src/b.ts']),
     });
-    expect(replay.split('\n')).toEqual(
-      expect.arrayContaining([
+    expect(replay).toBe(
+      [
+        JSON.stringify(['file', 'src/a.ts']),
+        JSON.stringify(['file', 'src/b.ts']),
+        JSON.stringify(['rule', TYPED_RULE]),
+        JSON.stringify(['rule', PLAIN_RULE]),
+        JSON.stringify(['typedFile', 'src/a.ts']),
+        JSON.stringify(['typedFile', 'src/b.ts']),
+        JSON.stringify(['typedRule', TYPED_RULE]),
         JSON.stringify([
           'finding',
           ['src/a.ts', PLAIN_RULE, 1, 1, 'silent', 1, 9, [['kind', 'value']]],
         ]),
         JSON.stringify(['finding', ['src/b.ts', TYPED_RULE, 2, 3, 'mutates', null, null]]),
-      ]),
+        '',
+      ].join('\n'),
     );
   });
 

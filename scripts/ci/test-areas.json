@@ -159,7 +159,7 @@
     {
       "file": "languages/typescript/adapters/oxlint/run/engine-pass.mts",
       "kind": "repo-files",
-      "calls": ["import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href )"],
+      "calls": ["import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href)"],
       "loads": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.m?s"],
       "reason": "Loads REQUESTS_MODULE, the engine requests of the preset ESLint plugin."
     },
@@ -332,6 +332,7 @@
       "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.test.mts",
       "kind": "not-a-call",
       "calls": [
+        "import(base - offset)",
         "import(resolve(root, 'x.mjs'))",
         "import(configPath)",
         "import(entryFile)",

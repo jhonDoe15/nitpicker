@@ -189,8 +189,9 @@ export function runnerFlags(
 export function processorOutput(
   module: Pick<SourceModule, 'basedir' | 'outputDirectory'>,
   compiler: Pick<CompilerSettings, 'generatedSources' | 'test'>,
-  test: boolean,
+  sourceSet: 'main' | 'test',
 ): string {
+  const test = sourceSet === 'test';
   const configured = test ? compiler.test?.generatedSources : compiler.generatedSources;
   return configured === undefined
     ? path.join(
@@ -218,7 +219,7 @@ function argumentFilesOf(
       ],
       flags: declaredFlags,
       skipRoots: analyzesGenerated(configs) ? undefined : generatedRoots(module, set.roots),
-      processorOutput: processorOutput(module, compiler, set.test),
+      processorOutput: processorOutput(module, compiler, set.test ? 'test' : 'main'),
     }),
   );
 }

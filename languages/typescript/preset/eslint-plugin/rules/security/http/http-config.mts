@@ -155,10 +155,18 @@ function objectState(
   );
   const resolvable = spreads.every(
     (entry) =>
-      unwrapped(resolveConstant(context, unwrapped(entry.argument)))?.type ===
+      unwrapped(resolveConstant(context, unwrapped(entry.argument))).type ===
       AST_NODE_TYPES.ObjectExpression,
   );
   return resolvable ? MISSING : UNKNOWN;
+}
+
+function isUrlValue(context: Context, node: TSESTree.Node, resolved: TSESTree.Node): boolean {
+  return (
+    resolved.type === AST_NODE_TYPES.Literal ||
+    resolved.type === AST_NODE_TYPES.TemplateLiteral ||
+    isUrlType(context, node)
+  );
 }
 
 export function configState(
@@ -170,14 +178,10 @@ export function configState(
     return MISSING;
   }
   const resolved = unwrapped(resolveConstant(context, unwrapped(node)));
-  if (
-    resolved?.type === AST_NODE_TYPES.Literal ||
-    resolved?.type === AST_NODE_TYPES.TemplateLiteral ||
-    isUrlType(context, node)
-  ) {
+  if (isUrlValue(context, node, resolved)) {
     return 'url';
   }
-  if (resolved?.type !== AST_NODE_TYPES.ObjectExpression) {
+  if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {
     return isAbsent(context, resolved) ? MISSING : UNKNOWN;
   }
   const state = objectState(context, resolved, keys);
@@ -201,7 +205,7 @@ export function configNodes(
     .slice(0, 2)
     .find(
       (argument) =>
-        unwrapped(resolveConstant(context, unwrapped(argument)))?.type ===
+        unwrapped(resolveConstant(context, unwrapped(argument))).type ===
         AST_NODE_TYPES.ObjectExpression,
     );
   return object === undefined ? [args[1]] : [object];

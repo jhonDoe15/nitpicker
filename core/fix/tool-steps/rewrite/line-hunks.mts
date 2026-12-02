@@ -1,3 +1,5 @@
+import { beyondReplacedOffsets } from '../../../diff/git/edited-lines.mts';
+
 type Hunk = {
   readonly aStart: number;
   readonly aEnd: number;
@@ -19,16 +21,15 @@ export function linesOf(text: string): string[] {
   return text === '' ? [] : text.split(LINE_END);
 }
 
-function range(start: number, end: number): number[] {
-  return Array.from({ length: Math.max(0, end - start) }, (_, offset) => start + offset);
-}
-
 function sharedEnds(a: Lines, b: Lines): { prefix: number; suffix: number } {
   const shorter = Math.min(a.length, b.length);
-  const prefix = range(0, shorter).find((index) => a[index] !== b[index]) ?? shorter;
+  const prefix =
+    beyondReplacedOffsets(0, shorter).find((index) => a[index] !== b[index]) ?? shorter;
   const rest = shorter - prefix;
   const suffix =
-    range(0, rest).find((offset) => a[a.length - 1 - offset] !== b[b.length - 1 - offset]) ?? rest;
+    beyondReplacedOffsets(0, rest).find(
+      (offset) => a[a.length - 1 - offset] !== b[b.length - 1 - offset],
+    ) ?? rest;
   return { prefix, suffix };
 }
 
@@ -39,8 +40,8 @@ function cellOf(table: Int32Array, index: number): number {
 function suffixTable(a: Lines, b: Lines): { table: Int32Array; width: number } {
   const width = b.length + 1;
   const table = new Int32Array((a.length + 1) * width);
-  for (const i of range(0, a.length).reverse()) {
-    for (const j of range(0, b.length).reverse()) {
+  for (const i of beyondReplacedOffsets(0, a.length).reverse()) {
+    for (const j of beyondReplacedOffsets(0, b.length).reverse()) {
       table[i * width + j] =
         a[i] === b[j]
           ? cellOf(table, (i + 1) * width + j + 1) + 1
@@ -57,9 +58,9 @@ function matchedPairs(a: Lines, b: Lines): [number, number][] {
   const { table, width } = suffixTable(a, b);
   const pairs: [number, number][] = [];
   let j = 0;
-  for (const i of range(0, a.length)) {
+  for (const i of beyondReplacedOffsets(0, a.length)) {
     j =
-      range(j, b.length).find(
+      beyondReplacedOffsets(j, b.length).find(
         (k) =>
           a[i] === b[k] || cellOf(table, (i + 1) * width + k) >= cellOf(table, i * width + k + 1),
       ) ?? b.length;
@@ -74,7 +75,7 @@ function matchedPairs(a: Lines, b: Lines): [number, number][] {
 function lineByLine(hunk: Hunk): Hunk[] {
   const length = hunk.aEnd - hunk.aStart;
   return length > 1 && length === hunk.bEnd - hunk.bStart
-    ? range(0, length).map((offset) => ({
+    ? beyondReplacedOffsets(0, length).map((offset) => ({
         aStart: hunk.aStart + offset,
         aEnd: hunk.aStart + offset + 1,
         bStart: hunk.bStart + offset,
@@ -106,14 +107,16 @@ export function lineHunks(a: Lines, b: Lines): Hunk[] {
 
 function touchedLines(base: string, live: string): Set<number> {
   return new Set(
-    lineHunks(linesOf(base), linesOf(live)).flatMap(({ bStart, bEnd }) => range(bStart, bEnd)),
+    lineHunks(linesOf(base), linesOf(live)).flatMap(({ bStart, bEnd }) =>
+      beyondReplacedOffsets(bStart, bEnd),
+    ),
   );
 }
 
 function touches(hunk: Hunk, touched: ReadonlySet<number>): boolean {
   return hunk.aStart === hunk.aEnd
     ? touched.has(hunk.aStart - 1) || touched.has(hunk.aStart)
-    : range(hunk.aStart, hunk.aEnd).some((line) => touched.has(line));
+    : beyondReplacedOffsets(hunk.aStart, hunk.aEnd).some((line) => touched.has(line));
 }
 
 function contentOf(lines: Lines, start: number, end: number): Set<string> {

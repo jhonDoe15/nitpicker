@@ -1,34 +1,21 @@
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { createProject, lintProject } from '../test-support/oxlint-project.mts';
+import { spawnJsonAsync } from '../oxlint-process.mts';
+import type { ReportSpawner } from './stage-lint.mts';
 
-const rejection = vi.hoisted(() => ({ pending: 0, residual: false }));
+const rejection = { pending: 0 };
 
-vi.mock('./stage-lint.mts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./stage-lint.mts')>();
-  return {
-    ...actual,
-    lintConfigs: (run: Parameters<typeof actual.lintConfigs>[0]) => {
-      if (rejection.pending > 0) {
-        rejection.pending -= 1;
-        return Promise.reject(new Error('Invalid configuration for rule `no-debugger`: rejected'));
-      }
-      return actual.lintConfigs(run);
-    },
+function rejectingSpawn(): ReportSpawner {
+  return (...parameters) => {
+    if (rejection.pending > 0) {
+      rejection.pending -= 1;
+      return Promise.reject(new Error('Invalid configuration for rule `no-debugger`: rejected'));
+    }
+    return spawnJsonAsync(...parameters);
   };
-});
-
-vi.mock('./residual-run.mts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./residual-run.mts')>();
-  return {
-    ...actual,
-    residualRun: (...parameters: Parameters<typeof actual.residualRun>) =>
-      rejection.residual
-        ? Promise.reject(new Error('ESLint failed'))
-        : actual.residualRun(...parameters),
-  };
-});
+}
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
 
@@ -46,12 +33,58 @@ const root = createProject('nitpicker-oxlint-rejected-', {
   'src/plain.ts': 'debugger;\n',
 });
 
+const DECORATOR_POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
+
+export default [
+  {
+    files: ['src/**/*.ts'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname },
+    },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: { '@typescript-eslint/consistent-type-imports': 'error' },
+  },
+];
+`;
+
+const decoratedRoot = createProject('nitpicker-oxlint-residual-failure-', {
+  'policy.mjs': DECORATOR_POLICY,
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: {
+      experimentalDecorators: true,
+      emitDecoratorMetadata: true,
+      types: [],
+      lib: ['ES2022'],
+    },
+    include: ['src'],
+  }),
+  'src/store.ts': 'export type Store = { size: number };\n',
+  'src/cats.ts': [
+    "import { Store } from './store';",
+    'function Injectable() {',
+    '  return (target: object) => target;',
+    '}',
+    '@Injectable()',
+    'export class Cats {',
+    '  constructor(private readonly store: Store) {}',
+    '}',
+    '',
+  ].join('\n'),
+});
+
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
+  rmSync(decoratedRoot, { recursive: true, force: true });
 });
 
 function linted(patterns: readonly string[]) {
-  return lintProject({ root, patterns, runEslintCli: () => Promise.resolve([]) });
+  return lintProject({
+    root,
+    patterns,
+    runEslintCli: () => Promise.resolve([]),
+    spawnReport: rejectingSpawn(),
+  });
 }
 
 describe('oxlint configurations rejected while linting', () => {
@@ -76,9 +109,13 @@ describe('oxlint configurations rejected while linting', () => {
   });
 
   it('stops when the residual ESLint pass fails', async () => {
-    rejection.residual = true;
-    await expect(linted(['src/**/*.ts'])).rejects.toThrow('ESLint failed');
-    rejection.residual = false;
+    await expect(
+      lintProject({
+        root: decoratedRoot,
+        patterns: ['src/**/*.ts'],
+        runEslintCli: () => Promise.reject(new Error('ESLint failed')),
+      }),
+    ).rejects.toThrow('ESLint failed');
   });
 
   it('lints nothing when no file matches', async () => {

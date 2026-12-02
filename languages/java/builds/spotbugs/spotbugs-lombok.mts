@@ -285,8 +285,9 @@ export function lombokMarksGenerated(sources: readonly string[], byDefault = tru
 
 export function withoutLombokWrites(
   patterns: readonly string[],
-  compiled: boolean,
+  classes: 'compiled' | 'uncompiled',
 ): readonly string[] {
-  const written = compiled ? LOMBOK_WRITES : [...LOMBOK_WITHOUT_CLASSES, ...LOMBOK_WRITES];
+  const written =
+    classes === 'compiled' ? LOMBOK_WRITES : [...LOMBOK_WITHOUT_CLASSES, ...LOMBOK_WRITES];
   return patterns.filter((pattern) => !written.some((prefix) => pattern.startsWith(prefix)));
 }

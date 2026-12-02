@@ -47,7 +47,7 @@ export function resolvedValue(context: SourceContext, node: MaybeNode): TSESTree
   const seen = new Set<TSESTree.Node>();
   const steps = chainOf(node, (current) => {
     seen.add(current);
-    const resolved = resolveConstant(context, current) ?? current;
+    const resolved = resolveConstant(context, current);
     const next = resolved === current ? wrappedExpression(current, WRAPPER_KINDS) : resolved;
     return next !== undefined && seen.has(next) ? undefined : next;
   });

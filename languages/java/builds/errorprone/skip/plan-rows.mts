@@ -11,8 +11,11 @@ const MAY_REPORT = '_MayReport';
 const HAND_BACK = '_HandBack';
 const LOMBOK_REWRITE = '_LombokRewrite';
 const FINDINGS = 'findings';
-/** Checks whose suggestion Error Prone shows only when javac still compiles the sources with the fix applied. */
-const RECOMPILED = new Set(['MutableGuiceModule', 'StaticMockMember', 'TruthAssertExpected']);
+const CHECKS_SUGGESTING_ONLY_IF_FIX_RECOMPILES = new Set([
+  'MutableGuiceModule',
+  'StaticMockMember',
+  'TruthAssertExpected',
+]);
 const SUGGESTION = '\n  Did you mean ';
 
 function checksByFile(report: unknown, kind: string): ReadonlyMap<string, readonly string[]> {
@@ -66,11 +69,7 @@ export function joinedHandBacks(
   return joined;
 }
 
-/**
- * javac warnings can fail Error Prone's recompile (100 of them, or one under `-Werror`), which the engine cannot count:
- * with `-Werror` or `-Xlint` the suggestions it found for those checks go back to Error Prone.
- */
-function warningsDecide(head: readonly string[]): boolean {
+function javacWarningsFailRecompile(head: readonly string[]): boolean {
   return projectArguments(head).some(
     (argument) =>
       argument === '-Werror' || (argument.startsWith('-Xlint') && argument !== '-Xlint:none'),
@@ -83,10 +82,14 @@ export function recompiledHandBacks(
   rows: readonly EngineRow[],
 ): ReadonlyMap<string, readonly string[]> {
   const back = new Map<string, string[]>();
-  if (warningsDecide(head)) {
-    rows
-      .filter(({ rule, message }) => RECOMPILED.has(rule) && message.includes(SUGGESTION))
-      .forEach(({ rule, file }) => back.set(file, [...new Set([...(back.get(file) ?? []), rule])]));
+  if (javacWarningsFailRecompile(head)) {
+    const suggesting = rows.filter(
+      ({ rule, message }) =>
+        CHECKS_SUGGESTING_ONLY_IF_FIX_RECOMPILES.has(rule) && message.includes(SUGGESTION),
+    );
+    for (const { rule, file } of suggesting) {
+      back.set(file, [...new Set([...(back.get(file) ?? []), rule])]);
+    }
   }
   return back;
 }

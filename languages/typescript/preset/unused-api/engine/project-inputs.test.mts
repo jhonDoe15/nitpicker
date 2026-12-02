@@ -12,6 +12,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
 import { analyzeTypedStructure } from '../../design/typed-structure.mts';
 import { engineProjectConfig } from './project-inputs.mts';
@@ -104,7 +105,7 @@ describe('the project config the engine reads', () => {
       { parsed: { options: parsed, fileNames: [], errors: [] }, options, rootNames: ['a.ts'] },
       { configPath: path.join(projectRoot, 'tsconfig.json'), projectRoot },
     );
-  const compilerOptionsOf = (config: unknown) => Object(Object(config).compilerOptions);
+  const compilerOptionsOf = (config: unknown) => fieldsOf(fieldOf(config, 'compilerOptions'));
 
   it.each([
     ['the base URL', { baseUrl: path.resolve('/base') }, path.resolve('/base')],
@@ -113,14 +114,14 @@ describe('the project config the engine reads', () => {
   ])('resolves the paths against %s', (_name, base, folder) => {
     const options = compilerOptionsOf(configOf({ ...base, paths: { '@app/*': ['app/*'] } }));
 
-    expect(Object(options.paths)['@app/*']).toEqual([path.resolve(folder, 'app/*')]);
+    expect(fieldsOf(options['paths'])['@app/*']).toEqual([path.resolve(folder, 'app/*')]);
   });
 
   it('keeps the JSX setting of the project and maps no paths when it has none', () => {
     const options = compilerOptionsOf(configOf({}, { jsx: 4 }));
 
-    expect(options.paths).toEqual({});
-    expect(options.jsx).toBeUndefined();
-    expect(compilerOptionsOf(configOf({})).jsx).toBe('react-jsx');
+    expect(options['paths']).toEqual({});
+    expect(options['jsx']).toBeUndefined();
+    expect(compilerOptionsOf(configOf({}))['jsx']).toBe('react-jsx');
   });
 });

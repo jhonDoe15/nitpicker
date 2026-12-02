@@ -142,7 +142,7 @@ tester.run('no-unknown-tree-sitter-field', rule, {
     valid('const a = import(name), b = require(), c = require(name), d = require(`x`);'),
     valid('function f(node) { return node.childForFieldName(); }'),
     valid('function f(node) { return node.childForFieldName(1); }'),
-    valid('function f(node) { return node.childForFieldName(`a${b}`); }'),
+    valid(`function f(node) { return node.childForFieldName(\`a\${b}\`); }`),
     valid("function f(node) { return node.childForFieldName('nme'); }", directoryTypes),
     valid("function f(node) { return node.childForFieldName('nme'); }", brokenTypes),
     valid("function f(node) { return node.childForFieldName('nme'); }", objectTypes),

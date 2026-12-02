@@ -85,17 +85,19 @@ export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
   return withProject(root, policy, projectDesignFacts);
 }
 
+const STRUCTURE = 'structure';
+
 export function designPartOf(root: string, policy: Policy = {}): unknown {
   return withProject(
     root,
     policy,
-    (options) => designPlan({ ...options, analyzerName: 'structure' }).part,
+    (options) => designPlan({ ...options, analyzerName: STRUCTURE }).part,
   );
 }
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
   return withProject(root, policy, (options) =>
-    analyzeDesignSignals({ ...options, analyzerName: 'structure' }),
+    analyzeDesignSignals({ ...options, analyzerName: STRUCTURE }),
   );
 }
 
@@ -108,7 +110,7 @@ export function typedStructureOf(
     analyzeTypedStructure({
       ...options,
       environment: { ...options.environment, ...environment },
-      analyzerName: 'structure',
+      analyzerName: STRUCTURE,
     }),
   );
 }

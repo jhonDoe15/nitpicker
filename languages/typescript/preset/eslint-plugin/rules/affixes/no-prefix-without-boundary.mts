@@ -107,13 +107,13 @@ function comparesLength(context: SourceContext, node: Node, arg: Node): boolean 
 }
 
 function literalOf(context: SourceContext, node: Node): string | undefined {
-  return stringValue(resolveConstant(context, node) ?? node);
+  return stringValue(resolveConstant(context, node));
 }
 
 function leadingText(context: SourceContext, node: Node): string | undefined {
   const pending = [node];
   for (const item of pending) {
-    const resolved = resolveConstant(context, item) ?? item;
+    const resolved = resolveConstant(context, item);
     if (resolved.type === AST_NODE_TYPES.TemplateLiteral) {
       return resolved.quasis[0]?.value.cooked ?? undefined;
     }

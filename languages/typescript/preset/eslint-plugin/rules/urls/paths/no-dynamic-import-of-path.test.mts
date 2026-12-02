@@ -23,6 +23,7 @@ tester.run('no-dynamic-import-of-path', rule, {
     "const mod = await import('lodash');",
     `const mod = await import(\`./locales/\${lang}.js\`);`,
     'const mod = await import(specifier);',
+    'const mod = await import(base - offset);',
     `${PATH}const mod = await import(new URL('./x.mjs', import.meta.url).href);`,
     `${PATH}const mod = await import(import.meta.resolve('pkg'));`,
     `${PATH}const mod = await import(url.href);`,

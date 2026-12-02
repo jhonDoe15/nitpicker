@@ -15,7 +15,7 @@ export type LintTiming = {
 
 export type StageRun = LintTiming & { readonly stage: string; readonly naming: Naming };
 
-type ReportSpawner = typeof spawnJsonAsync;
+export type ReportSpawner = typeof spawnJsonAsync;
 
 const MAX_ARGUMENT_BYTES = 1024 * 1024;
 const MIN_FILES_PER_SLICE = 200;
@@ -122,7 +122,7 @@ export async function lintConfigs({
 }: StageRun & {
   readonly configs: readonly StageConfig[];
   readonly memory?: number;
-  readonly spawnReport?: ReportSpawner;
+  readonly spawnReport?: ReportSpawner | undefined;
 }): Promise<LintResult[]> {
   const fileCount = new Set(configs.flatMap(({ files }) => files)).size;
   const lint = runsBesideTypeChecks(fileCount, memory) ? lintBeside : lintInTurn;

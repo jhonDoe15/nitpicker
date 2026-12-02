@@ -125,7 +125,7 @@ function outputGrows(
   const [command] = node.arguments;
   const shellText =
     COMMAND_ONLY.has(method) && command !== undefined
-      ? context.sourceCode.getText(resolveConstant(context, command) ?? command)
+      ? context.sourceCode.getText(resolveConstant(context, command))
       : undefined;
   return (
     subprocess !== undefined &&

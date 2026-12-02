@@ -82,7 +82,13 @@ export function knipConfigFile(
       };
 }
 
-export function knipReport(options: QualityAreaOptions, config: KnipConfig): KnipReport {
+type RunKnip = (request: Parameters<typeof runNodeTool>[0]) => { readonly stdout: string };
+
+export function knipReport(
+  options: QualityAreaOptions,
+  config: KnipConfig,
+  run: RunKnip = runNodeTool,
+): KnipReport {
   const file = knipConfigFile(options.projectRoot, config);
   trackTemporaryPath(file.path);
   writeFileSync(file.path, file.text);
@@ -90,7 +96,7 @@ export function knipReport(options: QualityAreaOptions, config: KnipConfig): Kni
   trackTemporaryPath(reportRoot);
   const reportFile = path.join(reportRoot, 'report.json');
   try {
-    const result = runNodeTool({
+    const result = run({
       options,
       relativeToolPath: 'knip/bin/knip.js',
       nodeArguments: ['--import', manifestGuard(path.join(options.projectRoot, 'package.json'))],
