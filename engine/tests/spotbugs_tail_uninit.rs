@@ -173,8 +173,9 @@ public class V {
     assert!(findings.is_empty(), "expected no UR_UNINIT_READ, got {findings:?}");
 }
 
+/// SpotBugs 4.9.8 reports this read too: the captured variable only adds a parameter to the constructor javac writes.
 #[test]
-fn issue_2780_anonymous_class_capturing_a_variable_reports_nothing() {
+fn issue_2780_anonymous_class_capturing_a_variable_reports_ur_uninit_read() {
     let source = "\
 package p;
 public class V {
@@ -182,5 +183,8 @@ public class V {
 }
 ";
     let findings = uninit_findings(source, "anonymous_capture");
-    assert!(findings.is_empty(), "expected no UR_UNINIT_READ, got {findings:?}");
+    assert_eq!(
+        findings,
+        vec![(3, 2, "Uninitialized read of w in new p.V$1(V, Boolean)".to_string(), "member:p.V$1.w".to_string())]
+    );
 }
