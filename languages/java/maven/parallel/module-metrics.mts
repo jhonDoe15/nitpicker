@@ -50,6 +50,7 @@ function runStructureWithJdk(
   callUntyped(skipWithoutJdk, { reportDir: options.reportDir, file: STRUCTURE_SKIPPED }, () => {
     const jdk = callUntyped(structureJava, {
       level: callUntyped(sourceLevel, module['compiler']),
+      spawn: options['spawn'],
       environment: options['environment'],
     });
     const java = textOf(fieldOf(jdk, 'java'));

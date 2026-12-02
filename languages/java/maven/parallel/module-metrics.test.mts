@@ -2,25 +2,35 @@ import { chmodSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
+import { javaCommand } from '../maven-command.mts';
 import { runStructure } from './module-metrics.mts';
 
 const projectWith = useTempProjects('nitpicker-module-metrics-');
 
+const oldJava = () =>
+  spawnResult({ stderr: 'openjdk version "17.0.9" 2023-10-17', stdout: '', status: 0 });
+
+function moduleProject(compiler: Readonly<Record<string, string>> = {}) {
+  const root = projectWith({ 'src/main/java/A.java': 'class A {}\n', 'reports/keep': '' });
+  const module = {
+    coordinates: 'g:a:1',
+    packaging: 'jar',
+    basedir: root,
+    buildDirectory: path.join(root, 'target'),
+    sourceRoots: [path.join(root, 'src/main/java')],
+    compiler,
+  };
+  return { root, module, reportDir: path.join(root, 'reports') };
+}
+
 describe('runStructure', () => {
   it('lets the engine write the reports and starts no JDK tool', () => {
-    const root = projectWith({ 'src/main/java/A.java': 'class A {}\n', 'reports/keep': '' });
+    const { root, module, reportDir } = moduleProject();
     const binary = path.join(root, 'nitpicker-engine');
     writeFileSync(binary, '#!/bin/sh\nprintf "[]\n" > "$3"\nprintf "{}\n" > "$5"\n');
     chmodSync(binary, 0o755);
-    const reportDir = path.join(root, 'reports');
-    const module = {
-      coordinates: 'g:a:1',
-      packaging: 'jar',
-      basedir: root,
-      buildDirectory: path.join(root, 'target'),
-      sourceRoots: [path.join(root, 'src/main/java')],
-    };
 
     callUntyped(runStructure, {
       module,
@@ -37,5 +47,25 @@ describe('runStructure', () => {
     ]);
     expect(readFileSync(path.join(reportDir, 'structure.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(path.join(reportDir, 'classes.json'), 'utf8')).toBe('{}\n');
+  });
+
+  it('runs StructureMetrics with the engine off, and skips it when no JDK reads the sources', () => {
+    const { module, reportDir } = moduleProject({ release: '25' });
+
+    callUntyped(runStructure, {
+      module,
+      reportDir,
+      configs: {},
+      environment: { NITPICKER_ENGINE: 'off' },
+      spawn: oldJava,
+    });
+
+    expect(readdirSync(reportDir).sort()).toEqual(['keep', 'structure-skipped.txt']);
+    expect(readFileSync(path.join(reportDir, 'structure-skipped.txt'), 'utf8')).toBe(
+      'its sources are Java 25, and the structure metrics parse them with the javac of the JVM ' +
+        `they run on, which is JDK 17 (${javaCommand('java')}). nitpicker found no JDK 25 or newer ` +
+        'in JAVA_HOME, the JAVA_HOME_<N>_X64 variables, ~/.m2/toolchains.xml, SDKMAN, /usr/lib/jvm ' +
+        'or /Library/Java/JavaVirtualMachines. Install one there\n',
+    );
   });
 });
