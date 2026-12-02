@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { ChangedFile, WorkflowScript } from '../ci/workflow-script.mts';
 
 /** What a changes job sees: the event, the pull request's files and labels, or why listing failed. */
@@ -17,11 +18,12 @@ export function actionsScript(
   { eventName, files, failure, labels }: ActionsRun,
 ): { calls: unknown[][]; script: WorkflowScript } {
   const calls: unknown[][] = [];
+  const listingFails = vi.fn<() => Promise<readonly ChangedFile[]>>().mockRejectedValue(failure);
   const github = {
     rest: { pulls: { listFiles: 'listFiles' } },
     paginate: (method: unknown, options: Readonly<Record<string, unknown>>) => {
       calls.push(['paginate', method, options]);
-      return failure === undefined ? Promise.resolve(files ?? []) : Promise.reject(failure);
+      return failure === undefined ? Promise.resolve(files ?? []) : listingFails();
     },
   };
   const pullRequest = {

@@ -86,7 +86,6 @@ export type OracleCheck = {
 type Miss = {
   readonly test: string;
   readonly changeSet: readonly string[];
-  /** How many files our closure of the test holds, to tell a missing edge from a missing test. */
   readonly ourDependencies: number;
 };
 

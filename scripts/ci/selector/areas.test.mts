@@ -41,16 +41,16 @@ describe('parseAreas', () => {
 
 describe('validateRules and validateReviews', () => {
   it('refuse a rule with two kinds and a repository loader that lists no loads', () => {
-    expect(() =>
-      validateRules([{ id: 'two', paths: ['docs/**'], none: true, suite: 'java', reason: 'r' }]),
-    ).toThrow(
+    expect(() => {
+      validateRules([{ id: 'two', paths: ['docs/**'], none: true, suite: 'java', reason: 'r' }]);
+    }).toThrow(
       new Error('rule two needs paths, a reason and exactly one of tests, suite, workflow, none'),
     );
-    expect(() =>
+    expect(() => {
       validateReviews([
         { file: 'core/a.mts', kind: 'repo-files', calls: ['require(name)'], reason: 'r' },
-      ]),
-    ).toThrow(
+      ]);
+    }).toThrow(
       new Error(
         'the computed import review of core/a.mts needs a known kind, calls, a reason, and loads exactly when it is repo-files',
       ),

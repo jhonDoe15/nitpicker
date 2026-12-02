@@ -42,7 +42,7 @@ describe('selectSuiteJobs', () => {
   ): ReturnType<typeof selectSuiteJobs> {
     const changed = overrides.changed ?? ['core/a.mts'];
     return selectSuiteJobs({
-      event: 'pull_request',
+      event: PULL_REQUEST,
       labels: ['run-ci'],
       changes: { entries: changed.map((file) => [file]), total: changed.length },
       suite: 'unit',
