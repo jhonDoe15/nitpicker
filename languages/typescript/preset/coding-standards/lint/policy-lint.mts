@@ -22,7 +22,15 @@ type PolicyLint = {
   readonly environment: Environment;
   readonly nativeFrom?: number;
   readonly trace?: Trace | undefined;
+  readonly routes?: Routes;
 };
+
+type Routes = {
+  readonly engine: typeof lintWithEngine;
+  readonly headPolicy: typeof readHeadPolicy;
+};
+
+const ROUTES: Routes = { engine: lintWithEngine, headPolicy: readHeadPolicy };
 
 const POLICY_CONFIG =
   'languages/typescript/preset/eslint-config/policies/coding-standards.config.mjs';
@@ -145,8 +153,8 @@ function byFile(left: LintResult, right: LintResult): number {
 }
 
 async function engineResults(request: PolicyLint): Promise<LintResult[] | undefined> {
-  const { root, files, environment, trace } = request;
-  const linted = await lintWithEngine({
+  const { root, files, environment, trace, routes = ROUTES } = request;
+  const linted = await routes.engine({
     eslint: await policyEslint(request),
     root,
     files,
@@ -184,7 +192,7 @@ export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
   if (request.files.length === 0) {
     return [];
   }
-  if (readHeadPolicy().tools.eslint?.engine === 'eslint') {
+  if ((request.routes ?? ROUTES).headPolicy().tools.eslint?.engine === 'eslint') {
     return lintWithEslint(request);
   }
   return (await engineResults(request)) ?? oxlintResults(request);

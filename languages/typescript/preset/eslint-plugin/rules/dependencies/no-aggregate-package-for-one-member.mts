@@ -28,7 +28,7 @@ function isRequire(context: SourceContext, callee: TSESTree.Node): boolean {
   }
   const made =
     callee.type === AST_NODE_TYPES.CallExpression ? callee : resolveConstant(context, callee);
-  return made?.type === AST_NODE_TYPES.CallExpression && nameOf(made.callee) === 'createRequire';
+  return made.type === AST_NODE_TYPES.CallExpression && nameOf(made.callee) === 'createRequire';
 }
 
 function memberOf(identifier: TSESTree.Node): string | undefined {
@@ -92,11 +92,12 @@ function importMembers(context: SourceContext, node: TSESTree.ImportDeclaration)
     : undefined;
 }
 
+type Load = { readonly name: string | undefined; readonly members: () => Members };
+
 function report(
   context: Readonly<TSESLint.RuleContext<'wholePackage', []>>,
   node: TSESTree.Node,
-  name: string | undefined,
-  members: () => Members,
+  { name, members }: Load,
 ): void {
   const table = MEMBER_PACKAGES.get(textOf(name));
   if (table === undefined || name === undefined) {
@@ -129,15 +130,21 @@ export const rule: TSESLint.RuleModule<'wholePackage'> = {
     return {
       CallExpression(node) {
         if (isRequire(context, node.callee) && node.arguments.length === 1) {
-          report(context, node, stringValue(node.arguments[0]), () => loadedMembers(context, node));
+          report(context, node, {
+            name: stringValue(node.arguments[0]),
+            members: () => loadedMembers(context, node),
+          });
         }
       },
       ImportExpression(node) {
-        report(context, node, stringValue(node.source), () => loadedMembers(context, node));
+        report(context, node, {
+          name: stringValue(node.source),
+          members: () => loadedMembers(context, node),
+        });
       },
       ImportDeclaration(node) {
         const name = node.importKind === 'type' ? undefined : node.source.value;
-        report(context, node, name, () => importMembers(context, node));
+        report(context, node, { name, members: () => importMembers(context, node) });
       },
     };
   },

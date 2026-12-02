@@ -159,7 +159,7 @@ function pathnameSink(
     return undefined;
   }
   const parsed = resolveConstant(context, value.object);
-  return parsed?.type === AST_NODE_TYPES.NewExpression &&
+  return parsed.type === AST_NODE_TYPES.NewExpression &&
     parsed.callee.type === AST_NODE_TYPES.Identifier &&
     parsed.callee.name === 'URL' &&
     parsed.arguments[0] !== undefined

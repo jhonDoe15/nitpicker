@@ -111,8 +111,8 @@ function tailText(built: Node): string | undefined {
 }
 
 function endsWithText(context: SourceContext, receiver: Node, pattern: Node): boolean {
-  const suffix = stringValue(resolveConstant(context, pattern) ?? pattern);
-  const built = resolveConstant(context, receiver) ?? receiver;
+  const suffix = stringValue(resolveConstant(context, pattern));
+  const built = resolveConstant(context, receiver);
   const tail = tailText(built);
   return suffix !== undefined && tail?.endsWith(suffix) === true;
 }
@@ -141,7 +141,7 @@ function messageFor(
   pattern: Node,
   replacement: Node,
 ): MessageId | undefined {
-  const literal = stringValue(resolveConstant(context, pattern) ?? pattern);
+  const literal = stringValue(resolveConstant(context, pattern));
   if (literal !== undefined) {
     return SUFFIX_PATTERN.test(literal) && stringValue(replacement) === '' ? 'suffix' : undefined;
   }

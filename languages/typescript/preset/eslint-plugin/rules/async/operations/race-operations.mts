@@ -94,13 +94,13 @@ export function operationsIn(context: Context, entry: TSESTree.Node): TSESTree.C
   const found: TSESTree.CallExpression[] = [];
   for (const { node, depth } of pending) {
     const target = unwrapped(resolveConstant(context, unwrapped(node)));
-    const inner = target === undefined || depth > MAX_DEPTH ? [] : innerEntries(context, target);
+    const inner = depth > MAX_DEPTH ? [] : innerEntries(context, target);
     if (inner !== undefined) {
       appendAll(
         pending,
         inner.map((child) => ({ node: child, depth: depth + 1 })),
       );
-    } else if (target?.type === AST_NODE_TYPES.CallExpression) {
+    } else if (target.type === AST_NODE_TYPES.CallExpression) {
       found.push(linksOf(target).at(-1) ?? target);
     }
   }

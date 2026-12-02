@@ -121,7 +121,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
             report(node, DIRECTORY);
           }
         } else if (WRITERS.has(calleeName(node)) && first !== undefined) {
-          const path = resolveConstant(context, first) ?? first;
+          const path = resolveConstant(context, first);
           if (TEXT_FORMS.has(path.type) && isTimeOnlyText(context, path)) {
             report(path, 'file');
           }

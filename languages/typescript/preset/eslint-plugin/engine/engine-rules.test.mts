@@ -30,6 +30,13 @@ function condition(rule: string, kind: string): (value: string, filename: string
   return found;
 }
 
+function testSourcesSetting(name: string): unknown {
+  const setting: unknown = expect.stringMatching(
+    new RegExp(`^${name}\\.test-sources=.+test-sources\\.tsv$`, 'u'),
+  );
+  return setting;
+}
+
 describe('facts the engine rules get from the project', () => {
   it('gives the defaults when a rule has no options', () => {
     const rules = Object.fromEntries(
@@ -64,9 +71,7 @@ describe('facts the engine rules get from the project', () => {
         'no-dual-write',
         'no-stale-retry-after-conflict',
         'no-unisolated-job-loop',
-      ].map((name) =>
-        expect.stringMatching(new RegExp(`^${name}\\.test-sources=.+test-sources\\.tsv$`, 'u')),
-      ),
+      ].map(testSourcesSetting),
       'no-production-console.streams-allowed=false',
       'no-branch-in-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.composition-root=false',

@@ -43,7 +43,11 @@ function isProductionSource(relative: string): boolean {
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
   [
     'cognitive-complexity',
-    { facts: (_filename, options) => ({ max: String(options[0] ?? DEFAULT_COMPLEXITY_LIMIT) }) },
+    {
+      facts: (_filename, [limit]) => ({
+        max: String(typeof limit === 'number' ? limit : DEFAULT_COMPLEXITY_LIMIT),
+      }),
+    },
   ],
   [
     'contract-infrastructure-type',

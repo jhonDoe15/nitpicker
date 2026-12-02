@@ -229,7 +229,7 @@ function rowsProblem(call: TSESTree.CallExpression, context: Context): Problem |
   const { callee } = call;
   const receiver =
     callee.type === AST_NODE_TYPES.MemberExpression && methodOf(call) === 'map'
-      ? unwrapValue(resolveConstant(context, callee.object) ?? callee.object)
+      ? unwrapValue(resolveConstant(context, callee.object))
       : undefined;
   const source = receiver ?? call;
   return source.type === AST_NODE_TYPES.CallExpression && isRowQuery(source)
@@ -244,7 +244,7 @@ function valueProblem(value: TSESTree.Node, scope: Scope): Problem | undefined {
       break;
     }
     const origin = resolveConstant(scope.context, current);
-    if (origin === undefined || chain.includes(unwrapValue(origin))) {
+    if (chain.includes(unwrapValue(origin))) {
       return undefined;
     }
     chain.push(unwrapValue(origin));

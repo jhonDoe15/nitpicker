@@ -37,7 +37,7 @@ function isConstantRoot(context: Context, root: TSESTree.Node): boolean {
   const resolved = unwrapped(resolveConstant(context, root));
   return (
     stringValue(resolved) !== undefined ||
-    (resolved?.type === AST_NODE_TYPES.TemplateLiteral && resolved.expressions.length === 0)
+    (resolved.type === AST_NODE_TYPES.TemplateLiteral && resolved.expressions.length === 0)
   );
 }
 

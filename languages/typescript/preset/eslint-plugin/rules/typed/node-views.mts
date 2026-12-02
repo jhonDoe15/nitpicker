@@ -109,7 +109,7 @@ export function propertyName(node: TSESTree.MemberExpression): string | undefine
 }
 
 export function requiredLiteral(
-  init: TSESTree.Node | null | undefined,
+  init: TSESTree.Node | TSESTree.VariableDeclarator['init'] | undefined,
 ): TSESTree.Literal['value'] | undefined {
   if (
     init?.type !== AST_NODE_TYPES.CallExpression ||

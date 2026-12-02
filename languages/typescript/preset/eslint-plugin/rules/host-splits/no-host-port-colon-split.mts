@@ -71,7 +71,7 @@ export const rule: TSESLint.RuleModule<'hostSplit'> = {
             .map((argument) => resolveConstant(context, argument))
             .find(
               (argument) =>
-                argument?.type === AST_NODE_TYPES.CallExpression &&
+                argument.type === AST_NODE_TYPES.CallExpression &&
                 isFirstColonCall(argument) &&
                 sourceCode.getText(member(argument)?.object) === sourceCode.getText(call.object),
             );

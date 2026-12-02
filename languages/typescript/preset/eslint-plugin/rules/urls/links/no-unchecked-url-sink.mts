@@ -93,7 +93,7 @@ function nameOutcome(context: Context, node: TSESTree.Identifier, depth: number)
   }
   if (id.type === AST_NODE_TYPES.Identifier) {
     const resolved = resolveConstant(context, node);
-    return resolved === node ? false : [{ node: resolved ?? init, depth: depth + 1 }];
+    return resolved === node ? false : [{ node: resolved, depth: depth + 1 }];
   }
   const source = rootName(init);
   return (

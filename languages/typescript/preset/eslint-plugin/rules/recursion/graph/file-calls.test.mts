@@ -1,4 +1,4 @@
-import type { TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import { programOf } from '../../../test-support/linted-program.mts';
 import {
@@ -15,7 +15,8 @@ import {
 function callIn(code: string, text: string): TSESTree.CallExpression {
   const found = descendants(programOf(code)).find(
     (node): node is TSESTree.CallExpression =>
-      node.type === 'CallExpression' && code.slice(node.range[0], node.range[1]) === text,
+      node.type === AST_NODE_TYPES.CallExpression &&
+      code.slice(node.range[0], node.range[1]) === text,
   );
   if (found === undefined) {
     throw new TypeError(`No call ${text}`);

@@ -44,11 +44,14 @@ import {
   writeStageConfigs,
 } from './stage/oxlint-stage.mts';
 
+type ReportSpawner = Parameters<typeof lintConfigs>[0]['spawnReport'];
+
 type AttemptContext = LintTiming & {
   readonly plan: OxlintPlan;
   readonly stage: string;
   readonly projectRoot: string;
   readonly runEslintCli: RunEslintCli;
+  readonly spawnReport?: ReportSpawner;
   readonly neutralized: ReadonlyMap<string, ReadonlySet<string>>;
   readonly directiveFiles: readonly DirectiveFile[];
   readonly native: { readonly nativeRules: NativeRules };
@@ -69,6 +72,7 @@ type StagedLint = {
   readonly environment: Environment;
   readonly projectConfigPath: string | undefined;
   readonly runEslintCli: RunEslintCli;
+  readonly spawnReport?: ReportSpawner;
   readonly trace?: Trace | undefined;
 };
 
@@ -96,6 +100,7 @@ async function lintStage({
   environment,
   projectConfigPath,
   runEslintCli,
+  spawnReport,
   trace,
   plan,
   files,
@@ -118,6 +123,7 @@ async function lintStage({
         stage,
         projectRoot,
         runEslintCli,
+        spawnReport,
         environment: engine.environment,
         timeoutMs,
         neutralized: new Map([
@@ -238,6 +244,7 @@ async function lintBesideResidual({
   readonly translation: Translation;
   readonly bridgedRules: Set<string>;
   readonly configs: readonly StageConfig[];
+  readonly spawnReport?: ReportSpawner;
 }): Promise<Outcome> {
   const [linted, residualOutcome] = await settledBeside(() => lintConfigs(run), residual, run);
   if (linted.status === 'rejected') {

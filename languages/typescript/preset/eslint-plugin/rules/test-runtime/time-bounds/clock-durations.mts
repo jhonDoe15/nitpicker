@@ -19,7 +19,7 @@ function readClock(node: TSESTree.Node): Clock | undefined {
   return isPerformanceNow ? PERFORMANCE : undefined;
 }
 
-function writtenValues(variable: TSESLint.Scope.Variable): (TSESTree.Node | null | undefined)[] {
+function writtenValues(variable: TSESLint.Scope.Variable): (TSESTree.Node | undefined)[] {
   const initial = variable.defs.flatMap((definition) => {
     if (definition.node.type !== AST_NODE_TYPES.VariableDeclarator) {
       return [undefined];
@@ -28,11 +28,11 @@ function writtenValues(variable: TSESLint.Scope.Variable): (TSESTree.Node | null
   });
   const assigned = variable.references
     .filter((reference) => reference.isWrite() && reference.init !== true)
-    .map((reference) => reference.writeExpr);
+    .map((reference) => reference.writeExpr ?? undefined);
   return [...initial, ...assigned];
 }
 
-function heldValues(context: Context, node: TSESTree.Node): (TSESTree.Node | null | undefined)[] {
+function heldValues(context: Context, node: TSESTree.Node): (TSESTree.Node | undefined)[] {
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return [node];
   }

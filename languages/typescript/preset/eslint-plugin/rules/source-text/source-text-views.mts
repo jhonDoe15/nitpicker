@@ -75,7 +75,7 @@ function regExpArgument(target: TSESTree.Node | undefined): string | undefined {
 
 export function regexPattern(context: SourceContext, node: TSESTree.Node): string | undefined {
   const target = resolveConstant(context, node);
-  if (target?.type === AST_NODE_TYPES.Literal && 'regex' in target) {
+  if (target.type === AST_NODE_TYPES.Literal && 'regex' in target) {
     return target.regex.pattern;
   }
   return regExpArgument(target);
@@ -109,8 +109,7 @@ function peeled(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function peel(node: TSESTree.Node): TSESTree.Node {
-  const inner = peeled(node);
-  return inner === undefined ? node : peel(inner);
+  return chainOf(node, peeled).at(-1) ?? node;
 }
 
 function lastJoinArgument(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
@@ -189,7 +188,9 @@ function passesThroughMasking(context: SourceContext, start: TSESTree.Node | und
     if (value?.type === AST_NODE_TYPES.CallExpression && isMaskingCall(value)) {
       return true;
     }
-    pending.push(...maskingChildren(value).map((child) => ({ node: child, depth: depth + 1 })));
+    for (const child of maskingChildren(value)) {
+      pending.push({ node: child, depth: depth + 1 });
+    }
   }
   return false;
 }
@@ -257,7 +258,7 @@ export function holdsSourceText(context: SourceContext, node: TSESTree.Node): bo
     return !(maskedParameter(context, text) || passesThroughMasking(context, text));
   }
   const resolved = text.type === AST_NODE_TYPES.Identifier ? resolveConstant(context, text) : text;
-  return resolved !== undefined && readsSourceFile(resolved);
+  return readsSourceFile(resolved);
 }
 
 export function skipsCommentsIn(scope: TSESTree.Node): boolean {

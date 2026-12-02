@@ -43,7 +43,7 @@ tester.run('no-keyword-regex-over-source', rule, {
     'const n = 5; n.match(/\\bcase\\b/g);',
     "readFile(p, 'utf8').match(/\\bcase\\b/g);",
     "readFileSync(a.b(c), 'utf8').match(/\\bcase\\b/g);",
-    "readFileSync(`${dir}/notes.txt`, 'utf8').match(/\\bcase\\b/g);",
+    `readFileSync(\`\${dir}/notes.txt\`, 'utf8').match(/\\bcase\\b/g);`,
     "fs.readFileSync('notes.txt', 'utf8').match(/\\bcase\\b/g);",
     "(a || b)('x.ts').match(/\\bcase\\b/g);",
   ],
@@ -98,6 +98,6 @@ tester.run('no-keyword-regex-over-source', rule, {
     invalid('const source = raw.trim; source.match(/\\bcase\\b/g);'),
     invalid("readFileSync('a.ts', 'utf8')!.match(/\\bcase\\b/g);"),
     invalid("fs.readFileSync(path.join(dir, 'a.ts'), 'utf8').match(/\\bcase\\b/g);"),
-    invalid('readText(path.join(dir, `${name}.py`)).match(/\\bcase\\b/g);'),
+    invalid(`readText(path.join(dir, \`\${name}.py\`)).match(/\\bcase\\b/g);`),
   ],
 });

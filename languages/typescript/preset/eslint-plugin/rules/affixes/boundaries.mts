@@ -95,7 +95,7 @@ export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): b
     if (item.depth > MAX_DEPTH) {
       return true;
     }
-    const step = boundaryStep(context, resolveConstant(context, item.node) ?? item.node);
+    const step = boundaryStep(context, resolveConstant(context, item.node));
     if (step.ends) {
       return true;
     }
@@ -109,7 +109,7 @@ export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): b
 export function startsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
   const pending = [node];
   for (const item of pending) {
-    const resolved = resolveConstant(context, item) ?? item;
+    const resolved = resolveConstant(context, item);
     const text = stringValue(resolved);
     if (text !== undefined) {
       return text === '' || '.@/'.includes(text[0] ?? '');

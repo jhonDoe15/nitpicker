@@ -15,6 +15,22 @@ import {
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
+
+const OMITTED_WITHOUT_ENGINE_PATTERNS = [
+  'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,',
+  'FindNakedNotify,FindUnsyncGet,SynchronizeAndNullCheckField,ReadReturnShouldBeChecked,',
+  'ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,',
+  'FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,',
+  'WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,',
+  'StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,',
+  'FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,',
+  'EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,',
+  'WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,',
+  'DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,',
+  'FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock,FindOpenStream,',
+  'FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,',
+  'LdapInjectionDetector',
+].join('');
 const environment = { NITPICKER_ENGINE: process.execPath };
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
@@ -268,7 +284,12 @@ describe('spotbugsOnEngine', () => {
     expect(spotbugsOnEngine(lombokPlan, environment, { run })).toStrictEqual([]);
     expect(
       spotbugsOnEngine({ ...lombokPlan, lombokVersion: '1.18.34' }, environment, { run }),
-    ).not.toStrictEqual([]);
+    ).toStrictEqual([
+      '-omitVisitors',
+      OMITTED_WITHOUT_ENGINE_PATTERNS,
+      '-exclude',
+      path.join(plan.reportDir, EXCLUDE_FILE),
+    ]);
     expect(started).toHaveLength(1);
   });
 

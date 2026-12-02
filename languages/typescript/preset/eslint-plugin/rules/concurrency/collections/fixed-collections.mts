@@ -127,7 +127,7 @@ function chunkerName(call: TSESTree.CallExpression): string | undefined {
 
 function isChunkCall(context: Context, node: TSESTree.Node): boolean {
   const target = resolveConstant(context, skipped(node));
-  if (target?.type !== AST_NODE_TYPES.CallExpression) {
+  if (target.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
   const [, size] = target.arguments;

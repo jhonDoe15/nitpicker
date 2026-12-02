@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll } from '../test-support/engine-stub.mts';
 
@@ -43,7 +43,7 @@ describe('plugins bridged from the lint policy into oxlint', () => {
     const bridged = await bridgedPlugin({ namespace: 'custom', alias: 'bridged', ruleNames: [] });
 
     expect(bridged.meta).toEqual({ name: 'bridged' });
-    expect(Object.keys(Object(bridged.rules))).toEqual(['checked']);
+    expect(Object.keys(fieldsOf(bridged.rules))).toEqual(['checked']);
   });
 
   it('hands over ESLint core rules by name', async () => {

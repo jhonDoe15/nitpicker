@@ -7,9 +7,13 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'typeRoots' }] };
 }
 
-let deepTarget = 'tmpdir()';
-for (let level = 0; level < 10; level += 1) {
-  deepTarget = `path.join(${deepTarget}, 'tsconfig.json')`;
+const DEPTH = 10;
+
+function deepTarget(): string {
+  return Array.from({ length: DEPTH }).reduce<string>(
+    (target) => `path.join(${target}, 'tsconfig.json')`,
+    'tmpdir()',
+  );
 }
 
 tester.run('require-moved-tsconfig-type-roots', rule, {
@@ -49,7 +53,7 @@ tester.run('require-moved-tsconfig-type-roots', rule, {
      const config = { extends: configPath };
      Object.assign(config, extra);
      writeFileSync(path.join(folder, 'tsconfig.json'), JSON.stringify(config));`,
-    `writeFileSync(${deepTarget}, JSON.stringify({ extends: configPath }));`,
+    `writeFileSync(${deepTarget()}, JSON.stringify({ extends: configPath }));`,
   ],
   invalid: [
     invalid(`const folder = mkdtempSync(path.join(tmpdir(), 'x-'));

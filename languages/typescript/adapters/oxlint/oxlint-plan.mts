@@ -75,11 +75,19 @@ async function lintPlan(root: string, globs: readonly string[]) {
 
 type ConfigOf = (file: string) => Promise<unknown>;
 
+type FilePlan = {
+  readonly groups: readonly Group[];
+  readonly noInlineConfig: readonly string[];
+  readonly typedPluginRules: readonly string[];
+  readonly ruleMessages: Record<string, unknown>;
+  readonly endToEndRoot?: string;
+};
+
 export async function filePlan(
   root: string,
   globs: readonly string[],
   resolver: () => Promise<ConfigOf>,
-) {
+): Promise<FilePlan> {
   let configOf: ConfigOf | undefined;
   const plan: Plan = {
     groups: new Map(),

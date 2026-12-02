@@ -155,7 +155,7 @@ function objectState(
   );
   const resolvable = spreads.every(
     (entry) =>
-      unwrapped(resolveConstant(context, unwrapped(entry.argument)))?.type ===
+      unwrapped(resolveConstant(context, unwrapped(entry.argument))).type ===
       AST_NODE_TYPES.ObjectExpression,
   );
   return resolvable ? MISSING : UNKNOWN;
@@ -171,13 +171,13 @@ export function configState(
   }
   const resolved = unwrapped(resolveConstant(context, unwrapped(node)));
   if (
-    resolved?.type === AST_NODE_TYPES.Literal ||
-    resolved?.type === AST_NODE_TYPES.TemplateLiteral ||
+    resolved.type === AST_NODE_TYPES.Literal ||
+    resolved.type === AST_NODE_TYPES.TemplateLiteral ||
     isUrlType(context, node)
   ) {
     return 'url';
   }
-  if (resolved?.type !== AST_NODE_TYPES.ObjectExpression) {
+  if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {
     return isAbsent(context, resolved) ? MISSING : UNKNOWN;
   }
   const state = objectState(context, resolved, keys);
@@ -201,7 +201,7 @@ export function configNodes(
     .slice(0, 2)
     .find(
       (argument) =>
-        unwrapped(resolveConstant(context, unwrapped(argument)))?.type ===
+        unwrapped(resolveConstant(context, unwrapped(argument))).type ===
         AST_NODE_TYPES.ObjectExpression,
     );
   return object === undefined ? [args[1]] : [object];

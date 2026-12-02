@@ -175,7 +175,7 @@ function verdictOf(env: SafeEnv, node: Node, depth: number): Verdict {
     return true;
   }
   const target = unwrapped(resolveConstant(env.context, named));
-  if (target === undefined || depth > MAX_DEPTH) {
+  if (depth > MAX_DEPTH) {
     return false;
   }
   if (target.type === AST_NODE_TYPES.Literal || stringValue(target) !== undefined) {

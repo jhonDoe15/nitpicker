@@ -141,7 +141,7 @@ function isRequestCall(node: TSESTree.CallExpression): boolean {
 }
 
 function isRelativeText(context: Context, node: TSESTree.Node): boolean {
-  const value = unwrapOf(resolveConstant(context, node) ?? node, ASSERTION_FORMS);
+  const value = unwrapOf(resolveConstant(context, node), ASSERTION_FORMS);
   if (value.type === AST_NODE_TYPES.TemplateLiteral) {
     const [first] = value.expressions;
     return (

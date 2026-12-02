@@ -97,7 +97,7 @@ function isNamedPathValue(context: RuleContext, written: TSESTree.Node, value: T
 function pathOutcome(walk: Walk, { node, depth }: Pending): boolean | Pending[] {
   const { context, imported } = walk;
   const written = unwrapOf(node, ASSERTION_FORMS);
-  const value = unwrapOf(resolveConstant(context, written) ?? written, ASSERTION_FORMS);
+  const value = unwrapOf(resolveConstant(context, written), ASSERTION_FORMS);
   if (written.type === AST_NODE_TYPES.Identifier && isNamedPath(written)) {
     return isNamedPathValue(context, written, value);
   }

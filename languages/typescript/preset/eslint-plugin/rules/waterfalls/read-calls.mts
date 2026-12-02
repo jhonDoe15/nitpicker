@@ -139,7 +139,7 @@ export function readStatement(
 function declaredInit(
   root: TSESTree.Identifier,
   sourceCode: TSESLint.SourceCode,
-): TSESTree.Expression | null | undefined {
+): TSESTree.VariableDeclarator['init'] | undefined {
   const definition = findVariable({ sourceCode }, root, root.name)?.defs[0];
   return definition?.node.type === AST_NODE_TYPES.VariableDeclarator
     ? definition.node.init

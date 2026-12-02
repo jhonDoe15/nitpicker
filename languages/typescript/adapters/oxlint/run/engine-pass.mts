@@ -60,10 +60,12 @@ function isEngineRequests(value: unknown): value is EngineRequests {
   );
 }
 
-async function engineRequests(): Promise<EngineRequests> {
-  const loaded: unknown = await import(
-    checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href
-  );
+function importEngineRequests(): Promise<unknown> {
+  return import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href);
+}
+
+async function engineRequests(load: () => Promise<unknown>): Promise<EngineRequests> {
+  const loaded = await load();
   if (!isEngineRequests(loaded)) {
     throw new Error(`${REQUESTS_MODULE} does not export the engine requests`);
   }
@@ -265,15 +267,18 @@ function replayRow({ file, rule, line, column, message, end, conditions }: Engin
 }
 
 export async function withEngineLint<Result>(
-  pass: Omit<EnginePass, 'directory' | 'requests'>,
+  pass: Omit<EnginePass, 'directory' | 'requests'> & {
+    readonly loadRequests?: () => Promise<unknown>;
+  },
   lint: (engine: EngineLint) => Promise<Result>,
 ): Promise<Result> {
-  const requests = await engineRequests();
+  const { loadRequests = importEngineRequests, ...engine } = pass;
+  const requests = await engineRequests(loadRequests);
   const directory = trackTemporaryPath(
     await mkdtemp(path.join(tmpdir(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(engineLint({ ...pass, directory, requests }));
+    return await lint(engineLint({ ...engine, directory, requests }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

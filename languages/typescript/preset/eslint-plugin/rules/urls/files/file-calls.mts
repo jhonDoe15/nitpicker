@@ -81,7 +81,7 @@ export function readCallPath(node: TSESTree.CallExpression): TSESTree.Node | und
 const CONFIG_NAME =
   /^(?:options|opts|config|configuration|settings|params|args|input|ctx|context)$|config|option|setting/iu;
 function endsWithFileName(context: SourceContext, node: TSESTree.Node): boolean {
-  const value = unwrapOf(resolveConstant(context, node) ?? node, ASSERTION_FORMS);
+  const value = unwrapOf(resolveConstant(context, node), ASSERTION_FORMS);
   if (value.type === AST_NODE_TYPES.TemplateLiteral) {
     return FILE_EXTENSION.test(value.quasis.at(-1)?.value.cooked ?? '');
   }
@@ -134,7 +134,7 @@ function isIterationVariable(context: SourceContext, node: TSESTree.Identifier):
 }
 
 export function isConfiguredPath(context: SourceContext, node: TSESTree.Node): boolean {
-  const value = unwrapOf(resolveConstant(context, node) ?? node, ASSERTION_FORMS);
+  const value = unwrapOf(resolveConstant(context, node), ASSERTION_FORMS);
   if (value.type === AST_NODE_TYPES.Identifier) {
     return isIterationVariable(context, value);
   }

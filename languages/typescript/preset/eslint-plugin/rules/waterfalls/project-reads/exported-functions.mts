@@ -27,7 +27,7 @@ function declaredConstFunction(
 }
 
 function declaredFunction(
-  declaration: TSESTree.Node | null | undefined,
+  declaration: TSESTree.Node | TSESTree.ExportNamedDeclaration['declaration'] | undefined,
   name: string,
 ): FunctionNode | undefined {
   if (declaration?.type === AST_NODE_TYPES.FunctionDeclaration) {

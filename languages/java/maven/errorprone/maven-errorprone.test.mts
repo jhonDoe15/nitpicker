@@ -119,15 +119,15 @@ describe('processorOutput', () => {
       test: { compilerArgs: [], ...LEVEL, generatedSources: 'gen-tests' },
     };
 
-    expect(processorOutput(module, compiler, false)).toBe(compiler.generatedSources);
-    expect(processorOutput(module, compiler, true)).toBe(path.join(basedir, 'gen-tests'));
+    expect(processorOutput(module, compiler, 'main')).toBe(compiler.generatedSources);
+    expect(processorOutput(module, compiler, 'test')).toBe(path.join(basedir, 'gen-tests'));
   });
 
   it("falls back to Maven's default folders next to the class folder", () => {
-    expect(processorOutput(module, { test: undefined }, false)).toBe(
+    expect(processorOutput(module, { test: undefined }, 'main')).toBe(
       path.join(basedir, 'target', 'generated-sources', 'annotations'),
     );
-    expect(processorOutput(module, { test: undefined }, true)).toBe(
+    expect(processorOutput(module, { test: undefined }, 'test')).toBe(
       path.join(basedir, 'target', 'generated-test-sources', 'test-annotations'),
     );
   });

@@ -125,7 +125,7 @@ function timeOf(value: TSESTree.Node, results: readonly TimeKind[]): TimeKind {
 }
 
 function resolved(context: SourceContext, node: TSESTree.Node): TSESTree.Node {
-  return resolveConstant(context, unwrapOf(node, ASSERTION_FORMS)) ?? node;
+  return resolveConstant(context, unwrapOf(node, ASSERTION_FORMS));
 }
 
 function timeKind(context: SourceContext, node: TSESTree.Node): TimeKind {

@@ -201,7 +201,7 @@ describe('withoutLombokWrites', () => {
   it('keeps class-based patterns only when the compiled classes are read', () => {
     const patterns = ['SING_X', 'AT_X', 'UG_X', 'NP_X'];
 
-    expect(withoutLombokWrites(patterns, true)).toStrictEqual(['SING_X', 'UG_X', 'NP_X']);
-    expect(withoutLombokWrites(patterns, false)).toStrictEqual(['NP_X']);
+    expect(withoutLombokWrites(patterns, 'compiled')).toStrictEqual(['SING_X', 'UG_X', 'NP_X']);
+    expect(withoutLombokWrites(patterns, 'uncompiled')).toStrictEqual(['NP_X']);
   });
 });

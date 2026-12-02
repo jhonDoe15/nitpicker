@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import {
   CONSTRUCTOR,
   classOf,
@@ -9,9 +9,9 @@ import {
   placeName,
   relativeName,
   withoutPackage,
-} from './names/spotbugs-names.mts';
-import { PLACED } from './spotbugs-placed.mts';
-import { placesByArguments, placesByName, type Placed } from './typed/placement.mts';
+} from '../names/spotbugs-names.mts';
+import { PLACED } from '../spotbugs-placed.mts';
+import { placesByArguments, placesByName, type Placed } from '../typed/placement.mts';
 
 export type EngineSpotbugsFinding = {
   readonly file: string;

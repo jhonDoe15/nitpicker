@@ -75,11 +75,14 @@ function extendsSibling(config: TSESTree.ObjectExpression): boolean {
 }
 
 function accessRoot(identifier: TSESTree.Node): TSESTree.Node {
-  let root = identifier;
-  while (root.parent?.type === AST_NODE_TYPES.MemberExpression && root.parent.object === root) {
-    root = root.parent;
+  const chain = [identifier];
+  for (const current of chain) {
+    const { parent } = current;
+    if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === current) {
+      chain.push(parent);
+    }
   }
-  return root;
+  return chain.at(-1) ?? identifier;
 }
 
 function isMutated(context: SourceContext, node: TSESTree.Node | undefined): boolean {

@@ -121,7 +121,7 @@ const FAKE_APIS: Readonly<Record<string, string>> = {
     '  ensureInitialized() {}',
     '  close() {}',
     '  updateSnapshot({ openProjects: [configFileName] }) {',
-    '    const other = `${configFileName}.other`;',
+    "    const other = configFileName + '.other';",
     "    const opened = { configFileName: other, program, compilerOptions: {}, rootFiles: ['src/a.ts'] };",
     '    return { getProjects: () => [opened] };',
     '  }',

@@ -1,28 +1,25 @@
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { removedAfterAll } from '../../../adapters/oxlint/test-support/engine-stub.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
+import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
 import type { EngineLinted } from './engine-lint.mts';
 import { lintPolicy } from './policy-lint.mts';
 
-type Route = { engine: string | undefined; linted: EngineLinted | undefined };
-const route = vi.hoisted((): Route => ({ engine: undefined, linted: undefined }));
+type Route = { eslint?: { engine: string }; linted?: EngineLinted };
 
-vi.mock('./engine-lint.mts', () => ({ lintWithEngine: () => Promise.resolve(route.linted) }));
-
-vi.mock('../../../adapters/typed/head-policy.mts', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../adapters/typed/head-policy.mts')>();
+function routesOf(route: Route) {
   return {
-    ...original,
-    readHeadPolicy: () => {
-      const policy = original.readHeadPolicy();
+    engine: () => Promise.resolve(route.linted),
+    headPolicy: () => {
+      const policy = readHeadPolicy();
       return {
         ...policy,
-        tools: { ...policy.tools, eslint: { ...policy.tools.eslint, engine: route.engine } },
+        tools: { ...policy.tools, eslint: { ...policy.tools.eslint, ...route.eslint } },
       };
     },
   };
-});
+}
 
 const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 const root = createProject('coding-standards-routes-', {
@@ -33,18 +30,14 @@ removedAfterAll(root);
 const files = ['src/a.ts', 'src/b.ts'].map((file) => path.join(root, file));
 const engineResult = { filePath: files[1] ?? '', messages: [] };
 
-afterEach(() => {
-  route.engine = undefined;
-  route.linted = undefined;
-});
-
-async function linted(): Promise<readonly [string, boolean][]> {
+async function linted(route: Route): Promise<readonly [string, boolean][]> {
   const results = await lintPolicy({
     root,
     policyRoot,
     files,
     environment: {},
     nativeFrom: Infinity,
+    routes: routesOf(route),
   });
   return results.map(({ filePath, messages }) => [
     path.relative(root, filePath),
@@ -54,32 +47,46 @@ async function linted(): Promise<readonly [string, boolean][]> {
 
 describe('the route a coding-standards lint takes', () => {
   it('lints with ESLint when the head policy asks for it', async () => {
-    route.engine = 'eslint';
-    route.linted = { results: [engineResult], unparsed: [] };
+    const route = {
+      eslint: { engine: 'eslint' },
+      linted: { results: [engineResult], unparsed: [] },
+    };
 
-    expect(await linted()).toEqual([
+    expect(await linted(route)).toEqual([
       ['src/a.ts', true],
       ['src/b.ts', false],
     ]);
   });
 
   it('keeps the engine results and lints only the files the engine could not parse with ESLint', async () => {
-    route.linted = { results: [engineResult], unparsed: [files[0] ?? ''] };
+    const route = { linted: { results: [engineResult], unparsed: [files[0] ?? ''] } };
 
-    expect(await linted()).toEqual([
+    expect(await linted(route)).toEqual([
       ['src/a.ts', true],
       ['src/b.ts', false],
     ]);
   });
 
   it('keeps the engine results alone when it parsed every file', async () => {
-    route.linted = { results: [engineResult], unparsed: [] };
+    const route = { linted: { results: [engineResult], unparsed: [] } };
 
-    expect(await linted()).toEqual([['src/b.ts', false]]);
+    expect(await linted(route)).toEqual([['src/b.ts', false]]);
+  });
+
+  it('lints nothing when no file is given', async () => {
+    const results = await lintPolicy({
+      root,
+      policyRoot,
+      files: [],
+      environment: {},
+      routes: routesOf({ eslint: { engine: 'eslint' } }),
+    });
+
+    expect(results).toEqual([]);
   });
 
   it('lints without the engine when the engine does not run', async () => {
-    expect(await linted()).toEqual([
+    expect(await linted({})).toEqual([
       ['src/a.ts', true],
       ['src/b.ts', false],
     ]);

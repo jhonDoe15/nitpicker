@@ -9,11 +9,12 @@ import { calleeNameOf, unwrapped } from '../../typed/syntax-views.mts';
 import { innermostRepeat, type Repeat } from '../support/loop-invariance.mts';
 import { collectionValuedTarget } from './collection-values.mts';
 
+type PatternElement = TSESTree.ArrayPattern['elements'][number] | TSESTree.Node;
 type Merge = { readonly target: TSESTree.Node; readonly sources: TSESTree.Node };
 
 function namedPair(
-  key: TSESTree.Node | null | undefined,
-  value: TSESTree.Node | null | undefined,
+  key: PatternElement | undefined,
+  value: PatternElement | undefined,
 ): readonly [string, string] | undefined {
   return key?.type === AST_NODE_TYPES.Identifier && value?.type === AST_NODE_TYPES.Identifier
     ? [key.name, value.name]

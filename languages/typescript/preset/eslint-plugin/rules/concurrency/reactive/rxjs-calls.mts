@@ -121,14 +121,13 @@ export function isUnlimited(context: Context, node: TSESTree.Node | undefined): 
   }
   const target = skipped(resolveConstant(context, skipped(node)));
   const infinite =
-    (target?.type === AST_NODE_TYPES.Identifier &&
+    (target.type === AST_NODE_TYPES.Identifier &&
       target.name === 'Infinity' &&
       (findVariable(context, target, 'Infinity')?.defs.length ?? 0) === 0) ||
-    (target?.type === AST_NODE_TYPES.MemberExpression &&
-      memberName(target) === 'POSITIVE_INFINITY');
+    (target.type === AST_NODE_TYPES.MemberExpression && memberName(target) === 'POSITIVE_INFINITY');
   return (
     infinite ||
-    (target !== undefined && isUndefined(context, target)) ||
+    isUndefined(context, target) ||
     constantNumber(context, node) === Number.POSITIVE_INFINITY
   );
 }
@@ -156,17 +155,17 @@ function isCollection(context: Context, node: TSESTree.Node): boolean {
     return typed === 'yes';
   }
   const target = skipped(resolveConstant(context, skipped(node)));
-  if (target?.type === AST_NODE_TYPES.ArrayExpression) {
+  if (target.type === AST_NODE_TYPES.ArrayExpression) {
     return true;
   }
-  if (target?.type === AST_NODE_TYPES.CallExpression) {
+  if (target.type === AST_NODE_TYPES.CallExpression) {
     const callee = skipped(target.callee);
     return (
       callee.type === AST_NODE_TYPES.MemberExpression && ARRAY_RESULTS.has(memberName(callee) ?? '')
     );
   }
   return (
-    target?.type === AST_NODE_TYPES.Identifier || target?.type === AST_NODE_TYPES.MemberExpression
+    target.type === AST_NODE_TYPES.Identifier || target.type === AST_NODE_TYPES.MemberExpression
   );
 }
 

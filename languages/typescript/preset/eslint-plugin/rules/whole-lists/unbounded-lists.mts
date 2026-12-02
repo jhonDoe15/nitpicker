@@ -100,7 +100,7 @@ function identifierExpansion(context: SourceContext, node: TSESTree.Identifier):
     return { unbounded: filledInLoop(context, node, array.declarator), next: [array.init] };
   }
   const value = resolveConstant(context, node);
-  if (value !== undefined && FIXED_VALUES.has(value.type)) {
+  if (FIXED_VALUES.has(value.type)) {
     return { unbounded: false, next: [value] };
   }
   return { unbounded: isListWord(node.name), next: [] };

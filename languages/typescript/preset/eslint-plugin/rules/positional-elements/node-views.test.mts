@@ -31,13 +31,34 @@ function functionOf(code: string): TSESTree.FunctionDeclaration {
   return statement;
 }
 
+function arrowOf(code: string): TSESTree.ArrowFunctionExpression {
+  const expression = expressionOf(code);
+  if (expression.type !== AST_NODE_TYPES.ArrowFunctionExpression) {
+    throw new TypeError('Expected an arrow function.');
+  }
+  return expression;
+}
+
+function identifierOf(code: string): TSESTree.Identifier {
+  const expression = expressionOf(code);
+  if (expression.type !== AST_NODE_TYPES.Identifier) {
+    throw new TypeError('Expected an identifier.');
+  }
+  return expression;
+}
+
+function stringLiteralOf(code: string): TSESTree.StringLiteral {
+  const expression = expressionOf(code);
+  if (!isStringLiteral(expression)) {
+    throw new TypeError('Expected a string literal.');
+  }
+  return expression;
+}
+
 describe('soleBodyValue', () => {
   it('returns an expression body as it is', () => {
-    const arrow = expressionOf('(() => 1)');
-    expect(arrow.type).toBe(AST_NODE_TYPES.ArrowFunctionExpression);
-    if (arrow.type === AST_NODE_TYPES.ArrowFunctionExpression) {
-      expect(soleBodyValue(arrow, 'ReturnStatement')).toBe(arrow.body);
-    }
+    const arrow = arrowOf('(() => 1)');
+    expect(soleBodyValue(arrow, 'ReturnStatement')).toBe(arrow.body);
   });
 
   it('returns the value of a single matching statement', () => {
@@ -67,9 +88,11 @@ describe('soleBodyValue', () => {
   });
 });
 
+const TEMPLATE_SOURCE = `\`\${a}-\${b}\``;
+
 describe('compositeOperands', () => {
   it('lists template expressions and binary operands', () => {
-    expect(compositeOperands(expressionOf('`${a}-${b}`'))).toHaveLength(2);
+    expect(compositeOperands(expressionOf(TEMPLATE_SOURCE))).toHaveLength(2);
     expect(compositeOperands(expressionOf('a + b'))).toHaveLength(2);
     expect(compositeOperands(expressionOf('a'))).toBeUndefined();
   });
@@ -77,12 +100,8 @@ describe('compositeOperands', () => {
 
 describe('nameText', () => {
   it('reads identifier names and string literal values', () => {
-    const identifier = expressionOf('name');
-    const literal = expressionOf("'quoted'");
-    if (identifier.type === AST_NODE_TYPES.Identifier && isStringLiteral(literal)) {
-      expect(nameText(identifier)).toBe('name');
-      expect(nameText(literal)).toBe('quoted');
-    }
+    expect(nameText(identifierOf('name'))).toBe('name');
+    expect(nameText(stringLiteralOf("'quoted'"))).toBe('quoted');
   });
 });
 

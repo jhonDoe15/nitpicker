@@ -1,8 +1,9 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import type { Layout } from '../../typed/head-policy.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
+import { parseJson } from '../../../../../shared/values/readers.mts';
+import type { Layout } from '../../typed/head-policy.mts';
 
 type ProgramContext = {
   readonly ts: typeof TypeScript;
@@ -78,7 +79,7 @@ export type ProgramFileLists = {
 
 function readConfig(configPath: string): object | undefined {
   const text = readFileSync(configPath, 'utf8');
-  const config = valueOr((): unknown => JSON.parse(text), undefined);
+  const config = valueOr((): unknown => parseJson(text), undefined);
   return typeof config === 'object' && config !== null ? config : undefined;
 }
 

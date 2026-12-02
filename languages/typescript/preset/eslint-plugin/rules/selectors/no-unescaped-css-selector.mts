@@ -89,7 +89,7 @@ function isSafeValue(context: Context, node: TSESTree.Node): boolean {
     return true;
   }
   const constant = resolveConstant(context, plain);
-  if (constant?.type === AST_NODE_TYPES.Literal && typeof constant.value === 'number') {
+  if (constant.type === AST_NODE_TYPES.Literal && typeof constant.value === 'number') {
     return true;
   }
   const text = stringValue(constant);

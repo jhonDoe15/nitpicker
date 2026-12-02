@@ -90,11 +90,11 @@ function spawnsInStage(
   argument: TSESTree.Node,
 ): boolean {
   const value = resolveConstant(context, argument);
-  if (value?.type === AST_NODE_TYPES.ObjectExpression) {
+  if (value.type === AST_NODE_TYPES.ObjectExpression) {
     const cwd = propertyNamed(value, 'cwd');
     return cwd !== undefined && inTemp(context, cwd.value) && runsResolvingTool(context, call);
   }
-  if (value?.type !== AST_NODE_TYPES.ArrayExpression) {
+  if (value.type !== AST_NODE_TYPES.ArrayExpression) {
     return false;
   }
   return value.elements.some((element, index) => {

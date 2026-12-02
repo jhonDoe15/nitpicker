@@ -24,7 +24,7 @@ function isKeyed(node: TSESTree.Node, key: string): node is Member {
 function isNullPrototype(context: Context, node: TSESTree.Node): boolean {
   const value = resolveConstant(context, node);
   return (
-    value?.type === AST_NODE_TYPES.CallExpression &&
+    value.type === AST_NODE_TYPES.CallExpression &&
     value.callee.type === AST_NODE_TYPES.MemberExpression &&
     nameOf(value.callee.property) === 'create' &&
     nameOf(value.callee.object) === 'Object'

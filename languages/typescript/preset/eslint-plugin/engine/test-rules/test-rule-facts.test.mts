@@ -44,7 +44,11 @@ describe('facts of the test rules on the engine', () => {
   it('gives the words of the chosen runner', () => {
     expect(
       factsOf('no-fixed-sleep-synchronization', '/project/test/a.test.ts', [{ runner: 'node' }]),
-    ).toMatchObject({ 'advance-fake-time': 'mock.timers.tick', fixture: 'false' });
+    ).toEqual({
+      'wait-on-condition': 'an awaited event or promise, or mock.timers.tick',
+      'advance-fake-time': 'mock.timers.tick',
+      fixture: 'false',
+    });
   });
 
   it('passes on whether tests run concurrently by default', () => {
@@ -58,14 +62,20 @@ describe('facts of the test rules on the engine', () => {
   it('passes on whether network calls are checked', () => {
     expect(
       factsOf('no-real-time-random-or-network', '/project/test/a.test.ts', [{ network: true }]),
-    ).toMatchObject({ network: 'true' });
+    ).toEqual({
+      'fake-clock': '`vi.useFakeTimers()` and `vi.setSystemTime(...)`',
+      'fix-random': '`vi.spyOn(Math, "random")`',
+      network: 'true',
+    });
   });
 
   it('tells a file the runner collects from one it does not', () => {
-    expect(factsOf('no-uncollected-tests', '/project/test/a.test.ts')).toMatchObject({
+    expect(factsOf('no-uncollected-tests', '/project/test/a.test.ts')).toEqual({
+      'collect-it': 'Rename it `*.test.ts` (or `*.spec.ts`).',
       collected: 'true',
     });
-    expect(factsOf('no-uncollected-tests', '/project/test/helpers/a.ts')).toMatchObject({
+    expect(factsOf('no-uncollected-tests', '/project/test/helpers/a.ts')).toEqual({
+      'collect-it': 'Rename it `*.test.ts` (or `*.spec.ts`).',
       collected: 'false',
     });
   });

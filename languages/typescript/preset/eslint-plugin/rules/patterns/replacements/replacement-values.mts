@@ -98,7 +98,7 @@ function structurePlan(target: Node): Plan {
 function planFor(env: ReplacementEnv, { node, depth }: Visit): Plan {
   const { context, typeOf } = env;
   const target = unwrapped(resolveConstant(context, unwrapped(node)));
-  if (target === undefined || depth > MAX_DEPTH) {
+  if (depth > MAX_DEPTH) {
     return UNSAFE;
   }
   if (stringValue(target) !== undefined || isPlainType(typeOf(target))) {

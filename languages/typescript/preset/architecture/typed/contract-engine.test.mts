@@ -154,9 +154,14 @@ writeFileSync(
 chmodSync(stub, 0o755);
 const STUB = { ...process.env, NITPICKER_ENGINE: stub, NITPICKER_TYPED_ENGINE: 'required' };
 
+const PINNED = { types: [], lib: ['ES2022'] };
+
 function projectWith(compilerOptions: object): string {
   const root = mkdtempSync(path.join(stubRoot, 'project-'));
-  writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions }));
+  writeFileSync(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: { ...PINNED, ...compilerOptions } }),
+  );
   return path.join(root, 'tsconfig.json');
 }
 
@@ -174,7 +179,10 @@ describe.skipIf(process.platform === 'win32' || nativeCompilerPath() === undefin
         sourceRoot: path.resolve('/project'),
         findings: [{ file: path.join('src', 'a.ts'), contract: 'Port', method: 'save' }],
       });
-      expect(seen()).toEqual([config, JSON.stringify({ compilerOptions: { strict: true } })]);
+      expect(seen()).toEqual([
+        config,
+        JSON.stringify({ compilerOptions: { ...PINNED, strict: true } }),
+      ]);
     });
 
     it('hands a translated config for options TypeScript 7 removed and removes it after', () => {
@@ -184,7 +192,13 @@ describe.skipIf(process.platform === 'win32' || nativeCompilerPath() === undefin
 
       expect(path.dirname(String(project))).toBe(path.dirname(config));
       expect(project).not.toBe(config);
-      expect(JSON.parse(String(text))).toMatchObject({ extends: './tsconfig.json' });
+      expect(JSON.parse(String(text))).toEqual({
+        extends: './tsconfig.json',
+        compilerOptions: {
+          baseUrl: null,
+          paths: { '*': [path.join(path.dirname(config), 'src', '*')] },
+        },
+      });
       expect(readdirSync(path.dirname(config))).toEqual(['tsconfig.json']);
     });
 
@@ -198,7 +212,10 @@ describe.skipIf(process.platform === 'win32' || nativeCompilerPath() === undefin
       );
       engineUnusedMethods(config, STUB);
 
-      expect(seen()).toEqual([config, JSON.stringify({ compilerOptions: { baseUrl: 'src' } })]);
+      expect(seen()).toEqual([
+        config,
+        JSON.stringify({ compilerOptions: { ...PINNED, baseUrl: 'src' } }),
+      ]);
     });
   },
 );

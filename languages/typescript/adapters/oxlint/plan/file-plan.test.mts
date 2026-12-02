@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { filePlan } from '../oxlint-plan.mts';
 
+const PINNED_LIB = { types: [], lib: ['ES2022'] };
 const METADATA_RULE = '@typescript-eslint/consistent-type-imports';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-plan-'));
@@ -17,9 +18,11 @@ const SOURCES: Readonly<Record<string, string>> = {
   'src/f.ts': 'export const f = 1;\n',
   'src/g.ts': 'export const g = 1;\n',
   'tsconfig.json': JSON.stringify({
-    compilerOptions: { experimentalDecorators: true, emitDecoratorMetadata: true },
+    compilerOptions: { ...PINNED_LIB, experimentalDecorators: true, emitDecoratorMetadata: true },
   }),
-  'tsconfig.plain.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true } }),
+  'tsconfig.plain.json': JSON.stringify({
+    compilerOptions: { ...PINNED_LIB, experimentalDecorators: true },
+  }),
 };
 for (const [file, text] of Object.entries(SOURCES)) {
   writeFileSync(path.join(root, file), text);

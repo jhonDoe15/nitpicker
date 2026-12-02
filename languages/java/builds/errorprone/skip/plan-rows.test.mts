@@ -123,8 +123,9 @@ describe('recompiledHandBacks', () => {
     expect(recompiledHandBacks(set, [suggested, plain, other])).toStrictEqual(new Map());
   });
 
-  it('hands back the suggestions of recompiled checks when javac warnings decide them', () => {
-    for (const argument of ['-Werror', '-Xlint:all', '-Xlint']) {
+  it.each(['-Werror', '-Xlint:all', '-Xlint'])(
+    'hands back the suggestions of recompiled checks when javac warnings decide them (%s)',
+    (argument) => {
       const set = argumentSetOf(
         [`--project-arg=${argument}`, '--sources', 'A.java', ''].join('\n'),
       );
@@ -132,8 +133,8 @@ describe('recompiledHandBacks', () => {
       expect(recompiledHandBacks(set, [suggested, plain, other])).toStrictEqual(
         new Map([['A.java', ['StaticMockMember']]]),
       );
-    }
-  });
+    },
+  );
 });
 
 describe('lombokRewritesOf', () => {

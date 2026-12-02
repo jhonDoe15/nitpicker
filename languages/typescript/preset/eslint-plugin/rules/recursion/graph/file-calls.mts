@@ -33,7 +33,9 @@ export function descendants(root: TSESTree.Node): TSESTree.Node[] {
   return [...depthFirst<TSESTree.Node>(root, nodeChildren)];
 }
 
-function isCallable(node: TSESTree.Node | null | undefined): node is Callable {
+function isCallable(
+  node: TSESTree.Node | TSESTree.VariableDeclarator['init'] | undefined,
+): node is Callable {
   return (
     node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
     node?.type === AST_NODE_TYPES.FunctionExpression ||

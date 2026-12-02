@@ -57,8 +57,7 @@ export function usesDefaultLocale(context: SourceContext, node: Call): boolean {
   }
   const value = resolveConstant(context, locale);
   return (
-    value !== undefined &&
-    (globalName(context, value, 'undefined') ||
-      (value.type === AST_NODE_TYPES.ArrayExpression && value.elements.length === 0))
+    globalName(context, value, 'undefined') ||
+    (value.type === AST_NODE_TYPES.ArrayExpression && value.elements.length === 0)
   );
 }
