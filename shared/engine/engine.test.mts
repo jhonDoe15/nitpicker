@@ -1,15 +1,20 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { engineCandidates, findEngine } from './engine-binary.mts';
 import {
   engineFindings,
+  engineTrace,
+  fallbackLines,
   parsedFiles,
   readEngineLines,
   readEngineLinesSync,
+  traceLines,
 } from './engine-rows.mts';
-import { runEngine, runEngineSync } from './engine-run.mts';
+import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
+
+const ENGINE_WAIT_MS = 60_000;
 
 const parsedLine: (text: string) => unknown = JSON.parse;
 const host = { platform: 'linux', arch: 'x64', root: '/package' };
@@ -54,8 +59,38 @@ describe('running the engine', () => {
     expect(await runEngine(['-e', script], { binary: node })).toEqual(expected);
   });
 
+  it('lets the caller work while the engine runs, then collects status, stderr and the report', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-start-'));
+    const marker = path.join(directory, 'marker');
+    const script = `require("fs").writeFileSync(${JSON.stringify(marker)}, "x"); process.stderr.write("why"); process.exit(3)`;
+    try {
+      const wait = startEngine(['-e', script], {
+        binary: node,
+        environment: { ...process.env },
+        timeoutMs: ENGINE_WAIT_MS,
+      });
+      expect(wait()).toEqual({ status: 3, stdout: '', stderr: 'why' });
+      expect(readFileSync(marker, 'utf8')).toBe('x');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('gives up on an engine that outlives the deadline, reporting it did not finish', () => {
+    const wait = startEngine(['-e', 'setTimeout(() => undefined, 2000)'], {
+      binary: node,
+      environment: { ...process.env },
+      timeoutMs: 50,
+    });
+
+    expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
+  });
+
   it('reports a binary that cannot start as a run without status', async () => {
     const missing = path.join(tmpdir(), 'no-such-nitpicker-engine');
+    expect(
+      startEngine([], { binary: missing, environment: {}, timeoutMs: ENGINE_WAIT_MS })().status,
+    ).toBeUndefined();
     expect(runEngineSync([], { binary: missing }).status).toBeUndefined();
     expect((await runEngine([], { binary: missing })).status).toBeUndefined();
   });
@@ -68,6 +103,40 @@ describe('reading what the engine wrote', () => {
     ]);
     expect(() => engineFindings([['a.ts', 'nitpicker/x', '3', 5, 'why']])).toThrow(TypeError);
     expect(() => engineFindings({})).toThrow(TypeError);
+  });
+
+  it.each([
+    [[1, 'nitpicker/x', 3, 5, 'why']],
+    [['a.ts', 2, 3, 5, 'why']],
+    [['a.ts', 'nitpicker/x', 3, '5', 'why']],
+    [['a.ts', 'nitpicker/x', 3, 5, 6]],
+    ['a.ts'],
+  ])('rejects the row %j, which is not a finding', (row) => {
+    expect(() => engineFindings([row])).toThrow(
+      `nitpicker-engine wrote a row that is not a finding: ${JSON.stringify(row)}`,
+    );
+  });
+
+  it('reads the end and the conditions of a row', () => {
+    expect(
+      engineFindings([
+        ['a.ts', 'nitpicker/x', 3, 5, 'why', 4, 1, [['kind', 'value'], ['bare'], []]],
+      ]),
+    ).toEqual([
+      {
+        file: 'a.ts',
+        rule: 'nitpicker/x',
+        line: 3,
+        column: 5,
+        message: 'why',
+        end: { line: 4, column: 1 },
+        conditions: [
+          ['kind', 'value'],
+          ['bare', ''],
+          ['', ''],
+        ],
+      },
+    ]);
   });
 
   it('keeps only the files the engine could parse', () => {
@@ -98,5 +167,43 @@ describe('reading what the engine wrote', () => {
     const values = [...readEngineLinesSync(file, parsedLine)];
     rmSync(directory, { recursive: true });
     expect(values).toEqual([{ file: 'a.ts' }, { text: long }, { file: 'b.ts' }]);
+  });
+});
+
+describe('tracing the files that fall back to ESLint', () => {
+  const findings = [
+    { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+    {
+      file: 'b.ts',
+      rule: '!types',
+      line: 1,
+      column: 1,
+      message: 'the file is not in the TypeScript project',
+    },
+    { file: 'c.ts', rule: 'some-rule', line: 3, column: 1, message: 'a finding' },
+  ];
+
+  it('names one line per marker row and skips the findings of rules', () => {
+    expect(fallbackLines(findings)).toEqual([
+      'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
+      'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
+    ]);
+  });
+
+  it('gives the writer only when the trace variable is set', () => {
+    function write(): void {}
+
+    expect([engineTrace({ NITPICKER_ENGINE_TRACE: '1' }, write), engineTrace({}, write)]).toEqual([
+      write,
+      undefined,
+    ]);
+  });
+
+  it('hands each line to the trace when there is one and drops them when there is none', () => {
+    const written: string[] = [];
+    traceLines((line) => written.push(line), ['a\n', 'b\n']);
+    traceLines(undefined, ['c\n']);
+
+    expect(written).toEqual(['a\n', 'b\n']);
   });
 });

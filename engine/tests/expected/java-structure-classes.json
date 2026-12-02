@@ -1,0 +1,147 @@
+{
+ "files": {
+  "src/main/java/demo/Flow.java": {
+   "package": "demo",
+   "imports": [
+    "java.io.IOException",
+    "java.io.StringReader",
+    "java.util.List"
+   ]
+  },
+  "src/main/java/demo/Shapes.java": {
+   "package": "demo",
+   "imports": [
+    "java.lang.annotation.ElementType",
+    "java.lang.annotation.Target",
+    "java.util.ArrayList",
+    "java.util.Comparator",
+    "java.util.List",
+    "java.util.Map",
+    "java.util.function.Function",
+    "java.util.function.Supplier"
+   ]
+  },
+  "src/main/java/demo/Switches.java": {
+   "package": "demo",
+   "imports": [
+    "java.util.List"
+   ]
+  }
+ },
+ "classes": [
+  {
+   "file": "src/main/java/demo/Flow.java",
+   "name": "Flow",
+   "start": 7,
+   "kind": "class",
+   "methods": 4,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes",
+   "start": 12,
+   "kind": "class",
+   "methods": 4,
+   "fields": 1,
+   "extends": "ArrayList"
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Tag",
+   "start": 13,
+   "kind": "annotation",
+   "methods": 1,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Local",
+   "start": 63,
+   "kind": "class",
+   "methods": 1,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Base",
+   "start": 82,
+   "kind": "class",
+   "methods": 1,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Derived",
+   "start": 86,
+   "kind": "class",
+   "methods": 1,
+   "fields": 1,
+   "extends": "Base"
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Limits",
+   "start": 96,
+   "kind": "interface",
+   "methods": 2,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Level",
+   "start": 106,
+   "kind": "enum",
+   "methods": 1,
+   "fields": 1
+  },
+  {
+   "file": "src/main/java/demo/Shapes.java",
+   "name": "Shapes.Pair",
+   "start": 126,
+   "kind": "record",
+   "methods": 0,
+   "fields": 2
+  },
+  {
+   "file": "src/main/java/demo/Switches.java",
+   "name": "Switches",
+   "start": 6,
+   "kind": "class",
+   "methods": 9,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Switches.java",
+   "name": "Switches.Kind",
+   "start": 7,
+   "kind": "enum",
+   "methods": 0,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Switches.java",
+   "name": "Switches.Shape",
+   "start": 9,
+   "kind": "interface",
+   "methods": 0,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Switches.java",
+   "name": "Switches.Circle",
+   "start": 11,
+   "kind": "record",
+   "methods": 0,
+   "fields": 1
+  },
+  {
+   "file": "src/main/java/demo/Switches.java",
+   "name": "Switches.Square",
+   "start": 13,
+   "kind": "record",
+   "methods": 0,
+   "fields": 1
+  }
+ ]
+}

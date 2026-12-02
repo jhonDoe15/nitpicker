@@ -73,6 +73,10 @@ tester.run('require-http-timeout', withoutFixes(ruleModule(requireHttpTimeout)),
       errors: missing('axios.get()'),
     },
     {
+      code: 'import axios from "axios"; export const get = (url) => axios.get(url, undefined);',
+      errors: missing('axios.get()'),
+    },
+    {
       code: 'import axios from "axios"; export const get = (url) => axios.get(url, { headers: {} });',
       errors: missing('axios.get()'),
     },

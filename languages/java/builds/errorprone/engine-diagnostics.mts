@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { EngineFinding } from '../../../../shared/engine/engine-rows.mts';
+import { engineFindingOf, type EngineFinding } from '../../../../shared/engine/engine-rows.mts';
 import { readJson } from '../../../../shared/hygiene/files/known-files.mts';
-import { listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 
 export type EngineDiagnostic = {
   readonly file: string;
@@ -16,6 +16,14 @@ export type EngineDiagnostic = {
 };
 
 export const ENGINE_REPORT = 'errorprone-engine.json';
+
+/** The messages of the engine report's rows of one rule, such as a note row the engine writes per file. */
+export function ruleMessages(report: unknown, rule: string): string[] {
+  return listOf(fieldOf(report, 'findings'))
+    .map(engineFindingOf)
+    .filter((finding) => finding.rule === rule)
+    .map(({ message }) => message);
+}
 const SKIPPED = 'errorprone-skipped.txt';
 const TAB_STOP = 8;
 function lineStart(text: string, line: number): number {
@@ -47,8 +55,10 @@ export function positionIn(text: string, line: number, column: number): number {
   return start + offset;
 }
 
+export type EngineRow = EngineFinding & { readonly classAnnotations?: readonly string[] };
+
 function diagnosticIn(
-  { file, line, column, message }: EngineFinding,
+  { file, line, column, message, classAnnotations = [] }: EngineRow,
   texts: Map<string, string>,
 ): EngineDiagnostic {
   const text = texts.get(file) ?? readFileSync(file, 'utf8');
@@ -61,11 +71,11 @@ function diagnosticIn(
     position: positionIn(text, line, column),
     kind: 'WARNING',
     message,
-    classAnnotations: [],
+    classAnnotations,
   };
 }
 
-export function diagnosticsOf(findings: readonly EngineFinding[]): EngineDiagnostic[] {
+export function diagnosticsOf(findings: readonly EngineRow[]): EngineDiagnostic[] {
   const texts = new Map<string, string>();
   return findings.map((finding) => diagnosticIn(finding, texts));
 }

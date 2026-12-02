@@ -32,6 +32,7 @@ tester.run('no-slash-only-redirect-guard', rule, {
     'function f(raw) { const t = new URL(raw, origin); if (t.origin !== origin || ' +
       't.pathname.startsWith("//")) { return; } router.push(t.pathname + t.search); }',
     'function f(url) { router.push(url.pathname); }',
+    'function f() { router.push(`/home`); }',
     'function f(target) { const u = new URL(target, origin); if (u.pathname.startsWith("//")) { return; ' +
       '} router.push(u.pathname + u.search); }',
   ],
@@ -65,6 +66,11 @@ tester.run('no-slash-only-redirect-guard', rule, {
     flagged(
       'function go(raw) { const target = new URL(raw, origin); if (target.origin !== origin) { return; } ' +
         'router.push(target.pathname + target.search + target.hash); }',
+      'pathname',
+    ),
+    flagged(
+      'function go(raw) { const target = new URL(raw, origin); if (target.origin !== origin) { return; } ' +
+        `router.push(\`\${target.pathname}?from=login\`); }`,
       'pathname',
     ),
   ],

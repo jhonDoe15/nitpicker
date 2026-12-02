@@ -7,6 +7,7 @@ const RULES = [
   'stderr-as-failure',
   'head-cut-error-output',
   'wrapper-only-timeout',
+  'jvm-heap-without-goal',
 ] as const;
 
 const { itOutcomes, describeRules } = useRuleScripts(RULES, {
@@ -132,6 +133,23 @@ describeRules('python subprocess rules', () => {
         file: 'tests/test_cli.py',
         code: 'import os\nimport subprocess\n\n\ndef test_cli(classpath):\n    subprocess.run(["java", "-cp", os.pathsep.join(classpath), "Main"], timeout=30)\n    subprocess.run(["npm", "run", "build"], timeout=30)\n',
       },
+      [],
+    ],
+  ]);
+  itOutcomes('jvm-heap-without-goal flags JVMs started repeatedly with a ceiling and no goal', [
+    [
+      'loop, comprehension, pool callable and option variable',
+      'import subprocess\nfrom concurrent.futures import ThreadPoolExecutor\n\n\ndef run_all(modules, share):\n    for module in modules:\n        subprocess.run(["java", f"-XX:MaxRAMPercentage={share}", "-cp", "lib", "Main", module], timeout=30)\n    procs = [subprocess.Popen(["java", "-Xmx2g", "Main", m]) for m in modules]\n    env = {"JAVA_TOOL_OPTIONS": "-Xmx1g"}\n    for module in modules:\n        subprocess.run(["tool", module], env=env, timeout=30)\n    return procs\n\n\ndef start(module):\n    return subprocess.run(["/usr/lib/jvm/bin/java", "-Xmx512m", "Main", module], timeout=30)\n\n\ndef run_pool(modules):\n    with ThreadPoolExecutor() as pool:\n        list(pool.map(start, modules))\n',
+      [
+        'jvm-heap-without-goal:7 subprocess.run',
+        'jvm-heap-without-goal:8 subprocess.Popen',
+        'jvm-heap-without-goal:11 subprocess.run',
+        'jvm-heap-without-goal:16 subprocess.run',
+      ],
+    ],
+    [
+      'allows a goal, a single start, no ceiling and a loop-free helper',
+      'import subprocess\n\n\ndef run_all(modules):\n    for module in modules:\n        subprocess.run(["java", "-Xmx2g", "-XX:GCTimeRatio=4", "Main", module], timeout=30)\n        subprocess.run(["java", "Main", module], timeout=30)\n        subprocess.run(["tool", "-Xmx2g", module], timeout=30)\n\n\ndef once():\n    subprocess.run(["java", "-Xmx2g", "Main"], timeout=30)\n',
       [],
     ],
   ]);

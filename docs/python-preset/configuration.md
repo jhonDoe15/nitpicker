@@ -22,8 +22,8 @@ top-level `exceptions` is accepted only for the rules shared with the other lang
 (`file-lines-limit`, `line-length-limit`, `folder-files-limit`, `slow-test`, `folder-depth-limit`,
 `class-methods-limit`, `class-fields-limit`, `inheritance-depth-limit`), the function rules
 (`function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
-`function-parameters-limit`, `crap-score-limit`, `crap-coverage-unknown`, `changed-branch-coverage`,
-`mutant-survived`, `mutant-nocoverage`, which take `function` to name one function), and
+`function-parameters-limit`, `function-complexity-limit`, `crap-score-limit`, `crap-coverage-unknown`,
+`changed-branch-coverage`, `mutant-survived`, `mutant-nocoverage`, which take `function` to name one function), and
 `unused-option`, whose messages name it, the
 [dependency and repository checks](../usage.md#dependency-and-repository-checks), the
 [fact rules](../../spec/checks.md#custom-rules) every preset shares (`test-console-output`, `test-only-export`, `duplicate-definition`,

@@ -61,7 +61,7 @@ export function isFileText(context: SourceContext, node: TSESTree.Node): boolean
     if (pending.length > MAX_STEPS) {
       return false;
     }
-    const value: TSESTree.Node = unchained(resolveConstant(context, current) ?? current);
+    const value: TSESTree.Node = unchained(resolveConstant(context, current));
     if (value.type === AST_NODE_TYPES.CallExpression && readsFile(value)) {
       return true;
     }

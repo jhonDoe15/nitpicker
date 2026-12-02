@@ -59,10 +59,9 @@ function isCallerHeaders(context: RuleContext, spread: TSESTree.SpreadElement): 
   }
   const resolved = resolveConstant(context, value);
   return (
-    resolved === undefined ||
-    (resolved.type !== AST_NODE_TYPES.ObjectExpression &&
-      resolved.type !== AST_NODE_TYPES.NewExpression &&
-      resolved.type !== AST_NODE_TYPES.CallExpression)
+    resolved.type !== AST_NODE_TYPES.ObjectExpression &&
+    resolved.type !== AST_NODE_TYPES.NewExpression &&
+    resolved.type !== AST_NODE_TYPES.CallExpression
   );
 }
 

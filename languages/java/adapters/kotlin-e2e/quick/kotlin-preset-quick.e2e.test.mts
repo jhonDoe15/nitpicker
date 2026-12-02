@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,12 +9,23 @@ import { gradle, kotlinE2eEnabled, kotlinPolicy } from '../__tests__/kotlin-e2e-
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/test-frameworks/kotest');
 
+const BRANCHY = `@file:JvmName("BranchyService")
+
+package demo
+
+fun score(n: Int): Int {
+    var total = 0
+${'    if (n > 0) {\n        total++\n    }\n'.repeat(15)}    return total
+}
+`;
+
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset quick run end to end', () => {
   let root: string | undefined;
   let findings: Finding[] | undefined;
   beforeAll(() => {
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-quick-e2e-'));
     cpSync(fixture, root, { recursive: true });
+    writeFileSync(path.join(root, 'src/main/kotlin/demo/Branchy.kt'), BRANCHY);
     findings = collectJavaFindings(root, { gradle, policy: { ...kotlinPolicy, quick: true } });
   }, 180_000);
   afterAll(() => {
@@ -34,5 +45,22 @@ describe.skipIf(!kotlinE2eEnabled)('Kotlin preset quick run end to end', () => {
     ).toEqual(['archunit servicesOnly src/main/kotlin/demo/Calc.kt demo.Calc']);
     expect(existsSync(path.join(projectRoot, 'build/test-results/test'))).toBe(false);
     expect(existsSync(path.join(projectRoot, 'build/jacoco'))).toBe(false);
+  });
+  it('fails a function of cyclomatic complexity 16 with structure and detekt', () => {
+    const found = assigned(findings, 'findings');
+
+    expect(
+      found
+        .filter(
+          ({ rule }) =>
+            rule === 'function-complexity-limit' ||
+            rule === 'detekt.complexity.CyclomaticComplexMethod',
+        )
+        .map(({ tool, rule, path: file }) => `${tool} ${rule} ${file}`)
+        .sort(),
+    ).toEqual([
+      'detekt detekt.complexity.CyclomaticComplexMethod src/main/kotlin/demo/Branchy.kt',
+      'structure function-complexity-limit src/main/kotlin/demo/Branchy.kt',
+    ]);
   });
 });

@@ -180,9 +180,11 @@ pub fn check(context: &mut Context) {
         }
         module = found.utils_module.clone().map(Some);
     }
+    // The project's own value for files that follow no helper: a helper found through imports still wins.
+    let fallback = context.setting("testing-library/fallback-utils-module").map(|module| Some(module.to_string()).filter(|module| !module.is_empty()));
     let selected: Vec<&'static str> = RULES.iter().copied().filter(|rule| context.selected.contains(rule)).collect();
     let mut walk = Walk {
-        detect: Detection::new(module.unwrap_or_else(utils_module)),
+        detect: Detection::new(module.or(fallback).unwrap_or_else(utils_module)),
         scopes,
         selected: &selected,
         found: Vec::new(),

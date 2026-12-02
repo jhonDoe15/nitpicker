@@ -4,6 +4,7 @@ import { ancestorDirectories } from '../filesystem.mts';
 import type { ListingOptions, Repository, SkipDirectory } from './project-files-types.mts';
 import { cachedTree } from './listing-cache.mts';
 import { listFolder, loadTree } from './repository-listing.mts';
+import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
 
 const ROOT_DIRECTORY = '';
@@ -39,6 +40,11 @@ function listedPaths(
     }),
   );
   return inside.filter((file) => !isSkipped(path.posix.dirname(file)));
+}
+
+export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
+  const repository = repositoryOf(path.resolve(directory));
+  return repository === undefined ? {} : writeTreeSeed(repository.top, repository.tree, file);
 }
 
 export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {

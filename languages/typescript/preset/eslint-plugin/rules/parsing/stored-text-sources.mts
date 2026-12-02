@@ -54,7 +54,7 @@ function isProjectFile(context: SourceContext, path: TSESTree.Node | undefined):
   if (path === undefined) {
     return true;
   }
-  const resolved = resolveConstant(context, path) ?? path;
+  const resolved = resolveConstant(context, path);
   const texts = [path, resolved].map((node) => context.sourceCode.getText(node));
   return (
     (resolved.type === AST_NODE_TYPES.Literal && typeof resolved.value === 'number') ||
@@ -91,13 +91,13 @@ function isMessageParameter(context: SourceContext, node: TSESTree.Node): boolea
 }
 
 function peeled(context: SourceContext, node: TSESTree.Node): TSESTree.Node {
-  const steps = [resolveConstant(context, unwrapOf(node, ASSERTION_FORMS)) ?? node];
+  const steps = [resolveConstant(context, unwrapOf(node, ASSERTION_FORMS))];
   for (const current of steps) {
     const next = steps.length > MAX_PEELS ? undefined : peelOnce(current);
     if (next === undefined) {
       break;
     }
-    steps.push(resolveConstant(context, next) ?? next);
+    steps.push(resolveConstant(context, next));
   }
   return steps.at(-1) ?? node;
 }

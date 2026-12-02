@@ -37,7 +37,7 @@ function iteratesConstantList(context: SourceContext, callback: TSESTree.Node): 
   ) {
     return false;
   }
-  return resolveConstant(context, call.callee.object)?.type === AST_NODE_TYPES.ArrayExpression;
+  return resolveConstant(context, call.callee.object).type === AST_NODE_TYPES.ArrayExpression;
 }
 
 function isOpenKey(context: SourceContext, key: TSESTree.Node): boolean {
@@ -70,7 +70,7 @@ export function inLookup(context: SourceContext, node: TSESTree.BinaryExpression
   const table = resolveConstant(context, unwrapOf(node.right, ASSERTION_FORMS));
   const key = unwrapOf(node.left, ASSERTION_FORMS);
   return (
-    table?.type === AST_NODE_TYPES.ObjectExpression &&
+    table.type === AST_NODE_TYPES.ObjectExpression &&
     table.properties.length > 0 &&
     !hasNullPrototype(table) &&
     isOpenKey(context, key)

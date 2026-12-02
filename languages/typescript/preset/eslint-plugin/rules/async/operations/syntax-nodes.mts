@@ -24,7 +24,11 @@ export function ownNodesIn(root: TSESTree.Node): TSESTree.Node[] {
   return [...depthFirst<TSESTree.Node>(root, (node) => ownChildren(root, node))];
 }
 
-function isGlobalName(context: Context, node: TSESTree.Node | undefined, name: string): boolean {
+export function isGlobalName(
+  context: Context,
+  node: TSESTree.Node | undefined,
+  name: string,
+): boolean {
   return (
     node?.type === AST_NODE_TYPES.Identifier &&
     node.name === name &&

@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { filesEndingWith } from '../../../../shared/filesystem.mts';
-import { type CompilerSettings, compilerOf } from '../errorprone/compiler-types.mts';
+import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import {
   type SpotbugsEnginePlan,
-  spotbugsOnEngine,
+  startSpotbugsOnEngine,
+  type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
+import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
+import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type GeneratedLocation,
@@ -56,8 +59,22 @@ const PROCESSOR_OPTIONS = new Set([
   '--processor-module-path',
 ]);
 
-function processorPath(compiler: CompilerSettings, compileClasspath: readonly string[]): string[] {
-  return compiler.proc === 'none' ? [] : [...compileClasspath];
+function processorsOf(
+  compiler: CompilerSettings,
+  compileClasspath: readonly string[],
+): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion'> {
+  if (compiler.proc === 'none') {
+    return { processorPath: [], processors: 'none' };
+  }
+  if (compiler.processorPaths !== undefined && compiler.processorPaths.length > 0) {
+    const lombokVersion = declaredLombokVersion(compiler.processorPaths);
+    return {
+      processorPath: [],
+      processors: declaredProcessorKind(compiler.processorPaths),
+      ...(lombokVersion === undefined ? {} : { lombokVersion }),
+    };
+  }
+  return { processorPath: [...compileClasspath] };
 }
 
 export function spotbugsEnginePlan({
@@ -84,8 +101,7 @@ export function spotbugsEnginePlan({
   );
   const declaredProcessors =
     compiler.proc !== 'none' &&
-    ((compiler.processorPaths?.length ?? 0) > 0 ||
-      compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument)));
+    compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument));
   if (!compiled || declaredProcessors) {
     return undefined;
   }
@@ -93,12 +109,15 @@ export function spotbugsEnginePlan({
     reportDir,
     sources: sources.map(({ file }) => file).sort(),
     classpath: auxiliary,
-    processorPath: processorPath(compiler, compileClasspath),
+    classes: [module.outputDirectory],
+    ...processorsOf(compiler, compileClasspath),
+    ...(compiler.release === undefined ? {} : { release: compiler.release }),
+    ...(compiler.source === undefined ? {} : { source: compiler.source }),
     javaHome,
   };
 }
 
-export function spotbugsEngineArguments(
+export function startSpotbugsEngine(
   {
     module,
     reportDir,
@@ -109,10 +128,10 @@ export function spotbugsEngineArguments(
     readonly auxiliary: readonly string[];
   },
   engine: SpotbugsEngineInput | undefined,
-): string[] {
+): SpotbugsEngineStart | undefined {
   withoutSpotbugsEngineReport(reportDir);
   if (engine === undefined) {
-    return [];
+    return undefined;
   }
   const plan = spotbugsEnginePlan({
     module,
@@ -122,5 +141,5 @@ export function spotbugsEngineArguments(
     auxiliary,
     javaHome: jdkHome(engine.environment),
   });
-  return plan === undefined ? [] : spotbugsOnEngine(plan, engine.environment);
+  return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
 }

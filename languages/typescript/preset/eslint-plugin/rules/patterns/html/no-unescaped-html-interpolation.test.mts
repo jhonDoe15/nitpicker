@@ -3,6 +3,7 @@ import { typedRegexProject } from '../../regex/test-support/typed-project.mts';
 import { rule } from './no-unescaped-html-interpolation.mts';
 
 const tester = typescriptRuleTester();
+const TOO_DEEP = "'a' || ('b' || ('c' || ('d' || ('e' || ('f' || ('g' || 'h'))))))";
 
 function flagged(code: string, ...values: string[]) {
   return {
@@ -72,6 +73,7 @@ tester.run('no-unescaped-html-interpolation', rule, {
       'item',
     ),
     flagged(`export const a = (m: string) => \`<div class="msg">\${m}</div>\`;`, 'm'),
+    flagged(`export const a = () => \`<p>\${${TOO_DEEP}}</p>\`;`, TOO_DEEP),
     flagged(`export const a = (m: string) => \`<span\${m}>x</span>\`;`, 'm'),
     flagged(`export const a = (m: string) => \`\${m}</span>\`;`, 'm'),
     flagged(`export const a = (t: string) => { let x = t; x = \`<b>\${x}</b>\`; return x; };`, 'x'),

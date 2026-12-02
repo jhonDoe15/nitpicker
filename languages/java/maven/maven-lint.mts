@@ -3,7 +3,7 @@ import { guardCompiler } from './errorprone/maven-compiler.mts';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runJava } from './programs/java-command.mts';
-import { type SourceModule, compilerOf } from './errorprone/compiler-types.mts';
+import { type SourceModule, compilerOf } from './compile-sets/compiler-types.mts';
 import { writeRulesets } from '../adapters/tool-config/pmd-wrappers.mts';
 import { NITPICKER_RULESET } from '../adapters/tool-config/layer-files.mts';
 import {
@@ -11,7 +11,7 @@ import {
   spotbugsArguments,
 } from '../adapters/tool-config/declared/spotbugs-declared.mts';
 import { type JavaSpawn, callUntyped } from '../adapters/typed/java-values.mts';
-import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import type { Classpaths } from './typed/maven-values.mts';
 import type { ToolClasspaths } from './typed/kotlin-types.mts';
 import { javaFiles } from './lint/java-files.mts';
@@ -24,11 +24,11 @@ import {
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
 import { jdkHome } from './programs/jdk-home.mts';
-import { withoutSpotbugsEngineReport } from '../builds/spotbugs/spotbugs-engine.mts';
 import {
-  spotbugsEngineArguments,
-  type SpotbugsEngineInput,
-} from './security/spotbugs-engine-plan.mts';
+  type SpotbugsEngineStart,
+  withoutSpotbugsEngineReport,
+} from '../builds/spotbugs/spotbugs-engine.mts';
+import { startSpotbugsEngine, type SpotbugsEngineInput } from './security/spotbugs-engine-plan.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runCheckstyle, writeCheckstyleSetup } from './lint/maven-checkstyle.mts';
@@ -165,6 +165,11 @@ export function runPmd(options: PmdOptions): void {
   }
   const aux = writeAuxClasspath({ module, reportDir, classpaths });
   const rulesets = rulesetsToRun(options, { aux, dirs: linted });
+  if (rulesets.length === 0) {
+    writeFileSync(report, EMPTY_SARIF);
+    writeFileSync(path.join(reportDir, PMD_LOG), '');
+    return;
+  }
   const result = runJava({
     tool: 'PMD',
     classpath: tools['pmd'],
@@ -175,8 +180,7 @@ export function runPmd(options: PmdOptions): void {
     spawn,
     timeoutMs,
   });
-  const stderr = fieldOf(result, 'stderr');
-  writeFileSync(path.join(reportDir, PMD_LOG), typeof stderr === 'string' ? stderr : '');
+  writeFileSync(path.join(reportDir, PMD_LOG), textOf(fieldOf(result, 'stderr')));
 }
 
 function auxiliaryEntries(outputDirectory: string, auxClasspath: readonly string[]): string[] {
@@ -194,14 +198,27 @@ function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined 
     : handWrittenClasses({ module, reportDir, spawn, timeoutMs });
 }
 
-function spotbugsSettings(options: SpotbugsOptions, auxiliary: readonly string[]): string[] {
-  const { module, reportDir, configs, engine } = options;
+function settingsNextToEngine(
+  { module, reportDir, configs, engine }: SpotbugsOptions,
+  auxiliary: readonly string[],
+): { settings: readonly string[]; started: SpotbugsEngineStart | undefined } {
   const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
-  const added =
+  const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
+  const started =
     declared === undefined
-      ? spotbugsEngineArguments({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
-      : [];
-  return [...textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS)), ...added];
+      ? startSpotbugsEngine({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
+      : undefined;
+  return { settings, started };
+}
+
+function analyzeNextToEngine(
+  started: SpotbugsEngineStart | undefined,
+  analyze: (added: readonly string[]) => void,
+): void {
+  analyze(started?.arguments ?? []);
+  if (started?.finish() === false) {
+    analyze([]);
+  }
 }
 
 export function runSpotbugs(options: SpotbugsOptions): void {
@@ -217,21 +234,25 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   const aux = targets === undefined ? auxiliary : [...auxiliary, module.outputDirectory];
   const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
-  runJava({
-    tool: 'SpotBugs',
-    classpath: tools['spotbugs'],
-    mainClass: 'edu.umd.cs.findbugs.FindBugs2',
-    ...spotbugsLaunch({
-      module,
-      report,
-      tools,
-      settings: spotbugsSettings(options, auxiliary),
-      auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
-      ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
-    }),
-    cwd: module.basedir,
-    accept: () => existsSync(report),
-    spawn,
-    timeoutMs,
-  });
+  const { settings, started } = settingsNextToEngine(options, auxiliary);
+  function analyze(added: readonly string[]): void {
+    runJava({
+      tool: 'SpotBugs',
+      classpath: tools['spotbugs'],
+      mainClass: 'edu.umd.cs.findbugs.FindBugs2',
+      ...spotbugsLaunch({
+        module,
+        report,
+        tools,
+        settings: [...settings, ...added],
+        auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
+        ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
+      }),
+      cwd: module.basedir,
+      accept: () => existsSync(report),
+      spawn,
+      timeoutMs,
+    });
+  }
+  analyzeNextToEngine(started, analyze);
 }

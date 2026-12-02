@@ -19,35 +19,68 @@
 //! - Results of one method dereferenced on one line make one finding.
 //! - What is known about a field of `this` ends at a call on `this` (written with or without `this.`, or with
 //!   `super.`), a call or constructor handed `this`, `this(...)` or `super(...)`, and a `synchronized` block. A `volatile` field is read anew each time. Static fields and fields of other objects are kept.
-//! - Lambda bodies are not looked at; an anonymous class inside one is.
+//! - In a lambda body only the redundant tests and reads of known nulls are reported; an anonymous class inside one
+//!   is looked at as any class.
 //! - A `switch` statement of the old form without `default`: the way past every case counts as not taken.
+mod copies;
 mod effects;
+mod elsewhere;
 mod forward;
+mod jdk;
 mod marks;
 mod must;
 mod paths;
+pub(super) mod redundant;
 
 use super::{Context, names};
-use crate::engine::source::{children, parent, walk};
+use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
-use effects::{How, Shared, Unit};
+use effects::{How, Mode, Shared, Unit};
+pub use elsewhere::Elsewhere;
 use forward::{Flow, Kind, NULL, Site};
 use paths::strip;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use tree_sitter::Node;
 
 const FROM_RETURN: &str = "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE";
 const SOME_PATH: &str = "NP_NULL_ON_SOME_PATH";
 const ALWAYS: &str = "NP_ALWAYS_NULL";
+const PARAMETER: &str = "NP_NULL_PARAM_DEREF";
+const NONVIRTUAL: &str = "NP_NULL_PARAM_DEREF_NONVIRTUAL";
+const ALL_TARGETS: &str = "NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS";
+
+struct Initializer {
+    fixed: bool,
+    /// `(key, volatile, of_this)` when this unit is a field declarator initializer.
+    assigned: Option<(String, bool, bool)>,
+}
+
+struct MemberUnit<'a> {
+    body: Node<'a>,
+    parameters: Option<Node<'a>>,
+    label: String,
+    initializer: Option<Initializer>,
+}
 
 fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    class.child_by_field_name("body").or_else(|| {
+        children(class)
+            .into_iter()
+            .find(|part| part.kind() == "class_body")
+    })
 }
 
 fn members(class: Node) -> Vec<Node> {
-    let Some(body) = body_of(class) else { return Vec::new() };
+    let Some(body) = body_of(class) else {
+        return Vec::new();
+    };
     let mut found = children(body);
-    found.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    found.extend(
+        children(body)
+            .into_iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(children),
+    );
     found
 }
 
@@ -59,48 +92,132 @@ struct Labels<'c, 'a> {
 
 impl<'a> Labels<'_, 'a> {
     fn outer(&self) -> Option<String> {
-        let inner = self.class.kind() == "class_declaration" && !has_modifier(self.class, "static") && parent(self.class).is_some_and(|holder| holder.kind() == "class_body");
-        let nest = crate::java::types::scope::enclosing_types(self.context.resolver.scope, self.class);
+        let inner = self.class.kind() == "class_declaration"
+            && !has_modifier(self.class, "static")
+            && parent(self.class).is_some_and(|holder| holder.kind() == "class_body");
+        let nest =
+            crate::java::types::scope::enclosing_types(self.context.resolver.scope, self.class);
         nest.get(1).filter(|_| inner).cloned()
     }
 
     fn fixed(&self) -> String {
         let owner = names::binary(self.context, self.own);
-        let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
+        let simple = owner
+            .rsplit(['.', '$'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
         format!("{owner}.<static initializer for {simple}>()")
     }
 
     fn constructor(&self) -> String {
         let outer = self.outer();
-        let first = members(self.class).into_iter().find(|member| member.kind() == "constructor_declaration");
+        let first = members(self.class)
+            .into_iter()
+            .find(|member| member.kind() == "constructor_declaration");
         match first {
             Some(first) => names::method(self.context, self.own, first, outer.as_deref()),
-            None if self.class.kind() == "object_creation_expression" => format!("new {}()", names::binary(self.context, self.own)),
+            None if self.class.kind() == "object_creation_expression" => {
+                format!("new {}()", names::binary(self.context, self.own))
+            }
             None => names::method(self.context, self.own, self.class, outer.as_deref()),
         }
     }
 
     /// The bodies a member holds, each with its parameters and the name messages give it.
-    fn units(&self, member: Node<'a>) -> Vec<(Node<'a>, Option<Node<'a>>, String)> {
+    fn units(&self, member: Node<'a>) -> Vec<MemberUnit<'a>> {
         let body = member.child_by_field_name("body");
         let parameters = member.child_by_field_name("parameters");
         match member.kind() {
-            "method_declaration" => body.map(|body| (body, parameters, names::method(self.context, self.own, member, None))).into_iter().collect(),
+            "method_declaration" => body
+                .map(|body| MemberUnit {
+                    body,
+                    parameters,
+                    label: names::method(self.context, self.own, member, None),
+                    initializer: None,
+                })
+                .into_iter()
+                .collect(),
             "constructor_declaration" => {
                 let label = names::method(self.context, self.own, member, self.outer().as_deref());
-                body.map(|body| (body, parameters, label)).into_iter().collect()
+                body.map(|body| MemberUnit {
+                    body,
+                    parameters,
+                    label,
+                    initializer: None,
+                })
+                .into_iter()
+                .collect()
             }
             "compact_constructor_declaration" => {
                 let label = names::method(self.context, self.own, self.class, None);
-                body.map(|body| (body, self.class.child_by_field_name("parameters"), label)).into_iter().collect()
+                body.map(|body| MemberUnit {
+                    body,
+                    parameters: self.class.child_by_field_name("parameters"),
+                    label,
+                    initializer: None,
+                })
+                .into_iter()
+                .collect()
             }
-            "static_initializer" => children(member).into_iter().find(|part| part.kind() == "block").map(|block| (block, None, self.fixed())).into_iter().collect(),
-            "block" => vec![(member, None, self.constructor())],
+            "static_initializer" => children(member)
+                .into_iter()
+                .find(|part| part.kind() == "block")
+                .map(|block| MemberUnit {
+                    body: block,
+                    parameters: None,
+                    label: self.fixed(),
+                    initializer: Some(Initializer {
+                        fixed: true,
+                        assigned: None,
+                    }),
+                })
+                .into_iter()
+                .collect(),
+            "block" => vec![MemberUnit {
+                body: member,
+                parameters: None,
+                label: self.constructor(),
+                initializer: Some(Initializer {
+                    fixed: false,
+                    assigned: None,
+                }),
+            }],
             "field_declaration" | "constant_declaration" => {
-                let fixed = member.kind() == "constant_declaration" || has_modifier(member, "static") || self.class.kind() == "interface_declaration";
-                let label = if fixed { self.fixed() } else { self.constructor() };
-                let values = children(member).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|part| part.child_by_field_name("value"));
-                values.map(|value| (value, None, label.clone())).collect()
+                let fixed = member.kind() == "constant_declaration"
+                    || has_modifier(member, "static")
+                    || self.class.kind() == "interface_declaration";
+                let volatile = has_modifier(member, "volatile");
+                let is_final = member.kind() == "constant_declaration"
+                    || has_modifier(member, "final")
+                    || self.class.kind() == "interface_declaration";
+                let label = if fixed {
+                    self.fixed()
+                } else {
+                    self.constructor()
+                };
+                children(member)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                    .filter_map(|part| {
+                        let value = part.child_by_field_name("value")?;
+                        let assigned = part.child_by_field_name("name").map(|name| {
+                            let name = self.context.text(name);
+                            let key = if fixed {
+                                format!("{}.{name}", self.own)
+                            } else {
+                                format!("this.{name}")
+                            };
+                            (key, volatile, !fixed && !is_final)
+                        });
+                        Some(MemberUnit {
+                            body: value,
+                            parameters: None,
+                            label: label.clone(),
+                            initializer: Some(Initializer { fixed, assigned }),
+                        })
+                    })
+                    .collect()
             }
             _ => Vec::new(),
         }
@@ -111,7 +228,9 @@ fn line(context: &Context, site: &Site) -> usize {
     let of = strip(site.of);
     match site.how {
         How::Call | How::Parameter => context.line(site.at),
-        How::Other if of.kind() == "method_invocation" => context.line(of.child_by_field_name("name").unwrap_or(of)),
+        How::Other if of.kind() == "method_invocation" => {
+            context.line(of.child_by_field_name("name").unwrap_or(of))
+        }
         How::Other => context.line_at(of.end_byte().saturating_sub(1)),
     }
 }
@@ -122,6 +241,7 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
         grouped.entry(site.origin).or_default().push(site);
     }
     let mut returned = std::collections::HashSet::new();
+    let mut dereferenced = std::collections::HashSet::new();
     for (origin, mut sites) in grouped {
         let origin = &flow.origins[origin as usize];
         sites.sort_by_key(|site| site.at.start_byte());
@@ -136,41 +256,278 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             context.report(FROM_RETURN, first.at, at, format!("Possible null pointer dereference in {label} due to return value of called method"));
             continue;
         }
-        // Handing a null value to a method that dereferences it is NP_NULL_PARAM_DEREF, and a value dereferenced
-        // at several places past a split is NP_GUARANTEED_DEREF: neither is reported here.
-        if first.how == How::Parameter || (first.tag != NULL && sites.len() > 1) {
+        // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
+        // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
+        // split is NP_GUARANTEED_DEREF, which is not reported here.
+        if first.tag != NULL && sites.len() > 1 {
+            continue;
+        }
+        if first.how == How::Parameter {
+            if let Some((certain, callee)) = unit.parameter_calls.get(&first.at.id()) {
+                let (pattern, message) = if first.tag != NULL {
+                    (PARAMETER, format!("Null passed for non-null parameter of {callee} in {label}"))
+                } else if *certain == NONVIRTUAL {
+                    (NONVIRTUAL, format!("Non-virtual method call in {label} passes null for non-null parameter of {callee}"))
+                } else {
+                    (ALL_TARGETS, format!("Null passed for non-null parameter of {callee} in {label}"))
+                };
+                context.report(pattern, first.at, at, message);
+            }
             continue;
         }
         let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
         let certain = first.tag == NULL && origin.kind == Kind::Unnamed;
-        let name = origin.name.clone().filter(|_| !certain).or(variable).unwrap_or_else(|| "null".to_string());
+        let name = origin
+            .name
+            .clone()
+            .filter(|_| !certain)
+            .or(variable)
+            .unwrap_or_else(|| "null".to_string());
         if first.tag == NULL {
-            context.report(ALWAYS, first.at, at, format!("Null pointer dereference of {name} in {label}"));
+            let place = place_of(unit, label, &name);
+            // SpotBugs keeps one of the findings that name the same place on the same line.
+            if !dereferenced.insert((at, place.clone())) {
+                continue;
+            }
+            let message = format!("Null pointer dereference of {name} in {label}");
+            // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
+            let thrown = strip(first.at).kind() == "identifier" && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
+            context.report_listed(
+                ALWAYS,
+                first.at,
+                at,
+                message,
+                place,
+                if thrown { 2 } else { 1 },
+                vec![name, label.to_string()],
+            );
         } else {
-            context.report(SOME_PATH, first.at, at, format!("Possible null pointer dereference of {name} in {label}"));
+            // A local that is null on one path is named like NP_ALWAYS_NULL names it; other values keep no place.
+            let message = format!("Possible null pointer dereference of {name} in {label}");
+            match unit.finder.all.iter().find(|path| path.shown == name && !path.field) {
+                Some(_) => context.report_named(SOME_PATH, first.at, at, message, super::place::variable(label, &name)),
+                None => context.report(SOME_PATH, first.at, at, message),
+            }
+        }
+    }
+}
+
+/// The place SpotBugs' SARIF names for a dereferenced value: the field it was read from, or the local variable.
+fn place_of(unit: &Unit, label: &str, name: &str) -> String {
+    match unit.finder.all.iter().find(|path| path.shown == name) {
+        Some(path) if path.field => format!("member:{}", path.full),
+        _ => super::place::variable(label, name),
+    }
+}
+
+fn update_null_fields(
+    nulls: &mut HashMap<String, bool>,
+    unit: &Unit,
+    flow: &Flow,
+    body: Node,
+    init: &Initializer,
+) {
+    let Some(end) = flow.end_store.as_ref() else {
+        nulls.clear();
+        return;
+    };
+    if !init.fixed && flow.invalidated {
+        nulls.retain(|_, of_this| !*of_this);
+    }
+    for (index, path) in unit.finder.all.iter().enumerate() {
+        let relevant = path.field
+            && if init.fixed {
+                path.static_field
+            } else {
+                !path.static_field && path.key.starts_with("this.")
+            };
+        if !relevant {
+            continue;
+        }
+        if !path.volatile && end[index].tag == NULL {
+            nulls.insert(path.key.clone(), path.of_this);
+        } else {
+            nulls.remove(&path.key);
+        }
+    }
+    if let Some((key, volatile, of_this)) = &init.assigned {
+        if !volatile && flow.value_of(body).tag == NULL {
+            nulls.insert(key.clone(), *of_this);
+        } else {
+            nulls.remove(key);
         }
     }
 }
 
 fn class<'a>(shared: &Shared<'_, 'a>, class: Node<'a>, own: &str) {
     let context = shared.context;
-    let labels = Labels { context, own, class };
+    let labels = Labels {
+        context,
+        own,
+        class,
+    };
+    let mut instance_nulls: HashMap<String, bool> = HashMap::new();
+    let mut static_nulls: HashMap<String, bool> = HashMap::new();
     for member in members(class) {
-        for (body, parameters, label) in labels.units(member) {
-            let unit = Unit::build(shared, own, body, parameters);
+        for MemberUnit {
+            body,
+            parameters,
+            label,
+            initializer,
+        } in labels.units(member)
+        {
+            let seeded: HashSet<String> = match &initializer {
+                Some(init) if init.fixed => static_nulls.keys().cloned().collect(),
+                Some(_) => instance_nulls.keys().cloned().collect(),
+                None => HashSet::new(),
+            };
+            if seeded.is_empty() && !effects::may_hold_null(shared, own, body) {
+                continue;
+            }
+            let unit = Unit::build(shared, own, body, parameters, Mode::Report);
             let (starts, ends) = must::run(&unit);
             let mut flow = Flow::new(&unit, &starts, &ends);
-            flow.run();
+            flow.run_with(&seeded);
             report(context, &unit, &flow, &label);
+            redundant::report(context, &unit, &flow, &label);
+            if let Some(init) = &initializer {
+                let target = if init.fixed {
+                    &mut static_nulls
+                } else {
+                    &mut instance_nulls
+                };
+                update_null_fields(target, &unit, &flow, body, init);
+            }
+            for lambda in lambdas(body) {
+                lambda_body(shared, own, lambda);
+            }
         }
     }
 }
 
-/// Reports where a value that may be null is dereferenced in the methods, constructors and initializers of a class.
-pub fn null_dereference<'a>(context: &Context<'a>, declaration: Node<'a>) {
-    if !context.wants(&[FROM_RETURN, SOME_PATH, ALWAYS]) {
+/// The lambdas inside a body, those inside other lambdas too, but not those of anonymous classes.
+fn lambdas(body: Node) -> Vec<Node> {
+    let mut found = Vec::new();
+    let mut pending = vec![body];
+    while let Some(node) = pending.pop() {
+        match node.kind() {
+            "class_body" => continue,
+            "lambda_expression" => found.push(node),
+            _ => {}
+        }
+        pending.extend(children(node));
+    }
+    found
+}
+
+/// The body of a lambda is a method of its own: only the redundant tests and known-null reads are reported in it.
+fn lambda_body<'a>(shared: &Shared<'_, 'a>, own: &str, lambda: Node<'a>) {
+    let context = shared.context;
+    let (Some(body), Some(label)) = (
+        lambda.child_by_field_name("body"),
+        names::lambda(context, lambda),
+    ) else {
+        return;
+    };
+    let parameters = lambda
+        .child_by_field_name("parameters")
+        .filter(|parameters| parameters.kind() == "formal_parameters");
+    let unit = Unit::build(shared, own, body, parameters, Mode::Report);
+    let (starts, ends) = must::run(&unit);
+    let mut flow = Flow::new(&unit, &starts, &ends);
+    flow.run();
+    redundant::report(context, &unit, &flow, &label);
+}
+
+/// Reports where a value that may be null is dereferenced in the methods, constructors and initializers of the
+/// classes of a file. Callee summaries are shared by the classes of the file.
+pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
+    if !context.wants(&[
+        FROM_RETURN,
+        SOME_PATH,
+        ALWAYS,
+        PARAMETER,
+        NONVIRTUAL,
+        ALL_TARGETS,
+        redundant::NONNULL_CHECK,
+        redundant::NULL_CHECK,
+        redundant::WOULD_THROW,
+        redundant::KNOWN_NULL,
+    ]) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&declaration.id()) else { return };
-    class(&Shared::new(context), declaration, own);
+    let shared = Shared::new(context);
+    for declaration in declared {
+        let Some(own) = context.resolver.scope.names.get(&declaration.id()) else {
+            continue;
+        };
+        shared.next_class();
+        class(&shared, *declaration, own);
+    }
+}
+
+/// A bit per parameter that a method or constructor of the file dereferences on every path that leaves it
+/// normally, as the null patterns work it out for calls; with `locks` off, locking on a parameter does not count
+/// and the rules measured for `equals` apply. With `locks` on, locking counts, as does a dereference in a
+/// `finally` or a `synchronized` block, but not one that a `catch` of `NullPointerException`, `RuntimeException` or
+/// `Exception` around it would see (the rules measured for parameters marked as nullable).
+pub fn dereferenced_parameters<'a>(
+    context: &Context<'a>,
+    own: &str,
+    declaration: Node<'a>,
+    locks: bool,
+) -> u64 {
+    let Some(body) = declaration.child_by_field_name("body") else {
+        return 0;
+    };
+    let shared = Shared::new(context);
+    let mut unit = Unit::build_with(
+        &shared,
+        own,
+        body,
+        declaration.child_by_field_name("parameters"),
+        Mode::Dereferences,
+        locks,
+    );
+    unit.catching = locks;
+    let (entry, _) = must::run(&unit);
+    unit.parameters
+        .iter()
+        .enumerate()
+        .take(64)
+        .filter(|(_, path)| must::has(&entry[0], **path))
+        .fold(0, |bits, (position, _)| bits | 1 << position)
+}
+
+/// Whether SpotBugs takes the result of a method declared in the file as possibly null on purpose: marked
+/// `@CheckForNull` (or a nickname), JSR-305 or SpotBugs `@Nullable`, `@UnknownNullness` or
+/// `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`, on itself or on a method it overrides.
+pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> bool {
+    const NULLABLE: &[&str] = &[
+        "javax.annotation.Nullable",
+        "edu.umd.cs.findbugs.annotations.Nullable",
+    ];
+    let resolver = context.resolver;
+    let written = crate::java::helpers::annotation_names(context.file, declaration);
+    if written.iter().any(|name| {
+        resolver
+            .class_name(declaration, name)
+            .is_some_and(|full| NULLABLE.contains(&full.as_str()))
+    }) {
+        return true;
+    }
+    let name = declaration
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default();
+    let parameters = resolver
+        .parameters(declaration.child_by_field_name("parameters"))
+        .0;
+    let index = resolver.index;
+    let found = index.get(own).and_then(|info| {
+        info.methods
+            .iter()
+            .find(|method| method.name == name && method.parameters == parameters)
+    });
+    found.is_some_and(|method| marks::method(index, own, method) || marks::on_purpose(index, own, method))
 }

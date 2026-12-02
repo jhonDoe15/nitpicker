@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type LintMessage, type LintResult, lintPolicy } from './lint/policy-lint.mts';
+import { engineTrace } from '../../../../shared/engine/engine-rows.mts';
 import { analyzePublicContractUsage } from '../architecture/public-contract-usage.mts';
 import { analyzeRuntimeBoundaries } from '../architecture/runtime-dependency-boundaries.mts';
 import { analyzeProductionCallbacks } from '../callback-protocols/analyze.mts';
@@ -46,6 +47,7 @@ export async function collectSignals(
     policyRoot,
     files: layout.projectCodeFiles(root),
     environment: process.env,
+    trace: engineTrace(process.env, (line) => process.stderr.write(line)),
   });
   return results.flatMap((result) => resultSignals(root, result));
 }

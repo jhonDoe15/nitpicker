@@ -119,7 +119,7 @@ function isConstantText(context: Context, node: TSESTree.Node): boolean {
   const resolved = resolveConstant(context, node);
   return (
     stringValue(resolved) !== undefined ||
-    (resolved?.type === AST_NODE_TYPES.Literal && typeof resolved.value === 'number')
+    (resolved.type === AST_NODE_TYPES.Literal && typeof resolved.value === 'number')
   );
 }
 

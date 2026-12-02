@@ -36,9 +36,6 @@ const HANDLE_TYPES = new Set<string>([
 
 function ownsLifetime(context: Context, argument: TSESTree.Node): boolean {
   const target = unwrapped(resolveConstant(context, unwrapped(argument)));
-  if (target === undefined) {
-    return false;
-  }
   if (target.type === AST_NODE_TYPES.SpreadElement) {
     return true;
   }

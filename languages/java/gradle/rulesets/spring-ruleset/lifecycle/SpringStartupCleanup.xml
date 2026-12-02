@@ -2,7 +2,9 @@
         message="Release what this startup method already started when this call fails: put the call in a try and shut the event loops, executors or servers down in its catch before rethrowing, or in a finally. Spring does not call @PreDestroy on a bean whose startup failed, so the started threads keep the JVM running and the application hangs instead of exiting.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $loops := function($e) {
+let $beanInitMethods := //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
+      /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']//StringLiteral/@ConstValue,
+    $loops := function($e) {
   exists($e[self::ConstructorCall or self::MethodCall[*[1][self::TypeExpression]]]
     [pmd-java:typeIs('io.netty.util.concurrent.EventExecutorGroup') or pmd-java:typeIs('java.util.Timer')])
 },
@@ -28,8 +30,7 @@ return //ClassDeclaration[ModifierList/Annotation[
     or (@Name = 'run' and ../..[pmd-java:typeIs('org.springframework.boot.ApplicationRunner')
       or pmd-java:typeIs('org.springframework.boot.CommandLineRunner')])
     or (@Name = 'start' and @Arity = 0 and ../..[pmd-java:typeIs('org.springframework.context.Lifecycle')])
-    or (@Arity = 0 and @Name = //Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')]
-      /AnnotationMemberList/MemberValuePair[@Name = 'initMethod']//StringLiteral/@ConstValue)])
+    or (@Arity = 0 and @Name = $beanInitMethods)])
   //MethodCall[@MethodName = ('bind', 'connect', 'start')]
     [*[1][not(self::ArgumentList or self::TypeExpression or self::SuperExpression or self::ThisExpression)]
       [not(pmd-java:typeIs('java.lang.Thread') or pmd-java:typeIs('java.lang.Thread.Builder')

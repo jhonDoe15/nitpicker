@@ -21,6 +21,9 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
     'const Loader = class {};\nnew Loader(async (keys) => []);',
     `${head}new DataLoader(async (keys) => keys.map((key) => key.toString()));`,
     `${head}function other(keys) { return []; }\nnew DataLoader(async (keys) => keys.map((key) => key));`,
+    `${head}new DataLoader(async (keys) => { const rows = rows; return rows; });`,
+    `${head}new DataLoader(async (keys) => { const rows = {}; return rows; });`,
+    `${head}new DataLoader(async (keys) => { const rows = []; return rows; });`,
   ]),
   invalid: [
     {

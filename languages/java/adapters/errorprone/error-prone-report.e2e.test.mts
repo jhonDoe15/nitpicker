@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,17 @@ public final class Probe {
         boolean matches = java.util.regex.Pattern.compile(pattern).matcher(path).matches();
         System.out.print(String.join(" ", lines) + "\\n" + matches);
       }
+      case "own" -> {
+        List<String> options = new ArrayList<>(rest.subList(1, rest.size()));
+        ErrorProneReport.ownOutput(options, rest.get(0));
+        System.out.print(String.join(" ", options));
+      }
+      case "processed" -> {
+        String flag = ErrorProneReport.withoutGenerated(List.of("-s", rest.get(0)), List.of()).get(0);
+        String pattern = flag.substring(flag.indexOf(':') + 1);
+        System.out.print(java.util.regex.Pattern.compile(pattern).matcher(rest.get(1)).matches());
+      }
+      case "whole" -> System.out.print(ErrorProneReport.wholeSources(rest));
       case "slices" -> ErrorProneReport.slices(rest).forEach(slice -> System.out.println(slice.size()));
       case "options" -> System.out.print(ErrorProneReport.javacOptions(rest));
       case "modular" -> System.out.print(ErrorProneReport.javacOptions(rest, List.of("src/module-info.java")));
@@ -177,6 +188,25 @@ describe.runIf(enabled)(
       });
     });
 
+    it('leaves out the sources that annotation processors write during its own compile', () => {
+      const output = path.join(work, 'errorprone', 'generated', 'main');
+
+      expect(probe(['processed', output, `${output}/slice-1/demo/jmh_generated/Bench.java`])).toBe(
+        'true',
+      );
+      expect(probe(['processed', output, `${work}/src/main/java/demo/Bench.java`])).toBe('false');
+    });
+
+    it('gives each parallel job its own class and generated-source folder', () => {
+      const classes = path.join(work, 'own', 'classes');
+      const generated = path.join(work, 'own', 'generated');
+
+      expect(probe(['own', 'slice-2', '-d', classes, '-s', generated, '-proc:full'])).toBe(
+        `-d ${classes}/slice-2 -s ${generated}/slice-2 -proc:full`,
+      );
+      expect(existsSync(path.join(classes, 'slice-2'))).toBe(true);
+    });
+
     it('splits the sources into one slice per worker, keeping 40 files or more in each', () => {
       const files = sources(100);
       const sizes = (workers: number): number[] =>
@@ -217,6 +247,13 @@ describe.runIf(enabled)(
       expect(probe(['record', jar, mkdtempSync(path.join(work, 'out-')), use])).toBe(
         `true [${use}]`,
       );
+    });
+
+    it('names the whole source set of a narrowed run, for the compile that falls back to all of it', () => {
+      expect(probe(['whole', '--narrowed', '--whole-source=A.java', '--whole-source=B.java'])).toBe(
+        '[A.java, B.java]',
+      );
+      expect(probe(['whole', '--whole-source=A.java'])).toBe('[]');
     });
 
     it('keeps javac from compiling sources found on the class path', () => {

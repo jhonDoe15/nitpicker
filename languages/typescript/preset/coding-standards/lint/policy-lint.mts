@@ -2,6 +2,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, objectOf } from '../../../../../shared/values/readers.mts';
 import { UnmappedDiagnosticError } from '../../../adapters/oxlint/oxlint-diagnostics.mts';
@@ -9,6 +10,7 @@ import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { withListedFiles } from '../../../adapters/oxlint/plan/listed-files.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
 import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
+import { lintWithEngine } from './engine-lint.mts';
 import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
 
 export type { LintMessage, LintResult };
@@ -19,7 +21,16 @@ type PolicyLint = {
   readonly files: readonly string[];
   readonly environment: Environment;
   readonly nativeFrom?: number;
+  readonly trace?: Trace | undefined;
+  readonly routes?: Routes;
 };
+
+type Routes = {
+  readonly engine: typeof lintWithEngine;
+  readonly headPolicy: typeof readHeadPolicy;
+};
+
+const ROUTES: Routes = { engine: lintWithEngine, headPolicy: readHeadPolicy };
 
 const POLICY_CONFIG =
   'languages/typescript/preset/eslint-config/policies/coding-standards.config.mjs';
@@ -52,13 +63,18 @@ function plainMessage(message: Linter.LintMessage): LintMessage {
   };
 }
 
-async function lintWithEslint({ root, policyRoot, files }: PolicyLint): Promise<LintResult[]> {
-  const eslint = new ESLint({
+async function policyEslint({ root, policyRoot }: PolicyLint): Promise<ESLint> {
+  return new ESLint({
     cwd: root,
     overrideConfigFile: true,
     overrideConfig: await policyConfig(policyRoot),
     allowInlineConfig: false,
   });
+}
+
+async function lintWithEslint(request: PolicyLint): Promise<LintResult[]> {
+  const { files } = request;
+  const eslint = await policyEslint(request);
   const results = await eslint.lintFiles([...files]);
   return results.map((result) => ({
     filePath: result.filePath,
@@ -74,7 +90,13 @@ function relativeTo(root: string, file: string): string {
   return (path.isAbsolute(file) ? path.relative(root, file) : file).replaceAll('\\', '/');
 }
 
-function lintNatively({ root, policyRoot, files, environment }: PolicyLint): Promise<LintResult[]> {
+function lintNatively({
+  root,
+  policyRoot,
+  files,
+  environment,
+  trace,
+}: PolicyLint): Promise<LintResult[]> {
   return withListedFiles(
     files.map((file) => relativeTo(root, file)),
     (listed) =>
@@ -99,6 +121,7 @@ function lintNatively({ root, policyRoot, files, environment }: PolicyLint): Pro
           NITPICKER_DIFF_ESLINT_ONLY_RULES: '',
         },
         runEslintCli: noTypedRules,
+        trace,
       }),
   );
 }
@@ -125,12 +148,32 @@ function ruleMessages(result: LintResult): LintResult {
   };
 }
 
-export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
-  if (request.files.length === 0) {
-    return [];
+function byFile(left: LintResult, right: LintResult): number {
+  return left.filePath.localeCompare(right.filePath);
+}
+
+async function engineResults(request: PolicyLint): Promise<LintResult[] | undefined> {
+  const { root, files, environment, trace, routes = ROUTES } = request;
+  const linted = await routes.engine({
+    eslint: await policyEslint(request),
+    root,
+    files,
+    environment,
+    trace,
+  });
+  if (linted === undefined) {
+    return undefined;
   }
+  const reparsed =
+    linted.unparsed.length === 0
+      ? []
+      : await lintWithEslint({ ...request, files: linted.unparsed });
+  return [...linted.results, ...reparsed].sort(byFile);
+}
+
+async function oxlintResults(request: PolicyLint): Promise<LintResult[]> {
   const { files, nativeFrom = MIN_NATIVE_FILES } = request;
-  if (files.length < nativeFrom || readHeadPolicy().tools.eslint?.engine === 'eslint') {
+  if (files.length < nativeFrom) {
     return lintWithEslint(request);
   }
   const linted = await nativeResults(request);
@@ -141,6 +184,16 @@ export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
   const reparsed =
     unparsed.length === 0 ? [] : await lintWithEslint({ ...request, files: unparsed });
   return [...linted.filter((result) => !isUnparsed(result)).map(ruleMessages), ...reparsed].sort(
-    (left, right) => left.filePath.localeCompare(right.filePath),
+    byFile,
   );
+}
+
+export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
+  if (request.files.length === 0) {
+    return [];
+  }
+  if ((request.routes ?? ROUTES).headPolicy().tools.eslint?.engine === 'eslint') {
+    return lintWithEslint(request);
+  }
+  return (await engineResults(request)) ?? oxlintResults(request);
 }

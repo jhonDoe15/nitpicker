@@ -3,6 +3,9 @@ import { rule } from './no-expanding-replacement-string.mts';
 
 const { tester, typed, typedJs } = typedRegexProject('nitpicker-expanding-replacement-');
 
+const TOO_DEEP =
+  'on ? quote(a) : on ? quote(b) : on ? quote(c) : on ? quote(d) : on ? quote(e) : quote(f)';
+
 function expanding(method: string, value: string) {
   return [{ messageId: 'expandingReplacement', data: { method, value } }];
 }
@@ -80,6 +83,10 @@ tester.run('no-expanding-replacement-string', rule, {
     typed(
       "export function fill(text: string, url: URL) { return text.replace('{url}', url.href); }",
       expanding('replace', 'url.href'),
+    ),
+    typed(
+      `export function fill(text: string, on: boolean) { return text.replace('{a}', ${TOO_DEEP}); }`,
+      expanding('replace', TOO_DEEP),
     ),
   ],
 });

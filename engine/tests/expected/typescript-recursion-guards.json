@@ -1,0 +1,65 @@
+[
+ [
+  "caches.ts",
+  "nitpicker/no-cache-after-guard-fallback",
+  10,
+  5,
+  "'cache' stores this answer although 'inProgress' refuses turns that come back to a value already in progress, so a deeper turn may have returned its fallback and the stored answer may be partial. What the cache holds then depends on which caller asked first. Do not store an answer that a refused turn fed into (or store it marked as partial and compute it again when asked from outside the cycle).",
+  10,
+  27
+ ],
+ [
+  "caches.ts",
+  "nitpicker/no-cache-after-guard-fallback",
+  24,
+  3,
+  "'cache' stores this answer although 'inProgress' refuses turns that come back to a value already in progress, so a deeper turn may have returned its fallback and the stored answer may be partial. What the cache holds then depends on which caller asked first. Do not store an answer that a refused turn fed into (or store it marked as partial and compute it again when asked from outside the cycle).",
+  24,
+  25
+ ],
+ [
+  "caches.ts",
+  "nitpicker/no-cache-after-guard-fallback",
+  79,
+  5,
+  "'memo' stores this answer although 'seen' refuses turns that come back to a value already in progress, so a deeper turn may have returned its fallback and the stored answer may be partial. What the cache holds then depends on which caller asked first. Do not store an answer that a refused turn fed into (or store it marked as partial and compute it again when asked from outside the cycle).",
+  79,
+  31
+ ],
+ [
+  "entries.ts",
+  "nitpicker/no-unguarded-recursion-entry",
+  16,
+  8,
+  "'resolveConstructor' enters the same recursion as 'resolveCall' (both call a function that calls them back), but only 'resolveCall' checks 'shapesSeen' before going on. A turn that comes in through 'resolveConstructor' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in 'resolveConstructor', or route it through 'resolveCall'.",
+  18,
+  2
+ ],
+ [
+  "entries.ts",
+  "nitpicker/no-unguarded-recursion-entry",
+  40,
+  9,
+  "'create' enters the same recursion as 'call' (both call a function that calls them back), but only 'call' checks 'turns' before going on. A turn that comes in through 'create' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in 'create', or route it through 'call'.",
+  42,
+  4
+ ],
+ [
+  "entries.ts",
+  "nitpicker/no-unguarded-recursion-entry",
+  57,
+  7,
+  "'open' enters the same recursion as 'enter' (both call a function that calls them back), but only 'enter' checks 'visiting' before going on. A turn that comes in through 'open' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in 'open', or route it through 'enter'.",
+  59,
+  4
+ ],
+ [
+  "entries.ts",
+  "nitpicker/no-unguarded-recursion-entry",
+  70,
+  8,
+  "'entryViaArgument' enters the same recursion as 'viaArgument' (both call a function that calls them back), but only 'viaArgument' checks 'passedSeen' before going on. A turn that comes in through 'entryViaArgument' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in 'entryViaArgument', or route it through 'viaArgument'.",
+  72,
+  2
+ ]
+]

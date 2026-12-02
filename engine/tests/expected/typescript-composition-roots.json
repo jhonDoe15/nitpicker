@@ -1,0 +1,497 @@
+[
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  1,
+  21,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  1,
+  32
+ ],
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  2,
+  20,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  2,
+  31
+ ],
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  3,
+  23,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  3,
+  34
+ ],
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  4,
+  21,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  4,
+  36
+ ],
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  5,
+  22,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  5,
+  33
+ ],
+ [
+  "feature/bundler.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  6,
+  25,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  6,
+  36
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  10,
+  18,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  10,
+  26
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  12,
+  18,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  12,
+  26
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  14,
+  18,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  14,
+  30
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  15,
+  18,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  15,
+  58
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  18,
+  3,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  18,
+  8
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  4,
+  9,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  4,
+  22
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  8,
+  18,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  8,
+  21
+ ],
+ [
+  "feature/destructure.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  9,
+  18,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  9,
+  25
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  10,
+  23,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  10,
+  45
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  11,
+  25,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  11,
+  28
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  12,
+  22,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  12,
+  33
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  14,
+  3,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  14,
+  7
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  5,
+  23,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  5,
+  34
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  6,
+  24,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  6,
+  38
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  7,
+  25,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  7,
+  37
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  8,
+  21,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  8,
+  29
+ ],
+ [
+  "feature/env.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  9,
+  21,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  9,
+  36
+ ],
+ [
+  "feature/exit.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  12,
+  3,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  12,
+  15
+ ],
+ [
+  "feature/exit.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  27,
+  43,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  27,
+  55
+ ],
+ [
+  "feature/exit.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  4,
+  10,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  4,
+  22
+ ],
+ [
+  "feature/guarded-import.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  12,
+  21,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  12,
+  24
+ ],
+ [
+  "feature/guarded-import.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  5,
+  3,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  5,
+  7
+ ],
+ [
+  "feature/reexport.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  1,
+  10,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  1,
+  13
+ ],
+ [
+  "feature/reexport.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  2,
+  10,
+  "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script.",
+  2,
+  22
+ ],
+ [
+  "main/composition-root/wire.ts",
+  "nitpicker/no-branch-in-composition-root",
+  5,
+  13,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  5,
+  28
+ ],
+ [
+  "main/composition-root/wire.ts",
+  "nitpicker/no-branch-in-composition-root",
+  5,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  5,
+  32
+ ],
+ [
+  "main/composition-root/wire.ts",
+  "nitpicker/no-branch-in-composition-root",
+  6,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  6,
+  21
+ ],
+ [
+  "main/composition-root/wire.ts",
+  "nitpicker/no-branch-in-composition-root",
+  6,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  6,
+  26
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  13,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  13,
+  18
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  14,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  20,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  21,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  21,
+  18
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  22,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  24,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  25,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  27,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  28,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  30,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  31,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  33,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  34,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  36,
+  16
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  37,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  37,
+  18
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  37,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  37,
+  25
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  38,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  38,
+  19
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  39,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  39,
+  19
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  40,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  40,
+  16
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  41,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  41,
+  16
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  42,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  42,
+  23
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  43,
+  6,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  43,
+  24
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  47,
+  8,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  47,
+  20
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  53,
+  8,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  53,
+  20
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  59,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  63,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  64,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  67,
+  2
+ ],
+ [
+  "src/main.ts",
+  "nitpicker/no-branch-in-composition-root",
+  8,
+  1,
+  "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
+  12,
+  2
+ ]
+]

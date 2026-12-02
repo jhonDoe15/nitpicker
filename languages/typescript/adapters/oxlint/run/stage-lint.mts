@@ -5,7 +5,7 @@ import { oxlintBinary, spawnJsonAsync, tsgolintBinary } from '../oxlint-process.
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import { mergedPassResults } from './pass-directives.mts';
+import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
 
 export type LintTiming = {
@@ -14,6 +14,8 @@ export type LintTiming = {
 };
 
 export type StageRun = LintTiming & { readonly stage: string; readonly naming: Naming };
+
+export type ReportSpawner = typeof spawnJsonAsync;
 
 const MAX_ARGUMENT_BYTES = 1024 * 1024;
 const MIN_FILES_PER_SLICE = 200;
@@ -55,34 +57,76 @@ export async function settledBeside(
 function stageLinter(
   run: StageRun,
   { configPath, typeAware }: StageConfig,
+  spawnReport: ReportSpawner,
 ): (files: readonly string[]) => Promise<LintResult[]> {
-  return (files) => lintStage({ ...run, configPath, files, typeAware });
+  return (files) => lintStage({ ...run, configPath, files, typeAware }, spawnReport);
 }
 
+function valuesOrFirstFailure<Value>(outcomes: readonly PromiseSettledResult<Value>[]): Value[] {
+  return outcomes.map((outcome) => {
+    if (outcome.status === 'rejected') {
+      throw outcome.reason;
+    }
+    return outcome.value;
+  });
+}
+
+async function lintConfig(
+  run: StageRun,
+  config: StageConfig,
+  spawnReport: ReportSpawner,
+): Promise<Pass> {
+  const lintFiles = stageLinter(run, config, spawnReport);
+  const reports = await Promise.allSettled(
+    config.typeAware
+      ? [lintInPrograms({ ...run, files: config.files }, lintFiles)]
+      : fileSlices(config.files).map(lintFiles),
+  );
+  return { typeAware: config.typeAware, results: valuesOrFirstFailure(reports).flat() };
+}
+
+async function lintBeside(
+  run: StageRun,
+  configs: readonly StageConfig[],
+  spawnReport: ReportSpawner,
+): Promise<Pass[]> {
+  return valuesOrFirstFailure(
+    await Promise.allSettled(configs.map((config) => lintConfig(run, config, spawnReport))),
+  );
+}
+
+async function lintInTurn(
+  run: StageRun,
+  configs: readonly StageConfig[],
+  spawnReport: ReportSpawner,
+): Promise<Pass[]> {
+  const passes: Pass[] = [];
+  for (const config of configs) {
+    passes.push(await lintConfig(run, config, spawnReport));
+  }
+  return passes;
+}
+
+/**
+ * Lints the stage configs. When the memory admission of `settledBeside` allows it, the
+ * type-aware config starts beside the plain one instead of after it, so the wall time is
+ * the longest pass rather than the sum; each config keeps its own slice count, so the
+ * number of processes per config does not change. Otherwise the configs run one by one.
+ * Every pass is awaited before a failure is thrown, so no process outlives the call.
+ */
 export async function lintConfigs({
   configs,
+  memory = machineMemory(),
+  spawnReport = spawnJsonAsync,
   ...run
-}: StageRun & { readonly configs: readonly StageConfig[] }): Promise<LintResult[]> {
-  const passes: { typeAware: boolean; results: LintResult[] }[] = [];
-  for (const config of configs) {
-    const lintFiles = stageLinter(run, config);
-    const reports = await Promise.allSettled(
-      config.typeAware
-        ? [lintInPrograms({ ...run, files: config.files }, lintFiles)]
-        : fileSlices(config.files).map(lintFiles),
-    );
-    const failed = reports.find(
-      (report): report is PromiseRejectedResult => report.status === 'rejected',
-    );
-    if (failed !== undefined) {
-      throw failed.reason;
-    }
-    passes.push({
-      typeAware: config.typeAware,
-      results: reports.flatMap((report) => (report.status === 'fulfilled' ? report.value : [])),
-    });
-  }
-  return mergedPassResults(passes);
+}: StageRun & {
+  readonly configs: readonly StageConfig[];
+  readonly memory?: number;
+  readonly spawnReport?: ReportSpawner | undefined;
+}): Promise<LintResult[]> {
+  const fileCount = new Set(configs.flatMap(({ files }) => files)).size;
+  const lint = runsBesideTypeChecks(fileCount, memory) ? lintBeside : lintInTurn;
+  return mergedPassResults(await lint(run, configs, spawnReport));
 }
 
 export function sliceCount(
@@ -101,23 +145,26 @@ function fileSlices(files: readonly string[]): string[][] {
   );
 }
 
-async function lintStage({
-  stage,
-  configPath,
-  files,
-  typeAware,
-  naming,
-  environment,
-  timeoutMs,
-}: StageRun & {
-  readonly configPath: string;
-  readonly files: readonly string[];
-  readonly typeAware: boolean;
-}): Promise<LintResult[]> {
+async function lintStage(
+  {
+    stage,
+    configPath,
+    files,
+    typeAware,
+    naming,
+    environment,
+    timeoutMs,
+  }: StageRun & {
+    readonly configPath: string;
+    readonly files: readonly string[];
+    readonly typeAware: boolean;
+  },
+  spawnReport: ReportSpawner,
+): Promise<LintResult[]> {
   const typeAwareEnvironment = typeAware ? { OXLINT_TSGOLINT_PATH: tsgolintBinary() } : {};
   const results: LintResult[] = [];
   for (const chunk of argumentChunks(files)) {
-    const report = await spawnJsonAsync(
+    const report = await spawnReport(
       [
         oxlintBinary(),
         '--config',
@@ -138,7 +185,10 @@ async function lintStage({
         acceptedStatuses: [0, 1],
       },
     );
-    appendAll(results, eslintShapedResults(stage, diagnosticsOf(report), naming));
+    appendAll(
+      results,
+      eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk }),
+    );
   }
   return results;
 }

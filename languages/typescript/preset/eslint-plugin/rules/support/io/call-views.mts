@@ -115,7 +115,7 @@ function estreeArgument(
   argument: TSESTree.CallExpressionArgument,
   context: SourceContext | undefined,
 ): CallArgument {
-  const node = context === undefined ? argument : (resolveConstant(context, argument) ?? argument);
+  const node = context === undefined ? argument : resolveConstant(context, argument);
   if (
     node.type === AST_NODE_TYPES.NewExpression &&
     node.callee.type === AST_NODE_TYPES.Identifier

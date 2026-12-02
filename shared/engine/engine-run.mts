@@ -1,5 +1,7 @@
-import { execFile, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 export type EngineRun = {
   readonly status: number | undefined;
@@ -19,6 +21,12 @@ export type EngineStart = (
   argumentList: readonly string[],
   options: { readonly binary: string; readonly environment: EngineEnvironment },
 ) => EngineRun;
+/** Waits for an engine started earlier and returns how it ended. */
+export type EngineHandle = () => EngineRun;
+export type EngineLaunch = (
+  argumentList: readonly string[],
+  options: { readonly binary: string; readonly environment: EngineEnvironment },
+) => EngineHandle;
 export type EngineLog = { write(text: string): unknown };
 export type EngineHooks = { readonly run?: EngineStart; readonly log?: EngineLog };
 export type EngineCall = {
@@ -56,6 +64,91 @@ export function runEngineSync(
   return result.error === undefined
     ? { status: result.status ?? undefined, stdout: result.stdout, stderr: result.stderr }
     : notStarted(result.error);
+}
+
+const HELPER_SOURCE = [
+  "const { spawnSync } = require('node:child_process');",
+  "const { renameSync, writeFileSync } = require('node:fs');",
+  'const [done, binary, ...args] = process.argv.slice(1);',
+  "const run = spawnSync(binary, args, { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });",
+  'const stderr = run.error === undefined ? run.stderr : run.error.message;',
+  "writeFileSync(done + '.part', String(run.status) + ' ' + stderr);",
+  "renameSync(done + '.part', done);",
+].join('\n');
+const POLL_MS = 25;
+
+const NO_STATUS = 'null';
+
+function sleep(milliseconds: number): void {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    milliseconds,
+  );
+}
+
+function pollsUntil(isDone: () => boolean, deadline: number): Iterable<number> {
+  return {
+    [Symbol.iterator]: () => ({
+      next: (): IteratorResult<number, undefined> =>
+        isDone() || Date.now() >= deadline
+          ? { done: true, value: undefined }
+          : { done: false, value: POLL_MS },
+    }),
+  };
+}
+
+function recorded(done: string): EngineRun {
+  const text = readFileSync(done, 'utf8');
+  const end = text.indexOf(' ');
+  const status = text.slice(0, end);
+  return {
+    status: status === NO_STATUS ? undefined : Number(status),
+    stdout: '',
+    stderr: text.slice(end + 1),
+  };
+}
+
+export function startEngine(
+  argumentList: readonly string[],
+  {
+    binary,
+    environment,
+    timeoutMs,
+  }: {
+    readonly binary: string;
+    readonly environment: EngineEnvironment;
+    readonly timeoutMs: number;
+  },
+): EngineHandle {
+  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
+  const done = path.join(directory, 'done.json');
+  const child = spawn(process.execPath, ['-e', HELPER_SOURCE, done, binary, ...argumentList], {
+    env: Object.fromEntries(
+      Object.entries(environment).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+    ),
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  child.on('error', () => undefined);
+  child.unref();
+  const started = child.pid !== undefined;
+  return () => {
+    const deadline = Date.now() + timeoutMs;
+    for (const pause of pollsUntil(() => !started || existsSync(done), deadline)) {
+      sleep(pause);
+    }
+    try {
+      return existsSync(done)
+        ? recorded(done)
+        : { status: undefined, stdout: '', stderr: 'the engine did not finish' };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
 }
 
 export function runEngine(

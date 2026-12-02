@@ -111,6 +111,38 @@ describe('the project Stryker config', () => {
     );
   });
 
+  it('lets the project run only the tests related to the mutated files with Vitest', () => {
+    const own = {
+      ...NITPICKER,
+      vitest: { configFile: 'vitest.quality.config.ts', related: false },
+    };
+    const project = { vitest: { configFile: 'elsewhere.ts', related: true } };
+    const layered = (precedence: string[], base: Record<string, unknown>) =>
+      layeredStrykerConfig(base, settingsFor(precedence, project));
+
+    expect(layered(['project', 'nitpicker'], own)).toEqual({
+      ...NITPICKER,
+      vitest: { configFile: 'vitest.quality.config.ts', related: true },
+    });
+    expect(layered(['nitpicker', 'project'], own)).toEqual({ ...NITPICKER, vitest: own.vitest });
+    expect(layered(['project', 'nitpicker'], NITPICKER)).toEqual(NITPICKER);
+    expect(layeredStrykerConfig(own, settingsFor(['project'], PROJECT))).toEqual({
+      ...NITPICKER,
+      timeoutMS: 60_000,
+      concurrency: 2,
+      mutator: { excludedMutations: ['StringLiteral'] },
+      testRunnerNodeArgs: ['--experimental-vm-modules', '--max-old-space-size=4096'],
+      ignorePatterns: ['fixtures', 'reports', '!.nitpicker-diff-stryker.*'],
+      vitest: own.vitest,
+    });
+  });
+
+  it('rejects a vitest.related that is not true or false', () => {
+    expect(() =>
+      layeredStrykerConfig(NITPICKER, settingsFor(['project'], { vitest: { related: 'yes' } })),
+    ).toThrow('"vitest.related" must be true or false');
+  });
+
   it('never lets the project lower a timeout below what nitpicker or Stryker uses', () => {
     const lowered = { timeoutMS: 1, timeoutFactor: 0.1, dryRunTimeoutMinutes: 0 };
     const raised = { timeoutMS: 20_000, timeoutFactor: 3, dryRunTimeoutMinutes: 30 };

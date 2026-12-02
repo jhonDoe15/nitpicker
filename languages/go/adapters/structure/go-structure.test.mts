@@ -89,6 +89,21 @@ describe('goStructureFindings', () => {
     ]);
   });
 
+  it('fails a function whose cyclomatic complexity is above the limit', () => {
+    const functions = [
+      { ...report.functions[0], name: 'Order.Ship', maxControlNesting: 0, complexity: 16 },
+      { ...report.functions[0], name: 'Order.Cancel', maxControlNesting: 0, complexity: 15 },
+    ];
+
+    const findings = goStructureFindings({ ...report, types: [], functions }, root).filter(
+      ({ rule }) => rule === 'function-complexity-limit',
+    );
+
+    expect(findings.map(({ message }) => message)).toEqual([
+      'Order.Ship has cyclomatic complexity 16; limit is 15. Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. If this is intended, add {"rule":"function-complexity-limit","paths":["shop/order.go"],"function":"Order.Ship","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    ]);
+  });
+
   it('keeps the identity of a repeated init function when an earlier one is removed', () => {
     const init = (start: number, maxControlNesting: number) => ({
       ...report.functions[0],

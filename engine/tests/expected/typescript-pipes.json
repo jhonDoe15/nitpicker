@@ -1,0 +1,119 @@
+[
+ [
+  "15.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  175,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  209
+ ],
+ [
+  "16.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  174,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  205
+ ],
+ [
+  "17.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  145,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  205
+ ],
+ [
+  "18.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  136,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  188
+ ],
+ [
+  "19.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  233,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  265
+ ],
+ [
+  "20.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  131,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  182
+ ],
+ [
+  "21.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  207,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  261
+ ],
+ [
+  "22.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  180,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  211
+ ],
+ [
+  "23.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  169,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  184
+ ],
+ [
+  "24.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  69,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  96
+ ],
+ [
+  "25.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  64,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  110
+ ],
+ [
+  "26.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  136,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  167
+ ],
+ [
+  "27.ts",
+  "nitpicker/no-pipe-dropping-errors",
+  1,
+  228,
+  "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended.",
+  1,
+  241
+ ]
+]

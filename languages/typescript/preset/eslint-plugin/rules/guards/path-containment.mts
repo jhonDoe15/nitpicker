@@ -44,12 +44,11 @@ const EXITS = new Set<string>([
 
 function lastPiece(scope: ContainmentScope, node: Node): Node | undefined {
   const resolved = resolveConstant(scope.context, node);
-  if (resolved?.type === AST_NODE_TYPES.BinaryExpression && resolved.operator === '+') {
+  if (resolved.type === AST_NODE_TYPES.BinaryExpression && resolved.operator === '+') {
     return resolved.right;
   }
   const endsWithExpression =
-    resolved?.type === AST_NODE_TYPES.TemplateLiteral &&
-    resolved.quasis.at(-1)?.value.cooked === '';
+    resolved.type === AST_NODE_TYPES.TemplateLiteral && resolved.quasis.at(-1)?.value.cooked === '';
   return endsWithExpression ? resolved.expressions.at(-1) : undefined;
 }
 
@@ -93,7 +92,7 @@ function isRelativeOf(check: Check, node: Node): boolean {
     CONTAINMENT_WRAPPERS,
   );
   return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.type === AST_NODE_TYPES.CallExpression &&
     importedCalleeName(call.callee, check.pathModule) === 'relative' &&
     call.arguments[1] !== undefined &&
     isPathOf(check, call.arguments[1])

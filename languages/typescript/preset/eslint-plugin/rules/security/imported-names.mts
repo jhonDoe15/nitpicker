@@ -165,7 +165,7 @@ export function isBindCall(
 }
 
 function unaliased(context: Context, node: TSESTree.Node): TSESTree.Node {
-  return unwrapped(resolveConstant(context, unwrapped(node))) ?? node;
+  return unwrapped(resolveConstant(context, unwrapped(node)));
 }
 
 function aliasTarget(context: Context, callee: TSESTree.Node): TSESTree.Node {

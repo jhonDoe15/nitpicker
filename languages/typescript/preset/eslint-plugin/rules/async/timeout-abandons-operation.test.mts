@@ -50,8 +50,15 @@ tester.run('timeout-abandons-operation', rule, {
     'import { setTimeout as delay } from "node:timers/promises"; export const run = (signal) => Promise.race([sendPayment({ signal }), delay(10)]);',
     'export const run = (pending) => Promise.race([pending, new Promise((_, reject) => setTimeout(reject, 10))]);',
     'export const run = () => Promise.race([(async () => 1)(), new Promise((_, reject) => setTimeout(reject, 10))]);',
+    `${REJECT_AFTER}export const run = (a, b) => Promise.race([a ? a ? a ? a ? a ? a ? sendPayment() : b : b : b : b : b : b, rejectAfter(10)]);`,
+    `${REJECT_AFTER}export const run = (controller) => Promise.race([sendPayment(controller.signal), rejectAfter(10)]);`,
+    `${REJECT_AFTER}export const run = (...args) => Promise.race([sendPayment(...args), rejectAfter(10)]);`,
   ],
   invalid: [
+    {
+      code: `${REJECT_AFTER}export const run = (args) => Promise.race([sendPayment(args[0]), rejectAfter(10)]);`,
+      errors: abandoned(REJECT_AFTER_CALL, 'sendPayment'),
+    },
     {
       code: `${REJECT_AFTER}export const run = () => Promise.race([sendPayment(), rejectAfter(10)]);`,
       errors: abandoned(REJECT_AFTER_CALL, 'sendPayment'),

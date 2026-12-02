@@ -23,6 +23,7 @@ tester.run('no-hand-quoted-generated-code', rule, {
     { code: `export const a = \`export const v = "\${quote(value)}"\`;` },
     { code: `export const a = \`require("\${count}")\`;` },
     { code: `export const a = \`const x = \${value}\`;` },
+    { code: `export const a = \`const x = "\${5}"\`;` },
     { code: `export const a = \`<script nonce="\${nonce}">const x = 1;</script>\`;` },
     { code: `export const a = \`Failed to resolve import "\${name}" from "\${id}"\`;` },
     { code: `export const a = \`targetDefaults["\${name}"]\`;` },

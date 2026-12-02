@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { Transform, PassThrough, Readable, pipeline } from 'node:stream'; export async function run(web, path) { const out = fs.createWriteStream(path); Readable.fromWeb(web).pipe(out).on('close', done); }

@@ -1,9 +1,13 @@
+import { committedFiles } from '../../../../shared/hygiene/tracked-files.mts';
+import { repositoryPath } from '../paths.mts';
+import { readBlobTexts } from '../repository/blobs.mts';
 import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
+import { removedTestTargetsOf } from './test-removal/targets.mts';
 
 const NUL = String.fromCodePoint(0);
 const NUMSTAT_ENTRY = new RegExp(
-  `(\\d+|-)\\t(\\d+|-)\\t(?:${NUL}[^${NUL}]*${NUL})?([^${NUL}]+)${NUL}`,
+  `(\\d+|-)\\t(\\d+|-)\\t(?:${NUL}([^${NUL}]*)${NUL})?([^${NUL}]+)${NUL}`,
   'gu',
 );
 
@@ -27,35 +31,75 @@ export type NumstatEntry = {
   readonly added: number;
   readonly removed: number;
   readonly file: string;
+  readonly baseFile?: string;
 };
 
 export function parseNumstat(output: string): NumstatEntry[] {
-  return [...output.matchAll(NUMSTAT_ENTRY)].map(([, added, removed, file]) => ({
+  return [...output.matchAll(NUMSTAT_ENTRY)].map(([, added, removed, baseFile, file]) => ({
     added: Number(added),
     removed: Number(removed),
     file: file ?? '',
+    ...(baseFile === undefined ? {} : { baseFile }),
   }));
 }
 
-export function removesTests(entries: readonly NumstatEntry[]): boolean {
-  return entries.some(
-    ({ added, removed, file }) => isTestFile(file) && Number.isFinite(removed) && removed > added,
-  );
+function removesTest({ added, removed, file }: NumstatEntry): boolean {
+  return isTestFile(file) && Number.isFinite(removed) && removed > added;
 }
 
-export function readRemovesTests({
-  repositoryRoot,
-  mergeBaseSha,
-  headSha,
-  projectRelativePath,
-  baseProjectRelativePath = projectRelativePath,
-}: {
+export function removesTests(entries: readonly NumstatEntry[]): boolean {
+  return entries.some(removesTest);
+}
+
+type DiffRange = {
   readonly repositoryRoot: string;
   readonly mergeBaseSha: string;
   readonly headSha: string;
   readonly projectRelativePath: string;
   readonly baseProjectRelativePath?: string;
-}): boolean {
+};
+
+export function readRemovesTests(range: DiffRange): boolean {
+  return removesTests(readNumstat(range));
+}
+
+export type TestRemoval = {
+  readonly testsRemoved: boolean;
+  readonly removedTestTargets: ReadonlySet<string> | undefined;
+};
+
+export function readTestRemoval(range: DiffRange): TestRemoval {
+  const removed = readNumstat(range)
+    .filter(removesTest)
+    .map(({ file, baseFile }) => baseFile ?? file);
+  if (removed.length === 0) {
+    return { testsRemoved: false, removedTestTargets: undefined };
+  }
+  const prefix = `${range.mergeBaseSha}:`;
+  const baseProject = repositoryPath(range.baseProjectRelativePath ?? range.projectRelativePath);
+  return {
+    testsRemoved: true,
+    removedTestTargets: removedTestTargetsOf(removed, {
+      project: baseProject,
+      files: new Set(committedFiles(range.repositoryRoot, range.mergeBaseSha)),
+      read: (files) => {
+        const blobs = readBlobTexts(
+          range.repositoryRoot,
+          files.map((file) => `${prefix}${file}`),
+        );
+        return new Map([...blobs].map(([spec, text]) => [spec.slice(prefix.length), text]));
+      },
+    }),
+  };
+}
+
+function readNumstat({
+  repositoryRoot,
+  mergeBaseSha,
+  headSha,
+  projectRelativePath,
+  baseProjectRelativePath = projectRelativePath,
+}: DiffRange): NumstatEntry[] {
   const output = runGit(repositoryRoot, [
     '-c',
     'core.quotePath=false',
@@ -71,5 +115,5 @@ export function readRemovesTests({
     '--',
     ...new Set([projectRelativePath, baseProjectRelativePath]),
   ]);
-  return removesTests(parseNumstat(output));
+  return parseNumstat(output);
 }

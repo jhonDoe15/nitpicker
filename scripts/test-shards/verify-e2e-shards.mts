@@ -16,13 +16,8 @@ import {
   suiteFlag,
   workflowProblems,
 } from './e2e-gates.mts';
-import {
-  type Durations,
-  assignShards,
-  createDurationSequencer,
-  readDurations,
-  weightOf,
-} from './sequencer.mts';
+import { type Durations, createDurationSequencer, readDurations, weightOf } from './sequencer.mts';
+import { type Selection, suitePlan, verifyArguments } from './selection/selection.mts';
 import { fieldsOf } from '../json/fields.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 
@@ -42,10 +37,11 @@ const MAX_LISTING_BYTES = 256 * 1024 * 1024;
 
 type ShardPlan = {
   readonly files: readonly string[];
-  readonly durations: Durations;
   readonly shards: readonly (readonly string[])[];
   readonly matrix: readonly number[];
 };
+
+type Shard = { readonly index: number; readonly count: number };
 
 function failureText(failure: unknown): string {
   const output = fieldsOf(failure) ?? {};
@@ -149,7 +145,7 @@ function readMatrix(language: string): number[] {
 async function selectedFiles(
   files: readonly string[],
   durations: Durations,
-  { index, count }: { readonly index: number; readonly count: number },
+  { index, count }: Shard,
 ): Promise<string[]> {
   const { options } = parseCLI(['vitest', 'run', `--shard=${String(index)}/${String(count)}`]);
   const context = await createVitest('test', { ...options, config: VITEST_CONFIG });
@@ -164,16 +160,14 @@ async function selectedFiles(
   }
 }
 
-async function assertShardPartition({
-  files,
-  durations,
-  shards,
-  matrix,
-}: ShardPlan): Promise<void> {
+/** Checks that each shard of the matrix runs its planned files, as `shardFiles` lists them. */
+export async function assertShardPartition(
+  { files, shards, matrix }: ShardPlan,
+  shardFiles: (shard: Shard) => Promise<string[]>,
+): Promise<void> {
   const selections: string[][] = [];
   for (const index of matrix) {
-    const selected = await selectedFiles(files, durations, { index, count: matrix.length });
-    assert.ok(selected.length > 0, `empty shard ${String(index)}`);
+    const selected = await shardFiles({ index, count: matrix.length });
     assert.deepEqual(selected, (shards[index - 1] ?? []).toSorted());
     selections.push(selected);
   }
@@ -183,18 +177,21 @@ async function assertShardPartition({
 async function verifyLanguage(
   language: string,
   gates: Promise<Record<string, string[]>>,
-): Promise<{ cases: ListedCase[]; files: string[]; matrix: number[]; loads: number[] }> {
+  selection: Selection | undefined,
+): Promise<{ cases: ListedCase[]; files: readonly string[]; matrix: number[]; loads: number[] }> {
   const [expected, cases] = await Promise.all([gates, scriptCases(language)]);
   assert.deepEqual(
     cases.map(caseId).toSorted(),
     expected[language],
     `test:${language} must select exactly the cases that its E2E flag enables`,
   );
-  const files = [...new Set(cases.map(({ file }) => file))].toSorted();
-  const durations = readProfile(suiteFile(import.meta.dirname, `${language}-e2e.json`), files);
+  const suiteFiles = [...new Set(cases.map(({ file }) => file))].toSorted();
+  const durations = readProfile(suiteFile(import.meta.dirname, `${language}-e2e.json`), suiteFiles);
   const matrix = readMatrix(language);
-  const shards = assignShards(files, durations, matrix.length);
-  await assertShardPartition({ files, durations, shards, matrix });
+  const { files, shards } = suitePlan({ suiteFiles, durations, count: matrix.length, selection });
+  await assertShardPartition({ files, shards, matrix }, (shard) =>
+    selectedFiles(files, durations, shard),
+  );
   const loads = shards.map((shard) =>
     shard.reduce((sum, file) => sum + weightOf(durations, file), 0),
   );
@@ -209,10 +206,11 @@ function requestedLanguages(args: readonly string[]): readonly string[] {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const languages = requestedLanguages(process.argv.slice(2));
+  const { languages: requested, selection } = verifyArguments(process.argv.slice(2));
+  const languages = requestedLanguages(requested);
   const gates = suiteGates();
   for (const language of languages) {
-    const { cases, files, matrix, loads } = await verifyLanguage(language, gates);
+    const { cases, files, matrix, loads } = await verifyLanguage(language, gates, selection);
     console.log(
       JSON.stringify({
         language,

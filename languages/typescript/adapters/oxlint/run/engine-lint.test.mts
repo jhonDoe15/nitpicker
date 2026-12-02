@@ -1,0 +1,287 @@
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
+import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
+import { createProject } from '../test-support/oxlint-project.mts';
+import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
+import { withEngineLint } from './engine-pass.mts';
+import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
+import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
+import { residualResults } from './residual-run.mts';
+
+const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
+const PLAIN_RULE = 'nitpicker/no-silent-catch';
+
+const root = createProject('nitpicker-engine-lint-', {
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
+  }),
+  'src/a.ts': 'export const a = 1;\n',
+  'src/b.ts': 'export const b = 1;\n',
+});
+removedAfterAll(root);
+
+const argumentsFile = path.join(root, 'stub-arguments.txt');
+const listFile = path.join(root, 'stub-files.tsv');
+const stub = writeStubEngine(
+  root,
+  [
+    ['src/a.ts', PLAIN_RULE, 1, 1, 'silent', 1, 9, [['kind', 'value']]],
+    ['src/b.ts', TYPED_RULE, 2, 3, 'mutates'],
+  ],
+  { argumentsFile, listFile },
+);
+
+const typedPlan: OxlintPlan = {
+  groups: [
+    { files: ['src/a.ts', 'src/b.ts'], rules: { [TYPED_RULE]: 'error', [PLAIN_RULE]: 'error' } },
+  ],
+  noInlineConfig: [],
+  typedPluginRules: [TYPED_RULE],
+  ruleMessages: {},
+  nativeRules: [],
+};
+
+function enginePass(projectConfigPath: string | undefined) {
+  return {
+    plan: typedPlan,
+    projectRoot: root,
+    projectConfigPath,
+    environment: { ...process.env, NITPICKER_ENGINE: stub },
+    timeoutMs: undefined,
+  };
+}
+
+describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
+  it('runs typed plugin rules on the engine with the project types and replays the findings', async () => {
+    const { coverage, replay, replayFile } = await withEngineLint(
+      enginePass(path.join(root, 'tsconfig.json')),
+      ({ environment, coverage }) => {
+        const replayFile = String(environment[ENGINE_FINDINGS_FILE]);
+        return Promise.resolve({ coverage, replay: readFileSync(replayFile, 'utf8'), replayFile });
+      },
+    );
+
+    expect(readFileSync(argumentsFile, 'utf8').trim().split(' ')).toEqual([
+      'typescript-lint',
+      '--files',
+      path.join(path.dirname(replayFile), 'files.tsv'),
+      '--rules',
+      'no-mutating-method-in-domain,no-silent-catch',
+      '--compiler',
+      nativeCompilerPath(),
+      '--project',
+      path.join(root, 'tsconfig.json'),
+      '--out',
+      path.join(path.dirname(replayFile), 'findings.json'),
+    ]);
+    expect(coverage).toEqual({
+      rules: new Set([TYPED_RULE]),
+      files: new Set(['src/a.ts', 'src/b.ts']),
+    });
+    expect(replay).toBe(
+      [
+        JSON.stringify(['file', 'src/a.ts']),
+        JSON.stringify(['file', 'src/b.ts']),
+        JSON.stringify(['rule', TYPED_RULE]),
+        JSON.stringify(['rule', PLAIN_RULE]),
+        JSON.stringify(['typedFile', 'src/a.ts']),
+        JSON.stringify(['typedFile', 'src/b.ts']),
+        JSON.stringify(['typedRule', TYPED_RULE]),
+        JSON.stringify([
+          'finding',
+          ['src/a.ts', PLAIN_RULE, 1, 1, 'silent', 1, 9, [['kind', 'value']]],
+        ]),
+        JSON.stringify(['finding', ['src/b.ts', TYPED_RULE, 2, 3, 'mutates', null, null]]),
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
+    const legacy = createProject('nitpicker-engine-lint-legacy-', {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: true, baseUrl: '.', types: [], lib: ['ES2022'] },
+      }),
+      'src/a.ts': 'export const a = 1;\n',
+      'src/b.ts': 'export const b = 1;\n',
+    });
+    removedAfterAll(legacy);
+    const legacyArguments = path.join(legacy, 'stub-arguments.txt');
+    const legacyStub = writeStubEngine(legacy, [['src/b.ts', TYPED_RULE, 2, 3, 'mutates']], {
+      argumentsFile: legacyArguments,
+      listFile: path.join(legacy, 'stub-files.tsv'),
+    });
+    const config = path.join(legacy, 'tsconfig.json');
+    const { coverage } = await withEngineLint(
+      {
+        ...enginePass(config),
+        projectRoot: legacy,
+        environment: { ...process.env, NITPICKER_ENGINE: legacyStub },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(legacyArguments, 'utf8').trim().split(' ');
+    const project = String(engineArguments[engineArguments.indexOf('--project') + 1]);
+
+    expect(path.dirname(project)).toBe(legacy);
+    expect(project).not.toBe(config);
+    expect(path.basename(project).startsWith('.nitpicker-typescript7-')).toBe(true);
+    expect(readdirSync(legacy).some((name) => name.startsWith('.nitpicker-typescript7-'))).toBe(
+      false,
+    );
+    expect(coverage.rules.has(TYPED_RULE)).toBe(true);
+  });
+
+  it('keeps typed plugin rules off the engine when the project has no types to give', async () => {
+    const { coverage } = await withEngineLint(
+      enginePass(path.join(root, 'missing.json')),
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
+    expect(engineArguments).not.toContain('--compiler');
+    expect(coverage.rules.size).toBe(0);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('testing-library rules on the engine', () => {
+  const RULE = 'testing-library/no-debugging-utils';
+  const ENGINE_ARGUMENTS = [
+    'typescript-lint',
+    '--files',
+    'files.tsv',
+    '--rules',
+    RULE,
+    '--testing-library-scope',
+    '--out',
+    'findings.json',
+  ];
+  const run = async (group: Partial<PlanGroup>) => {
+    rmSync(argumentsFile, { force: true });
+    rmSync(listFile, { force: true });
+    await withEngineLint(
+      {
+        ...enginePass(undefined),
+        plan: {
+          ...typedPlan,
+          typedPluginRules: [],
+          groups: [{ files: ['src/a.ts'], rules: { [RULE]: 'error' }, ...group }],
+        },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+    const engineArguments = read(argumentsFile).trim().split(' ').filter(Boolean);
+    return {
+      engineArguments: engineArguments.map((part) =>
+        path.isAbsolute(part) ? path.basename(part) : part,
+      ),
+      listed: read(listFile).replaceAll(root, '<root>'),
+    };
+  };
+
+  it('sends the project utils module as the fallback and keeps the import-following scope', async () => {
+    const { engineArguments, listed } = await run({
+      settings: { 'testing-library/utils-module': 'own-render' },
+    });
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe(
+      '<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=own-render\n',
+    );
+  });
+
+  it('sends an empty fallback for a group without settings', async () => {
+    const { engineArguments, listed } = await run({});
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe('<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=\n');
+  });
+
+  it('keeps the rule on the bridge when the group sets another testing-library setting', async () => {
+    const outcome = await run({
+      settings: {
+        'testing-library/utils-module': 'own-render',
+        'testing-library/custom-renders': ['renderApp'],
+      },
+    });
+    expect(outcome).toEqual({ engineArguments: [], listed: '' });
+  });
+});
+
+describe('plans split by what the engine typed', () => {
+  const group = (files: readonly string[], programRules?: readonly string[]): PlanGroup => ({
+    files,
+    rules: { [TYPED_RULE]: 'error', [PLAIN_RULE]: 'error' },
+    ...(programRules === undefined ? {} : { programRules }),
+  });
+  const plan = (groups: readonly PlanGroup[]): OxlintPlan => ({ ...typedPlan, groups });
+  const coverage: TypedCoverage = { rules: new Set([TYPED_RULE]), files: new Set(['a.ts']) };
+
+  it('keeps the plan when the engine typed no rule', () => {
+    const unchanged = plan([group(['a.ts'])]);
+    expect(withTypedCoverage(unchanged, { rules: new Set(), files: new Set() })).toBe(unchanged);
+  });
+
+  it('moves the typed rules onto the program for the files the engine did not type', () => {
+    const split = withTypedCoverage(
+      plan([group(['a.ts', 'b.ts'], ['other']), group(['c.ts']), group(['a.ts'])]),
+      coverage,
+    );
+
+    expect(split.groups).toEqual([
+      group(['a.ts'], ['other']),
+      group(['b.ts'], ['other', TYPED_RULE]),
+      group(['c.ts'], [TYPED_RULE]),
+      group(['a.ts']),
+    ]);
+    expect(split.typedPluginRules).toEqual([]);
+  });
+
+  it('keeps a group with no typed rule as it is', () => {
+    const plain: PlanGroup = { files: ['a.ts'], rules: { [PLAIN_RULE]: 'error' } };
+    expect(withTypedCoverage(plan([plain]), coverage).groups).toEqual([plain]);
+  });
+});
+
+describe('the residual ESLint pass beside the engine', () => {
+  const residual = [{ files: ['src/a.ts'], rules: [PLAIN_RULE] }];
+  const reported = [
+    {
+      filePath: path.join(root, 'src/a.ts'),
+      messages: [
+        { ruleId: PLAIN_RULE, message: 'kept', severity: 2, line: 1, column: 1 },
+        { ruleId: TYPED_RULE, message: 'not asked for', severity: 2, line: 1, column: 1 },
+        { message: 'no rule', severity: 2, line: 1, column: 1 },
+      ],
+    },
+  ];
+
+  async function environmentOf(replay: string | undefined) {
+    const seen: Readonly<Record<string, string>>[] = [];
+    const results = await residualResults(root, residual, {
+      runEslintCli: (_files, environment = {}) => {
+        seen.push(environment);
+        return Promise.resolve(reported);
+      },
+      replay,
+    });
+    return { results, environment: seen[0] };
+  }
+
+  it('hands the engine replay to ESLint and keeps only the asked rules', async () => {
+    const { results, environment } = await environmentOf('/tmp/replay.jsonl');
+
+    expect(environment).toEqual({
+      NITPICKER_DIFF_ESLINT_ONLY_RULES: JSON.stringify([PLAIN_RULE]),
+      [ENGINE_FINDINGS_FILE]: '/tmp/replay.jsonl',
+    });
+    expect(results).toEqual([{ filePath: 'src/a.ts', messages: [reported[0]?.messages[0]] }]);
+  });
+
+  it('runs ESLint without a replay when the engine found nothing', async () => {
+    const { environment } = await environmentOf(undefined);
+    expect(environment).toEqual({ NITPICKER_DIFF_ESLINT_ONLY_RULES: JSON.stringify([PLAIN_RULE]) });
+  });
+});

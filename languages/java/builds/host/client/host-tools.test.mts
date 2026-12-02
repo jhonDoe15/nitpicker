@@ -12,6 +12,7 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostedToolSpawn, parseArgumentFile } from './host-tools.mts';
 
+const SOCKET_SIZED_ROOT = '/tmp';
 const roots: string[] = [];
 
 afterAll(() => {
@@ -19,8 +20,8 @@ afterAll(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function temporary(prefix: string): string {
-  const root = mkdtempSync(path.join(tmpdir(), prefix));
+function temporary(prefix: string, base = tmpdir()): string {
+  const root = mkdtempSync(path.join(base, prefix));
   roots.push(root);
   return root;
 }
@@ -38,7 +39,7 @@ function fakeJdk(): string {
 }
 
 function withHosts(): string {
-  const directory = path.join(temporary('nitpicker-hosttools-run-'), 'hosts');
+  const directory = path.join(temporary('nitpicker-hosttools-run-', SOCKET_SIZED_ROOT), 'hosts');
   mkdirSync(directory, { mode: 0o700 });
   chmodSync(directory, 0o700);
   writeFileSync(

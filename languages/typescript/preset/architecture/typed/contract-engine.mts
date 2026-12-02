@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { withTypescript7Config } from '../../../adapters/typecheck/removed-options/typescript7-config.mts';
 import { runTypedChecks } from '../../../adapters/typed-engine/typed-checks.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
@@ -22,8 +23,18 @@ function unusedMethodOf(value: unknown): UnusedMethod {
 export function engineUnusedMethods(
   absoluteConfig: string,
   environment: Environment,
+  ownRoot?: string,
 ): { readonly sourceRoot: string; readonly findings: UnusedMethod[] } | undefined {
-  const outcome = runTypedChecks({ project: absoluteConfig, checks: [CHECK], environment });
+  const outcome = withTypescript7Config(absoluteConfig, (project) =>
+    runTypedChecks({
+      project,
+      checks: [CHECK],
+      ...(ownRoot === undefined
+        ? {}
+        : { inputs: { [CHECK]: { ownRoot: ownRoot.replaceAll('\\', '/') } } }),
+      environment,
+    }),
+  );
   const sourceRoot = fieldOf(outcome.report, 'sourceRoot');
   const result = outcome.checks?.[CHECK];
   if (result === undefined || typeof sourceRoot !== 'string') {

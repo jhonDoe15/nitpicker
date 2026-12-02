@@ -6,8 +6,10 @@
 mod captures;
 pub mod classes;
 mod lambdas;
-mod locals;
+pub mod lint;
+pub mod locals;
 mod references;
+pub(crate) use references::inner_class;
 pub mod rule;
 
 use crate::engine::source::{children, parent};
@@ -83,6 +85,11 @@ impl<'t> Names<'t> {
             return Vec::new();
         }
         captures::of_local_class(resolver, self, declaration).into_iter().map(|(_, kind)| kind.map(|kind| kind.erased())).collect()
+    }
+
+    /// Where the variables a local class takes from the method are declared.
+    pub fn local_class_captured(&self, resolver: &Resolver, declaration: Node<'t>) -> Vec<Node<'t>> {
+        captures::of_local_class(resolver, self, declaration).into_iter().map(|(declared, _)| declared).collect()
     }
 
     /// The erased parameter types of the constructor the compiler writes for an anonymous class: the instance
@@ -184,7 +191,8 @@ fn constructor_outer(resolver: &Resolver, creation: Node) -> Option<String> {
     instance_around(resolver, crate::engine::source::ancestor(around, TYPE_DECLARATIONS)?)
 }
 
-/// Whether a class declaration stands among statements rather than among the members of a class or at the top of a file.
+/// Whether a class declaration stands among statements rather than among the members of a class or at the top of a
+/// file. A constructor's body holds statements like a block does.
 pub fn declared_locally(declaration: Node) -> bool {
-    parent(declaration).is_some_and(|holder| !holder.kind().ends_with("_body") && !matches!(holder.kind(), "program" | "enum_body_declarations"))
+    parent(declaration).is_some_and(|holder| (holder.kind() == "constructor_body" || !holder.kind().ends_with("_body")) &&!matches!(holder.kind(), "program" | "enum_body_declarations"))
 }

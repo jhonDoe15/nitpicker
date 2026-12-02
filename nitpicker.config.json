@@ -15,11 +15,14 @@
       "languages/java/builds/host/client/host-connect.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "scripts/test-shards/repository-timeouts.mts",
+      "scripts/test-coverage/coverage-provider.mts",
       "core/fix/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
       "languages/typescript/adapters/entry-points-runner.mts",
       "languages/typescript/adapters/eslint-wrapper.config.mts",
       "languages/typescript/adapters/dependency-graph/cruiser-hooks/register.mts",
+      "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts",
+      "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
       "languages/typescript/adapters/oxlint/oxlint-bridge.mts",
       "languages/typescript/adapters/oxlint/oxlint-plan.mts",
       "languages/typescript/adapters/test-runners/mocha/mocha-files.config.mts",
@@ -75,12 +78,69 @@
     "languages/typescript/preset/test-runtime/fixtures/**",
     "engine/tests/fixtures/**"
   ],
-  "disable": ["coverage", "crap", "mutation"],
+  "disable": ["mutation", "test-console"],
   "exceptions": [
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["scripts/ci/affected-suite.test.mts"],
+      "reason": "The test runs the job script under a real node process inside a copy of the sparse checkout the path-only workflows use; an in-process import would resolve files that checkout does not contain and prove nothing."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["scripts/test-shards"],
+      "reason": "e2e-gates.mts reads imports with the scanner in scripts/ci/graph, a leaf that imports only Node built-ins, so that end-to-end gating and the CI test selector see the same edges. The package view folds that leaf into scripts/ci."
+    },
+    {
+      "rule": "unlisted-dependency",
+      "paths": ["vitest.config.mts"],
+      "packages": ["@vitest/coverage-custom"],
+      "reason": "Knip synthesizes this package name for the custom Vitest provider, which Vitest loads from scripts/test-coverage/coverage-provider.mts."
+    },
+    {
+      "rule": "nitpicker/no-string-as-regex",
+      "paths": ["languages/java/builds/errorprone/options/project-options.mts"],
+      "reason": "The string is the project's own -XepExcludedPaths regex; Error Prone matches it as a pattern, so the engine must too. Patterns using syntax JavaScript reads differently are refused first."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/java/builds/spotbugs/spotbugs-lombok.mts"],
+      "reason": "Follows lombok.config import lines the way Lombok does; an import may point outside the project, and the joined part is the fixed name lombok.config."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts"],
+      "reason": "Per-process singleton: dependency-cruiser loads the gather hook and the two extract hooks as separate shim modules, and they share the engine extraction made at gather time."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["languages/typescript/preset/unused-api/engine/project-inputs.mts"],
+      "reason": "A tsconfig unsets an option it inherits through extends only with null; this object is written as the engine's tsconfig JSON."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/errorprone-messages.json"],
+      "reason": "Recorded Error Prone message catalogue that the engine parity tests compare against row for row."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/src/java/errorprone/regex/names/characters.tsv"],
+      "reason": "Unicode character names for the JDKs 17 to 21, read at build time by the regex name lookup; there is no smaller form that keeps each JDK's first-known version."
+    },
+    {
+      "rule": "exports",
+      "paths": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.mts"],
+      "name": "isTypedOnEngine",
+      "reason": "The oxlint engine pass loads this module through a dynamic import of its checkout URL (adapters/oxlint/run/engine-pass.mts, REQUESTS_MODULE) and checks the export by name, so no static import exists."
+    },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/preset/test-environment/jest/read-jest-config.mts"],
       "reason": "Config loader: it spawns the project's own Jest to print its resolved config, and the child must inherit the caller's environment with the test script's variables added. The environment is a default parameter, so callers and tests can pass their own."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/diff/execution/memory/memory-broker.mts"],
+      "reason": "The memory broker is a per-run resource: the parallel project runner starts it for one --all run, passes its address to the project workers and closes it when the run ends; the server is unref'd so it never keeps the process alive."
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
@@ -163,8 +223,32 @@
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
-      "paths": ["languages/typescript/preset/eslint-config/react/engine-replay.mts"],
-      "reason": "Deliberate per-process singleton: the ESLint config entry point names the engine's findings file once for the lint process, and the rule objects, which ESLint creates per file with no way to hand them a value, read it from here."
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/replay/engine-replay.mts",
+        "shared/engine/engine-findings-file.mts",
+        "shared/project-files/seeded/seeded-trees.mts"
+      ],
+      "reason": "Deliberate per-process singleton: the ESLint config entry point names a file once for the lint process (the engine's findings, or the lint stage's file listing), and the rule objects, which ESLint and oxlint create with no way to hand them a value, read it from here."
+    },
+    {
+      "rule": "nitpicker/no-default-export",
+      "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
+      "reason": "knip loads this module by path as a custom reporter and calls its default export."
+    },
+    {
+      "rule": "nitpicker/no-default-export",
+      "paths": ["scripts/test-coverage/coverage-provider.mts"],
+      "reason": "Vitest loads a custom coverage provider only through the module's default export."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
+      "reason": "Entry point inside the knip process: it captures what knip's own JSON reporter writes to stdout, so the report reaches the adapter through a file the project's code cannot write to."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
+      "reason": "Entry point inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment the adapter sets."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -173,6 +257,23 @@
         "languages/typescript/preset/unused-api/test-support/project.mts"
       ],
       "reason": "Test support: CI runs these suites a second time with NITPICKER_TYPED_ENGINE=required, so the analyzers under test get the environment the test process was started with, plus the policy file of the case."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/spotbugs.json"],
+      "reason": "Recorded SpotBugs findings that the engine parity tests compare against row for row."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/spotbugs-places.json"],
+      "reason": "Recorded SpotBugs finding places that the engine parity tests compare against row for row."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/adapters/quality-areas/runners/prepared/prepared-results.mts"
+      ],
+      "reason": "The directory is the one NITPICKER_TEST_RESULTS names, which may be anywhere on disk by design, and the file names joined to it are constants of this module."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -205,6 +306,13 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "kotlin-review-e2e": {
+            "language": "kotlin",
+            "include": [
+              "languages/java/adapters/kotlin-e2e/review-rules/kotlin-preset-review-rules-findings.e2e.test.mts"
+            ],
+            "testTimeoutMs": 300000
           },
           "runner-js-acceptance": {
             "language": "javascript",

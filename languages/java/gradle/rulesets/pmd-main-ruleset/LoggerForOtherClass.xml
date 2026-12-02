@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//FieldDeclaration/VariableDeclarator/MethodCall
+let $typesInFile := //*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]/@SimpleName
+return //FieldDeclaration/VariableDeclarator/MethodCall
   [@MethodName = ('getLogger', 'getLog', 'get', 'getFormatterLogger')]
   [*[1][(self::TypeExpression/ClassType/@SimpleName, self::AmbiguousName/@Name)
         = ('LoggerFactory', 'LogManager', 'Logger', 'LogFactory', 'Log', 'Logging', 'System')]]
@@ -12,14 +13,12 @@
         or (self::MethodCall[@MethodName = ('getName', 'getCanonicalName')][*[1][self::ClassLiteral]])]]
   [let $named := ArgumentList/*[1]/descendant-or-self::ClassLiteral/*[1]/@SimpleName,
        $own := ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
-                           or self::InterfaceDeclaration or self::AnnotationTypeDeclaration],
-       $inFile := ancestor::CompilationUnit//*[self::ClassDeclaration or self::EnumDeclaration
-                           or self::RecordDeclaration or self::InterfaceDeclaration]/@SimpleName,
+                           or self::AnnotationTypeDeclaration],
        $parents := $own/(ExtendsList | ImplementsList)/ClassType/@SimpleName,
        $words := function($n) { tokenize(replace($n, '([a-z0-9])([A-Z])', '$1 $2'), ' ') },
        $a := $words($own[last()]/@SimpleName),
        $b := $words($named)
-   return exists($named) and not($named = ($inFile, $parents))
+   return exists($named) and not($named = ($typesInFile, $parents))
      and not(contains($own[last()]/@SimpleName, $named) or contains($named, $own[last()]/@SimpleName))
      and ($a[last()] = $b[last()] or ($a[1] = $b[1] and $a[2] = $b[2] and count($a) = count($b)))]
 ]]></value>

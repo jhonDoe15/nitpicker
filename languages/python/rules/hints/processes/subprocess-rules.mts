@@ -23,6 +23,14 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
+    rules: ['jvm-heap-without-goal'],
+    describe: (subject) =>
+      `\`${subject}\` starts JVMs in a loop or pool with a heap ceiling (\`-Xmx\` or \`-XX:MaxRAMPercentage\`) ` +
+      `and no heap goal, so each JVM grows toward its ceiling and the JVMs together hold far more than their live data`,
+    allowed: 'Add `-XX:GCTimeRatio=4` (or `-XX:SoftMaxHeapSize` with ZGC) next to the ceiling.',
+  },
+  {
+    tool: RULES_TOOL,
     rules: ['status-only-spawn-check'],
     describe: (subject) =>
       `\`${subject}\` checks a subprocess exit status in a way that treats \`None\` (still running) or a negative ` +

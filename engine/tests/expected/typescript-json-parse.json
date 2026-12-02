@@ -1,0 +1,128 @@
+[
+ [
+  "23.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  45,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  83
+ ],
+ [
+  "24.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  51,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  94
+ ],
+ [
+  "25.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  106,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  122
+ ],
+ [
+  "26.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  45,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  86
+ ],
+ [
+  "27.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  33,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  71
+ ],
+ [
+  "28.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  33,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  85
+ ],
+ [
+  "29.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  76,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  101
+ ],
+ [
+  "30.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  57,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  90
+ ],
+ [
+  "31.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  41,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  68
+ ],
+ [
+  "32.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  56,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  78
+ ],
+ [
+  "33.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  83,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  121
+ ],
+ [
+  "34.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  107,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  145
+ ],
+ [
+  "35.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  68,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  106
+ ],
+ [
+  "36.ts",
+  "nitpicker/no-unguarded-json-parse",
+  1,
+  70,
+  "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate.",
+  1,
+  108
+ ]
+]

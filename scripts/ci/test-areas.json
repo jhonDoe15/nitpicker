@@ -1,0 +1,550 @@
+{
+  "runAll": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    ".npmrc",
+    "nitpicker.config.json",
+    ".github/workflows/**",
+    "scripts/ci/**",
+    "scripts/test-shards/**"
+  ],
+  "runAllRoots": ["vitest.config.mts"],
+  "setupFiles": {
+    "scripts/test-shards/repository-timeouts.mts": ["java", "kotlin"]
+  },
+  "rules": [
+    {
+      "id": "engine",
+      "paths": ["engine/**"],
+      "workflow": "engine",
+      "reason": "The Rust engine is built and tested whole by the engine workflow; the TypeScript tests that read its fixtures are selected by their path literals."
+    },
+    {
+      "id": "evals-scenarios",
+      "paths": ["evals/scenarios/**"],
+      "tests": ["evals/**/*.test.*"],
+      "reason": "The eval tests run the scenarios without naming each one."
+    },
+    {
+      "id": "maintainer-tools",
+      "paths": [
+        ".github/dependabot.yml",
+        ".pre-commit-hooks.yaml",
+        "scripts/errorprone-skip/skip-compare.mts",
+        "scripts/gen-overlap-probe.mts",
+        "scripts/record-eslint-reports.mts",
+        "scripts/rule-cost/**",
+        "scripts/shard-weights/**",
+        "evals/flow-model/census/run.mts"
+      ],
+      "none": true,
+      "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
+    },
+    {
+      "id": "python-constraints",
+      "paths": [".github/python-e2e-constraints.txt"],
+      "suite": "python",
+      "reason": "The Python end-to-end workflow installs its tools with this constraints file."
+    },
+    {
+      "id": "container-and-samples",
+      "paths": [".github/container-smoke/**", ".github/sample-*/**", "Dockerfile", ".dockerignore"],
+      "workflow": "container",
+      "reason": "The container and installed-package jobs build and run these; no unit test reads them."
+    },
+    {
+      "id": "prose",
+      "paths": ["skills/**", "docs/**", "**/*.md", "LICENSE", "NOTICE", ".github/release-notes/**"],
+      "none": true,
+      "reason": "Prose that no test reads, unless a test names the file or its folder in a path literal."
+    }
+  ],
+  "computedImports": [
+    {
+      "file": "core/diff/tests/analysis/quality-areas/analyzer-catalog.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(qualityConfigPath)"],
+      "loads": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
+      "reason": "Loads the preset quality Vitest config by a relative path held in a variable."
+    },
+    {
+      "file": "languages/java/maven/module/maven-module.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(textOf(urls[textOf(url)]))"],
+      "loads": ["languages/java/maven/**", "!**/*.test.*"],
+      "reason": "Loads the task URLs it reads from maven-module.mts, modules under languages/java/maven."
+    },
+    {
+      "file": "languages/java/maven/parallel/tool-supervisor.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/java/maven/**", "!**/*.test.*"],
+      "reason": "Child-process script text that loads the task URLs maven-module.mts builds from modules next to it."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-dependencies.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('helpers.mjs', EXTRACT).href)",
+        "import(new URL('acorn/extract.mjs', EXTRACT).href)",
+        "import(new URL('tsc/extract.mjs', EXTRACT).href)"
+      ],
+      "reason": "Loads extract modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts",
+      "kind": "package",
+      "calls": ["import(extractionMetadata.href)"],
+      "reason": "Loads the transpile metadata module of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.test.mts",
+      "kind": "package",
+      "calls": ["import(metadataUrl.href)"],
+      "reason": "Loads the transpile metadata module of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-resolve.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('main/resolve-options/normalize.mjs', CRUISER).href)",
+        "import(new URL('extract/resolve/resolve.mjs', CRUISER).href)"
+      ],
+      "reason": "Loads resolve modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/eslint-wrapper.config.mts",
+      "kind": "repo-files",
+      "calls": [
+        "import(pathToFileURL(checkoutModulePath(extraPolicyPath)).href)",
+        "import(pathToFileURL(checkoutModulePath(policyConfigPath)).href )"
+      ],
+      "loads": ["languages/typescript/preset/**", "languages/javascript/preset/**", "!**/*.test.*"],
+      "reason": "Loads the policy config named by environment variables: a preset config of this repository (eslint-runner, policy-lint), or a test's temporary policy."
+    },
+    {
+      "file": "languages/typescript/adapters/lint-engine/project-loader.mts",
+      "kind": "not-a-call",
+      "calls": ["import(url: string)"],
+      "reason": "A method signature in a type, not a call."
+    },
+    {
+      "file": "languages/typescript/adapters/lint-engine/project-loader.mts",
+      "kind": "project-files",
+      "calls": ["import(url)"],
+      "reason": "Loads the checked project's ESLint config file (project-layer.mts); in tests, a config the test writes."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/oxlint-bridge.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(wrapperPath).href)"],
+      "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
+      "reason": "Loads the ESLint wrapper config of this repository."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/plan/configs/config-resolver.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(configPath).href)"],
+      "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
+      "reason": "Loads its config path argument: the ESLint wrapper config of this repository in production (oxlint-plan.mts), a test's own temporary config in tests."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/plan/rule-listing.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(path.join(installed, LISTING_MODULE)).href)"],
+      "loads": ["languages/typescript/adapters/oxlint/plan/rule-listing.m?s"],
+      "reason": "Loads a temporary install of rule-listing.mts and its import closure."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/run/engine-pass.mts",
+      "kind": "repo-files",
+      "calls": ["import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href)"],
+      "loads": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.m?s"],
+      "reason": "Loads REQUESTS_MODULE, the engine requests of the preset ESLint plugin."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(requiredVariable(KNIP_JSON_REPORTER_VARIABLE)).href )"],
+      "reason": "Loads knip's JSON reporter, resolved from the knip that runs (knip-run.mts)."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
+      "kind": "repo-files",
+      "calls": [
+        "import(`${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
+      ],
+      "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
+      "reason": "Loads a policy module by repository path (preset analyzers, the Stryker config) under the policy root, which is this repository's tree or a snapshot of it."
+    },
+    {
+      "file": "languages/typescript/adapters/test-runners/mocha/mocha-class.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(entry).href)"],
+      "reason": "Loads mocha resolved from the script that runs."
+    },
+    {
+      "file": "languages/typescript/adapters/test-runners/mocha/restore-sinon.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "reason": "Loads the import entry of an installed sinon package's manifest."
+    },
+    {
+      "file": "languages/typescript/adapters/typecheck/native-diagnostics.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(apiPath).href)"],
+      "reason": "Loads the API entry of the installed @typescript/native package."
+    },
+    {
+      "file": "languages/typescript/adapters/typed/entry-points.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/typescript/preset/entry-points/analyze.m?s"],
+      "reason": "Loads the URL entry-points-runner passes: the preset entry-points analyzer under the policy root."
+    },
+    {
+      "file": "languages/typescript/adapters/typed/prettier-layers.mts",
+      "kind": "package",
+      "calls": ["import(url)"],
+      "reason": "Loads the URL its caller passes: prettier's index.mjs from resolveTool('prettier')."
+    },
+    {
+      "file": "languages/typescript/fix/project/dead-files/dead-file-guard.mts",
+      "kind": "repo-files",
+      "calls": [
+        "require(modulePath('../edits/declines.mjs'))",
+        "require(modulePath('../model/project-model.mjs'))"
+      ],
+      "loads": [
+        "languages/typescript/fix/project/model/project-model.m?s",
+        "languages/typescript/fix/project/edits/declines.m?s"
+      ],
+      "reason": "Loads the project model and the edit declines next to this module."
+    },
+    {
+      "file": "languages/typescript/fix/project/extract/driver/plan-project.mts",
+      "kind": "repo-files",
+      "calls": [
+        "require(checkoutModulePath( path.join(import.meta.dirname, '../../../../preset/structure/reuse/reuse-paths.mjs'), ), )",
+        "require(checkoutModulePath( path.join( import.meta.dirname, '../../../../preset/structure/reuse/near-duplicates/units.mjs', ), ), )"
+      ],
+      "loads": [
+        "languages/typescript/preset/structure/reuse/near-duplicates/units.m?s",
+        "languages/typescript/preset/structure/reuse/reuse-paths.m?s"
+      ],
+      "reason": "Loads two preset reuse modules by fixed relative paths."
+    },
+    {
+      "file": "languages/typescript/fix/project/lazy-recipe.mts",
+      "kind": "repo-files",
+      "calls": ["require(modulePath(module))"],
+      "loads": ["languages/typescript/fix/project/**", "!**/*.test.*"],
+      "reason": "Loads a recipe module named relative to this module by project-recipes.mts."
+    },
+    {
+      "file": "languages/typescript/fix/project/project-recipes.test.mts",
+      "kind": "repo-files",
+      "calls": ["require(checkoutModulePath(fileURLToPath(new URL(module, import.meta.url))), )"],
+      "loads": ["languages/typescript/fix/project/**", "!**/*.test.*"],
+      "reason": "Loads each recipe module named relative to this test."
+    },
+    {
+      "file": "languages/typescript/fix/project/reuse/reuse-findings.mts",
+      "kind": "repo-files",
+      "calls": [
+        "require(checkoutModulePath( path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'), ), )"
+      ],
+      "loads": ["languages/typescript/preset/structure/reuse/reuse-findings.m?s"],
+      "reason": "Loads the preset reuse findings module by a fixed relative path."
+    },
+    {
+      "file": "languages/typescript/preset/architecture/runtime-dependency-boundaries.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(pluginName)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/coding-standards/lint/policy-lint.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(policyConfigPath(policyRoot)).href)"],
+      "loads": ["languages/typescript/preset/eslint-config/policies/coding-standards.config.m?s"],
+      "reason": "Loads POLICY_CONFIG under the policy root."
+    },
+    {
+      "file": "languages/typescript/preset/defaults/vitest.quality.config.ts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(path.join(viteRoot, 'dist/node/index.js')).href)"],
+      "reason": "Loads the vite installed next to vitest in node_modules."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-config/nest/nest-scope.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${configUrl.href}?nest=${encodeURIComponent(root)}`)"],
+      "loads": ["languages/typescript/preset/defaults/eslint.config.m?s"],
+      "reason": "Loads the preset ESLint config with a query string that defeats the module cache."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-config/policies/analyzer-overlap.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(policyConfigFile('eslint-lint'))"],
+      "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
+      "reason": "Loads the preset config of an analyzer by its repository path (ANALYZER_CONFIGS)."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-config/policy/untyped-javascript.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(configUrl.href)"],
+      "loads": ["languages/typescript/preset/defaults/eslint.config.m?s"],
+      "reason": "Loads the preset ESLint config with a query string that defeats the module cache."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/dependencies/no-aggregate-package-for-one-member.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)", "require(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/dependencies/no-dev-dependency-in-production.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/react/hydration/react-no-hydration-mismatch.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/tree-sitter/no-unknown-tree-sitter-field.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.mts",
+      "kind": "not-a-call",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "reason": "The text of a rule message, not a call."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.test.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "import(base - offset)",
+        "import(resolve(root, 'x.mjs'))",
+        "import(configPath)",
+        "import(entryFile)",
+        "import(resolvedPath)",
+        "import(__dirname + \"/plugin.js\")",
+        "import(full)",
+        "import(fileURLToPath(new URL(\"./x.mjs\", import.meta.url)))",
+        "import(require.resolve(\"pkg/plugin.mjs\"))",
+        "import(path.join(process.cwd(), \"plugin.mjs\"))",
+        "import(path.resolve(root, 'x.js'))",
+        "import(path.resolve(root, configFile))",
+        "import(name)",
+        "import(options.loader)",
+        "import(pathToFileURL(configPath).href)",
+        "import(options.pluginPath)",
+        "import(modulePath)",
+        "import(url.href)",
+        "import(import.meta.resolve('pkg'))",
+        "import(new URL('./x.mjs', import.meta.url).href)",
+        "import(specifier)",
+        "import(file)",
+        "import(pathToFileURL(configPath))",
+        "import(pathToFileURL(path.resolve(root, configFile)).href)"
+      ],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/testing-rules/runners/module-mocks.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(${internal})"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/layout/test-support/layout-config-loading.mts",
+      "kind": "repo-files",
+      "calls": ["import(url.href)"],
+      "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
+      "reason": "Loads a preset config by a path relative to languages/typescript/preset."
+    },
+    {
+      "file": "languages/typescript/preset/project-configs/config-module.mts",
+      "kind": "project-files",
+      "calls": ["import(pathToFileURL(process.argv[1]).href)"],
+      "reason": "Text of a child-process script that loads its argument, which readConfigObject sets to a config file inside the checked project (insideProject)."
+    },
+    {
+      "file": "languages/typescript/preset/project-tools/project-tool-policy.mts",
+      "kind": "repo-files",
+      "calls": ["import(${JSON.stringify(LOADER)})"],
+      "loads": ["languages/typescript/preset/project-tools/config-loader.m?s"],
+      "reason": "Child-process script text that imports config-loader next to this module."
+    },
+    {
+      "file": "languages/typescript/preset/project-tools/typed/tool-modules.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(binPath).href)"],
+      "reason": "Loads the bin file of an installed tool package (resolveTool)."
+    },
+    {
+      "file": "languages/typescript/preset/runtime-scope/runtime-scope-configs.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/typescript/preset/defaults/**", "!**/*.test.*"],
+      "reason": "Loads preset default configs from languages/typescript/preset/defaults."
+    },
+    {
+      "file": "languages/typescript/preset/syntax/module-facts.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/test-environment/read-environment.mts",
+      "kind": "repo-files",
+      "calls": ["import(${JSON.stringify(import.meta.url)})"],
+      "loads": ["languages/typescript/preset/test-environment/read-environment.mts"],
+      "reason": "Child-process script text that re-imports this module by its own URL."
+    },
+    {
+      "file": "languages/typescript/preset/test-environment/read-environment.mts",
+      "kind": "package",
+      "calls": ["import(viteEntryFrom(root))"],
+      "reason": "Loads the vite installed at or above the checked project, or beside its vitest."
+    },
+    {
+      "file": "languages/typescript/preset/test-environment/vite/vite-reader.mts",
+      "kind": "repo-files",
+      "calls": ["import(${JSON.stringify(MOCHA_OPTIONS_MODULE)})"],
+      "loads": ["languages/typescript/preset/test-runner/test-files/mocha-options.m?s"],
+      "reason": "Child-process script text that imports mocha-options from this repository."
+    },
+    {
+      "file": "languages/typescript/preset/test-pins/vitest-config-pins.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/typescript/preset/defaults/**", "!**/*.test.*"],
+      "reason": "Loads the preset quality Vitest config from languages/typescript/preset/defaults."
+    },
+    {
+      "file": "languages/typescript/preset/test-pins/vitest-config-projects.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/typescript/preset/defaults/**", "!**/*.test.*"],
+      "reason": "Loads the preset quality Vitest config from languages/typescript/preset/defaults."
+    },
+    {
+      "file": "languages/typescript/preset/test-roots/default-roots.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(url)"],
+      "loads": ["languages/typescript/preset/defaults/**", "!**/*.test.*"],
+      "reason": "Loads preset default configs from languages/typescript/preset/defaults."
+    },
+    {
+      "file": "languages/typescript/preset/test-runner/test-files/mocha-options.mts",
+      "kind": "package",
+      "calls": ["require(manifestPath)"],
+      "reason": "Reads mocha/package.json, resolved by a require rooted at the checked project's package.json."
+    },
+    {
+      "file": "languages/typescript/preset/test-support/preset-config-import.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${presetConfigUrl.href}?${label}=${String(importCount)}`)"],
+      "loads": ["languages/typescript/preset/defaults/eslint.config.m?s"],
+      "reason": "Loads the preset ESLint config with a query string that defeats the module cache."
+    },
+    {
+      "file": "languages/typescript/reference/eslint-inventory.mts",
+      "kind": "repo-files",
+      "calls": ["import(checkoutModuleUrl(url).href)"],
+      "loads": [
+        "languages/typescript/preset/defaults/eslint.config.m?s",
+        "languages/typescript/preset/eslint-config/policies/*.config.m?s"
+      ],
+      "reason": "Loads ESLINT_CONFIGS: the preset ESLint config and the policy configs of this repository."
+    },
+    {
+      "file": "languages/typescript/reference/eslint-inventory.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${url.href}?variant=${variant}`)"],
+      "loads": [
+        "languages/typescript/preset/defaults/eslint.config.m?s",
+        "languages/typescript/preset/eslint-config/policies/*.config.m?s"
+      ],
+      "reason": "Loads ESLINT_CONFIGS: the preset ESLint config and the policy configs of this repository."
+    },
+    {
+      "file": "scripts/ci/affected-jobs.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`)"],
+      "reason": "Workflow script text held in a string literal."
+    },
+    {
+      "file": "scripts/ci/affected-suite.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(process.cwd() + '/scripts/ci/affected-jobs.mts')"],
+      "reason": "Script text for a child Node process, held in a string literal; it loads a copy of scripts/ci in a temporary folder, and scripts/ci/** runs every test."
+    },
+    {
+      "file": "scripts/ci/affected-tests.test.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "import(configPath)",
+        "import(otherPath)",
+        "import(somewhere)",
+        "import(entryOf(name))",
+        "import(target)"
+      ],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "scripts/ci/graph/import-graph.test.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "require(name)",
+        "require(x > 0)",
+        "import(pathToFileURL(file).href, )",
+        "import(path)",
+        "import(registry(name))",
+        "import(configPath)",
+        "import(other)"
+      ],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "scripts/reference/gen-rules.mjs",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(opened).href)"],
+      "loads": ["core/reference/generate.m?s"],
+      "reason": "Loads core/reference/generate.mts, or its emitted .mjs."
+    },
+    {
+      "file": "shared/messages/troubleshooting.test.mts",
+      "kind": "repo-files",
+      "calls": [
+        "import(pathToFileURL(path.join(copy, 'shared/messages/troubleshooting.mts')).href )"
+      ],
+      "loads": ["shared/messages/troubleshooting.mts"],
+      "reason": "Loads a temporary copy of troubleshooting.mts and files it copies from its import closure."
+    },
+    {
+      "file": "shared/renamed-clones/normalize/normalize.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (first,', ' second)"],
+      "reason": "Python source held in a string literal."
+    },
+    {
+      "file": "shared/unused-api/unused-api-policy.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "import (a published package or library counts its own tests as callers, so it is not judged)"
+      ],
+      "reason": "Prose in a rule description string, not a call."
+    }
+  ]
+}

@@ -28,11 +28,22 @@ const MIXING = new Set(['+', '-', '<', '<=', '>', '>=', '==', '!=', '===', '!=='
 const ASSIGNING = new Set(['=', '+=', '-=']);
 const MAX_TEXT = 40;
 const ELLIPSIS = '...';
+const HIGH_SURROGATE_START = 0xd800;
+const HIGH_SURROGATE_END = 0xdbff;
 const COARSE_UNITS = new Set(['s', 'min']);
+
+function withoutSplitSurrogate(cut: string): string {
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= HIGH_SURROGATE_START && last <= HIGH_SURROGATE_END ? cut.slice(0, -1) : cut;
+}
 
 function text(context: SourceContext, node: TSESTree.Node): string {
   const raw = context.sourceCode.getText(node).replaceAll(/\s+/gu, ' ');
-  return raw.length > MAX_TEXT ? `${raw.slice(0, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : raw;
+  if (raw.length <= MAX_TEXT) {
+    return raw;
+  }
+  const cut = raw.slice(0, MAX_TEXT - ELLIPSIS.length);
+  return `${withoutSplitSurrogate(cut)}${ELLIPSIS}`;
 }
 
 function unitData(from: Unit, to: Unit, value: string): { factor: string; example: string } {

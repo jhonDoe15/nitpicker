@@ -29,8 +29,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/integration' }}
 
 jobs:
-  # On a pull request, the jobs below run only when the pull request changes a file in this
-  # workflow's push paths, or when the changed files cannot be listed. Other runs check everything.
+  # On a pull request, the jobs below run only the test files of this suite that the change can
+  # affect (scripts/ci/affected-tests.mts, CONTRIBUTING.md), and only the shards that hold one. A
+  # pull request that affects none skips them. Other runs, a `run-all-ci` label and changes that
+  # cannot be listed or selected check everything.
   changes:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
@@ -40,18 +42,18 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.select.outputs.run }}
+      files: ${{ steps.select.outputs.files }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: |
-            .github/workflows
-            scripts/ci
+          fetch-depth: 0
       - id: select
         uses: actions/github-script@v8.0.0
         with:
           script: |
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
-            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/python-e2e.yml' });
+            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/python-e2e.yml', suite: 'python', shards: 2 });
 
   python-shard:
     name: python shard ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -67,15 +69,20 @@ jobs:
       matrix:
         shard: [1, 2]
     env:
+      # A shard that holds none of the selected files still runs, so the job names stay the same,
+      # but its steps are skipped.
+      SHARD_RUNS: ${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}
       # The suite's own `uv pip install` calls resolve to these versions too.
       UV_CONSTRAINT: ${{ github.workspace }}/.github/python-e2e-constraints.txt
     steps:
       - uses: actions/checkout@v7.0.1
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+        if: env.SHARD_RUNS == 'true'
       # 3.9 and 3.10 sit beside 3.13 (the default, listed last): the rules script runs on the oldest
       # supported Python and reports one skipped error below it.
       - uses: actions/setup-python@v7.1.0
@@ -86,15 +93,19 @@ jobs:
             3.13
           cache: pip
           cache-dependency-path: .github/python-e2e-constraints.txt
+        if: env.SHARD_RUNS == 'true'
       # The suite finds ruff, black, mypy, pyright, basedpyright, coverage, pytest and uv on the PATH and builds the
       # environments of its sample projects with uv.
       - run: pip install -c .github/python-e2e-constraints.txt basedpyright black coverage mypy pyright pytest ruff uv
+        if: env.SHARD_RUNS == 'true'
       # The base-environment tests install real projects with poetry and uv.
       - run: pipx install poetry==2.4.3
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
           java-version: 21
+        if: env.SHARD_RUNS == 'true'
       # The Gradle dependency cache restores on every run and is saved only from a green run on main: Gradle
       # remembers a failed download as missing, so a cache saved by a failed run fails every later run.
       # setup-gradle saves its own cache from failed runs too, so it keeps none.
@@ -107,24 +118,39 @@ jobs:
           key: python-gradle-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             python-gradle-${{ runner.os }}-${{ matrix.shard }}-
+        if: env.SHARD_RUNS == 'true'
       - uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: 8.14.3
           cache-provider: basic
           cache-disabled: true
+        if: env.SHARD_RUNS == 'true'
       # The monorepo tests install a pnpm workspace with the real pnpm.
       - run: corepack enable
+        if: env.SHARD_RUNS == 'true'
       - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - name: Write the test selection
+        if: env.SHARD_RUNS == 'true'
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
+          fi
       - run: npm run test:python -- --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/python-e2e/shard-${{ matrix.shard }}.json
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/cache/save@v5.1.0
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true') }}
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
           key: python-gradle-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && env.SHARD_RUNS == 'true'
         with:
           name: python-e2e-${{ matrix.shard }}-${{ github.run_attempt }}
           path: reports/python-e2e/
@@ -145,7 +171,17 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - run: node scripts/test-shards/verify-e2e-shards.mts python
+      - name: Verify the shard plan of the selection
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            node scripts/test-shards/verify-e2e-shards.mts python --selection "$RUNNER_TEMP/selection.json"
+          else
+            node scripts/test-shards/verify-e2e-shards.mts python
+          fi
 
   python-e2e:
     if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}

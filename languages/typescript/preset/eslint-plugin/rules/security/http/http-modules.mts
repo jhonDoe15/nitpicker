@@ -16,7 +16,7 @@ const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
 
 export function isGlobalFetch(context: Context, callee: TSESTree.Node): boolean {
   const target = unwrapped(resolveConstant(context, unwrapped(callee)));
-  if (target?.type === AST_NODE_TYPES.MemberExpression) {
+  if (target.type === AST_NODE_TYPES.MemberExpression) {
     const owner = unwrapped(target.object);
     return (
       owner.type === AST_NODE_TYPES.Identifier &&
@@ -24,7 +24,7 @@ export function isGlobalFetch(context: Context, callee: TSESTree.Node): boolean 
       memberName(target) === FETCH
     );
   }
-  if (target?.type !== AST_NODE_TYPES.Identifier || target.name !== FETCH) {
+  if (target.type !== AST_NODE_TYPES.Identifier || target.name !== FETCH) {
     return false;
   }
   return (findVariable(context, target, FETCH)?.defs.length ?? 0) === 0;

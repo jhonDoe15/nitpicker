@@ -316,3 +316,17 @@ cache is not worth carrying. To measure it, run a shard once with `UV_CACHE_DIR`
 
 Only two of the nine Go files had a weight (30 and 40 seconds); the profile now holds the measured
 medians of all nine (31 to 293 seconds). It does not change the plan while there is one shard.
+
+## Shards under a selection
+
+On a pull request the `changes` job of each workflow selects the test files the change can affect
+(`scripts/ci/affected-tests.mts`) and outputs them with the non-empty shard indices of
+`assignShards(files, profile, count)`. The shard jobs keep their static matrix and names; a shard
+whose index is not listed runs none of its steps. The listed shards set `NITPICKER_TEST_SELECTION`
+to a JSON file (a list of files, or `{ "files": [...], "shards": [...] }`) and `vitest.config.mts`
+intersects it with the include list, or with the enabled suite's files, so the sequencer shards
+exactly the files that the `changes` job planned. `selection/selection.mts` reads the file.
+
+`node scripts/test-shards/verify-e2e-shards.mts <language> --selection <file>` checks the same
+plan: the files are the suite's files that the selection names, each is in exactly one shard, and
+the non-empty shards are the ones the file lists. Without `--selection` every shard must hold a file.

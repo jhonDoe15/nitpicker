@@ -45,14 +45,14 @@ function isSafeConstant(context: Context, node: TSESTree.Node): ConstantSafety {
     return 'safe';
   }
   const constant = resolveConstant(context, node);
-  if (constant?.type === AST_NODE_TYPES.CallExpression) {
+  if (constant.type === AST_NODE_TYPES.CallExpression) {
     return FIXED_SOURCE.test(context.sourceCode.getText(constant)) ? 'safe' : UNKNOWN;
   }
   const text = stringValue(constant);
   if (text !== undefined) {
     return safetyOf(!/["'\\\n\r`$]/u.test(text));
   }
-  return constant?.type === AST_NODE_TYPES.Literal
+  return constant.type === AST_NODE_TYPES.Literal
     ? safetyOf(typeof constant.value === 'number')
     : UNKNOWN;
 }

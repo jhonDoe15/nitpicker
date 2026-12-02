@@ -91,9 +91,14 @@ git fetch origin main
 npm run check
 ```
 
-`npm run check` runs the self-gate (nitpicker checks your change against the remote's default
-branch) and then the full test suite, and fails if either fails. Arguments after `--` go to vitest,
-so `npm run check -- --shard=2/3` runs only what one CI test shard runs. It needs Node.js 22.18 or newer (CI
+`npm run check` runs the full test suite with coverage, recording its results in
+`reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
+default branch), which reads coverage and CRAP from those results instead of running the suite
+again ([Test results recorded by your test jobs](docs/usage.md#test-results-recorded-by-your-test-jobs)).
+It fails if either fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
+only what one CI test shard runs; the self-gate then runs with `--quick`, without coverage and CRAP.
+A plain `node core/cli.mts` without recorded results runs the whole suite on both the base and the
+head for coverage; use `npm run check`, or `--quick` for the fast checks alone. It needs Node.js 22.18 or newer (CI
 uses 24) and Java 21 for the structure-metrics test. It checks your working tree, uncommitted and
 untracked files included, while CI checks the pull request merged into its target branch, so commit
 everything and merge or rebase on the latest `main` before the final run. A change to a language's
@@ -151,6 +156,86 @@ The self-gate runs as three parallel `self-gate shard` jobs, each with its share
 ([Sharding in CI](docs/usage.md#sharding-in-ci)); the required `self-gate` check combines their
 reports with `nitpicker aggregate` and lists the findings of all shards. A shard fails on its own
 findings too.
+Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
+Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
+merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
+finding fails only on a line the change adds or edits. The required `self-gate` check also fails
+when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
+
+### Which tests a pull request runs
+
+The test shards of the `typescript` workflow and the shards of the `java-e2e`, `kotlin-e2e`,
+`python-e2e` and `go-e2e` workflows run only the test files that the pull request can affect. Each
+workflow's `changes` job (`scripts/ci/affected-jobs.mts`) asks `scripts/ci/affected-tests.mts`, which
+reads the repository's own dependency graph: every code file's relative imports and the path
+literals it passes to the file system (`scripts/ci/graph/import-graph.mts`). A test is selected when a
+changed file is in its dependency closure; `scripts/ci/test-areas.json` names the few paths the
+graph cannot see (the Rust engine, eval scenarios, prose that no test reads). The jobs and their
+names do not change, so the required checks stay the same: a shard that holds none of the selected
+files still runs, with its steps skipped, and `test` passes when the change affects no test file.
+The engine, container, platforms, installed and sample-project jobs keep selecting by the paths in
+their workflow.
+
+Everything runs, with no selection, in these cases:
+
+- the run is not a pull request (a push to `main` or `integration`, a manual run, a release), or
+  the pull request has the `run-all-ci` label (add it for a change you want checked in full);
+- the changed files cannot be listed completely;
+- a changed file configures how every test runs (`package.json`, `package-lock.json`,
+  `tsconfig.json`, `.npmrc`, `nitpicker.config.json`, `.github/workflows/**`, `scripts/ci/**`,
+  `scripts/test-shards/**`, or anything the Vitest configuration, its global setup or its
+  coverage provider imports);
+- a changed file is read by no test and matches no rule in `test-areas.json`, or a deleted file is
+  not named by any import or path literal;
+- the dependency graph cannot be built.
+
+The `typescript` workflow always runs its other jobs (container smoke test, installed-package
+test, self-gate) in full; only its test shards are selected.
+
+Where the graph cannot decide, the selector chooses more tests, because running a few extra tests
+costs less than skipping a needed one. These choices are made in `scripts/ci/graph/import-graph.mts` and
+`scripts/ci/affected-tests.mts`, each with a comment:
+
+- Path literals are matched against the file's directory and the repository root, and each literal
+  and each join of adjacent literal arguments counts, so one spurious match selects extra tests.
+- A directory named by a literal counts for tests and test support code (never the repository root);
+  a file named by a literal counts for any code file.
+- A computed `import()` or `require()` makes its file depend on the whole tree its literal prefix
+  names. `require` counts only where it can be called, so Kotlin source held in strings does not
+  trigger it.
+- A computed call with no literal prefix follows its review in `computedImports` of
+  `test-areas.json`. `repo-files` (a module of this repository chosen at run time) depends on the
+  globs in `loads`, and a deleted file they match still selects the call's tests. `project-files`
+  (a file of the checked project), `package` (an installed package) and `not-a-call` (text in a
+  string or comment) add nothing. An `unclear` call, or one the review does not list, makes every
+  test whose closure holds its file always run, and a change to the file itself runs everything.
+  A unit test fails, naming the file and line, for a computed call the review does not list and for
+  a listed call that no longer occurs: classify a new loader there, and when it could load a file
+  of this repository, mark it `repo-files` or `unclear`.
+- A path covered only by a `none` rule still selects the tests that name it in a path literal.
+- A path that several rules match gets the tests of every rule, together with the tests the graph
+  selects.
+- A selection too long to pass between jobs (about 100 KB of file names) runs everything.
+
+To see what a change selects, and why, run:
+
+```sh
+node scripts/ci/affected-tests.mts --base origin/main            # mode, reason and every file with its chain
+node scripts/ci/affected-tests.mts --base origin/main --suite java --json
+npm run test:affected -- --base origin/main                      # run the selected unit tests
+npm run test:affected -- --base origin/main --suite python       # and the selected Python suite files
+```
+
+Each selected file is printed with its chain, `changed <- importer <- test`, or the rule that
+selected it. `--changed a,b` takes the changed files from the command line instead of git.
+
+The `affected-tests-oracle` workflow checks the selector against Vitest's own module graph: for a
+seeded sample of change sets, every test Vitest relates to the change must be in our selection. It
+runs on pushes to `main` and `integration` and on a pull request that changes `scripts/ci/**`,
+`scripts/test-shards/**`, `vitest.config.mts` or `test-areas.json`, not in the unit shards, because
+it needs `npm ci` and takes minutes. Run it by hand with `npm run test:affected:verify`;
+`NITPICKER_VERIFY_SAMPLE` and `NITPICKER_VERIFY_SEED` set the sample size and the seed. When Vitest
+finds an edge the scanner misses, fix the scanner.
 
 CI splits the test files into shards that run as parallel jobs, and the required `test` check passes
 only when every shard passed. `scripts/test-shards/sequencer.mts` gives each shard about the same
@@ -217,8 +302,8 @@ A pull request that adds or changes a rule of the ESLint plugin runs `npm run ru
 lints a sample of this repository with every rule of the plugin and lists the time each rule takes. It
 fails when a rule takes fifteen times the mean of all the rules or more and is not one of the known
 costly rules in `scripts/rule-cost/rule-cost.mts`: make the rule cheaper, or add it there with the
-reason. `npm run rules:cost -- 800` samples more files than the default 400. It needs about 6 GB of
-memory.
+reason. `npm run rules:cost -- 800` samples more files than the default 400. It first builds and type-checks the sample and reports that time on its own line, so the rule times
+show rule logic and not type resolution. It needs about 6 GB of memory.
 
 ## Licenses
 

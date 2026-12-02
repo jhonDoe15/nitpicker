@@ -130,6 +130,7 @@ describe('the message of a function that got worse', () => {
     statements: 16,
     maxControlNesting: 3,
     parameters: 4,
+    complexity: 16,
   };
   function computeInvoice(metric: string, value: number, sourceHash: string) {
     return {
@@ -161,6 +162,10 @@ describe('the message of a function that got worse', () => {
       'parameters',
       'computeInvoice grew from 4 to 5 parameters (limit 3). Group related parameters into one object instead of adding another. If this is intended, add {"rule":"function-parameters-limit","paths":["src/invoice.ts"],"function":"computeInvoice","reason":"..."} to "exceptions" in nitpicker.config.json.',
     ],
+    [
+      'complexity',
+      'computeInvoice complexity grew from 16 to 17 (limit 15). Put the new branches in a new function. If this is intended, add {"rule":"function-complexity-limit","paths":["src/invoice.ts"],"function":"computeInvoice","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    ],
   ])('shows the base value and the fix for %s', (metric, expected) => {
     const start = numberOr(METRIC_START[metric], 0);
 
@@ -188,6 +193,10 @@ describe('the message of a function that got worse', () => {
       'parameters',
       'computeInvoice: 4 parameters (limit 3), allowed because base was {base}; any increase fails.',
     ],
+    [
+      'complexity',
+      'computeInvoice: complexity 16 (limit 15), allowed because base was {base}; any increase fails.',
+    ],
   ])('carries the held note for %s on the held finding', (metric, expected) => {
     const start = numberOr(METRIC_START[metric], 0);
 
@@ -208,6 +217,7 @@ describe('the message of a function that got worse', () => {
     expect([...new Set(Object.keys(GREW_MESSAGES))].sort()).toEqual([
       'classFields',
       'classMethods',
+      'complexity',
       'crap',
       'fileLines',
       'folderDepth',
