@@ -4,7 +4,7 @@ import {
   createDurationSequencer,
   type DurationSequencer as Sequencer,
 } from './scripts/test-shards/sequencer.mts';
-import { TEST_FILES, suiteFiles } from './scripts/test-shards/e2e-gates.mts';
+import { testInclude } from './scripts/test-shards/selection/selection.mts';
 
 const jvmEndToEnd =
   process.env['NITPICKER_JAVA_E2E'] === '1' || process.env['NITPICKER_KOTLIN_E2E'] === '1';
@@ -25,7 +25,7 @@ class DurationSequencer implements TestSequencer {
   }
 }
 
-const suite = suiteFiles(import.meta.dirname, process.env);
+const { include, passWithNoTests } = testInclude(import.meta.dirname, process.env);
 
 const mavenCentralRetries = [
   '-Daether.connector.http.retryHandler.count=6',
@@ -50,7 +50,8 @@ export default defineConfig({
           }
         : {}),
     },
-    include: suite.length === 0 ? TEST_FILES : suite,
+    include: [...include],
+    passWithNoTests,
     coverage: {
       provider: 'custom',
       customProviderModule: './scripts/test-coverage/coverage-provider.mts',

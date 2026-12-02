@@ -27,8 +27,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/integration' }}
 
 jobs:
-  # On a pull request, the jobs below run only when the pull request changes a file in this
-  # workflow's push paths, or when the changed files cannot be listed. Other runs check everything.
+  # On a pull request, the jobs below run only the test files of this suite that the change can
+  # affect (scripts/ci/affected-tests.mts, CONTRIBUTING.md), and only the shards that hold one. A
+  # pull request that affects none skips them. Other runs, a `run-all-ci` label and changes that
+  # cannot be listed or selected check everything.
   changes:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
@@ -38,23 +40,27 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.select.outputs.run }}
+      files: ${{ steps.select.outputs.files }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: |
-            .github/workflows
-            scripts/ci
+          fetch-depth: 0
       - id: select
         uses: actions/github-script@v8.0.0
         with:
           script: |
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
-            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/go-e2e.yml' });
+            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/go-e2e.yml', suite: 'go', shards: 1 });
 
   go-shard:
     name: go shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: changes
     if: needs.changes.outputs.run == 'true'
+    env:
+      # A shard that holds none of the selected files still runs, so the job names stay the same,
+      # but its steps are skipped.
+      SHARD_RUNS: ${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -63,21 +69,36 @@ jobs:
         shard: [1]
     steps:
       - uses: actions/checkout@v7.0.1
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+        if: env.SHARD_RUNS == 'true'
       # The suite runs the toolchain on the PATH; nitpicker builds gofumpt, goimports and its own
       # metrics program into ~/.cache/nitpicker on first use.
       - uses: actions/setup-go@v7.0.0
         with:
           go-version: '1.27'
           cache: false
+        if: env.SHARD_RUNS == 'true'
       - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - name: Write the test selection
+        if: env.SHARD_RUNS == 'true'
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
+          fi
       - run: npm run test:go -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/go-e2e/shard-${{ matrix.shard }}.json
+        if: env.SHARD_RUNS == 'true'
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && env.SHARD_RUNS == 'true'
         with:
           name: go-e2e-${{ matrix.shard }}-${{ github.run_attempt }}
           path: reports/go-e2e/
@@ -98,7 +119,17 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - run: node scripts/test-shards/verify-e2e-shards.mts go
+      - name: Verify the shard plan of the selection
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            node scripts/test-shards/verify-e2e-shards.mts go --selection "$RUNNER_TEMP/selection.json"
+          else
+            node scripts/test-shards/verify-e2e-shards.mts go
+          fi
 
   go-e2e:
     if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
