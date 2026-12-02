@@ -1,5 +1,5 @@
   <rule name="RequestThreadLocalNotCleared" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This servlet filter stores a value in a ThreadLocal (set) or in the logging context (MDC.put, ThreadContext.put) while it handles a request, and the class never removes it. Server threads are pooled and reused, so the value is still there when the thread serves the next request: the next user reads the previous tenant, locale or security context, and the log lines of unrelated requests carry the old values. Remove the value in a finally block that wraps chain.doFilter: threadLocal.remove(), MDC.remove(key), a set or put that restores the saved previous value, or use try (var ignored = MDC.putCloseable(key, value)). An exception fits a value that is meant to live as long as the thread and is cleared by another class.">
+        message="This code stores a value in a ThreadLocal (set) or in the logging context (MDC.put, ThreadContext.put) on a pooled thread (a servlet filter, an interceptor, a message listener, a @Scheduled or @Async method, a Runnable or Callable), and the class never removes it. Pooled threads are reused, so the value is still there when the thread runs the next request or task: the next user reads the previous tenant, locale or security context, and the log lines of unrelated work carry the old values. Remove the value in a finally block that wraps the work (chain.doFilter, the task body): threadLocal.remove(), MDC.remove(key), a set or put that restores the saved previous value, or use try (var ignored = MDC.putCloseable(key, value)). An exception fits a value that is meant to live as long as the thread and is cleared by another class.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -39,9 +39,21 @@ let $helper := '^(remove|clear|reset|unset|cleanup|cleanUp|release|restore|close
                                   [*[1][self::TypeExpression/ClassType/@SimpleName = $q]]))
     }
 return
-for $m in //ClassDeclaration[pmd-java:typeIs('jakarta.servlet.Filter') or pmd-java:typeIs('javax.servlet.Filter')
-                             or pmd-java:typeIs('org.springframework.web.filter.OncePerRequestFilter')]
-            /ClassBody/MethodDeclaration[@Name = ('doFilter', 'doFilterInternal')][FormalParameters/@Size = 3]
+for $m in (
+  //ClassDeclaration[pmd-java:typeIs('jakarta.servlet.Filter') or pmd-java:typeIs('javax.servlet.Filter')
+                      or pmd-java:typeIs('org.springframework.web.filter.OncePerRequestFilter')]
+    /ClassBody/MethodDeclaration[@Name = ('doFilter', 'doFilterInternal')][FormalParameters/@Size = 3],
+  //ClassDeclaration[pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')]
+    /ClassBody/MethodDeclaration[@Name = 'preHandle'],
+  //ClassDeclaration[pmd-java:typeIs('jakarta.jms.MessageListener') or pmd-java:typeIs('javax.jms.MessageListener')
+                      or pmd-java:typeIs('org.springframework.kafka.listener.MessageListener')]
+    /ClassBody/MethodDeclaration[@Name = 'onMessage'],
+  //ClassDeclaration/ClassBody/MethodDeclaration[ModifierList/Annotation
+    [@SimpleName = ('Scheduled', 'Async', 'KafkaListener', 'RabbitListener', 'JmsListener', 'SqsListener')]],
+  //ClassDeclaration[pmd-java:typeIs('java.lang.Runnable') or pmd-java:typeIs('java.util.concurrent.Callable')]
+                     [not(pmd-java:typeIs('java.lang.Thread'))]
+    /ClassBody/MethodDeclaration[@Name = ('run', 'call')][FormalParameters/@Size = 0]
+)
 return
   (let $cls := $m/parent::ClassBody return
      $m//MethodCall[@MethodName = 'set'][ArgumentList/@Size = 1][empty(ArgumentList/NullLiteral)]

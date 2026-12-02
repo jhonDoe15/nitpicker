@@ -10,7 +10,7 @@
 //! first in priority, then the last in the code. Never reported: a test of an `assert`, a test whose two sides go to
 //! the same code, and a test the type decides of any type but `short`, `char` and `byte`, of a `char` against a
 //! constant of 0 or less, or of a `byte` against anything but -128.
-mod calls;
+pub(in crate::java::spotbugs) mod calls;
 mod flow;
 mod keys;
 mod ranges;
@@ -47,7 +47,7 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
         };
         let Some(label) = label else { continue };
         let graph = cfg::build_with(context.file, code, &|_| false, true);
-        let verdicts = flow::verdicts(context, &graph);
+        let (verdicts, _) = flow::verdicts(context, &graph);
         let dead: HashSet<(usize, usize)> = verdicts.iter().filter_map(|verdict| dead_edge(&graph, verdict)).collect();
         let mut kept: Vec<Found> = Vec::new();
         for found in verdicts.iter().filter_map(|verdict| judged(context, &graph, verdict, &dead)) {
@@ -63,6 +63,15 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
             context.report_listed(found.pattern, found.test, line, found.message, place::function(&label), found.priority, found.arguments);
         }
     }
+}
+
+/// The ids of the tests of one method or constructor body whose value the tests before them left nonnegative; the
+/// DumbMethods comparison rules read them as comparisons of a nonnegative value.
+pub fn nonnegative_tests(context: &Context, body: Node) -> HashSet<usize> {
+    let code = body.child_by_field_name("body").filter(|_| matches!(body.kind(), "method_declaration" | "constructor_declaration"));
+    let Some(code) = code else { return HashSet::new() };
+    let graph = cfg::build_with(context.file, code, &|_| false, true);
+    flow::verdicts(context, &graph).1
 }
 
 /// A finding of one body; of those with the same pattern and fact SpotBugs keeps one, the first in priority and

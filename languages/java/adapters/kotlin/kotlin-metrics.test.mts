@@ -209,6 +209,24 @@ describe('readKotlinStructureFindings', () => {
     ]);
   });
 
+  it('reports a function whose cyclomatic complexity is above the limit', () => {
+    const { root } = project();
+    const branchy = entry({ name: 'branchy', start: 3, end: 5, complexity: 16 });
+    const atLimit = entry({ name: 'atLimit', start: 6, end: 8, complexity: 15 });
+
+    const findings = readKotlinStructureFindings(
+      { functions: [branchy, atLimit], files: [] },
+      root,
+    );
+
+    expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
+      [
+        'function-complexity-limit',
+        'branchy has cyclomatic complexity 16; limit is 15. Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. If this is intended, add {"rule":"function-complexity-limit","paths":["src/main/kotlin/demo/Tiers.kt"],"function":"branchy","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      ],
+    ]);
+  });
+
   it('keeps the identity when the function only moves, and changes it when its text changes', () => {
     const { root } = project();
     const identityAt = (start: number, end: number) =>

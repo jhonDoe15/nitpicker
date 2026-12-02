@@ -1,7 +1,8 @@
 //! Patterns about fields other code can reach: PA_PUBLIC_PRIMITIVE_ATTRIBUTE (a public field the class itself
-//! sets outside its constructors), MS_SHOULD_BE_FINAL and MS_PKGPROTECT (a public or protected static field that
-//! code could change), and SS_SHOULD_BE_STATIC (a final instance field set to a constant). The first three hang on
-//! what every class of the run stores into and reads from the field, so each file notes that and the run decides.
+//! sets outside its constructors), the ten MS_* patterns of SpotBugs' MutableStaticFields (a public or protected
+//! static field that code could change or that exposes a mutable array or collection), and SS_SHOULD_BE_STATIC (a
+//! final instance field set to a constant). The field patterns hang on what every class of the run stores into and
+//! reads from the field, so each file notes that and the run decides.
 mod constants;
 mod dropped;
 mod settle;
@@ -25,6 +26,14 @@ pub const PATTERNS: &[&str] = &[
     "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
     "MS_SHOULD_BE_FINAL",
     "MS_PKGPROTECT",
+    "MS_FINAL_PKGPROTECT",
+    "MS_SHOULD_BE_REFACTORED_TO_BE_FINAL",
+    "MS_MUTABLE_HASHTABLE",
+    "MS_OOI_PKGPROTECT",
+    "MS_MUTABLE_ARRAY",
+    "MS_CANNOT_BE_FINAL",
+    "MS_MUTABLE_COLLECTION",
+    "MS_MUTABLE_COLLECTION_PKGPROTECT",
     unread::UNREAD,
     unread::UNREAD_OPEN,
 ];
@@ -44,11 +53,12 @@ pub struct Write {
     /// A load or store that only copies the field into itself on the same object, `this.f = this.f`.
     pub copy: bool,
     /// A double assignment of the same field, `f = f = expr`.
-    pub double_assign: bool,
     pub file: String,
     pub line: usize,
     /// The stored value is an array with no elements.
     pub empty: bool,
+    /// The stored value is a new mutable collection (`new ArrayList<>()`, `Arrays.asList(..)`).
+    pub collection: bool,
     /// The store sits in a method named `init` or `initialize`, which SpotBugs takes for part of construction.
     pub setup: bool,
 }
@@ -150,6 +160,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 order = (Phase::StaticInit, 0, 0, order.3);
             }
             let empty = value.is_some_and(|value| writes::empty_array(context, value));
+            let collection = value.is_some_and(|value| writes::mutable_collection(context, value));
             let setup = writes::setup(context, node);
             let line = writes::line(context, node, store);
             let code = writes::code(node, &mut known.borrow_mut());
@@ -158,7 +169,6 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
             } else {
                 writes::copies_itself(context, node)
             };
-            let double_assign = store && writes::double_assigns(context, node);
             notes.writes.push(Write {
                 store,
                 package: context.resolver.scope.package.clone(),
@@ -167,10 +177,10 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 order,
                 code,
                 copy,
-                double_assign,
                 file: path.clone(),
                 line,
                 empty,
+                collection,
                 setup,
             });
         };
@@ -303,10 +313,10 @@ fn written_accesses(context: &Context, names: &HashSet<String>, notes: &mut Note
                     order: order(at),
                     code: (false, usize::MAX - 1, 1, place * 65_536 + at),
                     copy: false,
-                    double_assign: false,
                     file: path.clone(),
                     line: access.line,
                     empty: false,
+                    collection: false,
                     setup: false,
                 });
             }

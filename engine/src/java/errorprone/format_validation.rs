@@ -5,6 +5,7 @@ use super::consts::{Const, constant};
 use super::formatter::{Arg, validate as formatted};
 use crate::java::types::model::{Method, Type};
 use crate::java::types::project::jdk_major;
+use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 const OBJECT: &str = "java.lang.Object";
@@ -49,7 +50,7 @@ const CLASSES: [(&str, Arg); 7] = [
 /// The sample instance `FormatStringValidation.getInstance` picks for a type; `None` when the engine cannot tell.
 fn of_type(context: &Context, usage: Node, written: &Type) -> Option<Arg> {
     let bound = match written {
-        Type::Variable(name) => super::array_calls::variable_bound(context, usage, name),
+        Type::Variable(name) => variable_bound(context, usage, name),
         _ => None,
     };
     let written = bound.as_ref().unwrap_or(written);
@@ -87,6 +88,29 @@ fn of_type(context: &Context, usage: Node, written: &Type) -> Option<Arg> {
     Some(Arg::Formattable)
 }
 
+/// The declared bound of a type variable with its type arguments kept. An intersection bound stands for the one of its
+/// types that is a `LazyArg`, which is what `asSuper` finds in it, else for its first type.
+fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
+    let symbolic = context.resolver.printing();
+    let mut current = parent(usage);
+    while let Some(node) = current {
+        if let Some(list) = node.child_by_field_name("type_parameters") {
+            for parameter in named_children(list).into_iter().filter(|part| part.kind() == "type_parameter") {
+                let declared = children(parameter).into_iter().find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
+                if declared.is_some_and(|declared| context.text(declared) == name) {
+                    let bound = children(parameter).into_iter().find(|part| part.kind() == "type_bound")?;
+                    let types: Vec<Type> = named_children(bound).into_iter().filter_map(|part| symbolic.type_node(part)).collect();
+                    let index = &context.resolver.index;
+                    let lazy = types.iter().find(|kind| matches!(kind, Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)));
+                    return lazy.or(types.first()).cloned();
+                }
+            }
+        }
+        current = parent(node);
+    }
+    None
+}
+
 /// `types.asSuper(type, LazyArg)`: its type argument, `Some(None)` for a raw `LazyArg`, `None` when unknown.
 fn lazy_argument(context: &Context, written: &Type, depth: usize) -> Option<Option<Type>> {
     let Type::Class(name, arguments) = written else { return None };
@@ -121,12 +145,31 @@ fn of_constant(value: Const) -> Arg {
     }
 }
 
+/// A type variable or a `? super` wildcard in the type: what the plain types do not keep.
+fn keeps_bound(kind: &Type) -> bool {
+    match kind {
+        Type::Variable(_) | Type::Bounded(true, _) => true,
+        Type::Class(_, arguments) => arguments.iter().any(keeps_bound),
+        Type::Bounded(false, bound) | Type::Array(bound) => keeps_bound(bound),
+        _ => false,
+    }
+}
+
 /// The sample instance for an argument expression: its constant value, else one for its type.
 pub fn instance(context: &Context, node: Node) -> Option<Arg> {
     if let Some(value) = constant(context, node) {
         return Some(of_constant(value));
     }
-    of_type(context, node, &context.resolver.type_of(node)?)
+    // The plain type loses a type variable's bounds and a `? super` wildcard; the type as written keeps both, but is
+    // coarser elsewhere (a call on a bounded receiver), so it is used only where it has one of them.
+    let written = context.resolver.printing().type_of(node);
+    let plain = context.resolver.type_of(node);
+    let kind = match (written, plain) {
+        (Some(written), _) if keeps_bound(&written) => written,
+        (_, Some(plain)) => plain,
+        (written, None) => written?,
+    };
+    of_type(context, node, &kind)
 }
 
 fn jdk() -> u32 {

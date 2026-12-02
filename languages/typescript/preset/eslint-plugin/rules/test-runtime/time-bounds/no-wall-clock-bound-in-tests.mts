@@ -22,9 +22,16 @@ const UPPER_MATCHERS = new Set([
   'lt',
   'most',
 ]);
+const LOWER_MATCHERS = new Set([
+  'toBeGreaterThan',
+  'toBeGreaterThanOrEqual',
+  'above',
+  'greaterThan',
+  'gt',
+  'least',
+]);
 const TRUE_MATCHERS = new Set(['toBe', 'toBeTruthy', 'toEqual', 'toStrictEqual']);
-const LESS = new Set(['<', '<=']);
-const GREATER = new Set(['>', '>=']);
+const COMPARISONS = new Set(['<', '<=', '>', '>=']);
 const ASSERT = 'assert';
 const ASSERTS = new Set([ASSERT, 'ok', 'isTrue']);
 const BENCHMARK_FILE = /\.bench\.[cm]?[jt]sx?$/u;
@@ -42,46 +49,47 @@ function expectSubject(node: TSESTree.Node): TSESTree.Node | undefined {
   return undefined;
 }
 
-function comparison(node: TSESTree.Node | undefined): Bound | undefined {
+function comparison(node: TSESTree.Node | undefined): Bound[] {
   if (
     node?.type !== AST_NODE_TYPES.BinaryExpression ||
-    node.left.type === AST_NODE_TYPES.PrivateIdentifier
+    node.left.type === AST_NODE_TYPES.PrivateIdentifier ||
+    !COMPARISONS.has(node.operator)
   ) {
-    return undefined;
+    return [];
   }
-  if (LESS.has(node.operator)) {
-    return { node, duration: node.left, limit: node.right };
-  }
-  return GREATER.has(node.operator) ? { node, duration: node.right, limit: node.left } : undefined;
+  return [
+    { node, duration: node.left, limit: node.right },
+    { node, duration: node.right, limit: node.left },
+  ];
 }
 
 function assertsTrue(matcher: string, argument: TSESTree.Node | undefined): boolean {
   return TRUE_MATCHERS.has(matcher) && (argument === undefined || isTrue(argument));
 }
 
-function matcherBound(call: TSESTree.CallExpression): Bound | undefined {
+function matcherBound(call: TSESTree.CallExpression): Bound[] {
   const { callee } = call;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
+    return [];
   }
   const matcher = nameOf(callee.property) ?? '';
   const subject = expectSubject(callee.object);
   const [argument] = call.arguments;
   if (subject === undefined) {
-    return undefined;
+    return [];
   }
-  if (UPPER_MATCHERS.has(matcher) && argument !== undefined) {
-    return { node: call, duration: subject, limit: argument };
+  if ((UPPER_MATCHERS.has(matcher) || LOWER_MATCHERS.has(matcher)) && argument !== undefined) {
+    return [{ node: call, duration: subject, limit: argument }];
   }
-  return assertsTrue(matcher, argument) ? comparison(subject) : undefined;
+  return assertsTrue(matcher, argument) ? comparison(subject) : [];
 }
 
-function assertBound(call: TSESTree.CallExpression): Bound | undefined {
+function assertBound(call: TSESTree.CallExpression): Bound[] {
   const { callee } = call;
   const name =
     callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : nameOf(callee);
   const owner = callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.object) : ASSERT;
-  return ASSERTS.has(name ?? '') && owner === ASSERT ? comparison(call.arguments[0]) : undefined;
+  return ASSERTS.has(name ?? '') && owner === ASSERT ? comparison(call.arguments[0]) : [];
 }
 
 function isTightBound(context: Context, { duration, limit }: Bound): boolean {
@@ -92,11 +100,11 @@ function isTightBound(context: Context, { duration, limit }: Bound): boolean {
 export const rule: TSESLint.RuleModule<'wallClockBound'> = {
   meta: {
     type: 'problem',
-    docs: { description: 'Keep upper bounds on measured run time out of tests' },
+    docs: { description: 'Keep bounds under one second on measured run time out of tests' },
     schema: [],
     messages: {
       wallClockBound:
-        'This test asserts that measured time stays under a limit below one second, so it fails whenever the machine is slow: a busy CI runner, a garbage collection pause or a cold cache pushes the time over the limit. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.',
+        'This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.',
     },
   },
   create(context) {
@@ -114,8 +122,7 @@ export const rule: TSESLint.RuleModule<'wallClockBound'> = {
           setsFakeClock(apis, node) ||
           fakeTimerChange(apis, node)?.fake === true ||
           replacesClock(node);
-        const bound = matcherBound(node) ?? assertBound(node);
-        if (bound !== undefined) {
+        for (const bound of [matcherBound(node), assertBound(node)].flat()) {
           bounds.push(bound);
         }
       },

@@ -123,15 +123,20 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `HashSet` or `StringBuilder` created outside it: it races and loses elements. Build the result with
   `collect(Collectors.toList())`, `toList()` or `Collectors.toMap`, or use a concurrent collection
   (`pmd/ParallelStreamSharedMutation`).
+- Parallel streams in a transaction: a `parallelStream()` lambda inside a `@Transactional` method runs on other
+  threads, outside the transaction, so a repository, `EntityManager` or JDBC call in it opens its own transaction
+  and lazy associations fail. Use `stream()`, or read first and compute in the parallel stage
+  (`pmd/ParallelStreamInTransaction`).
 - Thread pools: never create a fixed pool (`Executors.newFixedThreadPool`) in a local variable and drop it: its
   threads outlive the method and leak on every call. Share one pool (a field or an injected bean), or shut the local one down with
   try-with-resources or `shutdown()` in `finally` (`pmd/LocalExecutorNeverShutDown`).
 - Futures: never start and wait in the same step: `map(id -> supplyAsync(...)).map(CompletableFuture::join)`
   and `supplyAsync(...).join()` run one task at a time. Collect the futures with `toList()` first, then join
   them in a second pipeline (`pmd/FutureJoinedWhereStarted`).
-- Clear every `ThreadLocal` value and `MDC` key a servlet filter sets: call `remove()` or `MDC.remove(key)` in a
-  `finally` around `chain.doFilter`, or use `MDC.putCloseable`, because pooled server threads carry the value into
-  the next request (`pmd/RequestThreadLocalNotCleared`).
+- Clear every `ThreadLocal` value and `MDC` key a servlet filter, interceptor, message listener, `@Scheduled` or
+  `@Async` method, or `Runnable`/`Callable` sets: call `remove()` or `MDC.remove(key)` in a `finally` around the
+  work (`chain.doFilter`, the task body), or use `MDC.putCloseable`, because pooled threads carry the value into
+  the next request or task (`pmd/RequestThreadLocalNotCleared`).
 - Wrap the body of a task given to `scheduleAtFixedRate` or `scheduleWithFixedDelay` in a try that catches and logs
   `RuntimeException`, because one failed database or remote call otherwise cancels every later run without a log
   line (`pmd/ScheduledTaskStopsOnFailure`).

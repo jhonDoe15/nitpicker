@@ -115,4 +115,50 @@ public class Interrupts {
         }
         return null;
     }
+
+    public Object chainedGuards(Callable<Object> task) {
+        try {
+            return task.call();
+        } catch (InterruptedException | RuntimeException e) {
+            if (!(e instanceof InterruptedException)) {
+                throw e;
+            } else if (e instanceof RuntimeException) {
+                System.out.println(e);
+            }
+        }
+        return null;
+    }
+
+    public Object guardOnOtherType(Callable<Object> task) {
+        try {
+            return task.call();
+        } catch (InterruptedException | RuntimeException e) {
+            if (e instanceof RuntimeException) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return null;
+    }
+
+    public Object negatedBroadType(Callable<Object> task) {
+        try {
+            return task.call();
+        } catch (InterruptedException | RuntimeException e) {
+            if (!(e instanceof Exception)) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return null;
+    }
+
+    public Object guardRethrowsInterrupt(Callable<Object> task) {
+        try {
+            return task.call();
+        } catch (InterruptedException | RuntimeException e) {
+            if (e instanceof InterruptedException) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return null;
+    }
 }

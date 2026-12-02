@@ -4,12 +4,13 @@ use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::annotations_run::{before_spread, Written};
+use crate::java::types::model::target;
 use tree_sitter::Node;
 
 pub(super) const PRIMITIVES: [&str; 3] = ["integral_type", "floating_point_type", "boolean_type"];
 
 /// `NullnessAnnotations.ANNOTATION_RELEVANT_TO_NULLNESS`.
-fn relevant(name: &str) -> bool {
+pub(super) fn relevant(name: &str) -> bool {
     let bare = name.strip_prefix("Recently").unwrap_or(name);
     let decl_or_type = |rest: &str| matches!(rest, "" | "Decl" | "Type");
     bare.strip_prefix("NonNull").is_some_and(decl_or_type)
@@ -28,9 +29,39 @@ fn nullable_only(name: &str) -> bool {
 }
 
 /// `NullnessAnnotations.NULLABLE_ANNOTATION`.
-fn nullable(name: &str) -> bool {
+pub(super) fn nullable(name: &str) -> bool {
     let bare = name.strip_prefix("Recently").unwrap_or(name);
     bare.strip_prefix("Nullable").is_some_and(|rest| matches!(rest, "" | "Decl" | "Type")) || nullable_only(name)
+}
+
+/// `NullnessAnnotations.fromAnnotationsOn` for a method, without dataflow: `Some(true)` is NULLABLE, `Some(false)` NONNULL.
+/// The annotations of the return type (type-use ones written with the modifiers, or inside a scoped return type) come first;
+/// the declaration annotations are the fallback. Several relevant annotations meet at the greatest lower bound, where NONNULL wins.
+pub(super) fn method_nullness(context: &Context, method: Node) -> Option<bool> {
+    let mut on_type = Vec::new();
+    let mut on_declaration = Vec::new();
+    if let Some(modifiers) = crate::java::helpers::modifiers(method) {
+        for annotation in annotations_in(context, modifiers) {
+            let bits = targets(context, &annotation);
+            if bits.is_some_and(|bits| bits & target::bit("TYPE_USE") != 0) {
+                on_type.push(annotation.clone());
+            }
+            if bits.is_none_or(|bits| bits & target::bit("METHOD") != 0 || bits & target::bit("TYPE_USE") == 0) {
+                on_declaration.push(annotation);
+            }
+        }
+    }
+    let mut written = method.child_by_field_name("type");
+    if let Some(kind) = written.filter(|kind| kind.kind() == "generic_type") {
+        written = named_children(kind).into_iter().next();
+    }
+    if let Some(kind) = written.filter(|kind| matches!(kind.kind(), "annotated_type" | "scoped_type_identifier")) {
+        on_type.extend(annotations_in(context, kind));
+    }
+    [on_type, on_declaration].iter().find_map(|marks| {
+        let found = relevant_ones(marks);
+        (!found.is_empty()).then(|| found.iter().all(|mark| nullable(mark.simple())))
+    })
 }
 
 pub(super) fn is_annotation(node: Node) -> bool {
@@ -43,19 +74,23 @@ pub(super) struct Mark<'t> {
     pub(super) scope: Node<'t>,
     pub(super) start: usize,
     pub(super) end: usize,
+    /// Where the annotation's name starts and ends, without the `@` and the arguments.
+    pub(super) name: (usize, usize),
     written: String,
 }
 
 impl<'t> Mark<'t> {
     fn of(context: &Context, annotation: Node<'t>) -> Self {
-        let written = annotation.child_by_field_name("name").map_or("", |name| context.text(name)).to_string();
-        Mark { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), written }
+        let name = annotation.child_by_field_name("name");
+        let written = name.map_or("", |name| context.text(name)).to_string();
+        let name = name.map_or((annotation.start_byte(), annotation.start_byte()), |name| (name.start_byte(), name.end_byte()));
+        Mark { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), name, written }
     }
 
     fn written(context: &Context, scope: Node<'t>, written: &Written) -> Self {
         let text = &context.file.text;
         let name: String = text[written.name.0..written.name.1].chars().filter(|character| !character.is_whitespace()).collect();
-        Mark { scope, start: written.start, end: written.end, written: name }
+        Mark { scope, start: written.start, end: written.end, name: written.name, written: name }
     }
 
     fn simple(&self) -> &str {

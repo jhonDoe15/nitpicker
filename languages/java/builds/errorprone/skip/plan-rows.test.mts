@@ -6,6 +6,8 @@ import {
   handBackOf,
   joinedHandBacks,
   keptRows,
+  lombokRewriteNotes,
+  lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
 } from './plan-rows.mts';
@@ -131,5 +133,33 @@ describe('recompiledHandBacks', () => {
         new Map([['A.java', ['StaticMockMember']]]),
       );
     }
+  });
+});
+
+describe('lombokRewritesOf', () => {
+  it('hands back every check run for the files with a Lombok rewrite row, and only those', () => {
+    const row = (file: string, rule: string, message = '') => ({
+      file,
+      line: 1,
+      column: 1,
+      rule,
+      message,
+    });
+    const report = {
+      findings: [
+        row('/a/A.java', '_LombokRewrite', 'SneakyThrows'),
+        row('/a/B.java', '_MayReport', ''),
+        row('/a/C.java', '_LombokRewrite', 'Cleanup'),
+      ],
+    };
+
+    expect(lombokRewritesOf(report, ['SystemOut', 'MissingBraces'])).toStrictEqual(
+      new Map([
+        ['/a/A.java', ['SystemOut', 'MissingBraces']],
+        ['/a/C.java', ['SystemOut', 'MissingBraces']],
+      ]),
+    );
+    expect(lombokRewriteNotes(report)).toStrictEqual(['SneakyThrows', 'Cleanup']);
+    expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
   });
 });

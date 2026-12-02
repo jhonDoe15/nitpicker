@@ -6,7 +6,10 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,
   parsedFiles,
+  fallbackLines,
   readEngineFindings,
+  type Trace,
+  traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
@@ -17,9 +20,10 @@ import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findin
 import { writeReplay } from '../../../preset/eslint-plugin/replay/replay-file.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
+import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
-import { residualRules, typedGroups } from '../plan/typed-groups.mts';
+import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -29,6 +33,7 @@ type EnginePass = {
   readonly timeoutMs: number | undefined;
   readonly directory: string;
   readonly requests: EngineRequests;
+  readonly trace?: Trace | undefined;
 };
 
 type EngineRequests = {
@@ -41,11 +46,6 @@ type EngineRequests = {
   }) => string[];
   readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isTypedOnEngine: (ruleId: string) => boolean;
-};
-
-export type TypedCoverage = {
-  readonly rules: ReadonlySet<string>;
-  readonly files: ReadonlySet<string>;
 };
 
 type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
@@ -72,7 +72,6 @@ async function engineRequests(): Promise<EngineRequests> {
 
 const TESTING_LIBRARY_PREFIX = 'testing-library/';
 const UTILS_MODULE_SETTING = 'testing-library/utils-module';
-const ENGINE_UTILS_MODULE = 'test-utils';
 
 type EngineRules = {
   readonly ids: readonly string[];
@@ -95,15 +94,29 @@ function listedLine(
 ) {
   const filename = path.join(projectRoot, file);
   const project = { root: projectRoot, environment };
+  const value = utilsModuleOf(group);
+  const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
+    ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]
+    : [];
   return [
     filename,
     file,
     ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
+    ...fallback,
   ].join('\t');
 }
 
+function utilsModuleOf(group: PlanGroup): unknown {
+  return fieldOf(group.settings, UTILS_MODULE_SETTING);
+}
+
 function hasEngineSettings(group: PlanGroup): boolean {
-  return fieldOf(group.settings, UTILS_MODULE_SETTING) === ENGINE_UTILS_MODULE;
+  const settings = group.settings;
+  const others = Object.keys(settings ?? {}).filter(
+    (key) => key.startsWith(TESTING_LIBRARY_PREFIX) && key !== UTILS_MODULE_SETTING,
+  );
+  const value = utilsModuleOf(group);
+  return others.length === 0 && (value === undefined || typeof value === 'string');
 }
 
 function testingLibraryOnEngine(groups: readonly PlanGroup[]): boolean {
@@ -196,6 +209,19 @@ function engineArguments(
   };
 }
 
+function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
+  function launch(given: EngineRules) {
+    const { argumentList, files, out } = engineArguments(pass, given);
+    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs }) };
+  }
+  const { types } = rules;
+  return types === undefined
+    ? launch(rules)
+    : withTypescript7Config(types.project, (project) =>
+        launch({ ...rules, types: { ...types, project } }),
+      );
+}
+
 function engineLint(pass: EnginePass): EngineLint {
   const unchanged = { environment: pass.environment, coverage: NO_COVERAGE };
   const rules = engineRulesOf(pass);
@@ -203,12 +229,12 @@ function engineLint(pass: EnginePass): EngineLint {
   if (binary === undefined || rules.ids.length === 0) {
     return unchanged;
   }
-  const { argumentList, files, out } = engineArguments(pass, rules);
-  const run = runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs });
+  const { files, out, run } = runEngine(pass, rules, binary);
   if (run.status !== 0) {
     return unchanged;
   }
   const findings = readEngineFindings(out);
+  traceLines(pass.trace, fallbackLines(findings));
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
   const covered = typedFiles(files, findings).filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
@@ -223,28 +249,6 @@ function engineLint(pass: EnginePass): EngineLint {
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
     coverage: { rules: new Set(typed), files: new Set(covered) },
   };
-}
-
-function splitByCoverage(group: PlanGroup, coverage: TypedCoverage): PlanGroup[] {
-  const covered = Object.keys(group.rules).filter((ruleId) => coverage.rules.has(ruleId));
-  if (covered.length === 0) {
-    return [group];
-  }
-  const outside = group.files.filter((file) => !coverage.files.has(file));
-  return [
-    { ...group, files: group.files.filter((file) => coverage.files.has(file)) },
-    { ...group, files: outside, programRules: [...(group.programRules ?? []), ...covered] },
-  ].filter((part) => part.files.length > 0);
-}
-
-export function withTypedCoverage(plan: OxlintPlan, coverage: TypedCoverage): OxlintPlan {
-  return coverage.rules.size === 0
-    ? plan
-    : {
-        ...plan,
-        groups: plan.groups.flatMap((group) => splitByCoverage(group, coverage)),
-        typedPluginRules: plan.typedPluginRules.filter((ruleId) => !coverage.rules.has(ruleId)),
-      };
 }
 
 function replayRow({ file, rule, line, column, message, end, conditions }: EngineFinding) {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   failedProjects,
+  failedTasksByProject,
   failedToolTasks,
   failedToolRecord,
+  keptModuleFindings,
   skippedModuleFindings,
 } from './failed-tool-tasks.mts';
 import type { FailedToolTasks } from './failed-tool-tasks.mts';
@@ -198,5 +200,61 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
       },
     ]);
     expect(skippedModuleFindings([], noted)).toEqual([]);
+  });
+});
+
+describe('a failed PMD or Jacoco task', () => {
+  it('is listed by project with the other kept tasks of its project, apart from skipping tasks', () => {
+    const output = [
+      FORBIDDEN,
+      ROOT_PMD,
+      failure(3, "Execution failed for task ':nitpickerJacoco'.", '> Jacoco failed'),
+      validationFailure(4, ':clients', 'A problem was'),
+    ].join('\n\n');
+    const noted: FailedToolTasks = { tasks: failedToolTasks(output) ?? [], error: undefined };
+
+    expect([...failedTasksByProject(noted)]).toEqual([
+      [':', ['nitpickerPmd', 'nitpickerJacoco']],
+      [':clients', ['nitpickerCpd']],
+    ]);
+  });
+
+  it('keeps its project and is reported as a tool error naming the task', () => {
+    const noted: FailedToolTasks = { tasks: failedToolTasks(ROOT_PMD) ?? [], error: undefined };
+    expect([...failedProjects(noted)]).toEqual([]);
+    expect(
+      keptModuleFindings([{ path: ':', dir: '' }], noted).map(({ identity }) => identity),
+    ).toEqual(['module-build-failed:::nitpickerPmd']);
+  });
+});
+
+describe('a failed CPD task', () => {
+  const noted: FailedToolTasks = {
+    tasks: failedToolTasks(validationFailure(1, ':clients', 'A problem was')) ?? [],
+    error: undefined,
+  };
+
+  it('keeps its project, so the other tools of that project are still read', () => {
+    expect([...failedProjects(noted)]).toEqual([]);
+    expect([...failedProjects({ ...noted, tasks: failedToolTasks(FORBIDDEN) ?? [] })]).toEqual([
+      ':docs:processor',
+    ]);
+  });
+
+  it('is reported as a tool error naming the task, on the project it ran in', () => {
+    expect(keptModuleFindings([{ path: ':clients', dir: 'clients' }], noted)).toEqual([
+      {
+        tool: 'gradle',
+        rule: 'module-build-failed',
+        path: 'clients',
+        identity: 'module-build-failed::clients:nitpickerCpd',
+        message:
+          'The nitpicker task nitpickerCpd failed in Gradle project :clients, so its findings are missing; ' +
+          "the project's other checks ran. Gradle: Task ':clients:nitpickerCpd' uses this output of task " +
+          "':clients:processMessages' without declaring an explicit or implicit dependency.",
+        classification: 'tool-error',
+      },
+    ]);
+    expect(keptModuleFindings([{ path: ':other', dir: 'other' }], noted)).toEqual([]);
   });
 });

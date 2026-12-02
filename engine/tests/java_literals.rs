@@ -32,6 +32,8 @@ fn literals_java_rejects_break_the_file() {
         ("CarriageReturn", "String s = \"a\\u000d\";"),
         ("Quote", "char c = '\\u0027';"),
         ("Valid", "char c = '\\u0041'; String s = \"\\s\\377\\0\\u005c\\u005c\"; char g = '\\uuuu0041'; String t = \"\"\"\n  a\\\n  b\n  \"\"\";"),
+        ("CatchComment", "void f() { try { } catch /*c*/ (IllegalStateException | @A IllegalArgumentException e) { } }"),
+        ("StringMultiU", "String s = \"\\uuuu0041\";"),
         ("MultiCatch", "void f() { try { } catch (IllegalStateException | @A(v = {1}) IllegalArgumentException | @B Error e) { } }"),
     ];
     let folder = folder("literals", &sources);
@@ -47,7 +49,7 @@ fn literals_java_rejects_break_the_file() {
         .map(|file| Path::new(file.as_str().expect("file")).file_stem().expect("name").to_string_lossy().into_owned())
         .collect();
     broken.sort();
-    let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch"].contains(name)).collect();
+    let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch", "CatchComment", "StringMultiU"].contains(name)).collect();
     wanted.sort_unstable();
     assert_eq!(broken, wanted);
 }

@@ -245,6 +245,13 @@ pattern)`, `minimatch.match`, `minimatch.makeRe`, `minimatch.filter`, `new Minim
   `micromatch.matcher(pattern)`), or test a cheap prefix or suffix first. The Java and Kotlin presets
   report the same mistake for `String.matches`, `replaceAll`, `replaceFirst` and `Pattern.matches`
   with a constant pattern (#2018).
+- A package or module file is not looked up again for every item with the same inputs
+  (`nitpicker/no-package-lookup-per-item`, production files). `createRequire(...)`, `require.resolve(...)`,
+  `import.meta.resolve(...)` and `findPackageJSON(...)` read the disk and the package's manifest on every call;
+  inside a loop, an iteration callback or a function of the same file called from one, with arguments that do
+  not change from item to item, the answer is the same every time. Not reported: a function that stores the
+  result in a variable declared outside it or reads a `Map` or `Set` first, a lookup that runs once per process,
+  or one whose argument is the item. Look it up once (per process or per folder) and keep the result.
 - `nitpicker/no-constant-lookup-in-loop`: the same lookup by a constant repeated on every pass of a
   loop or an iteration callback, in all production code (not in tests). It reports
   `document.getElementById`, `querySelector`, `querySelectorAll`, `getElementsByClassName`,
@@ -362,6 +369,12 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   of the time of the walk. A stat whose `size` or `mtime` is read, a listing with options and a
   stat of another path (such as a file inside the entry) are not reported. Allowed form: `readdirSync(dir, { withFileTypes: true })`
   and the entry's own `isDirectory()` and `isFile()`.
+- `nitpicker/no-pair-generator-per-cell`: a generator that builds a new array or object for every cell
+  of a nested loop, in all production code (not in tests). It reports a `for...of` that destructures each
+  item of a generator function declared in the same file and indexes an array with the parts, when the
+  generator yields an array or object literal inside two or more nested loops. Not reported: a loop with
+  `break` or `return`, a generator that yields existing values, or a consumer that does not index with
+  the parts. Loop over the two lists directly, with plain nested `for...of` loops.
 - `nitpicker/no-filtered-positional-pairing`: a list filtered before it is paired by position with a
   list that was not filtered the same way, in all production code (not in tests). It reports a
   `map`, `flatMap`, `forEach`, `some` or `every` callback whose index reads `other[i]`, a counted
@@ -2261,7 +2274,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `@typescript-eslint/parser`, `@typescript-eslint/typescript-estree`) outside a `try` with a `catch` and without
   `.catch(...)`. One unreadable or unparsable file rejects the call and loses every finished result. Not reported:
   other `parse` calls (`Date.parse`, `url.parse`, `path.parse`, `schema.parse`), loops (`for...of`, `forEach`) and
-  `map` over a variable that is not a file list, Java (not covered yet), `Promise.allSettled`, callbacks that catch per input, a `Promise.all` inside a `try`, results that are not
+  `map` over a variable that is not a file list, Java (`pmd/AllOrNothingBatch`), `Promise.allSettled`, callbacks that catch per input, a `Promise.all` inside a `try`, results that are not
   collected, other collections and `throw` statements.
 - Keywords of a programming language are not matched with a regular expression over raw source text
   (`nitpicker/no-keyword-regex-over-source`, production files). Reported: a regex (literal or `new RegExp` with a
@@ -2457,6 +2470,24 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   variable, the callback parameters or a variable the pass declares, assigns or updates, and the cache is only used
   through its own members (`cache.get(...)`; never passed, stored, returned or captured). Create it once before the
   loop, or once per enclosing unit, and share it.
+- A z3 solver created for one check is released after it
+  (`nitpicker/no-unreleased-solver`, production files). z3-solver frees a solver's WebAssembly memory only when its
+  JavaScript object is garbage collected; a worker with a small JavaScript heap rarely collects, so every solver it
+  made stays in native memory, which does not shrink. Reported: a `const` set to `new ctx.Solver()`,
+  `new ctx.Optimize()` or `new ctx.Fixedpoint()` that is only used through its own members and is not released
+  (`release()` or `delete()`) in a `finally`, or before each `return` and at the end of its block, in a loop body, a
+  callback given to `map`, `forEach`, `flatMap`, `Promise.all` or a `limit` function, a listener given to `on`, `once`
+  or `addEventListener` (or assigned to `onmessage`), or a function of the same file called from one. Not reported: a
+  solver kept in a field or a module cache, returned, or passed to another function. Call `release()` in a `finally`
+  after the check.
+- A whole-project parse is not kept alive while the same files are read again
+  (`nitpicker/no-parse-held-across-project-read`, production files). A local built by `files.map` or `files.flatMap`
+  with a `parse*`, `read*` or `JSON.parse` call per item stays reachable until the function ends, so a second
+  whole-project read below it (a `parse*`, `read*`, `load*`, `scan*`, `exec*` or `spawn*` call that is given the same
+  file list) adds its peak on top of the parse's. Reported: that local, when the second call does not use it and
+  nothing reads it from the second call on. Not reported: a second read that needs the parse, a different file list, or
+  a literal list. Move the parse and the facts taken from it into their own function and run the second read after
+  it returns.
 - A whole tool package is not loaded to use one member that ships as its own package
   (`nitpicker/no-aggregate-package-for-one-member`, production files). `typescript-eslint` loads its parser, its
   plugin and every rule definition; loading it to use only the parser costs about 0.5 CPU seconds more than

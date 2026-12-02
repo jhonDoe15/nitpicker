@@ -85,6 +85,7 @@ const NATIVE_RULES: Readonly<Record<string, Readonly<Record<string, string>>>> =
 const MESSAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
   [RULE_IDS.functionStatements]: ['functionStatements'],
   [RULE_IDS.functionControlNesting]: ['functionControlNesting'],
+  [RULE_IDS.functionComplexity]: ['functionComplexity'],
   [RULE_IDS.crapScoreLimit]: ['crapScoreLimit', 'crapScoreLimitCovered'],
   [RULE_IDS.crapCoverageUnknown]: ['crapCoverageUnknown', 'crapCoverageUnknownJava'],
   [RULE_IDS.unusedProp]: ['unusedProp'],

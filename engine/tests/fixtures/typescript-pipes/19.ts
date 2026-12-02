@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { Transform, PassThrough, Readable, pipeline } from 'node:stream'; export function run(a, b) { return new Promise((resolve, reject) => { const out = fs.createWriteStream(b); out.on('error', reject); fs.createReadStream(a).pipe(out).on('finish', resolve); }); }

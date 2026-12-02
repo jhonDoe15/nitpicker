@@ -280,10 +280,6 @@ x; };
 namespace N { { function x() {} }
 async function x() {}
 x; }
-=== 109.cjs
-function o() { x: ;
-{ function x() {} }
-x; }
 === 112.ts
 namespace N { declare function x(): void;
 async function x() {}
@@ -312,10 +308,6 @@ x; }
 abstract class x {}
 import type x from 'm';
 x;
-=== 120.cjs
-function o() { { function x() {} }
-function x() {}
-x; }
 === 124.ts
 function f(a, ...a) { const a = 1; a; }
 === 125.ts
@@ -328,8 +320,6 @@ const f = ({a: a}, a) => { let a = 1; a; };
 const f = (a, ...a) => {  a; };
 === 129.js
 const f = (a, a) => { var a; a; };
-=== 130.cjs
-function f({a}, a) { return function g() { { function a() {} } a; }; }
 === 131.ts
 const f = ({a: a}, a) => {  a; };
 === 132.cjs
@@ -668,3 +658,97 @@ yield instanceof x;
 function f(){ await ** 2; }
 === 036.js
 await `t`
+=== dup-method.ts
+class A { binary(n) { this.binary(n.left); this.binary(n.right); } binary(n) { this.binary(n.left); this.binary(n.right); } }
+=== const-fn-expression.ts
+const binary = (n: any) => { binary(n.left); binary(n.right); }; const binary = 1;
+=== method-and-field.ts
+class A { binary(n) { this.binary(n.left); this.binary(n.right); } binary = 1; }
+=== private-name-compare.ts
+a.#b === a.#b;
+x < 1 && x > 2 ?? y;
+=== private-name-only.ts
+a.#b === a.#b;
+=== mixed-nullish.ts
+x < 1 && x > 2 ?? y;
+=== octal-eight.ts
+x === 08 && x === 8;
+=== octal-ten.ts
+x === 010 && x === 8;
+=== octal-zero.ts
+a * 00;
+=== const-twice.ts
+const a = 1; const a = 2;
+=== let-const.ts
+let a = 1; const a = 2;
+=== getter-setter.ts
+class A { get x() { return 1; } set x(v) {} }
+=== overloads.ts
+class A { m(a: string): void; m(a: number): void; m(a: any) {} }
+=== dup-fields.ts
+class A { x = 1; x = 2; }
+=== static-and-instance.ts
+class A { static m() {} m() {} }
+=== for-in-let.ts
+for (let in x);
+=== for-in-let.js
+for (let in x);
+=== for-in-let.cjs
+for (let in x);
+=== for-await-in.cjs
+for (await in x);
+=== decorated-export-named.ts
+@d export { A }
+=== decorated-export-all.ts
+@d export * from 'x'
+=== predicate-function.ts
+function f(): function is T {}
+=== predicate-var.ts
+function f(): var is T {}
+=== await-default-newline.ts
+async function g() { (a = await
+x) => 1 }
+=== await-param.ts
+async function g() { (await) => 1 }
+=== await-regex-body.ts
+async function g() { await /x/ }
+=== early-delete.ts
+"use strict"; delete a;
+=== early-use-strict-params.ts
+function f(a = 1) { "use strict"; }
+=== early-two-constructors.ts
+class C { constructor() {} constructor() {} }
+=== early-private-twice.ts
+class C { #a; #a; }
+=== early-super-call.ts
+super();
+=== early-super-member.ts
+super.x;
+=== early-super-underived.ts
+class C { constructor() { super(); } }
+=== early-break.ts
+break;
+=== early-continue.ts
+continue;
+=== early-undefined-label.ts
+a: { break b; }
+=== early-let-name.ts
+let let = 1;
+=== early-let-name.cjs
+let let = 1;
+=== early-const-let-name.ts
+const let = 1;
+=== early-abstract-method.ts
+class C { abstract m(): void; }
+=== early-abstract-property.ts
+class C { abstract p: number; }
+=== early-missing-implementation.ts
+class C { m(): void; }
+=== early-export-assignment.ts
+export = x; export const y = 1;
+=== early-decorated-abstract-method.ts
+class C { @d abstract m(): void; }
+=== early-decorated-abstract-accessor.ts
+const C = class { @d abstract accessor p: number; };
+=== early-decorated-overload.ts
+class C { @d m(): void; @d m() {} }

@@ -957,8 +957,11 @@ allprojects {
                     engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
                         .findAll { !it.isEmpty() }
                 }
-                args(nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + engineArguments + ['-sarif',
-                      '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator),
+                // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
+                // SpotBugs only knows once the plugin list is read.
+                args(nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',
+                      '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)] +
+                    engineArguments + [
                       '-exclude', new File(initScriptDir, 'security/exclude.xml').absolutePath,
                       '-output', reportDir.get().file('spotbugs.sarif').asFile.absolutePath,
                       '-sourcepath', sourcePath] +

@@ -68,16 +68,20 @@ pub fn configured<'t>(context: &Context, own: &str, node: Node<'t>) -> Option<(U
 /// Whether javac writes the constant `true` for an argument: a constant expression, a `?:` with a constant test,
 /// or a `final` local holding one.
 pub fn constant_true(context: &Context, node: Node) -> bool {
+    constant_flag(context, node) == Some(true)
+}
+
+/// The `boolean` javac writes as a constant for an argument, `constant_true` for either value.
+pub fn constant_flag(context: &Context, node: Node) -> Option<bool> {
     let node = crate::java::types::expr::unwrap(node);
     if node.kind() == "ternary_expression" {
-        let test = node.child_by_field_name("condition").and_then(|condition| context.resolver.constant_boolean(condition));
-        let side = test.and_then(|test| node.child_by_field_name(if test { "consequence" } else { "alternative" }));
-        return side.is_some_and(|side| constant_true(context, side));
+        let test = node.child_by_field_name("condition").and_then(|condition| context.resolver.constant_boolean(condition))?;
+        return constant_flag(context, node.child_by_field_name(if test { "consequence" } else { "alternative" })?);
     }
     if let Some(value) = super::super::crypto::material::constant_variable(context, node) {
-        return constant_true(context, value);
+        return constant_flag(context, value);
     }
-    context.resolver.constant_boolean(node) == Some(true)
+    context.resolver.constant_boolean(node)
 }
 
 pub fn patterns_of(used: Use) -> &'static [&'static str] {

@@ -122,9 +122,9 @@
       "reason": "Recorded Error Prone message catalogue that the engine parity tests compare against row for row."
     },
     {
-      "rule": "pmd-xpath-rule-mistake",
-      "paths": ["languages/java/gradle/**"],
-      "reason": "The PMD rulesets nitpicker ships scan the file inside predicates in 12 rules; rewriting them is #2378."
+      "rule": "large-file",
+      "paths": ["engine/src/java/errorprone/regex/names/characters.tsv"],
+      "reason": "Unicode character names for the JDKs 17 to 21, read at build time by the regex name lookup; there is no smaller form that keeps each JDK's first-known version."
     },
     {
       "rule": "exports",

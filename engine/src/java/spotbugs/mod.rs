@@ -47,6 +47,7 @@ mod taint;
 mod threads;
 mod tls;
 mod values;
+mod xml;
 
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
@@ -292,18 +293,19 @@ impl FileRule for SpotBugs {
             }
         }
         compare::ref_comparisons(&context);
-        if context.wants(returns::PATTERNS) {
-            returns::returns(&context, &self.effects);
-        }
+        returns::returns(&context, &self.effects);
+        assign::comparisons(&context, &declared, &self.effects);
         catches::catches(&context);
         resources::resources(&context);
         values::values(&context, &declared);
         nulls::null_dereference(&context, &declared);
         taint::injections(&context, &declared, &self.taint);
+        taint::hashes(&context, &declared);
         floats::floats(&context, &declared, &self.floats);
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         cookies::cookies(&context, &declared);
+        xml::xml(&context, &declared);
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);

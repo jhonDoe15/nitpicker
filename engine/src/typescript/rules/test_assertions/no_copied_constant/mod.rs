@@ -101,7 +101,12 @@ pub fn check(context: &mut Context) {
             }
         }
     }
-    for found in pending {
-        context.report_when(RULE, found.start, Some(found.end), found.message, found.conditions);
+    // Leaves that differ only in the layout answers they ask about can report the same finding twice.
+    let mut reported: HashSet<(u32, u32, &str, &[(String, String)])> = HashSet::new();
+    for found in &pending {
+        if !reported.insert((found.start, found.end, found.message.as_str(), found.conditions.as_slice())) {
+            continue;
+        }
+        context.report_when(RULE, found.start, Some(found.end), found.message.clone(), found.conditions.clone());
     }
 }

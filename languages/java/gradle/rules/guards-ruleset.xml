@@ -138,12 +138,12 @@ let $mutators := ('add', 'addAll', 'put', 'putAll', 'putIfAbsent', 'append', 'of
     <description>String-built SQL is open to injection.</description>
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
-let $upper := function($node) {
+let $declaredVariables := //(FieldDeclaration | LocalVariableDeclaration)/VariableDeclarator,
+    $upper := function($node) {
   exists($node[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')]
     [exists(@ConstValue)
      or (let $name := @Name,
-             $declared := ancestor::CompilationUnit//(FieldDeclaration | LocalVariableDeclaration)
-               /VariableDeclarator[VariableId/@Name = $name]
+             $declared := $declaredVariables[VariableId/@Name = $name]
          return exists($declared) and (every $d in $declared satisfies
            ($d/parent::LocalVariableDeclaration[pmd-java:modifiers() = 'final']
             or $d/parent::FieldDeclaration[pmd-java:modifiers() = 'final'][pmd-java:modifiers() = 'static'])

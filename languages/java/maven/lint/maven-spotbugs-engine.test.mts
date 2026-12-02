@@ -1,0 +1,97 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { runSpotbugs } from '../maven-lint.mts';
+import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { sourceModule } from '../__tests__/maven-lint-support.mts';
+
+const EMPTY_SARIF = JSON.stringify({
+  version: '2.1.0',
+  runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+});
+const roots: string[] = [];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function script(file: string, lines: readonly string[]): string {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, [`#!${process.execPath}`, ...lines].join('\n'));
+  chmodSync(file, 0o755);
+  return file;
+}
+
+// A SpotBugs that records the arguments of every run and writes its report, and an engine that
+// writes an empty report or, when asked, fails.
+function runWith(engineFails: boolean): { readonly runs: string[][]; readonly reportDir: string } {
+  const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-run-'));
+  roots.push(basedir);
+  const java = path.join(basedir, 'jdk/bin/java');
+  const log = path.join(basedir, 'runs.jsonl');
+  script(java, [
+    "const fs = require('node:fs');",
+    "const lines = fs.readFileSync(process.argv[2].slice(1), 'utf8').split('\\n');",
+    'const args = lines.map((line) => JSON.parse(line));',
+    `fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');`,
+    "fs.writeFileSync(args[args.indexOf('-output') + 1], '{}');",
+  ]);
+  mkdirSync(path.join(basedir, 'jdk/jmods'), { recursive: true });
+  const engine = script(path.join(basedir, 'engine'), [
+    "const fs = require('node:fs');",
+    "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
+    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
+  ]);
+  const source = path.join(basedir, 'src');
+  const classes = path.join(basedir, 'target/classes');
+  mkdirSync(source, { recursive: true });
+  mkdirSync(classes, { recursive: true });
+  writeFileSync(path.join(source, 'A.java'), 'class A {}');
+  writeFileSync(path.join(classes, 'A.class'), '');
+  const reportDir = path.join(basedir, 'report');
+  mkdirSync(reportDir);
+  vi.stubEnv('JAVA_HOME', path.join(basedir, 'jdk'));
+  runSpotbugs({
+    module: sourceModule({ basedir, outputDirectory: classes, sourceRoots: [source] }),
+    reportDir,
+    tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
+    configs: {},
+    engine: {
+      compileClasspath: [],
+      environment: {
+        JAVA_HOME: path.join(basedir, 'jdk'),
+        NITPICKER_ENGINE: engine,
+        FAKE_ENGINE_FAILS: engineFails ? 'yes' : 'no',
+      },
+    },
+  });
+  const runs = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => textsOf(parseJson(line)));
+  return { runs, reportDir };
+}
+
+describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
+  it('starts SpotBugs while the engine runs, filtering the engine patterns without omitting detectors', () => {
+    const { runs, reportDir } = runWith(false);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).not.toContain('-omitVisitors');
+    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+  });
+
+  it('runs SpotBugs again with every pattern when the engine fails', () => {
+    const { runs, reportDir } = runWith(true);
+
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    expect(runs[1]).not.toContain('-omitVisitors');
+  });
+});

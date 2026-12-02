@@ -1,13 +1,18 @@
 //! The parse and semantic errors that make a file `!parse`: those typescript-estree also refuses. The TypeScript
-//! parser leaves `await` and `yield` placement and redeclarations to the type checker, so a file with only those
-//! errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
+//! parser leaves `await` and `yield` placement, redeclarations, class members declared twice, private names outside
+//! a class and `??` mixed with `&&` or `||` to the type checker, so a file with only those errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
+//! It leaves the early errors the semantic checker finds (`super` and `break` placement, a `delete` of a name in
+//! strict code, abstract members outside an abstract class and the like) to its own checker too; oxc builds the same
+//! tree and bindings for those, so they are allowed as well.
+mod divergences;
 mod redeclarations;
 mod syntax;
 
 use crate::typescript::ParsedFile;
 use oxc_semantic::SemanticBuilderReturn;
 
-const PLACEMENTS: [&str; 5] = [
+const PLACEMENTS: [&str; 6] = [
+    "Logical expressions and coalesce expressions cannot be mixed",
     "`await` is only allowed within async functions and at the top levels of modules",
     "`for await` loops are only allowed within async functions and at the top levels of modules",
     "A 'yield' expression is only allowed in a generator body.",
@@ -15,7 +20,8 @@ const PLACEMENTS: [&str; 5] = [
     "Cannot use `yield` as an identifier in a generator context",
 ];
 
-const CHECKED_PLACEMENTS: [&str; 7] = [
+const CHECKED_PLACEMENTS: [&str; 8] = [
+    "'using' declarations are not allowed at the top level of a script",
     "The keyword 'await' is reserved",
     "The keyword 'yield' is reserved",
     "await expression not allowed in formal parameter",
@@ -25,27 +31,57 @@ const CHECKED_PLACEMENTS: [&str; 7] = [
     "Cannot use 'await using' in class static initialization block",
 ];
 
+const CHECKER_ERRORS: [&str; 13] = [
+    "Delete of an unqualified identifier in strict mode.",
+    "Illegal 'use strict' directive in function with non-simple parameter list",
+    "Multiple constructor implementations are not allowed.",
+    "Super calls are not permitted outside constructors or in nested functions inside constructors.",
+    "'super' can only be referenced in members of derived classes or object literal expressions.",
+    "'super' can only be referenced in a derived class.",
+    "Illegal break statement",
+    "Illegal continue statement: no surrounding iteration statement",
+    "Use of undefined label",
+    "Abstract methods can only appear within an abstract class.",
+    "Abstract properties can only appear within an abstract class.",
+    "Function implementation is missing or not immediately following the declaration.",
+    "An export assignment cannot be used in a module with other exported elements",
+];
+
 pub use syntax::Verdict;
 
 /// Whether typescript-estree refuses the parsed file: a parse error other than an `await` or `yield` placement, or
 /// syntax its own checks reject. A file oxc read as a script that ESLint reads as a module is to be parsed again.
 pub fn parsed(file: &ParsedFile) -> Verdict {
-    if file.panicked || file.errors.iter().any(|error| !PLACEMENTS.contains(&error.as_str())) {
-        return Verdict::Refused;
+    if file.panicked {
+        return Verdict::Refused("the parser gave up".to_string());
+    }
+    if let Some(error) = file.errors.iter().find(|error| !PLACEMENTS.contains(&error.as_str())) {
+        return Verdict::Refused(error.clone());
     }
     syntax::verdict(file.program, file.text, file.path)
 }
 
-pub fn refused(built: &SemanticBuilderReturn) -> bool {
+/// The message of the first semantic diagnostic typescript-estree would also refuse, or the scoping it reads
+/// differently.
+pub fn refused(built: &SemanticBuilderReturn) -> Option<String> {
+    if divergences::differs(&built.semantic) {
+        return Some("scoping typescript-estree reads differently".to_string());
+    }
     if built.diagnostics.is_empty() {
-        return false;
+        return None;
     }
     let allowed = redeclarations::shared_redeclarations(&built.semantic);
-    built.diagnostics.iter().any(|diagnostic| {
+    let members = redeclarations::class_member_names(&built.semantic);
+    built.diagnostics.iter().find(|diagnostic| {
         let spans: Vec<u32> = diagnostic.labels.iter().filter_map(|label| u32::try_from(label.offset()).ok()).collect();
         let redeclared = diagnostic.message.ends_with("has already been declared");
-        let placement = CHECKED_PLACEMENTS.contains(&diagnostic.message.as_ref());
-        !(placement || redeclared && matches!(spans[..], [first, again] if allowed.contains(&(first, again))))
-    })
+        let message = diagnostic.message.as_ref();
+        let placement = CHECKED_PLACEMENTS.contains(&message)
+            || CHECKER_ERRORS.contains(&message)
+            || message.starts_with("`let` cannot be declared as a variable name inside of a `")
+            || message.starts_with("Private identifier '") && message.ends_with("is not allowed outside class bodies");
+        let twice = matches!(spans[..], [first, again] if members.contains(&first) && members.contains(&again));
+        !(placement || redeclared && (twice || matches!(spans[..], [first, again] if allowed.contains(&(first, again)))))
+    }).map(|diagnostic| diagnostic.message.to_string())
 }
 

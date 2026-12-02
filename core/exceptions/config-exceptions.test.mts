@@ -66,6 +66,15 @@ describe('config exceptions', () => {
       },
     );
 
+    it('accepts a function-complexity-limit exception with a function', () => {
+      const complexity = { ...coverage, rule: 'function-complexity-limit' };
+
+      expect(validateConfig({ preset: 'java', exceptions: [complexity] })).toEqual({
+        preset: 'java',
+        exceptions: [complexity],
+      });
+    });
+
     const COVERAGE_TOOLS: Readonly<Record<string, string>> = {
       typescript: 'coverage',
       java: 'jacoco',
@@ -113,7 +122,7 @@ describe('config exceptions', () => {
       expect(() =>
         validateConfig({ exceptions: [{ ...coverage, rule: 'nitpicker/no-throw' }] }),
       ).toThrow(
-        '"exceptions[0].function" is only supported for these rules: function-lines-limit, function-statements-limit, function-control-nesting-limit, function-parameters-limit, crap-score-limit, crap-coverage-unknown, changed-branch-coverage, mutant-survived, mutant-nocoverage',
+        '"exceptions[0].function" is only supported for these rules: function-lines-limit, function-statements-limit, function-control-nesting-limit, function-parameters-limit, function-complexity-limit, crap-score-limit, crap-coverage-unknown, changed-branch-coverage, mutant-survived, mutant-nocoverage',
       );
     });
 

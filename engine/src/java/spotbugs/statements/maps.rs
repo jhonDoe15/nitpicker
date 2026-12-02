@@ -4,7 +4,7 @@
 //! such `get` for each map field, and one for all local maps together. Sorted maps other than `TreeMap`, `EnumMap` and `ConcurrentHashMap` are not reported.
 use super::super::observed::field_key;
 use super::super::Context;
-use crate::engine::source::{children, walk};
+use crate::engine::source::{children, parent, walk};
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -143,11 +143,11 @@ fn keys<'t>(context: &Context, member: Node<'t>, nodes: &[Node<'t>]) -> (Vec<Key
                 let Some(map) = made.and_then(|value| call(context, value, "iterator", 0)).and_then(|set| key_set_of(context, set)) else {
                     continue;
                 };
-                let holder = node.parent();
+                let holder = parent(*node);
                 match holder.map(|holder| holder.kind()) {
                     Some("variable_declarator") => {
                         let name = holder.and_then(|holder| holder.child_by_field_name("name")).map(|name| context.text(name).to_string());
-                        let block = holder.and_then(|holder| holder.parent()).and_then(|statement| statement.parent());
+                        let block = holder.and_then(parent).and_then(parent);
                         if let (Some(name), Some(scope)) = (name, block) {
                             found.push(Key { name, map, scope });
                         }

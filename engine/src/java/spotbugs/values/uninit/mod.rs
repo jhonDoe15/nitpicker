@@ -5,6 +5,8 @@
 //! counts; it is not reported inside a loop javac jumps back in (see `loops`), nor at priority 2 when javac follows it
 //! with `ifnonnull` (see `checks`), and `field++` or `field += x` is no read. Nothing counts after a call made on the
 //! class itself or a `start` call (see `walk`), a `super.` call or a `new` of the class.
+//! An anonymous class or enum constant body has the implicit constructor javac writes for it, named after its binary name,
+//! and only its initializers to run, also when it captures variables or passes arguments to its super constructor.
 //! A constructor with a parameter whose class name starts with the class's own is skipped.
 //!
 //! Priority 1 names the parameter the constructor probably meant: of the parameters of the field's erased type the
@@ -85,6 +87,30 @@ fn parameters(context: &Context, class: Node, constructor: Option<Node>) -> Vec<
     found
 }
 
+/// The parameters of the constructor javac writes for an anonymous class or an enum constant body: the hidden ones in
+/// front, the arguments it passes to the super constructor under the names that constructor declares (so priority 1
+/// can name one), then the variables it captures.
+fn anonymous_parameters(context: &Context, creation: Node) -> Vec<Parameter> {
+    let hidden = |name: &str, kind: Option<Type>| Parameter { name: name.into(), kind: kind.unwrap_or_else(|| Type::class("?")), used: true };
+    let types = context.compiled().anonymous_constructor(context.resolver, creation);
+    let called = context.resolver.call_formals(creation);
+    let passed = called.as_ref().map_or_else(|| creation.child_by_field_name("arguments").map_or(0, |list| children(list).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).count()), |(_, formals)| formals.len());
+    let leading = if creation.kind() == "enum_constant" { 2 } else { usize::from(crate::java::javac::outer_instance(context.resolver, creation).is_some()) }
+        + usize::from(creation.kind() == "object_creation_expression" && creation.child(0).is_some_and(|first| first.kind() != "new"));
+    let names = called.map(|(call, _)| call.method.names).unwrap_or_default();
+    let mut found = Vec::new();
+    for (at, kind) in types.into_iter().enumerate() {
+        if (leading..leading + passed).contains(&at) {
+            let at = at - leading;
+            let name = names.get(at).cloned().unwrap_or_else(|| format!("arg{at}"));
+            found.push(Parameter { name, kind: kind.unwrap_or_else(|| Type::class("?")), used: false });
+        } else {
+            found.push(hidden("$hidden", kind));
+        }
+    }
+    found
+}
+
 /// Whether a parameter's class name starts with the class's own, which makes SpotBugs pass the constructor by.
 fn skipped(context: &Context, own: &str, parameters: &[Parameter]) -> bool {
     let binary = names::binary(context, own);
@@ -116,11 +142,12 @@ fn starts_with_this(constructor: Node) -> bool {
 }
 
 pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
-    if !context.wants(&[PATTERN]) || !matches!(class.kind(), "class_declaration" | "enum_declaration") {
+    let anonymous = matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    if !context.wants(&[PATTERN]) || !(anonymous || matches!(class.kind(), "class_declaration" | "enum_declaration")) {
         return;
     }
     let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
-    let Some(body) = class.child_by_field_name("body") else { return };
+    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
     let members = place::members(body);
     let initializers: Vec<Node> = members.iter().copied().filter(|member| match member.kind() {
         "field_declaration" => !crate::java::helpers::has_modifier(*member, "static"),
@@ -134,11 +161,16 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         if constructor.is_some_and(starts_with_this) {
             continue;
         }
-        let parameters = parameters(context, class, constructor);
+        let parameters = if anonymous { anonymous_parameters(context, class) } else { parameters(context, class, constructor) };
         if skipped(context, own, &parameters) {
             continue;
         }
-        let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else { continue };
+        let label = if anonymous {
+            names::anonymous(context, own, class)
+        } else {
+            let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else { continue };
+            label
+        };
         let mut walk = walk::Walk::new(context, own);
         let statements: Vec<Node> = constructor.and_then(|constructor| constructor.child_by_field_name("body")).map(children).unwrap_or_default();
         let (first, rest) = match statements.iter().position(|part| part.kind() == "explicit_constructor_invocation") {

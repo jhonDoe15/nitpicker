@@ -338,7 +338,7 @@ describe('a Gradle build with several projects', () => {
       'module-docs/manifest.json': '{}',
     });
 
-    const report = readFinishedModules(base, 'java', new Set([':docs']));
+    const report = readFinishedModules(base, 'java', { projects: new Set([':docs']) });
 
     expect([report.modules.map((module) => module.path), report.skipped]).toEqual([
       [':app', ':'],

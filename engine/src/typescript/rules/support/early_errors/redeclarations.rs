@@ -1,5 +1,6 @@
 //! Redeclarations ESLint's scope manager reads as one variable, as oxc does.
 use oxc_ast::AstKind;
+use oxc_span::GetSpan;
 use oxc_semantic::{NodeId, Semantic, SymbolFlags, SymbolId};
 use std::collections::HashSet;
 
@@ -34,4 +35,19 @@ fn shared(semantic: &Semantic, symbol: SymbolId, (flags, declaration): (SymbolFl
         node.scope_id()
     };
     !flags.contains(SymbolFlags::Ambient) && bound == scoping.symbol_scope_id(symbol)
+}
+
+/// Where each class member's name starts: a method, field or accessor declared twice in a class is no redeclaration to
+/// ESLint's scope manager, which binds no variable for a member.
+pub fn class_member_names(semantic: &Semantic) -> HashSet<u32> {
+    semantic
+        .nodes()
+        .iter()
+        .filter_map(|node| match node.kind() {
+            AstKind::MethodDefinition(member) => Some(member.key.span().start),
+            AstKind::PropertyDefinition(member) => Some(member.key.span().start),
+            AstKind::AccessorProperty(member) => Some(member.key.span().start),
+            _ => None,
+        })
+        .collect()
 }

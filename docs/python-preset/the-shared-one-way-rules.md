@@ -1369,6 +1369,20 @@ transaction.atomic():`, `@transaction.atomic`, `session.begin()`, `engine.begin(
   `include_in_schema=False`, are public and are not counted. Django function and class views with
   `login_required` or mixins, Flask `MethodView.decorators` and the service-level form (a request id that reaches a
   repository without an access check) are not judged.
+- `early-wait-on-started-work` (a broad rule) reports `r = await task` where `task` was started earlier in the same
+  block by `create_task`, `ensure_future` or `run_in_executor`, and `r = fut.result()` (or `fut.result(timeout)`) where
+  `fut` came from `.submit(...)`, when `r` is first read three or more statements later after statements that do work
+  (calls other than accessors, logging, `math` and `json`), do not mention the task and do not return, raise, break or
+  continue. While the wait blocks, that independent work does not run; the allowed form moves the wait to where `r` is
+  first used. A wait in the body of a `try`, a task named for synchronization (`done_event`, `lock`, `ready`), a result
+  that is never read, and test files are left alone. The Java and TypeScript presets run the same check.
+- `per-item-cache-growth` (a broad rule) reports a module-level or `self` dict (`{}`, `dict()`, `defaultdict(...)`,
+  `OrderedDict()`) that a `for` loop fills with one entry per item (`cache[key] = v`, `cache.setdefault(key, v)`, the
+  key built from the loop item) and reads back only for the same item (`cache[key]`, `cache.get(key)`), when every use
+  of the dict sits in that loop and nothing removes entries (`pop`, `popitem`, `clear`, `del`). The dict outlives the
+  loop, so memory grows with the number of items; it matters when the loop is long and the cached value is large. A dict
+  that is returned, passed on, reassigned, listed in `__all__` or read outside the loop, a loop over a literal or a small
+  `range`, and test files are left alone.
 - `list-used-as-set` reports a list made with `[]` or `list()` (annotated or not, in a function or
   at module level) that gets `append` (or `+=`) and is tested with `in` or `not in` inside a loop, a
   comprehension, a `lambda` passed to `map`, `filter`, `sorted`, `min` or `max`, or a recursive
@@ -2917,6 +2931,7 @@ t)`, `asyncio.timeout(t)`, `fail_after(t)`, `wait(t)`) inside `pytest.raises` or
   conversion error (or typed route converter / serializer / pydantic model). Test files are skipped.
 - Subprocess rules: `growing-process-arguments` (project-sized listings or joined paths passed as command arguments),
   `unguarded-option-list` (filtered/discovered list passed to a `--flag` without an emptiness guard),
+  `jvm-heap-without-goal` (`java` started in a loop or pool with a heap ceiling and no heap goal),
   `status-only-spawn-check` (`Popen.poll()` or unwaited `proc.returncode` treated as success when `None`),
   `stderr-as-failure` (failing on non-empty `stderr` instead of `returncode != 0`), `head-cut-error-output`
   (truncating subprocess output to its front in an error or log), and `wrapper-only-timeout` (a timeout on a shell or

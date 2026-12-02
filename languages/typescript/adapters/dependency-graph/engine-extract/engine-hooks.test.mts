@@ -1,25 +1,31 @@
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { EngineExtraction } from './engine-dependencies.mts';
 
-const engine = vi.hoisted(() => ({
-  calls: [] as { baseDirectory: string; files: readonly string[] }[],
-  found: new Map<string, unknown>(),
-}));
-
-vi.mock('./engine-dependencies.mts', () => ({
-  engineExtraction: (request: { baseDirectory: string; files: readonly string[] }) => {
-    engine.calls.push(request);
-    return engine.found;
-  },
-}));
-
-const {
+import {
   readsLikeEngine,
   transpilesLikeEngine,
   withEngineJavaScriptExtract,
+  withEngineResolve,
   withEngineSources,
   withEngineTypeScriptExtract,
-} = await import('./engine-hooks.mts');
+} from './engine-hooks.mts';
+import type { engineExtraction } from './engine-dependencies.mts';
+
+const engine = vi.fn<typeof engineExtraction>();
+
+const metadataUrl = URL.parse(
+  '../extract/transpile/meta.mjs',
+  import.meta.resolve('dependency-cruiser'),
+);
+if (metadataUrl === null) {
+  throw new Error('Cannot locate dependency-cruiser extraction metadata');
+}
+const metadata: unknown = await import(metadataUrl.href);
+const scannableExtensions = listOf(fieldOf(metadata, 'scannableExtensions'));
+const tsconfigPlugin = { constructor: { name: 'TsconfigPathsPlugin' } };
+const foreignPlugin = { constructor: { name: 'ForeignPlugin' } };
 
 const READ_OPTIONS = {
   moduleSystems: ['es6', 'cjs', 'tsd', 'amd'],
@@ -46,19 +52,20 @@ const EXTRACTION: EngineExtraction = {
     },
   ],
   kept: [{ module: './b', dynamic: false }],
+  resolved: new Map([['./b', '/project/b.ts']]),
 };
 
 const SOURCES = ['a.ts', 'b.d.ts', 'c.mjs', 'd.json', 'e.d.mts'];
 
 function gathered(options: Record<string, unknown>): string[] {
-  return withEngineSources(() => SOURCES)([], options);
+  return withEngineSources(() => SOURCES, engine)([], options);
 }
 
 const fallback = vi.fn(() => ['from dependency-cruiser']);
 
 beforeEach(() => {
-  engine.calls.length = 0;
-  engine.found = new Map([['a.ts', EXTRACTION]]);
+  engine.mockReset();
+  engine.mockReturnValue(new Map([['a.ts', EXTRACTION]]));
   fallback.mockClear();
 });
 
@@ -82,17 +89,28 @@ describe('reading like the engine', () => {
 describe('gathering sources for the engine', () => {
   it('hands the code files that are not declarations to the engine', () => {
     expect(gathered(READ_OPTIONS)).toEqual(SOURCES);
-    expect(engine.calls).toEqual([{ baseDirectory: '/project', files: ['a.ts', 'c.mjs'] }]);
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
+      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+    ]);
+  });
+
+  it('passes custom extensions to the engine', () => {
+    gathered({ ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } });
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
+      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'] },
+    ]);
   });
 
   it('uses the working directory when there is no base directory', () => {
     gathered({ ...READ_OPTIONS, baseDir: undefined });
-    expect(engine.calls).toEqual([{ baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'] }]);
+    expect(engine.mock.calls.map(([request]) => request)).toEqual([
+      { baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+    ]);
   });
 
   it('leaves the engine out when the options read differently', () => {
     expect(gathered({ ...READ_OPTIONS, detectJSDocImports: true })).toEqual(SOURCES);
-    expect(engine.calls).toEqual([]);
+    expect(engine).not.toHaveBeenCalled();
   });
 });
 
@@ -128,5 +146,55 @@ describe('extracting with the engine', () => {
     expect(extract(specified, 'a.ts', TRANSPILE)).toEqual([{ module: './b', dynamic: false }]);
     expect(extract(specified, 'c.mjs', TRANSPILE)).toEqual(['from dependency-cruiser']);
     expect(extract(READ_OPTIONS, 'a.ts', TRANSPILE)).toEqual(['from dependency-cruiser']);
+  });
+});
+
+describe('resolving relative names with the engine', () => {
+  const RESOLVE_OPTIONS = {
+    symlinks: false,
+    extensions: scannableExtensions,
+    plugins: [tsconfigPlugin],
+  };
+  const original = vi.fn(() => 'from enhanced-resolve');
+
+  beforeEach(() => {
+    original.mockClear();
+    gathered(READ_OPTIONS);
+  });
+
+  it.skipIf(path.sep !== '/')(
+    'answers a name the engine resolved from the directory of the file',
+    () => {
+      const resolve = withEngineResolve(original);
+
+      expect(resolve('./b', '/project', RESOLVE_OPTIONS, 'cruise')).toBe('/project/b.ts');
+      expect(resolve('./b', '/project/', RESOLVE_OPTIONS)).toBe('/project/b.ts');
+      expect(resolve('./b', '/project', { ...RESOLVE_OPTIONS, mainFiles: ['index'] })).toBe(
+        '/project/b.ts',
+      );
+      expect(original).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks enhanced-resolve about names the engine did not answer', () => {
+    const resolve = withEngineResolve(original);
+
+    expect(resolve('./other', '/project', RESOLVE_OPTIONS)).toBe('from enhanced-resolve');
+    expect(resolve('./b', '/elsewhere', RESOLVE_OPTIONS)).toBe('from enhanced-resolve');
+  });
+
+  it.each([
+    ['other extensions', { ...RESOLVE_OPTIONS, extensions: ['.ts'] }],
+    ['symlinks followed', { ...RESOLVE_OPTIONS, symlinks: true }],
+    ['an alias', { ...RESOLVE_OPTIONS, alias: { '@': '/project/src' } }],
+    ['a foreign plugin', { ...RESOLVE_OPTIONS, plugins: [foreignPlugin] }],
+    ['another caching context', RESOLVE_OPTIONS, 'manifest'],
+    ['custom main files', { ...RESOLVE_OPTIONS, mainFiles: ['entry'] }],
+    ['explicit extensions', { ...RESOLVE_OPTIONS, enforceExtension: true }],
+    ['fully specified inputs', { ...RESOLVE_OPTIONS, fullySpecified: true }],
+  ])('asks enhanced-resolve with %s', (_name, options, context?: string) => {
+    expect(withEngineResolve(original)('./b', '/project', options, context)).toBe(
+      'from enhanced-resolve',
+    );
   });
 });

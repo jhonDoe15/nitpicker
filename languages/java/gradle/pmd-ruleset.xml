@@ -307,6 +307,47 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
       </property>
     </properties>
   </rule>
+  <rule name="AllOrNothingBatch" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="One input that fails here aborts the whole stream and discards the results of every other input, because the helper rethrows the failure as an unchecked exception. Decide per input: catch the failure in the lambda or helper and return a skipped-input or error result, then fail at the end if the caller needs that. An exception fits only when one bad input must void the whole batch.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $inputs := '^(?:files|paths|filePaths|fileNames|modules|projects|packages)$|[a-z](?:Files|Paths|FilePaths|FileNames|Modules|Projects|Packages)$',
+    $named := function($input) as xs:boolean {
+      exists($input[self::VariableAccess or self::FieldAccess][matches(@Name, $inputs)]
+             | $input[self::MethodCall][matches(@MethodName, $inputs, 'i')])
+    },
+    $streamed := function($receiver) as xs:boolean {
+      exists($receiver[self::MethodCall][@MethodName = ('stream', 'parallelStream')]/*[1][$named(.)])
+    },
+    $rethrows := function($helper) as xs:boolean {
+      exists($helper//CatchClause[CatchParameter//ClassType[pmd-java:typeIs('java.io.IOException')
+                                    or pmd-java:typeIs('java.text.ParseException')
+                                    or pmd-java:typeIs('java.io.UncheckedIOException')
+                                    or ends-with(@SimpleName, 'ParseException')
+                                    or ends-with(@SimpleName, 'ProcessingException')]]
+                 //ThrowStatement/ConstructorCall[pmd-java:typeIs('java.lang.RuntimeException')])
+      or exists($helper//SwitchArrowBranch[SwitchLabel[@Default = true()]]
+                 /ThrowStatement/ConstructorCall[pmd-java:typeIs('java.lang.RuntimeException')])
+    },
+    $reaches := function($call) as xs:boolean {
+      let $class := $call/ancestor::ClassDeclaration[1],
+          $names := ($call/ArgumentList/MethodReference[*[1][self::ThisExpression or .//ClassType[@SimpleName = $class/@SimpleName]]]/@MethodName,
+                     $call/ArgumentList/LambdaExpression//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]/@MethodName)
+      return exists($class/ClassBody/MethodDeclaration[@Name = $names][$rethrows(.)])
+    }
+return //MethodCall
+  [not(ancestor::Block[parent::TryStatement[CatchClause]])]
+  [let $me := . return
+   ($streamed(*[1]) and @MethodName = ('map', 'flatMap')
+      and exists(parent::MethodCall[@MethodName = ('toList', 'toArray', 'collect', 'toSet')][*[1] is $me]))
+   or (@MethodName = 'forEach' and ($streamed(*[1]) or $named(*[1])))]
+  [$reaches(.)]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="CatchLogWithoutException" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This log call in a catch leaves the caught exception out, so the stack trace and the cause are lost. SLF4J and Log4j 2 take the exception last (log.warn(&quot;could not load '{'}&quot;, id, e)); JBoss Logging and Quarkus Log take it first in the formatted forms (log.warnf(e, &quot;could not load %s&quot;, id)) and last in log.warn(&quot;could not load&quot;, e); java.util.logging and System.Logger take log(Level.WARNING, &quot;could not load&quot;, e). Name the catch parameter ignored when the failure is expected and needs no trace.">
     <priority>3</priority>
@@ -373,7 +414,8 @@ return //MethodDeclaration[@Name = $cleanup or ModifierList/Annotation[some $hoo
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//FieldDeclaration[@Visibility = 'private']
+let $fieldWrites := //FieldAccess[@AccessType != 'READ'][not(ThisExpression)]
+return //FieldDeclaration[@Visibility = 'private']
   [not(pmd-java:modifiers() = ('final', 'volatile'))]
   [not(ModifierList/Annotation[not(@SimpleName = ('Deprecated', 'SuppressWarnings'))])]
   [not(ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration]/ModifierList/Annotation
@@ -404,7 +446,7 @@ return //MethodDeclaration[@Name = $cleanup or ModifierList/Annotation[some $hoo
        $inInitializer := $direct[../../../parent::Initializer],
        $inConstructor := $direct[../../../parent::ConstructorDeclaration]
    return
-     empty(ancestor::CompilationUnit//FieldAccess[@Name = $name][@AccessType != 'READ'][not(ThisExpression)])
+     empty($fieldWrites[@Name = $name])
      and ((@Initializer = true() and empty($writes))
      or (@Initializer = false() and empty($reads) and exists($writes) and count($writes) = count($direct)
          and ((count($inInitializer) = 1 and empty($inConstructor))
@@ -865,6 +907,18 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
          exists($scope//ReturnStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration]
                                               [. >> $scope])])
        },
+       $picks := function($self, $t) as xs:integer {
+         if ($t/self::UnaryExpression[@Operator = '!']) then
+           let $inner := $self($self, $t/*[1]) return if ($inner lt 0) then -1 else 1 - $inner
+         else if ($t/self::InfixExpression[@Operator = 'instanceof'][*[1][self::VariableAccess][@Name = $caught]]) then
+           let $type := $t/*[2]/descendant-or-self::ClassType[1]
+           return if (exists($type[pmd-java:typeIsExactly('java.lang.InterruptedException')
+                                    or pmd-java:typeIsExactly('java.lang.Exception')
+                                    or pmd-java:typeIsExactly('java.lang.Throwable')])) then 1
+                  else if (exists($type[pmd-java:typeIs('java.lang.InterruptedException')])) then -1
+                  else 0
+         else -1
+       },
        $flow := function($self, $s, $loop) as xs:boolean+ {
          if ($s/self::Block) then
            fold-left($s/*, (true(), false()), function($done, $next) {
@@ -882,10 +936,9 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
                  $guard := exists($s/*[1][self::InfixExpression[@Operator = 'instanceof'] or self::UnaryExpression[@Operator = '!']]
                              /descendant-or-self::InfixExpression[@Operator = 'instanceof'][1]/*[1][self::VariableAccess][@Name = $caught]),
                  $stopped := not($then[1] or $then[2]) or not($else[1] or $else[2]),
-                 $other := exists($s/*[1][self::UnaryExpression[@Operator = '!']]
-                             /*[1][self::InfixExpression[@Operator = 'instanceof']][*[1][self::VariableAccess][@Name = $caught]]
-                             /*[2]/descendant-or-self::ClassType[1][pmd-java:typeIsExactly('java.lang.InterruptedException')])
-             return if ($other) then $else
+                 $pick := $picks($picks, $s/*[1])
+             return if ($pick = 1) then $then
+                    else if ($pick = 0) then $else
                     else if ($guard and $stopped) then (false(), false())
                     else ($then[1] or $else[1], $then[2] or $else[2])
          else if ($s/self::DoStatement) then

@@ -94,7 +94,7 @@ fn priority(
     iinc: bool,
     shadows: bool,
 ) -> u8 {
-    let (layout, parameter) = (method.layout, var.kind == Kind::Parameter);
+    let (layout, parameter) = (method.layout, var.kind == Kind::Parameter && !var.late);
     if entry(method, var) {
         return 1;
     }
@@ -131,6 +131,8 @@ pub fn report(method: &Method) {
             || !fate.dead
             || method.handlers.contains(&line(context, fate.node))
             || (value::duplicated(fate.node, &var.ty) && !entry(method, var))
+            || value::narrowed(method.context, fate.node, &var.ty)
+            || (fate.killed && (var.kind != Kind::Parameter || var.late) && value::dup_constant(method.context, method.layout, fate.node, &var.ty))
         {
             continue;
         }
@@ -147,7 +149,7 @@ pub fn report(method: &Method) {
                 pattern: RETURN,
                 node: fate.node,
                 name,
-                priority: if var.kind == Kind::Parameter { 1 } else { 2 },
+                priority: if var.kind == Kind::Parameter && !var.late { 1 } else { 2 },
             });
             continue;
         }
@@ -186,7 +188,7 @@ fn shared(layout: &Layout, var: usize) -> bool {
         .any(|(index, other)| index != var && other.slot == layout.vars[var].slot)
 }
 fn entry(method: &Method, var: &Var) -> bool {
-    var.kind == Kind::Parameter && !method.live.read_on_entry(var.slot)
+    var.kind == Kind::Parameter && !var.late && !method.live.read_on_entry(var.slot)
 }
 
 /// Stores never reported: to a handler's exception, a resource, a variable of a `switch` pattern, and the
@@ -194,10 +196,43 @@ fn entry(method: &Method, var: &Var) -> bool {
 fn skipped(method: &Method, var: &Var) -> bool {
     match var.kind {
         Kind::Catch | Kind::Resource => true,
-        Kind::Pattern => crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some(),
+        Kind::Pattern => crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some() && !component_reported(method, var),
         Kind::Parameter => method.compact,
         _ => false,
     }
+}
+
+/// Whether a variable bound by a record pattern of a `switch` label is still reported. javac stores such a binding
+/// into its own slot; SpotBugs reports it when nothing reads it, but not when a guard follows, when a later component
+/// of the same pattern is matched after it, or when another label of the `switch` matches the same record (javac
+/// then merges the labels and the store no longer ends the match).
+fn component_reported(method: &Method, var: &Var) -> bool {
+    let decl = var.decl;
+    use crate::engine::source::{ancestor, children, walk};
+    if decl.kind() != "record_pattern_component" {
+        return false;
+    }
+    let (Some(label), Some(record)) = (ancestor(decl, &["switch_label"]), ancestor(decl, &["record_pattern"])) else { return false };
+    let Some(block) = ancestor(label, &["switch_block"]) else { return false };
+    if children(label).iter().any(|part| part.kind() == "guard") {
+        return false;
+    }
+    let last = parent(decl).is_some_and(|body| named_children(body).into_iter().rfind(|part| part.kind() == "record_pattern_component") == Some(decl));
+    let record_type = |pattern: Node| pattern.named_child(0).map(|written| method.context.text(written).to_string());
+    let mut shared = false;
+    walk(block, |part| shared |= part.kind() == "record_pattern" && ancestor(part, &["switch_label"]) != Some(label) && record_type(part) == record_type(record));
+    // A binding that takes the component's own type is copied from a temporary, which SpotBugs does not report
+    // for a `String` or a primitive; one that narrows the component is a checked cast and always is.
+    let component = method.context.resolver.record_component(decl);
+    let written_var = decl.named_child(0).is_some_and(|written| method.context.text(written) == "var");
+    let total = written_var || component.as_ref().zip(var.ty.as_ref()).is_some_and(|(component, own)| component.erased() == own.erased());
+    let held = if written_var { component.as_ref() } else { var.ty.as_ref() };
+    let copied = total && match held {
+        Some(Type::Primitive(_)) => true,
+        Some(Type::Class(name, _)) => name == "java.lang.String",
+        _ => false,
+    };
+    last && !shared && !copied
 }
 
 /// IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN: a parameter whose value is never read, at its first store.
@@ -213,6 +248,7 @@ fn overwritten<'a>(method: &Method<'_, 'a>, fates: &[&Fate<'a>], found: &mut Vec
     for fate in ordered {
         let var = &method.layout.vars[fate.var];
         if var.kind != Kind::Parameter
+            || var.late
             || method.compact
             || method.live.read_on_entry(var.slot)
             || !seen.insert(fate.var)

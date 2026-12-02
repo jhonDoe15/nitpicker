@@ -32,6 +32,13 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
             if owner == target && invariant_clash(&arguments, &target_arguments) {
                 return;
             }
+            // javac tests `isSubtype(receiver, inferredTarget)` with type arguments, so a parameter that fixes an argument
+            // exactly (or with a wildcard bound) can make the receiver an unrelated type even though the classes match.
+            if let Some(written) = written_arguments(context, node) {
+                if !arguments_fit(context, &Type::Class(owner.clone(), arguments.clone()), &target, &target_arguments, &written) {
+                    return;
+                }
+            }
             owner
         }
         Some(Receiver::Static(owner)) => owner,
@@ -72,6 +79,101 @@ fn invariant_clash(receiver: &[Type], target: &[Type]) -> bool {
             (Type::Class(a, left), Type::Class(b, right)) => a == b && !left.is_empty() && !right.is_empty() && left != right,
             _ => false,
         })
+}
+
+/// How one top-level type argument of a formal parameter is written.
+#[derive(Clone, Copy, PartialEq)]
+enum Written {
+    Any,
+    Extends,
+    Super,
+    Exact,
+}
+
+/// How each top-level type argument of the formal parameter that takes `node` is written, when `node` is a call argument.
+fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
+    let mut at = node;
+    let mut list = at.parent()?;
+    while list.kind() == "parenthesized_expression" {
+        at = list;
+        list = at.parent()?;
+    }
+    if list.kind() != "argument_list" {
+        return None;
+    }
+    let call = list.parent()?;
+    let method = match call.kind() {
+        "method_invocation" => context.resolver.resolve_call(call)?.method,
+        "object_creation_expression" => context.resolver.resolve_constructor(call)?.method,
+        _ => return None,
+    };
+    if method.shown.is_empty() {
+        return None;
+    }
+    let position = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == at.id())?;
+    let parameters = split_top(&method.shown, 0);
+    let parameter = parameters.get(position.min(parameters.len().checked_sub(1)?))?.trim();
+    let mut parameter = parameter.strip_suffix("...").unwrap_or(parameter).trim();
+    while parameter.starts_with('@') {
+        parameter = parameter.split_once(' ').map_or("", |(_, rest)| rest.trim_start());
+    }
+    let inner = &parameter[parameter.find('<')? + 1..parameter.rfind('>')?];
+    Some(
+        split_top(inner, 0)
+            .into_iter()
+            .map(|argument| {
+                let argument = argument.trim();
+                if argument == "?" {
+                    Written::Any
+                } else if argument.starts_with("? extends ") {
+                    Written::Extends
+                } else if argument.starts_with("? super ") {
+                    Written::Super
+                } else {
+                    Written::Exact
+                }
+            })
+            .collect(),
+    )
+}
+
+/// Splits at commas outside any `<...>`.
+fn split_top(text: &str, base: i32) -> Vec<&str> {
+    let (mut depth, mut start, mut parts) = (base, 0, Vec::new());
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            b'<' => depth += 1,
+            b'>' => depth -= 1,
+            b',' if depth == base => {
+                parts.push(&text[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+/// Whether `receiver` seen as `target` has type arguments contained by those the parameter writes for `target_args`.
+fn arguments_fit(context: &Context, receiver: &Type, target: &str, target_args: &[Type], written: &[Written]) -> bool {
+    let index = &context.resolver.index;
+    let Some(mapped) = index.arguments_as(receiver, target) else { return true };
+    if mapped.len() != target_args.len() || mapped.len() != written.len() {
+        return true;
+    }
+    mapped.iter().zip(target_args).zip(written).all(|((have, want), how)| {
+        let (Type::Class(have, _), Type::Class(want, _)) = (have, want) else { return true };
+        if want == "java.lang.Object" || want.contains('&') {
+            return true;
+        }
+        match how {
+            Written::Exact => have == want,
+            Written::Extends => index.is_subtype(have, want),
+            Written::Super => index.is_subtype(want, have),
+            Written::Any => true,
+        }
+    })
 }
 
 fn pretty(context: &Context, node: Node) -> String {

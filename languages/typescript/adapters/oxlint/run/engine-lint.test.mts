@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
-import { type TypedCoverage, withEngineLint, withTypedCoverage } from './engine-pass.mts';
+import { withEngineLint } from './engine-pass.mts';
+import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { residualResults } from './residual-run.mts';
 
 const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
@@ -83,6 +84,41 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     );
   });
 
+  it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
+    const legacy = createProject('nitpicker-engine-lint-legacy-', {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: true, baseUrl: '.', types: [], lib: ['ES2022'] },
+      }),
+      'src/a.ts': 'export const a = 1;\n',
+      'src/b.ts': 'export const b = 1;\n',
+    });
+    removedAfterAll(legacy);
+    const legacyArguments = path.join(legacy, 'stub-arguments.txt');
+    const legacyStub = writeStubEngine(legacy, [['src/b.ts', TYPED_RULE, 2, 3, 'mutates']], {
+      argumentsFile: legacyArguments,
+      listFile: path.join(legacy, 'stub-files.tsv'),
+    });
+    const config = path.join(legacy, 'tsconfig.json');
+    const { coverage } = await withEngineLint(
+      {
+        ...enginePass(config),
+        projectRoot: legacy,
+        environment: { ...process.env, NITPICKER_ENGINE: legacyStub },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(legacyArguments, 'utf8').trim().split(' ');
+    const project = String(engineArguments[engineArguments.indexOf('--project') + 1]);
+
+    expect(path.dirname(project)).toBe(legacy);
+    expect(project).not.toBe(config);
+    expect(path.basename(project).startsWith('.nitpicker-typescript7-')).toBe(true);
+    expect(readdirSync(legacy).some((name) => name.startsWith('.nitpicker-typescript7-'))).toBe(
+      false,
+    );
+    expect(coverage.rules.has(TYPED_RULE)).toBe(true);
+  });
+
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {
     const { coverage } = await withEngineLint(
       enginePass(path.join(root, 'missing.json')),
@@ -93,6 +129,69 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
     expect(engineArguments).not.toContain('--compiler');
     expect(coverage.rules.size).toBe(0);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('testing-library rules on the engine', () => {
+  const RULE = 'testing-library/no-debugging-utils';
+  const ENGINE_ARGUMENTS = [
+    'typescript-lint',
+    '--files',
+    'files.tsv',
+    '--rules',
+    RULE,
+    '--testing-library-scope',
+    '--out',
+    'findings.json',
+  ];
+  const run = async (group: Partial<PlanGroup>) => {
+    rmSync(argumentsFile, { force: true });
+    rmSync(listFile, { force: true });
+    await withEngineLint(
+      {
+        ...enginePass(undefined),
+        plan: {
+          ...typedPlan,
+          typedPluginRules: [],
+          groups: [{ files: ['src/a.ts'], rules: { [RULE]: 'error' }, ...group }],
+        },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+    const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+    const engineArguments = read(argumentsFile).trim().split(' ').filter(Boolean);
+    return {
+      engineArguments: engineArguments.map((part) =>
+        path.isAbsolute(part) ? path.basename(part) : part,
+      ),
+      listed: read(listFile).replaceAll(root, '<root>'),
+    };
+  };
+
+  it('sends the project utils module as the fallback and keeps the import-following scope', async () => {
+    const { engineArguments, listed } = await run({
+      settings: { 'testing-library/utils-module': 'own-render' },
+    });
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe(
+      '<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=own-render\n',
+    );
+  });
+
+  it('sends an empty fallback for a group without settings', async () => {
+    const { engineArguments, listed } = await run({});
+    expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
+    expect(listed).toBe('<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=\n');
+  });
+
+  it('keeps the rule on the bridge when the group sets another testing-library setting', async () => {
+    const outcome = await run({
+      settings: {
+        'testing-library/utils-module': 'own-render',
+        'testing-library/custom-renders': ['renderApp'],
+      },
+    });
+    expect(outcome).toEqual({ engineArguments: [], listed: '' });
   });
 });
 

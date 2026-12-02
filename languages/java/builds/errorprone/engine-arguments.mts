@@ -55,6 +55,16 @@ export function projectArguments(head: readonly string[]): string[] {
   return valuesAfter(head, PROJECT_ARG);
 }
 
+/**
+ * Whether the compile runs Error Prone in its Android mode: only the javac option `-XDandroidCompatible=true` turns it
+ * on there (applying the Android Gradle plugin does not), so the engine follows that option to stay exact.
+ */
+export function androidCompatible(head: readonly string[]): boolean {
+  return projectArguments(head).some(
+    (argument) => argument.toLowerCase() === '-xdandroidcompatible=true',
+  );
+}
+
 export function ownClasses(head: readonly string[]): string[] {
   return valuesAfter(head, OWN_CLASSES).flatMap(entriesOf);
 }
@@ -89,6 +99,16 @@ export function sourceLevelOf(head: readonly string[]): string | undefined {
   return release ?? source;
 }
 
+/** The engine's `--release` or `--source` arguments for the level the compiler arguments name. */
+export function levelArguments(head: readonly string[]): string[] {
+  const release = releaseOf(head);
+  if (release !== undefined) {
+    return ['--release', release];
+  }
+  const source = sourceLevelOf(head);
+  return source === undefined ? [] : ['--source', source];
+}
+
 export function entryHolds(entry: string, name: string): boolean {
   if (!existsSync(entry)) {
     return false;
@@ -109,8 +129,13 @@ function declaresProcessor(entry: string): boolean {
   return entryHolds(entry, PROCESSOR_SERVICE);
 }
 
+/** The `-processorpath` entries of the compile. */
+export function processorPathEntries(head: readonly string[]): string[] {
+  return entriesOf(optionOf(head, '-processorpath'));
+}
+
 export function runsProcessors(head: readonly string[]): boolean {
-  return entriesOf(optionOf(head, '-processorpath')).some(declaresProcessor);
+  return processorPathEntries(head).some(declaresProcessor);
 }
 
 function lombokVersionIn(entry: string): string | undefined {
@@ -126,6 +151,11 @@ export function lombokVersions(head: readonly string[]): string[] {
   return entriesOf(optionOf(head, '-processorpath')).flatMap(
     (entry) => lombokVersionIn(entry) ?? [],
   );
+}
+
+/** Whether the source set runs Lombok on its processor path. */
+export function runsLombok(head: readonly string[]): boolean {
+  return lombokVersions(head).length > 0;
 }
 
 function versionParts(version: string): number[] {

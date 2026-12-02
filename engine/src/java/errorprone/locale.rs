@@ -36,7 +36,7 @@ const FORMATTER: [&[&str]; 9] = [
 /// The value of a constant string, a final local variable with a constant value included.
 fn constant(context: &Context, expression: Node) -> Option<String> {
     let expression = crate::java::types::expr::unwrap(expression);
-    if let Some(value) = context.resolver.constant_string(expression) {
+    if let Some(super::consts::Const::Str(value)) = super::consts::constant(context, expression) {
         return Some(value);
     }
     match expression.kind() {

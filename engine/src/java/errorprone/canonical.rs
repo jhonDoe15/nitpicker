@@ -85,7 +85,36 @@ fn visible(context: &Context, class: &str, at: Node, receiver: Option<&str>) -> 
     true
 }
 
+/// `a.new B(s) {}`: javac gives the anonymous class's qualified creation a synthetic type tree `A.B`, where `A` is the
+/// type of `a`, at the position of `B`. The check sees that tree, and it is seen twice, as the creation's type and as the
+/// anonymous class's supertype.
+fn qualified_anonymous(context: &Context, node: Node) {
+    let Some(creation) = parent(node).filter(|holder| holder.kind() == "object_creation_expression" && holder.child_by_field_name("type").is_some_and(|ty| ty.id() == node.id())) else { return };
+    let parts = crate::engine::source::children(creation);
+    if !parts.iter().any(|part| part.kind() == "class_body") {
+        return;
+    }
+    let Some(receiver) = parts.first().filter(|part| part.kind() != "new") else { return };
+    let Some(crate::java::types::model::Type::Class(owner, _)) = context.resolver.type_of(*receiver) else { return };
+    // A recorded Error Prone run stays silent when the type of `a` sits in a named package (the tree then prints as the
+    // canonical name); only the unnamed package is known to be reported.
+    if !owner.chars().next().is_some_and(char::is_uppercase) {
+        return;
+    }
+    let name = context.text(node);
+    let replacement = format!("{}.{name}", qualify_type(context, node, &owner));
+    let fix = Fix::replace(node.start_byte(), node.end_byte(), replacement);
+    let message = format!("The type `{name}` was referred to by the non-canonical name `{owner}.{name}`. This may be misleading.");
+    for _ in 0..2 {
+        context.report_fixed("NonCanonicalType", node, node.start_byte(), &message, &[fix.clone()]);
+    }
+}
+
 pub fn non_canonical_type(context: &Context, node: Node) {
+    if node.kind() == "type_identifier" {
+        qualified_anonymous(context, node);
+        return;
+    }
     if node.kind() != "scoped_type_identifier" || parent(node).is_some_and(|holder| matches!(holder.kind(), "scoped_type_identifier" | "class_literal")) {
         return;
     }

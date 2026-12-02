@@ -38,6 +38,9 @@ pub struct Options {
     pub lombok: bool,
     /// The build's class directories for the sources: with `lombok`, the members Lombok wrote are read from them.
     pub classes: Vec<std::path::PathBuf>,
+    /// `--audit-calls`: class directories whose invoke instructions the `_CallAudit` rule compares with the methods the
+    /// engine resolves, line by line. A development mode; not part of a normal run.
+    pub audit_calls: Vec<std::path::PathBuf>,
     /// The compile runs with `-XDandroidCompatible=true`.
     pub android_compatible: bool,
     /// The sources are test code only: Error Prone's `-XepCompilingTestOnlyCode`.

@@ -104,11 +104,25 @@ fn written_type(context: &Context, declaration: Node, name: Option<Node>) -> Str
     value.or(name).and_then(|node| context.resolver.type_of(node)).map(|found| super::compat::qualified(&found)).unwrap_or_else(|| written.to_string())
 }
 
+/// An annotation as javac prints it: a lone unnamed argument is the element `value`.
+fn annotation_text(context: &Context, annotation: Node) -> String {
+    let arguments = annotation.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+    let (Some(name), [only]) = (annotation.child_by_field_name("name"), arguments.as_slice()) else { return super::javac_print::annotation_printed(context.file, annotation) };
+    if only.kind() == "element_value_pair" {
+        return super::javac_print::annotation_printed(context.file, annotation);
+    }
+    format!("@{}(value = {})", context.text(name), printed(context.file, *only))
+}
+
+/// A declaration as javac prints it: each annotation on a line of its own, then the flags, the type and the name.
 fn declaration_text(context: &Context, declaration: Node, declarator: Node) -> String {
-    let modifiers: Vec<&str> = crate::java::helpers::modifiers(declaration).map(children).unwrap_or_default().iter().filter(|part| !part.is_named()).map(|part| context.text(*part)).collect();
+    let parts = crate::java::helpers::modifiers(declaration).map(children).unwrap_or_default();
+    let annotations: String = parts.iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation")).map(|part| format!("{}\n", annotation_text(context, *part))).collect();
+    let modifiers: Vec<&str> = parts.iter().filter(|part| !part.is_named()).map(|part| context.text(*part)).collect();
     let written = written_type(context, declaration, declarator.child_by_field_name("name"));
     let name = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let mut text = modifiers.iter().map(|keyword| format!("{keyword} ")).collect::<String>();
+    let mut text = annotations;
+    text.extend(modifiers.iter().map(|keyword| format!("{keyword} ")));
     text.push_str(&format!("{written} {name}"));
     if let Some(value) = declarator.child_by_field_name("value") {
         text.push_str(&format!(" = {}", printed(context.file, value)));
@@ -146,6 +160,9 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
         return validate(context, None, &std::iter::once(format).chain(arguments.iter().copied()).collect::<Vec<_>>());
     }
     let shown = printed(context.file, format);
+    if let Some(message) = declared_by_javac_as_other(context, format, &shown) {
+        return message;
+    }
     let name = match format.kind() {
         "identifier" => context.text(format),
         "field_access" => format.child_by_field_name("field").map(|field| context.text(field)).unwrap_or_default(),
@@ -181,6 +198,84 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
         }
         _ => not_local(),
     }
+}
+
+/// Pattern bindings are not locals to javac and record components are fields (or, in a compact constructor,
+/// parameters); the binding lookup here knows neither, so they get their own answer. `Some(None)` is a format
+/// string that is fine, `None` leaves the usual rules to decide.
+fn declared_by_javac_as_other(context: &Context, format: Node, shown: &str) -> Option<Option<String>> {
+    let not_local = || Some(Some(format!("Variables used as format strings that are not local variables must be compile time constants.\n{shown} is neither a local variable nor a compile time constant.")));
+    let not_final = || Some(Some("All variables passed as @FormatString must be final or effectively final".to_string()));
+    if format.kind() == "field_access" {
+        let this = format.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+        let name = context.text(format.child_by_field_name("field")?);
+        return if this && record_component(context, format, name).is_some() { not_local() } else { None };
+    }
+    if format.kind() != "identifier" {
+        return None;
+    }
+    let name = context.text(format);
+    if local_of(context, format, name).is_some() || captured(context, format, name).is_some() {
+        return None;
+    }
+    if let Some((pattern, scope)) = pattern_binding(context, format, name) {
+        let is_final = children(pattern).iter().any(|part| part.kind() == "modifiers" && context.text(*part).contains("final"));
+        let (assigned, _) = super::finals::assignments(context, scope, name, pattern.start_byte());
+        return if assigned > 0 && !is_final { not_final() } else { not_local() };
+    }
+    let (_, compact) = record_component(context, format, name)?;
+    let Some(constructor) = compact else { return not_local() };
+    let (assigned, _) = super::finals::assignments(context, constructor, name, constructor.start_byte());
+    if assigned > 0 {
+        return not_final();
+    }
+    Some(Some(format!("Format strings must be compile time constants or parameters annotated @FormatString: {shown}")))
+}
+
+/// The `instanceof` or type pattern that declares `name` before the usage, and the method, lambda or initializer
+/// around it that the variable could be assigned in.
+fn pattern_binding<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>, Node<'t>)> {
+    let mut scope = parent(usage);
+    while let Some(at) = scope.filter(|at| !matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "class_body" | "lambda_expression")) {
+        scope = parent(at);
+    }
+    let scope = scope?;
+    let mut found = None;
+    crate::engine::source::walk(scope, |node| {
+        if found.is_some() || node.start_byte() >= usage.start_byte() {
+            return;
+        }
+        let declared = match node.kind() {
+            "instanceof_expression" => node.child_by_field_name("name"),
+            "type_pattern" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).last().filter(|part| part.kind() == "identifier"),
+            _ => None,
+        };
+        if declared.is_some_and(|declared| context.text(declared) == name) {
+            found = Some(node);
+        }
+    });
+    found.map(|pattern| (pattern, scope))
+}
+
+/// The record component `name` seen from a usage inside the record's own body, and the compact constructor the
+/// usage is in, if any.
+fn record_component<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>, Option<Node<'t>>)> {
+    let mut compact = None;
+    let mut at = parent(usage);
+    while let Some(node) = at {
+        match node.kind() {
+            "compact_constructor_declaration" => compact = Some(node),
+            "class_body" => {
+                let record = parent(node).filter(|holder| holder.kind() == "record_declaration")?;
+                let components = record.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+                let component = components.into_iter().find(|part| part.child_by_field_name("name").is_some_and(|written| context.text(written) == name))?;
+                return Some((component, compact));
+            }
+            _ => {}
+        }
+        at = parent(node);
+    }
+    None
 }
 
 /// A local of an enclosing method seen from inside a local or anonymous class: Java makes it effectively final.

@@ -75,6 +75,20 @@ describe('files oxlint rejects with a TypeScript error code', () => {
     ]);
   });
 
+  it('traces each rejected file once with the compiler message', async () => {
+    const traced: string[] = [];
+    await withRejectedFilesRelinted(results, {
+      projectRoot: root,
+      lintFiles: () => Promise.resolve([]),
+      trace: (line) => traced.push(line),
+    });
+
+    expect(traced.map((line) => line.replace(root, '<root>'))).toEqual([
+      "nitpicker: <root>/src/abstract.ts falls back to ESLint (TS): TS(1245): Method 'm' cannot have an implementation because it is marked abstract.\n",
+      'nitpicker: <root>/src/optional.ts falls back to ESLint (TS): TS(1016): A required parameter cannot follow an optional parameter.\n',
+    ]);
+  });
+
   it('runs no ESLint when oxlint rejected no file', async () => {
     const plain = results.filter(({ filePath }) => filePath.endsWith('plain.ts'));
     const relinted = await withRejectedFilesRelinted(plain, {

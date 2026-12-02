@@ -1,0 +1,110 @@
+[
+ [
+  "17.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  45,
+  "The key is lower-cased but `METHODS` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  83
+ ],
+ [
+  "18.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  54,
+  "The key is lower-cased but `METHODS` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  87
+ ],
+ [
+  "19.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  44,
+  "The key is lower-cased but `MAP` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  70
+ ],
+ [
+  "20.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  12,
+  "The key is lower-cased but `['Get', 'post']` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  52
+ ],
+ [
+  "21.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  43,
+  "The key is upper-cased but `NAMES` holds values in their original case, so a value that is not already upper-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  74
+ ],
+ [
+  "22.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  61,
+  "The key is lower-cased but `set` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  87
+ ],
+ [
+  "23.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  59,
+  "`map` is filled with the lower-cased `name` but looked up as written, so a value with other capitals misses. Normalize the key on both sides.",
+  1,
+  72
+ ],
+ [
+  "24.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  60,
+  "`seen` is filled with the lower-cased `item.id` but looked up as written, so a value with other capitals misses. Normalize the key on both sides.",
+  1,
+  77
+ ],
+ [
+  "25.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  76,
+  "`this.byName` is filled with the lower-cased `n` but looked up as written, so a value with other capitals misses. Normalize the key on both sides.",
+  1,
+  94
+ ],
+ [
+  "26.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  89,
+  "The key is lower-cased but `allowedHeaderNames` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  146
+ ],
+ [
+  "27.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  36,
+  "The key is lower-cased but `LONG` holds values in their original case, so a value that is not already lower-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+  1,
+  66
+ ],
+ [
+  "28.ts",
+  "nitpicker/no-case-mismatched-lookup",
+  1,
+  138,
+  "`someVeryLongCollectionHolder.registry.en...` is filled with the lower-cased `name` but looked up as written, so a value with other capitals misses. Normalize the key on both sides.",
+  1,
+  200
+ ]
+]

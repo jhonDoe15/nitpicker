@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $loopback := '^(localhost|[^/:@]*\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]|::1|host\.docker\.internal)$',
+let $serverMocks := //ClassType[@SimpleName = ('MockRestServiceServer', 'MockServerRestTemplateCustomizer')],
+    $loopback := '^(localhost|[^/:@]*\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]|::1|host\.docker\.internal)$',
     $hostOf := function($url) {
       let $authority := tokenize(replace($url, '^[a-zA-Z]+://([^/?#]+).*$', '$1'), '@')[last()]
       return if (starts-with($authority, '[')) then concat(substring-before($authority, ']'), ']')
@@ -81,7 +82,7 @@ return
       [ArgumentList/@Size = 2][ArgumentList/*[1][self::StringLiteral][$remoteHost(.)]]
 )
   [not($mocked(.) or $stubbed(.))]
-  [not(ancestor::CompilationUnit//ClassType[@SimpleName = ('MockRestServiceServer', 'MockServerRestTemplateCustomizer')])]
+  [empty($serverMocks)]
 ]]></value>
       </property>
     </properties>

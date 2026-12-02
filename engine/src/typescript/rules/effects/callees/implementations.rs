@@ -8,6 +8,7 @@ use crate::typescript::types::nodes::ROOT;
 use super::test_sources::TestSources;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::tables::kind as k;
+use crate::typescript::types::server::Symbol;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -42,7 +43,10 @@ fn implemented_types(node: &At) -> Vec<(At, At)> {
 
 fn project_files(types: &mut Types, tests: &TestSources) -> Vec<(String, bool)> {
     let mut found = Vec::new();
-    for file in types.program_files() {
+    let files = types.program_files();
+    let candidates: Vec<String> = files.iter().filter(|file| !is_declaration_file(file) && !file.contains("/node_modules/")).cloned().collect();
+    types.file_origins_ahead(&candidates);
+    for file in files {
         if is_declaration_file(&file) || file.contains("/node_modules/") || types.file_origin(&file).external_library {
             continue;
         }
@@ -86,6 +90,9 @@ pub fn index(types: &mut Types, tests: &TestSources) -> Index {
     for chunk in names.chunks(4096) {
         let ahead = types.session.symbols_ahead(chunk);
         types.answered(ahead.map(Some));
+        let symbols: Vec<Rc<Symbol>> = chunk.iter().filter_map(|name| types.session.known_symbol_at(name).flatten()).collect();
+        let aliases = types.session.aliased_ahead(symbols.iter().map(|symbol| &**symbol));
+        types.answered(aliases.map(Some));
     }
     let mut index = Index::new();
     for (_, _, _, name, implementation, known) in found {

@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $timeTypes := ('Instant', 'LocalDate', 'LocalDateTime', 'LocalTime', 'ZonedDateTime', 'OffsetDateTime',
+let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/ClassLiteral/ClassType/@SimpleName,
+    $timeTypes := ('Instant', 'LocalDate', 'LocalDateTime', 'LocalTime', 'ZonedDateTime', 'OffsetDateTime',
                    'OffsetTime', 'Year', 'YearMonth', 'MonthDay', 'Clock', 'InstantSource', 'System', 'Date'),
     $measures := ('isBefore', 'isAfter', 'compareTo', 'until', 'between'),
     $measuring := function($call) {
@@ -78,8 +79,7 @@ return
 )
   [not($measured(.) or $local(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
-  [not(ancestor::CompilationUnit//MethodCall[@MethodName = 'mockStatic']
-         /ArgumentList/ClassLiteral/ClassType/@SimpleName = $timeTypes)]
+  [not($mockedStaticTypes = $timeTypes)]
 ]]></value>
       </property>
     </properties>

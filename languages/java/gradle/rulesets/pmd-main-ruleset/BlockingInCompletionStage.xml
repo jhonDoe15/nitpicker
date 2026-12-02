@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall
+let $declarators := //VariableDeclarator
+return //MethodCall
   [(@MethodName = 'join' and ArgumentList[@Size = 0]
       and *[1][pmd-java:typeIs('java.util.concurrent.CompletableFuture') or pmd-java:typeIs('java.util.concurrent.ForkJoinTask')])
     or (@MethodName = 'get' and ArgumentList[@Size = 0] and *[1][pmd-java:typeIs('java.util.concurrent.Future')])
@@ -17,7 +18,7 @@
     or (pmd-java:matchesSig('java.lang.Thread#sleep(_*)') and not(ArgumentList/*[1][self::NumericLiteral][@ValueAsInt = 0]))]
   [not(@MethodName = 'put')
    or (let $queue := string(*[1]/@Name)
-       return empty(ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $queue]/ConstructorCall
+       return empty($declarators[VariableId/@Name = $queue]/ConstructorCall
          [ClassType[@SimpleName = 'LinkedTransferQueue'] or (ClassType[@SimpleName = ('LinkedBlockingQueue', 'LinkedBlockingDeque')]
                                                               and ArgumentList[@Size = 0])]))]
   [let $lambda := ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration][1][self::LambdaExpression],
@@ -30,7 +31,7 @@
        $method := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
    return exists($stage)
      and not($receiver = $lambda/LambdaParameterList//VariableId/@Name)
-     and empty(ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $receiver]/*[2]
+     and empty($declarators[VariableId/@Name = $receiver]/*[2]
                  /descendant-or-self::MethodCall[@MethodName = ('completedFuture', 'failedFuture', 'completedStage')])
      and not($receiver = $stage/*[1]/descendant-or-self::*[self::VariableAccess or self::FieldAccess]/@Name)
      and not($receiver = $method//ForeachStatement/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name)

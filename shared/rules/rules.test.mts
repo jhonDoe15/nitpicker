@@ -59,6 +59,28 @@ describe('structure rule on neutral function metrics', () => {
     expect(findings.some((finding) => finding.classification === 'enforceable')).toBe(false);
   });
 
+  it('fails a cyclomatic complexity above 15 and not one at it', () => {
+    const route =
+      'If this is intended, add {"rule":"function-complexity-limit","paths":["src/A.java"],"function":"run","reason":"..."} to "exceptions" in nitpicker.config.json.';
+    const failures = (complexity: number) =>
+      evaluateStructure({ functions: [fn({ lines: 10, complexity })] }, 'structure').filter(
+        (finding) => finding.classification === 'enforceable',
+      );
+    const [finding] = failures(16);
+
+    expect(failures(15)).toEqual([]);
+    expect(finding?.rule).toBe('function-complexity-limit');
+    expect(finding?.message).toBe(
+      `run has cyclomatic complexity 16; limit is 15. Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. ${route}`,
+    );
+    expect(fieldOf(fieldOf(finding, 'ratchet'), 'worseMessage')).toBe(
+      `run complexity grew from {base} to 16 (limit 15). Put the new branches in a new function. ${route}`,
+    );
+    expect(fieldOf(fieldOf(finding, 'ratchet'), 'heldMessage')).toBe(
+      'run: complexity 16 (limit 15), allowed because base was {base}; any increase fails.',
+    );
+  });
+
   it('identifies repeated names by occurrence and keys the violation on the source hash', () => {
     const [first, second] = evaluateStructure(
       {

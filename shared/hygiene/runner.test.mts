@@ -252,6 +252,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/migrations/migration-order.mts',
       'hygiene/migrations/migration-types.mts',
       'hygiene/migrations/revision-graph.mts',
+      'hygiene/pmd-xpath/pmd-node-names.mts',
       'hygiene/pmd-xpath/xpath-findings.mts',
       'hygiene/pmd-xpath/xpath-mistakes.mts',
       'hygiene/pmd-xpath/xpath-source.mts',

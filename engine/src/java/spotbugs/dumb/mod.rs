@@ -1,6 +1,7 @@
 //! SpotBugs' DumbMethods, DumbMethodInvocations and URLProblems detectors, one family of patterns per module.
 mod boxing;
 mod calls;
+mod order;
 pub(super) mod found;
 pub(super) mod numbers;
 pub(super) mod ranges;
@@ -25,7 +26,8 @@ pub fn dumb<'a>(context: &Context<'a>, class: Node<'a>) {
     let Some(body) = body.filter(|_| TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant")) else { return };
     let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
     let members = place::members(body);
-    let methods = compiled(context, &own, class);
+    let mut methods = compiled(context, &own, class);
+    order::in_bytecode_order(&mut methods);
     urls::check(context, &own, class, &members, &methods);
     boxing::check(context, &methods);
     threads::check(context, &own, &methods);
@@ -39,8 +41,9 @@ fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
     let known = ranges::known::Known::new(context);
     for method in methods {
         let mut found = Findings::default();
+        let narrowed = numbers::narrowed(context, method.member, &method.nodes);
         for node in method.nodes.iter().copied() {
-            numbers::check(context, node, &method.label, &mut found);
+            numbers::check(context, node, &method.label, &narrowed, &mut found);
             calls::check(context, own, method, node, &mut found);
             ranges::check(context, &known, own, node, &mut found);
         }

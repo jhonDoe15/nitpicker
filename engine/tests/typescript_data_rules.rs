@@ -8,10 +8,11 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const OPTION_RULES: [&str; 3] = ["no-check-then-write", "no-unatomic-writes", "no-unfiltered-soft-delete-read"];
-const RULES: [&str; 9] = [
+const RULES: [&str; 10] = [
     "no-cache-write-in-transaction",
     "no-eager-relation",
     "no-in-memory-query",
+    "no-malformed-query-text",
     "no-many-to-many-cascade-remove",
     "no-orm-query-logging",
     "no-orm-schema-sync",

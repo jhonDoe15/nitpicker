@@ -24,6 +24,11 @@ export const SIZE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Long parameter lists are easy to call in the wrong order and tend to grow.',
     'Group related parameters into one object (an options object, a record or a data class) instead of adding another.',
   ],
+  'function-complexity-limit': [
+    'A function with more independent paths than the limit.',
+    'Each branch is a path to read and test; past the limit a function hides several decisions.',
+    `Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup. ${SPLIT_FIRST}`,
+  ],
   'file-lines-limit': [
     'A file longer than the limit (source and test files have separate limits).',
     'Long files collect unrelated responsibilities and are slow to review.',

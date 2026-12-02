@@ -416,7 +416,7 @@ ${2,}(?<N	66	named capturing group is missing trailing '>' near index 9\n${2,}(?
 (?<=.\\.)p1\\N(	322	Illegal character name escape sequence near index 12\n(?<=.\\.)p1\\N(\n            ^
 (?<=.\\1(?={1,3}??)	4	Dangling meta character '?' near index 16\n(?<=.\\1(?={1,3}??)\n                ^
 (?<=.\\X[ab][ab]?)	2	
-(?<=.\\b\\k<a>\\k<a>(?:)	128	skip: canonical equivalence
+(?<=.\\b\\k<a>\\k<a>(?:)	128	named capturing group <a> does not exist near index 11\n(?<=.\\b\\k<a>\\k<a>(?:)\n           ^
 (?<=.\\d)	4	
 (?<=.\\d*?(?<=*\\b)	4	Dangling meta character '*' near index 13\n(?<=.\\d*?(?<=*\\b)\n             ^
 (?<=.^\\b(?:).|)	0	
@@ -624,7 +624,7 @@ ${2,}(?<N	66	named capturing group is missing trailing '>' near index 9\n${2,}(?
 (?<={2,}{1,2}?)	4	
 (?<={2,}{1,2}?*)	0	Dangling meta character '*' near index 14\n(?<={2,}{1,2}?*)\n              ^
 (?<={2,}{1,3})^(?<a>\\R(?<a>)	4	Named capturing group <a> is already defined near index 26\n(?<={2,}{1,3})^(?<a>\\R(?<a>)\n                          ^
-(?<={2,}|\\1(?>{2})	128	skip: canonical equivalence
+(?<={2,}|\\1(?>{2})	128	Look-behind group does not have an obvious maximum length near index 17\n(?<={2,}|\\1(?>{2})\n                 ^
 (?<={2}$)	2	
 (?<={2}$.\\X|\ud83d\ude00)	4	
 (?<={2}(?:++{2,}\\1\\k<a>)	2	Dangling meta character '+' near index 10\n(?<={2}(?:++{2,}\\1\\k<a>)\n          ^
@@ -3942,10 +3942,52 @@ z{1,{1}\u000d(?=\\\\{1,z\u0085(?>\\N	0	Unclosed counted closure near index 4\nz{
 \\p{Isalpha}	256	
 \\p{alpha}(?U)	0	Unknown character property name {alpha} near index 8\n\\p{alpha}(?U)\n        ^
 [\\p{alpha}]	256	
-(?<=a)	128	skip: canonical equivalence
-(?c)(?<=[a]*)	0	skip: canonical equivalence
-(?<=(?c)[a]*)	0	skip: canonical equivalence
+(?<=a)	128	
+(?c)(?<=[a]*)	0	
+(?<=(?c)[a]*)	0	
 \\p{XDIGIT}	256	
 \\p{xdigit}	0	Unknown character property name {xdigit} near index 9\n\\p{xdigit}\n         ^
-(?<=(?:[a])*)	128	skip: canonical equivalence
-(?<!a[b]*?)	128	skip: canonical equivalence
+(?<=(?:[a])*)	128	Look-behind group does not have an obvious maximum length near index 11\n(?<=(?:[a])*)\n           ^
+(?<!a[b]*?)	128	
+(?<=(?:[a])*)	0	
+(?<!a[b]*?)	0	Look-behind group does not have an obvious maximum length near index 9\n(?<!a[b]*?)\n         ^
+(?<=\\p{L}*?)	128	
+(?<=(?:\\pL)+)	128	Look-behind group does not have an obvious maximum length near index 11\n(?<=(?:\\pL)+)\n           ^
+(?<=(?:\\d)+)	128	
+(?<=[a]{2,}?)	128	
+(?<=(?:[a]){2})	128	Look-behind group does not have an obvious maximum length near index 13\n(?<=(?:[a]){2})\n             ^
+(?<=(?:[a]|b)*)	128	Look-behind group does not have an obvious maximum length near index 13\n(?<=(?:[a]|b)*)\n             ^
+(?<=[a]?)	128	
+(?<=(?:[a])*+)	128	
+(?c)(?<=(?-c)(?:[a])*)	0	
+(?c)(?<=(?:\u00e9[a])*)	0	Look-behind group does not have an obvious maximum length near index 16\n(?c)(?<=(?:\u00e9[a])*)\n                ^
+\\N{LATIN SMALL LETTER A}	0	
+\\N{latin small letter a}	0	
+\\N{  Latin Small Letter A	0	Unclosed character name escape sequence near index 24\n\\N{  Latin Small Letter A\n                        ^
+\\N{ Latin Small Letter A }	0	
+\\N{LINE FEED (LF)}	0	
+\\N{NO SUCH CHARACTER}	0	Unknown character name [NO SUCH CHARACTER] near index 20\n\\N{NO SUCH CHARACTER}\n                    ^
+\\N{LATIN SMALL LETTER A}x(	0	Unclosed group near index 26\n\\N{LATIN SMALL LETTER A}x(
+\\N{NO SUCH CHARACTER}(	0	Unknown character name [NO SUCH CHARACTER] near index 20\n\\N{NO SUCH CHARACTER}(\n                    ^
+\\N{LATIN  SMALL LETTER A}	0	Unknown character name [LATIN  SMALL LETTER A] near index 24\n\\N{LATIN  SMALL LETTER A}\n                        ^
+\\N{LATIN-SMALL-LETTER-A}	0	Unknown character name [LATIN-SMALL-LETTER-A] near index 23\n\\N{LATIN-SMALL-LETTER-A}\n                       ^
+\\N{LF}	0	Unknown character name [LF] near index 5\n\\N{LF}\n     ^
+\\N{BASIC LATIN 0041}	0	Unknown character name [BASIC LATIN 0041] near index 19\n\\N{BASIC LATIN 0041}\n                   ^
+\\N{CJK UNIFIED IDEOGRAPHS 4E00}	0	
+\\N{ZERO WIDTH NO-BREAK SPACE}	0	
+\\N{BYTE ORDER MARK}	0	Unknown character name [BYTE ORDER MARK] near index 18\n\\N{BYTE ORDER MARK}\n                  ^
+\\N{HANGUL SYLLABLE GA}	0	Unknown character name [HANGUL SYLLABLE GA] near index 21\n\\N{HANGUL SYLLABLE GA}\n                     ^
+\\N{}	0	Unknown character name [] near index 3\n\\N{}\n   ^
+\\N{LATIN SMALL LETTER A	0	Unclosed character name escape sequence near index 22\n\\N{LATIN SMALL LETTER A\n                      ^
+[\\N{LATIN SMALL LETTER Z}-\\N{LATIN SMALL LETTER A}]	0	Illegal character range near index 49\n[\\N{LATIN SMALL LETTER Z}-\\N{LATIN SMALL LETTER A}]\n                                                 ^
+[\\N{LATIN SMALL LETTER A}-\\N{LATIN SMALL LETTER Z}]	0	
+[\\N{NO SUCH CHARACTER}-z]	0	Unknown character name [NO SUCH CHARACTER] near index 21\n[\\N{NO SUCH CHARACTER}-z]\n                     ^
+\\N{LATIN SMALL LETTER A}{2,1}	0	Illegal repetition range near index 28\n\\N{LATIN SMALL LETTER A}{2,1}\n                            ^
+\\N{LATIN SMALL LETTER DOTLESS I}	0	
+\\N{latin small letter dotless \u0131}	0	
+\\N{\u017f}	0	Unknown character name [\u017f] near index 4\n\\N{\u017f}\n    ^
+\\N{LATIN SMALL LETTER A}	4	
+\\N{NO SUCH CHARACTER}	4	Unknown character name [NO SUCH CHARACTER] near index 20\n\\N{NO SUCH CHARACTER}\n                    ^
+\\N{BASIC LATIN 41}	0	Unknown character name [BASIC LATIN 41] near index 17\n\\N{BASIC LATIN 41}\n                 ^
+\\N{cjk unified ideographs 4e00}	0	
+\\N{CJK UNIFIED IDEOGRAPHS 04E00}	0	Unknown character name [CJK UNIFIED IDEOGRAPHS 04E00] near index 31\n\\N{CJK UNIFIED IDEOGRAPHS 04E00}\n                               ^

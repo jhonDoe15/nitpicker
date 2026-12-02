@@ -89,6 +89,12 @@ impl<'a, 's> Scopes<'a, 's> {
             };
         }
         let scoping = semantic.scoping();
+        // Nesting depth of each scope, found once from its parent: counting ancestors inside the sort key costs a walk
+        // per comparison, which is quadratic on deeply nested input.
+        let mut depths = vec![0usize; scoping.scopes_len()];
+        for scope in scoping.scope_descendants_from_root() {
+            depths[scope.index()] = scoping.scope_parent_id(scope).map_or(0, |parent| depths[parent.index()] + 1);
+        }
         let mut spans: Vec<(u32, u32, ScopeId)> = scoping
             .scope_descendants_from_root()
             .map(|scope| {
@@ -96,7 +102,7 @@ impl<'a, 's> Scopes<'a, 's> {
                 (span.start, span.end, scope)
             })
             .collect();
-        spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), scoping.scope_ancestors(*scope).count()));
+        spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), depths[scope.index()]));
         let holders = Self::holders(&spans);
         Scopes { semantic, view, identifiers, blocks, uses, spans, holders }
     }
@@ -128,7 +134,7 @@ impl<'a, 's> Scopes<'a, 's> {
 
     pub fn variable_named(&self, identifier: Node) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
-        match self.uses.get(&identifier.start()) {
+        let found = match self.uses.get(&identifier.start()) {
             Some(Use::Reference(reference)) => scoping.get_reference(*reference).symbol_id(),
             Some(Use::Binding(symbol)) => Some(*symbol),
             None => {
@@ -137,15 +143,41 @@ impl<'a, 's> Scopes<'a, 's> {
                     scoping.get_bindings(scope).iter().find(|(bound, _)| bound.as_str() == name.as_ref()).map(|(_, symbol)| *symbol)
                 })
             }
-        }
+        };
+        found.filter(|symbol| !self.only_dotted_namespace_head(*symbol))
+    }
+
+    /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
+    /// scope manager does not: the outer or global `a` stays the one rules see.
+    fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
+        let scoping = self.semantic.scoping();
+        let nodes = self.semantic.nodes();
+        let redeclared = scoping.symbol_redeclarations(symbol);
+        let declared: Vec<(u32, AstKind)> = if redeclared.is_empty() {
+            vec![(scoping.symbol_span(symbol).start, nodes.kind(scoping.symbol_declaration(symbol)))]
+        } else {
+            redeclared.iter().map(|again| (again.span.start, nodes.kind(again.declaration))).collect()
+        };
+        declared.into_iter().all(|(start, declaration)| {
+            let Some(name) = self.identifier_at(start) else { return false };
+            matches!(declaration, AstKind::TSNamespaceDeclaration(_))
+                && std::iter::once(name).chain(name.ancestors()).find(|node| node.is("TSModuleDeclaration")).is_some_and(|module| module.node("id") != Some(name))
+        })
     }
 
     /// The variable a name has in the scope at an offset, as `scope.set` looked up along the chain.
     pub fn variable_by_name(&self, name: &str, offset: u32) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
         scoping.scope_ancestors(self.scope_at(offset)).find_map(|scope| {
-            scoping.get_bindings(scope).iter().find(|(bound, _)| bound.as_str() == name).map(|(_, symbol)| *symbol)
+            scoping.get_bindings(scope).iter().find(|(bound, symbol)| bound.as_str() == name && !self.only_dotted_namespace_head(**symbol)).map(|(_, symbol)| *symbol)
         })
+    }
+
+    /// The variable a name is declared as, values or types, as `findVariable` finds it by name: oxc resolves a
+    /// value use only to a value binding, so a name that only an interface or type alias declares has no
+    /// reference symbol, and is found along the scope chain instead.
+    pub fn declared_named(&self, identifier: Node) -> Option<SymbolId> {
+        self.variable_named(identifier).or_else(|| self.variable_by_name(&identifier.name()?, identifier.start()))
     }
 
     pub fn name(&self, symbol: SymbolId) -> &str {
@@ -262,6 +294,9 @@ impl<'a, 's> Scopes<'a, 's> {
         };
         let span = declared.span();
         let block = if matches!(declared, AstKind::Program(_)) { Some(self.view.program()) } else { self.blocks.get(&(span.start, span.end)).map(|index| self.view.at(*index)) };
+        // oxc scopes a catch clause with its parameter and its body as one scope held by the body; ESLint's catch
+        // scope has the clause as its block.
+        let block = block.map(|node| node.parent().filter(|clause| node.is("BlockStatement") && clause.is("CatchClause") && clause.node("body") == Some(node)).unwrap_or(node));
         block.map(|node| (kind, node))
     }
 
@@ -291,5 +326,90 @@ impl<'a, 's> Scopes<'a, 's> {
         let nodes = self.semantic.nodes();
         let unresolved = scoping.root_unresolved_references().iter().filter(|(found, _)| found.as_str() == name);
         unresolved.flat_map(|(_, references)| references.iter()).filter_map(|reference| self.identifier_at(nodes.kind(scoping.get_reference(*reference).node_id()).span().start)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::typescript::rules::support::view::View;
+    use oxc_semantic::SemanticBuilder;
+
+    /// What `variable_named` and `declared_named` answer for the last identifier written as `name` in `text`.
+    fn answers(path: &str, text: &str, name: &str) -> (bool, bool) {
+        crate::typescript::with_parsed(path, text, |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let identifier = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name)).last().expect("identifier");
+            (scopes.variable_named(identifier).is_some(), scopes.declared_named(identifier).is_some())
+        })
+    }
+
+    #[test]
+    fn a_value_use_of_a_name_only_a_type_declares_is_still_declared() {
+        assert_eq!(answers("a.ts", "interface Math { tau: number }\ndeclare const xs: number[];\nMath.max(...xs);", "Math"), (false, true));
+        assert_eq!(answers("a.ts", "export type load = { cached: boolean };\nexport const run = () => load(1);", "load"), (false, true));
+    }
+
+    #[test]
+    fn a_name_nothing_declares_is_not_declared() {
+        assert_eq!(answers("a.ts", "declare const xs: number[];\nMath.max(...xs);", "Math"), (false, false));
+    }
+
+    #[test]
+    fn a_value_declaration_is_found_either_way() {
+        assert_eq!(answers("a.ts", "declare function load(id: string): number;\ninterface load { cached: boolean }\nload('a');", "load"), (true, true));
+    }
+
+    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name stays
+    /// visible to rules; a plain namespace still declares its name.
+    #[test]
+    fn the_first_name_of_a_dotted_namespace_is_not_declared() {
+        for head in ["namespace", "declare namespace", "module"] {
+            assert_eq!(answers("a.ts", &format!("{head} fetch.inner {{ export const a = 1; }}\nfetch('/x');"), "fetch"), (false, false), "{head}");
+        }
+        assert_eq!(answers("a.ts", "function helper(id: any) { return id; }\nnamespace helper.x { }\nhelper(1);", "helper"), (true, true));
+        assert_eq!(answers("a.ts", "namespace fetch { }\nfetch;", "fetch"), (false, true));
+    }
+
+    #[test]
+    fn a_catch_parameter_is_scoped_by_its_clause() {
+        crate::typescript::with_parsed("a.ts", "try {} catch (e) { e; }", |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let parameter = view.nodes().find(|node| node.is("Identifier") && node.name().as_deref() == Some("e")).expect("identifier");
+            let (kind, block) = scopes.scope_of(scopes.variable_named(parameter).expect("variable")).expect("scope");
+            assert_eq!((kind, block.kind()), (ScopeKind::Block, "CatchClause"));
+        });
+    }
+
+    #[test]
+    fn top_level_await_before_a_newline_is_one_expression_in_a_module() {
+        crate::typescript::with_parsed_module("a.mts", "await\nx;", |file| assert_eq!(file.program.body.len(), 1));
+    }
+
+    /// Building the scopes of deeply nested blocks takes time linear in the depth: 200,000 levels cost a fraction of a
+    /// second, where a walk per scope took ten seconds or more.
+    #[test]
+    fn deeply_nested_blocks_are_scoped_in_linear_time() {
+        let depth = 200_000;
+        let text = format!("{}{}", "{".repeat(depth), "}".repeat(depth));
+        let spent = std::thread::Builder::new()
+            .stack_size(crate::typescript::rules::STACK)
+            .spawn(move || {
+                crate::typescript::with_parsed("a.ts", &text, |file| {
+                    let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+                    let view = View::of(file.program.to_estree_json(true, true), file.halves);
+                    let started = std::time::Instant::now();
+                    Scopes::of(&built.semantic, &view);
+                    started.elapsed()
+                })
+            })
+            .expect("thread")
+            .join()
+            .expect("scopes");
+        assert!(spent < std::time::Duration::from_secs(4), "scopes of {depth} nested blocks took {spent:?}");
     }
 }

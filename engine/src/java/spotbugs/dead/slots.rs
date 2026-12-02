@@ -28,6 +28,9 @@ pub struct Var<'a> {
     pub ty: Option<Type>,
     /// A `final` primitive or `String` local with a constant value: javac writes the value where it is read.
     pub constant: bool,
+    /// A parameter SpotBugs does not take for one: it counts the parameters, not their slots, to tell the slots of
+    /// parameters from those of locals, so a parameter behind a `long` or `double` one falls past that count.
+    pub late: bool,
 }
 
 #[derive(Default)]
@@ -74,6 +77,7 @@ pub fn layout<'a>(context: &Context<'a>, bodies: &[Node<'a>], parameters: &[Node
             None => Some(Type::Array(Box::new(Type::class("java.lang.Object")))),
         };
         let var = walker.declare(*parameter, name, ty, Kind::Parameter);
+        walker.layout.vars[var].late = walker.layout.vars[var].slot >= (!fixed) as u16 + hidden + parameters.len() as u16;
         walker.count(walker.layout.vars[var].slot, false);
     }
     if locked {
@@ -121,7 +125,7 @@ impl<'a> Walker<'_, 'a> {
         let slot = self.next;
         self.next += if wide(&ty) { 2 } else { 1 };
         let name = self.context.text(name).to_string();
-        self.layout.vars.push(Var { decl, name: name.clone(), slot, kind, ty, constant: false });
+        self.layout.vars.push(Var { decl, name: name.clone(), slot, kind, ty, constant: false, late: false });
         self.layout.decls.insert(decl.id(), index);
         self.scope.push((name, Some(index)));
         index
@@ -266,7 +270,7 @@ fn escapes(context: &Context, node: Node) -> bool {
 }
 
 /// Whether a statement can finish and let the code after it run.
-pub(super) fn completes(node: Node) -> bool {
+pub(in crate::java::spotbugs) fn completes(node: Node) -> bool {
     match node.kind() {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
         "synchronized_statement" => node.child_by_field_name("body").is_none_or(completes),

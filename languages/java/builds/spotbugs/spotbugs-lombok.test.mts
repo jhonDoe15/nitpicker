@@ -199,9 +199,9 @@ describe('lombokMarksGenerated', () => {
 
 describe('withoutLombokWrites', () => {
   it('keeps class-based patterns only when the compiled classes are read', () => {
-    const patterns = ['SING_X', 'AT_X', 'NP_X'];
+    const patterns = ['SING_X', 'AT_X', 'UG_X', 'NP_X'];
 
-    expect(withoutLombokWrites(patterns, true)).toStrictEqual(['SING_X', 'NP_X']);
+    expect(withoutLombokWrites(patterns, true)).toStrictEqual(['SING_X', 'UG_X', 'NP_X']);
     expect(withoutLombokWrites(patterns, false)).toStrictEqual(['NP_X']);
   });
 });

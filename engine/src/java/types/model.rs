@@ -284,7 +284,12 @@ pub struct Detail {
     pub nullable_types: Vec<(u8, Vec<(u8, u8)>)>,
     /// The annotations of `annotation_values::KEPT` on the method, with their element values.
     pub kept: Vec<super::annotation_values::Kept>,
+    /// The same for each parameter, in order; empty when no parameter was read.
+    pub parameter_kept: Vec<Vec<super::annotation_values::Kept>>,
 }
+
+/// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
+pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
 
 /// Where an annotation type may be used, as bits of `ClassInfo::targets`, from its `@Target`.
 pub mod target {

@@ -1,6 +1,7 @@
 //! `recursion/graph/file-calls.mts`: the module-level functions and class members of a file, keyed by owner and
 //! name, and the key a call reaches.
 use crate::typescript::rules::support::view::Node;
+use std::collections::{HashMap, HashSet};
 
 const MODULE: &str = "";
 const CALLABLES: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
@@ -19,7 +20,7 @@ pub fn descendants<'v>(root: Node<'v>) -> Vec<Node<'v>> {
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
         found.push(node);
-        pending.extend(node.estree_children().into_iter().rev());
+        pending.extend(node.children().into_iter().rev());
     }
     found
 }
@@ -28,7 +29,7 @@ pub fn is_callable(node: Option<Node>) -> bool {
     node.is_some_and(|node| CALLABLES.contains(&node.kind()))
 }
 
-fn is_module_level(statement: Option<Node>) -> bool {
+pub fn is_module_level(statement: Option<Node>) -> bool {
     statement.is_some_and(|statement| statement.is("Program") || statement.is("ExportNamedDeclaration"))
 }
 
@@ -106,4 +107,53 @@ pub fn called_key(call: Node, owner: &str) -> Option<String> {
     let on_this = callee.is("MemberExpression") && callee.node("object").is_some_and(|object| object.is("ThisExpression")) && !callee.flag("computed");
     let property = callee.node("property").and_then(|property| property.name()).map_or_else(|| "undefined".to_string(), |name| name.into_owned());
     on_this.then(|| format!("{owner}#{property}"))
+}
+
+/// The keys of the file's functions a function reaches by a call, or by passing a module-level name as an argument.
+pub fn calls_of(function: &FileFunction, keys: &HashSet<String>) -> HashSet<String> {
+    let Some(body) = function.node.node("body") else { return HashSet::new() };
+    let mut found = HashSet::new();
+    for node in descendants(body).into_iter().filter(|node| node.is("CallExpression")) {
+        let passed = node.nodes("arguments").into_iter().filter(|argument| argument.is("Identifier")).filter_map(|argument| argument.name().map(|name| format!("{MODULE}#{name}")));
+        for key in called_key(node, &function.owner).into_iter().chain(passed) {
+            if keys.contains(&key) {
+                found.insert(key);
+            }
+        }
+    }
+    found
+}
+
+/// The file's functions in the order the call graph joins them, and the keys each one reaches.
+pub fn file_calls<'v>(program: Node<'v>) -> (Vec<FileFunction<'v>>, HashMap<String, HashSet<String>>) {
+    let functions = functions_of(program);
+    let keys: HashSet<String> = functions.iter().map(|function| function.key.clone()).collect();
+    let calls = functions.iter().map(|function| (function.key.clone(), calls_of(function, &keys))).collect();
+    (functions, calls)
+}
+
+/// Every key reachable from `start` through one or more calls; `start` is in it only when it reaches itself.
+pub fn reachable(calls: &HashMap<String, HashSet<String>>, start: &str) -> HashSet<String> {
+    let mut seen = HashSet::new();
+    let mut pending: Vec<&String> = calls.get(start).into_iter().flatten().collect();
+    while let Some(key) = pending.pop() {
+        if seen.insert(key.clone()) {
+            pending.extend(calls.get(key).into_iter().flatten());
+        }
+    }
+    seen
+}
+
+pub fn is_recursive(calls: &HashMap<String, HashSet<String>>, key: &str) -> bool {
+    reachable(calls, key).contains(key)
+}
+
+/// `receiver.method(...)`: the receiver is the field name for `this.field.method()`, else the object's name.
+pub fn method_call(node: Node) -> Option<(String, String)> {
+    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let object = callee.node("object")?;
+    let receiver_node = if object.is("MemberExpression") && object.node("object").is_some_and(|inner| inner.is("ThisExpression")) { object.node("property") } else { Some(object) };
+    let receiver = receiver_node.and_then(|receiver| receiver.name()).map_or_else(String::new, |name| name.into_owned());
+    let method = callee.node("property").and_then(|property| property.name()).map_or_else(|| "undefined".to_string(), |name| name.into_owned());
+    Some((receiver, method))
 }

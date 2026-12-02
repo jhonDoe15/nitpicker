@@ -808,5 +808,329 @@
   "`Date.now()` is an epoch time, and `>>> 0` cuts it to a 32-bit integer, which overflows (epoch milliseconds already, epoch seconds in 2038). Keep the full number: `Math.trunc(Date.now())`.",
   63,
   52
+ ],
+ [
+  "no-module-level-let.ts",
+  "nitpicker/no-module-level-let",
+  1,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  1,
+  17
+ ],
+ [
+  "no-module-level-let.ts",
+  "nitpicker/no-module-level-let",
+  2,
+  8,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  2,
+  22
+ ],
+ [
+  "no-module-level-let.ts",
+  "nitpicker/no-module-level-let",
+  3,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  3,
+  29
+ ],
+ [
+  "no-module-level-let.ts",
+  "nitpicker/no-module-level-let",
+  4,
+  8,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  4,
+  37
+ ],
+ [
+  "no-module-level-let.ts",
+  "nitpicker/no-module-level-let",
+  5,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  6,
+  14
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  19,
+  3,
+  "A test helper or fixture script may use process.exit only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  19,
+  15
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  32,
+  3,
+  "A test helper or fixture script may use process.exit only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  32,
+  15
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  5,
+  1,
+  "A test helper or fixture script may use process.exit only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  5,
+  13
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  6,
+  1,
+  "A test helper or fixture script may use process.exitCode only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  6,
+  17
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  7,
+  14,
+  "A test helper or fixture script may use process.argv only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  7,
+  27
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/no-process-globals-outside-main-guard",
+  8,
+  1,
+  "A test helper or fixture script may use process.exit only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it.",
+  8,
+  15
+ ],
+ [
+  "no-throw.ts",
+  "nitpicker/no-throw",
+  3,
+  5,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  3,
+  30
+ ],
+ [
+  "no-throw.ts",
+  "nitpicker/no-throw",
+  9,
+  3,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  9,
+  26
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  11,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  11,
+  65
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  12,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  12,
+  97
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  13,
+  53,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  13,
+  90
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  14,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  14,
+  76
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  15,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  15,
+  78
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  17,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  17,
+  76
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  18,
+  61,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  18,
+  105
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  19,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  19,
+  66
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  20,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  20,
+  106
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  21,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  21,
+  58
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  22,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  22,
+  63
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  23,
+  24,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  23,
+  53
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  25,
+  64,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  25,
+  78
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  26,
+  72,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  26,
+  86
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  27,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  27,
+  79
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  28,
+  38,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  28,
+  66
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  4,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  4,
+  79
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  5,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  5,
+  84
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  6,
+  32,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  6,
+  69
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/no-throw",
+  8,
+  90,
+  "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+  8,
+  104
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/no-module-level-let",
+  153,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  153,
+  46
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/no-module-level-let",
+  23,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  23,
+  7
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/no-module-level-let",
+  26,
+  1,
+  "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+  26,
+  38
  ]
 ]

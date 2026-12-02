@@ -77,6 +77,18 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
     },
   ],
   [
+    'resolve',
+    {
+      module: ENGINE_HOOKS,
+      original: ORIGINAL_NAMESPACE,
+      imports: 'withEngineResolve',
+      body: [
+        'export const resolve = withEngineResolve(original.resolve);',
+        'export const clearCache = () => original.clearCache();',
+      ].join('\n'),
+    },
+  ],
+  [
     'acorn-extract',
     {
       module: ENGINE_HOOKS,

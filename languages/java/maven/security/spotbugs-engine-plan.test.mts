@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
-import { spotbugsEngineArguments, spotbugsEnginePlan } from './spotbugs-engine-plan.mts';
+import { spotbugsEnginePlan, startSpotbugsEngine } from './spotbugs-engine-plan.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-maven-');
 
@@ -66,6 +66,31 @@ describe('spotbugsEnginePlan', () => {
       processorPath: ['/lib/a.jar'],
       javaHome: '/jdk',
     });
+  });
+
+  it('carries the compiler release and source level to the engine', () => {
+    const { root, module } = moduleIn('p/A', 'p/B');
+    const options = {
+      module,
+      reportDir: '/r',
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+    };
+
+    const plan = spotbugsEnginePlan({
+      ...options,
+      compiler: compilerOf({ release: '8', source: '11' }),
+    });
+
+    expect(plan).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      release: '8',
+      source: '11',
+    });
+    expect(spotbugsEnginePlan({ ...options, compiler: compilerOf({}) })).toStrictEqual(
+      expectedPlan(root, module.outputDirectory),
+    );
   });
 
   it('leaves SpotBugs every pattern when a source was not compiled or processors are declared', () => {
@@ -138,7 +163,16 @@ describe('spotbugsEnginePlan', () => {
     const { module } = moduleIn('p/A', 'p/B');
 
     expect(
-      spotbugsEngineArguments({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
-    ).toStrictEqual([]);
+      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
+    ).toBeUndefined();
+  });
+
+  it('does not start the engine when a source was not compiled', () => {
+    const { module } = moduleIn('p/A');
+    const engine = { compileClasspath: [], environment: {} };
+
+    expect(
+      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, engine),
+    ).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type ExtractedDependency = {
   readonly dynamic: boolean;
@@ -19,6 +19,8 @@ export type KeptDependency = { readonly module: string; readonly dynamic: boolea
 export type EngineExtraction = {
   readonly dependencies: readonly ExtractedDependency[];
   readonly kept: readonly KeptDependency[];
+  /** Relative module names the engine resolved, as absolute paths. */
+  readonly resolved: ReadonlyMap<string, string>;
 };
 
 export const ENGINE_SWITCH = 'NITPICKER_IMPORT_GRAPH_ENGINE';
@@ -65,6 +67,10 @@ function keptOf(entry: unknown): KeptDependency {
   return { module: textOf(module), dynamic: dynamic === true };
 }
 
+function resolvedOf(entry: unknown): ReadonlyMap<string, string> {
+  return new Map(Object.entries(fieldsOf(entry)).map(([name, file]) => [name, textOf(file)]));
+}
+
 export function readExtraction(text: string): Map<string, EngineExtraction> {
   const files = new Map<string, EngineExtraction>();
   for (const line of text.split('\n')) {
@@ -78,6 +84,7 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
     files.set(textOf(fieldOf(entry, 'file')), {
       dependencies: listOf(fieldOf(entry, 'dependencies')).map(dependencyOf),
       kept: listOf(fieldOf(entry, 'kept')).map(keptOf),
+      resolved: resolvedOf(fieldOf(entry, 'resolved')),
     });
   }
   return files;
@@ -89,9 +96,17 @@ function checkNotRequired(environment: Environment, reason: string): void {
   }
 }
 
-type Extraction = { readonly baseDirectory: string; readonly files: readonly string[] };
+type Extraction = {
+  readonly baseDirectory: string;
+  readonly files: readonly string[];
+  readonly extensions?: readonly string[];
+};
 
-function runIn(folder: string, binary: string, { baseDirectory, files }: Extraction): string {
+function runIn(
+  folder: string,
+  binary: string,
+  { baseDirectory, files, extensions }: Extraction,
+): string {
   const list = path.join(folder, 'files.tsv');
   const out = path.join(folder, 'out.jsonl');
   const listed = files.filter((file) => !LIST_BREAKS.test(file));
@@ -100,7 +115,14 @@ function runIn(folder: string, binary: string, { baseDirectory, files }: Extract
     listed.map((file) => `${path.resolve(baseDirectory, file)}\t${file}\n`).join(''),
   );
   const { status, stderr } = runEngineSync(
-    ['typescript-import-extract', '--files', list, '--out', out],
+    [
+      'typescript-import-extract',
+      '--files',
+      list,
+      '--out',
+      out,
+      ...(extensions === undefined ? [] : ['--extensions', extensions.join(',')]),
+    ],
     {
       binary,
       timeoutMs: TIME_LIMIT_MS,

@@ -3,9 +3,9 @@
 Part of the [Kotlin preset guide](../kotlin-preset.md).
 
 The shared structure rule (`shared/rules/structure.mts`) runs on Kotlin functions: more than 50 lines,
-15 statements or 3 parameters, or control nesting deeper than 2, fails with the rule ids
-`function-lines-limit`, `function-statements-limit`, `function-parameters-limit` and
-`function-control-nesting-limit` and the messages of the other languages, under the tool name
+15 statements or 3 parameters, cyclomatic complexity above 15, or control nesting deeper than 2,
+fails with the rule ids `function-lines-limit`, `function-statements-limit`,
+`function-parameters-limit`, `function-complexity-limit` and `function-control-nesting-limit` and the messages of the other languages, under the tool name
 `structure`. A function that already exceeded a limit on the base and was edited fails only when
 that number grew (`{name} grew from 4 to 5 parameters (limit 3)...`); a function that only moved,
 or was edited without getting worse, stays baselined. That is the shared "only if worse" ratchet,

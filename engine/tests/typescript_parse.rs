@@ -30,8 +30,9 @@ fn scratch(name: &str) -> PathBuf {
 fn cases(name: &str) -> Vec<(String, String)> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-parse").join(name);
     let written = std::fs::read_to_string(path).expect("cases");
-    written
-        .split("=== ")
+    // A case starts at a line `=== <name>`; an `===` inside a case's text does not start one.
+    format!("\n{written}")
+        .split("\n=== ")
         .skip(1)
         .map(|case| {
             let (name, text) = case.split_once('\n').expect("case name");
@@ -57,4 +58,13 @@ fn files_are_unparsed_exactly_when_typescript_estree_refuses_them() {
 fn files_read_otherwise_than_eslint_reads_them_stay_unparsed() {
     let names: Vec<String> = cases("stricter.txt").into_iter().map(|(name, _)| name).collect();
     assert_eq!(unparsed("stricter.txt"), names);
+}
+
+#[test]
+fn every_unparsed_row_says_why() {
+    let files = vec![("with.js".to_string(), "\"use strict\"; with (a) {}\n".to_string())];
+    let rows = lint(&scratch("reason"), &files, "no-weak-hash");
+    let unparsed: Vec<&Row> = rows.iter().filter(|row| row[1] == "!parse").collect();
+    assert_eq!(unparsed.len(), 1);
+    assert!(unparsed.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{unparsed:?}");
 }

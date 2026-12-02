@@ -126,7 +126,8 @@ fn lowest(context: &Context, a: &Type, b: &Type) -> Type {
 }
 
 /// The fact where two paths meet. A known null takes the other side's type; one class keeps the type and stays
-/// exact when either side was.
+/// exact when either side was, except `Object`: SpotBugs does not take a `new Object()` merged with another
+/// `Object` as exactly `Object`.
 pub fn merge(context: &Context, a: &Fact, b: &Fact) -> Fact {
     if a == b {
         return a.clone();
@@ -141,7 +142,7 @@ pub fn merge(context: &Context, a: &Fact, b: &Fact) -> Fact {
         let arguments = if a.arguments == b.arguments { a.arguments.clone() } else { None };
         let callee = if a.callee == b.callee { a.callee.clone() } else { None };
         let holder = if a.holder == b.holder { a.holder.clone() } else { None };
-        return Fact { kind: a.kind.clone(), arguments, exact: a.exact || b.exact, origin, holder, callee, to_array: a.to_array && b.to_array };
+        return Fact { kind: a.kind.clone(), arguments, exact: (a.exact || b.exact) && a.kind != Type::class(OBJECT), origin, holder, callee, to_array: a.to_array && b.to_array };
     }
     let kept = same && a.holder.is_some();
     let holder = if kept { a.holder.clone() } else { None };

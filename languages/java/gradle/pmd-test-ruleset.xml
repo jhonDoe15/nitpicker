@@ -486,7 +486,8 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $loopback := '^(localhost|[^/:@]*\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]|::1|host\.docker\.internal)$',
+let $serverMocks := //ClassType[@SimpleName = ('MockRestServiceServer', 'MockServerRestTemplateCustomizer')],
+    $loopback := '^(localhost|[^/:@]*\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]|::1|host\.docker\.internal)$',
     $hostOf := function($url) {
       let $authority := tokenize(replace($url, '^[a-zA-Z]+://([^/?#]+).*$', '$1'), '@')[last()]
       return if (starts-with($authority, '[')) then concat(substring-before($authority, ']'), ']')
@@ -563,7 +564,7 @@ return
       [ArgumentList/@Size = 2][ArgumentList/*[1][self::StringLiteral][$remoteHost(.)]]
 )
   [not($mocked(.) or $stubbed(.))]
-  [not(ancestor::CompilationUnit//ClassType[@SimpleName = ('MockRestServiceServer', 'MockServerRestTemplateCustomizer')])]
+  [empty($serverMocks)]
 ]]></value>
       </property>
     </properties>
@@ -605,7 +606,8 @@ return
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $timeTypes := ('Instant', 'LocalDate', 'LocalDateTime', 'LocalTime', 'ZonedDateTime', 'OffsetDateTime',
+let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/ClassLiteral/ClassType/@SimpleName,
+    $timeTypes := ('Instant', 'LocalDate', 'LocalDateTime', 'LocalTime', 'ZonedDateTime', 'OffsetDateTime',
                    'OffsetTime', 'Year', 'YearMonth', 'MonthDay', 'Clock', 'InstantSource', 'System', 'Date'),
     $measures := ('isBefore', 'isAfter', 'compareTo', 'until', 'between'),
     $measuring := function($call) {
@@ -679,8 +681,7 @@ return
 )
   [not($measured(.) or $local(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
-  [not(ancestor::CompilationUnit//MethodCall[@MethodName = 'mockStatic']
-         /ArgumentList/ClassLiteral/ClassType/@SimpleName = $timeTypes)]
+  [not($mockedStaticTypes = $timeTypes)]
 ]]></value>
       </property>
     </properties>

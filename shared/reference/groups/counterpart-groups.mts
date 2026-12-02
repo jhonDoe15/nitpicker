@@ -3,6 +3,11 @@ import { LATER_GROUPS } from './counterpart-groups-later.mts';
 
 const EARLIER_GROUPS: readonly Group[] = [
   {
+    java: 'EarlyWaitOnStartedWork',
+    typescript: 'nitpicker/no-early-wait-on-started-work',
+    python: 'early-wait-on-started-work',
+  },
+  {
     java: 'ScanPerCallOverFixedCollection',
     typescript: 'nitpicker/no-scan-per-call-over-fixed-collection',
   },
@@ -13,10 +18,12 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'PerItemCacheGrowth',
     typescript: 'nitpicker/no-per-item-cache-growth',
+    python: 'per-item-cache-growth',
   },
   {
     java: 'JvmHeapWithoutGoal',
     typescript: 'nitpicker/require-jvm-heap-goal',
+    python: 'jvm-heap-without-goal',
   },
   {
     java: 'WholeListJsonText',

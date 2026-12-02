@@ -1,3 +1,6 @@
+import { rule as ruleNoTypeLookupPerNode } from '../rules/type-lookups/no-type-lookup-per-node.mts';
+import { rule as ruleNoUiFrameworkInDomain } from '../rules/syntax/no-ui-framework-in-domain.mts';
+import { rule as ruleNoUnanchoredAffixReplace } from '../rules/affixes/no-unanchored-affix-replace.mts';
 import { rule as ruleNoUnatomicWrites } from '../rules/transactions/no-unatomic-writes.mts';
 import { rule as ruleNoUnbatchedHeavyRun } from '../rules/heavy-steps/no-unbatched-heavy-run.mts';
 import { rule as ruleNoUnboundedQueryArray } from '../rules/queries/arrays/no-unbounded-query-array.mts';
@@ -36,6 +39,7 @@ import { rule as ruleNoUnorderedQuery } from '../rules/queries/order/no-unordere
 import { rule as ruleNoUnownedAsyncAssertion } from '../test-assertions/unowned-async/no-unowned-async-assertion.mts';
 import { rule as ruleNoUnpagedListing } from '../rules/listings/no-unpaged-listing.mts';
 import { rule as ruleNoUnpinnedAssertion } from '../test-assertions/no-unpinned-assertion.mts';
+import { rule as ruleNoUnreleasedSolver } from '../rules/native-handles/no-unreleased-solver.mts';
 import { rule as ruleNoUnresolvedRelativeUrl } from '../rules/urls/construction/no-unresolved-relative-url.mts';
 import { rule as ruleNoUnsafeDeserialization } from '../rules/security/deserialization/no-unsafe-deserialization.mts';
 import { rule as ruleNoUnsafePathJoin } from '../rules/guards/no-unsafe-path-join.mts';
@@ -94,12 +98,11 @@ import { rule as ruleRequireCompilerFileName } from '../rules/compiler-api/requi
 import { rule as ruleRequireErrorListener } from '../rules/events/require-error-listener.mts';
 import { rule as ruleRequireGoCollectorSetting } from '../rules/child-heaps/require-go-collector-setting.mts';
 import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-http-timeout.mts';
-import { rule as ruleRequireJvmHeapGoal } from '../rules/child-heaps/require-jvm-heap-goal.mts';
-import { rule as ruleRequireMovedTsconfigTypeRoots } from '../rules/temp-staging/require-moved-tsconfig-type-roots.mts';
-import { rule as ruleRequireProcessTimeout } from '../rules/processes/require-process-timeout.mts';
-import { rule as ruleRequirePromiseReject } from '../rules/promises/executors/require-promise-reject.mts';
 
 export const partRules = {
+  'no-type-lookup-per-node': ruleNoTypeLookupPerNode,
+  'no-ui-framework-in-domain': ruleNoUiFrameworkInDomain,
+  'no-unanchored-affix-replace': ruleNoUnanchoredAffixReplace,
   'no-unatomic-writes': ruleNoUnatomicWrites,
   'no-unbatched-heavy-run': ruleNoUnbatchedHeavyRun,
   'no-unbounded-query-array': ruleNoUnboundedQueryArray,
@@ -138,6 +141,7 @@ export const partRules = {
   'no-unowned-async-assertion': ruleNoUnownedAsyncAssertion,
   'no-unpaged-listing': ruleNoUnpagedListing,
   'no-unpinned-assertion': ruleNoUnpinnedAssertion,
+  'no-unreleased-solver': ruleNoUnreleasedSolver,
   'no-unresolved-relative-url': ruleNoUnresolvedRelativeUrl,
   'no-unsafe-deserialization': ruleNoUnsafeDeserialization,
   'no-unsafe-path-join': ruleNoUnsafePathJoin,
@@ -196,8 +200,4 @@ export const partRules = {
   'require-error-listener': ruleRequireErrorListener,
   'require-go-collector-setting': ruleRequireGoCollectorSetting,
   'require-http-timeout': ruleRequireHttpTimeout,
-  'require-jvm-heap-goal': ruleRequireJvmHeapGoal,
-  'require-moved-tsconfig-type-roots': ruleRequireMovedTsconfigTypeRoots,
-  'require-process-timeout': ruleRequireProcessTimeout,
-  'require-promise-reject': ruleRequirePromiseReject,
 };

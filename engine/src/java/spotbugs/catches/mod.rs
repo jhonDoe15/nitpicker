@@ -10,7 +10,9 @@
 mod code;
 mod resources;
 mod size;
+pub use size::store_gap;
 mod slots;
+mod switches;
 mod thrown;
 
 use super::{Context, place};

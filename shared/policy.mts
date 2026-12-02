@@ -1,11 +1,4 @@
-import {
-  FILE_RULE_IDS,
-  SIZE_HELD_MESSAGES,
-  SIZE_RULE_IDS,
-  sizeGrewMessages,
-  sizeMessages,
-  sizeRules,
-} from './project-rules/size-rules.mts';
+import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
 import {
@@ -15,12 +8,7 @@ import {
   testConsoleRule,
 } from './project-rules/test-runtime-rules.mts';
 import { BOUNDARY_RULE_IDS, domainRules } from './project-rules/domain/domain-rules.mts';
-import {
-  docCommentRule,
-  SOURCE_RULE_IDS,
-  sourceRuleMessages,
-  sourceRules,
-} from './project-rules/source-rules.mts';
+import { docCommentRule, SOURCE_RULE_IDS, sourceRules } from './project-rules/source-rules.mts';
 import {
   HISTORY_EXCEPTION_RULES,
   HISTORY_RULES,
@@ -31,15 +19,15 @@ import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/f
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
 
-import {
-  BASE_GREW_MESSAGES,
-  BASE_HELD_MESSAGES,
-  BASE_MESSAGES,
+export {
   EXCEPTION_HINT,
+  GREW_MESSAGES,
+  HELD_MESSAGES,
+  MESSAGES,
   allowedForm,
+  messageFields,
+  renderMessage,
 } from './messages/messages.mts';
-
-export { EXCEPTION_HINT, allowedForm, messageFields, renderMessage } from './messages/messages.mts';
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
 
@@ -57,6 +45,7 @@ export const RULE_IDS = {
   functionStatements: 'function-statements-limit',
   functionControlNesting: 'function-control-nesting-limit',
   functionParameters: 'function-parameters-limit',
+  functionComplexity: 'function-complexity-limit',
   crapScoreLimit: 'crap-score-limit',
   crapCoverageUnknown: 'crap-coverage-unknown',
   changedBranchCoverage: 'changed-branch-coverage',
@@ -92,6 +81,7 @@ export const FUNCTION_STRUCTURE_LIMITS = {
   statements: { limit: 15, ruleId: RULE_IDS.functionStatements },
   maxControlNesting: { limit: 2, ruleId: RULE_IDS.functionControlNesting },
   parameters: { limit: 3, ruleId: RULE_IDS.functionParameters },
+  complexity: { limit: 15, ruleId: RULE_IDS.functionComplexity },
 };
 
 export const FUNCTION_EXCEPTION_RULES = [
@@ -158,19 +148,6 @@ export const TOUCHED_CODE_RULES = [
   { rule: RULE_IDS.changedBranchCoverage, tools: ['coverage-py'] },
 ];
 
-export const MESSAGES = {
-  ...BASE_MESSAGES,
-  ...sizeMessages(EXCEPTION_HINT, allowedForm),
-  ...sourceRuleMessages(EXCEPTION_HINT, allowedForm),
-};
-
-export const GREW_MESSAGES = {
-  ...BASE_GREW_MESSAGES,
-  ...sizeGrewMessages(EXCEPTION_HINT, allowedForm),
-};
-
-export const HELD_MESSAGES = { ...BASE_HELD_MESSAGES, ...SIZE_HELD_MESSAGES };
-
 const STRUCTURE_CHECK = 'structure';
 const ALL: LanguageColumns = { typescript: true, java: true, python: true };
 const TYPESCRIPT_ONLY: LanguageColumns = { typescript: true, java: false, python: false };
@@ -206,6 +183,12 @@ const CATALOG: RuleEntry[] = [
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters`,
     enforcedBy: withGo(withKotlin(ALL, true)),
+  },
+  {
+    id: RULE_IDS.functionComplexity,
+    check: STRUCTURE_CHECK,
+    limit: `cyclomatic complexity above ${String(FUNCTION_STRUCTURE_LIMITS.complexity.limit)}`,
+    enforcedBy: { typescript: false, java: true, python: true, kotlin: true, go: true },
   },
   {
     id: RULE_IDS.crapScoreLimit,

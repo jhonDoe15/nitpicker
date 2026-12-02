@@ -101,6 +101,13 @@ impl Session {
         self.tables.remove(path);
     }
 
+    /// Forgets the node tables of every file but the one being visited, keeping declaration files (the
+    /// libraries every file's callees and forwarding questions reach again). Tables of the files that
+    /// callees live in are otherwise held until the run ends.
+    pub fn release_tables_but_libraries(&mut self, current: &str) {
+        retain_libraries(&mut self.tables, current);
+    }
+
     /// The compiler's name for a node of the engine's tree: its kind there (or `None` for "the expression
     /// with this extent") and its extent in UTF-16 units.
     pub fn handle(&mut self, path: &str, kind: Option<u32>, start: u32, end: u32) -> Result<Option<String>, String> {
@@ -250,5 +257,24 @@ impl Session {
         counts.bytes_received = self.server.channel.received;
         counts.waiting_on_compiler_ms = self.server.channel.waited.as_millis();
         counts
+    }
+}
+
+fn retain_libraries<V>(tables: &mut HashMap<String, V>, current: &str) {
+    tables.retain(|path, _| path == current || [".d.ts", ".d.mts", ".d.cts"].iter().any(|suffix| path.ends_with(suffix)));
+}
+
+#[cfg(test)]
+mod tables_tests {
+    use super::retain_libraries;
+    use std::collections::HashMap;
+
+    #[test]
+    fn keeps_the_visited_file_and_declaration_files_only() {
+        let mut tables: HashMap<String, u8> = ["/p/a.ts", "/p/b.ts", "/p/lib.d.ts", "/p/c.d.mts"].iter().map(|path| (path.to_string(), 0)).collect();
+        retain_libraries(&mut tables, "/p/a.ts");
+        let mut kept: Vec<&str> = tables.keys().map(String::as_str).collect();
+        kept.sort();
+        assert_eq!(kept, ["/p/a.ts", "/p/c.d.mts", "/p/lib.d.ts"]);
     }
 }

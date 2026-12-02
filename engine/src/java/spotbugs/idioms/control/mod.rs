@@ -39,6 +39,11 @@ fn empty(context: &Context, statement: Option<Node>, allowed: Option<Node>, cont
     }
 }
 
+/// Whether javac writes no instruction for the body of a `try`: it then writes none of its `catch` handlers either.
+pub fn writes_nothing(context: &Context, statement: Node) -> bool {
+    empty(context, Some(statement), None, None)
+}
+
 fn break_reaches(context: &Context, statement: Node, target: Node) -> bool {
     match parts(statement).first() {
         Some(name) => target.kind() == "labeled_statement"

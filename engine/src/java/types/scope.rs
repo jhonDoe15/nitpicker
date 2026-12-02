@@ -135,6 +135,9 @@ pub struct Resolver<'a> {
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
     pub(super) symbolic: bool,
+    /// An answer worked out while a guard refused part of the work is never cached, so a cached type does not depend on
+    /// which question came first. Off for PMD, whose own answers depend on that order and are matched as they are.
+    pub(super) exact: bool,
     /// Bounded wildcards keep their kind, for types that are printed.
     bounded: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
@@ -205,7 +208,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -226,6 +229,11 @@ impl<'a> Resolver<'a> {
             current = around;
         }
         inner.id()
+    }
+
+    /// A resolver whose cached types do not depend on the order of the questions, as javac's do.
+    pub fn exact(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
+        Resolver { exact: true, ..Resolver::new(index, file, scope) }
     }
 
     /// A second resolver for the same file whose types keep the type variables in scope, as javac prints them.
@@ -647,12 +655,41 @@ impl<'a> Resolver<'a> {
             }
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
-        let parameter_annotations = parameters
-            .into_iter()
-            .filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
-            .map(|parameter| self.annotation_names(parameter))
-            .collect();
-        super::model::Detail { access, annotations: self.annotation_names(member), parameter_annotations, guards: self.guard_exprs(member), marked: String::new(), nullable_types: Vec::new(), kept: self.kept_annotations(member) }
+        let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
+        let mut annotations = self.annotation_names(member);
+        if self.nonnull_maybe(member) {
+            annotations.push(super::model::NONNULL_MAYBE.to_string());
+        }
+        super::model::Detail {
+            access,
+            annotations,
+            parameter_annotations,
+            guards: self.guard_exprs(member),
+            marked: String::new(),
+            nullable_types: Vec::new(),
+            kept: self.kept_annotations(member),
+            parameter_kept,
+        }
+    }
+
+    /// Whether a declaration carries JSR-305 `@Nonnull(when = When.MAYBE | UNKNOWN | NEVER)`: SpotBugs reads these as
+    /// "may be null on purpose", unlike the default `ALWAYS`.
+    fn nonnull_maybe(&self, member: Node) -> bool {
+        let holder = super::super::helpers::modifiers(member);
+        let written = holder.map(children).unwrap_or_default().into_iter().filter(|part| part.kind() == "annotation");
+        written.filter(|annotation| {
+            let name = annotation.child_by_field_name("name").map(|name| self.file.text_of(name));
+            name.and_then(|name| self.class_name(member, name)).as_deref() == Some("javax.annotation.Nonnull")
+        }).any(|annotation| {
+            let pairs = annotation.child_by_field_name("arguments").map(children).unwrap_or_default();
+            pairs.into_iter().filter(|pair| pair.kind() == "element_value_pair").any(|pair| {
+                let key = pair.child_by_field_name("key").map(|key| self.file.text_of(key));
+                let value = pair.child_by_field_name("value").map(|value| self.file.text_of(value));
+                key == Some("when") && value.is_some_and(|value| matches!(value.rsplit('.').next(), Some("MAYBE" | "UNKNOWN" | "NEVER")))
+            })
+        })
     }
 
     /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.
@@ -743,8 +780,12 @@ impl<'a> Resolver<'a> {
             let base = match kind {
                 "enum_constant" => crate::engine::source::parent(declaration).and_then(|body| crate::engine::source::parent(body)).and_then(|owner| self.scope.names.get(&owner.id())).map(|owner| Type::class(owner)),
                 // `new Foo<>() {}`: the diamond stands for type arguments, so the parent is not a raw type.
+                // `outer.new Inner() {}` takes `Inner` from the member classes of the type of `outer`, as the constructor does.
                 _ => declaration.field("type").and_then(|written| {
-                    let kind = self.written(written, true)?;
+                    let kind = match self.written_creation(declaration) {
+                        Some(kind @ Type::Class(..)) => kind,
+                        _ => self.written(written, true)?,
+                    };
                     let diamond = written.kind() == "generic_type" && matches!(&kind, Type::Class(_, given) if given.is_empty());
                     Some(if diamond { self.index.declared(&kind.name()) } else { kind })
                 }),
@@ -807,7 +848,7 @@ impl<'a> Resolver<'a> {
             immutable_parameters,
             setter_like: false,
             null_nicknames: Vec::new(),
-            incompatible: if kind == "annotation_type_declaration" { self.listed_modifiers(declaration, INCOMPATIBLE, &["value", "modifier"]) } else { Vec::new() },
+            incompatible: if kind == "annotation_type_declaration" { [self.listed_modifiers(declaration, INCOMPATIBLE, &["value"]), self.listed_modifiers(declaration, INCOMPATIBLE, &["modifier"])].concat() } else { Vec::new() },
             required: if kind == "annotation_type_declaration" {
                 [self.listed_modifiers(declaration, REQUIRED, &["value"]), self.listed_modifiers(declaration, REQUIRED, &["modifier"])].concat()
             } else {
@@ -1061,6 +1102,25 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// The value of a final primitive numeric field whose initializer is a constant expression, in the form
+    /// `Field::number` keeps: the value itself, or its IEEE bits for a `float` or `double`. Names in the
+    /// initializer count once the index knows their fields, which the later member passes provide.
+    fn field_number(&self, kind: &Type, value: Node) -> Option<i64> {
+        let Type::Primitive(name) = kind else { return None };
+        if !matches!(*name, "byte" | "short" | "int" | "char" | "long" | "float" | "double") {
+            return None;
+        }
+        use super::constant::Constant;
+        Some(match super::constant::cast(name, self.constant_number(value)?)? {
+            Constant::Int(number) => i64::from(number),
+            Constant::Long(number) => number,
+            Constant::Char(number) => i64::from(number),
+            Constant::Float(number) => i64::from(number.to_bits()),
+            Constant::Double(number) => number.to_bits() as i64,
+            Constant::Bool(_) => return None,
+        })
+    }
+
     pub fn members(&self, declaration: Node, info: &mut ClassInfo) {
         let body = declaration.field("body").or_else(|| children(declaration).into_iter().find(|part| part.kind() == "class_body"));
         let Some(body) = body else { return };
@@ -1129,12 +1189,7 @@ impl<'a> Resolver<'a> {
                                 .then(|| declarator.field("value"))
                                 .flatten()
                                 .and_then(|value| self.joined(value).or_else(|| matches!(value.kind(), "true" | "false").then(|| value.kind().to_string()))),
-                            number: (matches!(&kind, Type::Primitive("int")) && (info.is_interface || has(member, "final")))
-                                .then(|| declarator.field("value"))
-                                .flatten()
-                                .map(|value| self.file.text_of(value).replace('_', ""))
-                                .filter(|digits| digits == "0" || !digits.starts_with('0'))
-                                .and_then(|digits| digits.parse().ok()),
+                            number: (info.is_interface || has(member, "final")).then(|| declarator.field("value")).flatten().and_then(|value| self.field_number(&kind, value)),
                             fixed: (info.is_interface || (has(member, "final") && has(member, "static"))).then(|| declarator.field("value")).flatten().and_then(
                                 |value| {
                                     let mut uses = Vec::new();

@@ -140,58 +140,6 @@ pub fn self_assigns(context: &Context, assignment: Node) -> bool {
     on_this(left) && on_this(right) && key(left).is_some() && key(left) == key(right)
 }
 
-/// Whether a store is a double assignment of the same field, `f = f = expr` (or `this.f = this.f = expr`).
-pub fn double_assigns(context: &Context, assignment: Node) -> bool {
-    let plain = |node: Node| {
-        node.kind() == "assignment_expression"
-            && node
-                .child_by_field_name("operator")
-                .is_some_and(|operator| operator.kind() == "=")
-    };
-    if !plain(assignment) {
-        return false;
-    }
-    let (Some(left), Some(right)) = (
-        assignment.child_by_field_name("left"),
-        assignment.child_by_field_name("right"),
-    ) else {
-        return false;
-    };
-    let inner = crate::java::types::expr::unwrap(right);
-    if !plain(inner) {
-        return false;
-    }
-    let Some(inner_left) = inner.child_by_field_name("left") else {
-        return false;
-    };
-    let (left, inner_left) = (
-        crate::java::types::expr::unwrap(left),
-        crate::java::types::expr::unwrap(inner_left),
-    );
-    let key = |side: Node| super::super::fields::field_key(context, side);
-    let same_receiver = match (left.kind(), inner_left.kind()) {
-        ("identifier", "identifier") => true,
-        ("identifier", "field_access") => inner_left
-            .child_by_field_name("object")
-            .is_some_and(|object| object.kind() == "this"),
-        ("field_access", "identifier") => left
-            .child_by_field_name("object")
-            .is_some_and(|object| object.kind() == "this"),
-        ("field_access", "field_access") => {
-            let (Some(a), Some(b)) = (
-                left.child_by_field_name("object"),
-                inner_left.child_by_field_name("object"),
-            ) else {
-                return false;
-            };
-            context.text(crate::java::types::expr::unwrap(a))
-                == context.text(crate::java::types::expr::unwrap(b))
-        }
-        _ => false,
-    };
-    same_receiver && key(left).is_some() && key(left) == key(inner_left)
-}
-
 /// The member of a class body that holds a node, and whether a lambda lies in between.
 fn member_of(node: Node) -> Option<(Node, bool)> {
     let mut lambda = false;
@@ -399,6 +347,41 @@ pub fn empty_array(context: &Context, value: Node) -> bool {
                     .is_some_and(|size| context.text(size) == "0"),
             }
         }
+        _ => false,
+    }
+}
+
+/// Classes whose instances SpotBugs counts as a mutable collection when a static field is set to one (measured:
+/// a class that extends one of them counts too, `Vector`, `PriorityQueue`, `ArrayDeque`, the concurrent and the
+/// weak collections do not).
+const MUTABLE_COLLECTIONS: &[&str] = &[
+    "java.util.ArrayList",
+    "java.util.LinkedList",
+    "java.util.HashMap",
+    "java.util.HashSet",
+    "java.util.TreeMap",
+    "java.util.TreeSet",
+    "java.util.IdentityHashMap",
+    "java.util.Hashtable",
+];
+
+/// Whether a stored value is a new mutable collection: a constructor of one of the classes above (an anonymous
+/// subclass included) or `Arrays.asList`. Only the value itself counts, as SpotBugs sees the last call that makes
+/// it: a wrapper such as `Collections.unmodifiableList(new ArrayList<>())`, a local variable or a call to one's own
+/// method does not, and of a `?:` the last branch decides.
+pub fn mutable_collection(context: &Context, value: Node) -> bool {
+    let value = crate::java::types::expr::unwrap(value);
+    match value.kind() {
+        "object_creation_expression" => {
+            let made = value.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
+            let Some(crate::java::types::model::Type::Class(name, _)) = made else { return false };
+            MUTABLE_COLLECTIONS.iter().any(|class| context.resolver.index.is_subtype(&name, class))
+        }
+        "method_invocation" => context
+            .resolver
+            .resolve_call(value)
+            .is_some_and(|call| call.declaring == "java.util.Arrays" && call.method.name == "asList"),
+        "ternary_expression" => value.child_by_field_name("alternative").is_some_and(|last| mutable_collection(context, last)),
         _ => false,
     }
 }

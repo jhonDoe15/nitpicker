@@ -10,6 +10,7 @@ import {
   planLine,
   remainingChecks,
   sourceSetPlan,
+  WHOLE_SOURCE,
 } from './source-set-plan.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-plan-');
@@ -104,6 +105,11 @@ describe('sourceSetPlan', () => {
       a,
       '',
     ]);
+    expect(
+      plannedArguments(set, plan, [])
+        .split('\n')
+        .filter((line) => line.startsWith(WHOLE_SOURCE)),
+    ).toStrictEqual(set.sources.map((file) => `${WHOLE_SOURCE}${file}`));
     const everywhere = sourceSetPlan(set, ['FallThrough'], {
       mayReport: new Map([a, b, c].map((file) => [file, ['FallThrough']])),
     });

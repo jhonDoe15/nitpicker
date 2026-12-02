@@ -1,5 +1,6 @@
 //! Patterns that look at one statement or expression inside a method: DCN_NULLPOINTER_EXCEPTION,
-//! JLM_JSR166_UTILCONCURRENT_MONITORENTER, JLM_JSR166_LOCK_MONITORENTER and PREDICTABLE_RANDOM.
+//! JLM_JSR166_UTILCONCURRENT_MONITORENTER, JLM_JSR166_LOCK_MONITORENTER, JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT and
+//! PREDICTABLE_RANDOM.
 mod layout;
 mod maps;
 pub(super) mod random;
@@ -68,6 +69,7 @@ pub fn statements(context: &Context, class: Node) {
     let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
     let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
     random::subclass(context, class);
+    volatile::arrays(context, class);
     for member in place::members(body) {
         if TYPE_DECLARATIONS.contains(&member.kind()) {
             continue;
@@ -115,7 +117,43 @@ fn check_method(context: &Context, member: Node, nodes: &[Node], label: Option<&
                     context.report_listed(pattern, *node, context.line(*node), message, place, priority, arguments);
                 }
             }
+            "method_invocation" => monitor_call(context, *node, label),
             _ => {}
         }
     }
+}
+
+/// JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT: `wait` or `notify` called on an object whose class has its own methods
+/// for that. SpotBugs reads the type of the value the call is made on, not the static type of the expression, and
+/// only these classes themselves count: a subclass, a `Condition` interface, another lock or a user class that
+/// implements `Condition` is silent. Per class, what to call instead of `wait`, `notify` and `notifyAll`.
+const WAITED_ON: [(&str, [&str; 3]); 3] = [
+    ("java.util.concurrent.CountDownLatch", ["await", "countDown", "countDown"]),
+    ("java.util.concurrent.locks.AbstractQueuedSynchronizer.ConditionObject", ["await", "signal", "signalAll"]),
+    ("java.util.concurrent.locks.AbstractQueuedLongSynchronizer.ConditionObject", ["await", "signal", "signalAll"]),
+];
+
+fn monitor_call(context: &Context, call: Node, label: &str) {
+    let (Some(receiver), Some(name)) = (call.child_by_field_name("object"), call.child_by_field_name("name")) else { return };
+    let arguments = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+    let (which, priority) = match (context.text(name), arguments.len()) {
+        ("wait", 0..=2) => (0, 1),
+        ("notify", 0) => (1, 2),
+        ("notifyAll", 0) => (2, 2),
+        _ => return,
+    };
+    // A cast changes the static type only; the value stays what it was.
+    let mut receiver = crate::java::types::expr::unwrap(receiver);
+    while receiver.kind() == "cast_expression" {
+        let Some(value) = receiver.child_by_field_name("value") else { break };
+        receiver = crate::java::types::expr::unwrap(value);
+    }
+    let Some(Type::Class(class, _)) = super::observed::observed(context, receiver).map(|kind| kind.erased()) else { return };
+    let dotted = class.replace('$', ".");
+    let Some((_, instead)) = WAITED_ON.iter().find(|(known, _)| *known == dotted) else { return };
+    let instead = instead[which];
+    let line = call.child_by_field_name("arguments").map_or_else(|| context.line(call), |list| context.line(list));
+    let message = format!("Calling {} rather than {instead} in {label}", context.text(name));
+    let place = place::function(&format!("{}.{instead}()", names::binary(context, &class)));
+    context.report_placed("JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT", call, line, message, place, priority);
 }

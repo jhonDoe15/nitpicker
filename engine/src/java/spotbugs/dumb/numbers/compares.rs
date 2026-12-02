@@ -6,16 +6,18 @@
 //!   2^31 and -2^31-1, else 1.
 //! - INT_BAD_COMPARISON_WITH_SIGNED_BYTE: a signed byte with an `int` constant above 127 or below -128, or with
 //!   127 by `>` or `<=`; priority 2 below -128, for 127, and for 128 by `>=` or `<`, else 1.
-//! - INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE: a nonnegative value with a negative `int` constant (priority 1),
+//! - INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE: a nonnegative value (by its type, or after a test that left it only
+//!   nonnegative numbers) with a negative `int` constant (priority 1),
 //!   or by `< 0` or `>= 0` with the 0 written second (priority 2).
 //! A constant is printed as `hexadecimal` says. The place of a bad comparison is the value's local variable, field
-//! or called method, else the method.
+//! or called method, else the method; a local captured by an anonymous or local class is its `val$` field.
 use super::super::super::Context;
 use super::super::found::{Found, Findings};
-use super::source::{placed, source};
+use super::source::{compared_source, placed};
 use super::values::{nonnegative, operator, primitive, signed_byte, whole};
 use crate::java::types::expr::unwrap;
 use crate::java::spotbugs::taint::lines::after;
+use std::collections::HashSet;
 use tree_sitter::Node;
 
 pub const VACUOUS: &str = "INT_VACUOUS_COMPARISON";
@@ -65,7 +67,7 @@ fn byte_priority(operator: &str, constant: i64) -> Option<u8> {
     }
 }
 
-pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, found: &mut Findings<'a>) {
+pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, narrowed: &HashSet<usize>, found: &mut Findings<'a>) {
     let written = operator(context, node);
     if node.kind() != "binary_expression" || !matches!(written, "==" | "!=" | "<" | "<=" | ">" | ">=") || !context.wants(PATTERNS) {
         return;
@@ -80,7 +82,7 @@ pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, found: &mut
     let narrow = |node: Node| matches!(primitive(context, node), Some("int" | "short" | "char" | "byte"));
     let widened = unwrap(value).kind() == "cast_expression" && unwrap(value).child_by_field_name("value").is_some_and(narrow);
     let mut add = |pattern, priority, message: String, arguments: Vec<String>| {
-        let place = (pattern != VACUOUS).then(|| placed(context, node, label, &source(context, value, 0)));
+        let place = (pattern != VACUOUS).then(|| placed(context, node, label, &compared_source(context, value)));
         found.add(Found { pattern, node, line: after(context, node), priority, message, place, arguments });
     };
     if long {
@@ -101,10 +103,10 @@ pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, found: &mut
         if let Some(priority) = byte_priority(op, constant) {
             let text = int_text(constant);
             add(SIGNED_BYTE, priority, format!("Bad comparison of signed byte with {text} in {label}"), vec![text, label.to_string()]);
+            return;
         }
-        return;
     }
-    if nonnegative(context, value, 0) {
+    if nonnegative(context, value, 0) || narrowed.contains(&node.id()) {
         let zero = constant == 0 && second.id() == right.id() && matches!(op, "<" | ">=");
         if constant < 0 || zero {
             let priority = if zero { 2 } else { 1 };

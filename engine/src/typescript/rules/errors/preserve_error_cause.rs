@@ -3,6 +3,7 @@ use super::wrapper_options::{Wrapper, argument, matching_wrapper, wrappers};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashMap;
 
 const RULE: &str = "preserve-error-cause";
 const EXCEPTION_ROUTE: &str = " An exception fits only when the original failure is deliberately dropped.";
@@ -63,26 +64,32 @@ fn is_thrown(scopes: &Scopes, node: Node) -> bool {
     parent.is("VariableDeclarator") && parent.node("init") == Some(node) && is_thrown_local(scopes, parent)
 }
 
-fn cause_report(scopes: &Scopes, wrapper: &Wrapper, node: Node, handler: Node) -> Option<String> {
+/// The caught reference ranges of each catch clause (by start), collected once however many wrappers it holds.
+type CaughtRanges = HashMap<u32, Vec<(u32, u32)>>;
+
+fn cause_report(scopes: &Scopes, wrapper: &Wrapper, node: Node, handler: Node, cache: &mut CaughtRanges) -> Option<String> {
     let param = handler.node("param");
-    let bound = param.map(|param| declared(scopes, param, handler)).unwrap_or_default();
-    let caught = reference_ranges(scopes, &bound);
+    let caught = cache.entry(handler.start()).or_insert_with(|| {
+        let bound = param.map(|param| declared(scopes, param, handler)).unwrap_or_default();
+        reference_ranges(scopes, &bound)
+    });
     let thrown = is_thrown(scopes, node);
     if thrown && param.is_none() {
         return Some(format!("{BINDING_LESS}{EXCEPTION_ROUTE}"));
     }
-    let wraps_caught = wrapper.classification_index.is_some() || thrown || references_catch(&caught, node);
-    (wraps_caught && !preserves_cause(wrapper, node, &caught)).then(|| format!("{LOST_CAUSE}{EXCEPTION_ROUTE}"))
+    let wraps_caught = wrapper.classification_index.is_some() || thrown || references_catch(caught, node);
+    (wraps_caught && !preserves_cause(wrapper, node, caught)).then(|| format!("{LOST_CAUSE}{EXCEPTION_ROUTE}"))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let configured = wrappers(context);
     let mut found = Vec::new();
+    let mut cache = CaughtRanges::new();
     for node in view.nodes().filter(|node| node.is("NewExpression")) {
         let Some(wrapper) = matching_wrapper(&configured, node) else { continue };
         let Some(handler) = node.ancestors().find(|ancestor| ancestor.is("CatchClause")) else { continue };
-        if let Some(message) = cause_report(scopes, &wrapper, node, handler) {
+        if let Some(message) = cause_report(scopes, &wrapper, node, handler, &mut cache) {
             found.push((node.start(), node.end(), message));
         }
     }

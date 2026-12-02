@@ -87,6 +87,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unhandled-void-promise", promises::no_unhandled_void_promise::check),
     ("no-union-order-dependence", union_members::no_union_order_check),
     ("no-unknown-in-domain", unknown_types::no_unknown_in_domain::check),
+    ("no-unmapped-exception", handlers::unmapped_exception),
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
 ];

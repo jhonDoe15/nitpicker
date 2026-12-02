@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[pmd-java:matchesSig('java.math.BigDecimal#divide(java.math.BigDecimal)')]
+let $fieldDeclarators := //FieldDeclaration/VariableDeclarator
+return //MethodCall[pmd-java:matchesSig('java.math.BigDecimal#divide(java.math.BigDecimal)')]
   [let $strip := function($n, $self) {
          if ($n = 0) then 0 else if ($n mod 2 = 0) then $self($n idiv 2, $self) else if ($n mod 5 = 0) then $self($n idiv 5, $self) else $n
        },
@@ -39,7 +40,7 @@
                        //VariableDeclarator[VariableId[@Name = $n]]
            return exists($d) and (every $v in $d satisfies exists($v/*[2]) and ($tenPower($v/*[2]) or $exact($v/*[2])))]
      or $a[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')]
-          [let $n := @Name, $d := //FieldDeclaration/VariableDeclarator[VariableId[@Name = $n]] return empty($d) or $exact($d/*[2])])]
+          [let $n := @Name, $d := $fieldDeclarators[VariableId[@Name = $n]] return empty($d) or $exact($d/*[2])])]
   [not(ancestor::Block[parent::TryStatement[CatchClause//ClassType
         [pmd-java:typeIs('java.lang.ArithmeticException') or pmd-java:typeIsExactly('java.lang.Exception')
          or pmd-java:typeIsExactly('java.lang.RuntimeException') or pmd-java:typeIsExactly('java.lang.Throwable')]]])]

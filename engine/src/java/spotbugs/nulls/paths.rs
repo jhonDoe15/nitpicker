@@ -112,7 +112,11 @@ impl<'c, 'a> Finder<'c, 'a> {
         match node.kind() {
             "identifier" => {
                 let name = self.context.text(node);
-                match resolver.binding(node, name)? {
+                let Some(binding) = resolver.binding(node, name) else {
+                    // A variable of a pattern is not a declared local: it is a local all the same.
+                    return resolver.pattern_variable(node, name).map(|_| self.local(name));
+                };
+                match binding {
                     Binding::Local(_) => match self.component(node) {
                         Some(component) => {
                             let key = format!("this.{name}");

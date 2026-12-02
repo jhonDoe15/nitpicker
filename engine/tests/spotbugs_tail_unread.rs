@@ -73,7 +73,7 @@ public class V {
 }
 
 #[test]
-fn double_assigned_fields_are_not_reported_as_unread() {
+fn chained_assignments_write_fields_without_reading_them() {
     let findings = run_spotbugs(
         "double_assign",
         r#"package p;
@@ -88,13 +88,19 @@ public class V {
 }
 "#,
     );
-    let unread: Vec<_> = findings
+    let mut unread: Vec<_> = findings
         .iter()
-        .filter(|(rule, _, _)| rule.starts_with("URF_UNREAD"))
+        .filter(|(rule, _, _)| rule == "URF_UNREAD_FIELD")
+        .map(|(_, line, message)| (*line, message.as_str()))
         .collect();
-    assert!(
-        unread.is_empty(),
-        "expected no URF_UNREAD_* findings, got {unread:?}"
+    unread.sort_unstable();
+    assert_eq!(
+        unread,
+        [
+            (6, "Unread field: p.V.f"),
+            (8, "Unread field: p.V.g"),
+            (9, "Unread field: p.V.h"),
+        ],
     );
 }
 

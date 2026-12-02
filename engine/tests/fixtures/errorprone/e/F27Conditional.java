@@ -34,4 +34,14 @@ class F27Conditional {
         pick(flag ? b : (true ? 1 : 2));
         pick(flag ? b : (1 > 0 ? 3 : 400));
     }
+
+    void locals(boolean flag, byte b) {
+        final int k = 5;
+        final int big = 300;
+        int mutable = 5;
+        pick(flag ? b : k);
+        pick(flag ? k : b);
+        pick(flag ? b : big);
+        pick(flag ? b : mutable);
+    }
 }

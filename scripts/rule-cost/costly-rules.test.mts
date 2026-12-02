@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { evenSample, ruleCosts, ruleTimes, unexpectedCosts } from './costly-rules.mts';
+import {
+  costReport,
+  evenSample,
+  ruleCosts,
+  ruleTimes,
+  sampleCount,
+  unexpectedCosts,
+} from './costly-rules.mts';
 
 function passOf(rules: Readonly<Record<string, number>>) {
   return {
@@ -48,5 +55,55 @@ describe('the cost of each lint rule', () => {
       items,
       [],
     ]);
+  });
+});
+
+describe('what rules:cost prints', () => {
+  it('samples 400 files by default or the count asked for', () => {
+    expect([sampleCount(undefined), sampleCount('25')]).toEqual([400, 25]);
+  });
+
+  it.each(['0', '2.5', 'many'])('rejects %s as the number of files to sample', (requested) => {
+    expect(() => sampleCount(requested)).toThrow(
+      new Error(`The number of files to sample must be a positive whole number, not ${requested}`),
+    );
+  });
+
+  it('lists the rule times and passes when only known costly rules are slow', () => {
+    const known = {
+      rule: 'nitpicker/no-decided-condition',
+      ms: 300.4,
+      timesMean: 20,
+      costly: true,
+    };
+    const cheap = { rule: 'nitpicker/cheap', ms: 2, timesMean: 0.1, costly: false };
+
+    expect(costReport([known, cheap], 3, 1234.6)).toEqual({
+      text: [
+        'Rule time over 3 files, 2 rules; x = times the mean rule:',
+        'Type program build and type check of the 3 sampled files: 1235 ms (not in the rule times).',
+        '     300 ms    20.0x  nitpicker/no-decided-condition  (costly: asks the solver about each condition)',
+        '       2 ms     0.1x  nitpicker/cheap',
+        'No rule outside the known costly ones takes fifteen times the mean.',
+        '',
+      ].join('\n'),
+      exitCode: 0,
+    });
+  });
+
+  it('fails and names a slow rule that is not known to be costly', () => {
+    const slow = { rule: 'nitpicker/slow', ms: 900, timesMean: 16, costly: true };
+
+    expect(costReport([slow], 1, 0)).toEqual({
+      text: [
+        'Rule time over 1 files, 1 rules; x = times the mean rule:',
+        'Type program build and type check of the 1 sampled files: 0 ms (not in the rule times).',
+        '     900 ms    16.0x  nitpicker/slow  (costly: not expected)',
+        'Fifteen times the mean or more: nitpicker/slow. Make the rule cheaper, or add it to ' +
+          'KNOWN_COSTLY in scripts/rule-cost/costly-rules.mts with the reason in the pull request.',
+        '',
+      ].join('\n'),
+      exitCode: 1,
+    });
   });
 });

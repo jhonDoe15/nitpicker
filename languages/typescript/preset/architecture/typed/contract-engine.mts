@@ -1,6 +1,5 @@
-import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { typescript7Overrides } from '../../../adapters/typecheck/removed-options/typescript7-config.mts';
+import { withTypescript7Config } from '../../../adapters/typecheck/removed-options/typescript7-config.mts';
 import { runTypedChecks } from '../../../adapters/typed-engine/typed-checks.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
@@ -19,46 +18,6 @@ function unusedMethodOf(value: unknown): UnusedMethod {
     contract: String(fieldOf(value, 'contract')),
     method: String(fieldOf(value, 'method')),
   };
-}
-
-type WriteOutcome = { readonly kind: 'written' } | { readonly kind: 'unwritable' };
-
-function writeTranslated(file: string, text: string): WriteOutcome {
-  try {
-    writeFileSync(file, text);
-    return { kind: 'written' };
-  } catch {
-    return { kind: 'unwritable' };
-  }
-}
-
-function withTypescript7Config<T>(configPath: string, run: (project: string) => T): T {
-  const overrides = typescript7Overrides(configPath);
-  if (overrides === undefined) {
-    return run(configPath);
-  }
-  const translated = path.join(
-    path.dirname(configPath),
-    `.nitpicker-typescript7-${String(process.pid)}.tsconfig.json`,
-  );
-  const written = writeTranslated(
-    translated,
-    JSON.stringify({
-      extends: `./${path.basename(configPath)}`,
-      compilerOptions: {
-        ...overrides.set,
-        ...Object.fromEntries(overrides.unset.map((option) => [option, null])),
-      },
-    }),
-  );
-  if (written.kind === 'unwritable') {
-    return run(configPath);
-  }
-  try {
-    return run(translated);
-  } finally {
-    rmSync(translated, { force: true });
-  }
 }
 
 export function engineUnusedMethods(

@@ -24,6 +24,8 @@ pub struct Types {
     located: HashMap<(u32, u32), Option<Type>>,
     /// Verdicts a rule keeps for the run, by a key of its own; type ids stay valid for the whole session.
     pub kept: HashMap<String, bool>,
+    /// The `Model.init(...)` calls of each model file by model name, so a file is walked once, not per loaded variable.
+    pub(crate) sequelize_inits: HashMap<String, Rc<HashMap<String, u32>>>,
     /// State a rule keeps for the whole run, one value per type (see `effects::store`).
     pub(crate) stores: HashMap<std::any::TypeId, Box<dyn std::any::Any>>,
     /// The first question of this file the server could not answer: the file goes back to the plugin rules.
@@ -51,7 +53,7 @@ impl Types {
     pub fn open(compiler: &std::path::Path, tsconfig: &str) -> Result<Types, String> {
         let session = Session::open(compiler, tsconfig)?;
         let program = session.files.iter().cloned().collect();
-        Ok(Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), stores: HashMap::new(), refused: None })
+        Ok(Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None })
     }
 
     /// Whether the program has this file, and if so, makes it the file that later questions are about.
@@ -61,7 +63,7 @@ impl Types {
             return false;
         }
         if !self.file.is_empty() && self.file != file {
-            self.session.release_table(&self.file.clone());
+            self.session.release_tables_but_libraries(&file);
         }
         self.file = file;
         self.located.clear();
@@ -224,7 +226,12 @@ impl Types {
     /// The declaration of the signature `getResolvedSignature` picks for a call or `new` expression.
     pub fn resolved_declaration(&mut self, call: u32, start: u32, end: u32) -> Option<String> {
         let handle = self.handle_at(Some(call), start, end)?;
-        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": handle }));
+        self.resolved_declaration_of(&handle)
+    }
+
+    /// The same for a call or `new` expression of any file of the program, by its handle.
+    pub fn resolved_declaration_of(&mut self, call: &str) -> Option<String> {
+        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": call }));
         self.answered(found)?.declaration
     }
 

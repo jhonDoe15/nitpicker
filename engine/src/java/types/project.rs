@@ -23,12 +23,16 @@ pub struct JavaProject {
     pub numbers: HashMap<String, Option<i64>>,
     /// Names of the fields the code stores into outside constructors and initializers, read when first asked.
     pub rewritten: std::sync::OnceLock<HashSet<(String, String)>>,
+    /// The source files that store into each field (`?` for a class the store does not tell), read when first asked.
+    pub writers: std::sync::OnceLock<HashMap<(String, String), HashSet<String>>>,
     /// The classes some class of the sources extends.
     pub extended: HashSet<String>,
     /// With Lombok: the class files of the source classes, by binary name (see `compiled`).
     pub compiled: HashMap<String, super::compiled::CompiledClass>,
     /// With Lombok: the index name of each source class that has a class file, by binary name.
     pub binaries: HashMap<String, String>,
+    /// `--audit-calls`: the class directories `_CallAudit` reads.
+    pub audit_classes: Vec<PathBuf>,
     /// How the code uses the fields some Error Prone fixes change (see `field_uses`).
     pub field_uses: HashMap<(String, String), u8>,
 }
@@ -214,6 +218,13 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(ClassInfo { flags, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
         }
     }
+    // A `module-info.java` marks its module the way a `package-info.java` marks its package.
+    for (file, scope) in files.iter().zip(&scopes) {
+        let module = crate::engine::source::children(file.tree.root_node()).into_iter().find(|part| part.kind() == "module_declaration");
+        if let Some(module) = module.filter(|_| file.path.ends_with("module-info.java")) {
+            index.module_flags |= Resolver::new(&index, file, scope).marks(module);
+        }
+    }
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
@@ -249,7 +260,9 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         compiled,
         binaries,
         field_uses,
+        audit_classes: options.audit_calls.clone(),
         rewritten: Default::default(),
+        writers: Default::default(),
     }
 }
 

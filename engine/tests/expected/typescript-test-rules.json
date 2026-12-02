@@ -1,5 +1,86 @@
 [
  [
+  "bounded-container-teardown/01.ts",
+  "nitpicker/bounded-container-teardown",
+  2,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  2,
+  25
+ ],
+ [
+  "bounded-container-teardown/02.ts",
+  "nitpicker/bounded-container-teardown",
+  2,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  2,
+  24
+ ],
+ [
+  "bounded-container-teardown/04.ts",
+  "nitpicker/bounded-container-teardown",
+  4,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  4,
+  18
+ ],
+ [
+  "bounded-container-teardown/06.ts",
+  "nitpicker/bounded-container-teardown",
+  3,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  3,
+  42
+ ],
+ [
+  "bounded-container-teardown/07.ts",
+  "nitpicker/bounded-container-teardown",
+  7,
+  3,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  7,
+  15
+ ],
+ [
+  "bounded-container-teardown/07.ts",
+  "nitpicker/bounded-container-teardown",
+  8,
+  3,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  8,
+  15
+ ],
+ [
+  "container-pause-requires-finally-unpause/01.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  2,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  2,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/03.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  5,
+  11,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  5,
+  21
+ ],
+ [
+  "container-pause-requires-finally-unpause/04.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  3,
+  11,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  3,
+  21
+ ],
+ [
   "no-assertion-in-loop/01.ts",
   "nitpicker/no-assertion-in-loop",
   1,

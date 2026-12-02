@@ -1,7 +1,8 @@
-import type { EngineRule, FileFacts } from './typed/rule-facts.mts';
-import { loggerShapesFact } from './logger-shapes-fact.mts';
-import { validationPhraseFact } from './validation-phrase-fact.mts';
-import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
+import type { EngineRule } from './typed/rule-facts.mts';
+import { loggerShapesFact } from './library-facts/logger-shapes-fact.mts';
+import { validationPhraseFact } from './library-facts/validation-phrase-fact.mts';
+import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
+import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';
 import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
@@ -11,11 +12,13 @@ import {
 } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../rules/typed/policy-views.mts';
-import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
+import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
-import { kebab, runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
+import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
+import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
+import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
@@ -37,28 +40,6 @@ function isProductionSource(relative: string): boolean {
   );
 }
 
-function testRootOf(options: readonly unknown[]): string {
-  const root: unknown = Reflect.get(Object(options[0]), 'testRoot');
-  return typeof root === 'string' ? root : 'test';
-}
-
-function optionFacts(...names: readonly string[]): FileFacts {
-  const text = (options: readonly unknown[], name: string): string =>
-    String(Reflect.get(Object(options[0]), name) ?? '');
-  return (_filename, options) =>
-    Object.fromEntries(names.map((name) => [kebab(name), text(options, name)]));
-}
-
-function jsonFacts(...names: readonly string[]): FileFacts {
-  return (_filename, options) =>
-    Object.fromEntries(
-      names.map((name) => [
-        kebab(name),
-        JSON.stringify(Reflect.get(Object(options[0]), name) ?? []),
-      ]),
-    );
-}
-
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
   [
     'cognitive-complexity',
@@ -77,7 +58,9 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-assertion-in-loop', { facts: jsonFacts('assertionFunctionNames') }],
   ['no-blank-number-coercion', TYPED],
   ['no-btoa-on-runtime-text', {}],
+  ['no-cache-after-guard-fallback', {}],
   ['no-cache-write-in-transaction', {}],
+  ['no-case-mismatched-lookup', {}],
   ['no-case-mixed-header-merge', {}],
   ['no-case-sensitive-path-compare', {}],
   ['no-check-then-write', { facts: jsonFacts('orms', 'opensTransactions') }],
@@ -133,6 +116,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-io-in-loop', EFFECTS],
   ['no-lazy-relation-in-loop', TYPED],
   ['no-lossy-utf8-decode', {}],
+  ['no-malformed-query-text', {}],
   ['no-local-time-zone', TYPED],
   ['no-loaded-rows-saved-back', TYPED],
   ['no-lookup-as-presence', TYPED],
@@ -146,6 +130,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-orm-query-logging', {}],
   ['no-orm-schema-sync', {}],
   ['no-parameter-mutation', TYPED],
+  ['no-pipe-dropping-errors', {}],
   ['no-raw-http-value', {}],
   ['no-remote-call-in-transaction', EFFECTS],
   ['no-remote-call-under-lock', EFFECTS],
@@ -160,17 +145,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-unescaped-html-interpolation', {}],
   ['no-unescaped-pattern-translation', {}],
   ['no-unisolated-job-loop', EFFECTS],
-  [
-    'no-production-console',
-    {
-      facts: (filename, options) => ({
-        'streams-allowed': String(
-          Reflect.get(Object(options[0]), 'allowStandardStreams') === true ||
-            isCompositionRootFile({ filename, options }),
-        ),
-      }),
-    },
-  ],
+  ...COMPOSITION_ROOT_RULES,
   ['no-secret-in-log', {}],
   ['no-send-without-return', {}],
   ['no-server-or-worker-per-test', { facts: runnerWords('sharedSetupHook') }],
@@ -184,7 +159,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'no-test-helpers-in-source',
     {
       facts: (filename, options, { root }) => ({
-        path: posixRelative(root, filename),
+        path: path.relative(root, filename),
         colocated: String(Reflect.get(Object(options[0]), 'colocated') === true),
         'test-root': testRootOf(options),
       }),
@@ -193,6 +168,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-switched-off-tests', {}],
   ['no-unhandled-void-promise', { needs: 'types', facts: jsonFacts('runners') }],
   ['no-unfiltered-soft-delete-read', { facts: jsonFacts('orms', 'filters') }],
+  ['no-unguarded-json-parse', {}],
+  ['no-unguarded-recursion-entry', {}],
   ['no-union-order-dependence', TYPED],
   [
     'no-unknown-in-domain',
@@ -204,6 +181,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
       }),
     },
   ],
+  ['no-unmapped-exception', TYPED],
   ['no-unatomic-writes', { facts: jsonFacts('orms', 'opensTransactions') }],
   ['no-unbounded-query-array', {}],
   ['no-unordered-query', {}],
@@ -229,6 +207,15 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     { facts: (_filename, options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
   ],
   ['react-test-no-implementation-details', {}],
+  [
+    'react-mutation-drops-failure',
+    {
+      conditions: {
+        'no-central-mutation-handler': (_value, filename) =>
+          !projectSourceMatches(filename, centralHandler),
+      },
+    },
+  ],
   ['require-client-timeout', {}],
   ['require-error-listener', {}],
   ['require-http-timeout', { facts: optionFacts('fetch', 'nodeFetchTimeout', 'projectDefaults') }],
@@ -267,6 +254,9 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     },
   ],
   ['time-unit-mismatch', {}],
+  ['no-throw', {}],
+  ['no-module-level-let', {}],
+  ['no-process-globals-outside-main-guard', {}],
   ...TEST_ENGINE_RULES,
 ]);
 

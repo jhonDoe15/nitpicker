@@ -12,3 +12,5 @@ pub mod project;
 pub mod scope;
 pub mod lombok;
 pub mod typemarks;
+#[cfg(test)]
+mod order_tests;

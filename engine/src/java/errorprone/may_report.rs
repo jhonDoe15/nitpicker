@@ -26,14 +26,9 @@ const COMPARED: Gate = Gate::Text(&["==", "!="]);
 const NULL: Gate = Gate::Text(&["null"]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
-    ("BinderIdentityRestoredDangerously", Gate::Android),
     ("BundleDeserializationCast", Gate::Android),
-    ("IsLoggableTagLength", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("ParcelableCreator", Gate::Android),
-    ("RectIntersectReturnValueIgnored", Gate::Android),
     ("UnsafeWildcard", Gate::Always),
-    ("IncompatibleArgumentType", Gate::Always),
     ("InlineMeInliner", Gate::Inlined),
     ("NullArgumentForNonNullParameter", Gate::Always),
     ("Immutable", Gate::Always),
@@ -45,15 +40,12 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("StatementSwitchToExpressionSwitch", SWITCH),
     ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Text(&["equals"])),
     ("RedundantNullCheck", NULL),
-    ("ReturnsNullCollection", NULL),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
-    ("MemorySegmentReferenceEquality", COMPARED),
     ("UnnecessaryMethodReference", Gate::Text(&["::"])),
 ];
 

@@ -31,6 +31,7 @@
       "paths": [
         ".github/dependabot.yml",
         ".pre-commit-hooks.yaml",
+        "scripts/errorprone-skip/skip-compare.mts",
         "scripts/gen-overlap-probe.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/rule-cost/**",
@@ -90,6 +91,27 @@
         "import(new URL('tsc/extract.mjs', EXTRACT).href)"
       ],
       "reason": "Loads extract modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts",
+      "kind": "package",
+      "calls": ["import(extractionMetadata.href)"],
+      "reason": "Loads the transpile metadata module of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.test.mts",
+      "kind": "package",
+      "calls": ["import(metadataUrl.href)"],
+      "reason": "Loads the transpile metadata module of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-resolve.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('main/resolve-options/normalize.mjs', CRUISER).href)",
+        "import(new URL('extract/resolve/resolve.mjs', CRUISER).href)"
+      ],
+      "reason": "Loads resolve modules of the installed dependency-cruiser package."
     },
     {
       "file": "languages/typescript/adapters/eslint-wrapper.config.mts",

@@ -23,6 +23,7 @@ export type SourceSetPlan =
     };
 
 export const NARROWED = '--narrowed';
+export const WHOLE_SOURCE = '--whole-source=';
 const SHOWN_CHECKS = 5;
 const NO_HAND_BACK: ReadonlyMap<string, readonly string[]> = new Map();
 
@@ -107,7 +108,10 @@ export function sourceSetPlan(
   return { kind: 'narrowed', files, checks };
 }
 
-/** The arguments file for the plan: no sources, or the narrowed sources compiled against the build's classes. */
+/**
+ * The arguments file for the plan: no sources, or the narrowed sources compiled against the build's classes, with the
+ * whole source set listed so the runner compiles all of it when the narrowed compile reports an error.
+ */
 export function plannedArguments(
   set: ArgumentSet,
   plan: SourceSetPlan,
@@ -117,7 +121,10 @@ export function plannedArguments(
   if (plan.kind === 'none') {
     return [...head, '--sources', ''].join('\n');
   }
-  const narrowed = plan.files.length < set.sources.length ? [NARROWED] : [];
+  const narrowed =
+    plan.files.length < set.sources.length
+      ? [...set.sources.map((file) => `${WHOLE_SOURCE}${file}`), NARROWED]
+      : [];
   return [...head, ...narrowed, '--sources', ...plan.files, ''].join('\n');
 }
 

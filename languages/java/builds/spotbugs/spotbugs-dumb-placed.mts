@@ -199,6 +199,9 @@ const INVOCATION_PLACED: Readonly<Record<string, Placed>> = {
 };
 
 export const DUMB_PLACED: Readonly<Record<string, Placed>> = {
+  UC_USELESS_OBJECT: { text: 'Useless object created', levels: { 2: NOTE } },
+  UC_USELESS_OBJECT_STACK: { text: 'Useless object created on stack', levels: { 2: NOTE } },
+  UC_USELESS_VOID_METHOD: { text: 'Useless non-empty void method', levels: { 2: NOTE } },
   SA_LOCAL_SELF_ASSIGNMENT: {
     text: 'Self assignment of local variable',
     levels: { 1: NOTE, 2: NOTE },

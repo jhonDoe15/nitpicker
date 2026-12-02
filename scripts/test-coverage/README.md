@@ -22,3 +22,10 @@ coverage, since it cannot tell which copy matches the code Vitest maps the count
 A merge of blob reports (`vitest --merge-reports`) cannot load this module, because the merge
 restores the module graph of the test run without the module's code. The blobs already hold
 converted coverage, so CI merges them with `--coverage.provider=v8`.
+
+Negative counts can also occur in a single script. The AST remapper counts an implicit
+`else` by subtracting the count of the `if` body from the count at the start of the
+`if`. In `layeredConfig`, an `await` in one arm of a preceding conditional expression
+put the start of the following `if` in a V8 range with fewer hits than its body. Awaiting
+the result of the conditional expression makes every call pass through the same
+suspension point and keeps the two counts comparable.

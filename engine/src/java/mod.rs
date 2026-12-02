@@ -1,6 +1,8 @@
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
+pub mod spring_arch;
+pub mod structure;
 mod spotbugs;
 mod facts;
 mod annotations_run;
@@ -44,8 +46,10 @@ impl Language for Java {
         rules.extend(pmd_sample::rules());
         rules.extend(typed_rules::rules());
         rules.push(Box::new(errorprone::ErrorProne));
+        rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));
         rules.push(Box::new(javac::rule::JavacNames));
+        rules.push(Box::new(javac::lint::JavacLint));
         rules.push(Box::new(pmd::dump::TreeDump));
         if let Some(rules_from_file) = pmd::rules::XPathRules::from_env() {
             rules.push(Box::new(rules_from_file));

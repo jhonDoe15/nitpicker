@@ -85,6 +85,33 @@ export function readEngineFindings(file: string): EngineFinding[] {
   return engineFindings(parsed(readFileSync(file, 'utf8')));
 }
 
+export type Trace = (line: string) => void;
+
+export function engineTrace(
+  environment: Readonly<Record<string, string | undefined>>,
+  write: Trace,
+): Trace | undefined {
+  return environment['NITPICKER_ENGINE_TRACE'] ? write : undefined;
+}
+
+export function traceLines(trace: Trace | undefined, lines: readonly string[]): void {
+  if (trace === undefined) {
+    return;
+  }
+  for (const line of lines) {
+    trace(line);
+  }
+}
+
+export function fallbackLines(findings: readonly EngineFinding[]): string[] {
+  return findings
+    .filter(({ rule }) => rule === PARSE_FAILURE_RULE || rule === NO_TYPES_RULE)
+    .map(
+      ({ file, rule, message }) =>
+        `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`,
+    );
+}
+
 function filesWithout(
   files: readonly string[],
   findings: readonly EngineFinding[],

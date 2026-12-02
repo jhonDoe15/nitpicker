@@ -5,6 +5,7 @@
 //! of an abstract method with a `throws` clause, and a method of the run that implements a JDK interface method. A
 //! reported call of a static method or constructor must also run no static initializer with an effect. A JDK method
 //! a class inherits is known to SpotBugs only when the code of the run names its class.
+//! FindSelfComparison2 findings wait on whether a call can have an effect, judged the same way (`Wait::Stale`).
 use super::effects::{Key, Summary};
 use crate::engine::finding::Finding;
 use crate::java::types::index::TypeIndex;
@@ -19,6 +20,9 @@ pub enum Wait {
     Run(Key),
     /// The code of the run names the JDK class that declares the method it calls, so SpotBugs reads that class.
     Referenced(String),
+    /// FindSelfComparison2: calls made a value read from the field out of date. It counts when the run stores into
+    /// the field outside constructors and initializers, and a call surely has an effect or one of the run has.
+    Stale { field: (String, String), calls: Vec<Key>, certain: bool },
 }
 
 #[derive(Default)]
@@ -26,6 +30,10 @@ pub struct Effects {
     summaries: Mutex<Vec<Summary>>,
     referenced: Mutex<HashSet<String>>,
     waiting: Mutex<Vec<(Wait, Finding)>>,
+    /// The summaries as FindSelfComparison2 judges them (`effects::summaries` lenient).
+    quiet: Mutex<Vec<Summary>>,
+    /// The fields of the run stored into outside constructors and initializers.
+    written: Mutex<HashSet<(String, String)>>,
 }
 
 /// The methods each class of the run declares, by name and parameters (also those of a method above it that it
@@ -37,7 +45,7 @@ struct Declared {
 impl Declared {
     fn of(project: &JavaProject) -> Self {
         let mut by_name: HashMap<(String, String), Vec<(String, bool, String)>> = HashMap::new();
-        for class in project.sources.keys() {
+        for class in project.sources.keys().chain(project.binaries.values()) {
             let Some(info) = project.index.get(class) else { continue };
             for method in info.methods.iter().filter(|method| !method.is_static && !method.is_private && method.name != "<init>") {
                 let own = super::jdk::parameters(&method.parameters);
@@ -76,9 +84,11 @@ pub fn bridged(method: &Method, above: &Method) -> bool {
 
 struct Judge<'p> {
     index: &'p TypeIndex,
-    declared: Declared,
+    declared: &'p Declared,
     clean: HashSet<Key>,
-    summaries: HashMap<Key, Summary>,
+    summaries: &'p HashMap<Key, Summary>,
+    /// The overrides with code of each virtual call, filled by `settle`.
+    overrides: HashMap<Key, Vec<Key>>,
 }
 
 impl Judge<'_> {
@@ -125,7 +135,7 @@ impl Judge<'_> {
         if self.implements_jdk(key) || (method.is_abstract && !method.throws.is_empty()) {
             return false;
         }
-        let targets: Vec<Key> = self.declared.below(self.index, key).filter(|(_, code, _)| *code).map(|(other, _, own)| (other.clone(), name.clone(), own.clone())).collect();
+        let targets = self.overrides.get(key).cloned().unwrap_or_else(|| self.targets(key));
         match &targets[..] {
             [] => false,
             [only] => self.direct(only),
@@ -145,24 +155,103 @@ impl Judge<'_> {
         })
     }
 
+    /// The overrides a virtual call may run, with code, as keys: built once per call key instead of walking the
+    /// class lineage on every judgment.
+    fn targets(&self, key: &Key) -> Vec<Key> {
+        let (_, name, _) = key;
+        self.declared.below(self.index, key).filter(|(_, code, _)| *code).map(|(other, _, own)| (other.clone(), name.clone(), own.clone())).collect()
+    }
+
+    /// Whether the method no longer has no effect: one of its calls is not clean.
+    fn loses(&self, key: &Key) -> bool {
+        let summary = &self.summaries[key];
+        !summary.direct_calls.iter().all(|call| self.direct(call)) || !summary.virtual_calls.iter().all(|call| self.dispatched(call))
+    }
+
+    /// Drops every method that has an effect through its calls. Only the callers of a method that was just dropped are
+    /// judged again, so a long chain of calls takes one judgment per link.
     fn settle(&mut self) {
-        loop {
-            let lost: Vec<Key> = self
-                .clean
-                .iter()
-                .filter(|key| {
-                    let summary = &self.summaries[*key];
-                    !summary.direct_calls.iter().all(|call| self.direct(call)) || !summary.virtual_calls.iter().all(|call| self.dispatched(call))
-                })
-                .cloned()
-                .collect();
-            if lost.is_empty() {
-                return;
+        let mut callers: HashMap<Key, Vec<Key>> = HashMap::new();
+        let mut overrides: HashMap<Key, Vec<Key>> = HashMap::new();
+        for key in &self.clean {
+            let summary = &self.summaries[key];
+            for call in &summary.direct_calls {
+                callers.entry(call.clone()).or_default().push(key.clone());
             }
-            for key in lost {
-                self.clean.remove(&key);
+            for call in &summary.virtual_calls {
+                let below = overrides.entry(call.clone()).or_insert_with(|| if call.1 == "<init>" { vec![call.clone()] } else { self.targets(call) });
+                for target in below.iter() {
+                    callers.entry(target.clone()).or_default().push(key.clone());
+                }
             }
         }
+        self.overrides = overrides;
+        let start: Vec<Key> = self.clean.iter().cloned().collect();
+        shrink(self, start, &callers, |judge, key| judge.clean.contains(key), |judge, key| judge.loses(key), |judge, key| {
+            judge.clean.remove(key);
+        });
+    }
+}
+
+/// Removes from the clean set every key that `loses` says it no longer belongs to, to a fixed point: a key is judged
+/// once, and again only after one of its callees in `callers` was removed.
+fn shrink<S, K: Clone>(
+    state: &mut S,
+    start: Vec<K>,
+    callers: &HashMap<K, Vec<K>>,
+    clean: impl Fn(&S, &K) -> bool,
+    loses: impl Fn(&S, &K) -> bool,
+    remove: impl Fn(&mut S, &K),
+) where
+    K: Eq + std::hash::Hash,
+{
+    let mut pending = start;
+    while let Some(key) = pending.pop() {
+        if !clean(state, &key) || !loses(state, &key) {
+            continue;
+        }
+        remove(state, &key);
+        pending.extend(callers.get(&key).into_iter().flatten().filter(|caller| clean(state, caller)).cloned());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chain of N calls whose last link has an effect settles in a number of judgments linear in N.
+    #[test]
+    fn long_chain_is_judged_linearly() {
+        let n = 2000usize;
+        let mut clean: HashSet<usize> = (0..n).collect();
+        let callers: HashMap<usize, Vec<usize>> = (1..n).map(|link| (link, vec![link - 1])).collect();
+        let judged = std::cell::Cell::new(0usize);
+        let start: Vec<usize> = (0..n).collect();
+        shrink(
+            &mut clean,
+            start,
+            &callers,
+            |clean, key| clean.contains(key),
+            |clean, key| {
+                judged.set(judged.get() + 1);
+                *key == n - 1 || !clean.contains(&(key + 1))
+            },
+            |clean, key| {
+                clean.remove(key);
+            },
+        );
+        assert!(clean.is_empty());
+        assert!(judged.get() <= 3 * n, "judged {} times", judged.get());
+    }
+
+    #[test]
+    fn unaffected_methods_stay_clean() {
+        let mut clean: HashSet<usize> = (0..4).collect();
+        let callers: HashMap<usize, Vec<usize>> = HashMap::from([(1, vec![0])]);
+        shrink(&mut clean, (0..4).collect(), &callers, |clean, key| clean.contains(key), |_, key| *key == 1, |clean, key| {
+            clean.remove(key);
+        });
+        assert_eq!(clean, HashSet::from([0, 2, 3]));
     }
 }
 
@@ -173,6 +262,14 @@ impl Effects {
 
     pub fn refer(&self, classes: HashSet<String>) {
         self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(classes);
+    }
+
+    pub fn note_quiet(&self, summaries: Vec<Summary>) {
+        self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
+    }
+
+    pub fn write(&self, fields: HashSet<(String, String)>) {
+        self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(fields);
     }
 
     pub fn wait(&self, waiting: Vec<(Wait, Finding)>) {
@@ -186,15 +283,29 @@ impl Effects {
         }
         let summaries: HashMap<Key, Summary> = std::mem::take(&mut *self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
             .into_iter()
+            .chain(super::effects::written(project))
+            .map(|summary| (summary.key.clone(), summary))
+            .collect();
+        let quiet: HashMap<Key, Summary> = std::mem::take(&mut *self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+            .into_iter()
             .map(|summary| (summary.key.clone(), summary))
             .collect();
         let clean = summaries.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();
-        let mut judge = Judge { index: &project.index, declared: Declared::of(project), clean, summaries };
+        let declared = Declared::of(project);
+        let mut judge = Judge { index: &project.index, declared: &declared, clean, summaries: &summaries, overrides: HashMap::new() };
         judge.settle();
+        let clean = quiet.values().filter(|summary| summary.clean && !summary.empty_void).map(|summary| summary.key.clone()).collect();
+        let mut kills = Judge { index: &project.index, declared: &declared, clean, summaries: &quiet, overrides: HashMap::new() };
+        kills.settle();
+        let written = std::mem::take(&mut *self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let referenced = std::mem::take(&mut *self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let kept = waiting.into_iter().filter(|(wait, _)| match wait {
             Wait::Run(key) => judge.dispatched(key) && judge.initializes_clean(key),
             Wait::Referenced(class) => referenced.contains(class),
+            Wait::Stale { field, calls, certain } => {
+                let stored = !project.index.from_source(&field.0) || written.contains(field);
+                stored && (*certain || calls.iter().any(|key| !(kills.dispatched(key) && kills.initializes_clean(key))))
+            }
         });
         out.extend(kept.map(|(_, finding)| finding));
     }

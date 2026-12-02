@@ -8,7 +8,7 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 
 /// The annotations whose element values are kept on the methods and constructors that carry them.
-pub const KEPT: &[&str] = &["com.google.errorprone.annotations.RestrictedApi"];
+pub const KEPT: &[&str] = &["com.google.errorprone.annotations.RestrictedApi", "com.google.errorprone.annotations.CompatibleWith"];
 
 /// One element value, as JVMS 4.7.16.1 lists them.
 #[derive(Clone, Debug)]

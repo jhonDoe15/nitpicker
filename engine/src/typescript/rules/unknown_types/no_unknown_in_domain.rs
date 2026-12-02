@@ -33,8 +33,13 @@ pub fn check(context: &mut Context) {
         for comment in context.file.program.comments.iter().filter(|comment| comment.is_block()) {
             let text = context.file.slice(comment.span.start, comment.span.end);
             let value = text.strip_prefix("/*").and_then(|inner| inner.strip_suffix("*/")).unwrap_or_default();
-            if has_unknown_member_tag(value) {
-                found.push((comment.span.start, comment.span.end));
+            match has_unknown_member_tag(value) {
+                Ok(true) => found.push((comment.span.start, comment.span.end)),
+                Ok(false) => {}
+                Err(error) => {
+                    types.borrow_mut().refuse(&format!("documentation comment pattern failed: {error}"));
+                    return;
+                }
             }
         }
     }

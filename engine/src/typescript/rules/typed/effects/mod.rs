@@ -65,6 +65,22 @@ impl Types {
         found
     }
 
+    /// Fills the kept answers of `file_origin` for many files with one request.
+    pub fn file_origins_ahead(&mut self, paths: &[String]) {
+        let missing: Vec<&String> = paths.iter().filter(|path| !self.kept.contains_key(&format!("origin:{path}"))).collect();
+        let questions = missing.iter().map(|path| json!({ "file": path })).collect();
+        let found: Result<Vec<Option<FileOrigin>>, String> = self.session.ask_many("getSourceFileMetadata", questions);
+        let found = self.answered(found);
+        if self.refused.is_some() {
+            return;
+        }
+        for (path, origin) in missing.into_iter().zip(found) {
+            let origin = origin.unwrap_or_default();
+            self.kept.insert(format!("origin:{path}"), origin.default_library);
+            self.kept.insert(format!("external:{path}"), origin.external_library);
+        }
+    }
+
     /// `isAsyncCall` without its callback test: the call's type is `any`, or some member of it has a `then`
     /// that can be called.
     pub fn is_awaitable_call(&mut self, call: &str) -> bool {

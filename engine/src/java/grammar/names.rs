@@ -94,3 +94,24 @@ fn escape(bytes: &[u8]) -> Option<(char, usize)> {
     let unit = u32::from_str_radix(digits, 16).ok()?;
     Some((char::from_u32(unit)?, at + 4))
 }
+
+/// The grammar rejects a Unicode escape with more than one `u` (`\uuuu0041`) inside a string. Its backslash becomes
+/// a `_`, which leaves plain text of the same length; the literal checks read the real text. An escape that
+/// decodes to a quote, a backslash or a line break is left, so the file stays broken as before.
+pub(super) fn mask_multi_u_escapes_in_strings(text: &str, bytes: &mut Option<Vec<u8>>) {
+    let raw = text.as_bytes();
+    let code = code_bytes(text);
+    let mut backslashes = 0usize;
+    for at in 0..raw.len() {
+        let slash = raw[at] == b'\\';
+        let run = backslashes;
+        backslashes = if slash { backslashes + 1 } else { 0 };
+        if code[at] || !slash || run % 2 == 1 || raw.get(at + 1) != Some(&b'u') || raw.get(at + 2) != Some(&b'u') {
+            continue;
+        }
+        let Some((decoded, _)) = escape(&raw[at..]) else { continue };
+        if !matches!(decoded, '"' | '\\' | '\n' | '\r' | '\'') {
+            bytes.get_or_insert_with(|| raw.to_vec())[at] = b'_';
+        }
+    }
+}

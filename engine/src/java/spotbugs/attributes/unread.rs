@@ -28,7 +28,7 @@ pub fn unread(
     let is = |bit: u32| declared.flags & bit != 0;
     let loaded = accesses
         .iter()
-        .any(|access| (!access.store && !access.copy) || access.double_assign);
+        .any(|access| !access.store && !access.copy);
     let stored = accesses.iter().any(|access| access.store && !access.copy);
     if is(flag::STATIC | flag::FINAL) || declared.name.starts_with('_') || !stored || loaded {
         return None;

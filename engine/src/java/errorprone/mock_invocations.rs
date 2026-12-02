@@ -161,12 +161,12 @@ impl<'a> Scan<'_, 'a> {
             }
             return true;
         }
-        let Some(symbol) = symbol_of(context, call) else { return true };
-        if self.real.contains(&symbol) {
+        // One resolution answers all three questions; resolving a call is the cost of this check on a file with no mock.
+        let Some(resolved) = context.resolver.resolve_call(call) else { return true };
+        if self.real.iter().any(|(declaring, name, parameters)| *declaring == resolved.declaring && *name == resolved.method.name && *parameters == resolved.method.parameters) {
             return true;
         }
-        let resolved = context.resolver.resolve_call(call);
-        if resolved.is_some_and(|resolved| resolved.method.detail.access & 0x0010 != 0) {
+        if resolved.method.detail.access & 0x0010 != 0 {
             return false;
         }
         let Some(receiver) = call.child_by_field_name("object") else { return true };

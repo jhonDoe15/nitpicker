@@ -4,7 +4,8 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
+let $variableIds := //VariableId
+return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
   [*[1][not(self::ClassLiteral)][pmd-java:typeIs('java.lang.Class')]
         [not(self::MethodCall[@MethodName = ('annotationType', 'getDeclaringClass')])]
         [not((self::VariableAccess | self::FieldAccess)
@@ -16,7 +17,7 @@
                      or pmd-java:typeIsExactly('java.lang.Boolean') or pmd-java:typeIsExactly('java.lang.Character')]])]
         [let $name := @Name
          return not(self::VariableAccess
-                    and exists(ancestor::CompilationUnit//VariableId[@Name = $name]
+                    and exists($variableIds[@Name = $name]
                                  /ancestor::*[self::FieldDeclaration or self::FormalParameter
                                               or self::LocalVariableDeclaration][1]//ClassType[@SimpleName = 'Enum']))]]
   [let $call := .,

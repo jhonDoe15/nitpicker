@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { Transform, PassThrough, Readable, pipeline } from 'node:stream'; import { createGzip } from 'node:zlib'; export function run(a, res) { const input = fs.createReadStream(a); const gzip = createGzip(); input.on('error', fail); gzip.on('error', fail); return input.pipe(gzip).pipe(res); }

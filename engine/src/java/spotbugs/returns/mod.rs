@@ -9,12 +9,16 @@
 //! and priority 3 is not reported. `void` methods, `equals(Object)`, methods marked to have their result ignored,
 //! and overrides of a JDK method of the bad-practice pattern are not reported. A method of the run is named without
 //! its package when it is in the caller's package; the SARIF place of a JDK method drops a `java.lang.` prefix.
+//! SpotBugs 4.9 throws on a dropped `clone()` of an array (it looks the array class up as a package) and gives up
+//! these patterns for the rest of the class: the methods javac writes after it, and the code of its own method
+//! after the call, report nothing, while the ones before it do (SpotBugs only flushes the crashed method's earlier
+//! findings when it goes on to another class, which a nested class or a later file of a run does).
 mod boxes;
 mod effects;
 pub(in crate::java::spotbugs) mod jdk;
 mod settle;
 
-pub use settle::Effects;
+pub use {effects::{key_of, summaries}, jdk::quiet as jdk_quiet, settle::{Effects, Wait}};
 
 use super::{Context, names};
 use crate::engine::source::{children, parent};
@@ -26,6 +30,38 @@ use tree_sitter::Node;
 pub const BAD_PRACTICE: &str = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE";
 pub const NO_SIDE_EFFECT: &str = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT";
 pub const PATTERNS: &[&str] = &[BAD_PRACTICE, NO_SIDE_EFFECT, boxes::PATTERN];
+/// Where javac writes the method around a dropped call in its class: declared methods and constructors in source
+/// order (instance initializers run inside the first constructor, a default one comes first), then the bodies of
+/// lambdas, then the static initializer. The class body it belongs to tells the classes apart.
+fn written_at(node: Node) -> Option<(usize, (u8, usize, usize))> {
+    let mut lambda = false;
+    let mut at = node;
+    while let Some(up) = parent(at) {
+        match up.kind() {
+            "lambda_expression" => lambda = true,
+            "class_body" => {
+                let position = at.start_byte();
+                let order = match at.kind() {
+                    _ if lambda => (1, position, node.start_byte()),
+                    "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => (0, position, node.start_byte()),
+                    "static_initializer" => (2, position, node.start_byte()),
+                    _ => (0, children(up).iter().find(|member| member.kind() == "constructor_declaration").map_or(0, |first| first.start_byte()), node.start_byte()),
+                };
+                return Some((up.id(), order));
+            }
+            _ => {}
+        }
+        at = up;
+    }
+    None
+}
+
+/// Whether the dropped call is `clone()` on an array, which javac compiles as a call on the array class itself.
+fn array_clone(context: &Context, dropped: &Dropped) -> bool {
+    dropped.call.method.name == "clone"
+        && dropped.node.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|kind| matches!(kind, Type::Array(_)))
+}
+
 const BOUNDARIES: &[&str] = &["lambda_expression", "class_body", "method_declaration", "constructor_declaration"];
 
 /// Whether an exception handler covers a node with a range of code all on the node's line, which SpotBugs takes as
@@ -74,11 +110,22 @@ fn statements(block: Node) -> Vec<Node> {
 
 const STATEMENT_HOLDERS: [&str; 10] = ["block", "constructor_body", "switch_block_statement_group", "labeled_statement", "if_statement", "while_statement", "do_statement", "for_statement", "enhanced_for_statement", "expression_statement"];
 
+/// Whether a `switch` rule belongs to a switch expression whose value is used: its parent is not a statement, or is
+/// the body of a rule of another such switch (`default -> switch (y) { ... };`), whose arms then yield values too.
+fn yields_value(arm: Node) -> bool {
+    let Some(switch) = crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).filter(|switch| switch.kind() == "switch_expression") else { return false };
+    match parent(switch) {
+        Some(used) if used.kind() == "expression_statement" => parent(used).is_some_and(|outer| outer.kind() == "switch_rule" && yields_value(outer)),
+        Some(used) => !STATEMENT_HOLDERS.contains(&used.kind()),
+        None => true,
+    }
+}
+
 /// Whether the code drops the value of a call or `new` expression.
 fn dropped(context: &Context, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
-        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && crate::engine::source::ancestor(arm, &["switch_expression", "switch_statement"]).is_some_and(|switch| switch.kind() == "switch_expression" && !parent(switch).is_some_and(|used| STATEMENT_HOLDERS.contains(&used.kind())))),
+        "expression_statement" => !parent(holder).is_some_and(|arm| arm.kind() == "switch_rule" && yields_value(arm)),
         "field_access" | "method_invocation" if holder.child_by_field_name("object").is_some_and(|object| object.id() == node.id()) => static_member(context, holder),
         "for_statement" => ["update", "init"].iter().any(|field| holder.children_by_field_name(field, &mut holder.walk()).any(|part| part.id() == node.id())),
         "lambda_expression" => {
@@ -179,7 +226,7 @@ pub struct Dropped<'a> {
     pub line: usize,
 }
 
-fn call_of(context: &Context, node: Node) -> Option<Call> {
+pub(super) fn call_of(context: &Context, node: Node) -> Option<Call> {
     match node.kind() {
         "method_invocation" => context.resolver.resolve_call(node),
         "object_creation_expression" => {
@@ -246,6 +293,21 @@ fn ignorable(context: &Context, call: &Call) -> bool {
     void || equals || overrides_checked || marked(call.method.flags) || context.resolver.index.get(&call.declaring).is_some_and(|info| marked(info.flags))
 }
 
+/// Whether the call packs a primitive into its varargs array (`Objects.hash(count)`), which javac boxes with a
+/// `valueOf` call: SpotBugs does not report such a dropped call as having no side effect.
+fn boxes_into_varargs(context: &Context, node: Node, call: &Call) -> bool {
+    let Some(arguments) = node.child_by_field_name("arguments") else { return false };
+    if !call.method.varargs {
+        return false;
+    }
+    let fixed = call.method.parameters.len().saturating_sub(1);
+    let mut cursor = arguments.walk();
+    arguments
+        .named_children(&mut cursor)
+        .skip(fixed)
+        .any(|argument| matches!(context.resolver.type_of(argument), Some(Type::Primitive(kind)) if kind != "void"))
+}
+
 /// The file's dropped results: bad-practice findings at once, the rest for `Effects` to settle with the whole run.
 pub fn returns(context: &Context, effects: &Effects) {
     if context.wants(&[boxes::PATTERN]) {
@@ -254,7 +316,7 @@ pub fn returns(context: &Context, effects: &Effects) {
     let bad = context.wants(&[BAD_PRACTICE]);
     let side = context.wants(&[NO_SIDE_EFFECT]);
     if side {
-        effects.note(effects::summaries(context));
+        effects.note(effects::summaries(context, false));
         effects.refer(settle::referenced(context));
     }
     if !bad && !side {
@@ -263,7 +325,18 @@ pub fn returns(context: &Context, effects: &Effects) {
     let package = context.resolver.scope.package.clone();
     let mut seen = HashSet::new();
     let mut waiting = Vec::new();
-    for dropped in dropped_calls(context) {
+    let all = dropped_calls(context);
+    let mut crashes: std::collections::HashMap<usize, (u8, usize, usize)> = std::collections::HashMap::new();
+    for dropped in all.iter().filter(|dropped| array_clone(context, dropped)) {
+        if let Some((class, order)) = written_at(dropped.node) {
+            let first = crashes.entry(class).or_insert(order);
+            *first = (*first).min(order);
+        }
+    }
+    for dropped in all {
+        if written_at(dropped.node).is_some_and(|(class, order)| crashes.get(&class).is_some_and(|crash| order > *crash)) {
+            continue;
+        }
         let call = &dropped.call;
         let on = made_on(context, call);
         let from_source = context.resolver.index.from_source(&on);
@@ -288,7 +361,7 @@ pub fn returns(context: &Context, effects: &Effects) {
                 let place = format!("function:{full}|{package}@{full}");
                 context.report_listed(BAD_PRACTICE, dropped.node, dropped.line, message, place, 2, vec![full.clone(), label.clone()]);
             }
-            if !side || ignorable(context, call) {
+            if !side || ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) {
                 continue;
             }
             let priority = if lost_return(context, dropped.node, call) { 1 } else { 2 } + u8::from(covered);
