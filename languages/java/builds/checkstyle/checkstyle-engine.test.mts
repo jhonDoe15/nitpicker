@@ -141,17 +141,22 @@ describe('checkstyleOnEngine', () => {
     expect(ingestCheckstyle(xml, { root: path.dirname(plan.files) }).findings).toHaveLength(1);
   });
 
-  it('leaves module descriptors and files the engine reads differently to Checkstyle', () => {
+  it('skips module descriptors like Checkstyle and leaves files the engine reads differently', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const descriptor = path.join(path.dirname(a), 'module-info.java');
     writeFileSync(descriptor, 'module m {}\n');
     writeFileSync(b, Buffer.from([0x63, 0xe9, 0x0a]));
     writeFileSync(c, '\uFEFFclass C {}\n');
-    writeFileSync(plan.files, [a, b, c, descriptor].join('\n'));
+    const prefixed = path.join(path.dirname(a), 'Xmodule-info.java');
+    writeFileSync(prefixed, 'broken {{{\n');
+    writeFileSync(plan.files, [a, b, c, descriptor, prefixed].join('\n'));
     const { lists, run } = engineWriting([]);
-    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([b, c, descriptor]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([b, c]);
     expect(lists).toEqual([a]);
+    const report = readFileSync(plan.engineReport, 'utf8');
+    expect(report).toContain(path.basename(a));
+    expect(report).not.toContain('module-info');
   });
 
   it('leaves everything to Checkstyle when the engine skipped a file', () => {

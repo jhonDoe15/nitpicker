@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
@@ -108,10 +107,11 @@ function decodedText(file: string): { readonly text: string } | { readonly unrea
   }
 }
 
+function isFileNameFilteredByCheckstyle(file: string): boolean {
+  return file.endsWith('module-info.java');
+}
+
 function engineReads(file: string): boolean {
-  if (path.basename(file) === 'module-info.java') {
-    return false;
-  }
   const decoded = decodedText(file);
   return (
     'text' in decoded &&
@@ -167,7 +167,9 @@ function writeEngineReport(
 }
 
 function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): string[] {
-  const files = readFileSync(plan.files, 'utf8').split(LINE_BREAK).filter(Boolean);
+  const files = readFileSync(plan.files, 'utf8')
+    .split(LINE_BREAK)
+    .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
   const unparsed = new Set(files.filter((file) => !engineReads(file)));
   const sent = files.filter((file) => !unparsed.has(file));
   const list = `${plan.engineReport}.files.txt`;
