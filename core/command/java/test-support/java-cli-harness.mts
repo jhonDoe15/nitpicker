@@ -140,6 +140,7 @@ export function useMavenFixtures(runNitpickerCli: RunNitpickerCli): MavenFixture
   beforeEach(() => {
     vi.stubEnv('NITPICKER_MAVEN', fakeMavenRun.maven);
     vi.stubEnv('XDG_CACHE_HOME', fixtures.temporaryRoot('nitpicker-fake-cache-'));
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
   });
   afterEach(() => {
     vi.unstubAllEnvs();
