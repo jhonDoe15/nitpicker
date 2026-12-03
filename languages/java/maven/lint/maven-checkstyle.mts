@@ -63,8 +63,6 @@ const CHECKSTYLE = 'checkstyle';
 const CHECKSTYLE_XML = 'checkstyle.xml';
 const GOOGLE_CHECKS = 'google_checks.xml';
 
-// Reads the bundled Google checks straight from the pinned Checkstyle jar: a zip read in Node,
-// so a default run starts no JVM before the engine has answered.
 function bundledGoogleChecks(checkstyleJar: string | undefined): string {
   try {
     const text = readZip(checkstyleJar ?? '').text(GOOGLE_CHECKS);

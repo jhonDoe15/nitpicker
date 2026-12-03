@@ -24,8 +24,6 @@ function toolClasspaths(argumentsList: readonly string[]): void {
   }
 }
 
-// The Checkstyle tool resolves to a real jar named for the pinned version, because the
-// Maven lint step now reads google_checks.xml from it directly.
 function checkstyleJar(directory: string): string | undefined {
   const pom = path.join(directory, 'pom.xml');
   const version = existsSync(pom)
@@ -36,8 +34,11 @@ function checkstyleJar(directory: string): string | undefined {
   if (version === undefined) {
     return undefined;
   }
-  // Outside the staging directory, which the tools cache renames once resolved.
-  const jar = path.join(path.dirname(directory), '..', `checkstyle-${version}.jar`);
+  const base = path.resolve(directory, '../..');
+  const jar = path.resolve(base, `checkstyle-${version}.jar`);
+  if (!jar.startsWith(base + path.sep)) {
+    return undefined;
+  }
   writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
   return jar;
 }
