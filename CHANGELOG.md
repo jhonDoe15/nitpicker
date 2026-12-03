@@ -11,6 +11,67 @@ about your code is explained in [troubleshooting](https://github.com/jhonDoe15/n
 
 ## [Unreleased]
 
+## [0.1.0-rc.4] - 2026-12-03
+
+### Added
+
+- A native engine ships inside the package for Linux (x64, arm64), macOS (x64, arm64) and Windows
+  (x64). In Java runs it answers for the PMD rules, the SpotBugs and FindSecBugs patterns, Error
+  Prone checks, NullAway, Checkstyle and duplicate detection, and a tool whose checks it covers
+  completely is not started. In TypeScript runs it computes the structure metrics, the reuse facts,
+  the near-duplicate search and many of the lint rules (#2172, #2174, #2196, #2293, #2313, #2473,
+  #2505, #2608).
+- TypeScript and React rules for lifecycles, async work, leaked resources, wasted renders, stale
+  state updates, impure updaters and render side effects (#1894, #2158, #2162, #2397).
+- Rules for values, strings, parsing, web inputs, text, paths, URLs, numbers and escaping, in every
+  preset where they apply (#1896, #1897).
+- Rules for tests that fail by chance: shared mocks, leaked state, concurrent tests, ports, listing
+  order, wall-clock limits and temp paths shared between tests, in TypeScript, Java and Spring
+  (#2159, #2173, #2330, #2388).
+- Rules for work repeated in loops and calls in TypeScript, Java and Python, for recursion and
+  worklists without a guard, and for memory patterns in TypeScript tooling (#2305, #2370, #2392,
+  #2396, #2413).
+- Java concurrency and value rules, and Spring rules for proxies, transactions and caches (#2369,
+  #2409).
+- Rules for handler status codes, UTC dates and placeholders (#2161), and for tooling code: compiler
+  APIs, tool configs, batches and source scans (#2399).
+- Java runs scan for security issues and check tool licenses (#395).
+- A big run that crashes keeps its finished results and can be resumed (#1409).
+- The typed TypeScript checks run against the TypeScript 7 compiler (#2199, #2346).
+
+### Changed
+
+- Reports lead with the findings worth fixing (#1289).
+- Large projects run faster and in less memory: one memory budget across workspace projects, smaller
+  type-aware lint programs, warm tool JVMs shared on Gradle, findings streamed between processes,
+  and the coding-standards lint rules run through oxlint (#1410, #1415, #1964, #2037, #2063, #2079,
+  #2095, #2160, #2224, #2282, #2283, #2292, #2298, #2350, #2373).
+- Stricter rules that can fail code that passed before: shared-state, release-path, async, value,
+  equality and API-misuse bugs, and Java bugs that span files, such as an inherited `equals` across
+  modules (#1673, #1876, #1895, #1943).
+- `--fix` leaves safe code alone, and the maintainability and performance fixes keep behaviour when
+  applied in bulk (#1846, #1848, #1946, #1955, #1972).
+- Lint rules, types and test files follow the project's test runner (#284).
+- Test coverage counts only the code Vitest runs (#2800), and a change that removes tests widens the
+  coverage check only to the code those tests import (#2652, #2665).
+- The policy-change check is removed (#2193).
+
+### Fixed
+
+- False positives that rc.3 showed on real projects (#1416).
+- The TypeScript collection, reuse, async, fan-out, N+1 and ORM query rules (#1850, #1902, #1903).
+- Monorepos: member checks keep running for files outside the member and with a workspace Vitest
+  config, packages without a tsconfig use the workspace one, and type-aware lint resolves packages
+  hoisted to the workspace root (#1413, #2220, #2225).
+- Large Java builds: Gradle 9 with PIT, partial task failures, Maven and Error Prone wiring, PMD 7
+  node names and NUL characters in sources (#1981, #2326, #2329, #2360, #2364, #2377).
+- TypeScript adapter bugs that dropped a project's lint or dead-code findings (#2363).
+- A file ESLint cannot parse is noted instead of failing the run (#1944), `.yarn` is treated like
+  `node_modules` (#2295), and dependency-cruiser keeps running on `./module` imports and
+  `bundleDependencies: true` (#2157).
+- Several out-of-memory kills in one run are reported as one memory problem (#2436).
+- Runs that did not complete or wrote more than one report (#1414).
+
 ## [0.1.0-rc.3] - 2026-11-17
 
 ### Added
@@ -483,7 +544,8 @@ Other changes:
 - One agent skill per preset, shipped in the package.
 - Install from an attached tarball with a checksum, for versions that are not on npm.
 
-[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.3...HEAD
+[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.4...HEAD
+[0.1.0-rc.4]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.1
