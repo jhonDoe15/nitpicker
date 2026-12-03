@@ -234,19 +234,16 @@ impl Parser<'_> {
             if !self.end_tag_at(end) {
                 return Err(Error::Other);
             }
-            let (end_node, name, next) = self.end_tag(end)?;
-            if name.eq_ignore_ascii_case(&tag.name) {
-                let (lead, middle, tail) = trimmed(children);
-                let mut nodes = vec![start];
-                nodes.extend(lead);
-                if !middle.is_empty() {
-                    nodes.push(JNode::branch("HTML_CONTENT", middle));
-                }
-                nodes.extend(tail);
-                nodes.push(end_node);
-                return Ok((JNode::branch("HTML_ELEMENT", nodes), Vec::new(), next));
+            let (end_node, _, next) = self.end_tag(end)?;
+            let (lead, middle, tail) = trimmed(children);
+            let mut nodes = vec![start];
+            nodes.extend(lead);
+            if !middle.is_empty() {
+                nodes.push(JNode::branch("HTML_CONTENT", middle));
             }
-            return Err(Error::Other);
+            nodes.extend(tail);
+            nodes.push(end_node);
+            return Ok((JNode::branch("HTML_ELEMENT", nodes), Vec::new(), next));
         }
         let (plain, next) = self.plain(tag.next)?;
         let (lead, middle, mut tail) = trimmed(plain);
@@ -260,10 +257,15 @@ impl Parser<'_> {
         Ok((JNode::branch("HTML_ELEMENT", nodes), tail, next))
     }
 
-    /// Whether start and end tags of this name balance out after a start tag, counting `<name/>` as a start.
+    /// Whether start and end tags of this name balance out after a start tag, counting `<name/>` as a start. The
+    /// look-ahead gives up at the next block tag and, inside an inline tag, at the `}` that ends it. An element
+    /// that balances is closed by the first end tag of any name, as Checkstyle does.
     fn balanced(&self, mut at: usize, name: &str) -> bool {
         let mut depth = 1usize;
         while at < self.toks.len() {
+            if self.block_tag_at(at) || (self.inline.get() > 0 && self.ch(at) == Some('}')) {
+                return false;
+            }
             if self.ch(at) == Some('{') && self.ch(at + 1) == Some('@') {
                 let mut braces = 0usize;
                 while let Some(tok) = self.toks.get(at) {
