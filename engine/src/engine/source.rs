@@ -5,6 +5,8 @@ pub struct SourceFile {
     pub text: String,
     pub tree: Tree,
     pub names: Names,
+    /// Byte offsets in `text` of each `\n` that stands for a lone `\r` of the file as written.
+    pub lone_returns: Vec<usize>,
 }
 
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
@@ -31,19 +33,43 @@ pub struct Token {
 /// A source file's text as PMD and Checkstyle read it (both decode with the JDK, `super::encoding::decode_utf8`): no
 /// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts lines as if the mark were still there (#2164); the engine reports the true place.
 pub fn read_text(path: &std::path::Path) -> Option<String> {
-    let bytes = std::fs::read(path).ok()?;
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    Some(normalized(&super::encoding::decode_utf8(bytes)))
+    read_source(path, None).map(|(text, _)| text)
 }
 
 /// A source file's text in a character set other than UTF-8, as javac reads it: a byte order mark stays.
 pub fn read_text_in(path: &std::path::Path, set: Option<super::encoding::Charset>) -> Option<String> {
-    let Some(set) = set else { return read_text(path) };
-    Some(normalized(&super::encoding::decode(&std::fs::read(path).ok()?, set)))
+    read_source(path, set).map(|(text, _)| text)
 }
 
-pub fn normalized(text: &str) -> String {
-    if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text.to_string() }
+/// The normalized text of a file and where its lone carriage returns were (see `SourceFile::lone_returns`).
+pub fn read_source(path: &std::path::Path, set: Option<super::encoding::Charset>) -> Option<(String, Vec<usize>)> {
+    let bytes = std::fs::read(path).ok()?;
+    let decoded = match set {
+        Some(set) => super::encoding::decode(&bytes, set),
+        None => super::encoding::decode_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes)),
+    };
+    Some(normalize(&decoded))
+}
+
+/// Every line break becomes `\n`; the offsets of the ones that were a lone `\r` are returned beside the text.
+pub fn normalize(text: &str) -> (String, Vec<usize>) {
+    if !text.contains('\r') {
+        return (text.to_string(), Vec::new());
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut lone = Vec::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\r' {
+            if chars.next_if_eq(&'\n').is_none() {
+                lone.push(out.len());
+            }
+            out.push('\n');
+        } else {
+            out.push(c);
+        }
+    }
+    (out, lone)
 }
 
 impl SourceFile {
@@ -54,6 +80,21 @@ impl SourceFile {
             }
         }
         &self.text[node.byte_range()]
+    }
+    /// The text of a byte range as the file was written: a lone `\r` is back where `text` has a `\n` for it. Checkstyle
+    /// splits comment text on `\n` only, so a few of its checks see a lone `\r` as part of a line.
+    pub fn as_written(&self, range: std::ops::Range<usize>) -> std::borrow::Cow<'_, str> {
+        let from = self.lone_returns.partition_point(|&at| at < range.start);
+        let inside: Vec<usize> = self.lone_returns[from..].iter().copied().take_while(|&at| at < range.end).collect();
+        let mut text = std::borrow::Cow::Borrowed(&self.text[range.clone()]);
+        if !inside.is_empty() {
+            let mut owned = text.into_owned();
+            for at in inside {
+                owned.replace_range(at - range.start..at - range.start + 1, "\r");
+            }
+            text = std::borrow::Cow::Owned(owned);
+        }
+        text
     }
     pub fn line(&self, node: Node) -> usize {
         node.start_position().row + 1

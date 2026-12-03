@@ -84,5 +84,18 @@
   ["Encoding.java", "com.puppycrawl.tools.checkstyle.checks.coding.MultipleVariableDeclarationsCheck", 10, 3, "Only one variable definition per line allowed."],
   ["Encoding.java", "com.puppycrawl.tools.checkstyle.checks.coding.OneStatementPerLineCheck", 10, 47, "Only one statement per line allowed."],
   ["Encoding.java", "com.puppycrawl.tools.checkstyle.checks.coding.MultipleVariableDeclarationsCheck", 11, 3, "Only one variable definition per line allowed."],
-  ["Encoding.java", "com.puppycrawl.tools.checkstyle.checks.coding.OneStatementPerLineCheck", 11, 49, "Only one statement per line allowed."]
+  ["Encoding.java", "com.puppycrawl.tools.checkstyle.checks.coding.OneStatementPerLineCheck", 11, 49, "Only one statement per line allowed."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.TodoCommentCheck#TodoFormat", 41, 5, "The TODO tag must be written in capitals."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 10, 7, "Variable 'a' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 14, 7, "Variable 'b' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 18, 7, "Variable 'c' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 23, 7, "Variable 'd' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 28, 7, "Variable 'e' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 34, 7, "Variable 'f' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 39, 7, "Variable 'g' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 42, 7, "Variable 'h' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocContentLocationCheck", 3, 1, "Javadoc content should start from the next line after /**."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocContentLocationCheck", 7, 3, "Javadoc content should start from the next line after /**."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocContentLocationCheck", 12, 3, "Javadoc content should start from the next line after /**."],
+  ["LineBreaks.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.SummaryJavadocCheck", 16, 6, "Summary javadoc is missing."]
 ]

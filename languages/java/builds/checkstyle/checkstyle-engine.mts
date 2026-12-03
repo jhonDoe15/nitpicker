@@ -95,29 +95,15 @@ type EngineCall = {
 };
 
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
-const LONE_RETURN = /\r(?!\n)/u;
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-type FileRead = 'text' | 'byte-order-mark';
-
-function oneCharacterPerByte(bytes: Buffer): string {
-  return bytes.toString('latin1');
-}
-
-function readOf(file: string): { readonly kind: FileRead; readonly text: string } {
+function hasByteOrderMark(file: string): boolean {
   const bytes = readFileSync(file);
-  if (BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)) {
-    return { kind: 'byte-order-mark', text: '' };
-  }
-  return { kind: 'text', text: oneCharacterPerByte(bytes) };
+  return BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte);
 }
 
 function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
-}
-
-function isLeftToCheckstyle(read: { readonly kind: FileRead; readonly text: string }): boolean {
-  return LONE_RETURN.test(read.text);
 }
 
 function engineReport(list: string, out: string, call: EngineCall): unknown {
@@ -171,13 +157,8 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
   const files = readFileSync(plan.files, 'utf8')
     .split(LINE_BREAK)
     .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
-  const reads = files.map((file) => ({ file, read: readOf(file) }));
-  const unparsed = new Set(
-    reads.filter(({ read }) => isLeftToCheckstyle(read)).map(({ file }) => file),
-  );
-  const sent = reads
-    .filter(({ file, read }) => !unparsed.has(file) && read.kind !== 'byte-order-mark')
-    .map(({ file }) => file);
+  const unparsed = new Set<string>();
+  const sent = files.filter((file) => !hasByteOrderMark(file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
   const report = engineReport(list, `${plan.engineReport}.json`, call);

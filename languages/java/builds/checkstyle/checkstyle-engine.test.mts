@@ -141,7 +141,7 @@ describe('checkstyleOnEngine', () => {
     expect(ingestCheckstyle(xml, { root: path.dirname(plan.files) }).findings).toHaveLength(1);
   });
 
-  it('skips module descriptors like Checkstyle, keeps files that are not UTF-8 and leaves lone carriage returns', () => {
+  it('skips module descriptors like Checkstyle, sends files that are not UTF-8 or hold lone carriage returns to the engine', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const descriptor = path.join(path.dirname(a), 'module-info.java');
@@ -152,8 +152,8 @@ describe('checkstyleOnEngine', () => {
     writeFileSync(prefixed, 'broken {{{\n');
     writeFileSync(plan.files, [a, b, c, descriptor, prefixed].join('\n'));
     const { lists, run } = engineWriting([]);
-    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([c]);
-    expect(lists).toEqual([[a, b].join('\n')]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(lists).toEqual([[a, b, c].join('\n')]);
     const report = readFileSync(plan.engineReport, 'utf8');
     expect(report).toContain(path.basename(a));
     expect(report).not.toContain('module-info');
