@@ -9,7 +9,6 @@ use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
@@ -101,11 +100,11 @@ fn java_files(project: &Path, roots: &[String]) -> Vec<PathBuf> {
             if entry.path_is_symlink() {
                 leave(&format!("symbolic link {}", entry.path().display()));
             }
-            if entry.file_type().is_file() && entry.path().as_os_str().as_bytes().ends_with(b".java") {
+            if entry.file_type().is_file() && entry.path().as_os_str().as_encoded_bytes().ends_with(b".java") {
                 found.push(entry.into_path());
             }
         }
-        found.sort_by(|a, b| a.as_os_str().as_bytes().cmp(b.as_os_str().as_bytes()));
+        found.sort_by(|a, b| a.as_os_str().as_encoded_bytes().cmp(b.as_os_str().as_encoded_bytes()));
         files.extend(found);
     }
     files
