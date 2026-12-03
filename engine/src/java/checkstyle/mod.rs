@@ -45,27 +45,31 @@ fn run(file: &SourceFile, report: &mut Report) -> bool {
     tokens::check(file, report);
     let root = file.tree.root_node();
     for comment in javadoc_comments(&file.text) {
-        let Ok(parsed) = javadoc::parse(&comment.body, comment.line, comment.col + 3) else {
-            return false;
+        // Checkstyle parses only a comment that sits on a declaration, so a misplaced one never reports a parse error.
+        let Some(declaration) = position::documented(&file.text, root, &comment) else {
+            let text = "Javadoc comment is placed in the wrong location.".to_string();
+            report.at(
+                comment.line,
+                Some(comment.col),
+                &jdoc::source("InvalidJavadocPosition"),
+                text,
+            );
+            continue;
         };
-        match position::documented(&file.text, root, &comment) {
-            Some(declaration) => {
-                let doc = jdoc::Doc {
-                    file,
-                    comment: &comment,
-                    root: &parsed.root,
-                    declaration,
-                };
-                jdoc::check(&doc, report);
-            }
-            None => {
-                let text = "Javadoc comment is placed in the wrong location.".to_string();
-                report.at(
-                    comment.line,
-                    Some(comment.col),
-                    &jdoc::source("InvalidJavadocPosition"),
-                    text,
-                );
+        let parsed = javadoc::parse(&comment.body, comment.line, comment.col + 3);
+        let empty = javadoc::JNode::branch("JAVADOC_CONTENT", Vec::new());
+        let doc = jdoc::Doc {
+            file,
+            comment: &comment,
+            root: parsed.as_ref().map_or(&empty, |parsed| &parsed.root),
+            declaration,
+        };
+        match &parsed {
+            Ok(_) => jdoc::check(&doc, report),
+            Err(error) => {
+                if !jdoc::check_unparsed(&doc, error, report) {
+                    return false;
+                }
             }
         }
     }

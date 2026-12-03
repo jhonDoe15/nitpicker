@@ -1,4 +1,4 @@
-use super::{JNode, Parser, Result, Stop, flush, push_char, trimmed};
+use super::{Error, JNode, Parser, Result, Stop, flush, push_char, trimmed};
 
 const VOID: &[&str] = &[
     "area", "base", "basefont", "br", "col", "frame", "hr", "img", "input", "isindex", "link",
@@ -104,7 +104,7 @@ impl Parser<'_> {
                     next = self.attribute_value(end, &mut attribute)?;
                     attributes.push(JNode::branch("HTML_ATTRIBUTE", attribute));
                 }
-                _ => return Err(()),
+                _ => return Err(Error::Other),
             }
         }
     }
@@ -136,7 +136,7 @@ impl Parser<'_> {
                     match self.ch(index) {
                         Some(c) if c == quote => break,
                         Some(c) => value.push(c),
-                        None => return Err(()),
+                        None => return Err(Error::Other),
                     }
                     index += 1;
                 }
@@ -159,7 +159,7 @@ impl Parser<'_> {
                     index += 1;
                 }
             }
-            _ => return Err(()),
+            _ => return Err(Error::Other),
         }
         attribute.push(JNode::leaf("ATTRIBUTE_VALUE", &self.toks[start], value));
         Ok(index)
@@ -174,7 +174,7 @@ impl Parser<'_> {
         nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()));
         let after = self.spaces(next, &mut nodes);
         if self.ch(after) != Some('>') {
-            return Err(());
+            return Err(Error::Other);
         }
         nodes.push(JNode::leaf("TAG_CLOSE", &self.toks[after], ">".into()));
         Ok((JNode::branch("HTML_TAG_END", nodes), name, after + 1))
@@ -208,7 +208,7 @@ impl Parser<'_> {
         if self.balanced(tag.next, &tag.name) {
             let (children, end) = self.content(tag.next, Stop::Element)?;
             if !self.end_tag_at(end) {
-                return Err(());
+                return Err(Error::Other);
             }
             let (end_node, name, next) = self.end_tag(end)?;
             if name.eq_ignore_ascii_case(&tag.name) {
@@ -222,7 +222,7 @@ impl Parser<'_> {
                 nodes.push(end_node);
                 return Ok((JNode::branch("HTML_ELEMENT", nodes), Vec::new(), next));
             }
-            return Err(());
+            return Err(Error::Other);
         }
         let (plain, next) = self.plain(tag.next)?;
         let (lead, middle, mut tail) = trimmed(plain);

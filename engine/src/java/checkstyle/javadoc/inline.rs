@@ -1,4 +1,4 @@
-use super::{JNode, Parser, Result, flush, push_char};
+use super::{Error, JNode, Parser, Result, flush, push_char};
 
 impl Parser<'_> {
     pub fn inline_tag(&self, at: usize) -> Result<(JNode, usize)> {
@@ -23,7 +23,7 @@ impl Parser<'_> {
         if !name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
             || !name.chars().all(|c| c.is_ascii_alphanumeric())
         {
-            return Err(());
+            return Err(Error::Other);
         }
         nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()));
         let kind = match name.as_str() {
@@ -39,7 +39,7 @@ impl Parser<'_> {
                 index = self.spaces_into(index, &mut nodes);
                 if self.ch(index) == Some('}') {
                     if name != "value" {
-                        return Err(());
+                        return Err(Error::Other);
                     }
                 } else {
                     let (reference, next) = self.reference(index)?;
@@ -59,7 +59,11 @@ impl Parser<'_> {
             }
         };
         if self.ch(index) != Some('}') {
-            return Err(());
+            return Err(if index >= self.toks.len() {
+                Error::OpenInlineTag
+            } else {
+                Error::Other
+            });
         }
         nodes.push(JNode::leaf(
             "JAVADOC_INLINE_TAG_END",
@@ -75,7 +79,7 @@ impl Parser<'_> {
         let mut text = None;
         loop {
             let Some(tok) = self.toks.get(at) else {
-                return Err(());
+                return Err(Error::OpenInlineTag);
             };
             match tok.ch() {
                 Some('}') if depth == 0 => break,
@@ -124,7 +128,7 @@ impl Parser<'_> {
         let mut depth = 0usize;
         loop {
             let Some(tok) = self.toks.get(at) else {
-                return Err(());
+                return Err(Error::OpenInlineTag);
             };
             match tok.ch() {
                 Some('}') if depth == 0 => break,

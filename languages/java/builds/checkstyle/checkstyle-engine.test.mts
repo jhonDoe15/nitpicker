@@ -93,7 +93,7 @@ describe('engineCoversConfig', () => {
 });
 
 describe('checkstyleOnEngine', () => {
-  it('writes the findings as a Checkstyle report and leaves unreadable files to Checkstyle', () => {
+  it('writes the findings as a Checkstyle report and leaves files the engine could not parse to Checkstyle', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const { calls, run } = engineWriting(
@@ -141,17 +141,33 @@ describe('checkstyleOnEngine', () => {
     expect(ingestCheckstyle(xml, { root: path.dirname(plan.files) }).findings).toHaveLength(1);
   });
 
-  it('leaves module descriptors and files the engine reads differently to Checkstyle', () => {
+  it('skips module descriptors like Checkstyle, sends files that are not UTF-8 or hold lone carriage returns to the engine', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const descriptor = path.join(path.dirname(a), 'module-info.java');
     writeFileSync(descriptor, 'module m {}\n');
     writeFileSync(b, Buffer.from([0x63, 0xe9, 0x0a]));
-    writeFileSync(c, '\uFEFFclass C {}\n');
-    writeFileSync(plan.files, [a, b, c, descriptor].join('\n'));
+    writeFileSync(c, 'class C {}\r');
+    const prefixed = path.join(path.dirname(a), 'Xmodule-info.java');
+    writeFileSync(prefixed, 'broken {{{\n');
+    writeFileSync(plan.files, [a, b, c, descriptor, prefixed].join('\n'));
     const { lists, run } = engineWriting([]);
-    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([b, c, descriptor]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(lists).toEqual([[a, b, c].join('\n')]);
+    const report = readFileSync(plan.engineReport, 'utf8');
+    expect(report).toContain(path.basename(a));
+    expect(report).not.toContain('module-info');
+  });
+
+  it('answers a file with a byte-order mark with no rows, as Checkstyle aborts on it', () => {
+    const { plan, environment, sources } = setup(['checkstyle-all.xml']);
+    const [a = '', b = ''] = sources;
+    writeFileSync(b, '\uFEFFclass B {}\n');
+    writeFileSync(plan.files, [a, b].join('\n'));
+    const { lists, run } = engineWriting([]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
     expect(lists).toEqual([a]);
+    expect(readFileSync(plan.engineReport, 'utf8')).toContain(path.basename(b));
   });
 
   it('leaves everything to Checkstyle when the engine skipped a file', () => {

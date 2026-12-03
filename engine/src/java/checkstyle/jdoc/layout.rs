@@ -7,7 +7,7 @@ pub fn check(doc: &Doc, report: &mut Report) {
     leading_asterisks(doc, report);
 }
 
-fn content_location(doc: &Doc, report: &mut Report) {
+pub fn content_location(doc: &Doc, report: &mut Report) {
     let body = &doc.comment.body;
     if !body.contains('\n') {
         return;
@@ -17,7 +17,9 @@ fn content_location(doc: &Doc, report: &mut Report) {
             .trim_start_matches(|c: char| c == '*' || c.is_whitespace())
             .is_empty()
     };
-    let first = body.split('\n').position(|line| content(line));
+    // Checkstyle ends the first line at `\n`, so a lone `\r` after the opening joins the next line to it.
+    let written = doc.file.as_written(doc.comment.start + 3..doc.comment.end - 2);
+    let first = written.split('\n').position(|line| content(line));
     if first.is_none_or(|index| index == 1) {
         return;
     }

@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
@@ -95,28 +94,16 @@ type EngineCall = {
   readonly run: EngineStart;
 };
 
-const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const BYTE_ORDER_MARK = '\uFEFF';
-const LONE_RETURN = /\r(?!\n)/u;
+const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-function decodedText(file: string): { readonly text: string } | { readonly unreadable: true } {
-  try {
-    return { text: UTF8.decode(readFileSync(file)) };
-  } catch {
-    return { unreadable: true };
-  }
+function hasByteOrderMark(file: string): boolean {
+  const bytes = readFileSync(file);
+  return BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte);
 }
 
-function engineReads(file: string): boolean {
-  if (path.basename(file) === 'module-info.java') {
-    return false;
-  }
-  const decoded = decodedText(file);
-  return (
-    'text' in decoded &&
-    !(decoded.text.startsWith(BYTE_ORDER_MARK) || LONE_RETURN.test(decoded.text))
-  );
+function isFileNameFilteredByCheckstyle(file: string): boolean {
+  return file.endsWith('module-info.java');
 }
 
 function engineReport(list: string, out: string, call: EngineCall): unknown {
@@ -167,9 +154,11 @@ function writeEngineReport(
 }
 
 function engineFindings(plan: CheckstyleEnginePlan, config: string, call: EngineCall): string[] {
-  const files = readFileSync(plan.files, 'utf8').split(LINE_BREAK).filter(Boolean);
-  const unparsed = new Set(files.filter((file) => !engineReads(file)));
-  const sent = files.filter((file) => !unparsed.has(file));
+  const files = readFileSync(plan.files, 'utf8')
+    .split(LINE_BREAK)
+    .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
+  const unparsed = new Set<string>();
+  const sent = files.filter((file) => !hasByteOrderMark(file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
   const report = engineReport(list, `${plan.engineReport}.json`, call);

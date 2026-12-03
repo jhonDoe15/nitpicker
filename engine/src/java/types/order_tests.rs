@@ -36,7 +36,7 @@ fn expressions<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 fn types_do_not_depend_on_the_order_of_the_questions() {
     let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(SOURCE, &tree);
-    let file = SourceFile { path: "Shop.java".to_string(), text: SOURCE.to_string(), tree, names };
+    let file = SourceFile { path: "Shop.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };
     let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
     let scope = FileScope::of(&file);
     let mut all = vec![];
