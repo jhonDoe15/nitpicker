@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { useEffect(() => { setTimeout(() => onSave(), 10); }, [items]); return <div />; }

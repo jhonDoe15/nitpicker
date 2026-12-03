@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { window.alert(a); }, [a]); return <div />; }

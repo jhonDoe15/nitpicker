@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useData(() => { fetch(a); }); return <div />; }

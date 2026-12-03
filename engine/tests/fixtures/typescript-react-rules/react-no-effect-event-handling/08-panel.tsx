@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { useMemo(() => { onSave(); }, [items]); return <div />; }

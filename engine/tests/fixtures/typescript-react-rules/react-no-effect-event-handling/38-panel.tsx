@@ -1,0 +1,1 @@
+export function Panel({ value, onChange }) { const latest = useRef(onChange); useEffect(() => { latest.current(value); }, [value]); return <div />; }

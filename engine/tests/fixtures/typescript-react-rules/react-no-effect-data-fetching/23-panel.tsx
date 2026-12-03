@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { globalThis.fetch(a); }, [a]); return <div />; }

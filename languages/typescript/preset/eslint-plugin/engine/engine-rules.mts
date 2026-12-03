@@ -211,6 +211,13 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     { facts: (_filename, options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
   ],
   ['react-test-no-implementation-details', {}],
+  ['react-controlled-input', {}],
+  ['react-effect-needs-dependencies', {}],
+  ['react-field-has-label', {}],
+  ['react-no-effect-data-fetching', {}],
+  ['react-no-effect-derived-state', {}],
+  ['react-no-effect-event-handling', {}],
+  ['react-no-leaked-effect-resource', {}],
   [
     'react-mutation-drops-failure',
     {

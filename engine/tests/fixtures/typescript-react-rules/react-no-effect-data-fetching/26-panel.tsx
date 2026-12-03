@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useLayoutEffect(() => { fetch(a); }, [a]); return <div />; }

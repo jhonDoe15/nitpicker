@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); for (const [, setY] of pairs) { setY(a); } return <div />; }

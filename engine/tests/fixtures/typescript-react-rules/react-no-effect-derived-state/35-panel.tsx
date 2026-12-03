@@ -1,0 +1,1 @@
+import { createElement as useEffect } from 'react'; function Panel({ a }) { const [x, setX] = useState(0); useEffect(() => { setX(a); }, [a]); return <div />; }

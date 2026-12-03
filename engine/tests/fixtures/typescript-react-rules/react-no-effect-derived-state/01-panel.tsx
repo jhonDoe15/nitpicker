@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); const doubled = a * 2; return <div />; }

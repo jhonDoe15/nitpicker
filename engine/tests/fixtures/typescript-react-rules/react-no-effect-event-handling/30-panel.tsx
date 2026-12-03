@@ -1,0 +1,1 @@
+function useThing(onChange, value) { useEffect(() => { onChange(value); }, [value]); }
