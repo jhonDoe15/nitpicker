@@ -82,10 +82,6 @@ pub fn check_unparsed(doc: &Doc, error: &Error, report: &mut Report) -> bool {
 /// reported 1-based at its `<`, an unfinished construct 0-based at the closing `*/`.
 fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, &'static str)> {
     let comment = doc.comment;
-    let written = doc.file.as_written(comment.start..comment.end);
-    if written.match_indices('\r').any(|(at, _)| written.as_bytes().get(at + 1) != Some(&b'\n')) {
-        return None;
-    }
     let lines: Vec<&str> = comment.body.split('\n').collect();
     let (line, column, details) = match error {
         Error::StrayEndTag { line, col } => {
