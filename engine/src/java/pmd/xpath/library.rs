@@ -353,8 +353,8 @@ impl<'a, 't> Machine<'a, 't> {
                 None => matches!(name, "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"),
             },
             Type::Null => name.contains('.') || name.ends_with("[]"),
-            // A call of a void method is an Object for PMD.
-            Type::Primitive("void") => name == "java.lang.Object",
+            // PMD gives a call of a void method the type void, and it is also an Object there.
+            Type::Primitive("void") => name == "java.lang.Object" || name == "void",
             other => other.erased().name() == name,
         }
     }
