@@ -438,23 +438,43 @@ utility class, a private method that only a generated `toString` or delegate cal
 generated code keeps the class around it from being static, as in Error Prone. `tests/fixtures/errorprone-lombok-members`
 comes with its class files. Without class files these differences stay (#2583).
 
-Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine does
-not model these rewrites yet (#2723); with `--lombok` it lists each place as a `_LombokRewrite` row whose message
-names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave that file to Error Prone instead of
-guessing (#2584):
+Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
+three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
+rows for them:
+
+- Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
+  (`src/java/errorprone/lombok_javadoc.rs`). Lombok copies the comment to the accessor and strips the field's own:
+  sections such as `--- GETTER ---`, then `@return` lines for a getter and `@param` lines for the setter kinds, unless
+  the accessor took its text from a section; the new comment reports every position at the start of the field. Which
+  accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
+  the class already has it changes nothing.
+- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
+  a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
+  `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
+  nothing inside it is reported.
+
+Two `lombok.config` keys decide these, read as Lombok reads them from the source file's folder upwards
+(`lombok_config.rs`): `lombok.nonNull.exceptionType` (only the throwing kinds are modelled) and
+`lombok.addSuppressWarnings`. The rest is not modelled; with `--lombok` the engine lists each place as a
+`_LombokRewrite` row whose message names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave
+that file to Error Prone instead of guessing (#2584):
 
 - `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
   try/catch, a try/finally, a synchronized block or lock calls.
-- `NonNull` on a parameter or record component: a null check before the written statements.
+- `NonNull` on a record component, in a type-use position (`String @NonNull []`), on a varargs parameter that gets
+  a check, or with `exceptionType` set to `JDK`, `Guava` or `Assertion`: Error Prone reports on the check Lombok
+  writes at the annotation's position there.
 - `ExtensionMethod` and `Helper`: calls rewritten to static calls or to a helper instance.
-- `Builder.Default` and `Getter(lazy)`: the field's initializer moved into a generated method.
+- `Getter(lazy)`: the field's initializer moved into a generated method.
+- `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
+  `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
 - `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
-- `Javadoc`: a field with a doc comment that gets a getter, setter, wither or builder setter. Lombok copies the
-  comment to the accessor and strips sections and `@param` or `@return` lines from the field's own; Error Prone
-  then reports every finding in that comment at the start of the field. Static fields, and fields Lombok's
-  class-level annotations skip, are not listed, because Lombok writes no accessor for them and leaves their comment
-  alone: names starting with `$`, final fields for `@Setter`, and initialized final fields for `@With` and `@Builder`.
+- `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
+  declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
+  fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for
+  `@Setter`, and initialized final fields for `@With` and `@Builder`.
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
 
@@ -479,27 +499,26 @@ check the engine ran. NullAway stays on Error Prone for these sets, since the co
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
-Measured on 2026-11-27 with the class files and the rewrite rows (#2583, #2584; all ported checks, NullAway off;
-findings same / only Error Prone / only engine / other sentence). The findings only from Error Prone sit on a class
-annotation at the start of a file without a package statement, except one `NonCanonicalType` that does not depend on
-Lombok (#2724); the other sentences are Error Prone fixes printed from positions Lombok moved. Lombok 1.18.36 shares
-the annotations it copies from a field to the accessors and constructors it writes, so Error Prone reports a
-`UnnecessarilyFullyQualified` on a written `@lombok.NonNull` at the generated position: the 12 findings only from
-the engine there. The range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
+Measured on 2026-12-03 with the class files, the modelled rewrites and the rewrite rows (#2583, #2584, #2723; all
+ported checks, NullAway off; findings same / only Error Prone / only engine / other sentence). The findings only from
+Error Prone sit on a class annotation at the start of a file without a package statement, except one
+`NonCanonicalType` that does not depend on Lombok; the one finding only from the engine is a `NonCanonicalType` on
+`a.new B(s) {}`, also not Lombok's (#2724); the other sentences are Error Prone fixes printed from
+positions Lombok moved. Modelling doc comments, `@NonNull` checks and `@Builder.Default` moved 28 files from Error
+Prone to the engine in each version (85 to 57 left). Lombok 1.18.36 shares the annotations it copies from a field to
+the accessors and constructors it writes, so Error Prone reports a `UnnecessarilyFullyQualified` on a written
+`@lombok.NonNull` at the generated position; the range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
 
 | Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings | Inside generated code |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| 1.18.36 | 269 | 85 | 61 | 227 | 1254 / 62 / 12 / 10 | 592 |
-| 1.18.38 | 270 | 85 | 61 | 235 | 1269 / 57 / 0 / 10 | 582 |
-| 1.18.40 | 271 | 85 | 61 | 235 | 1274 / 58 / 0 / 10 | 583 |
-| 1.18.42 | 280 | 85 | 61 | 244 | 1385 / 58 / 0 / 10 | 583 |
-| 1.18.44 | 282 | 85 | 61 | 245 | 1373 / 59 / 0 / 12 | 584 |
-| 1.18.46 | 286 | 85 | 61 | 248 | 1380 / 62 / 0 / 12 | 593 |
-| 1.18.48 | 289 | 85 | 63 | 248 | 1377 / 66 / 0 / 12 | 593 |
+| 1.18.38 | 300 | 57 | 61 | 261 | 1420 / 61 / 1 / 10 | 716 |
+| 1.18.40 | 301 | 57 | 61 | 261 | 1425 / 62 / 1 / 10 | 717 |
+| 1.18.46 | 316 | 57 | 61 | 274 | 1531 / 66 / 1 / 12 | 727 |
+| 1.18.48 | 319 | 57 | 63 | 274 | 1528 / 70 / 1 / 12 | 727 |
 
-Error Prone's own rows on the 351 files that compile alone in all seven (rewrite rows aside) are the same for 1.18.40 and 1.18.42 and for 1.18.44 and
-1.18.46; each other step changes some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, from 1.18.46 to
-1.18.48).
+Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
+and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes
+some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, from 1.18.46 to 1.18.48).
 
 
 ## SpotBugs patterns

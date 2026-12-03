@@ -156,12 +156,58 @@ impl<'c, 'a> Scanner<'c, 'a> {
         self.enclosing.push(node.id());
         self.truths_in_method.push(Vec::new());
         self.falsehoods_in_method.push(Vec::new());
-        self.visit_children(node);
+        let checked = self.lombok_checked(node);
+        if checked.is_empty() {
+            self.visit_children(node);
+        } else {
+            self.visit_with_checks(node, checked);
+        }
         self.enclosing.pop();
         let truths = self.truths_in_method.pop().unwrap_or_default();
         let falsehoods = self.falsehoods_in_method.pop().unwrap_or_default();
         self.truths.remove(&unique(&truths));
         self.falsehoods.remove(&unique(&falsehoods));
+    }
+
+    /// The `x == null` conditions of the null checks Lombok writes at the start of the method (`lombok_nonnull`).
+    fn lombok_checked(&self, node: Node<'c>) -> Vec<Ce> {
+        if !self.context.resolver.index.lombok || node.kind() == "lambda_expression" {
+            return Vec::new();
+        }
+        let parameters = super::lombok_nonnull::checked_parameters(self.context, node).unwrap_or_default();
+        let null = Ce { key: "null".to_string(), shown: "null".to_string(), ..Default::default() };
+        let equals = |ce: Ce| {
+            let (first, second) = if ce.key <= null.key { (&ce, &null) } else { (&null, &ce) };
+            Ce { key: format!("E({},{})", first.key, second.key), shown: format!("{} equals null", ce.shown), ident: true, ..Default::default() }
+        };
+        parameters.into_iter().filter_map(|parameter| self.constants.parameter(parameter)).map(equals).collect()
+    }
+
+    /// The method with Lombok's null checks in place: they follow a `this(...)` or `super(...)` call and end the
+    /// method when the parameter is null, so the rest of it knows each is not.
+    fn visit_with_checks(&mut self, node: Node<'c>, checked: Vec<Ce>) {
+        let body = node.child_by_field_name("body");
+        for child in children(node) {
+            if !child.is_named() || child.kind().ends_with("comment") {
+                continue;
+            }
+            if body.is_none_or(|body| body.id() != child.id()) {
+                self.visit(child);
+                continue;
+            }
+            let mut pending = Some(checked.clone());
+            for statement in children(child).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")) {
+                if statement.kind() != "explicit_constructor_invocation" {
+                    if let Some(facts) = pending.take() {
+                        self.falsehoods.add(&facts);
+                        if let Some(last) = self.falsehoods_in_method.last_mut() {
+                            last.extend(facts);
+                        }
+                    }
+                }
+                self.visit(statement);
+            }
+        }
     }
 
     /// After a `return` or `throw` that ends the branch of an `if`, the rest of the method knows the other branch was taken.

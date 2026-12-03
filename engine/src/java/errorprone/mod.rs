@@ -352,6 +352,9 @@ pub mod call_audit;
 mod processor_audit;
 mod processor_shapes;
 mod processor_values;
+mod lombok_config;
+mod lombok_javadoc;
+mod lombok_nonnull;
 mod lombok_rewrites;
 
 use super::types::project::JavaProject;
@@ -1237,9 +1240,12 @@ impl ErrorProne {
             profile::add(checks.iter().map(|(name, _)| *name).zip(spent).chain(file_spent));
         }
         let rewrites = if project.index.lombok { lombok_rewrites::rewrites(&context, file.tree.root_node()) } else { Vec::new() };
+        let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
+        let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
         let handed = context.handed.take();
         let mut found = context.out.into_inner();
+        found.retain(|finding| !moved.iter().any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to));
         for (rewrite, (line, column)) in rewrites.into_iter().zip(places) {
             found.push(Finding {
                 file: file.path.clone(),
