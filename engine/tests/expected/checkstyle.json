@@ -833,5 +833,7 @@
   ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 68, 7, "Variable 'k13' must be private, with an accessor if callers need it. Use a record for plain data."],
   ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 73, 7, "Variable 'k14' must be private, with an accessor if callers need it. Use a record for plain data."],
   ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 78, 7, "Variable 'k15' must be private, with an accessor if callers need it. Use a record for plain data."],
-  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 83, 7, "Variable 'k16' must be private, with an accessor if callers need it. Use a record for plain data."]
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 83, 7, "Variable 'k16' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocParams.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.NonEmptyAtclauseDescriptionCheck", 8, 0, "At-clause should have a non-empty description."],
+  ["JavadocParams.java", "com.puppycrawl.tools.checkstyle.checks.javadoc.NonEmptyAtclauseDescriptionCheck", 29, 0, "At-clause should have a non-empty description."]
 ]

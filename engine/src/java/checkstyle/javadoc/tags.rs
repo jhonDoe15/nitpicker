@@ -48,10 +48,7 @@ impl Parser<'_> {
                     word.push(c);
                     index += 1;
                 }
-                if word.starts_with('<') {
-                    if self.ch(index) != Some('>') {
-                        return Err(Error::Other);
-                    }
+                if word.starts_with('<') && self.ch(index) == Some('>') {
                     word.push('>');
                     index += 1;
                 }
