@@ -1,6 +1,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
+import { GOOGLE_CHECKS } from './fake-jdk.mts';
 
 type MavenAnswer = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
@@ -15,9 +17,29 @@ function toolClasspaths(argumentsList: readonly string[]): void {
   touch(jar);
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      touch(path.join(directory, entry.name, 'classpath.txt'), jar);
+      const own =
+        entry.name === 'checkstyle' ? checkstyleJar(path.join(directory, entry.name)) : jar;
+      touch(path.join(directory, entry.name, 'classpath.txt'), own ?? jar);
     }
   }
+}
+
+// The Checkstyle tool resolves to a real jar named for the pinned version, because the
+// Maven lint step now reads google_checks.xml from it directly.
+function checkstyleJar(directory: string): string | undefined {
+  const pom = path.join(directory, 'pom.xml');
+  const version = existsSync(pom)
+    ? /<groupId>com\.puppycrawl\.tools<\/groupId><artifactId>checkstyle<\/artifactId>\s*<version>([^<]+)</u.exec(
+        readFileSync(pom, 'utf8'),
+      )?.[1]
+    : undefined;
+  if (version === undefined) {
+    return undefined;
+  }
+  // Outside the staging directory, which the tools cache renames once resolved.
+  const jar = path.join(path.dirname(directory), '..', `checkstyle-${version}.jar`);
+  writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
+  return jar;
 }
 
 function classesOf(sourceRoot: string, classesRoot: string): void {
