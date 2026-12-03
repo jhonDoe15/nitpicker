@@ -93,7 +93,13 @@ pub fn javadoc(context: &Context, node: Node) {
         _ => return,
     };
     let Some(written) = comment_before(context, declaration) else { return };
-    let Some(comment) = Comment::of(context.text(written), written.start_byte()) else { return };
+    let Some(mut comment) = Comment::of(context.text(written), written.start_byte()) else { return };
+    if element == Element::Variable && declaration.kind() == "field_declaration" && context.resolver.index.lombok {
+        match super::lombok_javadoc::field_doc(context, declaration, &comment) {
+            super::lombok_javadoc::FieldDoc::Rewritten(rewritten) => comment = rewritten,
+            super::lombok_javadoc::FieldDoc::Kept | super::lombok_javadoc::FieldDoc::Unknown => {}
+        }
+    }
     let doc = parse(&comment);
     let documented = Documented { context, node, start: declaration.start_byte(), element, comment, doc };
     empty_block_tag(&documented);
