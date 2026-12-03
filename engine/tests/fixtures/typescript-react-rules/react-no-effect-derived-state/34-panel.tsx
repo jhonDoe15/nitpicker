@@ -1,0 +1,1 @@
+import * as Preact from 'preact/hooks'; function Panel({ a }) { const [x, setX] = Preact.useState(0); Preact.useEffect(() => { setX(a); }, [a]); return <div />; }

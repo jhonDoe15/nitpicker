@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { React.useEffect(() => { onSave(); onClose(); }, [items]); return <div />; }

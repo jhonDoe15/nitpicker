@@ -1,0 +1,1 @@
+export function Panel({ value, onChange: report = noop }) { useEffect(() => { report(value); }, [value]); return <div />; }

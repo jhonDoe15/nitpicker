@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { setTitle(a); }, [a]); return <div />; }

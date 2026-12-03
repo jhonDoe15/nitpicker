@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { axios({ url: a }); }, [a]); return <div />; }

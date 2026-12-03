@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { useLayoutEffect(() => { onClose(); }, [items]); return <div />; }

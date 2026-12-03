@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { fetch(a).then((response) => response.json()); }, [a]); return <div />; }

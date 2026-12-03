@@ -1,0 +1,1 @@
+export function Panel({ value, notify }) { useEffect(() => { notify(value); }, [value, notify]); return <div />; }

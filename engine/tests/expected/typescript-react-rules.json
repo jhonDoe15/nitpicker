@@ -1,0 +1,1451 @@
+[
+ [
+  "react-controlled-input/01-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  35
+ ],
+ [
+  "react-controlled-input/02-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  29
+ ],
+ [
+  "react-controlled-input/03-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  29
+ ],
+ [
+  "react-controlled-input/04-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  27
+ ],
+ [
+  "react-controlled-input/05-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  10
+ ],
+ [
+  "react-controlled-input/06-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  22
+ ],
+ [
+  "react-controlled-input/07-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  38
+ ],
+ [
+  "react-controlled-input/08-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  36
+ ],
+ [
+  "react-controlled-input/09-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  42
+ ],
+ [
+  "react-controlled-input/17-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  38
+ ],
+ [
+  "react-controlled-input/18-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  34
+ ],
+ [
+  "react-controlled-input/19-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  26
+ ],
+ [
+  "react-controlled-input/20-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  9
+ ],
+ [
+  "react-controlled-input/23-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  21
+ ],
+ [
+  "react-controlled-input/25-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  24
+ ],
+ [
+  "react-controlled-input/25-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  24
+ ],
+ [
+  "react-controlled-input/26-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  20
+ ],
+ [
+  "react-controlled-input/26-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  20
+ ],
+ [
+  "react-controlled-input/27-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  32
+ ],
+ [
+  "react-controlled-input/27-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  32
+ ],
+ [
+  "react-controlled-input/28-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  23
+ ],
+ [
+  "react-controlled-input/28-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  23
+ ],
+ [
+  "react-controlled-input/29-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  34
+ ],
+ [
+  "react-controlled-input/29-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  34
+ ],
+ [
+  "react-controlled-input/30-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  36
+ ],
+ [
+  "react-controlled-input/30-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  36
+ ],
+ [
+  "react-controlled-input/31-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  23
+ ],
+ [
+  "react-controlled-input/31-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  23
+ ],
+ [
+  "react-controlled-input/32-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  19
+ ],
+ [
+  "react-controlled-input/32-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  19
+ ],
+ [
+  "react-controlled-input/33-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "Pass either `value` (controlled, with `onChange`) or `defaultValue` (uncontrolled), not both. An exception fits only when a form library needs both on this field.",
+  1,
+  52
+ ],
+ [
+  "react-controlled-input/33-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  52
+ ],
+ [
+  "react-controlled-input/34-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "Pass either `value` (controlled, with `onChange`) or `defaultValue` (uncontrolled), not both. An exception fits only when a form library needs both on this field.",
+  1,
+  40
+ ],
+ [
+  "react-controlled-input/34-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  40
+ ],
+ [
+  "react-controlled-input/35-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "Pass either `value` (controlled, with `onChange`) or `defaultValue` (uncontrolled), not both. An exception fits only when a form library needs both on this field.",
+  1,
+  37
+ ],
+ [
+  "react-controlled-input/35-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  37
+ ],
+ [
+  "react-controlled-input/36-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  32
+ ],
+ [
+  "react-controlled-input/36-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  32
+ ],
+ [
+  "react-controlled-input/37-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  1,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  32
+ ],
+ [
+  "react-effect-needs-dependencies/03-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  21,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  37
+ ],
+ [
+  "react-effect-needs-dependencies/11-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  6,
+  36,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  6,
+  48
+ ],
+ [
+  "react-effect-needs-dependencies/11-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  49
+ ],
+ [
+  "react-effect-needs-dependencies/12-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  6,
+  21,
+  "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  37
+ ],
+ [
+  "react-effect-needs-dependencies/20-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  21,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  32
+ ],
+ [
+  "react-effect-needs-dependencies/21-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  30,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  41
+ ],
+ [
+  "react-effect-needs-dependencies/21-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  52,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  63
+ ],
+ [
+  "react-effect-needs-dependencies/22-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  61,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  77
+ ],
+ [
+  "react-effect-needs-dependencies/23-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  38
+ ],
+ [
+  "react-effect-needs-dependencies/24-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  61
+ ],
+ [
+  "react-effect-needs-dependencies/27-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  40,
+  "This effect has no dependency array, so it runs after every render, and it calls `setPage`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  72
+ ],
+ [
+  "react-effect-needs-dependencies/28-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setValue`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  36
+ ],
+ [
+  "react-effect-needs-dependencies/28-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  21,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  32
+ ],
+ [
+  "react-effect-needs-dependencies/29-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setValue`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  50
+ ],
+ [
+  "react-effect-needs-dependencies/29-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  46
+ ],
+ [
+  "react-effect-needs-dependencies/30-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `dispatch`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  58
+ ],
+ [
+  "react-effect-needs-dependencies/31-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setFilterValues`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  48
+ ],
+ [
+  "react-effect-needs-dependencies/31-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  6,
+  21,
+  "Do not call `setFilterValues` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  44
+ ],
+ [
+  "react-effect-needs-dependencies/32-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setFilterValues`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  61
+ ],
+ [
+  "react-effect-needs-dependencies/32-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  46,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  57
+ ],
+ [
+  "react-effect-needs-dependencies/32-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  6,
+  21,
+  "Do not call `setFilterValues` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  44
+ ],
+ [
+  "react-effect-needs-dependencies/33-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setValue`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  42
+ ],
+ [
+  "react-effect-needs-dependencies/33-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  38
+ ],
+ [
+  "react-effect-needs-dependencies/34-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setValue`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  60
+ ],
+ [
+  "react-effect-needs-dependencies/34-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  45,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  56
+ ],
+ [
+  "react-effect-needs-dependencies/35-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  6,
+  3,
+  "This effect has no dependency array, so it runs after every render, and it calls `setFilterValues`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  6,
+  83
+ ],
+ [
+  "react-effect-needs-dependencies/35-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  6,
+  56,
+  "Do not call `setFilterValues` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  79
+ ],
+ [
+  "react-field-has-label/28-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  10
+ ],
+ [
+  "react-field-has-label/29-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  41
+ ],
+ [
+  "react-field-has-label/30-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  26
+ ],
+ [
+  "react-field-has-label/31-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  22
+ ],
+ [
+  "react-field-has-label/32-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  27
+ ],
+ [
+  "react-field-has-label/33-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  13
+ ],
+ [
+  "react-field-has-label/34-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  9
+ ],
+ [
+  "react-field-has-label/35-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  6,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  15
+ ],
+ [
+  "react-field-has-label/36-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  10,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  19
+ ],
+ [
+  "react-field-has-label/37-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  13,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  22
+ ],
+ [
+  "react-field-has-label/38-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  13,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  22
+ ],
+ [
+  "react-field-has-label/39-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  26,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  44
+ ],
+ [
+  "react-field-has-label/40-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  12,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  21
+ ],
+ [
+  "react-field-has-label/40-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  3,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  12
+ ],
+ [
+  "react-field-has-label/41-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  1,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  20
+ ],
+ [
+  "react-field-has-label/42-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  39,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  58
+ ],
+ [
+  "react-field-has-label/43-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  39,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  58
+ ],
+ [
+  "react-no-effect-data-fetching/16-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  66
+ ],
+ [
+  "react-no-effect-data-fetching/17-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  54
+ ],
+ [
+  "react-no-effect-data-fetching/18-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  76,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  84
+ ],
+ [
+  "react-no-effect-data-fetching/19-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  58
+ ],
+ [
+  "react-no-effect-data-fetching/20-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  63
+ ],
+ [
+  "react-no-effect-data-fetching/21-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  56
+ ],
+ [
+  "react-no-effect-data-fetching/22-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  61
+ ],
+ [
+  "react-no-effect-data-fetching/23-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  65
+ ],
+ [
+  "react-no-effect-data-fetching/24-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  59
+ ],
+ [
+  "react-no-effect-data-fetching/25-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  46,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  66
+ ],
+ [
+  "react-no-effect-data-fetching/26-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  52,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  60
+ ],
+ [
+  "react-no-effect-data-fetching/27-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  58,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  66
+ ],
+ [
+  "react-no-effect-data-fetching/28-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  89,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  97
+ ],
+ [
+  "react-no-effect-data-fetching/29-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  73,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  1,
+  81
+ ],
+ [
+  "react-no-effect-derived-state/04-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  1,
+  106,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  1,
+  119
+ ],
+ [
+  "react-no-effect-derived-state/24-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  73,
+  "Do not call `setX` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  80
+ ],
+ [
+  "react-no-effect-derived-state/36-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  84
+ ],
+ [
+  "react-no-effect-derived-state/36-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  86,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  93
+ ],
+ [
+  "react-no-effect-derived-state/37-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  88
+ ],
+ [
+  "react-no-effect-derived-state/38-panel.tsx",
+  "nitpicker/react-effect-needs-dependencies",
+  1,
+  59,
+  "This effect has no dependency array, so it runs after every render, and it calls `setX`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once.",
+  1,
+  88
+ ],
+ [
+  "react-no-effect-derived-state/38-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  84
+ ],
+ [
+  "react-no-effect-derived-state/39-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  84
+ ],
+ [
+  "react-no-effect-derived-state/40-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  86,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  93
+ ],
+ [
+  "react-no-effect-derived-state/41-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  83,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  90
+ ],
+ [
+  "react-no-effect-derived-state/42-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  83,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  90
+ ],
+ [
+  "react-no-effect-derived-state/43-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  89,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  96
+ ],
+ [
+  "react-no-effect-derived-state/44-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  76,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  83
+ ],
+ [
+  "react-no-effect-derived-state/45-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  108,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  115
+ ],
+ [
+  "react-no-effect-derived-state/46-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  96,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  107
+ ],
+ [
+  "react-no-effect-derived-state/47-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  95,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  106
+ ],
+ [
+  "react-no-effect-derived-state/48-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  104,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  115
+ ],
+ [
+  "react-no-effect-derived-state/49-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  96,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  103
+ ],
+ [
+  "react-no-effect-derived-state/50-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  142,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  149
+ ],
+ [
+  "react-no-effect-derived-state/51-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  106,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  113
+ ],
+ [
+  "react-no-effect-derived-state/52-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  125,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  132
+ ],
+ [
+  "react-no-effect-derived-state/53-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  101
+ ],
+ [
+  "react-no-effect-derived-state/54-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-derived-state/55-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-derived-state/56-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-derived-state/57-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  92
+ ],
+ [
+  "react-no-effect-derived-state/58-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-derived-state/59-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  89
+ ],
+ [
+  "react-no-effect-derived-state/60-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not copy browser storage into state from an effect: read it during render with `useSyncExternalStore(subscribe, () => localStorage.getItem(key))`, which also follows changes from other tabs. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  112
+ ],
+ [
+  "react-no-effect-derived-state/61-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  1,
+  77,
+  "Do not copy browser storage into state from an effect: read it during render with `useSyncExternalStore(subscribe, () => localStorage.getItem(key))`, which also follows changes from other tabs. An exception fits only when this effect synchronizes with an external system.",
+  1,
+  127
+ ],
+ [
+  "react-no-effect-derived-state/99-caught.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  5,
+  35,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  5,
+  44
+ ],
+ [
+  "react-no-effect-event-handling/24-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  71,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  84
+ ],
+ [
+  "react-no-effect-event-handling/25-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  95,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  108
+ ],
+ [
+  "react-no-effect-event-handling/26-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  77,
+  "Do not call `onClose` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  86
+ ],
+ [
+  "react-no-effect-event-handling/27-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  50,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  64
+ ],
+ [
+  "react-no-effect-event-handling/28-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  77,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-event-handling/28-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  87,
+  "Do not call `onClose` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  96
+ ],
+ [
+  "react-no-effect-event-handling/29-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  85,
+  "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  100
+ ],
+ [
+  "react-no-effect-event-handling/30-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  56,
+  "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  71
+ ],
+ [
+  "react-no-effect-event-handling/31-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  71,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  79
+ ],
+ [
+  "react-no-effect-event-handling/32-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  71,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  79
+ ],
+ [
+  "react-no-effect-event-handling/33-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  72,
+  "Do not call `report` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  85
+ ],
+ [
+  "react-no-effect-event-handling/34-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  79,
+  "Do not call `report` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  92
+ ],
+ [
+  "react-no-effect-event-handling/35-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  86,
+  "Do not call `report` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  94
+ ],
+ [
+  "react-no-effect-event-handling/36-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  71,
+  "Do not call `save` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  77
+ ],
+ [
+  "react-no-effect-event-handling/37-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  62,
+  "Do not call `notify` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  75
+ ],
+ [
+  "react-no-effect-event-handling/38-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  97,
+  "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  118
+ ],
+ [
+  "react-no-effect-event-handling/39-panel.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  1,
+  95,
+  "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  1,
+  124
+ ],
+ [
+  "react-no-leaked-effect-resource/33-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  36,
+  "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  54
+ ],
+ [
+  "react-no-leaked-effect-resource/34-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  36,
+  "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  54
+ ],
+ [
+  "react-no-leaked-effect-resource/35-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  42,
+  "`new EventSource(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  69
+ ],
+ [
+  "react-no-leaked-effect-resource/36-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  21,
+  "`new MutationObserver(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.disconnect()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  52
+ ],
+ [
+  "react-no-leaked-effect-resource/37-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  36,
+  "`new Worker(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.terminate()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  51
+ ],
+ [
+  "react-no-leaked-effect-resource/38-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  37,
+  "`new BroadcastChannel(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  65
+ ],
+ [
+  "react-no-leaked-effect-resource/39-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  36,
+  "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  54
+ ],
+ [
+  "react-no-leaked-effect-resource/40-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  21,
+  "`navigator.geolocation.watchPosition(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `navigator.geolocation.clearWatch(id)`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  67
+ ],
+ [
+  "react-no-leaked-effect-resource/41-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  32,
+  "`navigator.geolocation.watchPosition(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `navigator.geolocation.clearWatch(id)`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  85
+ ],
+ [
+  "react-no-leaked-effect-resource/42-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  38,
+  "`new PerformanceObserver(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.disconnect()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  72
+ ],
+ [
+  "react-no-leaked-effect-resource/43-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  38,
+  "`new ReportingObserver(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.disconnect()`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  81
+ ],
+ [
+  "react-no-leaked-effect-resource/44-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  21,
+  "`navigator.geolocation.watchPosition(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `navigator.geolocation.clearWatch(id)`. An exception fits only when the resource closes itself or must outlive the component.",
+  5,
+  68
+ ],
+ [
+  "react-no-leaked-effect-resource/45-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  88,
+  "This `requestAnimationFrame` loop schedules itself again on every frame and nothing in the effect cancels it, so it keeps running after the component unmounts. Keep the frame id and return a cleanup that calls `cancelAnimationFrame(id)`.",
+  5,
+  94
+ ],
+ [
+  "react-no-leaked-effect-resource/46-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  104,
+  "This `requestAnimationFrame` loop schedules itself again on every frame and nothing in the effect cancels it, so it keeps running after the component unmounts. Keep the frame id and return a cleanup that calls `cancelAnimationFrame(id)`.",
+  5,
+  131
+ ],
+ [
+  "react-no-leaked-effect-resource/47-panel.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  5,
+  91,
+  "This `requestAnimationFrame` loop schedules itself again on every frame and nothing in the effect cancels it, so it keeps running after the component unmounts. Keep the frame id and return a cleanup that calls `cancelAnimationFrame(id)`.",
+  5,
+  97
+ ],
+ [
+  "react-no-leaked-effect-resource/9a-caught.tsx",
+  "nitpicker/react-no-leaked-effect-resource",
+  3,
+  27,
+  "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
+  3,
+  42
+ ]
+]

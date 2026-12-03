@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { api.client.get(a); }, [a]); return <div />; }

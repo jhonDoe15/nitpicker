@@ -4,6 +4,11 @@
 //! differences, which the engine never reports. Both come from `parity/errorprone/lombok/corpus.py expected`.
 //! `fixtures/errorprone-lombok-members` comes with the class files javac and Lombok wrote for it
 //! (`errorprone-lombok-members-classes`): the engine reads the members Lombok added from them.
+//! `fixtures/errorprone-lombok-modelled` (with `errorprone-lombok-modelled-classes`) uses the rewrites the engine
+//! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters
+//! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
+//! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
+//! position with generated code; `shop/jdk` configures `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
 //! `fixtures/errorprone-lombok-rewrites` uses each Lombok feature that rewrites written code in a way the engine does
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
 use std::collections::BTreeMap;
@@ -119,7 +124,6 @@ fn rewrite_rows(fixture: &str) -> Vec<(String, u64, u64, String)> {
 fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed() {
     let wanted = [
         (17, 1, "ExtensionMethod"),
-        (20, 3, "Builder.Default"),
         (21, 3, "Getter(lazy)"),
         (22, 3, "onX"),
         (25, 3, "Javadoc"),
@@ -127,11 +131,10 @@ fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed(
         (29, 5, "Cleanup"),
         (33, 3, "Synchronized"),
         (38, 3, "Locked"),
-        (43, 20, "NonNull"),
         (44, 5, "val"),
         (45, 5, "Helper"),
     ];
-    let on_demand = [(7, 1, "onX"), (11, 19, "NonNull"), (15, 3, "Locked")];
+    let on_demand = [(7, 1, "onX"), (15, 3, "Locked")];
     let row = |file: &str, (line, column, feature): &(u64, u64, &str)| {
         (file.to_string(), *line, *column, feature.to_string())
     };
@@ -159,4 +162,20 @@ fn without_lombok_nothing_is_listed_as_rewritten() {
     let report = std::fs::read_to_string(&out).expect("report");
     let _ = std::fs::remove_file(&out);
     assert!(!report.contains(LOMBOK_REWRITE));
+}
+
+#[test]
+fn error_prone_checks_see_the_rewrites_the_engine_models() {
+    let found = rows_of("errorprone-lombok-modelled", true);
+    let compared: BTreeMap<Row, usize> = found.iter().filter(|(row, _)| row.1 != LOMBOK_REWRITE && row.1 != "NullAway" && !row.0.starts_with("shop/jdk/")).map(|(row, count)| (row.clone(), *count)).collect();
+    assert_eq!(compared, expected("errorprone-lombok-modelled"));
+    let listed: Vec<&Row> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).collect();
+    assert_eq!(listed, [&("shop/jdk/Ticket.java".to_string(), LOMBOK_REWRITE.to_string(), 6, 30)]);
+}
+
+#[test]
+fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
+    let found = rows_of("errorprone-lombok-modelled", false);
+    let listed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2)).collect();
+    assert_eq!(listed, [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/jdk/Ticket.java", 6)]);
 }

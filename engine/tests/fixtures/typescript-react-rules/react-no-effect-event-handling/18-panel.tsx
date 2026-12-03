@@ -1,0 +1,1 @@
+function useThing(load, id) { useEffect(() => { load(id); }, [id]); }

@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useReducer(reduce, 0); useEffect(() => { setX(a); }, [a]); return <div />; }

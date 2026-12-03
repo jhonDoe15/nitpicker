@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  ENGINE_TESTING_LIBRARY_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
+  isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
   runsOnEngine,
 } from './engine-requests.mts';
@@ -12,6 +15,19 @@ describe('requests for plugin rules on the engine', () => {
     expect(engineRuleName('nitpicker/no-silent-catch')).toBe('no-silent-catch');
     expect(engineRuleName('nitpicker/not-an-engine-rule')).toBe('nitpicker/not-an-engine-rule');
     expect(engineRuleName('no-silent-catch')).toBe('no-silent-catch');
+  });
+
+  it('knows the testing-library rules the engine has', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/testing_library/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const listed = /pub const RULES: \[&str; \d+\] = \[([^\]]*)\]/u.exec(source)?.[1] ?? '';
+    const engineRules = [...listed.matchAll(/"([^"]+)"/gu)].map(([, name]) => name ?? '');
+
+    expect([...ENGINE_TESTING_LIBRARY_RULES]).toEqual(engineRules);
+    expect(isTestingLibraryRuleOnEngine('testing-library/no-debugging-utils')).toBe(true);
+    expect(isTestingLibraryRuleOnEngine('testing-library/no-wait-for-snapshot')).toBe(false);
   });
 
   it('knows which engine rules need types', () => {

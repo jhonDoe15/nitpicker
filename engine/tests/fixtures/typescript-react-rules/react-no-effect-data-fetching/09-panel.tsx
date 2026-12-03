@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { new Map(); }, []); return <div />; }

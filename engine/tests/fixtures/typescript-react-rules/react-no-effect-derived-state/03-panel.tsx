@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); useEffect(() => { const off = store.subscribe((value) => setX(value)); return off; }, []); return <div />; }

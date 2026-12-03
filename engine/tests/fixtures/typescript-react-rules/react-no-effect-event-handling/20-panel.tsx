@@ -1,0 +1,1 @@
+export function Panel({ value, onChange }) { const ref = useRef(onChange); useEffect(() => { ref.current(value); }, []); return <div />; }

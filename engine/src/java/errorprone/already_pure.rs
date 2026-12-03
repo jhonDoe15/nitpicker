@@ -117,6 +117,13 @@ impl<'c, 'a, 't> Constants<'c, 'a, 't> {
         }
     }
 
+    /// A method parameter, when it is final or effectively final.
+    pub fn parameter(&self, parameter: Node<'t>) -> Option<Ce> {
+        let name = self.context.text(parameter.child_by_field_name("name")?).to_string();
+        let fixed = has_modifier(parameter, "final") || self.effectively_final(parameter, parameter, false);
+        fixed.then(|| Ce { key: format!("v{}", parameter.start_byte()), shown: name, ident: true, ..Default::default() })
+    }
+
     /// Never assigned after its declaration. A variable declared without a value may be assigned once.
     fn effectively_final(&self, declaration: Node<'t>, usage: Node<'t>, unvalued: bool) -> bool {
         let context = self.context;

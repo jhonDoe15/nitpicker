@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = React.useState(0); React.useEffect(() => { setX(a); }, [a]); return <div />; }

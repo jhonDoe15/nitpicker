@@ -1,0 +1,1 @@
+export function Panel(props) { const latest = React.useRef(props.onChange); useEffect(() => { latest.current?.(props.value); }, [props.value]); return <div />; }

@@ -1,0 +1,1 @@
+import { useEffect as onEffect } from 'react'; function Panel({ a }) { onEffect(() => { fetch(a); }, [a]); return <div />; }

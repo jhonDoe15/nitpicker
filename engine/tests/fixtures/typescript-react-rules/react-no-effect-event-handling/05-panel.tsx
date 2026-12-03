@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { useEffect(() => { const run = () => onSave(); window.addEventListener("x", run); return () => window.removeEventListener("x", run); }, [items]); return <div />; }

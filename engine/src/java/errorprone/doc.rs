@@ -96,6 +96,8 @@ pub struct Comment {
     /// Where the text ends, and where the spaces after it end: an inline tag left open runs up to there.
     end: usize,
     limit: usize,
+    /// Lombok's replacement comment reports every position at the start of the field it belongs to.
+    fixed: bool,
 }
 
 type Decoded = Vec<(char, usize)>;
@@ -144,7 +146,7 @@ impl Comment {
         }
         let decoded = decode(raw, start);
         let close = decoded.len().checked_sub(2).filter(|close| *close >= 3)?;
-        let mut comment = Comment { text: Vec::new(), offsets: Vec::new(), end: decoded[close].1, limit: decoded[close].1 };
+        let mut comment = Comment { text: Vec::new(), offsets: Vec::new(), end: decoded[close].1, limit: decoded[close].1, fixed: false };
         let mut from = 3usize;
         let mut first = true;
         while from <= close {
@@ -205,10 +207,19 @@ impl Comment {
         }
     }
 
+    /// The comment Lombok sets on a field after writing accessors from it: its text, every position at `at`.
+    pub fn rewritten(text: &str, at: usize) -> Comment {
+        let text: Vec<char> = text.chars().collect();
+        Comment { offsets: vec![at; text.len()], text, end: at, limit: at, fixed: true }
+    }
+
     /// The file offset of a position in the text. The position after the last character is where the text ends.
     /// javac counts one past it for text that ends in a lone `{`, and gives an inline tag left open the place where
     /// the comment's closing delimiter starts: that is the position two past the end here.
     pub fn source_pos(&self, pos: usize) -> Option<usize> {
+        if self.fixed {
+            return Some(self.end);
+        }
         match pos.checked_sub(self.text.len()) {
             None => Some(self.offsets[pos]),
             Some(0) => Some(self.end),
