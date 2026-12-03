@@ -18,13 +18,14 @@ impl Parser<'_> {
         )];
         let mut index = at + 2;
         let mut name = String::new();
-        while let Some(c) = self.ch(index).filter(|c| !c.is_whitespace() && *c != '}') {
+        while let Some(c) = self
+            .ch(index)
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+        {
             name.push(c);
             index += 1;
         }
-        if !name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            || !name.chars().all(|c| c.is_ascii_alphanumeric())
-        {
+        if name.is_empty() {
             return Err(Error::Other);
         }
         nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()));
@@ -52,7 +53,7 @@ impl Parser<'_> {
                             return Err(self.after_value(index));
                         }
                     } else {
-                        index = self.description(next, &mut nodes, true)?;
+                        index = self.description(next, &mut nodes, false)?;
                     }
                 }
                 match name.as_str() {
@@ -130,17 +131,17 @@ impl Parser<'_> {
         at
     }
 
-    /// Text up to the closing brace of an inline tag, wrapped in DESCRIPTION.
-    fn description(&self, mut at: usize, nodes: &mut Vec<JNode>, _inline: bool) -> Result<usize> {
+    /// Text up to the first closing brace of an inline tag, wrapped in DESCRIPTION. A bare `{` does not nest:
+    /// it is text in a custom tag and an irregular Checkstyle error (fallback) in link and linkplain.
+    fn description(&self, mut at: usize, nodes: &mut Vec<JNode>, custom: bool) -> Result<usize> {
         let mut items = Vec::new();
         let mut text = None;
-        let mut depth = 0usize;
         loop {
             let Some(tok) = self.toks.get(at) else {
                 return Err(Error::OpenInlineTag);
             };
             match tok.ch() {
-                Some('}') if depth == 0 => break,
+                Some('}') => break,
                 Some('{') if self.ch(at + 1) == Some('@') => {
                     flush(&mut text, &mut items);
                     let (node, next) = self.inline_tag(at)?;
@@ -165,14 +166,8 @@ impl Parser<'_> {
                     at = next;
                     continue;
                 }
-                Some(c) => {
-                    if c == '{' {
-                        depth += 1;
-                    } else if c == '}' {
-                        depth -= 1;
-                    }
-                    push_char(&mut text, tok, c);
-                }
+                Some('{') if !custom => return Err(Error::Other),
+                Some(c) => push_char(&mut text, tok, c),
                 None => {
                     flush(&mut text, &mut items);
                     items.push(tok.node());

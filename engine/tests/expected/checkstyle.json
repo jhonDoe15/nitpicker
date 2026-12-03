@@ -817,5 +817,21 @@
   ["JavadocAttributes.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 120, 7, "Variable 'e22' must be private, with an accessor if callers need it. Use a record for plain data."],
   ["JavadocAttributes.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 125, 7, "Variable 'e23' must be private, with an accessor if callers need it. Use a record for plain data."],
   ["JavadocAttributes.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 130, 7, "Variable 'e24' must be private, with an accessor if callers need it. Use a record for plain data."],
-  ["JavadocAttributes.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 135, 7, "Variable 'e25' must be private, with an accessor if callers need it. Use a record for plain data."]
+  ["JavadocAttributes.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 135, 7, "Variable 'e25' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 8, 7, "Variable 'k1' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 13, 7, "Variable 'k2' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 18, 7, "Variable 'k3' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 23, 7, "Variable 'k4' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 28, 7, "Variable 'k5' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 33, 7, "Variable 'k6' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 38, 7, "Variable 'k7' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 43, 7, "Variable 'k8' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 48, 7, "Variable 'k9' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 53, 7, "Variable 'k10' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 58, 7, "Variable 'k11' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 63, 7, "Variable 'k12' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 68, 7, "Variable 'k13' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 73, 7, "Variable 'k14' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 78, 7, "Variable 'k15' must be private, with an accessor if callers need it. Use a record for plain data."],
+  ["JavadocInlineNames.java", "com.puppycrawl.tools.checkstyle.checks.design.VisibilityModifierCheck", 83, 7, "Variable 'k16' must be private, with an accessor if callers need it. Use a record for plain data."]
 ]
