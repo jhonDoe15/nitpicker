@@ -78,13 +78,13 @@ pub fn check_unparsed(doc: &Doc, error: &Error, report: &mut Report) -> bool {
 }
 
 /// Line, Checkstyle's column and wording of a parse error. A column counts characters, not UTF-16 units: from
-/// just after `/**` on the first line of the comment, from the line start on the others. A stray end tag is
-/// reported 1-based at its `<`, an unfinished construct 0-based at the closing `*/`.
-fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, &'static str)> {
+/// just after `/**` on the first line of the comment, from the line start on the others. An error at a character
+/// is reported at the count of characters before it, an unfinished construct 0-based at the closing `*/`.
+fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, String)> {
     let comment = doc.comment;
     let lines: Vec<&str> = comment.body.split('\n').collect();
     let (line, column, details) = match error {
-        Error::StrayEndTag { line, col } => {
+        Error::At { line, col, details } => {
             let index = line.checked_sub(comment.line)?;
             let base = if index == 0 { comment.col + 3 } else { 0 };
             let target = col.saturating_sub(base);
@@ -96,18 +96,18 @@ fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, &'static str)>
                 units += c.len_utf16();
                 before += 1;
             }
-            let details = "no viable alternative at input '</' while parsing HTML_ELEMENT";
-            (*line, before + 1, details)
+            (*line, before, details.clone())
         }
         Error::OpenInlineTag => (
             comment.line + lines.len() - 1,
             lines.last()?.chars().count(),
-            "mismatched input '<EOF>' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG",
+            "mismatched input '<EOF>' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG"
+                .to_string(),
         ),
         Error::OpenHtmlComment => (
             comment.line + lines.len() - 1,
             lines.last()?.chars().count(),
-            "mismatched input '<EOF>' expecting '-->' while parsing HTML_COMMENT",
+            "mismatched input '<EOF>' expecting '-->' while parsing HTML_COMMENT".to_string(),
         ),
         Error::Other => return None,
     };

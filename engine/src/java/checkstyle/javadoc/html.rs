@@ -27,6 +27,27 @@ impl Parser<'_> {
     pub fn end_tag_at(&self, at: usize) -> bool {
         self.ch(at) == Some('<') && self.ch(at + 1) == Some('/') && name_start(self.ch(at + 2))
     }
+    /// `</` that no element name follows: Checkstyle's lexer cannot make an end tag of it.
+    pub fn nameless_end_at(&self, at: usize) -> bool {
+        self.ch(at) == Some('<') && self.ch(at + 1) == Some('/') && !name_start(self.ch(at + 2))
+    }
+    /// The parse error Checkstyle reports at the `/` of an end tag it cannot place. With a name it is a stray end
+    /// tag; without one the wording depends on `</>` and on whether a balanced element is open around it.
+    pub fn end_tag_error(&self, at: usize, named: bool) -> Error {
+        let tok = &self.toks[at + 1];
+        let details = if named || self.ch(at + 2) != Some('>') {
+            "no viable alternative at input '</' while parsing HTML_ELEMENT"
+        } else if self.open.get() > 0 {
+            "mismatched input '/>' expecting TAG_SLASH while parsing HTML_TAG_END"
+        } else {
+            "no viable alternative at input '</>' while parsing HTML_ELEMENT"
+        };
+        Error::At {
+            line: tok.line,
+            col: tok.col,
+            details: details.to_string(),
+        }
+    }
     pub fn comment_at(&self, at: usize) -> bool {
         (0..4).all(|offset| self.ch(at + offset) == "<!--".chars().nth(offset))
     }
@@ -206,7 +227,10 @@ impl Parser<'_> {
         }
         let start = JNode::branch("HTML_TAG_START", tag.nodes);
         if self.balanced(tag.next, &tag.name) {
-            let (children, end) = self.content(tag.next, Stop::Element)?;
+            self.open.set(self.open.get() + 1);
+            let inside = self.content(tag.next, Stop::Element);
+            self.open.set(self.open.get() - 1);
+            let (children, end) = inside?;
             if !self.end_tag_at(end) {
                 return Err(Error::Other);
             }

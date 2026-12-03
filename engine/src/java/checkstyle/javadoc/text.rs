@@ -8,6 +8,9 @@ impl Parser<'_> {
             if self.inline.get() > 0 && self.ch(at) == Some('}') {
                 break;
             }
+            if self.nameless_end_at(at) {
+                return Err(self.end_tag_error(at, false));
+            }
             let tok = &self.toks[at];
             match tok.ch() {
                 None => {

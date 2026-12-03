@@ -3,7 +3,9 @@ use super::{Error, JNode, Parser, Result, flush, push_char};
 impl Parser<'_> {
     pub fn inline_tag(&self, at: usize) -> Result<(JNode, usize)> {
         self.inline.set(self.inline.get() + 1);
+        let open = self.open.replace(0);
         let result = self.inline_tag_inside(at);
+        self.open.set(open);
         self.inline.set(self.inline.get() - 1);
         result
     }
@@ -139,6 +141,7 @@ impl Parser<'_> {
                     at = next;
                     continue;
                 }
+                Some('<') if self.nameless_end_at(at) => return Err(self.end_tag_error(at, false)),
                 Some('<') if self.comment_at(at) => {
                     flush(&mut text, &mut items);
                     let (node, next) = self.html_comment(at)?;
