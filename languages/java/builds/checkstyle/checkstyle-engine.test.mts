@@ -93,7 +93,7 @@ describe('engineCoversConfig', () => {
 });
 
 describe('checkstyleOnEngine', () => {
-  it('writes the findings as a Checkstyle report and leaves unreadable files to Checkstyle', () => {
+  it('writes the findings as a Checkstyle report and leaves files the engine could not parse to Checkstyle', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const { calls, run } = engineWriting(
@@ -141,7 +141,7 @@ describe('checkstyleOnEngine', () => {
     expect(ingestCheckstyle(xml, { root: path.dirname(plan.files) }).findings).toHaveLength(1);
   });
 
-  it('skips module descriptors like Checkstyle and leaves files the engine reads differently', () => {
+  it('skips module descriptors like Checkstyle, keeps files that are not UTF-8 and leaves lone carriage returns', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml']);
     const [a = '', b = '', c = ''] = sources;
     const descriptor = path.join(path.dirname(a), 'module-info.java');
@@ -152,8 +152,8 @@ describe('checkstyleOnEngine', () => {
     writeFileSync(prefixed, 'broken {{{\n');
     writeFileSync(plan.files, [a, b, c, descriptor, prefixed].join('\n'));
     const { lists, run } = engineWriting([]);
-    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([b, c]);
-    expect(lists).toEqual([a]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([c]);
+    expect(lists).toEqual([[a, b].join('\n')]);
     const report = readFileSync(plan.engineReport, 'utf8');
     expect(report).toContain(path.basename(a));
     expect(report).not.toContain('module-info');

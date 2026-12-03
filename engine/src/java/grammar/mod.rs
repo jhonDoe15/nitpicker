@@ -19,7 +19,8 @@ use std::sync::LazyLock;
 /// space. A NUL in code is left, so the file stays broken, as it is for PMD at the end of a file. The grammar rejects
 /// a parenthesized assignment target (`(x) = 2`, `(this.f) += 1`): those parentheses become spaces, and the PMD tree
 /// puts them back from the real text. Annotations after the `|` of a multi-catch become spaces too, and the backslash
-/// of a Unicode escape in a name becomes a `_` (`names`).
+/// of a Unicode escape in a name becomes a `_` (`names`). A U+FFFD in code (a byte that is not UTF-8, as the JDK
+/// decodes it) becomes three `_`, as Checkstyle accepts it in a name and the grammar does not.
 pub fn masked(text: &str) -> Option<String> {
     let mut bytes: Option<Vec<u8>> = None;
     if text.contains('\0') {
@@ -41,6 +42,9 @@ pub fn masked(text: &str) -> Option<String> {
     if text.contains(')') && text.contains('=') {
         blank_parenthesized_targets(text, &mut bytes);
     }
+    if text.contains('\u{FFFD}') {
+        mask_replacement_characters(text, &mut bytes);
+    }
     if text.contains('_') {
         numbers::fill_number_underscores(text, &mut bytes);
     }
@@ -48,6 +52,13 @@ pub fn masked(text: &str) -> Option<String> {
         numbers::decimal_floats_after_zero(text, &mut bytes);
     }
     bytes.and_then(|bytes| String::from_utf8(bytes).ok())
+}
+
+fn mask_replacement_characters(text: &str, bytes: &mut Option<Vec<u8>>) {
+    let code = code_bytes(text);
+    for (at, _) in text.match_indices('\u{FFFD}').filter(|(at, _)| code[*at]) {
+        bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at..at + 3].fill(b'_');
+    }
 }
 
 fn blank_parenthesized_targets(text: &str, bytes: &mut Option<Vec<u8>>) {

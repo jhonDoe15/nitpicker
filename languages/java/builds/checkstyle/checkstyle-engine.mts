@@ -94,23 +94,22 @@ type EngineCall = {
   readonly run: EngineStart;
 };
 
-const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const LONE_RETURN = /\r(?!\n)/u;
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-type FileRead = 'text' | 'byte-order-mark' | 'unreadable';
+type FileRead = 'text' | 'byte-order-mark';
+
+function oneCharacterPerByte(bytes: Buffer): string {
+  return bytes.toString('latin1');
+}
 
 function readOf(file: string): { readonly kind: FileRead; readonly text: string } {
   const bytes = readFileSync(file);
   if (BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)) {
     return { kind: 'byte-order-mark', text: '' };
   }
-  try {
-    return { kind: 'text', text: UTF8.decode(bytes) };
-  } catch {
-    return { kind: 'unreadable', text: '' };
-  }
+  return { kind: 'text', text: oneCharacterPerByte(bytes) };
 }
 
 function isFileNameFilteredByCheckstyle(file: string): boolean {
@@ -118,7 +117,7 @@ function isFileNameFilteredByCheckstyle(file: string): boolean {
 }
 
 function isLeftToCheckstyle(read: { readonly kind: FileRead; readonly text: string }): boolean {
-  return read.kind === 'unreadable' || LONE_RETURN.test(read.text);
+  return LONE_RETURN.test(read.text);
 }
 
 function engineReport(list: string, out: string, call: EngineCall): unknown {

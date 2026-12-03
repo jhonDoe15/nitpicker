@@ -28,12 +28,12 @@ pub struct Token {
     pub line: u32,
 }
 
-/// A source file's text as PMD reads it: no byte order mark, bytes that are not UTF-8 become U+FFFD and every line break
-/// becomes `\n`. PMD 7.16.0 then counts lines as if the mark were still there (#2164); the engine reports the true place.
+/// A source file's text as PMD and Checkstyle read it (both decode with the JDK, `super::encoding::decode_utf8`): no
+/// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts lines as if the mark were still there (#2164); the engine reports the true place.
 pub fn read_text(path: &std::path::Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    Some(normalized(&String::from_utf8_lossy(bytes)))
+    Some(normalized(&super::encoding::decode_utf8(bytes)))
 }
 
 /// A source file's text in a character set other than UTF-8, as javac reads it: a byte order mark stays.
