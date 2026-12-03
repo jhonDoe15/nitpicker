@@ -1,0 +1,1 @@
+export function Panel({ value, onChange: report }) { useEffect(() => { report(value); }, [value, report]); return <div />; }

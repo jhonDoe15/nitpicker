@@ -1,11 +1,13 @@
 //! Our own React rules (effects, state, keys, styling, rendering) on the shared parse. Shared here:
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
+pub mod effects;
 pub mod forms;
 mod jsx;
 pub mod mutations;
 
 use crate::typescript::rules::security_values::{defs, variable_of};
-use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
+use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
+use oxc_semantic::SymbolId;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
@@ -121,4 +123,18 @@ pub fn own_nodes(root: Node) -> Vec<Node> {
         }
     }
     found
+}
+
+/// The `catch` clause whose parameter oxc merged the variable with (a `var` of the same name in the clause's body),
+/// when the node is in that clause's body: ESLint binds the name there to the parameter.
+pub fn catching_clause<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId, node: Node<'s>) -> Option<Node<'s>> {
+    scopes.defs(symbol).into_iter().filter(|definition| definition.kind == DefKind::CatchClause).map(|definition| definition.node).find(|clause| {
+        clause.is("CatchClause") && clause.node("body").is_some_and(|body| body.contains(node))
+    })
+}
+
+/// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable too, and the uses inside a
+/// `catch` clause that declares the name belong to its parameter.
+pub fn references_of<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId) -> Vec<Reference<'s>> {
+    scopes.references_with_types(symbol).into_iter().filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none()).collect()
 }

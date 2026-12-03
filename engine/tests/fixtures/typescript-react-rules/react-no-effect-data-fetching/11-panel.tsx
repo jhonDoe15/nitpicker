@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useMemo(() => fetch(a), [a]); return <div />; }

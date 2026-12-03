@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const save = () => fetch("/save"); return <div />; }

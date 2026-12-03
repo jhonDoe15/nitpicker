@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const submit = () => { onSave(items); }; return <div />; }

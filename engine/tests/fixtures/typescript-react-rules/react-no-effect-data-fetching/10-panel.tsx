@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { new Client.XMLHttpRequest(); }, []); return <div />; }

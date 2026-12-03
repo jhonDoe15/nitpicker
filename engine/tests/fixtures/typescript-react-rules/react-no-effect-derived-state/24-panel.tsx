@@ -1,0 +1,1 @@
+function Panel({ a, b }) { function Inner({ setX }) { useEffect(() => { setX(a); }, [a]); return null; } return <div />; }

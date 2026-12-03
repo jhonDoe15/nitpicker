@@ -1,0 +1,1 @@
+import * as R from 'react'; function Panel({ a }) { R.useEffect(() => { fetch(a); }, [a]); return <div />; }

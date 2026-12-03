@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { fetch(`/items/${a}`); }, [a]); return <div />; }

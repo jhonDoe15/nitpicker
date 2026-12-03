@@ -1,0 +1,1 @@
+<><label htmlFor={"kind"}>Kind</label><select id="kind"><option>a</option></select></>

@@ -1,0 +1,1 @@
+export function Panel({ onChange: report, save }) { useEffect(() => { save(); }, [report]); return <div />; }
