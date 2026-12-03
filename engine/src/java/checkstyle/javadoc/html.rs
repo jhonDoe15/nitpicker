@@ -115,11 +115,7 @@ impl Parser<'_> {
                         next: after + 2,
                     });
                 }
-                Some(c)
-                    if name_start(Some(c))
-                        && (after > next
-                            || self.toks[after - 1].ch().is_none_or(char::is_whitespace)) =>
-                {
+                Some(c) if name_start(Some(c)) => {
                     let (attr, end) = self.word(after);
                     attribute.push(JNode::leaf("TAG_ATTR_NAME", &self.toks[after], attr));
                     next = self.attribute_value(end, &mut attribute)?;
@@ -149,41 +145,45 @@ impl Parser<'_> {
             value.push(self.ch(index).unwrap_or(' '));
             index += 1;
         }
-        match self.ch(index) {
-            Some(quote @ ('"' | '\'')) => {
-                value.push(quote);
-                index += 1;
-                loop {
-                    match self.ch(index) {
-                        Some(c) if c == quote => break,
-                        Some(c) => value.push(c),
-                        None => return Err(Error::Other),
-                    }
-                    index += 1;
-                }
-                value.push(quote);
-                index += 1;
-            }
-            Some(c) if !matches!(c, '>' | '<') => {
-                while let Some(c) = self
-                    .ch(index)
-                    .filter(|c| !c.is_whitespace() && !matches!(c, '>' | '<'))
-                {
-                    if c == '/' && self.ch(index + 1) == Some('>') {
-                        break;
-                    }
-                    value.push(c);
-                    index += 1;
-                }
-                while self.is_space(index) {
-                    value.push(self.ch(index).unwrap_or(' '));
-                    index += 1;
-                }
-            }
-            _ => return Err(Error::Other),
+        let begin = index;
+        let mut bare = begin;
+        while self.ch(bare).is_some_and(|c| !c.is_whitespace() && c != '>') {
+            bare += 1;
         }
+        let quote = self.ch(begin).filter(|c| matches!(c, '"' | '\''));
+        if quote.is_some() && bare > begin && self.ch(bare) == Some('>') && self.ch(bare - 1) == Some('/')
+        {
+            bare -= 1;
+        }
+        let end = quote
+            .and_then(|quote| self.quoted_end(begin, quote))
+            .filter(|end| *end > bare)
+            .unwrap_or(bare);
+        if end == begin {
+            return Err(Error::Other);
+        }
+        for tok in &self.toks[begin..end] {
+            match tok.ch() {
+                Some(c) => value.push(c),
+                None => value.push_str(&tok.text()),
+            }
+        }
+        index = end;
         attribute.push(JNode::leaf("ATTRIBUTE_VALUE", &self.toks[start], value));
         Ok(index)
+    }
+
+    /// Index after the closing quote of a quoted attribute value starting at `begin`.
+    /// Checkstyle lets such a value span lines but never contain `>`.
+    fn quoted_end(&self, begin: usize, quote: char) -> Option<usize> {
+        for index in begin + 1..self.toks.len() {
+            match self.ch(index) {
+                Some(c) if c == quote => return Some(index + 1),
+                Some('>') => return None,
+                _ => {}
+            }
+        }
+        None
     }
 
     fn end_tag(&self, at: usize) -> Result<(JNode, String, usize)> {

@@ -21,6 +21,12 @@ impl Tok {
             _ => None,
         }
     }
+    pub fn text(&self) -> String {
+        match &self.kind {
+            Kind::Newline(text) | Kind::Asterisk(text) => text.clone(),
+            Kind::Char(c) => c.to_string(),
+        }
+    }
     pub fn node(&self) -> JNode {
         match &self.kind {
             Kind::Newline(text) => JNode::leaf("NEWLINE", self, text.clone()),
