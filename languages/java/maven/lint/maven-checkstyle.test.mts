@@ -29,6 +29,8 @@ const CHECKSTYLE_REPORT = [
   '',
 ].join('\n');
 
+const BUNDLED: Record<string, string> = { 'google_checks.xml': GOOGLE_CHECKS };
+
 type Ran = { readonly checked: string[][]; readonly commands: string[] };
 
 function engineAt(root: string, unparsed: string): string {
@@ -62,7 +64,7 @@ function javaSpawn(ran: Ran): JavaSpawn {
   };
 }
 
-function run(unparsed: string, jar = true, engine = true) {
+function run(unparsed: string, jar = true, engine = true, entries = BUNDLED) {
   const basedir = projectWith({
     'src/main/java/A.java': 'class A {}\n',
     'src/main/java/B.java': 'class B {}\n',
@@ -70,7 +72,7 @@ function run(unparsed: string, jar = true, engine = true) {
   const reportDir = path.join(basedir, 'report');
   const jarPath = path.join(basedir, `checkstyle-${VERSION}.jar`);
   if (jar) {
-    writeFileSync(jarPath, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
+    writeFileSync(jarPath, zipOf(entries));
   }
   const tools = jar ? { checkstyle: [jarPath] } : {};
   const ran: Ran = { checked: [], commands: [] };
@@ -125,5 +127,11 @@ describe('runCheckstyle', () => {
 
   it('fails without a resolved Checkstyle jar to read the Google checks from', () => {
     expect(() => run('none', false)).toThrow('could not read google_checks.xml from undefined');
+  });
+
+  it('fails on a Checkstyle jar that holds no Google checks', () => {
+    expect(() => run('none', true, true, { 'other.xml': '' })).toThrow(
+      /could not read google_checks\.xml from .*checkstyle-13\.5\.0\.jar/u,
+    );
   });
 });

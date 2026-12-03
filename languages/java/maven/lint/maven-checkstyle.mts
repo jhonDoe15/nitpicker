@@ -64,20 +64,11 @@ const CHECKSTYLE_XML = 'checkstyle.xml';
 const GOOGLE_CHECKS = 'google_checks.xml';
 
 function bundledGoogleChecks(checkstyleJar: string | undefined): string {
-  try {
-    const text = readZip(checkstyleJar ?? '').text(GOOGLE_CHECKS);
-    if (text !== undefined) {
-      return text;
-    }
-    throw new Error(`no ${GOOGLE_CHECKS} entry`);
-  } catch (error) {
-    throw new Error(
-      `could not read ${GOOGLE_CHECKS} from ${String(checkstyleJar)}: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-      { cause: error },
-    );
+  const text = checkstyleJar === undefined ? undefined : readZip(checkstyleJar).text(GOOGLE_CHECKS);
+  if (text === undefined) {
+    throw new Error(`could not read ${GOOGLE_CHECKS} from ${String(checkstyleJar)}`);
   }
+  return text;
 }
 
 function propertiesLine(name: string, value: string): string {
