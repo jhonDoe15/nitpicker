@@ -95,15 +95,21 @@ type EngineCall = {
 };
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const BYTE_ORDER_MARK = '\uFEFF';
+const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const LONE_RETURN = /\r(?!\n)/u;
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-function decodedText(file: string): { readonly text: string } | { readonly unreadable: true } {
+type FileRead = 'text' | 'byte-order-mark' | 'unreadable';
+
+function readOf(file: string): { readonly kind: FileRead; readonly text: string } {
+  const bytes = readFileSync(file);
+  if (BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)) {
+    return { kind: 'byte-order-mark', text: '' };
+  }
   try {
-    return { text: UTF8.decode(readFileSync(file)) };
+    return { kind: 'text', text: UTF8.decode(bytes) };
   } catch {
-    return { unreadable: true };
+    return { kind: 'unreadable', text: '' };
   }
 }
 
@@ -111,12 +117,8 @@ function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
 }
 
-function engineReads(file: string): boolean {
-  const decoded = decodedText(file);
-  return (
-    'text' in decoded &&
-    !(decoded.text.startsWith(BYTE_ORDER_MARK) || LONE_RETURN.test(decoded.text))
-  );
+function isLeftToCheckstyle(read: { readonly kind: FileRead; readonly text: string }): boolean {
+  return read.kind === 'unreadable' || LONE_RETURN.test(read.text);
 }
 
 function engineReport(list: string, out: string, call: EngineCall): unknown {
@@ -170,8 +172,13 @@ function engineFindings(plan: CheckstyleEnginePlan, config: string, call: Engine
   const files = readFileSync(plan.files, 'utf8')
     .split(LINE_BREAK)
     .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
-  const unparsed = new Set(files.filter((file) => !engineReads(file)));
-  const sent = files.filter((file) => !unparsed.has(file));
+  const reads = files.map((file) => ({ file, read: readOf(file) }));
+  const unparsed = new Set(
+    reads.filter(({ read }) => isLeftToCheckstyle(read)).map(({ file }) => file),
+  );
+  const sent = reads
+    .filter(({ file, read }) => !unparsed.has(file) && read.kind !== 'byte-order-mark')
+    .map(({ file }) => file);
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
   const report = engineReport(list, `${plan.engineReport}.json`, call);
