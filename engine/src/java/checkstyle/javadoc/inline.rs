@@ -46,7 +46,14 @@ impl Parser<'_> {
                 } else {
                     let (reference, next) = self.reference(index)?;
                     nodes.push(reference);
-                    index = self.description(next, &mut nodes, true)?;
+                    if name == "value" {
+                        index = self.spaces_into(next, &mut nodes);
+                        if self.ch(index) != Some('}') {
+                            return Err(self.after_value(index));
+                        }
+                    } else {
+                        index = self.description(next, &mut nodes, true)?;
+                    }
                 }
                 match name.as_str() {
                     "link" => "LINK_INLINE_TAG",
@@ -142,6 +149,7 @@ impl Parser<'_> {
                     continue;
                 }
                 Some('<') if self.nameless_end_at(at) => return Err(self.end_tag_error(at, false)),
+                Some('<') if self.end_tag_at(at) => return Err(self.end_tag_error(at, true)),
                 Some('<') if self.comment_at(at) => {
                     flush(&mut text, &mut items);
                     let (node, next) = self.html_comment(at)?;
@@ -183,5 +191,46 @@ impl Parser<'_> {
             nodes.push(JNode::branch("DESCRIPTION", rest));
         }
         Ok(at)
+    }
+
+    /// Checkstyle's error for text after the reference of `{@value}`: it names the first word of the text,
+    /// ignoring one `<` and one `/`. Shapes without such a word have irregular wording and fall back.
+    fn after_value(&self, mut at: usize) -> Error {
+        loop {
+            match self.toks.get(at) {
+                Some(tok) if tok.ch().is_none() => at += 1,
+                Some(tok) if matches!(tok.ch(), Some(' ' | '\t' | '\u{c}')) => at += 1,
+                _ => break,
+            }
+        }
+        let mut word = at;
+        if self.ch(word) == Some('<') {
+            word += 1;
+        }
+        if self.ch(word) == Some('/') {
+            word += 1;
+        }
+        while matches!(self.ch(word), Some(' ' | '\t')) {
+            word += 1;
+        }
+        let mut end = word;
+        while self.ch(end).is_some_and(|c| c.is_ascii_alphanumeric() || c == '.') {
+            end += 1;
+        }
+        let boundary = end >= self.toks.len()
+            || self.toks[end].ch().is_none()
+            || matches!(self.ch(end), Some(' ' | '\t' | '>' | '}'));
+        if end == word || !boundary {
+            return Error::Other;
+        }
+        let text: String = (word..end).filter_map(|i| self.ch(i)).collect();
+        let tok = &self.toks[word];
+        Error::At {
+            line: tok.line,
+            col: tok.col,
+            details: format!(
+                "mismatched input '{text}' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG"
+            ),
+        }
     }
 }
