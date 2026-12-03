@@ -46,6 +46,7 @@ type EngineRequests = {
   }) => string[];
   readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isTypedOnEngine: (ruleId: string) => boolean;
+  readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
 };
 
 type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
@@ -55,9 +56,13 @@ const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
 const REQUESTS_MODULE = '../../../preset/eslint-plugin/engine/engine-requests.mjs';
 
 function isEngineRequests(value: unknown): value is EngineRequests {
-  return ['engineRuleName', 'engineSettings', 'runsOnEngine', 'isTypedOnEngine'].every(
-    (name) => typeof fieldOf(value, name) === 'function',
-  );
+  return [
+    'engineRuleName',
+    'engineSettings',
+    'runsOnEngine',
+    'isTypedOnEngine',
+    'isTestingLibraryRuleOnEngine',
+  ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
 function importEngineRequests(): Promise<unknown> {
@@ -148,7 +153,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
   const ruleIds = plan.groups.flatMap((group) => Object.keys(group.rules));
-  const library = testingLibrary ? ruleIds.filter(isTestingLibraryRule) : [];
+  const library = testingLibrary ? ruleIds.filter(requests.isTestingLibraryRuleOnEngine) : [];
   const plugin = pluginRulesOnEngine(plan.groups, requests);
   const groups = typedGroups(
     plan,
