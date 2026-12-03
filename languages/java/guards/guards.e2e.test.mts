@@ -23,6 +23,7 @@ import { checkstyleFindings } from '../adapters/reporting/format-findings.mts';
 import { sourceLocator } from '../adapters/reporting/kotlin-reports.mts';
 import { applyRuleMessages } from '../messages/rule-messages.mts';
 import { readSarifReport } from '../adapters/reporting/sarif/sarif-reports.mts';
+import { readPmdReport } from '../adapters/reporting/sarif/engine/pmd-engine-findings.mts';
 import { readGuardFindings } from './index.mts';
 import { coveredByCpd } from './cpd-duplicates.mts';
 import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
@@ -30,7 +31,7 @@ import { readErrorProneFindings } from '../adapters/errorprone/java-errorprone.m
 import { readCpdFindings } from './cpd-duplicates.mts';
 import { readLintFindings } from './javac-lint.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
-import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
 
 type GuardRow = {
@@ -193,7 +194,7 @@ function moduleGuardFindings(projectRoot: string, module: unknown): unknown[] {
     ]),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, 'java'),
   };
-  const pmd = callUntyped(prepareSarif, readSarifReport(path.join(reportRoot, 'pmd.sarif')), {
+  const pmd = callUntyped(prepareSarif, readPmdReport(reportRoot, readSarifReport), {
     ...context,
     identityKey: (result: unknown) => fieldOf(fieldOf(result, 'message'), 'text'),
   });
@@ -243,9 +244,7 @@ function gradleTasks(
 }
 
 function pmdRules(projectRoot: string): string[] {
-  const sarif = parseJson(
-    readFileSync(path.join(projectRoot, 'build', 'nitpicker', 'pmd.sarif'), 'utf8'),
-  );
+  const sarif = readPmdReport(path.join(projectRoot, 'build', 'nitpicker'), readSarifReport);
   return [
     ...new Set(
       listOf(fieldOf(sarif, 'runs')).flatMap((run) =>
