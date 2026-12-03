@@ -7,7 +7,7 @@ pub fn check(doc: &Doc, report: &mut Report) {
     leading_asterisks(doc, report);
 }
 
-fn content_location(doc: &Doc, report: &mut Report) {
+pub fn content_location(doc: &Doc, report: &mut Report) {
     let body = &doc.comment.body;
     if !body.contains('\n') {
         return;

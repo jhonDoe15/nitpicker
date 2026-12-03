@@ -1,4 +1,4 @@
-use super::{JNode, Parser, Result, flush, push_char};
+use super::{Error, JNode, Parser, Result, flush, push_char};
 
 impl Parser<'_> {
     pub fn plain(&self, mut at: usize) -> Result<(Vec<JNode>, usize)> {
@@ -38,7 +38,7 @@ impl Parser<'_> {
         let mut text = None;
         loop {
             if index >= self.toks.len() {
-                return Err(());
+                return Err(Error::OpenHtmlComment);
             }
             if (0..3).all(|offset| self.ch(index + offset) == "-->".chars().nth(offset)) {
                 break;

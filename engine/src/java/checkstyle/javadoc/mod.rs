@@ -52,7 +52,24 @@ pub struct Parsed {
     pub root: JNode,
 }
 
-pub type Result<T> = std::result::Result<T, ()>;
+/// Why a comment did not parse. The three `Syntax` shapes are the ones Checkstyle reports as a parse error of
+/// the comment itself, so the checks answer them with its text; everything else is a comment the engine cannot
+/// read the way Checkstyle does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    Other,
+    /// An end tag with no open element, at this line and UTF-16 column of its `<`.
+    StrayEndTag {
+        line: usize,
+        col: usize,
+    },
+    /// An inline tag `{@...` that the comment ends inside.
+    OpenInlineTag,
+    /// A `<!--` that the comment ends inside.
+    OpenHtmlComment,
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn parse(body: &str, line: usize, col: usize) -> Result<Parsed> {
     let toks = tokens::tokens(body, line, col);
@@ -109,7 +126,7 @@ impl Parser<'_> {
         let (mut nodes, mut at) = self.content(0, Stop::Block)?;
         while at < self.toks.len() {
             if !self.block_tag_at(at) {
-                return Err(());
+                return Err(Error::Other);
             }
             let (tag, trailing, next) = self.block_tag(at)?;
             nodes.push(tag);
@@ -140,7 +157,10 @@ impl Parser<'_> {
                 }
                 Some('<') if self.end_tag_at(at) => {
                     if stop == Stop::Block {
-                        return Err(());
+                        return Err(Error::StrayEndTag {
+                            line: tok.line,
+                            col: tok.col,
+                        });
                     }
                     break;
                 }
