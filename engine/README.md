@@ -531,6 +531,9 @@ purpose, and its source is not read. A finding carries the SpotBugs pattern name
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
 below, and the statement patterns of #2113 (see "Statement patterns"). The rest is planned in #2097.
+`EI_EXPOSE_BUF`, `EI_EXPOSE_BUF2`, `EI_EXPOSE_STATIC_BUF2` and `MS_EXPOSE_BUF` (a buffer that wraps or duplicates
+a field, or a field given a buffer over a caller's array) are priority 3 in every shape measured, which `-medium`
+hides, so the engine reports none and SpotBugs no longer runs FindReturnRef (`tests/fixtures/spotbugs/expose_buffers`).
 
 `tests/expected/spotbugs.json` holds what SpotBugs reported for the compiled `tests/fixtures/spotbugs`; each
 fixture folder is one experiment on SpotBugs' behaviour. `parity/spotbugs/run.sh` runs SpotBugs the way a Java

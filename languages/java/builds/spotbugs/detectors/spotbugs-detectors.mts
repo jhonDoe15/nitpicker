@@ -19,6 +19,7 @@ import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
+  EXPOSE_PATTERNS,
   LOCK_MONITORENTER,
   MISMATCHED_MONITOR,
   SELF_ASSIGNMENTS,
@@ -106,16 +107,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SF_SWITCH_NO_DEFAULT',
   ],
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
-  FindReturnRef: [
-    'EI_EXPOSE_REP',
-    'MS_EXPOSE_REP',
-    'EI_EXPOSE_REP2',
-    'EI_EXPOSE_STATIC_REP2',
-    'EI_EXPOSE_BUF',
-    'EI_EXPOSE_BUF2',
-    'EI_EXPOSE_STATIC_BUF2',
-    'MS_EXPOSE_BUF',
-  ],
+  FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
 };
 
