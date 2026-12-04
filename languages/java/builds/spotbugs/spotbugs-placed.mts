@@ -25,7 +25,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   DCN_NULLPOINTER_EXCEPTION: { text: 'NullPointerException caught', levels: { 2: NOTE } },
   NP_ALWAYS_NULL: {
     text: 'Null pointer dereference',
-    levels: { 1: ERROR },
+    levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
   },
   PREDICTABLE_RANDOM: {

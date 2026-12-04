@@ -14234,5 +14234,9 @@
 ["null_static_final/q/U.java", "NP_ALWAYS_NULL", 5, "member:q.U.NAME"],
 ["null_static_final/q/U.java", "NP_ALWAYS_NULL", 8, "member:q.U.NONE"],
 ["attr_mutable/q/OddReader.java", "NP_ALWAYS_NULL", 5, "member:q.OddReader.nullStrs"],
-["attr_mutable/q/ShapesReader.java", "NP_ALWAYS_NULL", 13, "member:q.ShapesReader.arrayOfLists"]
+["attr_mutable/q/ShapesReader.java", "NP_ALWAYS_NULL", 13, "member:q.ShapesReader.arrayOfLists"],
+["null_params/p/Cases.java", "NP_ALWAYS_NULL", 42, "variable:p.Cases.derefBefore(Object)#o"],
+["null_params/p/Seq.java", "NP_ALWAYS_NULL", 47, "variable:p.Seq.seq11()#s"],
+["null_params/p/Seq.java", "NP_ALWAYS_NULL", 39, "variable:p.Seq.seq9()#e"],
+["taint_branches/p/W2.java", "NP_ALWAYS_NULL", 12, "variable:p.W2.n1(Object, String[])#in"]
 ]
