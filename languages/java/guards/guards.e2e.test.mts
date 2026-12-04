@@ -244,7 +244,8 @@ function gradleTasks(
 }
 
 function pmdRules(projectRoot: string): string[] {
-  const sarif = readPmdReport(path.join(projectRoot, 'build', 'nitpicker'), readSarifReport);
+  const reportRoot = path.join(projectRoot, 'build', 'nitpicker');
+  const sarif = readPmdReport(reportRoot, readSarifReport);
   return [
     ...new Set(
       listOf(fieldOf(sarif, 'runs')).flatMap((run) =>
