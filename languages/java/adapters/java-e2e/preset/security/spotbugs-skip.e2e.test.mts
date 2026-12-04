@@ -125,7 +125,11 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       expect(filesNamed(skipped.reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
     }, 180_000);
 
-    it('reports what SpotBugs reports when the engine runs beside it, and when it fails there', () => {
+    it('reports what SpotBugs reports when the engine runs beside it, and when it fails there', (context) => {
+      context.skip(
+        !engineAvailable,
+        'the engine binary is what runs beside SpotBugs, so there is nothing to compare without it',
+      );
       const beside = run(build, {});
       const wrapper = path.join(
         mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-wrapper-')),
