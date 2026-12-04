@@ -508,5 +508,50 @@
    "List",
    "boolean"
   ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.shapeStatement",
+  "start": 86,
+  "end": 92,
+  "lines": 7,
+  "statements": 9,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Switches.shapeStatement(Shape)",
+  "parameterTypes": [
+   "Shape"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.recordStatement",
+  "start": 94,
+  "end": 99,
+  "lines": 6,
+  "statements": 7,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 2,
+  "signature": "Switches.recordStatement(Shape)",
+  "parameterTypes": [
+   "Shape"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/Switches.java",
+  "name": "Switches.guardedStatement",
+  "start": 101,
+  "end": 107,
+  "lines": 7,
+  "statements": 10,
+  "maxControlNesting": 1,
+  "parameters": 1,
+  "complexity": 3,
+  "signature": "Switches.guardedStatement(Shape)",
+  "parameterTypes": [
+   "Shape"
+  ]
  }
 ]
