@@ -775,7 +775,7 @@ A reflective lookup such as `Class.getDeclaredField(name)` starts by requiring a
 
 `NP_LOAD_OF_KNOWN_NULL_VALUE` runs on the engine in real runs too, at priority 2 with the method as its argument and the local as its place (SpotBugs' `LoadOfKnownNullValue` is no longer run), except in Lombok modules.
 
-`RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` (priority 2) and `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` (priority 1 or 2, by the way the test rules out) run on the engine in real runs too, with the tested local or field as the place and SpotBugs' message arguments (`FindNullDeref` still runs for its other patterns), except in Lombok modules.
+`RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE` (priority 1 or 2; SpotBugs shows both as notes), `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` (priority 2) and `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` (priority 1 or 2, by the way the test rules out) run on the engine in real runs too, with the tested local or field as the place and SpotBugs' message arguments (`FindNullDeref` still runs for its other patterns), except in Lombok modules.
 
 `NP_BOOLEAN_RETURN_NULL` and `NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT` run on the engine in real runs, with SpotBugs'
 priority and SARIF place (the method; the `equals` parameter); SpotBugs no longer runs `BooleanReturnNull`. The

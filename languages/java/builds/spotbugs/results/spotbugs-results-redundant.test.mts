@@ -33,4 +33,26 @@ describe('spotbugsResultOf for a redundant null check', () => {
       { name: 'F.ff', kind: 'member', fullyQualifiedName: 't.F.ff' },
     ]);
   });
+
+  it('names a variable holding a call result under the callee and files it by the package of the code', () => {
+    const result = spotbugsResultOf({
+      file: '/src/p/H.java',
+      rule: 'RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE',
+      line: 13,
+      message: '',
+      symbol: 'variable:q.Maker.mk()#s|p@s',
+      priority: 1,
+      arguments: ['s', 'p.H.a1()'],
+    });
+
+    expect([
+      result.level,
+      result.locations[0].physicalLocation.artifactLocation.uri,
+      result.locations[0].logicalLocations[0],
+    ]).toStrictEqual([
+      'note',
+      'p/H.java',
+      { name: 's', kind: 'variable', fullyQualifiedName: 'q.Maker.mk()#s' },
+    ]);
+  });
 });

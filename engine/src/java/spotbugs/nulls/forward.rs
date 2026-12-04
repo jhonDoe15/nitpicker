@@ -79,6 +79,8 @@ pub struct Origin {
     pub name: Option<String>,
     /// The origin whose value this one is: a created value a test then proves keeps the created one.
     pub value: u32,
+    /// For a created value: the callee that produced it, which SpotBugs' place for a variable holding it names.
+    pub producer: Option<String>,
 }
 
 pub struct Site<'a> {
@@ -270,6 +272,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             kind,
             name: name.map(String::from),
             value,
+            producer: None,
         });
         self.keys
             .insert((node, kind), self.origins.len() as u32 - 1);
@@ -558,7 +561,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     fn created(&mut self, step: Node<'a>) -> State {
-        State::of(NONNULL, self.origin(step.id(), Kind::Created, None))
+        let origin = self.origin(step.id(), Kind::Created, None);
+        if let Some(label) = self.unit.producers.get(&step.id()) {
+            self.origins[origin as usize].producer = Some(label.clone());
+        }
+        State::of(NONNULL, origin)
     }
 
     /// A value becomes known not to be null where it is dereferenced, unless it already was.
@@ -765,6 +772,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         if let (NONNULL, Some(value)) = (before, created) {
                             self.origins[proved.origin as usize].value = value;
                         }
+                        let returned = self.origins.get(held[test.path].origin as usize).filter(|origin| origin.kind == Kind::Returned).and_then(|origin| origin.name.clone());
+                        let made = || unit.made.iter().filter(|(path, end, _)| *path == test.path && *end <= test.at).max_by_key(|(_, end, _)| *end).map(|(_, _, label)| label.clone());
+                        if before != NONNULL && proved.tag == NONNULL && self.origins[proved.origin as usize].producer.is_none() {
+                            self.origins[proved.origin as usize].producer = returned.or_else(made);
+                        }
                         let (on_hold, on_fail) = match test.null_holds {
                             Some(true) => (null, proved),
                             Some(false) => (proved, null),
@@ -772,9 +784,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         };
                         copies::set(&mut held, test.path, on_hold);
                         copies::set(&mut failed, test.path, on_fail);
-                        for bound in &test.binds {
+                        for (bound, accessor) in &test.binds {
                             let full = &unit.finder.all[*bound].full;
                             let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
+                            let origin = &mut self.origins[known.origin as usize];
+                            if origin.producer.is_none() {
+                                origin.producer.clone_from(accessor);
+                            }
                             copies::set(&mut held, *bound, known);
                         }
                     }

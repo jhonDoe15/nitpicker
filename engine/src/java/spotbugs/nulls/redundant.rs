@@ -214,6 +214,18 @@ fn place_of(label: &str, named: &paths::Path) -> String {
     }
 }
 
+/// The place for a test of a non-null value, with the package of the file and the name SpotBugs shows: a value a
+/// call or `new` produced has its variable named under that callee, a field is shown without the package.
+fn place_made_by(context: &Context, unit: &Unit, label: &str, named: &paths::Path, producer: Option<&str>) -> String {
+    let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
+    if named.field {
+        let shown = named.full.strip_prefix(&format!("{package}.")).filter(|_| !package.is_empty()).unwrap_or(&named.full);
+        format!("member:{}|{package}@{shown}", named.full)
+    } else {
+        format!("{}|{package}@{}", super::super::place::variable(producer.unwrap_or(label), &named.shown), named.shown)
+    }
+}
+
 struct Candidate<'a> {
     rank: u8,
     place: String,
@@ -272,7 +284,10 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
             let name = &unit.nonnull_calls[&call.id()];
             let message =
                 format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
-            context.report(NONNULL_CHECK, node, load_line(context, node), message);
+            let listed = vec![name.clone(), label.to_string()];
+            let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
+            let place = format!("{}|{package}@{name}", super::super::place::function(name));
+            context.report_listed(NONNULL_CHECK, node, load_line(context, node), message, place, 2, listed);
         }
     }
 }
@@ -345,7 +360,7 @@ pub fn report<'a>(
         };
         let candidate = Candidate {
             rank,
-            place: place_of(label, named),
+            place: place_made_by(context, unit, label, named, flow.origins.get(origin.value as usize).and_then(|made| made.producer.as_deref()).or(origin.producer.as_deref())),
             node: *node,
             line,
             name: name.clone(),
@@ -380,12 +395,8 @@ pub fn report<'a>(
             let listed = vec![name, format!("line {line}"), label.to_string()];
             context.report_listed(WOULD_THROW, at, context.line(at), message, place, rank, listed);
         } else {
-            context.report(
-                NONNULL_CHECK,
-                node,
-                line,
-                format!("Redundant nullcheck of {full}, which is known to be non-null in {label}"),
-            );
+            let message = format!("Redundant nullcheck of {full}, which is known to be non-null in {label}");
+            context.report_listed(NONNULL_CHECK, node, line, message, place, rank, vec![full, label.to_string()]);
         }
     }
     let mut resource_copies: HashMap<usize, Vec<u8>> = HashMap::new();
