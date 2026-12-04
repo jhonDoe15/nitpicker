@@ -1,37 +1,23 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import type { SpotbugsEngineStart } from '../../builds/spotbugs/spotbugs-engine.mts';
-import { sourceModule, fakeJava } from '../__tests__/maven-lint-support.mts';
-import type { SpotbugsTargets } from '../generated/spotbugs-targets.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
 import { runSpotbugs } from './spotbugs-run.mts';
-
-const plan = vi.hoisted(() => ({
-  targets: undefined as { list: string; empty: boolean } | undefined,
-  started: undefined as SpotbugsEngineStart | undefined,
-  targetRequests: 0,
-}));
-
-vi.mock('../generated/spotbugs-targets.mts', () => ({
-  handWrittenClasses: (): SpotbugsTargets | undefined => {
-    plan.targetRequests += 1;
-    return plan.targets;
-  },
-}));
-vi.mock('./spotbugs-engine-plan.mts', () => ({
-  startSpotbugsEngine: (): SpotbugsEngineStart | undefined => plan.started,
-}));
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
 const roots: string[] = [];
-
-beforeEach(() => {
-  plan.targets = undefined;
-  plan.started = undefined;
-  plan.targetRequests = 0;
-});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -44,89 +30,147 @@ type Run = {
   readonly basedir: string;
   readonly classes: string;
   readonly reportDir: string;
-  readonly arguments: readonly string[] | undefined;
+  readonly spotbugsRuns: string[][];
+  readonly helperRuns: number;
+  readonly engineRan: boolean;
   readonly auxiliaryFile: string[] | undefined;
 };
 
-function engineStart(
-  alone: boolean,
-  finishes: boolean,
-): { start: SpotbugsEngineStart; finished: () => number } {
-  let finished = 0;
-  return {
-    start: {
-      arguments: [],
-      alone,
-      finish: () => {
-        finished += 1;
-        return finishes;
-      },
-    },
-    finished: () => finished,
-  };
+type Scenario = {
+  readonly configs?: unknown;
+  readonly auxClasspath?: (classes: string, basedir: string) => string[];
+  readonly compiled?: boolean;
+  readonly generated?: boolean;
+  readonly listed?: string;
+  readonly engine?: { readonly fails: boolean; readonly alone: boolean };
+};
+
+function engineScript(file: string, marker: string): void {
+  writeFileSync(
+    file,
+    [
+      `#!${process.execPath}`,
+      "const fs = require('node:fs');",
+      "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
+      'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
+      `fs.writeFileSync(${JSON.stringify(marker)}, 'done');`,
+    ].join('\n'),
+  );
+  chmodSync(file, 0o755);
 }
 
-function analyzed(
-  extra: {
-    configs?: unknown;
-    auxClasspath?: (classes: string, basedir: string) => string[];
-    compiled?: boolean;
-  } = {},
-): Run {
+function analyzed(scenario: Scenario = {}): Run {
   const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-run-'));
   roots.push(basedir);
   fakeJava(basedir, '-output');
+  mkdirSync(path.join(basedir, 'jdk/jmods'), { recursive: true });
+  vi.stubEnv('HOME', basedir);
+  vi.stubEnv('XDG_CACHE_HOME', path.join(basedir, 'cache'));
+  const source = path.join(basedir, 'src');
   const classes = path.join(basedir, 'target/classes');
+  mkdirSync(source, { recursive: true });
   mkdirSync(classes, { recursive: true });
-  if (extra.compiled !== false) {
+  writeFileSync(path.join(source, 'A.java'), 'class A {}');
+  if (scenario.compiled !== false) {
     writeFileSync(path.join(classes, 'A.class'), '');
+  }
+  if (scenario.generated === true) {
+    mkdirSync(path.join(basedir, 'target/generated-sources/annotations'), { recursive: true });
   }
   const reportDir = path.join(basedir, 'report');
   mkdirSync(reportDir);
+  const marker = path.join(basedir, 'engine-ran');
+  const engineFile = path.join(basedir, 'engine');
+  engineScript(engineFile, marker);
+  const spotbugsRuns: string[][] = [];
+  let helperRuns = 0;
+  const spawn: JavaSpawn = (command, args) => {
+    const first = args[0] ?? '';
+    if (!first.startsWith('@')) {
+      return spawnResult({
+        status: 0,
+        stderr: 'java.vendor = Test\njava.version = 21\n',
+      });
+    }
+    const tokens = readFileSync(first.slice(1), 'utf8')
+      .split('\n')
+      .map((line) => textOf(parseJson(line)));
+    if (path.basename(command).startsWith('javac')) {
+      return spawnResult({ status: 0 });
+    }
+    const helper = tokens.indexOf('GeneratedClasses');
+    if (helper >= 0) {
+      helperRuns += 1;
+      writeFileSync(tokens[helper + 1] ?? '', scenario.listed ?? '');
+      return spawnResult({ status: 0 });
+    }
+    spotbugsRuns.push(tokens);
+    writeFileSync(tokens[tokens.indexOf('-output') + 1] ?? '', '{}');
+    return spawnResult({ status: 0 });
+  };
   runSpotbugs({
-    module: sourceModule({ basedir, outputDirectory: classes }),
+    module: sourceModule({ basedir, outputDirectory: classes, sourceRoots: [source] }),
     reportDir,
     tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
-    configs: extra.configs ?? {},
-    ...(extra.auxClasspath === undefined
+    configs: scenario.configs ?? {},
+    spawn,
+    ...(scenario.auxClasspath === undefined
       ? {}
-      : { auxClasspath: extra.auxClasspath(classes, basedir) }),
+      : { auxClasspath: scenario.auxClasspath(classes, basedir) }),
+    ...(scenario.engine === undefined
+      ? {}
+      : {
+          engine: {
+            compileClasspath: [],
+            environment: {
+              JAVA_HOME: path.join(basedir, 'jdk'),
+              NITPICKER_ENGINE: engineFile,
+              FAKE_ENGINE_FAILS: scenario.engine.fails ? 'yes' : 'no',
+              ...(scenario.engine.alone
+                ? { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' }
+                : {}),
+            },
+          },
+        }),
   });
-  const argumentsFile = path.join(basedir, 'arguments.json');
   const auxiliary = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   return {
     basedir,
     classes,
     reportDir,
-    arguments: existsSync(argumentsFile)
-      ? textsOf(parseJson(readFileSync(argumentsFile, 'utf8')))
-      : undefined,
+    spotbugsRuns,
+    helperRuns,
+    engineRan: existsSync(marker),
     auxiliaryFile: existsSync(auxiliary) ? readFileSync(auxiliary, 'utf8').split('\n') : undefined,
   };
 }
 
-function valueAfter(run: Run, flag: string): string | undefined {
-  const at = run.arguments?.indexOf(flag) ?? -1;
-  return at < 0 ? undefined : run.arguments?.[at + 1];
+function valueAfter(tokens: readonly string[] | undefined, flag: string): string | undefined {
+  const at = tokens?.indexOf(flag) ?? -1;
+  return at < 0 ? undefined : tokens?.[at + 1];
+}
+
+function reportOf(run: Run): string {
+  return readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8');
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
   it('writes an empty report without starting SpotBugs when nothing was compiled', () => {
-    plan.targets = { list: '/listed/classes.txt', empty: false };
+    const run = analyzed({ compiled: false, generated: true, listed: 'A.class\n' });
 
-    const run = analyzed({ compiled: false });
-
-    expect(run.arguments).toBeUndefined();
-    expect(plan.targetRequests).toBe(0);
-    expect(readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+    expect(run.spotbugsRuns).toEqual([]);
+    expect(run.helperRuns).toBe(0);
+    expect(reportOf(run)).toBe(EMPTY_SARIF);
   });
 
   it('hands SpotBugs the whole output directory and no auxiliary file when there is nothing to add', () => {
     const run = analyzed();
 
-    expect(valueAfter(run, '-analyzeFromFile')).toBeUndefined();
-    expect(run.arguments).not.toContain('-auxclasspathFromFile');
-    expect(run.arguments).toContain(run.classes);
+    expect(run.spotbugsRuns).toHaveLength(1);
+    const [tokens] = run.spotbugsRuns;
+    expect(valueAfter(tokens, '-analyzeFromFile')).toBeUndefined();
+    expect(tokens).not.toContain('-auxclasspathFromFile');
+    expect(tokens?.at(-1)).toBe(run.classes);
     expect(run.auxiliaryFile).toEqual(['']);
   });
 
@@ -140,65 +184,59 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
     });
 
     expect(run.auxiliaryFile).toEqual([path.join(run.basedir, 'lib.jar')]);
-    expect(valueAfter(run, '-auxclasspathFromFile')).toBe(
+    expect(valueAfter(run.spotbugsRuns[0], '-auxclasspathFromFile')).toBe(
       path.join(run.reportDir, 'spotbugs-aux-classpath.txt'),
     );
   });
 
   it('analyzes the listed hand-written classes and puts the output directory on the auxiliary classpath', () => {
-    plan.targets = { list: '/listed/classes.txt', empty: false };
+    const run = analyzed({ generated: true, listed: 'A.class\n' });
 
-    const run = analyzed();
-
-    expect(valueAfter(run, '-analyzeFromFile')).toBe('/listed/classes.txt');
+    expect(run.helperRuns).toBe(1);
+    expect(valueAfter(run.spotbugsRuns[0], '-analyzeFromFile')).toBe(
+      path.join(run.reportDir, 'spotbugs-targets.txt'),
+    );
     expect(run.auxiliaryFile).toEqual([run.classes]);
-    expect(valueAfter(run, '-auxclasspathFromFile')).toBe(
+    expect(valueAfter(run.spotbugsRuns[0], '-auxclasspathFromFile')).toBe(
       path.join(run.reportDir, 'spotbugs-aux-classpath.txt'),
     );
   });
 
   it('does not list hand-written classes when the project opted into analyzing generated code', () => {
-    plan.targets = { list: '/listed/classes.txt', empty: false };
+    const run = analyzed({
+      generated: true,
+      listed: 'A.class\n',
+      configs: { generated: { analyze: true } },
+    });
 
-    const run = analyzed({ configs: { generated: { analyze: true } } });
-
-    expect(plan.targetRequests).toBe(0);
-    expect(valueAfter(run, '-analyzeFromFile')).toBeUndefined();
-    expect(run.arguments).toContain(run.classes);
+    expect(run.helperRuns).toBe(0);
+    expect(valueAfter(run.spotbugsRuns[0], '-analyzeFromFile')).toBeUndefined();
+    expect(run.spotbugsRuns[0]?.at(-1)).toBe(run.classes);
   });
 
   describe('when every class comes from generated code', () => {
-    function emptied(started: { start: SpotbugsEngineStart } | undefined): Run {
-      plan.targets = { list: '/listed/classes.txt', empty: true };
-      plan.started = started?.start;
-      return analyzed();
-    }
-
     it('writes an empty report without starting SpotBugs or an engine', () => {
-      const run = emptied(undefined);
+      const run = analyzed({ generated: true });
 
-      expect(run.arguments).toBeUndefined();
-      expect(readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+      expect(run.spotbugsRuns).toEqual([]);
+      expect(run.engineRan).toBe(false);
+      expect(reportOf(run)).toBe(EMPTY_SARIF);
     });
 
     it('waits for an engine that runs beside SpotBugs before writing the empty report', () => {
-      const beside = engineStart(false, true);
+      const run = analyzed({ generated: true, engine: { fails: false, alone: false } });
 
-      const run = emptied(beside);
-
-      expect(beside.finished()).toBe(1);
-      expect(run.arguments).toBeUndefined();
-      expect(readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+      expect(run.engineRan).toBe(true);
+      expect(run.spotbugsRuns).toEqual([]);
+      expect(reportOf(run)).toBe(EMPTY_SARIF);
     });
 
-    it('does not wait again for an engine that already failed alone', () => {
-      const alone = engineStart(true, false);
+    it('writes the empty report for an engine that already failed alone', () => {
+      const run = analyzed({ generated: true, engine: { fails: true, alone: true } });
 
-      const run = emptied(alone);
-
-      expect(alone.finished()).toBe(1);
-      expect(run.arguments).toBeUndefined();
-      expect(readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+      expect(run.engineRan).toBe(false);
+      expect(run.spotbugsRuns).toEqual([]);
+      expect(reportOf(run)).toBe(EMPTY_SARIF);
     });
   });
 });
