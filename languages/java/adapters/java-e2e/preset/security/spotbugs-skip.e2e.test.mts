@@ -102,9 +102,10 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
     });
 
     it('reports what SpotBugs reports without starting it', (context) => {
-      if (!engineAvailable) {
-        context.skip();
-      }
+      context.skip(
+        !engineAvailable,
+        'the engine binary is what answers for the covered detectors, so there is nothing to compare without it',
+      );
       const started = run(build, { NITPICKER_ENGINE: 'off' });
       const skipped = run(build, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
