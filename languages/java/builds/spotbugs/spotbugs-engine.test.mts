@@ -448,6 +448,20 @@ describe('startSpotbugsOnEngine', () => {
     ]);
   });
 
+  it('says SpotBugs has nothing left to run only when the engine covers every enabled detector', () => {
+    const run = engineWriting({ findings: [] }, []);
+
+    const beside = startSpotbugsOnEngine(planIn(), environment, { run });
+    const alone = startSpotbugsOnEngine(
+      planIn(),
+      { ...environment, NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' },
+      { run },
+    );
+
+    expect(beside?.alone).toBe(false);
+    expect(alone?.alone).toBe(true);
+  });
+
   it('says SpotBugs must run again, with no engine report left, when the engine fails', () => {
     const plan = planIn();
     const messages: string[] = [];
