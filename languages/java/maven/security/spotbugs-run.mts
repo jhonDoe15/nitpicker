@@ -58,7 +58,15 @@ function settingsNextToEngine(
   const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
   const started =
     declared === undefined
-      ? startSpotbugsEngine({ module, reportDir, auxiliary: [...new Set(auxiliary)] }, engine)
+      ? startSpotbugsEngine(
+          {
+            module,
+            reportDir,
+            auxiliary: [...new Set(auxiliary)],
+            analyzeGenerated: analyzesGenerated(configs),
+          },
+          engine,
+        )
       : undefined;
   return { settings, started };
 }

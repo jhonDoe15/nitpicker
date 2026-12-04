@@ -11,37 +11,35 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
+import { fieldOf, messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { engineSarif } from './results/spotbugs-engine-sarif.mts';
+import { withoutLombokWrites } from './spotbugs-lombok.mts';
 import {
-  fieldOf,
-  listOf,
-  messageOf,
-  optionalText,
-  parseJson,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
-import { engineSpotbugsFindingOf, spotbugsResultOf } from './results/spotbugs-results.mts';
+  lombokVersionIn,
+  type ProcessorPlan,
+  spotbugsWholeReason,
+} from './processors/spotbugs-processors.mts';
+import { processorEnvironment, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
+import { levelArguments, levelOf } from './processors/spotbugs-level.mts';
+import { entriesRunProcessors } from './processors/processor-entries.mts';
 import {
-  type ProcessorKind,
-  lombokMarksGenerated,
-  processorKind,
-  withoutLombokWrites,
-} from './spotbugs-lombok.mts';
-import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
+  contextEnvironment,
+  contextRootsOf,
+  listedSources,
+  reportedSources,
+  type GeneratedPlan,
+} from './processors/spotbugs-generated.mts';
 import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
-export type SpotbugsEnginePlan = {
+type EngineInputs = ProcessorPlan & GeneratedPlan;
+
+export type SpotbugsEnginePlan = EngineInputs & {
   readonly reportDir: string;
-  readonly sources: readonly string[];
   readonly classpath: readonly string[];
-  readonly classes?: readonly string[];
-  readonly processorPath: readonly string[];
-  readonly processors?: ProcessorKind;
-  readonly lombokVersion?: string;
-  /** The module's `--release`, else its `-source`: javac compiles concatenation by release. */
   readonly release?: string;
   readonly source?: string;
   readonly javaHome: string;
@@ -55,37 +53,29 @@ const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
+  const processorPath = textsOf(fieldOf(plan, 'processorPath'));
   return {
     reportDir: String(fieldOf(plan, 'reportDir')),
     sources: textsOf(fieldOf(plan, 'sources')),
     classpath: textsOf(fieldOf(plan, 'classpath')),
     classes: textsOf(fieldOf(plan, 'classes')),
-    processorPath: textsOf(fieldOf(plan, 'processorPath')),
+    processorPath,
+    runsProcessors: entriesRunProcessors(processorPath),
+    projectArguments: textsOf(fieldOf(plan, 'projectArguments')),
+    processorOutputs: textsOf(fieldOf(plan, 'processorOutputs')),
+    generatedRoots: textsOf(fieldOf(plan, 'generatedRoots')),
+    analyzeGenerated: fieldOf(plan, 'analyzeGenerated') === true,
     ...levelOf(plan),
     javaHome: String(fieldOf(plan, 'javaHome')),
   };
 }
 
-function levelOf(plan: unknown): Pick<SpotbugsEnginePlan, 'release' | 'source'> {
-  const release = optionalText(fieldOf(plan, 'release'));
-  const source = optionalText(fieldOf(plan, 'source'));
-  return {
-    ...(release === undefined ? {} : { release }),
-    ...(source === undefined ? {} : { source }),
-  };
-}
-
-function levelArguments(plan: SpotbugsEnginePlan): string[] {
-  if (plan.release !== undefined && /^\d+$/u.test(plan.release)) {
-    return ['--release', plan.release];
-  }
-  return plan.source === undefined ? [] : ['--source', plan.source];
-}
-
 function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
-    plan.sources.map((file) => `${file}\n`).join(''),
+    listedSources(plan)
+      .map((file) => `${file}\n`)
+      .join(''),
   );
   const lookup = writtenFile(path.join(plan.reportDir, CLASSPATH_FILE), plan.classpath.join('\n'));
   const classes = plan.classes ?? [];
@@ -116,6 +106,10 @@ function collected(wait: EngineHandle, report: string): unknown {
   if (unparsed !== undefined) {
     throw new Error(`it could not read ${unparsed}`);
   }
+  const [rewritten] = rewrittenOf(parsed);
+  if (rewritten !== undefined) {
+    throw new Error(`a class file does not match its source (${rewritten})`);
+  }
   return parsed;
 }
 
@@ -134,6 +128,13 @@ function startReport(
     binary,
     environment: {
       ...environment,
+      ...contextEnvironment(plan),
+      ...processorEnvironment('NP_SB', {
+        runs: plan.runsProcessors,
+        lombok,
+        ownClasses: plan.classes ?? [],
+        contextRoots: contextRootsOf(plan),
+      }),
       NP_SB_ONLY: ON_ENGINE.join(','),
       NITPICKER_JDK: plan.javaHome,
     },
@@ -141,31 +142,12 @@ function startReport(
   return () => collected(wait, report);
 }
 
-function engineSarif(report: unknown, patterns: readonly string[]): string {
-  const results = listOf(fieldOf(report, 'findings'))
-    .map(engineSpotbugsFindingOf)
-    .filter(({ rule }) => patterns.includes(rule))
-    .map(spotbugsResultOf);
-  return JSON.stringify({
-    version: '2.1.0',
-    runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results }],
-  });
-}
-
 function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is string {
   return (
-    binary !== undefined && plan.sources.length > 0 && existsSync(path.join(plan.javaHome, 'jmods'))
+    binary !== undefined &&
+    reportedSources(plan).length > 0 &&
+    existsSync(path.join(plan.javaHome, 'jmods'))
   );
-}
-
-function marked(plan: SpotbugsEnginePlan): boolean {
-  const version = plan.lombokVersion ?? lombokVersionOf(plan.processorPath);
-  return lombokMarksGenerated(plan.sources, marksGeneratedByDefault(version));
-}
-
-function processorsOn(plan: SpotbugsEnginePlan): ProcessorKind {
-  const processors = plan.processors ?? processorKind(plan.processorPath);
-  return processors === 'lombok' && !marked(plan) ? 'other' : processors;
 }
 
 export function withoutSpotbugsEngineReport(reportDir: string): void {
@@ -185,14 +167,24 @@ type Prepared = {
   readonly patterns: readonly string[];
 };
 
-function preparedFor(plan: SpotbugsEnginePlan, environment: Environment): Prepared | undefined {
+function preparedFor(
+  plan: SpotbugsEnginePlan,
+  environment: Environment,
+  log: EngineHooks['log'],
+): Prepared | undefined {
   withoutSpotbugsEngineReport(plan.reportDir);
   const binary = findEngine(environment);
-  const processors = processorsOn(plan);
-  if (!usable(plan, binary) || processors === 'other') {
+  if (!usable(plan, binary)) {
     return undefined;
   }
-  const lombok = processors === 'lombok';
+  const reason = spotbugsWholeReason(plan);
+  if (reason !== undefined) {
+    log?.write(
+      `nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
+    );
+    return undefined;
+  }
+  const lombok = lombokVersionIn(plan) !== undefined;
   return { binary, lombok, patterns: enginePatterns(plan, lombok) };
 }
 
@@ -225,7 +217,7 @@ function reported(
   try {
     writeFileSync(
       path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF),
-      engineSarif(collect(), patterns),
+      engineSarif(collect(), { patterns, contextRoots: contextRootsOf(plan) }),
     );
     return true;
   } catch (error) {
@@ -239,7 +231,7 @@ export function spotbugsOnEngine(
   environment: Environment,
   hooks: EngineHooks = {},
 ): string[] {
-  const prepared = preparedFor(plan, environment);
+  const prepared = preparedFor(plan, environment, hooks.log);
   if (prepared === undefined) {
     return [];
   }
@@ -275,7 +267,7 @@ export function startSpotbugsOnEngine(
   environment: Environment,
   hooks: EngineHooks = {},
 ): SpotbugsEngineStart | undefined {
-  const prepared = preparedFor(plan, environment);
+  const prepared = preparedFor(plan, environment, hooks.log);
   if (prepared === undefined) {
     return undefined;
   }

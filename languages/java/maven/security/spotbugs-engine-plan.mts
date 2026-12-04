@@ -10,6 +10,7 @@ import {
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
+import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type GeneratedLocation,
@@ -35,6 +36,7 @@ type PlanOptions = {
   readonly compileClasspath: readonly string[];
   readonly auxiliary: readonly string[];
   readonly javaHome: string;
+  readonly analyzeGenerated: boolean;
 };
 
 const UNCOMPILED = new Set(['package-info.java', 'module-info.java']);
@@ -62,19 +64,23 @@ const PROCESSOR_OPTIONS = new Set([
 function processorsOf(
   compiler: CompilerSettings,
   compileClasspath: readonly string[],
-): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion'> {
+): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion' | 'runsProcessors'> {
   if (compiler.proc === 'none') {
-    return { processorPath: [], processors: 'none' };
+    return { processorPath: [], processors: 'none', runsProcessors: false };
   }
   if (compiler.processorPaths !== undefined && compiler.processorPaths.length > 0) {
     const lombokVersion = declaredLombokVersion(compiler.processorPaths);
     return {
       processorPath: [],
       processors: declaredProcessorKind(compiler.processorPaths),
+      runsProcessors: true,
       ...(lombokVersion === undefined ? {} : { lombokVersion }),
     };
   }
-  return { processorPath: [...compileClasspath] };
+  return {
+    processorPath: [...compileClasspath],
+    runsProcessors: entriesRunProcessors(compileClasspath),
+  };
 }
 
 export function spotbugsEnginePlan({
@@ -84,6 +90,7 @@ export function spotbugsEnginePlan({
   compileClasspath,
   auxiliary,
   javaHome,
+  analyzeGenerated,
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
@@ -93,9 +100,6 @@ export function spotbugsEnginePlan({
     ...generatedRoots(module, module.sourceRoots),
     path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT),
   ].filter((root) => existsSync(root));
-  if (generated.some((root) => filesEndingWith([root], '.java').length > 0)) {
-    return undefined;
-  }
   const compiled = sources.every(({ root, file }) =>
     compiledFrom(root, file, module.outputDirectory),
   );
@@ -110,6 +114,10 @@ export function spotbugsEnginePlan({
     sources: sources.map(({ file }) => file).sort(),
     classpath: auxiliary,
     classes: [module.outputDirectory],
+    projectArguments: compiler.compilerArgs,
+    processorOutputs: [path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT)],
+    generatedRoots: generated,
+    analyzeGenerated,
     ...processorsOf(compiler, compileClasspath),
     ...(compiler.release === undefined ? {} : { release: compiler.release }),
     ...(compiler.source === undefined ? {} : { source: compiler.source }),
@@ -122,10 +130,12 @@ export function startSpotbugsEngine(
     module,
     reportDir,
     auxiliary,
+    analyzeGenerated,
   }: {
     readonly module: EngineModule;
     readonly reportDir: string;
     readonly auxiliary: readonly string[];
+    readonly analyzeGenerated: boolean;
   },
   engine: SpotbugsEngineInput | undefined,
 ): SpotbugsEngineStart | undefined {
@@ -140,6 +150,7 @@ export function startSpotbugsEngine(
     compileClasspath: engine.compileClasspath,
     auxiliary,
     javaHome: jdkHome(engine.environment),
+    analyzeGenerated,
   });
   return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
 }

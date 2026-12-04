@@ -910,7 +910,6 @@ allprojects {
                     .generatedSourceOutputDirectory.asFile.orNull
                 def generatedRoots = (mainSources.files.findAll { isGeneratedRoot(project, it) } +
                     [processorOutput]).findAll { it != null && it.exists() }
-                def generatedJava = generatedRoots.any { root -> !fileTree(root) { include '**/*.java' }.isEmpty() }
                 // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
                 // SpotBugs reads all come from the Java sources javac compiled.
                 def engineArguments = []
@@ -919,7 +918,7 @@ allprojects {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
                 }
                 if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
-                        !generatedJava && !processorArguments &&
+                        !processorArguments &&
                         nitpickerArgument('nitpicker.spotbugs.settings') == null) {
                     def enginePlan = reportDir.get().file('spotbugs-engine-plan.json').asFile
                     enginePlan.text = groovy.json.JsonOutput.toJson([
@@ -929,6 +928,11 @@ allprojects {
                             .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
                         classes      : classDirs*.absolutePath,
                         processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
+                        projectArguments: compileTask.options.allCompilerArgs.collect { it.toString() },
+                        processorOutputs: [compileTask.options.generatedSourceOutputDirectory.asFile.orNull]
+                            .findAll { it != null }*.absolutePath,
+                        generatedRoots: generatedRoots*.absolutePath,
+                        analyzeGenerated: analyzeGenerated,
                         javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
                             ?: new File(System.getProperty('java.home'))).absolutePath,
                     ])
