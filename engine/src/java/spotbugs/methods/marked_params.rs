@@ -98,6 +98,6 @@ pub fn marked_nullable<'a>(context: &Context<'a>, own: &str, declaration: Node<'
     for (at, parameter, priority) in marked.into_iter().filter(|(at, ..)| *at < 64 && bits & (1 << at) != 0) {
         let name = parameter.child_by_field_name("name").or_else(|| named_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))).map_or("?", |name| context.text(name));
         let message = format!("{name} must be non-null but is marked as nullable");
-        context.report_placed(PATTERN, first, context.line(first), message, place::variable(&label, name), priority);
+        context.report_listed(PATTERN, first, context.line(first), message, place::variable(&label, name), priority, vec![name.to_string()]);
     }
 }

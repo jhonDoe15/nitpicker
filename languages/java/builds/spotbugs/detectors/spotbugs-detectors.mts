@@ -110,6 +110,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
+  NoteUnconditionalParamDerefs: [
+    'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
+    'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
+  ],
 };
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
