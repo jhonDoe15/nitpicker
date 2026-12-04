@@ -205,8 +205,18 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
     last.1
 }
 
+/// The place SpotBugs' SARIF names for a tested value: the field with its class's full name, or the local variable.
+fn place_of(label: &str, named: &paths::Path) -> String {
+    if named.field {
+        format!("member:{}", named.full)
+    } else {
+        super::super::place::variable(label, &named.shown)
+    }
+}
+
 struct Candidate<'a> {
     rank: u8,
+    place: String,
     node: Node<'a>,
     line: usize,
     name: String,
@@ -314,11 +324,14 @@ pub fn report<'a>(
         let line = load_line(context, *node);
         if state.tag == NULL {
             if way == Way::Own {
-                context.report(
+                context.report_listed(
                     NULL_CHECK,
                     *node,
                     line,
                     format!("Redundant nullcheck of {full} which is known to be null in {label}"),
+                    place_of(label, named),
+                    2,
+                    vec![full.clone(), label.to_string()],
                 );
             }
             continue;
@@ -332,6 +345,7 @@ pub fn report<'a>(
         };
         let candidate = Candidate {
             rank,
+            place: place_of(label, named),
             node: *node,
             line,
             name: name.clone(),
@@ -352,7 +366,8 @@ pub fn report<'a>(
             line,
             name,
             full,
-            ..
+            rank,
+            place,
         },
     ) in chosen
     {
@@ -362,7 +377,8 @@ pub fn report<'a>(
             let message = format!(
                 "Nullcheck of {name} at line {line} of value previously dereferenced in {label}"
             );
-            context.report(WOULD_THROW, at, context.line(at), message);
+            let listed = vec![name, format!("line {line}"), label.to_string()];
+            context.report_listed(WOULD_THROW, at, context.line(at), message, place, rank, listed);
         } else {
             context.report(
                 NONNULL_CHECK,
@@ -393,7 +409,7 @@ pub fn report<'a>(
             state.same as usize
         }];
         let line = context.line_at(try_body.end_byte().saturating_sub(1));
-        context.report(
+        context.report_listed(
             NULL_CHECK,
             *node,
             line,
@@ -401,6 +417,9 @@ pub fn report<'a>(
                 "Redundant nullcheck of {} which is known to be null in {label}",
                 named.full
             ),
+            place_of(label, named),
+            2,
+            vec![named.full.clone(), label.to_string()],
         );
     }
     let everywhere = |node: &Node| {

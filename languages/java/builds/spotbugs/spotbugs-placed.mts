@@ -44,6 +44,14 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Parameter must be non-null but is marked as nullable',
     levels: { 1: WARNING, 2: NOTE },
   },
+  RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE: {
+    text: 'Redundant nullcheck of value known to be null',
+    levels: { 2: NOTE },
+  },
+  RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE: {
+    text: 'Nullcheck of value previously dereferenced',
+    levels: { 1: ERROR, 2: WARNING },
+  },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',
     levels: { 2: WARNING },

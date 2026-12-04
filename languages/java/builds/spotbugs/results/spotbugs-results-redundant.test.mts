@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { spotbugsResultOf } from './spotbugs-results.mts';
+
+const dereferenced = (priority: number) =>
+  spotbugsResultOf({
+    file: '/src/p/A.java',
+    rule: 'RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE',
+    line: 5,
+    message: '',
+    symbol: 'variable:p.A.f(String)#s',
+    priority,
+    arguments: ['s', 'line 6', 'p.A.f(String)'],
+  });
+
+describe('spotbugsResultOf for a redundant null check', () => {
+  it('takes the level of a check of a dereferenced value from its priority', () => {
+    expect([dereferenced(1).level, dereferenced(2).level]).toStrictEqual(['error', 'warning']);
+  });
+
+  it('places a check of a known null field on the field', () => {
+    const result = spotbugsResultOf({
+      file: '/src/t/F.java',
+      rule: 'RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE',
+      line: 7,
+      message: '',
+      symbol: 'member:t.F.ff',
+      priority: 2,
+      arguments: ['t.F.ff', 't.F.a1()'],
+    });
+
+    expect([result.level, result.locations[0].logicalLocations[0]]).toStrictEqual([
+      'note',
+      { name: 'F.ff', kind: 'member', fullyQualifiedName: 't.F.ff' },
+    ]);
+  });
+});
