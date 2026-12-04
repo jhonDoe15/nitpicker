@@ -404,7 +404,7 @@ fn is_default(file: &SourceFile, label: Node) -> bool {
 }
 
 fn has_pattern(label: Node) -> bool {
-    children(label).iter().any(|part| matches!(part.kind(), "type_pattern" | "record_pattern"))
+    children(label).iter().any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern"))
 }
 
 /// A switch that counts once: arrow arms only, none with a block, and an expression or one with patterns.

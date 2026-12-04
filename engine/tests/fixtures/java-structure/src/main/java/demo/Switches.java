@@ -82,4 +82,27 @@ public class Switches {
   static int pick(List<Integer> values, boolean flag) {
     return flag && !values.isEmpty() ? max(values.get(0), 1) : 0;
   }
+
+  static void shapeStatement(Shape shape) {
+    switch (shape) {
+      case Circle c -> System.out.println(c.radius());
+      case Square s -> System.out.println(s.side());
+      default -> throw new IllegalStateException();
+    }
+  }
+
+  static void recordStatement(Shape shape) {
+    switch (shape) {
+      case Circle(double radius) -> System.out.println(radius);
+      case Square(double side) -> System.out.println(side);
+    }
+  }
+
+  static void guardedStatement(Shape shape) {
+    switch (shape) {
+      case Circle c when c.radius() > 10 -> System.out.println("big");
+      case Circle c -> System.out.println("small");
+      case Square s -> System.out.println("square");
+    }
+  }
 }

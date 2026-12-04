@@ -1355,9 +1355,10 @@ allprojects {
 
         // BEGIN SH5 structure metrics
         // Per-method lines, statements, control nesting, parameters and cyclomatic complexity for the
-        // shared structure rule and the CRAP check. languages/java/gradle/StructureMetrics.java parses
-        // the main sources with the JDK's own compiler tree API in single-file source mode, run by the
-        // newest JDK that runs Gradle or compiles the sources: no extra dependency and no version to pin.
+        // shared structure rule and the CRAP check. The engine measures them first when its binary is
+        // there; otherwise languages/java/gradle/StructureMetrics.java parses the main sources with the
+        // JDK's own compiler tree API in single-file source mode, run by the newest JDK that runs Gradle
+        // or compiles the sources: no extra dependency and no version to pin.
         tasks.register('nitpickerStructure') {
             group = 'nitpicker'
             def metricsSource = new File(initScriptDir, 'StructureMetrics.java')
@@ -1375,6 +1376,17 @@ allprojects {
                 def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
                 def output = reportDir.get().file('structure.json').asFile
                 def classesOutput = reportDir.get().file('classes.json').asFile
+                def enginePlan = new File(temporaryDir, 'structure-engine-plan.json')
+                enginePlan.text = groovy.json.JsonOutput.toJson([
+                    structure : output.absolutePath,
+                    classes   : classesOutput.absolutePath,
+                    projectDir: analysisRoot.absolutePath,
+                    roots     : roots,
+                ])
+                writeRules('structure-engine', enginePlan)
+                if (output.isFile() && classesOutput.isFile()) {
+                    return
+                }
                 def java
                 try {
                     java = project.ext.nitpickerSourceJava().java
