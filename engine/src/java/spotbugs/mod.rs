@@ -295,6 +295,10 @@ impl FileRule for SpotBugs {
             self.effects.note_quiet(returns::summaries(&context, true));
             return;
         }
+        let audited = paths_of("NP_SB_AUDIT_CLASSES");
+        if !audited.is_empty() {
+            out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
+        }
         for node in &declared {
             for detector in DETECTORS {
                 detector(&context, *node);

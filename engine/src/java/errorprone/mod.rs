@@ -349,7 +349,7 @@ mod no_allocation;
 mod must_be_closed;
 mod must_be_closed_fix;
 pub mod call_audit;
-mod processor_audit;
+pub(crate) mod processor_audit;
 mod processor_shapes;
 mod processor_values;
 mod lombok_config;
@@ -1119,7 +1119,6 @@ pub struct ErrorProne;
 const MAY_REPORT: &str = "_MayReport";
 /// The row for a class an annotation processor changed (`NP_EP_AUDIT_CLASSES`): the class file the build wrote for it
 /// has members its source does not explain.
-const REWRITTEN: &str = "_Rewritten";
 /// The row that lists, for a file, the engine's checks it leaves to Error Prone there.
 const HAND_BACK: &str = "_HandBack";
 /// The row for a place where Lombok rewrites written code in a way the engine does not model (`lombok_rewrites`):
@@ -1186,18 +1185,7 @@ impl ErrorProne {
         let scope = &FileScope::of(file);
         let audited = paths_of("NP_EP_AUDIT_CLASSES");
         if !audited.is_empty() {
-            for found in processor_audit::rewritten(file, scope, &audited, &project.index) {
-                out.push(Finding {
-                    file: file.path.clone(),
-                    line: found.line,
-                    column: found.column,
-                    rule: REWRITTEN.to_string(),
-                    message: found.message,
-                    symbol: None,
-                    priority: None,
-                    arguments: None,
-                });
-            }
+            out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
         let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());

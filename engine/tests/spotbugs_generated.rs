@@ -115,3 +115,54 @@ fn autovalue_and_mapstruct_output_is_context() {
     let found: BTreeSet<(String, String, u64)> = found.into_iter().filter(|row| names.contains(row.1.as_str())).collect();
     assert_eq!(found, wanted.into_iter().map(|row| (row.0, row.1, row.2)).collect());
 }
+
+/// The `_Rewritten` rows (file below the fixture, line, message) of `rule` over `fixture`, with `context` generated
+/// folders and `classes` as the audited class files, through the environment names of `prefix`.
+fn rewritten_of(rule: &str, prefix: &str, fixture: &str, context: Option<&str>, classes: &str) -> Vec<(String, u64, String)> {
+    let source = fixtures().join(fixture);
+    let mut files = Vec::new();
+    java_files(&source, &mut files);
+    if let Some(context) = context {
+        java_files(&fixtures().join(context), &mut files);
+    }
+    files.sort();
+    let stem = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{rule}-audit-{}", std::process::id()));
+    let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
+    std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.arg("--files").arg(&list).args(["--rules", rule, "--out"]).arg(&out);
+    command.env(format!("{prefix}_AUDIT_CLASSES"), fixtures().join(classes));
+    if let Some(context) = context {
+        command.env(format!("{prefix}_CONTEXT_ROOTS"), fixtures().join(context));
+    }
+    assert!(command.status().expect("engine runs").success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = (std::fs::remove_file(&out), std::fs::remove_file(&list));
+    let below = format!("{}/", source.display());
+    let mut rows: Vec<(String, u64, String)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] == "_Rewritten")
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            (file.strip_prefix(&below).unwrap_or(file).to_string(), finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string())
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn classes_a_processor_changed_are_named_as_error_prone_names_them() {
+    let spotbugs = rewritten_of("_SpotBugs", "NP_SB", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
+    let error_prone = rewritten_of("_ErrorProne", "NP_EP", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
+    assert!(!spotbugs.is_empty());
+    assert_eq!(spotbugs, error_prone);
+}
+
+#[test]
+fn processors_that_only_added_files_leave_no_rewritten_class() {
+    let rows = rewritten_of("_SpotBugs", "NP_SB", "errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes");
+    assert_eq!(rows, Vec::<(String, u64, String)>::new());
+}
