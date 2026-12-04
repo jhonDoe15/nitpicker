@@ -6,7 +6,15 @@ import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers
 import { ENGINE_REPORT } from '../engine-diagnostics.mts';
 import { argumentFilesToCompile, errorProneOnEngine } from '../errorprone-engine.mts';
 import { engineFolders, engineWriting, type Started } from '../../test-support/engine-writing.mts';
-import { contextFiles, contextRoots, processorOutputs, rewrittenOf } from './processor-sources.mts';
+import {
+  auditEnvironment,
+  contextFiles,
+  contextRoots,
+  javaFilesIn,
+  processorEnvironment,
+  processorOutputs,
+  rewrittenOf,
+} from './processor-sources.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-processors-');
 
@@ -127,5 +135,51 @@ describe('source sets with annotation processors', () => {
     ]);
     expect(rewrittenOf({})).toStrictEqual([]);
     expect(contextRoots(head, [path.join(output, 'demo/Kept.java')])).toStrictEqual([]);
+  });
+
+  it('has the engine audit own classes only when processors run without Lombok', () => {
+    const { root, source, own, output } = project();
+    const processor = path.join(root, 'processor');
+    const head = [
+      ...['-processorpath', processor, `--own-classes=${own}`, `--processor-output=${output}`],
+    ];
+
+    expect(auditEnvironment(head, [source])).toStrictEqual({
+      NP_EP_AUDIT_CLASSES: own,
+      NP_EP_CONTEXT_ROOTS: output,
+    });
+    expect(auditEnvironment(['-processorpath', path.join(root, 'none')], [source])).toStrictEqual(
+      {},
+    );
+  });
+
+  it('joins several folders with the path delimiter and leaves Lombok sets without a class audit', () => {
+    const facts = { runs: true, ownClasses: ['/a', '/b'], contextRoots: ['/x', '/y'] };
+
+    expect(processorEnvironment('NP_SB', { ...facts, lombok: false })).toStrictEqual({
+      NP_SB_AUDIT_CLASSES: `/a${path.delimiter}/b`,
+      NP_SB_CONTEXT_ROOTS: `/x${path.delimiter}/y`,
+    });
+    expect(processorEnvironment('NP_SB', { ...facts, lombok: true })).toStrictEqual({
+      NP_SB_CONTEXT_ROOTS: `/x${path.delimiter}/y`,
+    });
+    expect(processorEnvironment('NP_EP', { ...facts, runs: false, lombok: false })).toStrictEqual(
+      {},
+    );
+  });
+
+  it('lists only the Java files under a folder, sorted, and keeps the roots that hold none of the sources', () => {
+    const { root, output } = project();
+    const other = path.join(root, 'generated/other');
+    written(path.join(other, 'z/Last.java'), 'class Last {}\n');
+    written(path.join(other, 'a/First.java'), 'class First {}\n');
+    const head = [`--processor-output=${output}`, `--processor-output=${other}`];
+
+    expect(javaFilesIn(other)).toStrictEqual([
+      path.join(other, 'a/First.java'),
+      path.join(other, 'z/Last.java'),
+    ]);
+    expect(contextRoots(head, [path.join(output, 'demo/AutoValue_A.java')])).toStrictEqual([other]);
+    expect(contextRoots(head, [])).toStrictEqual([output, other]);
   });
 });
