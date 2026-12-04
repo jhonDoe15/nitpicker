@@ -1,5 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
@@ -17,6 +18,15 @@ export type StructureEnginePlan = {
 
 export const STRUCTURE_ENGINE_LOG = 'structure-engine-log.txt';
 const ENGINE_USED = 'the engine wrote these reports\n';
+
+export function structureEnginePlanOf(plan: unknown): StructureEnginePlan {
+  return {
+    structure: String(fieldOf(plan, 'structure')),
+    classes: String(fieldOf(plan, 'classes')),
+    projectDir: String(fieldOf(plan, 'projectDir')),
+    roots: textsOf(fieldOf(plan, 'roots')),
+  };
+}
 
 function removeReports(plan: StructureEnginePlan): void {
   rmSync(plan.structure, { force: true });

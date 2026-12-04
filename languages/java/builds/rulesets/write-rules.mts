@@ -13,6 +13,7 @@ import {
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
+import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
   spotbugsOnEngine,
@@ -74,6 +75,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'cpd-engine',
     (plan) => {
       cpdOnEngine(cpdPlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'structure-engine',
+    (plan) => {
+      structureOnEngine(structureEnginePlanOf(plan), process.env, { log: process.stderr });
     },
   ],
   ['spotbugs-engine', writeSpotbugsEngine],
