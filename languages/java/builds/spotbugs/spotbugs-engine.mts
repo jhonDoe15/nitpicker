@@ -27,11 +27,8 @@ import {
   withoutLombokWrites,
 } from './spotbugs-lombok.mts';
 import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
-import {
-  EXCLUDE_FILE,
-  spotbugsArgumentsFor,
-  writtenExclude,
-} from './detectors/spotbugs-detectors.mts';
+import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
+import { spotbugsArgumentsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
@@ -254,7 +251,7 @@ export function spotbugsOnEngine(
       launch: launchOf(hooks, false),
     });
     return reported(plan, { patterns, collect }, hooks.log)
-      ? spotbugsArgumentsFor(plan.reportDir, patterns)
+      ? spotbugsArgumentsLeft(plan.reportDir, patterns, environment)
       : [];
   } catch (error) {
     return failed(plan, error, hooks.log);
