@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { collectJavaFindings } from '../../../java-diff.mts';
 
-const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && findEngine(process.env) !== undefined;
+const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+const engineAvailable = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'] ?? 'mvn';
 const POM = `<?xml version="1.0" encoding="UTF-8"?>
@@ -100,7 +101,10 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       }
     });
 
-    it('reports what SpotBugs reports without starting it', () => {
+    it('reports what SpotBugs reports without starting it', (context) => {
+      if (!engineAvailable) {
+        context.skip();
+      }
       const started = run(build, { NITPICKER_ENGINE: 'off' });
       const skipped = run(build, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
