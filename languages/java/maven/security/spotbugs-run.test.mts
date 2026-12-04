@@ -51,11 +51,12 @@ type Run = {
 function engineStart(
   alone: boolean,
   finishes: boolean,
+  engineArguments: readonly string[] = [],
 ): { start: SpotbugsEngineStart; finished: () => number } {
   let finished = 0;
   return {
     start: {
-      arguments: [],
+      arguments: engineArguments,
       alone,
       finish: () => {
         finished += 1;
@@ -165,6 +166,46 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
     expect(plan.targetRequests).toBe(0);
     expect(valueAfter(run, '-analyzeFromFile')).toBeUndefined();
     expect(run.arguments).toContain(run.classes);
+  });
+
+  describe('when the engine runs beside SpotBugs', () => {
+    it('hands SpotBugs the engine arguments after the plugin list and before the exclude filter', () => {
+      plan.started = engineStart(false, true, ['-omitVisitors', 'Covered']).start;
+
+      const run = analyzed();
+
+      expect(run.arguments).toEqual(
+        expect.arrayContaining(['-pluginList', 'plugin.jar', '-omitVisitors', 'Covered']),
+      );
+      expect(run.arguments?.indexOf('-omitVisitors')).toBeGreaterThan(
+        run.arguments?.indexOf('-pluginList') ?? Number.MAX_SAFE_INTEGER,
+      );
+      expect(run.arguments?.indexOf('-omitVisitors')).toBeLessThan(
+        run.arguments?.indexOf('-exclude') ?? -1,
+      );
+    });
+
+    it('runs SpotBugs again without the engine arguments when the engine failed', () => {
+      const failing = engineStart(false, false, ['-omitVisitors', 'Covered']);
+      plan.started = failing.start;
+
+      const run = analyzed();
+
+      expect(failing.finished()).toBe(1);
+      expect(run.arguments).not.toContain('-omitVisitors');
+      expect(run.arguments).toContain('-pluginList');
+    });
+
+    it('does not start an engine when the project declares its own SpotBugs arguments', () => {
+      const unused = engineStart(false, true, ['-omitVisitors', 'Covered']);
+      plan.started = unused.start;
+
+      const run = analyzed({ configs: { spotbugs: { arguments: ['-effort:max'] } } });
+
+      expect(unused.finished()).toBe(0);
+      expect(run.arguments).toContain('-effort:max');
+      expect(run.arguments).not.toContain('-omitVisitors');
+    });
   });
 
   describe('when every class comes from generated code', () => {
