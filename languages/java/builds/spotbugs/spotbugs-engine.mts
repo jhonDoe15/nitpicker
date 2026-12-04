@@ -15,7 +15,6 @@ import {
   fieldOf,
   listOf,
   messageOf,
-  optionalText,
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
@@ -26,6 +25,8 @@ import {
   type ProcessorPlan,
   spotbugsWholeReason,
 } from './processors/spotbugs-processors.mts';
+import { processorEnvironment, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
+import { levelArguments, levelOf } from './processors/spotbugs-level.mts';
 import { entriesRunProcessors } from './processors/processor-entries.mts';
 import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
@@ -64,22 +65,6 @@ export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
   };
 }
 
-function levelOf(plan: unknown): Pick<SpotbugsEnginePlan, 'release' | 'source'> {
-  const release = optionalText(fieldOf(plan, 'release'));
-  const source = optionalText(fieldOf(plan, 'source'));
-  return {
-    ...(release === undefined ? {} : { release }),
-    ...(source === undefined ? {} : { source }),
-  };
-}
-
-function levelArguments(plan: SpotbugsEnginePlan): string[] {
-  if (plan.release !== undefined && /^\d+$/u.test(plan.release)) {
-    return ['--release', plan.release];
-  }
-  return plan.source === undefined ? [] : ['--source', plan.source];
-}
-
 function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
@@ -114,6 +99,10 @@ function collected(wait: EngineHandle, report: string): unknown {
   if (unparsed !== undefined) {
     throw new Error(`it could not read ${unparsed}`);
   }
+  const [rewritten] = rewrittenOf(parsed);
+  if (rewritten !== undefined) {
+    throw new Error(`a class file does not match its source (${rewritten})`);
+  }
   return parsed;
 }
 
@@ -132,6 +121,12 @@ function startReport(
     binary,
     environment: {
       ...environment,
+      ...processorEnvironment('NP_SB', {
+        runs: plan.runsProcessors,
+        lombok,
+        ownClasses: plan.classes ?? [],
+        contextRoots: [],
+      }),
       NP_SB_ONLY: ON_ENGINE.join(','),
       NITPICKER_JDK: plan.javaHome,
     },

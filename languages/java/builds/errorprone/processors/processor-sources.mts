@@ -37,21 +37,37 @@ export function contextFiles(head: readonly string[], sources: readonly string[]
 /**
  * The environment that has the engine skip the processors' sources and, unless Lombok runs, compare each class with its
  * class file. Lombok sets get no comparison: it would flag every member Lombok writes, which `--lombok --classes` models.
+ * The prefix names the engine rule that reads it: `NP_EP` for Error Prone, `NP_SB` for SpotBugs.
  */
+export function processorEnvironment(
+  prefix: 'NP_EP' | 'NP_SB',
+  facts: {
+    readonly runs: boolean;
+    readonly lombok: boolean;
+    readonly ownClasses: readonly string[];
+    readonly contextRoots: readonly string[];
+  },
+): Readonly<Record<string, string>> {
+  if (!facts.runs) {
+    return {};
+  }
+  const roots = { [`${prefix}_CONTEXT_ROOTS`]: facts.contextRoots.join(path.delimiter) };
+  return facts.lombok
+    ? roots
+    : { [`${prefix}_AUDIT_CLASSES`]: facts.ownClasses.join(path.delimiter), ...roots };
+}
+
+/** Error Prone's environment: the processors' sources the source set does not list are context, the rest is audited. */
 export function auditEnvironment(
   head: readonly string[],
   sources: readonly string[],
 ): Readonly<Record<string, string>> {
-  if (!runsProcessors(head)) {
-    return {};
-  }
-  if (runsLombok(head)) {
-    return { NP_EP_CONTEXT_ROOTS: contextRoots(head, sources).join(path.delimiter) };
-  }
-  return {
-    NP_EP_AUDIT_CLASSES: ownClasses(head).join(path.delimiter),
-    NP_EP_CONTEXT_ROOTS: contextRoots(head, sources).join(path.delimiter),
-  };
+  return processorEnvironment('NP_EP', {
+    runs: runsProcessors(head),
+    lombok: runsLombok(head),
+    ownClasses: ownClasses(head),
+    contextRoots: contextRoots(head, sources),
+  });
 }
 
 /** The classes the engine found changed by a processor, each with what differs from its source. */

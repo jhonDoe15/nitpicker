@@ -59,6 +59,25 @@ function lombokPlanIn(version: string | undefined, extra: object = {}): Spotbugs
   };
 }
 
+function processorPlanIn(): SpotbugsEnginePlan {
+  const plan = planIn();
+  const processors = path.join(plan.reportDir, 'processors');
+  const output = path.join(plan.reportDir, 'generated');
+  mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
+  mkdirSync(output, { recursive: true });
+  writeFileSync(
+    path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
+    'com.example.Proc\n',
+  );
+  return {
+    ...plan,
+    processorPath: [processors],
+    runsProcessors: true,
+    classes: ['/build/classes/java/main'],
+    processorOutputs: [output],
+  };
+}
+
 function finding(rule: string, message: string): Record<string, unknown> {
   return { file: '/src/p/A.java', rule, line: 4, column: 1, message };
 }
@@ -131,14 +150,8 @@ describe('spotbugsOnEngine', () => {
     );
   });
 
-  it('does not start the engine when it is off, the JDK has no jmods or processors run', () => {
+  it('does not start the engine when it is off, the JDK has no jmods or no source is listed', () => {
     const plan = planIn();
-    const processors = path.join(plan.reportDir, 'processors');
-    mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
-    writeFileSync(
-      path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
-      'org.example.Processor\n',
-    );
     writeFileSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF), '{}');
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
@@ -147,9 +160,6 @@ describe('spotbugsOnEngine', () => {
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
-    ).toStrictEqual([]);
-    expect(
-      spotbugsOnEngine({ ...plan, processorPath: [processors] }, environment, { run }),
     ).toStrictEqual([]);
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(started).toStrictEqual([]);
@@ -310,20 +320,38 @@ describe('spotbugsOnEngine', () => {
     expect(messages).toStrictEqual([`${KEPT}${reason}`]);
   });
 
-  it('leaves SpotBugs a module whose processors are not Lombok', () => {
+  it('keeps the engine for a module whose processors are not Lombok and has it audit the class files', () => {
     const started: Started[] = [];
-    const messages: string[] = [];
-    const plan = { ...planIn(), processors: 'other' as const };
+    const plan = processorPlanIn();
 
     const left = spotbugsOnEngine(plan, environment, {
       run: engineWriting({ findings: [] }, started),
+    });
+
+    expect(left).toHaveLength(4);
+    expect(started).toHaveLength(1);
+    expect(fieldOf(started[0]?.environment, 'NP_SB_AUDIT_CLASSES')).toBe(
+      plan.classes?.join(path.delimiter),
+    );
+    expect(fieldOf(started[0]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBe('');
+    expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
+  });
+
+  it('leaves SpotBugs every pattern when a class file shows a processor rewrote its source', () => {
+    const messages: string[] = [];
+    const plan = processorPlanIn();
+    const rewritten = finding('_Rewritten', 'p.A: field log');
+
+    const start = startSpotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [rewritten] }, []),
       log: { write: (text) => messages.push(text) },
     });
 
-    expect(left).toStrictEqual([]);
-    expect(started).toHaveLength(0);
+    expect(start?.finish()).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(messages).toStrictEqual([
-      `${KEPT}it runs annotation processors that may rewrite classes\n`,
+      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ' +
+        'a class file does not match its source (p.A: field log)\n',
     ]);
   });
 

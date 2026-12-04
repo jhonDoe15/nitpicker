@@ -37,8 +37,8 @@ function factsOf(plan: ProcessorPlan): ProcessorFacts {
 }
 
 /**
- * Why SpotBugs keeps running every pattern on the module, if it does. The shared reasons are Error Prone's; the engine's
- * SpotBugs rule has no class audit yet, so a processor that is not Lombok keeps the module whole.
+ * Why SpotBugs keeps running every pattern on the module, if it does. The reasons are Error Prone's; a processor
+ * that is not Lombok is checked by the engine's class audit, and Lombok with no known version cannot be called tested.
  */
 export function spotbugsWholeReason(plan: ProcessorPlan): string | undefined {
   const facts = factsOf(plan);
@@ -46,7 +46,6 @@ export function spotbugsWholeReason(plan: ProcessorPlan): string | undefined {
   if (shared !== undefined) {
     return shared;
   }
-  const kind = facts.kind();
-  const unmodelled = kind === 'other' || (kind === 'lombok' && facts.lombokVersions.length === 0);
-  return unmodelled ? 'it runs annotation processors that may rewrite classes' : undefined;
+  const unversioned = facts.lombokVersions.length === 0 && facts.kind() === 'lombok';
+  return unversioned ? 'it runs annotation processors that may rewrite classes' : undefined;
 }
