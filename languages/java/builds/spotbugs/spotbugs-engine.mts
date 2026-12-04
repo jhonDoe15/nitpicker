@@ -29,7 +29,7 @@ import {
   reportedSources,
   type GeneratedPlan,
 } from './processors/spotbugs-generated.mts';
-import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
+import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -251,9 +251,10 @@ export function spotbugsOnEngine(
 }
 
 /**
- * The engine's SpotBugs patterns running next to SpotBugs. `arguments` filter them out of SpotBugs'
- * report from the start; `finish` waits for the engine and returns false when it failed, so
- * SpotBugs has to run again without them. When `alone` is true nothing is left for SpotBugs: the
+ * The engine's SpotBugs patterns running next to SpotBugs. `arguments` are the ones the sequential
+ * run would give SpotBugs (omitted detectors and an exclude filter), so it can start at once;
+ * `finish` waits for the engine and returns false when it failed, so SpotBugs has to run again
+ * without them. When `alone` is true nothing is left for SpotBugs: the
  * caller starts it only if `finish` returns false, with no added arguments.
  */
 export type SpotbugsEngineStart = {
@@ -272,7 +273,7 @@ export function startSpotbugsOnEngine(
     return undefined;
   }
   const { binary, lombok, patterns } = prepared;
-  const exclude = writtenExclude(plan.reportDir, patterns);
+  const added = spotbugsArgumentsFor(plan.reportDir, patterns);
   try {
     const collect = startReport(plan, lombok, {
       binary,
@@ -280,7 +281,7 @@ export function startSpotbugsOnEngine(
       launch: launchOf(hooks, true),
     });
     return {
-      arguments: ['-exclude', exclude],
+      arguments: added,
       alone: !spotbugsLeft(patterns, environment),
       finish: () => reported(plan, { patterns, collect }, hooks.log),
     };

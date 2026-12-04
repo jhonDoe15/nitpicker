@@ -448,6 +448,23 @@ def runNode = { File script, List<String> arguments, String failure, Map environ
         throw new GradleException("${failure}: ${processFailure(nodeCommand, exit, log)}")
     }
 }
+def startRules = { String kind, File plan, File log ->
+    try {
+        def builder = new ProcessBuilder([nodeCommand, rulesWriter.absolutePath, kind, plan.absolutePath])
+            .redirectError(log)
+        def process = builder.start()
+        process.outputStream.close()
+        process
+    } catch (IOException error) {
+        throw new GradleException("nitpicker could not write the ${kind} configuration: could not run ${nodeCommand}: ${error.message}")
+    }
+}
+def rulesDone = { Process process, String kind, File log ->
+    def exit = process.waitFor()
+    if (exit != 0) {
+        throw new GradleException("nitpicker could not write the ${kind} configuration: ${processFailure(nodeCommand, exit, log.text)}")
+    }
+}
 def writeRules = { String kind, File plan ->
     runNode(rulesWriter, [kind, plan.absolutePath], "nitpicker could not write the ${kind} configuration")
 }
@@ -894,8 +911,17 @@ allprojects {
                 "${new File(initScriptDir, 'security/path-sinks.txt').absolutePath}|PATH_TRAVERSAL_IN".toString()
             ignoreExitValue = true
             def buildRoot = project.rootDir.toPath().toAbsolutePath().normalize()
+            def engineRun = [process: null, rerun: null]
+            def engineFinished = { File log ->
+                def running = engineRun.process
+                engineRun.process = null
+                if (running != null) {
+                    rulesDone(running, 'spotbugs-engine', log)
+                }
+            }
             doFirst {
                 reportDir.get().asFile.mkdirs()
+                def engineLog = reportDir.get().file('spotbugs-engine-log.txt').asFile
                 reportDir.get().file('spotbugs-engine.sarif').asFile.delete()
                 reportDir.get().file('spotbugs.sarif').asFile.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
@@ -936,7 +962,11 @@ allprojects {
                         javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
                             ?: new File(System.getProperty('java.home'))).absolutePath,
                     ])
-                    writeRules('spotbugs-engine', enginePlan)
+                    engineRun.process = startRules('spotbugs-engine', enginePlan, engineLog)
+                    def firstLine = engineRun.process.inputStream.newReader('UTF-8').readLine()
+                    if (firstLine == null) {
+                        engineFinished(engineLog)
+                    }
                     if (reportDir.get().file('spotbugs.sarif').asFile.exists()) {
                         // The engine reported every pattern the enabled detectors report: SpotBugs has nothing left to run.
                         throw new StopExecutionException()
@@ -944,6 +974,7 @@ allprojects {
                     engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
                         .findAll { !it.isEmpty() }
                 }
+                try {
                 if (!analyzeGenerated) {
                     if (!generatedRoots.isEmpty()) {
                         def list = reportDir.get().file('spotbugs-targets.txt').asFile
@@ -968,14 +999,43 @@ allprojects {
                 auxiliaryFile.text = auxiliary*.absolutePath.join('\n')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
-                args(nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',
+                def spotbugsArguments = { List added ->
+                    nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',
                       '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)] +
-                    engineArguments + [
+                    added + [
                       '-exclude', new File(initScriptDir, 'security/exclude.xml').absolutePath,
                       '-output', reportDir.get().file('spotbugs.sarif').asFile.absolutePath,
                       '-sourcepath', sourcePath] +
                     (auxiliary.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
-                    targets)
+                    targets
+                }
+                if (engineRun.process != null) {
+                    engineRun.rerun = spotbugsArguments([])
+                }
+                args(spotbugsArguments(engineArguments))
+                } catch (Throwable stopped) {
+                    engineFinished(engineLog)
+                    throw stopped
+                }
+            }
+            doLast {
+                def engineLog = reportDir.get().file('spotbugs-engine-log.txt').asFile
+                def beside = engineRun.process != null
+                engineFinished(engineLog)
+                if (beside && !reportDir.get().file('spotbugs-engine.sarif').asFile.exists()) {
+                    // The engine failed while SpotBugs ran with its omitted detectors and exclude filter (failing
+                    // removes that filter, so the first run may even have failed to start): SpotBugs runs again with
+                    // nothing left out and its report replaces the first one.
+                    toolHost.java(project, [
+                        java     : javaLauncher.orNull?.executablePath?.asFile?.absolutePath ?:
+                            new File(System.getProperty('java.home'), 'bin/java').absolutePath,
+                        jvmArgs  : allJvmArgs.collect { it.toString() },
+                        classpath: classpath.files*.absolutePath,
+                        mainClass: mainClass.get(),
+                        args     : engineRun.rerun,
+                        cwd      : workingDir.absolutePath,
+                    ])
+                }
             }
             onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
         }

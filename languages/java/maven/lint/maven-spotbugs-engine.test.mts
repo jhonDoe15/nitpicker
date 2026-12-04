@@ -87,12 +87,15 @@ function runWith(
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
-  it('starts SpotBugs while the engine runs, filtering the engine patterns without omitting detectors', () => {
+  it('starts SpotBugs while the engine runs, omitting the detectors the engine took over after the plugin list', () => {
     const { runs, reportDir } = runWith(false);
 
     expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain('-omitVisitors');
-    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    const [first = []] = runs;
+    expect(first[first.indexOf('-pluginList') + 2]).toBe('-omitVisitors');
+    expect(first.filter((argument) => argument.endsWith('spotbugs-engine-exclude.xml'))).toEqual([
+      path.join(reportDir, 'spotbugs-engine-exclude.xml'),
+    ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 

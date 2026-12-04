@@ -138,7 +138,7 @@ function excludeFilter(patterns: readonly string[]): string {
   ].join('\n');
 }
 
-export function writtenExclude(reportDir: string, patterns: readonly string[]): string {
+function writtenExclude(reportDir: string, patterns: readonly string[]): string {
   return writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(patterns));
 }
 
