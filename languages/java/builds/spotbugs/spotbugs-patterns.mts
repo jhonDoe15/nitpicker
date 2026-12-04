@@ -84,12 +84,19 @@ const VALUE_PATTERNS: readonly string[] = [
   ...USELESS_CONDITIONS,
   ...Object.values(VALUE_DETECTORS).flat(),
 ];
-export const ON_ENGINE: readonly string[] = [
-  'CT_CONSTRUCTOR_THROW',
+export const EXPOSE_PATTERNS: readonly string[] = [
   'EI_EXPOSE_REP',
   'MS_EXPOSE_REP',
   'EI_EXPOSE_REP2',
   'EI_EXPOSE_STATIC_REP2',
+  'EI_EXPOSE_BUF',
+  'EI_EXPOSE_BUF2',
+  'EI_EXPOSE_STATIC_BUF2',
+  'MS_EXPOSE_BUF',
+];
+export const ON_ENGINE: readonly string[] = [
+  'CT_CONSTRUCTOR_THROW',
+  ...EXPOSE_PATTERNS,
   'DCN_NULLPOINTER_EXCEPTION',
   LOCK_MONITORENTER,
   UTIL_MONITORENTER,
