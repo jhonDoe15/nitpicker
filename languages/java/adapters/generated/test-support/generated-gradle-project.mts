@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaFindings } from '../../java-diff.mts';
+import { readPmdReport } from '../../reporting/sarif/engine/pmd-engine-findings.mts';
+import { readSarifReport } from '../../reporting/sarif/sarif-reports.mts';
 
 type ReportText = { readonly file: string; readonly text: string };
 
@@ -88,10 +90,17 @@ sourceSets.main.java.srcDirs = ['build/generated/sources/proto']
     rmSync(reports, { recursive: true, force: true });
   }
 
+  function reportText(file: string): string {
+    const full = contained(reports, file);
+    return path.basename(file) === 'pmd.sarif'
+      ? JSON.stringify(readPmdReport(path.dirname(full), readSarifReport))
+      : readFileSync(full, 'utf8');
+  }
+
   function reportTexts(name: string): ReportText[] {
     return readdirSync(reports, { recursive: true, encoding: 'utf8' })
       .filter((file) => path.basename(file) === name)
-      .map((file) => ({ file, text: readFileSync(contained(reports, file), 'utf8') }));
+      .map((file) => ({ file, text: reportText(file) }));
   }
 
   return { prepare, cleanup, reportTexts };
