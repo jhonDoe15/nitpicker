@@ -929,6 +929,9 @@ allprojects {
                             .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
                         classes      : classDirs*.absolutePath,
                         processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
+                        projectArguments: compileTask.options.allCompilerArgs.collect { it.toString() },
+                        processorOutputs: [compileTask.options.generatedSourceOutputDirectory.asFile.orNull]
+                            .findAll { it != null }*.absolutePath,
                         javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
                             ?: new File(System.getProperty('java.home'))).absolutePath,
                     ])

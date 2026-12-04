@@ -10,6 +10,7 @@ import {
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
+import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type GeneratedLocation,
@@ -62,19 +63,23 @@ const PROCESSOR_OPTIONS = new Set([
 function processorsOf(
   compiler: CompilerSettings,
   compileClasspath: readonly string[],
-): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion'> {
+): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion' | 'runsProcessors'> {
   if (compiler.proc === 'none') {
-    return { processorPath: [], processors: 'none' };
+    return { processorPath: [], processors: 'none', runsProcessors: false };
   }
   if (compiler.processorPaths !== undefined && compiler.processorPaths.length > 0) {
     const lombokVersion = declaredLombokVersion(compiler.processorPaths);
     return {
       processorPath: [],
       processors: declaredProcessorKind(compiler.processorPaths),
+      runsProcessors: true,
       ...(lombokVersion === undefined ? {} : { lombokVersion }),
     };
   }
-  return { processorPath: [...compileClasspath] };
+  return {
+    processorPath: [...compileClasspath],
+    runsProcessors: entriesRunProcessors(compileClasspath),
+  };
 }
 
 export function spotbugsEnginePlan({
@@ -110,6 +115,8 @@ export function spotbugsEnginePlan({
     sources: sources.map(({ file }) => file).sort(),
     classpath: auxiliary,
     classes: [module.outputDirectory],
+    projectArguments: compiler.compilerArgs,
+    processorOutputs: [path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT)],
     ...processorsOf(compiler, compileClasspath),
     ...(compiler.release === undefined ? {} : { release: compiler.release }),
     ...(compiler.source === undefined ? {} : { source: compiler.source }),

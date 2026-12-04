@@ -1,21 +1,21 @@
 import PORTED_CHECKS from '../../gradle/errorprone/engine-checks.json' with { type: 'json' };
 import {
-  lombokTested,
   lombokVersions,
   ownClasses,
   ownPackages,
   processorPathEntries,
+  projectArguments,
   runsLombok,
-  TESTED_LOMBOK,
+  runsProcessors,
   type ArgumentSet,
 } from './engine-arguments.mts';
 import { NOT_DISABLEABLE, QUIET_AT_SUGGESTION, type CheckLevels } from './options/check-levels.mts';
 import { optionReaders, unsupportedOption } from './options/project-options.mts';
 import { runnerLevels } from './options/runner-levels.mts';
 import { immutableInReach } from './skip/runner-checks.mts';
-import { lombokMarksGenerated, processorKind } from '../spotbugs/spotbugs-lombok.mts';
-import { marksGeneratedByDefault } from '../spotbugs/spotbugs-lombok-version.mts';
-import { processorReason } from './processors/processor-sources.mts';
+import { processorKind } from '../spotbugs/spotbugs-lombok.mts';
+import { processorWholeReason } from '../spotbugs/processors/processor-whole.mts';
+import { processorOutputs } from './processors/processor-sources.mts';
 
 export { runsLombok };
 export const NULL_AWAY = 'NullAway';
@@ -41,15 +41,6 @@ export function sourceSetLevels(set: ArgumentSet): CheckLevels | undefined {
   });
 }
 
-function lombokReason(set: ArgumentSet, version: string | undefined): string | undefined {
-  if (processorKind(processorPathEntries(set.head)) !== 'lombok') {
-    return 'it runs Lombok next to an annotation processor that may rewrite classes';
-  }
-  return lombokMarksGenerated(set.sources, marksGeneratedByDefault(version))
-    ? undefined
-    : 'it runs Lombok under a lombok.config that does not mark what Lombok writes';
-}
-
 /** Why the source set stays whole on Error Prone and the engine runs none of its checks there, if it does. */
 export function wholeReason(
   set: ArgumentSet,
@@ -62,15 +53,15 @@ export function wholeReason(
   if (levels === undefined) {
     return 'Error Prone refuses the project check levels';
   }
-  const versions = lombokVersions(set.head);
-  const untested = versions.find((version) => !lombokTested(version));
-  if (untested !== undefined) {
-    const { lowest, highest } = TESTED_LOMBOK;
-    return `it runs Lombok ${untested}, outside the versions compared with Error Prone (${lowest} to ${highest})`;
-  }
-  return (
-    (versions.length > 0 ? lombokReason(set, versions[0]) : undefined) ?? processorReason(set.head)
-  );
+  return processorWholeReason({
+    runs: runsProcessors(set.head),
+    kind: () => processorKind(processorPathEntries(set.head)),
+    lombokVersions: lombokVersions(set.head),
+    sources: set.sources,
+    projectArguments: projectArguments(set.head),
+    ownClasses: ownClasses(set.head),
+    processorOutputs: processorOutputs(set.head),
+  });
 }
 
 function quietAtSuggestion(check: string, level: string | undefined): boolean {

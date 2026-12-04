@@ -38,6 +38,9 @@ function expectedPlan(root: string, output: string) {
     ),
     classpath: [],
     classes: [output],
+    projectArguments: [],
+    processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
+    runsProcessors: false,
     processorPath: [],
     javaHome: '/jdk',
   };
@@ -63,6 +66,9 @@ describe('spotbugsEnginePlan', () => {
       ),
       classpath: ['/build/other/classes'],
       classes: [module.outputDirectory],
+      projectArguments: [],
+      processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
+      runsProcessors: false,
       processorPath: ['/lib/a.jar'],
       javaHome: '/jdk',
     });
@@ -134,15 +140,19 @@ describe('spotbugsEnginePlan', () => {
     });
 
     expect(declared('org.projectlombok:lombok:1.18.36')).toStrictEqual(
-      planned({ processors: 'lombok', lombokVersion: '1.18.36' }),
+      planned({ processors: 'lombok', lombokVersion: '1.18.36', runsProcessors: true }),
     );
     expect(
       declared('org.projectlombok:lombok:1.18.30', 'org.mapstruct:mapstruct-processor:1.6.3'),
-    ).toStrictEqual(planned({ processors: 'lombok', lombokVersion: '1.18.30' }));
-    expect(declared('com.google.auto.service:auto-service:1.1.1')).toStrictEqual(
-      planned({ processors: 'none' }),
+    ).toStrictEqual(
+      planned({ processors: 'lombok', lombokVersion: '1.18.30', runsProcessors: true }),
     );
-    expect(declared('org.example:processor:1')).toStrictEqual(planned({ processors: 'other' }));
+    expect(declared('com.google.auto.service:auto-service:1.1.1')).toStrictEqual(
+      planned({ processors: 'none', runsProcessors: true }),
+    );
+    expect(declared('org.example:processor:1')).toStrictEqual(
+      planned({ processors: 'other', runsProcessors: true }),
+    );
     expect(declared()).toStrictEqual(planned({ processorPath: ['/lib/a.jar'] }));
   });
 

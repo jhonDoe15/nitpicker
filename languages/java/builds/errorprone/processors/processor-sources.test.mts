@@ -6,13 +6,7 @@ import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers
 import { ENGINE_REPORT } from '../engine-diagnostics.mts';
 import { argumentFilesToCompile, errorProneOnEngine } from '../errorprone-engine.mts';
 import { engineFolders, engineWriting, type Started } from '../../test-support/engine-writing.mts';
-import {
-  contextFiles,
-  contextRoots,
-  processorOutputs,
-  processorReason,
-  rewrittenOf,
-} from './processor-sources.mts';
+import { contextFiles, contextRoots, processorOutputs, rewrittenOf } from './processor-sources.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-processors-');
 
@@ -133,28 +127,5 @@ describe('source sets with annotation processors', () => {
     ]);
     expect(rewrittenOf({})).toStrictEqual([]);
     expect(contextRoots(head, [path.join(output, 'demo/Kept.java')])).toStrictEqual([]);
-  });
-
-  it('leaves the source set to Error Prone when its classes cannot be compared', () => {
-    const { root, own, output } = project();
-    const processor = path.join(root, 'processor');
-    const head = [
-      '-processorpath',
-      processor,
-      `--own-classes=${own}`,
-      `--processor-output=${output}`,
-    ];
-
-    expect(processorReason(head)).toBeUndefined();
-    expect(processorReason(['-processorpath', '', `--own-classes=${own}`])).toBeUndefined();
-    expect(processorReason([...head, '--project-arg=-proc:none'])).toBe(
-      'it runs annotation processors and the project compiles with -proc:none',
-    );
-    expect(processorReason(head.filter((line) => !line.startsWith('--own-classes=')))).toBe(
-      'it runs annotation processors and the build names no class folders to compare its classes with',
-    );
-    expect(processorReason(head.filter((line) => !line.startsWith('--processor-output=')))).toBe(
-      'it runs annotation processors and the folder they write sources to is missing',
-    );
   });
 });

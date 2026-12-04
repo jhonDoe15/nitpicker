@@ -20,28 +20,22 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { engineSpotbugsFindingOf, spotbugsResultOf } from './results/spotbugs-results.mts';
+import { withoutLombokWrites } from './spotbugs-lombok.mts';
 import {
-  type ProcessorKind,
-  lombokMarksGenerated,
-  processorKind,
-  withoutLombokWrites,
-} from './spotbugs-lombok.mts';
-import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
+  lombokVersionIn,
+  type ProcessorPlan,
+  spotbugsWholeReason,
+} from './processors/spotbugs-processors.mts';
+import { entriesRunProcessors } from './processors/processor-entries.mts';
 import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
-export type SpotbugsEnginePlan = {
+export type SpotbugsEnginePlan = ProcessorPlan & {
   readonly reportDir: string;
-  readonly sources: readonly string[];
   readonly classpath: readonly string[];
-  readonly classes?: readonly string[];
-  readonly processorPath: readonly string[];
-  readonly processors?: ProcessorKind;
-  readonly lombokVersion?: string;
-  /** The module's `--release`, else its `-source`: javac compiles concatenation by release. */
   readonly release?: string;
   readonly source?: string;
   readonly javaHome: string;
@@ -55,12 +49,16 @@ const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
+  const processorPath = textsOf(fieldOf(plan, 'processorPath'));
   return {
     reportDir: String(fieldOf(plan, 'reportDir')),
     sources: textsOf(fieldOf(plan, 'sources')),
     classpath: textsOf(fieldOf(plan, 'classpath')),
     classes: textsOf(fieldOf(plan, 'classes')),
-    processorPath: textsOf(fieldOf(plan, 'processorPath')),
+    processorPath,
+    runsProcessors: entriesRunProcessors(processorPath),
+    projectArguments: textsOf(fieldOf(plan, 'projectArguments')),
+    processorOutputs: textsOf(fieldOf(plan, 'processorOutputs')),
     ...levelOf(plan),
     javaHome: String(fieldOf(plan, 'javaHome')),
   };
@@ -158,16 +156,6 @@ function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is
   );
 }
 
-function marked(plan: SpotbugsEnginePlan): boolean {
-  const version = plan.lombokVersion ?? lombokVersionOf(plan.processorPath);
-  return lombokMarksGenerated(plan.sources, marksGeneratedByDefault(version));
-}
-
-function processorsOn(plan: SpotbugsEnginePlan): ProcessorKind {
-  const processors = plan.processors ?? processorKind(plan.processorPath);
-  return processors === 'lombok' && !marked(plan) ? 'other' : processors;
-}
-
 export function withoutSpotbugsEngineReport(reportDir: string): void {
   for (const name of [SPOTBUGS_ENGINE_SARIF, EXCLUDE_FILE, SPOTBUGS_ENGINE_ARGUMENTS]) {
     rmSync(path.join(reportDir, name), { force: true });
@@ -185,14 +173,24 @@ type Prepared = {
   readonly patterns: readonly string[];
 };
 
-function preparedFor(plan: SpotbugsEnginePlan, environment: Environment): Prepared | undefined {
+function preparedFor(
+  plan: SpotbugsEnginePlan,
+  environment: Environment,
+  log: EngineHooks['log'],
+): Prepared | undefined {
   withoutSpotbugsEngineReport(plan.reportDir);
   const binary = findEngine(environment);
-  const processors = processorsOn(plan);
-  if (!usable(plan, binary) || processors === 'other') {
+  if (!usable(plan, binary)) {
     return undefined;
   }
-  const lombok = processors === 'lombok';
+  const reason = spotbugsWholeReason(plan);
+  if (reason !== undefined) {
+    log?.write(
+      `nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
+    );
+    return undefined;
+  }
+  const lombok = lombokVersionIn(plan) !== undefined;
   return { binary, lombok, patterns: enginePatterns(plan, lombok) };
 }
 
@@ -239,7 +237,7 @@ export function spotbugsOnEngine(
   environment: Environment,
   hooks: EngineHooks = {},
 ): string[] {
-  const prepared = preparedFor(plan, environment);
+  const prepared = preparedFor(plan, environment, hooks.log);
   if (prepared === undefined) {
     return [];
   }
@@ -275,7 +273,7 @@ export function startSpotbugsOnEngine(
   environment: Environment,
   hooks: EngineHooks = {},
 ): SpotbugsEngineStart | undefined {
-  const prepared = preparedFor(plan, environment);
+  const prepared = preparedFor(plan, environment, hooks.log);
   if (prepared === undefined) {
     return undefined;
   }

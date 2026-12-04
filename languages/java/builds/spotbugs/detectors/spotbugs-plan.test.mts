@@ -22,6 +22,7 @@ function planIn(): SpotbugsEnginePlan {
     sources: [path.join(root, 'src/p/A.java')],
     classpath: [],
     processorPath: [],
+    runsProcessors: false,
     javaHome,
   };
 }

@@ -1590,6 +1590,9 @@ SpotBugs reports nothing inside the members Lombok writes when Lombok marks them
 Lombok does by default from 1.18.34 on (earlier versions only with `lombok.addLombokGeneratedAnnotation = true` in
 a `lombok.config`). Real runs read the version from the `Lombok-Version` line of the jar's manifest, or from the
 declared processor coordinates, and leave a module whose Lombok does not mark them to SpotBugs alone (#2595).
+The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
+1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
+folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 
 - A constructor parameter marked with Lombok's `@NonNull` makes the constructor start with a null check that
