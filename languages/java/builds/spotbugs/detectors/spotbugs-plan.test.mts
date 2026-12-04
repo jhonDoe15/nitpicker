@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
-import { spotbugsPlanIn, engineWriting } from '../../test-support/engine-writing.mts';
+import { spotbugsPlanIn, engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   SPOTBUGS_ENGINE_SARIF,
   spotbugsOnEngine,
@@ -70,6 +70,36 @@ describe('the SpotBugs plan', () => {
     });
 
     expect(added).toStrictEqual([]);
+    expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('starts no engine for a plan without sources and drops a stale report', () => {
+    const plan = { ...planIn(), sources: [] };
+    const stale = path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF);
+    writeFileSync(stale, '{}');
+    const started: Started[] = [];
+
+    const added = spotbugsOnEngine(plan, MOVED, { run: engineWriting({ findings: [] }, started) });
+
+    expect(added).toStrictEqual([]);
+    expect(started).toStrictEqual([]);
+    expect(existsSync(stale)).toBe(false);
+  });
+
+  it('starts no engine when the JDK has no jmods', () => {
+    const plan = planIn();
+    const started: Started[] = [];
+
+    const added = spotbugsOnEngine(
+      { ...plan, javaHome: path.join(plan.reportDir, 'none') },
+      MOVED,
+      {
+        run: engineWriting({ findings: [] }, started),
+      },
+    );
+
+    expect(added).toStrictEqual([]);
+    expect(started).toStrictEqual([]);
     expect(existsSync(reportOf(plan))).toBe(false);
   });
 });
