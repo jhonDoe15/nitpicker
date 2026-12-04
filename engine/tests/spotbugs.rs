@@ -119,7 +119,7 @@ fn findings_name_the_place_spotbugs_sarif_names() {
 /// nitpicker writes it so from the method the finding lists second.
 fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
     let (Some(field), Some(method)) = (place.strip_prefix("member:"), listed.get(1)) else { return place.to_string() };
-    if !rule.starts_with("JLM_JSR166_") && rule != "NP_ALWAYS_NULL" {
+    if !rule.starts_with("JLM_JSR166_") && rule != "NP_ALWAYS_NULL" && rule != "NP_NULL_ON_SOME_PATH" {
         return place.to_string();
     }
     let signature = method.split('(').next().unwrap_or_default();
@@ -138,7 +138,7 @@ fn locks_list_the_arguments_spotbugs_sarif_lists() {
     let mut found = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_") || row.1 == "NP_LOAD_OF_KNOWN_NULL_VALUE" || row.1 == "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE");
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_") || row.1 == "NP_LOAD_OF_KNOWN_NULL_VALUE" || row.1 == "NP_NULL_ON_SOME_PATH" || row.1 == "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE");
         found.extend(listed.map(|((file, rule, line, _), listed)| (file, rule, line, listed)));
     }
     found.sort();

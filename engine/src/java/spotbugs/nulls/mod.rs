@@ -302,12 +302,14 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 vec![name, label.to_string()],
             );
         } else {
-            // A local that is null on one path is named like NP_ALWAYS_NULL names it; other values keep no place.
+            // SpotBugs names the local, the field under its own class, or for a value without a name the method.
             let message = format!("Possible null pointer dereference of {name} in {label}");
-            match unit.finder.all.iter().find(|path| path.shown == name && !path.field) {
-                Some(_) => context.report_named(SOME_PATH, first.at, at, message, super::place::variable(label, &name)),
-                None => context.report(SOME_PATH, first.at, at, message),
-            }
+            let place = match unit.finder.all.iter().find(|path| path.shown == name) {
+                Some(path) if path.field => format!("member:{}", path.full),
+                Some(_) => super::place::variable(label, &name),
+                None => crate::java::spotbugs::place::function(label),
+            };
+            context.report_listed(SOME_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
         }
     }
 }

@@ -29,6 +29,11 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     fieldsUnderMethod: true,
   },
   NP_LOAD_OF_KNOWN_NULL_VALUE: { text: 'Load of known null value', levels: { 2: NOTE } },
+  NP_NULL_ON_SOME_PATH: {
+    text: 'Possible null pointer dereference',
+    levels: { 1: ERROR, 2: ERROR },
+    fieldsUnderMethod: true,
+  },
   NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE: {
     text: 'Parameter must be non-null but is marked as nullable',
     levels: { 1: WARNING, 2: NOTE },
