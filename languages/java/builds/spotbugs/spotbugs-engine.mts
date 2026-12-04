@@ -28,7 +28,7 @@ import {
 } from './spotbugs-lombok.mts';
 import { lombokVersionOf, marksGeneratedByDefault } from './spotbugs-lombok-version.mts';
 import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
-import { spotbugsArgumentsLeft } from './detectors/spotbugs-plan.mts';
+import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
@@ -259,13 +259,14 @@ export function spotbugsOnEngine(
 }
 
 /**
- * The engine's SpotBugs patterns running next to SpotBugs, so the step takes as long as SpotBugs
- * alone. `arguments` filter the engine's patterns out of SpotBugs' report from the start, with no
- * `-omitVisitors` since the engine may still fail; `finish` waits for the engine and returns false
- * when it failed, which means SpotBugs has to run again without those arguments.
+ * The engine's SpotBugs patterns running next to SpotBugs. `arguments` filter them out of SpotBugs'
+ * report from the start; `finish` waits for the engine and returns false when it failed, so
+ * SpotBugs has to run again without them. When `alone` is true nothing is left for SpotBugs: the
+ * caller starts it only if `finish` returns false, with no added arguments.
  */
 export type SpotbugsEngineStart = {
   readonly arguments: readonly string[];
+  readonly alone: boolean;
   finish(): boolean;
 };
 
@@ -288,6 +289,7 @@ export function startSpotbugsOnEngine(
     });
     return {
       arguments: ['-exclude', exclude],
+      alone: !spotbugsLeft(patterns, environment),
       finish: () => reported(plan, { patterns, collect }, hooks.log),
     };
   } catch (error) {

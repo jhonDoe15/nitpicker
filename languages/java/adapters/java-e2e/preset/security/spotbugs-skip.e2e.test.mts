@@ -7,6 +7,20 @@ import { collectJavaFindings } from '../../../java-diff.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
+const maven = process.env['NITPICKER_MAVEN'] ?? 'mvn';
+const POM = `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>skip</groupId>
+  <artifactId>skip</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+</project>
+`;
+type Build = 'gradle' | 'maven';
 const EMPTY_SPOTBUGS_REPORT =
   '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"SpotBugs","rules":[]}},"results":[]}]}';
 const EXPECTED_ROW = [
@@ -35,14 +49,18 @@ public class Guarded {
 }
 `;
 
-function projectWithGuarded(): string {
+function projectWithGuarded(build: Build): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-skip-'));
   temporary.push(root);
-  writeFileSync(path.join(root, 'settings.gradle'), "rootProject.name = 'skip'\n");
-  writeFileSync(
-    path.join(root, 'build.gradle'),
-    "plugins { id 'java' }\nrepositories { mavenCentral() }\n",
-  );
+  if (build === 'maven') {
+    writeFileSync(path.join(root, 'pom.xml'), POM);
+  } else {
+    writeFileSync(path.join(root, 'settings.gradle'), "rootProject.name = 'skip'\n");
+    writeFileSync(
+      path.join(root, 'build.gradle'),
+      "plugins { id 'java' }\nrepositories { mavenCentral() }\n",
+    );
+  }
   mkdirSync(path.join(root, 'src/main/java/demo'), { recursive: true });
   writeFileSync(path.join(root, 'src/main/java/demo/Guarded.java'), GUARDED);
   return root;
@@ -54,11 +72,15 @@ function filesNamed(directory: string, name: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-function run(environment: Record<string, string>): { rows: string[]; reports: string } {
+function run(
+  build: Build,
+  environment: Record<string, string>,
+): { rows: string[]; reports: string } {
   const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-skip-reports-'));
   temporary.push(reports);
-  const findings = collectJavaFindings(projectWithGuarded(), {
-    gradle,
+  const project = projectWithGuarded(build);
+  const findings = collectJavaFindings(project, {
+    ...(build === 'maven' ? { maven } : { gradle }),
     policy: {},
     reportDirectory: reports,
     environment: { ...process.env, ...environment },
@@ -66,12 +88,12 @@ function run(environment: Record<string, string>): { rows: string[]; reports: st
   const rows = findings
     .filter(({ tool }) => tool === 'spotbugs')
     .map(({ rule, path: file, message }) => `${rule} ${path.basename(file)} ${message}`);
-  return { rows, reports };
+  return { rows, reports: build === 'maven' ? project : reports };
 }
 
-describe.skipIf(!enabled)(
-  'a Gradle module whose enabled SpotBugs detectors the engine covers',
-  () => {
+describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
+  'a %s module whose enabled SpotBugs detectors the engine covers',
+  (build) => {
     afterAll(() => {
       for (const directory of temporary) {
         rmSync(directory, { recursive: true, force: true });
@@ -79,8 +101,8 @@ describe.skipIf(!enabled)(
     });
 
     it('reports what SpotBugs reports without starting it', () => {
-      const started = run({ NITPICKER_ENGINE: 'off' });
-      const skipped = run({ NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
+      const started = run(build, { NITPICKER_ENGINE: 'off' });
+      const skipped = run(build, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
       expect(started.rows).toEqual([EXPECTED_ROW]);
       expect(skipped.rows).toEqual([EXPECTED_ROW]);
