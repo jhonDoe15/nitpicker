@@ -109,6 +109,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
+  LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
 };
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {

@@ -138,7 +138,7 @@ fn locks_list_the_arguments_spotbugs_sarif_lists() {
     let mut found = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_"));
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_") || row.1 == "NP_LOAD_OF_KNOWN_NULL_VALUE");
         found.extend(listed.map(|((file, rule, line, _), listed)| (file, rule, line, listed)));
     }
     found.sort();

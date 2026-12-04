@@ -28,6 +28,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
   },
+  NP_LOAD_OF_KNOWN_NULL_VALUE: { text: 'Load of known null value', levels: { 2: NOTE } },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',
     levels: { 2: WARNING },

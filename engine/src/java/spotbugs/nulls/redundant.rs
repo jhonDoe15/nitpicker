@@ -415,14 +415,26 @@ pub fn report<'a>(
         .collect();
     loads.sort_by_key(|(_, node)| node.start_byte());
     let mut named = HashSet::new();
+    let mut placed = HashSet::new();
     for (origin, node) in loads {
-        if named.insert(*origin) {
-            context.report_named(
+        if !named.insert(*origin) {
+            continue;
+        }
+        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line and place.
+        let place = match flow.origins[*origin].name.as_deref() {
+            Some(name) => super::super::place::variable(label, name),
+            None => super::super::place::value(context, label, *node),
+        };
+        let line = load_line(context, *node);
+        if placed.insert((line, place.clone())) {
+            context.report_listed(
                 KNOWN_NULL,
                 *node,
-                load_line(context, *node),
+                line,
                 format!("Load of known null value in {label}"),
-                super::super::place::value(context, label, *node),
+                place,
+                2,
+                vec![label.to_string()],
             );
         }
     }
