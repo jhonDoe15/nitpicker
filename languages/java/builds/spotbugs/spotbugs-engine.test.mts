@@ -428,7 +428,7 @@ describe('spotbugsOnEngine', () => {
 });
 
 describe('startSpotbugsOnEngine', () => {
-  it('hands SpotBugs a filter for every engine pattern and no omitted detectors', () => {
+  it('hands SpotBugs the arguments the sequential run would, omitted detectors included', () => {
     const plan = planIn();
     const started: Started[] = [];
 
@@ -436,18 +436,12 @@ describe('startSpotbugsOnEngine', () => {
       run: engineWriting({ findings: [finding('EI_EXPOSE_REP', RETURNED)] }, started),
     });
 
-    expect(engine?.arguments).toStrictEqual(['-exclude', path.join(plan.reportDir, EXCLUDE_FILE)]);
-    expect(readFileSync(path.join(plan.reportDir, EXCLUDE_FILE), 'utf8')).toBe(
-      [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<FindBugsFilter>',
-        '  <Match>',
-        `    <Bug pattern="${ON_ENGINE.join(',')}"/>`,
-        '  </Match>',
-        '</FindBugsFilter>',
-        '',
-      ].join('\n'),
-    );
+    expect(engine?.arguments).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
+    expect(engine?.arguments[0]).toBe('-omitVisitors');
+    const exclude = readFileSync(path.join(plan.reportDir, EXCLUDE_FILE), 'utf8');
+    const listed = /pattern="([^"]*)"/.exec(exclude)?.[1]?.split(',') ?? [];
+    expect(listed.includes('PATH_TRAVERSAL_IN')).toBe(true);
+    expect(listed.includes('CT_CONSTRUCTOR_THROW')).toBe(false);
     expect(engine?.finish()).toBe(true);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
       'EI_EXPOSE_REP',
