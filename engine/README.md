@@ -694,6 +694,11 @@ that name the same place are one finding. A
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings of these patterns, all the same):
 
+- A `static final` field of a source file whose initializer is the literal `null` (also a constant of an interface) is
+  null wherever it is read, in its own class or in another file of the run (`tests/fixtures/spotbugs/null_static_final`):
+  `NP_ALWAYS_NULL` for a dereference, `NP_NULL_PARAM_DEREF_NONVIRTUAL` for an argument and
+  `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` for a test. A non-final static, a field without an initializer and a final
+  instance field holding `null` are not reported.
 - Only `@CheckForNull`, or an annotation whose own declaration carries `@CheckForNull` (a nickname, as measured
   with `@TypeQualifierNickname` beside it), marks a method result or a field. `javax.annotation.Nullable` and
   other annotations named `Nullable` that are not such nicknames do nothing. The

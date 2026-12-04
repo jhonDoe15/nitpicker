@@ -314,6 +314,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 store[path] = state;
             }
         }
+        if info.null_constant && state.tag == ABSENT {
+            return State::of(NULL, self.origin(node.id(), Kind::Constant, None));
+        }
         if state.tag == ABSENT {
             plain(UNKNOWN)
         } else {
@@ -840,7 +843,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 }
                 match (&blocks[block].exit, &unit.tests[block]) {
                     (Exit::Branch(node, ..), Some(test)) if test.compared => {
-                        self.checks.push((block, *node, store[test.path]))
+                        let tested = match store[test.path] {
+                            absent if absent.tag == ABSENT && unit.finder.all[test.path].null_constant => plain(NULL),
+                            known => known,
+                        };
+                        self.checks.push((block, *node, tested))
                     }
                     (Exit::Branch(node, ..), None) => self.call_checks.push((block, *node)),
                     _ => {}

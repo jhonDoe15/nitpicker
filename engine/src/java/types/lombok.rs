@@ -181,6 +181,7 @@ impl Resolver<'_> {
             annotations: Vec::new(),
             guards: Vec::new(),
             folded: None,
+            null_constant: false,
             flags: flag::STATIC | flag::FINAL,
         });
     }

@@ -93,7 +93,7 @@ pub fn may_hold_null<'c, 'a>(shared: &Shared<'c, 'a>, class: &'c str, body: Node
                         .is_some_and(|call| shared.marked(&call))
             }
             "identifier" | "field_access" => {
-                finder.of(node).is_some_and(|path| finder.all[path].checked)
+                finder.of(node).is_some_and(|path| finder.all[path].checked || finder.all[path].null_constant)
             }
             _ => false,
         };
@@ -786,7 +786,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             Mode::Dereferences => self.parameters.iter().copied().collect(),
             _ => {
                 let mut start: HashSet<usize> = (0..self.finder.all.len())
-                    .filter(|path| self.finder.all[*path].checked)
+                    .filter(|path| self.finder.all[*path].checked || self.finder.all[*path].null_constant)
                     .collect();
                 start.extend(self.tests.iter().flatten().map(|test| test.path));
                 start.extend(self.effects.iter().flatten().flatten().filter_map(|effect| match effect {
