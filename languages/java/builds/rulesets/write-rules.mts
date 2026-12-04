@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import {
   nitpickerCheckstyleConfig,
@@ -16,9 +16,10 @@ import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
-  spotbugsOnEngine,
   spotbugsPlanOf,
+  startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
+import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 
@@ -40,8 +41,18 @@ function writePmdRulesets(plan: RulesPlan): void {
 
 function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
-  const added = spotbugsOnEngine(engine, process.env, { log: process.stderr });
-  writeFileSync(path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS), added.join('\n'));
+  const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
+  const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
+  if (started === undefined || started.alone) {
+    writeFileSync(argumentsFile, '');
+    if (started?.finish() === true) {
+      writtenEmptySpotbugsReport(engine.reportDir);
+    }
+    return;
+  }
+  writeFileSync(argumentsFile, started.arguments.join('\n'));
+  writeSync(1, 'beside\n');
+  started.finish();
 }
 
 function writeCheckstyleConfig(plan: RulesPlan): void {
