@@ -44,8 +44,9 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
   const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
   if (started === undefined || started.alone) {
+    const covered = started?.finish() === true;
     writeFileSync(argumentsFile, '');
-    if (started?.finish() === true) {
+    if (covered) {
       writtenEmptySpotbugsReport(engine.reportDir);
     }
     return;
