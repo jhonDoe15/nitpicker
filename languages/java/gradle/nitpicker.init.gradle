@@ -897,6 +897,7 @@ allprojects {
             doFirst {
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('spotbugs-engine.sarif').asFile.delete()
+                reportDir.get().file('spotbugs.sarif').asFile.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
                 def classDirs = analyzedClassDirs().findAll { it.exists() }
                 def auxiliary = (kotlinPreset ? sourceSets.main.runtimeClasspath.files
@@ -910,28 +911,6 @@ allprojects {
                 def generatedRoots = (mainSources.files.findAll { isGeneratedRoot(project, it) } +
                     [processorOutput]).findAll { it != null && it.exists() }
                 def generatedJava = generatedRoots.any { root -> !fileTree(root) { include '**/*.java' }.isEmpty() }
-                if (!analyzeGenerated) {
-                    if (!generatedRoots.isEmpty()) {
-                        def list = reportDir.get().file('spotbugs-targets.txt').asFile
-                        def helper = new File(initScriptDir, 'generated/GeneratedClasses.java')
-                        def result = runHelper('generated-classes', helper, project.ext.nitpickerSourceJava().java,
-                            [list.absolutePath] +
-                            classDirs.collectMany { ['--classes', it.absolutePath] } +
-                            generatedRoots.collectMany { ['--generated', it.absolutePath] } +
-                            lintedMainDirs().collectMany { ['--written', it.absolutePath] })
-                        if (result.status != 0) {
-                            throw new GradleException(
-                                processFailure('GeneratedClasses', result.status, result.stdout + result.stderr))
-                        }
-                        if (list.length() == 0) {
-                            throw new StopExecutionException()
-                        }
-                        targets = ['-analyzeFromFile', list.absolutePath]
-                        auxiliary = (auxiliary + classDirs).unique()
-                    }
-                }
-                def auxiliaryFile = reportDir.get().file('spotbugs-aux-classpath.txt').asFile
-                auxiliaryFile.text = auxiliary*.absolutePath.join('\n')
                 // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
                 // SpotBugs reads all come from the Java sources javac compiled.
                 def engineArguments = []
@@ -954,9 +933,35 @@ allprojects {
                             ?: new File(System.getProperty('java.home'))).absolutePath,
                     ])
                     writeRules('spotbugs-engine', enginePlan)
+                    if (reportDir.get().file('spotbugs.sarif').asFile.exists()) {
+                        // The engine reported every pattern the enabled detectors report: SpotBugs has nothing left to run.
+                        throw new StopExecutionException()
+                    }
                     engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
                         .findAll { !it.isEmpty() }
                 }
+                if (!analyzeGenerated) {
+                    if (!generatedRoots.isEmpty()) {
+                        def list = reportDir.get().file('spotbugs-targets.txt').asFile
+                        def helper = new File(initScriptDir, 'generated/GeneratedClasses.java')
+                        def result = runHelper('generated-classes', helper, project.ext.nitpickerSourceJava().java,
+                            [list.absolutePath] +
+                            classDirs.collectMany { ['--classes', it.absolutePath] } +
+                            generatedRoots.collectMany { ['--generated', it.absolutePath] } +
+                            lintedMainDirs().collectMany { ['--written', it.absolutePath] })
+                        if (result.status != 0) {
+                            throw new GradleException(
+                                processFailure('GeneratedClasses', result.status, result.stdout + result.stderr))
+                        }
+                        if (list.length() == 0) {
+                            throw new StopExecutionException()
+                        }
+                        targets = ['-analyzeFromFile', list.absolutePath]
+                        auxiliary = (auxiliary + classDirs).unique()
+                    }
+                }
+                def auxiliaryFile = reportDir.get().file('spotbugs-aux-classpath.txt').asFile
+                auxiliaryFile.text = auxiliary*.absolutePath.join('\n')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
                 args(nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',

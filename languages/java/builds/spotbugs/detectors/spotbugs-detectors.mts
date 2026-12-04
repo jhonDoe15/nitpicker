@@ -116,6 +116,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+export function omittedDetectorNames(patterns: readonly string[]): string[] {
+  return omittedDetectors(patterns).map(([detector]) => detector);
+}
+
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
   return Object.entries(DETECTORS).filter(([, reported]) =>
     reported.every((pattern) => patterns.includes(pattern)),
