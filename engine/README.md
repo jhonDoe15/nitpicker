@@ -689,11 +689,24 @@ value that matters, then kept for the run.
 
 An `NP_ALWAYS_NULL` finding carries the place and arguments SpotBugs' SARIF gives (#2509): the local variable, or
 for a field the field under the class of the method that reads it, and the name and method; dereferences on one line
-that name the same place are one finding. A
+that name the same place are one finding. `NP_ALWAYS_NULL` runs on the engine in real runs (SpotBugs'
+FindNullDeref still runs for its other patterns, which are filtered out here), except in Lombok modules.
+`NP_NULL_ON_SOME_PATH` carries the same place and arguments (the local, the field under the class of the reading
+method, or the method when the value has no name) and also runs on the engine in real runs, except in Lombok modules.
+`NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` lists the reading method and names the local or field the result was stored
+in (the first local holding the value, as for the messages), the called method (as the class it is called on, `callee()`)
+for a result used where it is made or a value that met another at a join, and a local named `?` for the copy javac
+keeps of an iterated array, a switched-on string or a locked value; it runs on the engine in real runs too, except in
+Lombok modules. A
 `CT_CONSTRUCTOR_THROW` finding names its constructor the same way, also for what a field initializer throws.
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings of these patterns, all the same):
 
+- A `static final` field of a source file whose initializer is the literal `null` (also a constant of an interface) is
+  null wherever it is read, in its own class or in another file of the run (`tests/fixtures/spotbugs/null_static_final`):
+  `NP_ALWAYS_NULL` for a dereference, `NP_NULL_PARAM_DEREF_NONVIRTUAL` for an argument and
+  `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` for a test. A non-final static, a field without an initializer and a final
+  instance field holding `null` are not reported.
 - Only `@CheckForNull`, or an annotation whose own declaration carries `@CheckForNull` (a nickname, as measured
   with `@TypeQualifierNickname` beside it), marks a method result or a field. `javax.annotation.Nullable` and
   other annotations named `Nullable` that are not such nicknames do nothing. The
@@ -758,6 +771,12 @@ Differences on Elasticsearch `server`, 100:
 | `NP_BOOLEAN_RETURN_NULL` | 10 | 0 | 0 |
 | `NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT` | 2 | 0 | 0 |
 
+A reflective lookup such as `Class.getDeclaredField(name)` starts by requiring a non-null name, so a later null test of `name` is reported as `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` even when the call is inside a `try` that catches `Exception` or `NoSuchFieldException` (fixture `null_reflect_lookup`, recorded from the pinned jar).
+
+`NP_LOAD_OF_KNOWN_NULL_VALUE` runs on the engine in real runs too, at priority 2 with the method as its argument and the local as its place (SpotBugs' `LoadOfKnownNullValue` is no longer run), except in Lombok modules.
+
+`RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE` (priority 1 or 2; SpotBugs shows both as notes), `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` (priority 2) and `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` (priority 1 or 2, by the way the test rules out) run on the engine in real runs too, with the tested local or field as the place and SpotBugs' message arguments (`FindNullDeref` still runs for its other patterns), except in Lombok modules.
+
 `NP_BOOLEAN_RETURN_NULL` and `NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT` run on the engine in real runs, with SpotBugs'
 priority and SARIF place (the method; the `equals` parameter); SpotBugs no longer runs `BooleanReturnNull`. The
 other four stay with SpotBugs until Elasticsearch is exact.
@@ -800,7 +819,7 @@ one yet.
 
 `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (`methods/marked_params.rs`, fixtures `null_marked_params`,
 `null_locals`) reports a parameter marked as possibly null that the method dereferences on every path that leaves it
-normally. It is not on in real runs; `spotbugs-engine.mts` does not route it. As measured:
+normally. It runs on the engine in real runs, with the parameter name as its message argument and the parameter as its place (SpotBugs' `NoteUnconditionalParamDerefs` is no longer run), except in Lombok modules. As measured:
 
 - The mark: `@CheckForNull`, a nickname for it, or `@Nonnull(when = MAYBE)` is priority 1; JSR-305 or SpotBugs
   `@Nullable` is priority 2; a plain `@Nullable` that is no nickname says nothing. A parameter without a mark of its
@@ -1033,7 +1052,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is rebuilt but not on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH` and `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |

@@ -800,6 +800,18 @@ impl<'a> Resolver<'a> {
         fields.get(position).cloned()
     }
 
+    /// The record a pattern component belongs to and the name of the component it reads, from the record's fields.
+    pub fn record_accessor(&self, component: Node) -> Option<(String, String)> {
+        let body = crate::engine::source::parent(component)?;
+        let record = crate::engine::source::parent(body)?;
+        let mut cursor = body.walk();
+        let position = body.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).position(|part| part == component)?;
+        let owner = self.type_node(record.named_child(0)?)?.erased().name();
+        let fields = &self.index.get(&owner)?.fields;
+        let name = fields.iter().filter(|field| field.flags & super::model::flag::STATIC == 0).nth(position)?.name.clone();
+        Some((owner, name))
+    }
+
     pub fn receiver(&self, object: Node) -> Option<Receiver> {
         let object = unwrap(object);
         if matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier") {

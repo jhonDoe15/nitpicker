@@ -250,6 +250,29 @@ describe('spotbugsResultOf', () => {
     });
   });
 
+  it('places a possible null dereference of a field under the class of the reading method', () => {
+    const result = spotbugsResultOf({
+      file: '/src/p/H.java',
+      rule: 'NP_NULL_ON_SOME_PATH',
+      line: 28,
+      message: '',
+      symbol: 'member:p.X.nf',
+      priority: 2,
+      arguments: ['X.nf', 'p.H.h24()'],
+    });
+
+    expect([result.level, result.message.text, result.message.arguments]).toStrictEqual([
+      'error',
+      'Possible null pointer dereference',
+      ['X.nf', 'p.H.h24()'],
+    ]);
+    expect(result.locations[0].logicalLocations[0]).toStrictEqual({
+      name: 'X.nf',
+      kind: 'member',
+      fullyQualifiedName: 'p.H.nf',
+    });
+  });
+
   it('names the class in the place where SpotBugs does', () => {
     const finding = {
       file: '/src/p/K.java',

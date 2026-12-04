@@ -253,7 +253,23 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             if !returned.insert((at, origin.name.clone())) {
                 continue;
             }
-            context.report(FROM_RETURN, first.at, at, format!("Possible null pointer dereference in {label} due to return value of called method"));
+            // SpotBugs names the local or field the result was stored in, a nameless local for the copy javac makes of
+            // an iterated array, a switched-on string or a locked value, else the called method as the reading class sees it.
+            let place = match first.named.filter(|_| !first.phi).map(|path| &unit.finder.all[path]) {
+                Some(path) if path.field => format!("member:{}", path.full),
+                Some(path) => super::place::variable(label, &path.shown),
+                None if copied(unit, first.at) => super::place::variable(label, "?"),
+                None => {
+                    let reader = names::binary(context, unit.finder.class);
+                    let called = origin.name.as_deref().unwrap_or("?");
+                    let package = names::package_of(&reader);
+                    let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
+                    let shown = if package.is_empty() { shown } else { shown.strip_prefix(&format!("{package}.")).unwrap_or(shown) };
+                    format!("{}|{package}@{shown}", super::place::function(called))
+                }
+            };
+            let message = format!("Possible null pointer dereference in {label} due to return value of called method");
+            context.report_listed(FROM_RETURN, first.at, at, message, place, 2, vec![label.to_string()]);
             continue;
         }
         // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
@@ -302,13 +318,31 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 vec![name, label.to_string()],
             );
         } else {
-            // A local that is null on one path is named like NP_ALWAYS_NULL names it; other values keep no place.
+            // SpotBugs names the local, the field under its own class, or for a value without a name the method.
             let message = format!("Possible null pointer dereference of {name} in {label}");
-            match unit.finder.all.iter().find(|path| path.shown == name && !path.field) {
-                Some(_) => context.report_named(SOME_PATH, first.at, at, message, super::place::variable(label, &name)),
-                None => context.report(SOME_PATH, first.at, at, message),
-            }
+            let place = match unit.finder.all.iter().find(|path| path.shown == name) {
+                Some(path) if path.field => format!("member:{}", path.full),
+                Some(_) => super::place::variable(label, &name),
+                None => crate::java::spotbugs::place::function(label),
+            };
+            context.report_listed(SOME_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
         }
+    }
+}
+
+/// Whether the value is iterated as an array, switched on as a string or locked on: javac keeps it in a local without a name.
+fn copied(unit: &Unit, node: Node) -> bool {
+    let mut value = node;
+    while let Some(above) = parent(value).filter(|above| above.kind() == "parenthesized_expression") {
+        value = above;
+    }
+    let Some(above) = parent(value) else { return false };
+    let kind = unit.finder.context.resolver.type_of(strip(node));
+    match above.kind() {
+        "enhanced_for_statement" => matches!(kind, Some(crate::java::types::model::Type::Array(_))),
+        "synchronized_statement" => true,
+        "switch_expression" => matches!(kind, Some(crate::java::types::model::Type::Class(name, _)) if name == "java.lang.String"),
+        _ => false,
     }
 }
 

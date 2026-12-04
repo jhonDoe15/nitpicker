@@ -25,8 +25,37 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   DCN_NULLPOINTER_EXCEPTION: { text: 'NullPointerException caught', levels: { 2: NOTE } },
   NP_ALWAYS_NULL: {
     text: 'Null pointer dereference',
-    levels: { 1: ERROR },
+    levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
+  },
+  NP_LOAD_OF_KNOWN_NULL_VALUE: { text: 'Load of known null value', levels: { 2: NOTE } },
+  NP_NULL_ON_SOME_PATH: {
+    text: 'Possible null pointer dereference',
+    levels: { 1: ERROR, 2: ERROR },
+    fieldsUnderMethod: true,
+  },
+  NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE: {
+    text: 'Possible null pointer dereference due to return value of called method',
+    levels: { 1: WARNING, 2: WARNING },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
+  NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE: {
+    text: 'Parameter must be non-null but is marked as nullable',
+    levels: { 1: WARNING, 2: NOTE },
+  },
+  RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE: {
+    text: 'Redundant nullcheck of value known to be non-null',
+    levels: { 1: NOTE, 2: NOTE },
+    placement: SHOWN,
+  },
+  RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE: {
+    text: 'Redundant nullcheck of value known to be null',
+    levels: { 2: NOTE },
+  },
+  RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE: {
+    text: 'Nullcheck of value previously dereferenced',
+    levels: { 1: ERROR, 2: WARNING },
   },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',

@@ -230,6 +230,8 @@ pub struct Field {
     pub guards: Vec<super::guards::Expr>,
     /// The value of a final field of a source file whose initializer is made of literals, `+` and names.
     pub folded: Option<super::guards::Expr>,
+    /// A `static final` field of a source file whose initializer is the literal `null`: null wherever it is read.
+    pub null_constant: bool,
     pub flags: u32,
 }
 

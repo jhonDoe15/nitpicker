@@ -205,8 +205,30 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
     last.1
 }
 
+/// The place SpotBugs' SARIF names for a tested value: the field with its class's full name, or the local variable.
+fn place_of(label: &str, named: &paths::Path) -> String {
+    if named.field {
+        format!("member:{}", named.full)
+    } else {
+        super::super::place::variable(label, &named.shown)
+    }
+}
+
+/// The place for a test of a non-null value, with the package of the file and the name SpotBugs shows: a value a
+/// call or `new` produced has its variable named under that callee, a field is shown without the package.
+fn place_made_by(context: &Context, unit: &Unit, label: &str, named: &paths::Path, producer: Option<&str>) -> String {
+    let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
+    if named.field {
+        let shown = named.full.strip_prefix(&format!("{package}.")).filter(|_| !package.is_empty()).unwrap_or(&named.full);
+        format!("member:{}|{package}@{shown}", named.full)
+    } else {
+        format!("{}|{package}@{}", super::super::place::variable(producer.unwrap_or(label), &named.shown), named.shown)
+    }
+}
+
 struct Candidate<'a> {
     rank: u8,
+    place: String,
     node: Node<'a>,
     line: usize,
     name: String,
@@ -262,7 +284,10 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
             let name = &unit.nonnull_calls[&call.id()];
             let message =
                 format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
-            context.report(NONNULL_CHECK, node, load_line(context, node), message);
+            let listed = vec![name.clone(), label.to_string()];
+            let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
+            let place = format!("{}|{package}@{name}", super::super::place::function(name));
+            context.report_listed(NONNULL_CHECK, node, load_line(context, node), message, place, 2, listed);
         }
     }
 }
@@ -314,11 +339,14 @@ pub fn report<'a>(
         let line = load_line(context, *node);
         if state.tag == NULL {
             if way == Way::Own {
-                context.report(
+                context.report_listed(
                     NULL_CHECK,
                     *node,
                     line,
                     format!("Redundant nullcheck of {full} which is known to be null in {label}"),
+                    place_of(label, named),
+                    2,
+                    vec![full.clone(), label.to_string()],
                 );
             }
             continue;
@@ -332,6 +360,7 @@ pub fn report<'a>(
         };
         let candidate = Candidate {
             rank,
+            place: place_made_by(context, unit, label, named, flow.origins.get(origin.value as usize).and_then(|made| made.producer.as_deref()).or(origin.producer.as_deref())),
             node: *node,
             line,
             name: name.clone(),
@@ -352,7 +381,8 @@ pub fn report<'a>(
             line,
             name,
             full,
-            ..
+            rank,
+            place,
         },
     ) in chosen
     {
@@ -362,14 +392,11 @@ pub fn report<'a>(
             let message = format!(
                 "Nullcheck of {name} at line {line} of value previously dereferenced in {label}"
             );
-            context.report(WOULD_THROW, at, context.line(at), message);
+            let listed = vec![name, format!("line {line}"), label.to_string()];
+            context.report_listed(WOULD_THROW, at, context.line(at), message, place, rank, listed);
         } else {
-            context.report(
-                NONNULL_CHECK,
-                node,
-                line,
-                format!("Redundant nullcheck of {full}, which is known to be non-null in {label}"),
-            );
+            let message = format!("Redundant nullcheck of {full}, which is known to be non-null in {label}");
+            context.report_listed(NONNULL_CHECK, node, line, message, place, rank, vec![full, label.to_string()]);
         }
     }
     let mut resource_copies: HashMap<usize, Vec<u8>> = HashMap::new();
@@ -393,7 +420,7 @@ pub fn report<'a>(
             state.same as usize
         }];
         let line = context.line_at(try_body.end_byte().saturating_sub(1));
-        context.report(
+        context.report_listed(
             NULL_CHECK,
             *node,
             line,
@@ -401,6 +428,9 @@ pub fn report<'a>(
                 "Redundant nullcheck of {} which is known to be null in {label}",
                 named.full
             ),
+            place_of(label, named),
+            2,
+            vec![named.full.clone(), label.to_string()],
         );
     }
     let everywhere = |node: &Node| {
@@ -415,14 +445,26 @@ pub fn report<'a>(
         .collect();
     loads.sort_by_key(|(_, node)| node.start_byte());
     let mut named = HashSet::new();
+    let mut placed = HashSet::new();
     for (origin, node) in loads {
-        if named.insert(*origin) {
-            context.report_named(
+        if !named.insert(*origin) {
+            continue;
+        }
+        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line and place.
+        let place = match flow.origins[*origin].name.as_deref() {
+            Some(name) => super::super::place::variable(label, name),
+            None => super::super::place::value(context, label, *node),
+        };
+        let line = load_line(context, *node);
+        if placed.insert((line, place.clone())) {
+            context.report_listed(
                 KNOWN_NULL,
                 *node,
-                load_line(context, *node),
+                line,
                 format!("Load of known null value in {label}"),
-                super::super::place::value(context, label, *node),
+                place,
+                2,
+                vec![label.to_string()],
             );
         }
     }
