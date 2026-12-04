@@ -49,6 +49,7 @@ mod tls;
 mod values;
 mod xml;
 
+use super::helpers::{paths_of, under_any};
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -280,6 +281,8 @@ impl FileRule for SpotBugs {
         true
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
+    /// Files under `NP_SB_CONTEXT_ROOTS` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
+    /// and summarized for what their methods do, but not checked and not counted as reads or writes of fields.
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         let scope = &FileScope::of(file);
@@ -287,6 +290,11 @@ impl FileRule for SpotBugs {
         let _parents = ParentTable::of(file.tree.root_node());
         let selected = std::env::var("NP_SB_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
+        if under_any(&file.path, &paths_of("NP_SB_CONTEXT_ROOTS")) {
+            self.effects.note(returns::summaries(&context, false));
+            self.effects.note_quiet(returns::summaries(&context, true));
+            return;
+        }
         for node in &declared {
             for detector in DETECTORS {
                 detector(&context, *node);

@@ -1,0 +1,26 @@
+[
+ [
+  "p/Dto.java",
+  "EI_EXPOSE_REP",
+  18,
+  "p.Dto.getWhen() may expose internal representation by returning Dto.when"
+ ],
+ [
+  "p/Owner.java",
+  "EI_EXPOSE_REP2",
+  7,
+  "new p.Owner(Dto) may expose internal representation by storing an externally mutable object into Owner.dto"
+ ],
+ [
+  "p/Owner.java",
+  "EI_EXPOSE_REP",
+  11,
+  "p.Owner.getDto() may expose internal representation by returning Owner.dto"
+ ],
+ [
+  "p/Owner.java",
+  "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT",
+  20,
+  "Return value of Dto.maybe() ignored, but method has no side effect"
+ ]
+]
