@@ -25,6 +25,10 @@ pub struct State {
     /// The path that stands for all paths holding the very same value (a variable copied from another one), or
     /// `copies::NONE`.
     pub same: u32,
+    /// Whether the value is one of two that met where ways join: SpotBugs gives such a value no variable name.
+    pub phi: bool,
+    /// Whether the flow stopped tracking the value (past a split, into a handler): meeting it is no new value.
+    pub forgotten: bool,
 }
 
 impl State {
@@ -33,6 +37,8 @@ impl State {
             tag,
             origin,
             same: copies::NONE,
+            phi: false,
+            forgotten: false,
         }
     }
 }
@@ -80,6 +86,9 @@ pub struct Site<'a> {
     pub tag: u8,
     pub of: Node<'a>,
     pub path: Option<usize>,
+    /// The path whose variable SpotBugs names for the value: the first local holding it, else the field.
+    pub named: Option<usize>,
+    pub phi: bool,
     pub at: Node<'a>,
     pub how: How,
 }
@@ -95,8 +104,10 @@ fn merge(a: State, b: State) -> State {
     } else {
         copies::NONE
     };
+    let phi = a.phi || b.phi || (!a.forgotten && !b.forgotten && a.tag != NONNULL && b.tag != NONNULL && a.origin != b.origin);
     State {
         same,
+        phi,
         ..merge_values(a, b)
     }
 }
@@ -157,6 +168,7 @@ fn quiet(store: &Store) -> Store {
             if matches!(state.tag, NULLABLE | NULL | SOME_PATH) {
                 State {
                     same: state.same,
+                    forgotten: true,
                     ..plain(UNKNOWN)
                 }
             } else {
@@ -356,11 +368,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             "method_invocation" if self.unit.nonnull_calls.contains_key(&step.id()) => {
                 self.created(step)
             }
-            "method_invocation" if self.unit.nullable_calls.contains(&step.id()) => {
-                let called = step
-                    .child_by_field_name("name")
-                    .map(|name| self.unit.finder.context.file.text_of(name));
-                let origin = self.origin(step.id(), Kind::Returned, called);
+            "method_invocation" if self.unit.nullable_calls.contains_key(&step.id()) => {
+                let called = self.unit.nullable_calls.get(&step.id()).cloned();
+                let origin = self.origin(step.id(), Kind::Returned, called.as_deref());
                 State::of(NULLABLE, origin)
             }
             "parenthesized_expression" | "cast_expression" => {
@@ -415,6 +425,8 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         tag: value.tag,
                         of: *of,
                         path: *path,
+                        named: path.map(|path| copies::named(store, path)),
+                        phi: value.phi,
                         at: *at,
                         how: *how,
                     });
@@ -654,6 +666,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             if matches!(state.tag, NULLABLE | SOME_PATH) && !must::has(&self.ends[block], path) {
                 *state = State {
                     same: state.same,
+                    forgotten: true,
                     ..plain(UNKNOWN)
                 };
             }

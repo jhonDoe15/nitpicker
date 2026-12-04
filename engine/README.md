@@ -692,7 +692,12 @@ for a field the field under the class of the method that reads it, and the name 
 that name the same place are one finding. `NP_ALWAYS_NULL` runs on the engine in real runs (SpotBugs'
 FindNullDeref still runs for its other patterns, which are filtered out here), except in Lombok modules.
 `NP_NULL_ON_SOME_PATH` carries the same place and arguments (the local, the field under the class of the reading
-method, or the method when the value has no name) and also runs on the engine in real runs, except in Lombok modules. A
+method, or the method when the value has no name) and also runs on the engine in real runs, except in Lombok modules.
+`NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` lists the reading method and names the local or field the result was stored
+in (the first local holding the value, as for the messages), the called method (as the class it is called on, `callee()`)
+for a result used where it is made or a value that met another at a join, and a local named `?` for the copy javac
+keeps of an iterated array, a switched-on string or a locked value; it runs on the engine in real runs too, except in
+Lombok modules. A
 `CT_CONSTRUCTOR_THROW` finding names its constructor the same way, also for what a field initializer throws.
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings of these patterns, all the same):
@@ -1045,7 +1050,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL` and `NP_NULL_ON_SOME_PATH` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH` and `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |

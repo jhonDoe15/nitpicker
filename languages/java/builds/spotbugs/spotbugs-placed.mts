@@ -34,6 +34,12 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
   },
+  NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE: {
+    text: 'Possible null pointer dereference due to return value of called method',
+    levels: { 1: WARNING, 2: WARNING },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
   NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE: {
     text: 'Parameter must be non-null but is marked as nullable',
     levels: { 1: WARNING, 2: NOTE },

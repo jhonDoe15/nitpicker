@@ -435,7 +435,7 @@ pub struct Unit<'c, 'a> {
     /// The last resource of an empty try-with-resources: step id -> (path, try body).
     pub resource_checks: HashMap<usize, (usize, Node<'a>)>,
     /// The calls whose result is taken as possibly null.
-    pub nullable_calls: HashSet<usize>,
+    pub nullable_calls: HashMap<usize, String>,
     /// Calls that never return null, with the name SpotBugs gives the method.
     pub nonnull_calls: HashMap<usize, String>,
     /// Calls that hand a value to a parameter the callee dereferences, keyed by the node a site points at:
@@ -490,7 +490,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             effects: Vec::new(),
             tests: Vec::new(),
             resource_checks: HashMap::new(),
-            nullable_calls: HashSet::new(),
+            nullable_calls: HashMap::new(),
             nonnull_calls: HashMap::new(),
             parameter_calls: HashMap::new(),
             reads: HashMap::new(),
@@ -762,7 +762,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         }
         let mut found = false;
         crate::engine::source::walk(argument, |node| {
-            found |= node.kind() == "null_literal" || self.nullable_calls.contains(&node.id());
+            found |= node.kind() == "null_literal" || self.nullable_calls.contains_key(&node.id());
         });
         found || self.reads_any(argument, wanted)
     }
@@ -811,7 +811,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if let Some(from) = from.filter(|_| nulls && !hit) {
                     crate::engine::source::walk(from, |node| {
                         hit |= node.kind() == "null_literal"
-                            || self.nullable_calls.contains(&node.id())
+                            || self.nullable_calls.contains_key(&node.id())
                     });
                 }
                 if hit {
@@ -873,9 +873,8 @@ impl<'c, 'a> Unit<'c, 'a> {
         }
     }
 
-    /// The callee as SpotBugs names it in a message: the class the call is made on (not the one that declares the
-    /// method), without the package of the class the body belongs to, and without that class itself for its own methods.
-    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+    /// The callee as SpotBugs' places name it: the class the call is made on (not the one that declares the method).
+    fn callee_label(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
         let context = shared.context;
         let index = context.resolver.index;
         let on = match &call.receiver {
@@ -885,7 +884,14 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             _ => call.declaring.clone(),
         };
-        let label = crate::java::spotbugs::idioms::called(context, &on, &call.method.name, &call.method.parameters);
+        crate::java::spotbugs::idioms::called(context, &on, &call.method.name, &call.method.parameters)
+    }
+
+    /// The callee as SpotBugs names it in a message: `callee_label` without the package of the class the body
+    /// belongs to, and without that class itself for its own methods.
+    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+        let context = shared.context;
+        let label = self.callee_label(shared, call);
         let own = crate::java::spotbugs::names::binary(context, self.finder.class);
         let package = crate::java::spotbugs::names::package_of(&own);
         let (new, rest) = match label.strip_prefix("new ") {
@@ -1051,7 +1057,8 @@ impl<'c, 'a> Unit<'c, 'a> {
                         self.passed(call, step, name, &found, waiting);
                     }
                     if shared.marked(call) {
-                        self.nullable_calls.insert(step.id());
+                        let label = self.callee_label(shared, call);
+                        self.nullable_calls.insert(step.id(), label);
                     } else {
                         called.push((step.id(), call.clone()));
                     }
