@@ -1593,6 +1593,9 @@ declared processor coordinates, and leave a module whose Lombok does not mark th
 The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
 1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
 folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
+Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only
+the hand-written classes next to them (`NP_SB_CONTEXT_ROOTS`), unless `analyzeGenerated` is on and they are checked
+like any other source.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 
 - A constructor parameter marked with Lombok's `@NonNull` makes the constructor start with a null check that

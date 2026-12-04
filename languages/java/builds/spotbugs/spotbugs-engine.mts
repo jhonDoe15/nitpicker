@@ -11,14 +11,8 @@ import {
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import {
-  fieldOf,
-  listOf,
-  messageOf,
-  parseJson,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
-import { engineSpotbugsFindingOf, spotbugsResultOf } from './results/spotbugs-results.mts';
+import { fieldOf, messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { engineSarif } from './results/spotbugs-engine-sarif.mts';
 import { withoutLombokWrites } from './spotbugs-lombok.mts';
 import {
   lombokVersionIn,
@@ -28,13 +22,22 @@ import {
 import { processorEnvironment, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
 import { levelArguments, levelOf } from './processors/spotbugs-level.mts';
 import { entriesRunProcessors } from './processors/processor-entries.mts';
+import {
+  contextEnvironment,
+  contextRootsOf,
+  listedSources,
+  reportedSources,
+  type GeneratedPlan,
+} from './processors/spotbugs-generated.mts';
 import { EXCLUDE_FILE, writtenExclude } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
-export type SpotbugsEnginePlan = ProcessorPlan & {
+type EngineInputs = ProcessorPlan & GeneratedPlan;
+
+export type SpotbugsEnginePlan = EngineInputs & {
   readonly reportDir: string;
   readonly classpath: readonly string[];
   readonly release?: string;
@@ -60,6 +63,8 @@ export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
     runsProcessors: entriesRunProcessors(processorPath),
     projectArguments: textsOf(fieldOf(plan, 'projectArguments')),
     processorOutputs: textsOf(fieldOf(plan, 'processorOutputs')),
+    generatedRoots: textsOf(fieldOf(plan, 'generatedRoots')),
+    analyzeGenerated: fieldOf(plan, 'analyzeGenerated') === true,
     ...levelOf(plan),
     javaHome: String(fieldOf(plan, 'javaHome')),
   };
@@ -68,7 +73,9 @@ export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
 function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
   const sources = writtenFile(
     path.join(plan.reportDir, SOURCES_FILE),
-    plan.sources.map((file) => `${file}\n`).join(''),
+    listedSources(plan)
+      .map((file) => `${file}\n`)
+      .join(''),
   );
   const lookup = writtenFile(path.join(plan.reportDir, CLASSPATH_FILE), plan.classpath.join('\n'));
   const classes = plan.classes ?? [];
@@ -121,11 +128,12 @@ function startReport(
     binary,
     environment: {
       ...environment,
+      ...contextEnvironment(plan),
       ...processorEnvironment('NP_SB', {
         runs: plan.runsProcessors,
         lombok,
         ownClasses: plan.classes ?? [],
-        contextRoots: [],
+        contextRoots: contextRootsOf(plan),
       }),
       NP_SB_ONLY: ON_ENGINE.join(','),
       NITPICKER_JDK: plan.javaHome,
@@ -134,20 +142,11 @@ function startReport(
   return () => collected(wait, report);
 }
 
-function engineSarif(report: unknown, patterns: readonly string[]): string {
-  const results = listOf(fieldOf(report, 'findings'))
-    .map(engineSpotbugsFindingOf)
-    .filter(({ rule }) => patterns.includes(rule))
-    .map(spotbugsResultOf);
-  return JSON.stringify({
-    version: '2.1.0',
-    runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results }],
-  });
-}
-
 function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is string {
   return (
-    binary !== undefined && plan.sources.length > 0 && existsSync(path.join(plan.javaHome, 'jmods'))
+    binary !== undefined &&
+    reportedSources(plan).length > 0 &&
+    existsSync(path.join(plan.javaHome, 'jmods'))
   );
 }
 
@@ -218,7 +217,7 @@ function reported(
   try {
     writeFileSync(
       path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF),
-      engineSarif(collect(), patterns),
+      engineSarif(collect(), { patterns, contextRoots: contextRootsOf(plan) }),
     );
     return true;
   } catch (error) {

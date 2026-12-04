@@ -13,7 +13,7 @@ export function processorOutputs(head: readonly string[]): string[] {
   );
 }
 
-function javaFilesIn(root: string): string[] {
+export function javaFilesIn(root: string): string[] {
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.java'))
     .map((entry) => path.join(entry.parentPath, entry.name))

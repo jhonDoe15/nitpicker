@@ -36,6 +36,7 @@ type PlanOptions = {
   readonly compileClasspath: readonly string[];
   readonly auxiliary: readonly string[];
   readonly javaHome: string;
+  readonly analyzeGenerated: boolean;
 };
 
 const UNCOMPILED = new Set(['package-info.java', 'module-info.java']);
@@ -89,6 +90,7 @@ export function spotbugsEnginePlan({
   compileClasspath,
   auxiliary,
   javaHome,
+  analyzeGenerated,
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
@@ -98,9 +100,6 @@ export function spotbugsEnginePlan({
     ...generatedRoots(module, module.sourceRoots),
     path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT),
   ].filter((root) => existsSync(root));
-  if (generated.some((root) => filesEndingWith([root], '.java').length > 0)) {
-    return undefined;
-  }
   const compiled = sources.every(({ root, file }) =>
     compiledFrom(root, file, module.outputDirectory),
   );
@@ -117,6 +116,8 @@ export function spotbugsEnginePlan({
     classes: [module.outputDirectory],
     projectArguments: compiler.compilerArgs,
     processorOutputs: [path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT)],
+    generatedRoots: generated,
+    analyzeGenerated,
     ...processorsOf(compiler, compileClasspath),
     ...(compiler.release === undefined ? {} : { release: compiler.release }),
     ...(compiler.source === undefined ? {} : { source: compiler.source }),
@@ -129,10 +130,12 @@ export function startSpotbugsEngine(
     module,
     reportDir,
     auxiliary,
+    analyzeGenerated,
   }: {
     readonly module: EngineModule;
     readonly reportDir: string;
     readonly auxiliary: readonly string[];
+    readonly analyzeGenerated: boolean;
   },
   engine: SpotbugsEngineInput | undefined,
 ): SpotbugsEngineStart | undefined {
@@ -147,6 +150,7 @@ export function startSpotbugsEngine(
     compileClasspath: engine.compileClasspath,
     auxiliary,
     javaHome: jdkHome(engine.environment),
+    analyzeGenerated,
   });
   return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
 }

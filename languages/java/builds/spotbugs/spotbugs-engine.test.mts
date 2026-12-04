@@ -32,6 +32,7 @@ function planIn(processorPath: readonly string[] = []): SpotbugsEnginePlan {
     classpath: ['/lib/classes'],
     processorPath,
     runsProcessors: false,
+    analyzeGenerated: false,
     javaHome,
   };
 }
@@ -204,6 +205,8 @@ describe('spotbugsOnEngine', () => {
       processorPath: [],
       projectArguments: [],
       processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
       runsProcessors: false,
       release: '17',
       source: '11',
@@ -217,6 +220,8 @@ describe('spotbugsOnEngine', () => {
       processorPath: [],
       projectArguments: [],
       processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
       runsProcessors: false,
       javaHome: '/j',
     });
@@ -414,6 +419,8 @@ describe('spotbugsOnEngine', () => {
       processorPath: [],
       projectArguments: [],
       processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
       runsProcessors: false,
       javaHome: '/jdk',
     });

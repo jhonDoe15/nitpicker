@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { SpotbugsEnginePlan } from '../spotbugs/spotbugs-engine.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 
 export type Started = { readonly argumentList: readonly string[]; readonly environment: unknown };
@@ -24,4 +25,17 @@ export function engineFolders(root: string): {
   mkdirSync(reportDir);
   mkdirSync(path.join(javaHome, 'jmods'), { recursive: true });
   return { reportDir, javaHome };
+}
+
+export function spotbugsPlanIn(root: string): SpotbugsEnginePlan {
+  const { reportDir, javaHome } = engineFolders(root);
+  return {
+    reportDir,
+    sources: [path.join(root, 'src/p/A.java')],
+    classpath: [],
+    processorPath: [],
+    runsProcessors: false,
+    analyzeGenerated: false,
+    javaHome,
+  };
 }

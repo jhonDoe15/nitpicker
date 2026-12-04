@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
-import { engineFolders, engineWriting } from '../../test-support/engine-writing.mts';
+import { spotbugsPlanIn, engineWriting } from '../../test-support/engine-writing.mts';
 import {
   SPOTBUGS_ENGINE_SARIF,
   spotbugsOnEngine,
@@ -15,16 +15,7 @@ const ENGINE = { NITPICKER_ENGINE: process.execPath };
 const MOVED = { ...ENGINE, NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' };
 
 function planIn(): SpotbugsEnginePlan {
-  const root = projectWith({});
-  const { reportDir, javaHome } = engineFolders(root);
-  return {
-    reportDir,
-    sources: [path.join(root, 'src/p/A.java')],
-    classpath: [],
-    processorPath: [],
-    runsProcessors: false,
-    javaHome,
-  };
+  return spotbugsPlanIn(projectWith({}));
 }
 
 const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);

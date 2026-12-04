@@ -40,6 +40,8 @@ function expectedPlan(root: string, output: string) {
     classes: [output],
     projectArguments: [],
     processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
+    generatedRoots: [],
+    analyzeGenerated: false,
     runsProcessors: false,
     processorPath: [],
     javaHome: '/jdk',
@@ -57,6 +59,7 @@ describe('spotbugsEnginePlan', () => {
       compileClasspath: ['/lib/a.jar'],
       auxiliary: ['/build/other/classes'],
       javaHome: '/jdk',
+      analyzeGenerated: false,
     });
 
     expect(plan).toStrictEqual({
@@ -68,6 +71,8 @@ describe('spotbugsEnginePlan', () => {
       classes: [module.outputDirectory],
       projectArguments: [],
       processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
+      generatedRoots: [],
+      analyzeGenerated: false,
       runsProcessors: false,
       processorPath: ['/lib/a.jar'],
       javaHome: '/jdk',
@@ -82,6 +87,7 @@ describe('spotbugsEnginePlan', () => {
       compileClasspath: [],
       auxiliary: [],
       javaHome: '/jdk',
+      analyzeGenerated: false,
     };
 
     const plan = spotbugsEnginePlan({
@@ -100,7 +106,13 @@ describe('spotbugsEnginePlan', () => {
   });
 
   it('leaves SpotBugs every pattern when a source was not compiled or processors are declared', () => {
-    const options = { reportDir: '/r', compileClasspath: [], auxiliary: [], javaHome: '/jdk' };
+    const options = {
+      reportDir: '/r',
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    };
     const skipped = moduleIn('p/A');
     const compiled = moduleIn('p/A', 'p/B');
 
@@ -130,6 +142,7 @@ describe('spotbugsEnginePlan', () => {
       compileClasspath: ['/lib/a.jar'],
       auxiliary: [],
       javaHome: '/jdk',
+      analyzeGenerated: false,
     };
     const { root, module } = moduleIn('p/A', 'p/B');
     const declared = (...paths: string[]) =>
@@ -156,24 +169,45 @@ describe('spotbugsEnginePlan', () => {
     expect(declared()).toStrictEqual(planned({ processorPath: ['/lib/a.jar'] }));
   });
 
-  it('runs the engine past an empty processor folder but not past generated sources', () => {
-    const options = { reportDir: '/r', compileClasspath: [], auxiliary: [], javaHome: '/jdk' };
+  it('hands the engine generated sources as context unless SpotBugs analyzes them', () => {
+    const options = {
+      reportDir: '/r',
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    };
     const { root, module } = moduleIn('p/A', 'p/B');
     const output = path.join(root, 'target/generated-sources/annotations');
     mkdirSync(path.join(output, 'p'), { recursive: true });
 
-    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toStrictEqual(
-      expectedPlan(root, module.outputDirectory),
-    );
+    const generated = { generatedRoots: [output], processorOutputs: [output] };
+    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      ...generated,
+    });
     writeFileSync(path.join(output, 'p/G.java'), '');
-    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toBeUndefined();
+    expect(spotbugsEnginePlan({ ...options, module, compiler: compilerOf({}) })).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      ...generated,
+    });
+    expect(
+      spotbugsEnginePlan({ ...options, analyzeGenerated: true, module, compiler: compilerOf({}) }),
+    ).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      ...generated,
+      analyzeGenerated: true,
+    });
   });
 
   it('does not start the engine without an environment', () => {
     const { module } = moduleIn('p/A', 'p/B');
 
     expect(
-      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, undefined),
+      startSpotbugsEngine(
+        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        undefined,
+      ),
     ).toBeUndefined();
   });
 
@@ -182,7 +216,10 @@ describe('spotbugsEnginePlan', () => {
     const engine = { compileClasspath: [], environment: {} };
 
     expect(
-      startSpotbugsEngine({ module, reportDir: '/nonexistent', auxiliary: [] }, engine),
+      startSpotbugsEngine(
+        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        engine,
+      ),
     ).toBeUndefined();
   });
 });
