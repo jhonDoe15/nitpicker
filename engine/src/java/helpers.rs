@@ -82,3 +82,13 @@ pub fn marked_nullable(file: &SourceFile, declaration: Node) -> bool {
     let marked = annotation_names(file, declaration).iter().any(|name| nullable(name)) || children(declaration).into_iter().any(named);
     marked && !(array && on_types)
 }
+
+/// The paths an environment variable lists, split like a class path.
+pub(crate) fn paths_of(variable: &str) -> Vec<std::path::PathBuf> {
+    std::env::var_os(variable).map(|value| std::env::split_paths(&value).filter(|path| !path.as_os_str().is_empty()).collect()).unwrap_or_default()
+}
+
+/// Whether `path` is one of `roots` or inside one.
+pub(crate) fn under_any(path: &str, roots: &[std::path::PathBuf]) -> bool {
+    roots.iter().any(|root| std::path::Path::new(path).starts_with(root))
+}

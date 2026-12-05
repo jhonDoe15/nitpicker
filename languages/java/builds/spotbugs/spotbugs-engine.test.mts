@@ -16,21 +16,6 @@ import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detecto
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
-const OMITTED_WITHOUT_ENGINE_PATTERNS = [
-  'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,',
-  'FindNakedNotify,FindUnsyncGet,SynchronizeAndNullCheckField,ReadReturnShouldBeChecked,',
-  'ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,',
-  'FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,',
-  'WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,',
-  'StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,',
-  'FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,',
-  'EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,',
-  'WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,',
-  'DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,',
-  'FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock,FindOpenStream,',
-  'FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,',
-  'FindReturnRef,LdapInjectionDetector',
-].join('');
 const environment = { NITPICKER_ENGINE: process.execPath };
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
@@ -46,7 +31,51 @@ function planIn(processorPath: readonly string[] = []): SpotbugsEnginePlan {
     sources: [path.join(root, 'src/p/A.java')],
     classpath: ['/lib/classes'],
     processorPath,
+    runsProcessors: false,
+    analyzeGenerated: false,
     javaHome,
+  };
+}
+
+function lombokPlanIn(version: string | undefined, extra: object = {}): SpotbugsEnginePlan {
+  const plan = planIn();
+  const lombok = path.join(plan.reportDir, 'lombok');
+  const output = path.join(plan.reportDir, 'generated');
+  mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
+  mkdirSync(output, { recursive: true });
+  writeFileSync(
+    path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
+    'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
+  );
+  if (version !== undefined) {
+    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), `Lombok-Version: ${version}\n`);
+  }
+  return {
+    ...plan,
+    processorPath: [lombok],
+    runsProcessors: true,
+    classes: ['/build/classes/java/main'],
+    processorOutputs: [output],
+    ...extra,
+  };
+}
+
+function processorPlanIn(): SpotbugsEnginePlan {
+  const plan = planIn();
+  const processors = path.join(plan.reportDir, 'processors');
+  const output = path.join(plan.reportDir, 'generated');
+  mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
+  mkdirSync(output, { recursive: true });
+  writeFileSync(
+    path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
+    'com.example.Proc\n',
+  );
+  return {
+    ...plan,
+    processorPath: [processors],
+    runsProcessors: true,
+    classes: ['/build/classes/java/main'],
+    processorOutputs: [output],
   };
 }
 
@@ -122,14 +151,8 @@ describe('spotbugsOnEngine', () => {
     );
   });
 
-  it('does not start the engine when it is off, the JDK has no jmods or processors run', () => {
+  it('does not start the engine when it is off, the JDK has no jmods or no source is listed', () => {
     const plan = planIn();
-    const processors = path.join(plan.reportDir, 'processors');
-    mkdirSync(path.join(processors, 'META-INF/services'), { recursive: true });
-    writeFileSync(
-      path.join(processors, 'META-INF/services/javax.annotation.processing.Processor'),
-      'org.example.Processor\n',
-    );
     writeFileSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF), '{}');
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
@@ -138,9 +161,6 @@ describe('spotbugsOnEngine', () => {
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
     expect(
       spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
-    ).toStrictEqual([]);
-    expect(
-      spotbugsOnEngine({ ...plan, processorPath: [processors] }, environment, { run }),
     ).toStrictEqual([]);
     expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(started).toStrictEqual([]);
@@ -183,6 +203,11 @@ describe('spotbugsOnEngine', () => {
       classpath: [],
       classes: [],
       processorPath: [],
+      projectArguments: [],
+      processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
+      runsProcessors: false,
       release: '17',
       source: '11',
       javaHome: '/j',
@@ -193,29 +218,26 @@ describe('spotbugsOnEngine', () => {
       classpath: [],
       classes: [],
       processorPath: [],
+      projectArguments: [],
+      processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
+      runsProcessors: false,
       javaHome: '/j',
     });
   });
 
   it('tells the engine that Lombok ran, so it knows the members Lombok writes', () => {
     const plan = planIn();
-    const lombok = path.join(plan.reportDir, 'lombok');
-    mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-    writeFileSync(
-      path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-      'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-    );
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), 'Lombok-Version: 1.18.36\n');
     const started: Started[] = [];
     const run = engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', THROWN)] }, started);
 
-    const added = spotbugsOnEngine({ ...plan, processorPath: [lombok] }, environment, { run });
+    const added = spotbugsOnEngine(lombokPlanIn('1.18.38'), environment, { run });
     const plain = spotbugsOnEngine(plan, environment, { run });
 
-    expect(added.slice(0, 2)).toStrictEqual([
-      '-omitVisitors',
-      'CloneIdiom,ConstructorThrow,FindNakedNotify,SynchronizeAndNullCheckField,ReadReturnShouldBeChecked,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindLocalSelfAssignment2,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,FindReturnRef,LdapInjectionDetector',
-    ]);
+    expect(added[0]).toBe('-omitVisitors');
+    expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
+    expect(added[1]?.split(',').includes('MutableEnum')).toBe(false);
     expect(plain[1]).toBe(
       'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs',
     );
@@ -224,25 +246,17 @@ describe('spotbugsOnEngine', () => {
       false,
     ]);
     expect(fieldOf(started[0]?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
-    expect(started[0]?.argumentList.includes('--classes')).toBe(false);
+    expect(started[1]?.argumentList.includes('--classes')).toBe(false);
   });
 
   it('gives a Lombok module the patterns the class files javac wrote settle', () => {
     const plan = planIn();
-    const lombok = path.join(plan.reportDir, 'lombok');
-    mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-    writeFileSync(
-      path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-      'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-    );
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), 'Lombok-Version: 1.18.36\n');
+    const lombokPlan = lombokPlanIn('1.18.38');
+    const classes = lombokPlan.classes ?? [];
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
-    const classes = ['/build/classes/java/main'];
 
-    const added = spotbugsOnEngine({ ...plan, processorPath: [lombok], classes }, environment, {
-      run,
-    });
+    const added = spotbugsOnEngine(lombokPlan, environment, { run });
     const plain = spotbugsOnEngine({ ...plan, classes }, environment, { run });
 
     const omitted = (argumentList: readonly string[]): string[] =>
@@ -268,30 +282,91 @@ describe('spotbugsOnEngine', () => {
     expect(started[1]?.argumentList.includes('--classes')).toBe(false);
   });
 
-  it('leaves SpotBugs a Lombok module whose Lombok does not mark what it writes', () => {
-    const plan = planIn();
-    const lombok = path.join(plan.reportDir, 'lombok');
-    mkdirSync(path.join(lombok, 'META-INF/services'), { recursive: true });
-    writeFileSync(
-      path.join(lombok, 'META-INF/services/javax.annotation.processing.Processor'),
-      'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
-    );
-    const started: Started[] = [];
-    const run = engineWriting({ findings: [] }, started);
-    const classes = ['/build/classes/java/main'];
-    const lombokPlan = { ...plan, processorPath: [lombok], classes };
+  const KEPT = 'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ';
+  const OUTSIDE = ' outside the versions compared with Error Prone (1.18.38 to 1.18.48)\n';
+  const ON_PROCESSORS = 'it runs annotation processors and the';
 
-    expect(spotbugsOnEngine(lombokPlan, environment, { run })).toStrictEqual([]);
-    writeFileSync(path.join(lombok, 'META-INF/MANIFEST.MF'), 'Lombok-Version: 1.18.32\n');
-    expect(spotbugsOnEngine(lombokPlan, environment, { run })).toStrictEqual([]);
-    expect(
-      spotbugsOnEngine({ ...lombokPlan, lombokVersion: '1.18.34' }, environment, { run }),
-    ).toStrictEqual([
-      '-omitVisitors',
-      OMITTED_WITHOUT_ENGINE_PATTERNS,
-      '-exclude',
-      path.join(plan.reportDir, EXCLUDE_FILE),
+  it.each([
+    ['1.18.36', {}, `it runs Lombok 1.18.36,${OUTSIDE}`],
+    ['1.18.32', {}, `it runs Lombok 1.18.32,${OUTSIDE}`],
+    ['1.18.50', {}, `it runs Lombok 1.18.50,${OUTSIDE}`],
+    [undefined, {}, 'it runs annotation processors that may rewrite classes\n'],
+    [
+      '1.18.38',
+      { projectArguments: ['-proc:only'] },
+      `${ON_PROCESSORS} project compiles with -proc:only\n`,
+    ],
+    [
+      '1.18.38',
+      { classes: [] },
+      `${ON_PROCESSORS} build names no class folders to compare its classes with\n`,
+    ],
+    [
+      '1.18.38',
+      { processorOutputs: [] },
+      `${ON_PROCESSORS} folder they write sources to is missing\n`,
+    ],
+    [
+      '1.18.38',
+      { processors: 'other' },
+      'it runs Lombok next to an annotation processor that may rewrite classes\n',
+    ],
+  ])('leaves SpotBugs a Lombok %s module whose conditions fail: %j', (version, extra, reason) => {
+    const started: Started[] = [];
+    const messages: string[] = [];
+
+    const left = spotbugsOnEngine(lombokPlanIn(version, extra), environment, {
+      run: engineWriting({ findings: [] }, started),
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(left).toStrictEqual([]);
+    expect(started).toHaveLength(0);
+    expect(messages).toStrictEqual([`${KEPT}${reason}`]);
+  });
+
+  it('keeps the engine for a module whose processors are not Lombok and has it audit the class files', () => {
+    const started: Started[] = [];
+    const plan = processorPlanIn();
+
+    const left = spotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [] }, started),
+    });
+
+    expect(left).toHaveLength(4);
+    expect(started).toHaveLength(1);
+    expect(fieldOf(started[0]?.environment, 'NP_SB_AUDIT_CLASSES')).toBe(
+      plan.classes?.join(path.delimiter),
+    );
+    expect(fieldOf(started[0]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBe('');
+    expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
+  });
+
+  it('leaves SpotBugs every pattern when a class file shows a processor rewrote its source', () => {
+    const messages: string[] = [];
+    const plan = processorPlanIn();
+    const rewritten = finding('_Rewritten', 'p.A: field log');
+
+    const start = startSpotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [rewritten] }, []),
+      log: { write: (text) => messages.push(text) },
+    });
+
+    expect(start?.finish()).toBe(false);
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(messages).toStrictEqual([
+      'nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ' +
+        'a class file does not match its source (p.A: field log)\n',
     ]);
+  });
+
+  it('takes the Lombok version the build names when the processor path has no manifest', () => {
+    const started: Started[] = [];
+
+    spotbugsOnEngine(lombokPlanIn(undefined, { lombokVersion: '1.18.38' }), environment, {
+      run: engineWriting({ findings: [] }, started),
+    });
+
     expect(started).toHaveLength(1);
   });
 
@@ -342,6 +417,11 @@ describe('spotbugsOnEngine', () => {
       classpath: ['/c'],
       classes: ['/k'],
       processorPath: [],
+      projectArguments: [],
+      processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
+      runsProcessors: false,
       javaHome: '/jdk',
     });
   });

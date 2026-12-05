@@ -349,7 +349,7 @@ mod no_allocation;
 mod must_be_closed;
 mod must_be_closed_fix;
 pub mod call_audit;
-mod processor_audit;
+pub(crate) mod processor_audit;
 mod processor_shapes;
 mod processor_values;
 mod lombok_config;
@@ -357,6 +357,7 @@ mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
 
+use super::helpers::{paths_of, under_any};
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -1118,7 +1119,6 @@ pub struct ErrorProne;
 const MAY_REPORT: &str = "_MayReport";
 /// The row for a class an annotation processor changed (`NP_EP_AUDIT_CLASSES`): the class file the build wrote for it
 /// has members its source does not explain.
-const REWRITTEN: &str = "_Rewritten";
 /// The row that lists, for a file, the engine's checks it leaves to Error Prone there.
 const HAND_BACK: &str = "_HandBack";
 /// The row for a place where Lombok rewrites written code in a way the engine does not model (`lombok_rewrites`):
@@ -1133,11 +1133,6 @@ const CLASS_KINDS: &[&str] = &[
     "record_declaration",
     "annotation_type_declaration",
 ];
-
-/// The directories an environment variable lists, split like a class path.
-fn paths_of(variable: &str) -> Vec<std::path::PathBuf> {
-    std::env::var_os(variable).map(|value| std::env::split_paths(&value).filter(|path| !path.as_os_str().is_empty()).collect()).unwrap_or_default()
-}
 
 /// javac analyzes a `package-info.java` that declares types as two units, so Error Prone reports each finding there twice.
 fn twice_analyzed(file: &SourceFile) -> bool {
@@ -1184,24 +1179,13 @@ impl ErrorProne {
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if paths_of("NP_EP_CONTEXT_ROOTS").iter().any(|root| std::path::Path::new(&file.path).starts_with(root)) {
+        if under_any(&file.path, &paths_of("NP_EP_CONTEXT_ROOTS")) {
             return;
         }
         let scope = &FileScope::of(file);
         let audited = paths_of("NP_EP_AUDIT_CLASSES");
         if !audited.is_empty() {
-            for found in processor_audit::rewritten(file, scope, &audited, &project.index) {
-                out.push(Finding {
-                    file: file.path.clone(),
-                    line: found.line,
-                    column: found.column,
-                    rule: REWRITTEN.to_string(),
-                    message: found.message,
-                    symbol: None,
-                    priority: None,
-                    arguments: None,
-                });
-            }
+            out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
         let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());

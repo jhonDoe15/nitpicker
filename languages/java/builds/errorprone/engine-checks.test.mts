@@ -7,7 +7,6 @@ import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.m
 import {
   argumentSetOf,
   generatedRoots,
-  lombokTested,
   lombokVersions,
   lookupEntries,
   modulePathEntries,
@@ -19,6 +18,7 @@ import {
 } from './engine-arguments.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
 import { ENGINE_CHECKS, engineChecksFor, NULL_AWAY, wholeReason } from './engine-checks.mts';
+import { lombokTested } from '../spotbugs/processors/processor-whole.mts';
 import { remainingChecks } from './skip/source-set-plan.mts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
