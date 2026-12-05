@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commit, fixtureGit } from '../test-support/git-repository.mts';
 import { writeFiles } from '../test-support/fixture-files.mts';
 import { removedTestTargetsOf } from './test-removal/targets.mts';
-import { isTestFile, parseNumstat, readTestRemoval, removesTests } from './test-removal.mts';
+import { isTestFile, parseNumstat, readTestRemoval, removesTest } from './test-removal.mts';
 
 const roots: string[] = [];
+const IMPORT_A = "import { a } from './a.ts';\n";
+const IMPORT_B = "import { b } from './b.ts';\n";
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -42,19 +44,22 @@ describe('reading the numstat output', () => {
   });
 });
 
-describe('removesTests', () => {
+describe('removesTest', () => {
+  const entry = (file: string, added: number, removed: number) => ({ file, added, removed });
+
   it.each([
-    ['a test file that lost lines', [{ added: 1, removed: 4, file: 'tests/test_a.py' }], true],
-    ['a test file that only grew', [{ added: 4, removed: 1, file: 'tests/test_a.py' }], false],
-    ['a repaired assertion', [{ added: 1, removed: 1, file: 'tests/test_a.py' }], false],
-    ['a source file that lost lines', [{ added: 0, removed: 9, file: 'src/a.py' }], false],
-    [
-      'a binary test file',
-      [{ added: Number.NaN, removed: Number.NaN, file: 'tests/a.bin' }],
-      false,
-    ],
-  ])('%s: %s', (_name, entries, expected) => {
-    expect(removesTests(entries)).toBe(expected);
+    ['a test file that lost lines', entry('tests/test_a.py', 1, 4), undefined, true],
+    ['a test file that only grew', entry('tests/test_a.py', 4, 1), undefined, false],
+    ['a repaired assertion', entry('tests/test_a.py', 1, 1), undefined, false],
+    ['a source file that lost lines', entry('src/a.py', 0, 9), undefined, false],
+    ['a binary test file', entry('tests/a.bin', Number.NaN, Number.NaN), undefined, false],
+    ['a shorter file with the same cases', entry('a.test.ts', 0, 6), { base: 3, head: 3 }, false],
+    ['a file with a case less', entry('a.test.ts', 0, 6), { base: 3, head: 2 }, true],
+    ['a longer file with a case less', entry('a.test.ts', 9, 1), { base: 3, head: 2 }, true],
+    ['a file with a case more', entry('a.test.ts', 0, 6), { base: 3, head: 4 }, false],
+    ['a source file with a case less', entry('src/a.ts', 0, 6), { base: 3, head: 2 }, false],
+  ])('%s: %s', (_name, change, cases, expected) => {
+    expect(removesTest(change, cases)).toBe(expected);
   });
 });
 
@@ -190,13 +195,13 @@ describe('reading the removed tests from git', () => {
       'app/a.ts': "export { a } from './util.js';\n",
       'app/util.ts': "import './a.ts';\nexport const a = 1;\n",
       'app/b.ts': 'export const b = 2;\n',
-      'app/a.test.ts': "import { a } from './a.ts';\nexpect(a).toBe(1);\nexpect(a).toBe(1);\n",
-      'app/b.test.ts': "import { b } from './b.ts';\nexpect(b).toBe(2);\nexpect(b).toBe(2);\n",
+      'app/a.test.ts': `${IMPORT_A}it('one', () => {});\nit('two', () => {});\n`,
+      'app/b.test.ts': `${IMPORT_B}it('one', () => {});\nit('two', () => {});\n`,
     });
     commit(root, 'base');
-    writeFiles(root, { 'app/a.test.ts': "import { a } from './a.ts';\n" });
+    writeFiles(root, { 'app/a.test.ts': `${IMPORT_A}it('one', () => {});\n` });
     fixtureGit(root, ['mv', 'app/b.test.ts', 'app/c.test.ts']);
-    writeFiles(root, { 'app/c.test.ts': "import { b } from './b.ts';\n" });
+    writeFiles(root, { 'app/c.test.ts': `${IMPORT_B}it('one', () => {});\n` });
     commit(root, 'head');
     const [mergeBaseSha = '', headSha = ''] = fixtureGit(root, ['rev-parse', 'HEAD~1', 'HEAD'])
       .trim()
@@ -204,7 +209,7 @@ describe('reading the removed tests from git', () => {
     return { root, mergeBaseSha, headSha };
   }
 
-  it('reads the base text of each test that lost lines, renamed ones by their base path', () => {
+  it('reads the base text of each test that lost cases, renamed ones by their base path', () => {
     const { root, mergeBaseSha, headSha } = repository();
 
     expect(
@@ -217,7 +222,7 @@ describe('reading the removed tests from git', () => {
     fixtureGit(root, ['checkout', '--detach', mergeBaseSha]);
     writeFiles(root, {
       'app/tsconfig.json': '{ "compilerOptions": { "paths": { "@app/*": ["./*"] } } }',
-      'app/a.test.ts': "import './a.ts';\nimport '@app/b';\n",
+      'app/a.test.ts': "import './a.ts';\nimport '@app/b';\nit('one', () => {});\n",
     });
     commit(root, 'alias at base');
     const base = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
@@ -247,5 +252,74 @@ describe('reading the removed tests from git', () => {
         baseProjectRelativePath: 'app',
       }),
     ).toEqual({ testsRemoved: false, removedTestTargets: undefined });
+  });
+});
+
+describe('what counts as removed test content', () => {
+  function removal(base: Readonly<Record<string, string>>, head: Readonly<Record<string, string>>) {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-test-removal-')));
+    roots.push(root);
+    fixtureGit(root, ['init', '-q', '--initial-branch=main']);
+    writeFiles(root, base);
+    commit(root, 'base');
+    for (const file of Object.keys(base)) {
+      if (!(file in head)) fixtureGit(root, ['rm', '-q', file]);
+    }
+    writeFiles(root, head);
+    commit(root, 'head');
+    const [mergeBaseSha = '', headSha = ''] = fixtureGit(root, ['rev-parse', 'HEAD~1', 'HEAD'])
+      .trim()
+      .split('\n');
+    return readTestRemoval({
+      repositoryRoot: root,
+      mergeBaseSha,
+      headSha,
+      projectRelativePath: 'app',
+    }).testsRemoved;
+  }
+
+  const CASES =
+    "it('a', () => {});\nit.each([1, 2])('b %s', () => {});\ntest.skipIf(true)('c', () => {});\n";
+
+  it('does not count a test file that only has fewer lines', () => {
+    const longer = `import { unused } from './x.ts';\nimport {\n  a,\n  b,\n} from './y.ts';\n${CASES}`;
+    const shorter = `import { a, b } from './y.ts';\n${CASES}`;
+
+    expect(removal({ 'app/a.test.ts': longer }, { 'app/a.test.ts': shorter })).toBe(false);
+  });
+
+  it.each([
+    ['plain', "it('a', () => {});"],
+    ['table', "it.each([1, 2])('b %s', () => {});"],
+    ['skipIf', "test.skipIf(true)('c', () => {});"],
+  ])('counts a deleted %s case', (_name, removed) => {
+    const base = `${CASES}${removed.replace("'", "'z")}\n`;
+    const head = CASES;
+
+    expect(removal({ 'app/a.test.ts': base }, { 'app/a.test.ts': head })).toBe(true);
+  });
+
+  it('counts a test file that was deleted', () => {
+    expect(
+      removal(
+        { 'app/a.test.ts': CASES, 'app/keep.ts': 'export {};\n' },
+        { 'app/keep.ts': 'export {};\n' },
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the line rule for a file type whose cases are not counted', () => {
+    const base = {
+      'app/src/test/java/ATest.java': 'class ATest {\n  void a() {}\n  void b() {}\n}\n',
+    };
+
+    expect(
+      removal(base, { 'app/src/test/java/ATest.java': 'class ATest {\n  void a() {}\n}\n' }),
+    ).toBe(true);
+    expect(
+      removal(base, {
+        'app/src/test/java/ATest.java': `${base['app/src/test/java/ATest.java']}\n`,
+      }),
+    ).toBe(false);
   });
 });
