@@ -1,0 +1,83 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
+import { engineFolders, engineWriting } from '../../test-support/engine-writing.mts';
+import {
+  SPOTBUGS_ENGINE_SARIF,
+  spotbugsOnEngine,
+  type SpotbugsEnginePlan,
+} from '../spotbugs-engine.mts';
+import { SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+
+const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
+const ENGINE = { NITPICKER_ENGINE: process.execPath };
+const MOVED = { ...ENGINE, NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' };
+
+function planIn(): SpotbugsEnginePlan {
+  const root = projectWith({});
+  const { reportDir, javaHome } = engineFolders(root);
+  return {
+    reportDir,
+    sources: [path.join(root, 'src/p/A.java')],
+    classpath: [],
+    processorPath: [],
+    javaHome,
+  };
+}
+
+const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);
+
+describe('the SpotBugs plan', () => {
+  it('lists every detector a default run enables once', () => {
+    expect(SPOTBUGS_PLAN).toHaveLength(283);
+    expect(new Set(SPOTBUGS_PLAN).size).toBe(283);
+  });
+
+  it('starts no SpotBugs when the engine covers every enabled detector', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(plan, MOVED, { run: engineWriting({ findings: [] }) });
+
+    expect(added).toStrictEqual([]);
+    expect(JSON.parse(readFileSync(reportOf(plan), 'utf8'))).toStrictEqual({
+      version: '2.1.0',
+      runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+    });
+    expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
+  });
+
+  it('leaves SpotBugs the detectors the engine has not taken over', () => {
+    const plan = planIn();
+    const environment = {
+      ...ENGINE,
+      NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow,FindNullDeref',
+    };
+
+    const added = spotbugsOnEngine(plan, environment, { run: engineWriting({ findings: [] }) });
+
+    expect(added[0]).toBe('-omitVisitors');
+    expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('leaves SpotBugs the default plan, which still has detectors off the engine', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(plan, ENGINE, { run: engineWriting({ findings: [] }) });
+
+    expect(added[0]).toBe('-omitVisitors');
+    expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('runs SpotBugs on everything when the engine fails', () => {
+    const plan = planIn();
+
+    const added = spotbugsOnEngine(plan, MOVED, {
+      run: () => ({ status: 3, stdout: '', stderr: 'broken' }),
+      log: { write: () => undefined },
+    });
+
+    expect(added).toStrictEqual([]);
+    expect(existsSync(reportOf(plan))).toBe(false);
+  });
+});
