@@ -897,6 +897,7 @@ allprojects {
             doFirst {
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('spotbugs-engine.sarif').asFile.delete()
+                reportDir.get().file('spotbugs.sarif').asFile.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
                 def classDirs = analyzedClassDirs().findAll { it.exists() }
                 def auxiliary = (kotlinPreset ? sourceSets.main.runtimeClasspath.files
@@ -909,7 +910,40 @@ allprojects {
                     .generatedSourceOutputDirectory.asFile.orNull
                 def generatedRoots = (mainSources.files.findAll { isGeneratedRoot(project, it) } +
                     [processorOutput]).findAll { it != null && it.exists() }
-                def generatedJava = generatedRoots.any { root -> !fileTree(root) { include '**/*.java' }.isEmpty() }
+                // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
+                // SpotBugs reads all come from the Java sources javac compiled.
+                def engineArguments = []
+                def compileTask = tasks.named('compileJava').get()
+                def processorArguments = compileTask.options.compilerArgs.any {
+                    it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
+                }
+                if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
+                        !processorArguments &&
+                        nitpickerArgument('nitpicker.spotbugs.settings') == null) {
+                    def enginePlan = reportDir.get().file('spotbugs-engine-plan.json').asFile
+                    enginePlan.text = groovy.json.JsonOutput.toJson([
+                        reportDir    : reportDir.get().asFile.absolutePath,
+                        sources      : compileTask.source.files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
+                        classpath    : sourceSets.main.compileClasspath.files
+                            .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
+                        classes      : classDirs*.absolutePath,
+                        processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
+                        projectArguments: compileTask.options.allCompilerArgs.collect { it.toString() },
+                        processorOutputs: [compileTask.options.generatedSourceOutputDirectory.asFile.orNull]
+                            .findAll { it != null }*.absolutePath,
+                        generatedRoots: generatedRoots*.absolutePath,
+                        analyzeGenerated: analyzeGenerated,
+                        javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
+                            ?: new File(System.getProperty('java.home'))).absolutePath,
+                    ])
+                    writeRules('spotbugs-engine', enginePlan)
+                    if (reportDir.get().file('spotbugs.sarif').asFile.exists()) {
+                        // The engine reported every pattern the enabled detectors report: SpotBugs has nothing left to run.
+                        throw new StopExecutionException()
+                    }
+                    engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
+                        .findAll { !it.isEmpty() }
+                }
                 if (!analyzeGenerated) {
                     if (!generatedRoots.isEmpty()) {
                         def list = reportDir.get().file('spotbugs-targets.txt').asFile
@@ -932,31 +966,6 @@ allprojects {
                 }
                 def auxiliaryFile = reportDir.get().file('spotbugs-aux-classpath.txt').asFile
                 auxiliaryFile.text = auxiliary*.absolutePath.join('\n')
-                // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
-                // SpotBugs reads all come from the Java sources javac compiled.
-                def engineArguments = []
-                def compileTask = tasks.named('compileJava').get()
-                def processorArguments = compileTask.options.compilerArgs.any {
-                    it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
-                }
-                if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
-                        !generatedJava && !processorArguments &&
-                        nitpickerArgument('nitpicker.spotbugs.settings') == null) {
-                    def enginePlan = reportDir.get().file('spotbugs-engine-plan.json').asFile
-                    enginePlan.text = groovy.json.JsonOutput.toJson([
-                        reportDir    : reportDir.get().asFile.absolutePath,
-                        sources      : compileTask.source.files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
-                        classpath    : sourceSets.main.compileClasspath.files
-                            .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
-                        classes      : classDirs*.absolutePath,
-                        processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
-                        javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
-                            ?: new File(System.getProperty('java.home'))).absolutePath,
-                    ])
-                    writeRules('spotbugs-engine', enginePlan)
-                    engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
-                        .findAll { !it.isEmpty() }
-                }
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
                 args(nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',

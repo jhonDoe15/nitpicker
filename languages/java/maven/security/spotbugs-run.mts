@@ -1,0 +1,174 @@
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { runJava } from '../programs/java-command.mts';
+import type { SourceModule } from '../compile-sets/compiler-types.mts';
+import {
+  NITPICKER_SPOTBUGS,
+  spotbugsArguments,
+} from '../../adapters/tool-config/declared/spotbugs-declared.mts';
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import type { ToolClasspaths } from '../typed/kotlin-types.mts';
+import { analyzesGenerated } from '../generated/generated-roots.mts';
+import { handWrittenClasses, type SpotbugsTargets } from '../generated/spotbugs-targets.mts';
+import { spotbugsLaunch } from './spotbugs-launch.mts';
+import {
+  SPOTBUGS_SARIF,
+  writtenEmptySpotbugsReport,
+} from '../../builds/spotbugs/detectors/spotbugs-plan.mts';
+import {
+  type SpotbugsEngineStart,
+  withoutSpotbugsEngineReport,
+} from '../../builds/spotbugs/spotbugs-engine.mts';
+import { EMPTY_SARIF } from '../kotlin/tools/kotlin-files.mts';
+import { startSpotbugsEngine, type SpotbugsEngineInput } from './spotbugs-engine-plan.mts';
+
+type SpotbugsOptions = {
+  readonly reportDir: string;
+  readonly tools: ToolClasspaths;
+  readonly spawn?: JavaSpawn | undefined;
+  readonly timeoutMs?: number | undefined;
+  readonly module: SourceModule & { readonly buildDirectory?: string };
+  readonly configs: unknown;
+  readonly auxClasspath?: readonly string[];
+  readonly engine?: SpotbugsEngineInput | undefined;
+};
+
+function auxiliaryEntries(outputDirectory: string, auxClasspath: readonly string[]): string[] {
+  const analyzed = path.resolve(outputDirectory);
+  return auxClasspath.filter((entry) => path.resolve(entry) !== analyzed && existsSync(entry));
+}
+
+function emptyOutput({ outputDirectory }: SourceModule): boolean {
+  return !existsSync(outputDirectory) || readdirSync(outputDirectory).length === 0;
+}
+
+function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined {
+  const { module, reportDir, configs, spawn, timeoutMs } = options;
+  return analyzesGenerated(configs)
+    ? undefined
+    : handWrittenClasses({ module, reportDir, spawn, timeoutMs });
+}
+
+function settingsNextToEngine(
+  { module, reportDir, configs, engine }: SpotbugsOptions,
+  auxiliary: readonly string[],
+): { settings: readonly string[]; started: SpotbugsEngineStart | undefined } {
+  const declared = fieldOf(fieldOf(configs, 'spotbugs'), 'arguments');
+  const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
+  const started =
+    declared === undefined
+      ? startSpotbugsEngine(
+          {
+            module,
+            reportDir,
+            auxiliary: [...new Set(auxiliary)],
+            analyzeGenerated: analyzesGenerated(configs),
+          },
+          engine,
+        )
+      : undefined;
+  return { settings, started };
+}
+
+function analyzeNextToEngine(
+  started: SpotbugsEngineStart | undefined,
+  analyze: (added: readonly string[]) => void,
+): void {
+  analyze(started?.arguments ?? []);
+  if (started?.finish() === false) {
+    analyze([]);
+  }
+}
+
+function spotbugsAnalysis(
+  options: SpotbugsOptions,
+  files: { settings: readonly string[]; targets: SpotbugsTargets | undefined; auxiliary: string[] },
+): (added: readonly string[]) => void {
+  const { module, reportDir, tools, spawn, timeoutMs } = options;
+  const { settings, targets, auxiliary } = files;
+  const report = path.join(reportDir, SPOTBUGS_SARIF);
+  const aux = targets === undefined ? auxiliary : [...auxiliary, module.outputDirectory];
+  const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
+  writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
+  return (added) => {
+    runJava({
+      tool: 'SpotBugs',
+      classpath: tools['spotbugs'],
+      mainClass: 'edu.umd.cs.findbugs.FindBugs2',
+      ...spotbugsLaunch({
+        module,
+        report,
+        tools,
+        settings: [...settings, ...added],
+        auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
+        ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
+      }),
+      cwd: module.basedir,
+      accept: () => existsSync(report),
+      spawn,
+      timeoutMs,
+    });
+  };
+}
+
+function withoutTargets(options: SpotbugsOptions, started: SpotbugsEngineStart | undefined): void {
+  if (started?.alone !== true) {
+    started?.finish();
+  }
+  withoutSpotbugsEngineReport(options.reportDir);
+  writeFileSync(path.join(options.reportDir, SPOTBUGS_SARIF), EMPTY_SARIF);
+}
+
+function writtenWhenNoOutput({ module, reportDir }: SpotbugsOptions): boolean {
+  if (!emptyOutput(module)) {
+    return false;
+  }
+  writeFileSync(path.join(reportDir, SPOTBUGS_SARIF), EMPTY_SARIF);
+  return true;
+}
+
+type EngineOutcome = 'covered' | 'failed' | 'beside';
+
+function engineOutcome(reportDir: string, started?: SpotbugsEngineStart): EngineOutcome {
+  if (started?.alone !== true) {
+    return 'beside';
+  }
+  if (!started.finish()) {
+    return 'failed';
+  }
+  writtenEmptySpotbugsReport(reportDir);
+  return 'covered';
+}
+
+function analyzedAfterEngine(
+  analyze: (added: readonly string[]) => void,
+  outcome: EngineOutcome,
+  started: SpotbugsEngineStart | undefined,
+): void {
+  if (outcome === 'failed') {
+    analyze([]);
+  } else {
+    analyzeNextToEngine(started, analyze);
+  }
+}
+
+export function runSpotbugs(options: SpotbugsOptions): void {
+  withoutSpotbugsEngineReport(options.reportDir);
+  if (writtenWhenNoOutput(options)) {
+    return;
+  }
+  const auxiliary = auxiliaryEntries(options.module.outputDirectory, options.auxClasspath ?? []);
+  const { settings, started } = settingsNextToEngine(options, auxiliary);
+  const outcome = engineOutcome(options.reportDir, started);
+  if (outcome === 'covered') {
+    return;
+  }
+  const targets = analyzedTargets(options);
+  if (targets?.empty === true) {
+    withoutTargets(options, started);
+    return;
+  }
+  const analyze = spotbugsAnalysis(options, { settings, targets, auxiliary });
+  analyzedAfterEngine(analyze, outcome, started);
+}

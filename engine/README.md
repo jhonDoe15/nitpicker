@@ -528,6 +528,8 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `NP_SB_ONLY=<pattern,...>` runs some.
 
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
+
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
 below, and the statement patterns of #2113 (see "Statement patterns"). The rest is planned in #2097.
@@ -1588,6 +1590,12 @@ SpotBugs reports nothing inside the members Lombok writes when Lombok marks them
 Lombok does by default from 1.18.34 on (earlier versions only with `lombok.addLombokGeneratedAnnotation = true` in
 a `lombok.config`). Real runs read the version from the `Lombok-Version` line of the jar's manifest, or from the
 declared processor coordinates, and leave a module whose Lombok does not mark them to SpotBugs alone (#2595).
+The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
+1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
+folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
+Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only
+the hand-written classes next to them (`NP_SB_CONTEXT_ROOTS`), unless `analyzeGenerated` is on and they are checked
+like any other source.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 
 - A constructor parameter marked with Lombok's `@NonNull` makes the constructor start with a null check that
