@@ -214,6 +214,51 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
     expect(run.spotbugsRuns[0]?.at(-1)).toBe(run.classes);
   });
 
+  describe('when the engine runs beside SpotBugs', () => {
+    function between(tokens: readonly string[] | undefined, from: string, to: string): string[] {
+      return (tokens ?? []).slice(tokens?.indexOf(from), tokens?.indexOf(to));
+    }
+
+    it('hands SpotBugs the engine arguments after the plugin list and before the exclude filter', () => {
+      const run = analyzed({ engine: { fails: false, alone: false } });
+
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(between(run.spotbugsRuns[0], '-pluginList', '-exclude')).toEqual([
+        '-pluginList',
+        'plugin.jar',
+        '-omitVisitors',
+        expect.any(String),
+      ]);
+    });
+
+    it('runs SpotBugs again without the engine arguments when the engine failed', () => {
+      const run = analyzed({ engine: { fails: true, alone: false } });
+
+      expect(run.spotbugsRuns).toHaveLength(2);
+      expect(between(run.spotbugsRuns[1], '-pluginList', '-exclude')).toEqual([
+        '-pluginList',
+        'plugin.jar',
+      ]);
+    });
+
+    it('does not start an engine when the project declares its own SpotBugs arguments', () => {
+      const run = analyzed({
+        engine: { fails: false, alone: false },
+        configs: { spotbugs: { arguments: ['-effort:max'] } },
+      });
+
+      expect(run.engineRan).toBe(false);
+      expect(between(run.spotbugsRuns[0], '-effort:max', '-pluginList')).toEqual([
+        '-effort:max',
+        '-sarif',
+      ]);
+      expect(between(run.spotbugsRuns[0], '-pluginList', '-exclude')).toEqual([
+        '-pluginList',
+        'plugin.jar',
+      ]);
+    });
+  });
+
   describe('when every class comes from generated code', () => {
     it('writes an empty report without starting SpotBugs or an engine', () => {
       const run = analyzed({ generated: true });

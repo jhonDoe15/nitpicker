@@ -1,10 +1,25 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../java-build.mts';
 import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
 import { scopedRuleset } from './pmd-rulesets.mts';
+import {
+  ON_ENGINE,
+  SPOTBUGS_ENGINE_ARGUMENTS,
+  SPOTBUGS_ENGINE_SARIF,
+} from '../spotbugs/spotbugs-engine.mts';
+import { spotbugsArgumentsFor } from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
 import { main, PMD_RULESETS_LIST, writeRules } from './write-rules.mts';
 
@@ -96,5 +111,113 @@ describe('write-rules', () => {
     expect(() => {
       writeRules('spotbugs', {});
     }).toThrow(new Error('unknown rule configuration kind: spotbugs'));
+  });
+});
+
+const WRITING_ENGINE =
+  '#!/bin/sh\nfor last; do :; done\nprintf \'{"findings":[],"syntaxErrorFiles":[]}\' > "$last"\n';
+
+function spotbugsEngineRun(
+  detectors: string | undefined,
+  engine: { script: string } | { off: true } = { script: WRITING_ENGINE },
+  inProcess = false,
+): {
+  readonly stdout: string;
+  readonly reportDir: string;
+} {
+  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+  roots.push(directory);
+  const stub = path.join(directory, 'nitpicker-engine');
+  writeFileSync(stub, 'script' in engine ? engine.script : '');
+  chmodSync(stub, 0o755);
+  const reportDir = path.join(directory, 'report');
+  mkdirSync(reportDir);
+  mkdirSync(path.join(directory, 'jdk', 'jmods'), { recursive: true });
+  const source = path.join(directory, 'A.java');
+  writeFileSync(source, 'class A {}');
+  const plan = path.join(directory, 'plan.json');
+  writeFileSync(
+    plan,
+    JSON.stringify({
+      reportDir,
+      sources: [source],
+      classpath: [],
+      classes: [],
+      javaHome: path.join(directory, 'jdk'),
+    }),
+  );
+  const engineEnvironment = 'script' in engine ? stub : 'off';
+  if (inProcess) {
+    vi.stubEnv('NITPICKER_ENGINE', engineEnvironment);
+    vi.stubEnv('NITPICKER_SPOTBUGS_DETECTORS', detectors ?? '');
+    main(['spotbugs-engine', plan]);
+    return { stdout: '', reportDir };
+  }
+  const run = spawnSync(
+    process.execPath,
+    [path.join(import.meta.dirname, 'write-rules.mts'), 'spotbugs-engine', plan],
+    {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        NITPICKER_ENGINE: engineEnvironment,
+        ...(detectors === undefined ? {} : { NITPICKER_SPOTBUGS_DETECTORS: detectors }),
+      },
+    },
+  );
+  expect(run.status).toBe(0);
+  return { stdout: run.stdout, reportDir };
+}
+
+describe('write-rules spotbugs-engine', () => {
+  it('tells the build to start SpotBugs while the engine runs, then writes the engine report', () => {
+    const { stdout, reportDir } = spotbugsEngineRun(undefined);
+
+    expect(stdout).toBe('beside\n');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe(
+      spotbugsArgumentsFor(reportDir, ON_ENGINE).join('\n'),
+    );
+    expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
+  });
+
+  it('leaves SpotBugs nothing to run when the engine covers every enabled detector', () => {
+    const { stdout, reportDir } = spotbugsEngineRun('ConstructorThrow', undefined, true);
+
+    expect(stdout).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(true);
+  });
+
+  it('leaves SpotBugs to run alone with nothing added when there is no engine', () => {
+    const { stdout, reportDir } = spotbugsEngineRun(undefined, { off: true }, true);
+
+    expect(stdout).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
+  });
+
+  it('leaves SpotBugs to run alone when the engine failed on a detector set it covers entirely', () => {
+    const { stdout, reportDir } = spotbugsEngineRun(
+      'ConstructorThrow',
+      {
+        script: '#!/bin/sh\nexit 3\n',
+      },
+      true,
+    );
+
+    expect(stdout).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
+  });
+
+  it('starts SpotBugs beside the engine in the calling process too', () => {
+    const { reportDir } = spotbugsEngineRun(undefined, undefined, true);
+
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe(
+      spotbugsArgumentsFor(reportDir, ON_ENGINE).join('\n'),
+    );
+    expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
   });
 });

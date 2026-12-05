@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -115,6 +123,35 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       const [stub] = filesNamed(skipped.reports, 'spotbugs.sarif');
       expect(readFileSync(stub ?? '', 'utf8')).toBe(EMPTY_SPOTBUGS_REPORT);
       expect(filesNamed(skipped.reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
+    }, 180_000);
+
+    it('reports what SpotBugs reports when the engine runs beside it, and when it fails there', (context) => {
+      context.skip(
+        !engineAvailable,
+        'the engine binary is what runs beside SpotBugs, so there is nothing to compare without it',
+      );
+      const beside = run(build, {});
+      const wrapper = path.join(
+        mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-wrapper-')),
+        'engine',
+      );
+      temporary.push(path.dirname(wrapper));
+      writeFileSync(
+        wrapper,
+        [
+          '#!/bin/sh',
+          'case " $* " in *" _SpotBugs "*) echo broken >&2; exit 3;; esac',
+          `exec "${findEngine(process.env) ?? ''}" "$@"`,
+          '',
+        ].join('\n'),
+      );
+      chmodSync(wrapper, 0o755);
+      const failed = run(build, { NITPICKER_ENGINE: wrapper });
+
+      expect(beside.rows).toEqual([EXPECTED_ROW]);
+      expect(failed.rows).toEqual([EXPECTED_ROW]);
+      const [sarif] = filesNamed(beside.reports, 'spotbugs.sarif');
+      expect(readFileSync(sarif ?? '', 'utf8')).not.toBe(EMPTY_SPOTBUGS_REPORT);
     }, 180_000);
   },
 );
