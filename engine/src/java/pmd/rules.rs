@@ -203,6 +203,7 @@ impl FileRule for XPathRules {
             }
             let started = std::time::Instant::now();
             let mut found = 0;
+            let mut suppress_trouble = None;
             if let Some(port) = rule.port {
                 let ctx = super::coded::ctx::Ctx { tree: &tree, file, machine: &machine, properties: &rule.values, usages: &usages, flow: &flow };
                 let mut hits = Vec::new();
@@ -213,10 +214,7 @@ impl FileRule for XPathRules {
                         continue;
                     }
                     if let Some(Ok(suppress)) = &rule.suppress {
-                        let item = Item::Node(hit.node);
-                        let selected = machine.eval(suppress, &Focus { item: Some(&item), position: 1, size: 1 }, &mut Env::default());
-                        let failed = machine.trouble.borrow_mut().take().is_some();
-                        if !failed && selected.items().iter().any(|selected| matches!(selected, Item::Node(_))) {
+                        if dropped_by(&machine, suppress, &Item::Node(hit.node), &mut suppress_trouble) {
                             continue;
                         }
                     }
@@ -225,7 +223,8 @@ impl FileRule for XPathRules {
                     out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.name.clone(), message, symbol: None, priority: None, arguments: None });
                     found += 1;
                 }
-                local.push((1, started.elapsed().as_nanos(), found, None));
+                crash_row(file, &rule.name, &suppress_trouble, out);
+                local.push((1, started.elapsed().as_nanos(), found, suppress_trouble));
                 continue;
             }
             let mut trouble = None;
@@ -249,9 +248,7 @@ impl FileRule for XPathRules {
                             continue;
                         }
                         if let Some(Ok(suppress)) = &rule.suppress {
-                            let selected = machine.eval(suppress, &Focus { item: Some(item), position: 1, size: 1 }, &mut Env::default());
-                            let failed = machine.trouble.borrow_mut().take().is_some();
-                            if !failed && selected.items().iter().any(|selected| matches!(selected, Item::Node(_))) {
+                            if dropped_by(&machine, suppress, item, &mut suppress_trouble) {
                                 continue;
                             }
                         }
@@ -268,7 +265,8 @@ impl FileRule for XPathRules {
                     }
                 }
             }
-            local.push((1, started.elapsed().as_nanos(), found, trouble));
+            crash_row(file, &rule.name, &suppress_trouble, out);
+            local.push((1, started.elapsed().as_nanos(), found, trouble.or(suppress_trouble)));
         }
         if let Some(at) = last {
             let started = std::time::Instant::now();
@@ -295,6 +293,28 @@ impl FileRule for XPathRules {
                 }
             }
         }
+    }
+}
+
+/// Whether `violationSuppressXPath` drops a finding on `item`. PMD drops the finding as well when the query fails
+/// (it records a processing error and keeps the rule's other findings), so a failure counts as a hit here:
+/// an error, or an item that is not a node (`string(...) = 'x'` is a boolean, which PMD refuses).
+fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Option<String>) -> bool {
+    let selected = machine.eval(suppress, &Focus { item: Some(item), position: 1, size: 1 }, &mut Env::default());
+    let failure = machine.trouble.borrow_mut().take().or_else(|| {
+        selected.items().iter().any(|selected| !matches!(selected, Item::Doc | Item::Node(_) | Item::Attr(..))).then(|| "XPath rule expression returned a non-node".to_string())
+    });
+    let dropped = failure.is_some() || !selected.items().is_empty();
+    if let Some(failure) = failure {
+        trouble.get_or_insert(format!("violationSuppressXPath: {failure}"));
+    }
+    dropped
+}
+
+/// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
+fn crash_row(file: &SourceFile, rule: &str, trouble: &Option<String>, out: &mut Vec<Finding>) {
+    if let Some(trouble) = trouble {
+        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{rule}"), message: trouble.clone(), symbol: None, priority: None, arguments: None });
     }
 }
 
