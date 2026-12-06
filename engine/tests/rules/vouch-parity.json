@@ -1,3 +1,4 @@
 [
- {"name": "NoPrintln", "file": "test", "message": "no {0}", "xpath": "//MethodCall[@MethodName = 'println' or @MethodName = 'read']", "suppress": "", "properties": {}}
+ {"name": "NoPrintln", "file": "test", "message": "no {0}", "xpath": "//MethodCall[@MethodName = 'println' or @MethodName = 'read']", "suppress": "", "properties": {}},
+ {"name": "PlainRegex", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[matches(@MethodName, '^[a-z]+$')]", "suppress": "", "properties": {}}
 ]

@@ -53,7 +53,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
   it (an unreadable query, suppress query or path pattern; a function or element name; at run time an attribute
-  pair or `@*`, or a `{0}` message on another node type) gets one `_HandBack` row per file in its scope (message =
+  pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) gets one `_HandBack` row per file in its scope (message =
   the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
   behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
   parity case changes; `NP_XPATH_VOUCHED_OUT=<file>` writes what one run's rules used. Parity compares file, rule,

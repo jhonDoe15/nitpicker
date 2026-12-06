@@ -139,6 +139,9 @@ pub fn outside(facts: &Facts) -> Option<String> {
 /// or the image of a node type.
 pub fn outside_seen(seen: &Seen, images: &BTreeSet<String>) -> Option<String> {
     let vouched = set();
+    if let Some(reason) = &seen.regex {
+        return Some(reason.clone());
+    }
     if seen.wild {
         return Some("every attribute (@*)".to_string());
     }
@@ -148,4 +151,28 @@ pub fn outside_seen(seen: &Seen, images: &BTreeSet<String>) -> Option<String> {
         .find(|pair| !vouched.pairs.contains(pair))
         .map(|pair| format!("attribute {pair}"))
         .or_else(|| images.iter().find(|node| !vouched.images.contains(*node)).map(|node| format!("image of {node}")))
+}
+
+/// Why a regular expression of a vouched rule is not the engine's to answer: it uses syntax only XPath has
+/// (character-class subtraction `-[`, `\i` `\I` `\c` `\C`, `\p{Is..}` block names), which the regex crate reads
+/// differently or rejects. A fixed check, not a recordable fact. `q` (literal) patterns have no syntax.
+pub fn regex_outside(pattern: &str, flags: &str) -> Option<String> {
+    if flags.contains('q') {
+        return None;
+    }
+    let chars: Vec<char> = pattern.chars().collect();
+    let mut at = 0;
+    while at < chars.len() {
+        let only = match (chars[at], chars.get(at + 1)) {
+            ('\\', Some('i' | 'I' | 'c' | 'C')) => true,
+            ('\\', Some('p' | 'P')) => chars[at + 2..].starts_with(&['{', 'I', 's']),
+            ('-', Some('[')) => true,
+            _ => false,
+        };
+        if only {
+            return Some(format!("regular expression syntax of XPath only: {pattern}"));
+        }
+        at += if chars[at] == '\\' { 2 } else { 1 };
+    }
+    None
 }

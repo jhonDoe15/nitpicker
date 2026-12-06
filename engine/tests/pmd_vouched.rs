@@ -91,14 +91,14 @@ fn a_vouched_rule_outside_the_set_is_handed_back_and_the_rest_answers_as_pmd() {
     let (findings, _) = run("vouch", &listed("vouch-handback"));
     let rows = rows(&findings);
     let expected: Vec<(String, u64, u64)> = serde_json::from_str(&std::fs::read_to_string(root().join("tests/expected/vouch.json")).expect("expected")).map(|rows: Vec<(String, String, u64, u64)>| {
-        rows.into_iter().map(|(file, _, line, column)| (file, line, column)).collect()
+        rows.into_iter().filter(|row| row.1 == "NoPrintln").map(|(file, _, line, column)| (file, line, column)).collect()
     }).expect("rows");
     let answered: Vec<(String, u64, u64)> = rows.iter().filter(|row| row.1 == "NoPrintln").map(|row| (row.0.clone(), row.2, row.3)).collect();
     assert_eq!(answered, expected);
     let handed: Vec<&str> = rows.iter().filter(|row| row.1 == "_HandBack").map(|row| row.4.as_str()).collect();
     let mut wanted = vec![
         "FullyQualified", "LambdaParameter", "TypeInferred", "ResourceDeclaration", "FinalField", "AnyAttribute", "FileName", "Metric", "Unreadable",
-        "UnreadableSuppress", "UnreadablePattern", "CatchImage",
+        "UnreadableSuppress", "UnreadablePattern", "CatchImage", "RegexNameChars", "RegexBlockName", "RegexSubtraction",
     ];
     wanted.sort();
     let mut handed = handed;
