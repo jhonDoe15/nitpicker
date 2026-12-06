@@ -44,9 +44,9 @@ export function pmdLayerFiles({
   const projectFile = path.join(directory, 'pmd-project.xml');
   writeFileSync(projectFile, layers.project);
   const testsFile = path.join(directory, 'pmd-test-rules.xml');
-  writeFileSync(testsFile, layers.tests ?? '');
+  writeFileSync(testsFile, layers.tests);
   const mainFile = path.join(directory, 'pmd-main-rules.xml');
-  writeFileSync(mainFile, layers.main ?? '');
+  writeFileSync(mainFile, layers.main);
   return {
     nitpicker: nitpickerFile,
     project: projectFile,

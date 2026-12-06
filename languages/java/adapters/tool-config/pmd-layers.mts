@@ -268,17 +268,29 @@ export function layerPmdRulesets({
   });
   const project =
     projectText === undefined ? undefined : projectLayer(projectText, catalog, projectWins);
+  const replaced = project?.replaced ?? [];
+  const nitpicker = nitpickerRuleset({
+    nitpickerPath,
+    catalog,
+    replaced,
+    helpers: assertionHelpers,
+  });
+  if (project === undefined) {
+    return {
+      nitpicker,
+      replaced,
+      overlaid: [],
+      project: undefined,
+      tests: undefined,
+      main: undefined,
+    };
+  }
   return {
-    tests: project === undefined ? undefined : testRuleset(catalog, project.tests),
-    main: project === undefined ? undefined : mainRuleset(mainPath, project.main),
-    nitpicker: nitpickerRuleset({
-      nitpickerPath,
-      catalog,
-      replaced: project?.replaced ?? [],
-      helpers: assertionHelpers,
-    }),
-    project: project === undefined ? undefined : `${DECLARATION}${renderXml(project.ruleset)}\n`,
-    replaced: project?.replaced ?? [],
-    overlaid: [...(project?.tests.keys() ?? []), ...(project?.main.keys() ?? [])],
+    nitpicker,
+    replaced,
+    overlaid: [...project.tests.keys(), ...project.main.keys()],
+    tests: testRuleset(catalog, project.tests),
+    main: mainRuleset(mainPath, project.main),
+    project: `${DECLARATION}${renderXml(project.ruleset)}\n`,
   };
 }

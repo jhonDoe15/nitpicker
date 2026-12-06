@@ -49,11 +49,13 @@ export type LayerFilesOptions = {
   readonly directory: string;
 };
 
-export type PmdLayers = {
-  readonly tests: string | undefined;
-  readonly main: string | undefined;
+type ProjectLayers =
+  | { readonly project: string; readonly tests: string; readonly main: string }
+  | { readonly project: undefined; readonly tests: undefined; readonly main: undefined };
+
+/** The project, test and main layers exist together, or none of them does. */
+export type PmdLayers = ProjectLayers & {
   readonly nitpicker: string;
-  readonly project: string | undefined;
   readonly replaced: string[];
   /** Nitpicker rules the project overrides inside the test and main layers. */
   readonly overlaid: string[];

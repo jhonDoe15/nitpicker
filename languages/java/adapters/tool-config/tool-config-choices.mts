@@ -112,8 +112,8 @@ export function toolConfigProperties(
   const choices = toolConfigChoices(projectRoot, policy);
   const pmdChoice = projectChoiceOf(choices['pmd']);
   const pmd = pmdLayerFiles({
+    projectWins: true,
     ...pmdChoice,
-    projectWins: pmdChoice?.projectWins ?? true,
     directory,
   });
   return [
