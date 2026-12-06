@@ -1,16 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INIT_SCRIPT } from '../../../builds/java-build.mts';
-import {
-  fieldOf,
-  listOf,
-  numberOr,
-  parseJson,
-  textOf,
-} from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { readPmdReport } from '../../reporting/sarif/engine/pmd-engine-findings.mts';
+import { readSarifReport } from '../../reporting/sarif/sarif-reports.mts';
 import { enabled, gradle } from '../__tests__/spring-project.mts';
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/spring-plain-jpa-project');
@@ -42,8 +38,8 @@ describe.skipIf(!enabled)('Spring rules on a Spring project without Spring Data'
   });
 
   it('leaves plain entity manager code to IoCallInLoop and reports no Spring Data or bean rule', () => {
-    const sarif = path.join(String(projectRoot), 'build', 'nitpicker', 'pmd.sarif');
-    const [run] = listOf(fieldOf(parseJson(readFileSync(sarif, 'utf8')), 'runs'));
+    const reportRoot = path.join(String(projectRoot), 'build', 'nitpicker');
+    const [run] = listOf(fieldOf(readPmdReport(reportRoot, readSarifReport), 'runs'));
     const rules = listOf(fieldOf(run, 'results')).map((result) =>
       textOf(fieldOf(result, 'ruleId')),
     );

@@ -3,6 +3,7 @@ import { repositoryPath } from '../paths.mts';
 import { readBlobTexts } from '../repository/blobs.mts';
 import { runGit } from '../repository/command.mts';
 import { RENAME_DETECTION, RENAME_LIMIT_SETTING } from './changes.mts';
+import { testCallsOf } from '../../../../languages/typescript/adapters/slow-tests/test-calls.mts';
 import { removedTestTargetsOf } from './test-removal/targets.mts';
 
 const NUL = String.fromCodePoint(0);
@@ -22,6 +23,8 @@ const TEST_FILE = new RegExp(
   ].join('|'),
   'u',
 );
+
+const PARSEABLE_TEST_FILE = /\.[cm]?[jt]sx?$/u;
 
 export function isTestFile(file: string): boolean {
   return TEST_FILE.test(file);
@@ -43,12 +46,16 @@ export function parseNumstat(output: string): NumstatEntry[] {
   }));
 }
 
-function removesTest({ added, removed, file }: NumstatEntry): boolean {
-  return isTestFile(file) && Number.isFinite(removed) && removed > added;
-}
+export type CaseCounts = { readonly base: number; readonly head: number };
 
-export function removesTests(entries: readonly NumstatEntry[]): boolean {
-  return entries.some(removesTest);
+export function removesTest(
+  { added, removed, file }: NumstatEntry,
+  cases: CaseCounts | undefined,
+): boolean {
+  if (!isTestFile(file)) {
+    return false;
+  }
+  return cases ? cases.head < cases.base : Number.isFinite(removed) && removed > added;
 }
 
 type DiffRange = {
@@ -60,7 +67,7 @@ type DiffRange = {
 };
 
 export function readRemovesTests(range: DiffRange): boolean {
-  return removesTests(readNumstat(range));
+  return readRemovedTestEntries(range).length > 0;
 }
 
 export type TestRemoval = {
@@ -69,9 +76,7 @@ export type TestRemoval = {
 };
 
 export function readTestRemoval(range: DiffRange): TestRemoval {
-  const removed = readNumstat(range)
-    .filter(removesTest)
-    .map(({ file, baseFile }) => baseFile ?? file);
+  const removed = readRemovedTestEntries(range).map(({ file, baseFile }) => baseFile ?? file);
   if (removed.length === 0) {
     return { testsRemoved: false, removedTestTargets: undefined };
   }
@@ -91,6 +96,42 @@ export function readTestRemoval(range: DiffRange): TestRemoval {
       },
     }),
   };
+}
+
+function baseSpec(range: DiffRange, { file, baseFile }: NumstatEntry): string {
+  return `${range.mergeBaseSha}:${baseFile ?? file}`;
+}
+
+function headSpec(range: DiffRange, { file }: NumstatEntry): string {
+  return `${range.headSha}:${file}`;
+}
+
+function caseCountsOf(
+  range: DiffRange,
+  entry: NumstatEntry,
+  texts: ReadonlyMap<string, string>,
+): CaseCounts | undefined {
+  const base = texts.get(baseSpec(range, entry));
+  const head = texts.get(headSpec(range, entry));
+  if (base === undefined || head === undefined) {
+    return undefined;
+  }
+  return {
+    base: testCallsOf(entry.file, base).length,
+    head: testCallsOf(entry.file, head).length,
+  };
+}
+
+function readRemovedTestEntries(range: DiffRange): NumstatEntry[] {
+  const tests = readNumstat(range).filter(({ file }) => isTestFile(file));
+  const parseable = new Set(tests.filter(({ file }) => PARSEABLE_TEST_FILE.test(file)));
+  const texts = readBlobTexts(
+    range.repositoryRoot,
+    [...parseable].flatMap((entry) => [baseSpec(range, entry), headSpec(range, entry)]),
+  );
+  return tests.filter((entry) =>
+    removesTest(entry, parseable.has(entry) ? caseCountsOf(range, entry, texts) : undefined),
+  );
 }
 
 function readNumstat({
