@@ -121,6 +121,9 @@ export function toolConfigProperties(
     ...(pmd.project === undefined ? [] : [`-Pnitpicker.pmd.projectConfig=${pmd.project}`]),
     ...(pmd.tests === undefined ? [] : [`-Pnitpicker.pmd.testRules=${pmd.tests}`]),
     ...(pmd.main === undefined ? [] : [`-Pnitpicker.pmd.mainRules=${pmd.main}`]),
+    ...(pmd.overlaid.length === 0
+      ? []
+      : [`-Pnitpicker.pmd.overlaidRules=${pmd.overlaid.join(',')}`]),
     ...checkstyleProperties({
       checkstyle: projectChoiceOf(choices['checkstyle']),
       directory,

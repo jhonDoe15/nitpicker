@@ -55,6 +55,8 @@ export type PmdLayers = {
   readonly nitpicker: string;
   readonly project: string | undefined;
   readonly replaced: string[];
+  /** Nitpicker rules the project overrides inside the test and main layers. */
+  readonly overlaid: string[];
 };
 
 export type PmdLayerFiles = {
@@ -62,6 +64,7 @@ export type PmdLayerFiles = {
   readonly project: string | undefined;
   readonly tests: string | undefined;
   readonly main: string | undefined;
+  readonly overlaid: string[];
 };
 
 type PmdChoice = {

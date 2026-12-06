@@ -10,6 +10,7 @@ export type EngineRule = {
   readonly properties: Readonly<Record<string, { readonly type: string; readonly value: string }>>;
   readonly include: readonly string[];
   readonly exclude: readonly string[];
+  readonly vouch: boolean;
 };
 type RuleProperty = { readonly type: string; readonly value: string };
 
@@ -99,6 +100,17 @@ const PORTED_RULES: ReadonlySet<string> = new Set(
 const QUERY = 'xpath';
 const SUPPRESS_QUERY = 'violationSuppressXPath';
 const SUPPRESS_REGEX = 'violationSuppressRegex';
+const QUERY_PROPERTIES: readonly string[] = [QUERY, SUPPRESS_QUERY, SUPPRESS_REGEX];
+const PARITY_TESTED_TYPES: ReadonlySet<string> = new Set([
+  'String',
+  'Regex',
+  'Boolean',
+  'Integer',
+  'List[String]',
+]);
+const SHIPPED_CATEGORY = 'category/';
+const PMD_DEFAULT_JAVA_VERSION = 25;
+const PREVIEW_RANK = 0.5;
 const ERROR_PRIORITIES = new Set(['1', '2']);
 const WARNING_PRIORITY = '3';
 const DEFAULT_PRIORITY = '5';
@@ -169,8 +181,27 @@ export function needsWholeRun(rule: ResolvedRule): boolean {
   return rule.definition.attrs['class'] === UNUSED_SUPPRESSION_RULE;
 }
 
+function versionRank(version: string): number {
+  const [number = '', preview] = version.split('-');
+  const major = number.startsWith('1.') ? number.slice(2) : number;
+  return Number(major) + (preview === undefined ? 0 : PREVIEW_RANK);
+}
+
+/**
+ * Whether the rule's language version bounds include the Java version the pinned PMD 7.16.0 parses at
+ * without `--use-version`; PMD skips any other rule without a word. `1.x` ranks as `x` and `N-preview`
+ * ranks above `N`.
+ */
+export function appliesAtPmdVersion({ definition }: ResolvedRule): boolean {
+  const { minimumLanguageVersion: min, maximumLanguageVersion: max } = definition.attrs;
+  return (
+    (min === undefined || versionRank(min) <= PMD_DEFAULT_JAVA_VERSION) &&
+    (max === undefined || versionRank(max) >= PMD_DEFAULT_JAVA_VERSION)
+  );
+}
+
 export function runsOnPmd(rule: ResolvedRule): boolean {
-  return !runsOnEngine(rule) && rule.definition.attrs['maximumLanguageVersion'] === undefined;
+  return !runsOnEngine(rule) && appliesAtPmdVersion(rule);
 }
 
 function isWrittenQuery(
@@ -189,9 +220,42 @@ export function runsOnEngine(rule: ResolvedRule): boolean {
   return (
     (isWrittenQuery(rule, properties) || portOf(rule) !== '') &&
     attrs['language'] === 'java' &&
-    attrs['maximumLanguageVersion'] === undefined &&
+    appliesAtPmdVersion(rule) &&
     (properties.get(SUPPRESS_REGEX)?.value ?? '') === ''
   );
+}
+
+function queryRuleOnPmd(rule: ResolvedRule): string | undefined {
+  if (ruleMessage(rule).includes(`\${`)) {
+    return `its message uses \${...}`;
+  }
+  const odd = [...ruleProperties(rule)].find(
+    ([name, { type }]) => !(QUERY_PROPERTIES.includes(name) || PARITY_TESTED_TYPES.has(type)),
+  );
+  return odd === undefined
+    ? undefined
+    : `its property ${odd[0]} has no type the engine is tested on`;
+}
+
+function portRuleOnPmd(rule: ResolvedRule): string | undefined {
+  if (!rule.source.startsWith(SHIPPED_CATEGORY)) {
+    return 'its class does not come from a shipped category';
+  }
+  const changed =
+    overriddenMessage(rule) !== undefined ||
+    overriddenProperties(rule).some(({ attrs }) => attrs['name'] !== SUPPRESS_QUERY);
+  return changed ? 'an override changes its message or properties' : undefined;
+}
+
+/**
+ * Why a rule of the project's own rulesets stays on PMD, or undefined when the engine may answer it.
+ * What the parity cases do not cover is kept back, so the engine's rows equal PMD's by construction.
+ */
+export function projectRuleOnPmd(rule: ResolvedRule): string | undefined {
+  if (!runsOnEngine(rule)) {
+    return 'the engine does not run it';
+  }
+  return portOf(rule) === '' ? queryRuleOnPmd(rule) : portRuleOnPmd(rule);
 }
 
 export function portablePattern(javaPattern: string): string {
@@ -206,6 +270,7 @@ export function portablePattern(javaPattern: string): string {
 export function engineRule(
   rule: ResolvedRule,
   scope: { readonly include: readonly string[]; readonly exclude: readonly string[] },
+  vouched = false,
 ): EngineRule {
   const properties = ruleProperties(rule);
   return {
@@ -215,9 +280,10 @@ export function engineRule(
     message: ruleMessage(rule),
     suppress: properties.get(SUPPRESS_QUERY)?.value ?? '',
     properties: Object.fromEntries(
-      [...properties].filter(([name]) => ![QUERY, SUPPRESS_QUERY, SUPPRESS_REGEX].includes(name)),
+      [...properties].filter(([name]) => !QUERY_PROPERTIES.includes(name)),
     ),
     include: scope.include.map(portablePattern),
     exclude: scope.exclude.map(portablePattern),
+    vouch: vouched,
   };
 }

@@ -279,5 +279,6 @@ export function layerPmdRulesets({
     }),
     project: project === undefined ? undefined : `${DECLARATION}${renderXml(project.ruleset)}\n`,
     replaced: project?.replaced ?? [],
+    overlaid: [...(project?.tests.keys() ?? []), ...(project?.main.keys() ?? [])],
   };
 }

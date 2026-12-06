@@ -8,6 +8,7 @@ type PmdLayers = {
   readonly nitpicker: string;
   readonly project: string | undefined;
   readonly replaced: string[];
+  readonly overlaid: string[];
 };
 
 export function layerPmdRulesets(input: {
@@ -27,5 +28,6 @@ export function layerPmdRulesets(input: {
     nitpicker: textOf(fieldOf(layers, 'nitpicker')),
     project: optionalText(fieldOf(layers, 'project')),
     replaced: textsOf(fieldOf(layers, 'replaced')),
+    overlaid: textsOf(fieldOf(layers, 'overlaid')),
   };
 }

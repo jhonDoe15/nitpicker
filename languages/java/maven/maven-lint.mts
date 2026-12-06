@@ -69,19 +69,20 @@ function pmdRulesets(
     PmdOptions,
     'module' | 'reportDir' | 'configs' | 'spring' | 'springRules' | 'reactor' | 'classpaths'
   >,
-): { readonly rulesets: string[]; readonly untouched: string[] } {
+): { readonly rulesets: string[]; readonly project: string[]; readonly overlaid: string[] } {
   const { module, reportDir, classpaths, configs } = context;
   const springData =
     classpaths.mainCompile.length === 0 ||
     classpaths.mainCompile.some((entry) => SPRING_DATA_JAR.test(entry));
   const written = callUntyped(writeRulesets, { ...context, springData });
   const layers = fieldOf(written, 'layers');
-  const untouched = textsOf([fieldOf(layers, 'project')].filter((file) => file !== undefined));
+  const project = textsOf([fieldOf(layers, 'project')].filter((file) => file !== undefined));
   return {
-    untouched,
+    project,
+    overlaid: textsOf(fieldOf(layers, 'overlaid')),
     rulesets: textsOf([
       fieldOf(layers, 'nitpicker') ?? NITPICKER_RULESET,
-      ...untouched,
+      ...project,
       fieldOf(written, 'testsRuleset'),
       fieldOf(written, 'mainRuleset'),
       ...writeGuardRulesets({
@@ -95,18 +96,21 @@ function pmdRulesets(
 
 function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[] }): string[] {
   const { reportDir, tools, environment } = options;
-  const { rulesets, untouched } = pmdRulesets(options);
+  const { rulesets, project, overlaid } = pmdRulesets(options);
   if (environment === undefined) {
     return rulesets;
   }
+  const pmd = tools['pmd'] ?? [];
   return pmdRulesetsWithEngine(
     {
       reportDir,
       rulesets,
-      untouched,
+      project,
+      overlaid,
+      pmdClasspath: pmd,
       sources: files.dirs,
       auxClasspath: files.aux,
-      pmdJar: (tools['pmd'] ?? []).find((entry) => PMD_JAVA_JAR.test(entry)) ?? '',
+      pmdJar: pmd.find((entry) => PMD_JAVA_JAR.test(entry)) ?? '',
       javaHome: jdkHome(environment),
       suppressMarker: SUPPRESS_MARKER,
     },

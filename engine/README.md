@@ -67,7 +67,9 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   file broken. So does a literal the grammar accepts but Java rejects (`'ab'`, `"\q"`, a line break after a
   backslash in a string), as it does for PMD and javac.
 - The engine's findings in a file PMD could not read are dropped: PMD reports none there.
-- A project's own PMD ruleset stays with PMD as it is.
+- A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
+  vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise
+  PMD runs every rule, as when the engine is off, and a line on stderr says why.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
   platform, when the engine fails, or when the JDK has no `jmods` folder.
 

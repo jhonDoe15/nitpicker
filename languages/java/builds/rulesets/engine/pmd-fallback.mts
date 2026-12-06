@@ -1,0 +1,143 @@
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  runEngineSync,
+  type EngineLog,
+  type EngineRun,
+} from '../../../../../shared/engine/engine-run.mts';
+import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
+import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
+import type { EngineRule } from './pmd-rule-parts.mts';
+import {
+  wholeRunOnEngine,
+  withMore,
+  type EngineSplits,
+  type Split,
+  type SplitPlan,
+} from './pmd-splits.mts';
+
+export type LoadCheck = (java: string, argumentList: readonly string[]) => EngineRun;
+
+export type StopPlan = SplitPlan & LoadCheckPlan;
+export type EngineStop = {
+  readonly plan: StopPlan;
+  readonly found: EngineSplits;
+  readonly rules: readonly EngineRule[];
+  readonly loadCheck: LoadCheck;
+};
+
+const SHOWN_HAND_BACKS = 3;
+
+export function logFallback(log: EngineLog | undefined, reasons: readonly string[]): void {
+  const [first = '', ...more] = reasons;
+  log?.write(
+    `nitpicker: the engine did not run the PMD rules, PMD runs them: ${withMore(first, more.length)}\n`,
+  );
+}
+
+/** Every ruleset for PMD, as when the engine is off; the reasons, if any, go to the log in one line. */
+export function fellBack(
+  { rulesets }: { readonly rulesets: readonly string[] },
+  log: EngineLog | undefined,
+  reasons: readonly string[],
+): string[] {
+  if (reasons.length > 0) {
+    logFallback(log, reasons);
+  }
+  return [...rulesets];
+}
+
+function loadStop(
+  plan: LoadCheckPlan,
+  splits: ReadonlyMap<string, Split>,
+  loadCheck: LoadCheck,
+): readonly string[] | undefined {
+  const touched = [...splits.values()].filter(({ vouched }) => vouched.size > 0);
+  const failure =
+    touched.length === 0
+      ? undefined
+      : loadFailure(
+          plan,
+          touched.map(({ file }) => file),
+          loadCheck,
+        );
+  return failure === undefined ? undefined : [failure];
+}
+
+/**
+ * What stops the engine from answering before it starts: the reasons to log, an empty list to stay
+ * quiet (nothing for the engine to run), or undefined to go on.
+ */
+export function stopBeforeEngine({
+  plan,
+  found,
+  rules,
+  loadCheck,
+}: EngineStop): readonly string[] | undefined {
+  const { splits, unsplit } = found;
+  if (unsplit.length > 0 || !wholeRunOnEngine(plan, splits)) {
+    return [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)];
+  }
+  if (rules.length === 0 || !existsSync(path.join(plan.javaHome, 'jmods'))) {
+    return [];
+  }
+  return loadStop(plan, splits, loadCheck);
+}
+
+/** The rules the engine handed back, as one log reason; undefined when it answered every rule. */
+export function handBackReason(rows: readonly EngineFinding[]): string | undefined {
+  const names = [
+    ...new Set(rows.filter(({ rule }) => rule === HAND_BACK_RULE).map(({ message }) => message)),
+  ];
+  const shown = names.slice(0, SHOWN_HAND_BACKS).join(', ');
+  return names.length === 0
+    ? undefined
+    : `the engine handed back ${withMore(shown, Math.max(0, names.length - SHOWN_HAND_BACKS))}`;
+}
+
+const LOAD_CHECK_REPORT = 'pmd-load-check.txt';
+const LOAD_CHECK_FILES = 'pmd-load-check-files.txt';
+const ERROR_LINE = 'ERROR';
+
+export function spawnedLoadCheck(java: string, argumentList: readonly string[]): EngineRun {
+  return runEngineSync(argumentList, { binary: java, timeoutMs: TOOL_TIMEOUT_MS });
+}
+
+/**
+ * PMD drops a ruleset it rejects (an unknown property, priority 9, a bad pattern) and still runs the
+ * others, with only stderr to say so. A rule the engine answers from such a file would report where PMD
+ * reports nothing, so the rulesets are loaded by PMD first, with no file to check. Returns why PMD does
+ * not load them, or undefined when it does.
+ */
+export function loadFailure(
+  { reportDir, javaHome, pmdClasspath }: LoadCheckPlan,
+  rulesets: readonly string[],
+  check: LoadCheck,
+): string | undefined {
+  const report = path.join(reportDir, LOAD_CHECK_REPORT);
+  const files = path.join(reportDir, LOAD_CHECK_FILES);
+  writeFileSync(files, '');
+  try {
+    const { status, stderr } = check(path.join(javaHome, 'bin', 'java'), [
+      ...['-cp', pmdClasspath.join(path.delimiter), 'net.sourceforge.pmd.cli.PmdCli', 'check'],
+      ...['--no-cache', '--no-progress', '--format', 'text', '--report-file', report],
+      ...['--rulesets', rulesets.join(','), '--file-list', files],
+    ]);
+    if (status === 0) {
+      return undefined;
+    }
+    const line =
+      stderr.split('\n').find((text) => text.includes(ERROR_LINE)) ??
+      `exit status ${String(status)}`;
+    return `PMD does not load ${rulesets.join(', ')}: ${line.trim()}`;
+  } finally {
+    rmSync(report, { force: true });
+    rmSync(files, { force: true });
+  }
+}
+
+export type LoadCheckPlan = {
+  readonly reportDir: string;
+  readonly javaHome: string;
+  readonly pmdClasspath: readonly string[];
+};
