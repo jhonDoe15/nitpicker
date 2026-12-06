@@ -92,7 +92,7 @@ export function runPmd(setup: Setup, environment: Record<string, string | undefi
 }
 
 export function projectRows(rows: readonly string[]): string[] {
-  return rows.filter((row) => PROJECT_RULES.has(row.split(' ')[0] ?? ''));
+  return rows.filter((row) => PROJECT_RULES.has(row.replace(/ .*$/, '')));
 }
 
 export function engineSarifs(directory: string): string[] {
