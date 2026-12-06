@@ -57,7 +57,6 @@ type ProjectLayers =
 export type PmdLayers = ProjectLayers & {
   readonly nitpicker: string;
   readonly replaced: string[];
-  /** Nitpicker rules the project overrides inside the test and main layers. */
   readonly overlaid: string[];
 };
 
