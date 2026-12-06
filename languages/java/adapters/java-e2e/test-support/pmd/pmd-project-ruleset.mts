@@ -1,0 +1,127 @@
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { collectJavaFindings } from '../../../java-diff.mts';
+
+export type Build = 'gradle' | 'maven';
+export type Setup = {
+  readonly build: Build;
+  readonly variant: Variant;
+  readonly command: string;
+  readonly temporary: string[];
+};
+export type Variant = 'answered' | 'handback' | 'relative' | 'rejected';
+export type Run = { readonly rows: readonly string[]; readonly reports: string };
+
+const fixture = path.resolve(import.meta.dirname, '../../fixtures/pmd-project-ruleset');
+const variants = path.join(fixture, 'variants');
+const MAVEN: Build = 'maven';
+const POM = `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>pmd</groupId>
+  <artifactId>pmd</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+</project>
+`;
+const PROJECT_RULES = new Set([
+  'AvoidUsingVolatile',
+  'ControlStatementBraces',
+  'NoForEach',
+  'NoPrintln',
+  'Qualified',
+  'ShortVariable',
+  'SupXBad',
+  'UnnecessaryWarningSuppression',
+  'rule-crashed',
+]);
+
+const VARIANT_XML: Readonly<Record<Variant, string>> = {
+  answered: path.join(variants, 'answered.xml'),
+  handback: path.join(variants, 'handback.xml'),
+  relative: path.join(variants, 'relative.xml'),
+  rejected: path.join(variants, 'rejected.xml'),
+};
+
+function projectOf({ build, variant, temporary }: Setup): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-pmd-project-'));
+  temporary.push(root);
+  if (build === MAVEN) {
+    writeFileSync(path.join(root, 'pom.xml'), POM);
+  } else {
+    writeFileSync(path.join(root, 'settings.gradle'), "rootProject.name = 'pmd'\n");
+    writeFileSync(
+      path.join(root, 'build.gradle'),
+      "plugins { id 'java' }\nrepositories { mavenCentral() }\n",
+    );
+    writeFileSync(
+      path.join(root, 'gradle.properties'),
+      'nitpicker.pmd.projectConfig=config/pmd/ruleset.xml\n',
+    );
+  }
+  mkdirSync(path.join(root, 'src'), { recursive: true });
+  cpSync(path.join(fixture, 'src'), path.join(root, 'src'), { recursive: true });
+  cpSync(path.join(fixture, 'config'), path.join(root, 'config'), { recursive: true });
+  cpSync(VARIANT_XML[variant], path.join(root, 'config/pmd/ruleset.xml'));
+  return root;
+}
+
+export function runPmd(setup: Setup, environment: Record<string, string | undefined>): Run {
+  const { build, command, temporary } = setup;
+  const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-pmd-project-reports-'));
+  temporary.push(reports);
+  const project = projectOf(setup);
+  const findings = collectJavaFindings(project, {
+    ...(build === MAVEN ? { maven: command } : { gradle: command }),
+    policy: { toolPrecedence: { pmd: ['project'] } },
+    reportDirectory: reports,
+    environment,
+  });
+  const rows = findings
+    .filter(({ tool }) => tool === 'pmd')
+    .map(
+      ({ rule, path: file, location, message }) =>
+        `${rule} ${path.basename(file)} ${JSON.stringify(location)} ${message.replace(/ If this is intended.*$/s, '')}`,
+    )
+    .sort();
+  return { rows, reports: build === MAVEN ? project : reports };
+}
+
+export function projectRows(rows: readonly string[]): string[] {
+  return rows.filter((row) => PROJECT_RULES.has(row.split(' ')[0] ?? ''));
+}
+
+export function engineSarifs(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === 'pmd-engine.sarif')
+    .map((entry) => path.join(entry.parentPath, entry.name));
+}
+
+function row(rule: string, line: number, column: number, message: string): string {
+  return `${rule} App.java ${JSON.stringify({ line, column })} ${message}`;
+}
+
+const VOLATILE = row(
+  'AvoidUsingVolatile',
+  7,
+  26,
+  'Use of modifier volatile is not recommended. Hold the value in the matching java.util.concurrent.atomic class (AtomicInteger, AtomicReference) instead of a volatile field.',
+);
+const BRACES = row('ControlStatementBraces', 21, 20, 'braces please.');
+const CRASHED = `rule-crashed App.java undefined PMD's SupXBad crashed on 1 file and did not check it: App.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.`;
+function println(line: number, column: number): string {
+  return row('NoPrintln', line, column, 'no println.');
+}
+const PRINTLNS = [println(20, 31), println(22, 9), println(27, 9)];
+const ANSWERED = [VOLATILE, BRACES, ...PRINTLNS, CRASHED].sort();
+
+export const PROJECT_ROWS: Readonly<Record<Variant, readonly string[]>> = {
+  answered: ANSWERED,
+  handback: ANSWERED,
+  relative: [...ANSWERED, row('NoForEach', 20, 9, 'no forEach.')].sort(),
+  rejected: [],
+};
