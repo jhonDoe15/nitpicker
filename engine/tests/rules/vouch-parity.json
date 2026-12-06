@@ -1,0 +1,3 @@
+[
+ {"name": "NoPrintln", "file": "test", "message": "no {0}", "xpath": "//MethodCall[@MethodName = 'println' or @MethodName = 'read']", "suppress": "", "properties": {}}
+]

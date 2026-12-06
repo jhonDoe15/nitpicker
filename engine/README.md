@@ -49,6 +49,15 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`NITPICKER_JDK`), and takes PMD's `--suppress-marker` from `NP_SUPPRESS_MARKER`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
+- Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
+  inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
+  (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
+  it (an unreadable query, suppress query or path pattern; a function or element name; at run time an attribute
+  pair or `@*`, or a `{0}` message on another node type) gets one `_HandBack` row per file in its scope (message =
+  the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
+  behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
+  parity case changes; `NP_XPATH_VOUCHED_OUT=<file>` writes what one run's rules used. Parity compares file, rule,
+  line and column only; message text is not compared.
 - A file the grammar cannot read in full (`syntaxErrorFiles` in the report) goes back to PMD with the XPath
   rules that cover it, and the engine's findings in it are dropped. Grammar gaps in valid Java are masked before
   parsing, keeping every byte in place (`src/java/grammar/`): an annotation before `...` or after the `|` of a

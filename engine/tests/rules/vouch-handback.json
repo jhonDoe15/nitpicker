@@ -1,0 +1,16 @@
+[
+ {"name": "NoPrintln", "vouch": true, "file": "test", "message": "no {0}", "xpath": "//MethodCall[@MethodName = 'println' or @MethodName = 'read']", "suppress": "", "properties": {}},
+ {"name": "FullyQualified", "vouch": true, "file": "test", "message": "m", "xpath": "//ClassType[@FullyQualified = true()]", "suppress": "", "properties": {}},
+ {"name": "LambdaParameter", "vouch": true, "file": "test", "message": "m", "xpath": "//VariableId[@LambdaParameter = true()]", "suppress": "", "properties": {}},
+ {"name": "TypeInferred", "vouch": true, "file": "test", "message": "m", "xpath": "//LambdaParameter[@TypeInferred = true()]", "suppress": "", "properties": {}},
+ {"name": "ResourceDeclaration", "vouch": true, "file": "test", "message": "m", "xpath": "//VariableId[@ResourceDeclaration = true()]", "suppress": "", "properties": {}},
+ {"name": "FinalField", "vouch": true, "file": "test", "message": "m", "xpath": "//FieldDeclaration[@Final = true()]", "suppress": "", "properties": {}},
+ {"name": "AnyAttribute", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[@*]", "suppress": "", "properties": {}},
+ {"name": "FileName", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[pmd:fileName() = 'App.java']", "suppress": "", "properties": {}},
+ {"name": "Metric", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodDeclaration[pmd-java:metric('CYCLO') > 1]", "suppress": "", "properties": {}},
+ {"name": "Unreadable", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[", "suppress": "", "properties": {}},
+ {"name": "UnreadableSuppress", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall", "suppress": "./ancestor::[", "properties": {}},
+ {"name": "UnreadablePattern", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall", "suppress": "", "properties": {}, "include": ["(unclosed"]},
+ {"name": "CatchImage", "vouch": true, "file": "test", "message": "caught {0}", "xpath": "//CatchParameter", "suppress": "", "properties": {}},
+ {"name": "Unvouched", "file": "test", "message": "m", "xpath": "//FieldDeclaration[@Final = true()]", "suppress": "", "properties": {}}
+]

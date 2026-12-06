@@ -101,6 +101,11 @@ fn failing_suppress_queries_fail_the_rule_as_in_pmd() {
 }
 
 #[test]
+fn a_rule_printing_the_image_of_a_call_matches_pmd() {
+    same_as_pmd("vouch", "vouch-parity");
+}
+
+#[test]
 fn regular_expressions_match_what_pmd_matches() {
     same_as_pmd("regex", "regex");
 }

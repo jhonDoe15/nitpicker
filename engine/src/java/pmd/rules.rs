@@ -1,14 +1,15 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
 use super::tree::{PmdTree, Value};
-use super::xpath::eval::{Focus, Machine};
+use super::xpath::eval::{Focus, Machine, Seen};
 use super::xpath::parse::{Expr, Parser};
 use super::xpath::value::{Env, Item, Seq};
+use super::xpath::vouched::{self, Facts};
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Mutex;
 
@@ -34,6 +35,10 @@ pub struct Written {
     pub include: Vec<String>,
     #[serde(default)]
     pub exclude: Vec<String>,
+    /// Answer only while the rule stays inside the vouched set (`xpath/vouched.rs`); on anything else, hand it back
+    /// to PMD with a `_HandBack` row per file. Rules of a project's own ruleset are sent this way.
+    #[serde(default)]
+    pub vouch: bool,
 }
 
 struct Scope {
@@ -45,6 +50,12 @@ impl Scope {
     fn of(rule: &Written) -> Result<Scope, regex::Error> {
         let whole = |patterns: &[String]| patterns.iter().map(|pattern| regex::Regex::new(&format!("^(?:{pattern})$"))).collect::<Result<Vec<_>, _>>();
         Ok(Scope { include: whole(&rule.include)?, exclude: whole(&rule.exclude)? })
+    }
+
+    /// A scope that covers every path, for a rule whose patterns cannot be read: PMD applies its own patterns
+    /// to the rule it is handed back, so covering more files than needed is safe.
+    fn everywhere() -> Scope {
+        Scope { include: Vec::new(), exclude: Vec::new() }
     }
 
     fn covers(&self, path: &str) -> bool {
@@ -74,6 +85,10 @@ struct Compiled {
 pub struct XPathRules {
     written: Vec<Written>,
     scopes: Vec<Scope>,
+    /// Per rule: why a vouched rule is handed back whatever the file is, found when the list is read.
+    held: Vec<Option<String>>,
+    /// With `NP_XPATH_VOUCHED_OUT`: where to write what the rules used, and what they have used so far.
+    recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
 }
@@ -100,16 +115,41 @@ impl XPathRules {
                 refuse(&format!("rule {} names {}, which has no port", rule.name, rule.port));
             }
         }
-        for rule in written.iter().filter(|rule| rule.port.is_empty()) {
-            if let Err(problem) = Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()) {
-                refuse(&format!("rule {} has a query that cannot be read: {problem}", rule.name));
+        let mut held = Vec::new();
+        let mut recorded = Facts::default();
+        let mut scopes = Vec::new();
+        for rule in &written {
+            let mut reason = None;
+            let mut facts = Facts::default();
+            if rule.port.is_empty() {
+                match Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()) {
+                    Ok((query, _)) => vouched::used(&query, &mut facts),
+                    Err(problem) if rule.vouch => reason = Some(format!("query cannot be read: {problem}")),
+                    Err(problem) => refuse(&format!("rule {} has a query that cannot be read: {problem}", rule.name)),
+                }
+                if !rule.suppress.trim().is_empty() {
+                    match Parser::parse(&rule.suppress, Vec::new()) {
+                        Ok((query, _)) => vouched::used(&query, &mut facts),
+                        Err(problem) => reason = reason.or(Some(format!("suppress query cannot be read: {problem}"))),
+                    }
+                }
             }
+            scopes.push(match Scope::of(rule) {
+                Ok(scope) => scope,
+                Err(problem) if rule.vouch => {
+                    reason = reason.or(Some(format!("path pattern cannot be read: {problem}")));
+                    Scope::everywhere()
+                }
+                Err(problem) => refuse(&format!("rule {} has a path pattern that cannot be read: {problem}", rule.name)),
+            });
+            if rule.vouch && reason.is_none() {
+                reason = vouched::outside(&facts);
+            }
+            recorded.merge(facts);
+            held.push(reason.filter(|_| rule.vouch));
         }
-        let scopes = written
-            .iter()
-            .map(|rule| Scope::of(rule).unwrap_or_else(|problem| refuse(&format!("rule {} has a path pattern that cannot be read: {problem}", rule.name))))
-            .collect();
-        Some(XPathRules { written, scopes, totals: Mutex::new(BTreeMap::new()) })
+        let recording = std::env::var("NP_XPATH_VOUCHED_OUT").ok().map(|path| (path, Mutex::new(recorded)));
+        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()) })
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
@@ -157,6 +197,9 @@ impl XPathRules {
 
 impl Drop for XPathRules {
     fn drop(&mut self) {
+        if let Some((path, facts)) = &self.recording {
+            let _ = std::fs::write(path, facts.lock().map(|facts| facts.text()).unwrap_or_default());
+        }
         let Ok(path) = std::env::var("NP_XPATH_STATS") else { return };
         eprintln!("types and calls for rules: {} ms (all threads)", super::xpath::library::TYPE_NANOS.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000);
         let totals = self.totals.lock().map(|totals| totals.clone()).unwrap_or_default();
@@ -204,6 +247,14 @@ impl FileRule for XPathRules {
             let started = std::time::Instant::now();
             let mut found = 0;
             let mut suppress_trouble = None;
+            if let Some(reason) = &self.held[at] {
+                hand_back(file, &rule.name, out);
+                local.push((0, 0, 0, Some(format!("handed back: {reason}"))));
+                continue;
+            }
+            let before = out.len();
+            let watching = self.written[at].vouch || self.recording.is_some();
+            let mut images = BTreeSet::new();
             if let Some(port) = rule.port {
                 let ctx = super::coded::ctx::Ctx { tree: &tree, file, machine: &machine, properties: &rule.values, usages: &usages, flow: &flow };
                 let mut hits = Vec::new();
@@ -228,6 +279,7 @@ impl FileRule for XPathRules {
                 continue;
             }
             let mut trouble = None;
+            *machine.seen.borrow_mut() = watching.then(Seen::default);
             match &rule.query {
                 Err(problem) => trouble = Some(format!("not parsed: {problem}")),
                 Ok(query) => {
@@ -252,6 +304,9 @@ impl FileRule for XPathRules {
                                 continue;
                             }
                         }
+                        if watching && rule.message.contains("{0}") {
+                            images.insert(tree.nodes[*id as usize].name.to_string());
+                        }
                         out.push(Finding {
                             file: file.path.clone(),
                             line: place("BeginLine"),
@@ -266,6 +321,21 @@ impl FileRule for XPathRules {
                 }
             }
             crash_row(file, &rule.name, &suppress_trouble, out);
+            if let Some(seen) = machine.seen.borrow_mut().take() {
+                // A reason drops what the rule found on this file, crash rows included, and PMD runs it instead.
+                if let Some(reason) = Some(&self.written[at]).filter(|rule| rule.vouch).and_then(|_| vouched::outside_seen(&seen, &images)) {
+                    out.truncate(before);
+                    hand_back(file, &rule.name, out);
+                    local.push((1, started.elapsed().as_nanos(), 0, Some(format!("handed back: {reason}"))));
+                    continue;
+                }
+                if let Some((_, facts)) = &self.recording {
+                    if let Ok(mut facts) = facts.lock() {
+                        facts.take(&seen);
+                        facts.images.extend(images);
+                    }
+                }
+            }
             local.push((1, started.elapsed().as_nanos(), found, trouble.or(suppress_trouble)));
         }
         if let Some(at) = last {
@@ -309,6 +379,11 @@ fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Opt
         trouble.get_or_insert(format!("violationSuppressXPath: {failure}"));
     }
     dropped
+}
+
+/// The row that tells the orchestrator a vouched rule is not answered here: PMD runs it on this file.
+fn hand_back(file: &SourceFile, rule: &str, out: &mut Vec<Finding>) {
+    out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: "_HandBack".to_string(), message: rule.to_string(), symbol: None, priority: None, arguments: None });
 }
 
 /// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
