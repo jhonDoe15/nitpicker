@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../typed/typescript-program.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { escapeRegExp } from '../typed/tooling.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 
 type Node = TypeScript.Node;
 
@@ -25,7 +26,8 @@ type Scope = { readonly titles: readonly string[]; readonly tabled: boolean };
 
 type CollectContext = { readonly sourceFile: TypeScript.SourceFile; readonly entries: CallEntry[] };
 
-const ts = typescriptApi();
+const api = lazy(lazyTypeScriptApi);
+const printer = lazy(() => api().createPrinter());
 
 const TEST_FUNCTIONS = new Set(['it', 'test', 'specify', 'fit', 'xit', 'ftest', 'xtest']);
 const SUITE_FUNCTIONS = new Set(['describe', 'suite', 'context', 'fdescribe', 'xdescribe']);
@@ -34,6 +36,7 @@ const FORMAT_TOKEN = /%[sdifjoOpc#%]|\$[\w#.]+/gu;
 const ANY = '.*';
 
 function innerExpression(node: Node): Node | undefined {
+  const ts = api();
   if (ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
     return node.expression;
   }
@@ -41,6 +44,7 @@ function innerExpression(node: Node): Node | undefined {
 }
 
 function calleeNames(expression: Node): string[] | undefined {
+  const ts = api();
   const chain = [expression];
   for (const node of chain) {
     const next = innerExpression(node);
@@ -57,6 +61,7 @@ function calleeNames(expression: Node): string[] | undefined {
 }
 
 function isEachTable(call: TypeScript.CallExpression): boolean {
+  const ts = api();
   return (
     ts.isPropertyAccessExpression(call.expression) && TABLE_METHODS.has(call.expression.name.text)
   );
@@ -67,6 +72,7 @@ function literalPattern(text: string, each: boolean): string {
 }
 
 function operands(node: Node): Node[] {
+  const ts = api();
   if (ts.isParenthesizedExpression(node)) {
     return [node.expression];
   }
@@ -82,10 +88,12 @@ function titleLeaves(node: Node): Node[] {
 }
 
 function isPlus(node: Node): node is TypeScript.BinaryExpression {
+  const ts = api();
   return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
 }
 
 function leafPattern(node: Node, each: boolean): string {
+  const ts = api();
   if (ts.isStringLiteralLike(node)) {
     return literalPattern(node.text, each);
   }
@@ -131,13 +139,13 @@ function lineOf(sourceFile: TypeScript.SourceFile, node: Node): number {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
 }
 
-const PRINTER = ts.createPrinter();
-
 function printed(node: Node, sourceFile: TypeScript.SourceFile): string {
-  return PRINTER.printNode(ts.EmitHint.Unspecified, node, sourceFile).replaceAll(/\s+/gu, ' ');
+  const ts = api();
+  return printer().printNode(ts.EmitHint.Unspecified, node, sourceFile).replaceAll(/\s+/gu, ' ');
 }
 
 function collect(node: Node, context: CollectContext, scope: Scope): void {
+  const ts = api();
   const described = ts.isCallExpression(node) ? describeCall(node) : undefined;
   if (described?.kind === 'test') {
     const dynamic = described.title === ANY;
@@ -160,6 +168,7 @@ function collect(node: Node, context: CollectContext, scope: Scope): void {
 }
 
 export function testCallsOf(file: string, text: string): TestCall[] {
+  const ts = api();
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const context: CollectContext = { sourceFile, entries: [] };
   collect(sourceFile, context, { titles: [], tabled: false });

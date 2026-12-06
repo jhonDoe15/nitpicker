@@ -95,4 +95,16 @@ describe('test calls of a source file', () => {
       ['a .* b', 2],
     ]);
   });
+
+  it('reads tagged-template tables, parenthesised titles and a title-less call, and skips callees that are not names', () => {
+    const source =
+      "it.each`a | b`('adds $a and $b', () => {});\nit(('wrapped'), () => {});\nit();\n(make())('ignored', () => {});\n";
+    expect(
+      testCallsOf('a.test.ts', source).map(({ key, fileLevel, line }) => [key, fileLevel, line]),
+    ).toEqual([
+      ['adds .* and .*', true, 1],
+      ['wrapped', false, 2],
+      ['.*', true, 3],
+    ]);
+  });
 });
