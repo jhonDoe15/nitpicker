@@ -12,5 +12,8 @@
  {"name": "UnreadableSuppress", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall", "suppress": "./ancestor::[", "properties": {}},
  {"name": "UnreadablePattern", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall", "suppress": "", "properties": {}, "include": ["(unclosed"]},
  {"name": "CatchImage", "vouch": true, "file": "test", "message": "caught {0}", "xpath": "//CatchParameter", "suppress": "", "properties": {}},
- {"name": "Unvouched", "file": "test", "message": "m", "xpath": "//FieldDeclaration[@Final = true()]", "suppress": "", "properties": {}}
+ {"name": "Unvouched", "file": "test", "message": "m", "xpath": "//FieldDeclaration[@Final = true()]", "suppress": "", "properties": {}},
+ {"name": "RegexNameChars", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[matches(@MethodName, '^\\i\\c*$')]", "suppress": "", "properties": {}},
+ {"name": "RegexBlockName", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[matches(@MethodName, '^\\p{IsBasicLatin}+$')]", "suppress": "", "properties": {}},
+ {"name": "RegexSubtraction", "vouch": true, "file": "test", "message": "m", "xpath": "//MethodCall[matches(@MethodName, '^[a-z-[e]]+$')]", "suppress": "", "properties": {}}
 ]

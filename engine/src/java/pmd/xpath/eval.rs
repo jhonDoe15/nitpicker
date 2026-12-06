@@ -39,6 +39,8 @@ pub struct Machine<'a, 't> {
 pub struct Seen {
     pub pairs: std::collections::BTreeSet<(&'static str, Rc<str>)>,
     pub wild: bool,
+    /// The first regular expression the machine reads differently from XPath, or not at all (see `vouched::regex_outside`).
+    pub regex: Option<String>,
 }
 
 fn sorted(items: &[Item]) -> bool {

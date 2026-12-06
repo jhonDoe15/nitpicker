@@ -678,6 +678,25 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
+    /// `regex`, after noting on a watched (vouched) rule whether the pattern uses syntax only XPath has.
+    fn vetted_regex(&self, pattern: &str, flags: &str) -> Option<Rc<Regex>> {
+        if let Some(seen) = self.seen.borrow_mut().as_mut() {
+            if seen.regex.is_none() {
+                seen.regex = super::vouched::regex_outside(pattern, flags);
+            }
+        }
+        regex(pattern, flags)
+    }
+
+    /// A pattern the machine cannot read: the rule fails, and a watched rule is handed back instead.
+    fn unread_regex(&self, pattern: &str) {
+        let reason = format!("regular expression not understood: {pattern}");
+        if let Some(seen) = self.seen.borrow_mut().as_mut() {
+            seen.regex.get_or_insert_with(|| reason.clone());
+        }
+        self.fail(|| reason);
+    }
+
     pub fn call(&self, name: &str, arguments: Vec<Seq>, focus: &Focus, env: &mut Env) -> Seq {
         let own = || focus.item.map_or(Seq::Empty, |item| Seq::One(item.clone()));
         let text = |at: usize| match arguments.get(at) {
@@ -694,9 +713,9 @@ impl<'a, 't> Machine<'a, 't> {
         };
         let pattern = |at: usize, flags: usize| {
             let (pattern, flags) = (text(at), text(flags));
-            let built = regex(&pattern, &flags);
+            let built = self.vetted_regex(&pattern, &flags);
             if built.is_none() {
-                self.fail(|| format!("regular expression not understood: {pattern}"));
+                self.unread_regex(&pattern);
             }
             built
         };
@@ -808,12 +827,12 @@ impl<'a, 't> Machine<'a, 't> {
             ("codepoints-to-string", 1) => {
                 Seq::owned(self.atoms(&arguments[0]).iter().filter_map(|atom| char::from_u32(self.number_of(atom) as u32)).collect())
             }
-            ("matches", 2 | 3) => match regex(&text(1), &text(2)) {
+            ("matches", 2 | 3) => match self.vetted_regex(&text(1), &text(2)) {
                 Some(built) => Seq::flag(built.is_match(&text(0))),
                 None => match super::extra::backtracking_match(&translated(&text(1), &text(2)), &text(0)) {
                     Some(matched) => Seq::flag(matched),
                     None => {
-                        self.fail(|| format!("regular expression not understood: {}", text(1)));
+                        self.unread_regex(&text(1));
                         Seq::flag(false)
                     }
                 },
