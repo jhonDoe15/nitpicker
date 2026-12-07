@@ -1,0 +1,1 @@
+package app; public class HoldsCmp implements java.io.Serializable { private static final long serialVersionUID = 1L; private MyCmp2 c = new MyCmp2(); public int n(String a) { return c.compare(a, a); } }

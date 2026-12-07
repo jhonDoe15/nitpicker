@@ -670,10 +670,22 @@
     "Class app.HolderSub defines non-transient non-serializable instance field t"
    ],
    [
+    "app/HoldsCmp.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HoldsCmp defines non-transient non-serializable instance field c"
+   ],
+   [
     "app/MyCmp.java",
     "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
     2,
     "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/MyCmp2.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    1,
+    "app.MyCmp2 implements Comparator but not Serializable"
    ],
    [
     "app/PlainCmp.java",
@@ -708,10 +720,22 @@
     "Class app.HolderSub defines non-transient non-serializable instance field t"
    ],
    [
+    "app/HoldsCmp.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HoldsCmp defines non-transient non-serializable instance field c"
+   ],
+   [
     "app/MyCmp.java",
     "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
     2,
     "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/MyCmp2.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    1,
+    "app.MyCmp2 implements Comparator but not Serializable"
    ],
    [
     "app/PlainCmp.java",

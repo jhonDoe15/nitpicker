@@ -87,7 +87,8 @@ impl Known<'_> {
         if class == "!" {
             return Some(0);
         }
-        if QUIET.contains(&class) || index.is_subtype_seen(class, "java.io.Serializable") {
+        // SpotBugs cannot see through a hidden ancestor, so it reports no field of a class whose lineage touches one.
+        if index.touches_hidden(class) || QUIET.contains(&class) || index.is_subtype_seen(class, "java.io.Serializable") {
             return None;
         }
         let info = index.get_seen(class)?;
