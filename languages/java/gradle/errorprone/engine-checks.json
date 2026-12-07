@@ -436,6 +436,7 @@
   "RedundantOverride",
   "RedundantSetterCall",
   "RedundantThrows",
+  "RefactorSwitch",
   "RefersToDaggerCodegen",
   "RequireExplicitNullMarking",
   "RequiredModifiers",

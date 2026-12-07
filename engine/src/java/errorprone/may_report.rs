@@ -34,7 +34,6 @@ pub enum Gate {
     SuperWildcards,
 }
 
-const SWITCH: Gate = Gate::Text(&["switch"]);
 const INSTANCEOF: Gate = Gate::Text(&["instanceof"]);
 const COMPARED: Gate = Gate::Text(&["==", "!="]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
@@ -52,7 +51,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Declares("equals")),
     ("ReferenceEquality", COMPARED),

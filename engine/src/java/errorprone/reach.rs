@@ -3,7 +3,7 @@
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::{Const, constant};
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, named_children, parent, walk};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -51,6 +51,21 @@ pub fn is_default(context: &Context, case: Node) -> bool {
 /// Where javac's case tree ends: its last statement, its rule body, or its label.
 pub fn case_end(case: Node) -> usize {
     case.end_byte()
+}
+
+/// `SwitchUtils.hasContinueOutOfTree`: a `continue` inside the switch whose loop encloses the switch.
+pub fn continues_out_of(context: &Context, switch: Node) -> bool {
+    let mut enclosing = HashSet::new();
+    let mut above = parent(switch);
+    while let Some(node) = above {
+        enclosing.insert(node.id());
+        above = parent(node);
+    }
+    let mut found = false;
+    walk(switch, |node| {
+        found |= node.kind() == "continue_statement" && target(context, node, true).is_some_and(|loop_id| enclosing.contains(&loop_id));
+    });
+    found
 }
 
 /// Whether a `switch` is a statement and not an expression.

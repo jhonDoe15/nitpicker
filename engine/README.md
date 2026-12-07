@@ -128,6 +128,13 @@ shows the type annotations the way javac prints them.
   passes such an argument cannot be resolved or typed, for an anonymous class, a union in a `catch`, a nullable annotation
   on an array parameter, a type variable with a bound, a unicode escape that changes how javac reads the file, or a
   syntax error.
+- `RefactorSwitch` decides which arrow-case switch statements Error Prone would rewrite as a `return switch` or an
+  assignment switch (`src/java/errorprone/refactor_switch.rs`), and hands the file back (a `_HandBack` row) for each one,
+  since Error Prone prints the fixes; a switch it rejects is silent, as on Error Prone. The decision follows Error Prone's
+  analyses: every case returns or throws, or assigns one symbol the same way, in a switch that is exhaustive (a
+  `default`, a pattern, or an enum covered in full) and has no `continue` leaving it. A target that may or may not be the
+  same symbol (`x` and `this.x`), an enum or selector the engine cannot resolve, and the file go back too. The check's
+  simplify rewrite is off unless the project sets an option, which keeps the check on Error Prone.
 - Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
   the platform or when the JDK has no `jmods` folder. When Error Prone is skipped for a module, the engine's
   findings for it are not reported either.

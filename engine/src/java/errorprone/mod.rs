@@ -176,6 +176,8 @@ mod finals;
 mod classes3;
 mod deadlock;
 mod statement_switch;
+mod switch_cases;
+mod refactor_switch;
 mod returns_null_collection;
 mod switches;
 mod capital;
@@ -696,6 +698,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["InconsistentCapitalization"], capital::inconsistent_capitalization),
     (&["MissingCasesInEnumSwitch"], switches::missing_cases_in_enum_switch),
     (&["StatementSwitchToExpressionSwitch"], statement_switch::statement_switch_to_expression_switch),
+    (&["RefactorSwitch"], refactor_switch::refactor_switch),
     (&["ReturnsNullCollection"], returns_null_collection::returns_null_collection),
     (&["EqualsIncompatibleType"], equalsincompat::equals_incompatible_type),
     (&["ClassInitializationDeadlock"], deadlock::class_initialization_deadlock),

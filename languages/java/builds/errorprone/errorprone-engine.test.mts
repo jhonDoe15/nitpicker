@@ -209,7 +209,7 @@ describe('errorProneOnEngine', () => {
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(generated, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(source, 'IdentifierName'), arguments: ['demo.Marked'] },
-      mayReportIn(source, 'RefactorSwitch,NotAsked'),
+      mayReportIn(source, 'ReferenceEquality,NotAsked'),
       mayReportIn(generated),
     ];
 
@@ -225,7 +225,7 @@ describe('errorProneOnEngine', () => {
       source,
       '',
     ]);
-    expect(lines).not.toContain('--errorprone-flag=-Xep:RefactorSwitch:OFF');
+    expect(lines).not.toContain('--errorprone-flag=-Xep:ReferenceEquality:OFF');
     expect(
       lines.filter((line) => /-Xep:(?:SwitchDefault|Immutable):OFF$/u.test(line)).toSorted(),
     ).toStrictEqual([
@@ -239,17 +239,17 @@ describe('errorProneOnEngine', () => {
     );
     expect(reported).toStrictEqual([JSON.stringify(['[IdentifierName] found', ['demo.Marked']])]);
     expect(notes).toStrictEqual([
-      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: RefactorSwitch\n',
+      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: ReferenceEquality\n',
     ]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([argumentFile]);
     expect(planRecordsOf(plan)).toStrictEqual([
       {
         set: 'main',
         plan: 'narrowed',
-        reason: 'RefactorSwitch',
+        reason: 'ReferenceEquality',
         files: 1,
         of: 2,
-        checks: ['RefactorSwitch'],
+        checks: ['ReferenceEquality'],
       },
     ]);
   });
