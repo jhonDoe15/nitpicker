@@ -1,0 +1,154 @@
+{
+ "mutable": {
+  "none": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    14,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    15,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    24,
+    "app.Holder.getSub() may expose internal representation by returning Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    32,
+    "Public static app.Holder.shared() may expose internal representation by returning Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    40,
+    "app.Holder.setShared(Box) may expose internal static state by storing a mutable object into a static field app.Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    14,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    15,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    24,
+    "app.Holder.getSub() may expose internal representation by returning Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    32,
+    "Public static app.Holder.shared() may expose internal representation by returning Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    40,
+    "app.Holder.setShared(Box) may expose internal static state by storing a mutable object into a static field app.Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ]
+ }
+}

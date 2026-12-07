@@ -1,0 +1,63 @@
+//! The SpotBugs view of the class path: classes from an entry SpotBugs cannot load are hidden from the detectors
+//! that mirror it. Each case under `tests/fixtures/spotbugs-visible/<case>/` holds `src/` (the analysed sources),
+//! `lib/` (class files the compile class path has, built from `lib-src/` with `javac -g -parameters -d lib`).
+//! The engine runs three ways: no `--spotbugs-classpath`, a flag listing `lib`, and an empty flag. SpotBugs 4.9.8
+//! gave the rows in `tests/expected/spotbugs-visible.json`: "none" and "listed" with `lib` as auxiliary class path,
+//! "empty" without it (`parity/spotbugs/run.sh <classes> <out.xml> [aux]`, then `rows.py --json`).
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+
+type Row = (String, String, u64, String);
+type Modes = BTreeMap<String, Vec<Row>>;
+
+/// The engine's SpotBugs rows for the case's sources, with the case's `lib` on the compile class path.
+fn run(case: &Path, flag: Option<&Path>) -> Vec<Row> {
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-visible-{}-{}.json", case.display().to_string().replace('/', "_"), std::process::id()));
+    let sources = case.join("src");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.arg(&sources).args(["--rules", "_SpotBugs", "--classpath"]).arg(case.join("lib")).arg("--out").arg(&out);
+    if let Some(flag) = flag {
+        command.arg("--spotbugs-classpath").arg(flag);
+    }
+    assert!(command.status().expect("engine runs").success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let prefix = format!("{}/", sources.display());
+    let mut rows: Vec<Row> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            let message = finding["message"].as_str().expect("message");
+            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), finding["rule"].as_str().expect("rule").to_string(), finding["line"].as_u64().expect("line"), message.to_string())
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn views_report_what_spotbugs_reports() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let expected: BTreeMap<String, Modes> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-visible.json")).expect("expected")).expect("rows");
+    let scratch = std::env::temp_dir().join(format!("nitpicker-engine-visible-flags-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).expect("scratch");
+    let empty = scratch.join("empty.txt");
+    std::fs::write(&empty, "").expect("empty flag file");
+    for (name, modes) in expected {
+        let case = root.join("fixtures").join("spotbugs-visible").join(&name);
+        let listed = scratch.join(format!("{name}.txt"));
+        std::fs::write(&listed, case.join("lib").display().to_string()).expect("flag file");
+        for (mode, flag) in [("none", None), ("listed", Some(listed.as_path())), ("empty", Some(empty.as_path()))] {
+            // Only the rows of the patterns the case lists count; other SpotBugs patterns in the sources are noise here.
+            let patterns: std::collections::BTreeSet<&str> = modes.values().flatten().map(|row| row.1.as_str()).collect();
+            let found: Vec<Row> = run(&case, flag).into_iter().filter(|row| patterns.contains(row.1.as_str())).collect();
+            let mut want = modes[mode].clone();
+            want.sort();
+            assert_eq!(found, want, "case {name}, mode {mode}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}
