@@ -63,13 +63,13 @@ pub fn check(context: &Context, class: Node) {
     let made: Vec<&CompiledMethod> = super::super::lombok::written(context, own).filter(|method| visible_static(method)).collect();
     let count = written.map_or_else(|| compiled_methods(body), |class| class.methods.len());
     let Some(info) = (!statics.is_empty() || !made.is_empty()).then(|| index.get(own)).flatten().filter(|_| count <= MOST_METHODS) else { return };
-    let chain = index.superclasses(own);
-    if chain.last().is_some_and(|last| last != "java.lang.Object" && index.get(last).is_none()) {
+    let chain = index.superclasses_seen(own);
+    if chain.last().is_some_and(|last| last != "java.lang.Object" && index.get_seen(last).is_none()) {
         return;
     }
     let mut visible: HashMap<String, Vec<(&String, Vec<Type>, Type)>> = HashMap::new();
     for holder in chain.iter().skip(1) {
-        for other in index.get(holder).map(|holder| holder.methods.as_slice()).unwrap_or_default() {
+        for other in index.get_seen(holder).map(|holder| holder.methods.as_slice()).unwrap_or_default() {
             if other.is_static {
                 visible.entry(other.name.clone()).or_default().push((holder, other.parameters.clone(), other.returns.erased()));
             }

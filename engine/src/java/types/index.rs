@@ -368,6 +368,12 @@ impl TypeIndex {
         self.hidden.insert(name.to_string());
     }
 
+    /// Whether SpotBugs cannot see some ancestor of the class, or the class itself: it then skips checks that need
+    /// the whole hierarchy. Always false without a view.
+    pub fn touches_hidden(&self, name: &str) -> bool {
+        !self.hidden.is_empty() && self.lineage_seen(name).iter().any(|ancestor| self.hidden.contains(ancestor))
+    }
+
     /// `get` for the SpotBugs view: `None` for a hidden class.
     pub fn get_seen(&self, name: &str) -> Option<&ClassInfo> {
         if self.hidden.contains(name) { None } else { self.get(name) }
@@ -708,6 +714,17 @@ impl TypeIndex {
         let mut open = seen.into_iter().filter(|(_, method)| method.is_abstract);
         let only = open.next()?;
         open.next().is_none().then_some(only)
+    }
+
+    /// `superclasses` for the SpotBugs view: the chain stops after a hidden class, which is its last entry.
+    pub fn superclasses_seen(&self, class: &str) -> Vec<String> {
+        let mut chain = Vec::new();
+        let mut current = Some(class.to_string());
+        while let Some(name) = current.filter(|name| !chain.contains(name)) {
+            current = self.get_seen(&name).and_then(|info| info.superclass.clone());
+            chain.push(name);
+        }
+        chain
     }
 
     pub fn superclasses(&self, class: &str) -> Vec<String> {

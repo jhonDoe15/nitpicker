@@ -241,5 +241,149 @@
     "app.Holder.getDoc() may expose internal representation by returning Holder.doc"
    ]
   ]
+ },
+ "equals_lib": {
+  "patterns": [
+   "EQ_DOESNT_OVERRIDE_EQUALS",
+   "EQ_COMPARETO_USE_OBJECT_EQUALS",
+   "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS"
+  ],
+  "none": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub doesn't override lib.Base.equals(Object)"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub2 doesn't override lib.Base2.equals(Object)"
+   ],
+   [
+    "app/Sub3.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Sub3.equals(Object) checks for operand being a lib.Other"
+   ],
+   [
+    "app/Sub4.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    1,
+    "app.Sub4.equals(Object) checks for operand being a Plain"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub doesn't override lib.Base.equals(Object)"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub2 doesn't override lib.Base2.equals(Object)"
+   ],
+   [
+    "app/Sub3.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Sub3.equals(Object) checks for operand being a lib.Other"
+   ],
+   [
+    "app/Sub4.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    1,
+    "app.Sub4.equals(Object) checks for operand being a Plain"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.Sub2 defines compareTo(Sub2) and uses Object.equals()"
+   ]
+  ]
+ },
+ "hiding_lib": {
+  "patterns": [
+   "HSM_HIDING_METHOD"
+  ],
+  "none": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ],
+   [
+    "app/Sub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'Sub' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ],
+   [
+    "app/Sub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'Sub' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ]
  }
 }

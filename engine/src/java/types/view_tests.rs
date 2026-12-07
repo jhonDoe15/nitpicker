@@ -174,3 +174,26 @@ fn a_module_path_entry_stays_visible_when_the_flag_lists_other_entries() {
     let project = super::project::build(&[], &options);
     assert!(project.index.seen("q.Mod"));
 }
+
+#[test]
+fn superclasses_seen_ends_at_a_hidden_superclass() {
+    let index = chain();
+    assert_eq!(index.superclasses_seen("p.Sub"), ["p.Sub", "p.Mid"]);
+    assert_eq!(index.superclasses("p.Sub"), ["p.Sub", "p.Mid", "p.Root"]);
+}
+
+#[test]
+fn touches_hidden_is_true_over_a_hidden_ancestor_and_for_a_hidden_class() {
+    let index = chain();
+    assert!(index.touches_hidden("p.Sub"));
+    assert!(index.touches_hidden("p.Mid"));
+    assert!(!index.touches_hidden("p.Root"));
+}
+
+#[test]
+fn touches_hidden_is_false_without_a_view() {
+    let mut index = TypeIndex::default();
+    index.put(class("p.Sub", Some("p.Mid"), &[]));
+    index.put(class("p.Mid", None, &[]));
+    assert!(!index.touches_hidden("p.Sub"));
+}
