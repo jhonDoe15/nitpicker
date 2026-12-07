@@ -9,7 +9,16 @@ use std::path::Path;
 use std::process::Command;
 
 type Row = (String, String, u64, String);
-type Modes = BTreeMap<String, Vec<Row>>;
+
+/// One case of the expected file: the patterns it checks (a pattern SpotBugs is silent on in every mode still
+/// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode.
+#[derive(serde::Deserialize)]
+struct Expected {
+    patterns: Vec<String>,
+    none: Vec<Row>,
+    listed: Vec<Row>,
+    empty: Vec<Row>,
+}
 
 /// The engine's SpotBugs rows for the case's sources, with the case's `lib` on the compile class path.
 fn run(case: &Path, flag: Option<&Path>) -> Vec<Row> {
@@ -41,22 +50,21 @@ fn run(case: &Path, flag: Option<&Path>) -> Vec<Row> {
 #[test]
 fn views_report_what_spotbugs_reports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let expected: BTreeMap<String, Modes> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-visible.json")).expect("expected")).expect("rows");
+    let expected: BTreeMap<String, Expected> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-visible.json")).expect("expected")).expect("rows");
     let scratch = std::env::temp_dir().join(format!("nitpicker-engine-visible-flags-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).expect("scratch");
     let empty = scratch.join("empty.txt");
     std::fs::write(&empty, "").expect("empty flag file");
-    for (name, modes) in expected {
+    for (name, want) in expected {
         let case = root.join("fixtures").join("spotbugs-visible").join(&name);
         let listed = scratch.join(format!("{name}.txt"));
         std::fs::write(&listed, case.join("lib").display().to_string()).expect("flag file");
-        for (mode, flag) in [("none", None), ("listed", Some(listed.as_path())), ("empty", Some(empty.as_path()))] {
-            // Only the rows of the patterns the case lists count; other SpotBugs patterns in the sources are noise here.
-            let patterns: std::collections::BTreeSet<&str> = modes.values().flatten().map(|row| row.1.as_str()).collect();
-            let found: Vec<Row> = run(&case, flag).into_iter().filter(|row| patterns.contains(row.1.as_str())).collect();
-            let mut want = modes[mode].clone();
-            want.sort();
-            assert_eq!(found, want, "case {name}, mode {mode}");
+        for (mode, flag, rows) in [("none", None, &want.none), ("listed", Some(listed.as_path()), &want.listed), ("empty", Some(empty.as_path()), &want.empty)] {
+            // Only the rows of the case's patterns count; other SpotBugs patterns in the sources are noise here.
+            let found: Vec<Row> = run(&case, flag).into_iter().filter(|row| want.patterns.contains(&row.1)).collect();
+            let mut rows = rows.clone();
+            rows.sort();
+            assert_eq!(found, rows, "case {name}, mode {mode}");
         }
     }
     let _ = std::fs::remove_dir_all(&scratch);
