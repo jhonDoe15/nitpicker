@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { argumentSetOf, type ArgumentSet } from '../engine-arguments.mts';
 import type { SourceSetPlan } from './source-set-plan.mts';
@@ -34,9 +34,7 @@ export function planRecord(name: string, set: ArgumentSet, plan: SourceSetPlan):
 /** The record of an arguments file that stays whole for a reason found before its sources could be read. */
 export function wholeRecordOfFile(file: string, reason: string): PlanRecord {
   const name = path.basename(file, '.args');
-  try {
-    return wholeRecord(name, argumentSetOf(readFileSync(file, 'utf8')).sources.length, reason);
-  } catch {
-    return wholeRecord(name, 0, reason);
-  }
+  const readable = statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+  const sources = readable ? argumentSetOf(readFileSync(file, 'utf8')).sources.length : 0;
+  return wholeRecord(name, sources, reason);
 }
