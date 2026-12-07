@@ -112,14 +112,14 @@ fn report_rest(context: &Context, shape: &Shape, getters: &[Getter], created: &[
     let binary = names::binary(context, &shape.own);
     let type_place = place::class(context, &shape.own);
     let index = context.resolver.index;
-    let cloneable = index.is_subtype(&shape.own, "java.lang.Cloneable");
+    let cloneable = index.is_subtype_seen(&shape.own, "java.lang.Cloneable");
     let clone = shape.members.iter().copied().find(|member| is_clone(context, *member)).map(|clone| {
         let covariant = clone.child_by_field_name("type").is_some_and(|written| !matches!(context.text(written), "Object" | "java.lang.Object"));
         (clone, covariant)
     });
     let thrower = clone.is_some_and(|(clone, covariant)| !covariant && throws_unsupported(context, clone));
     if let Some(first) = shape.first_line {
-        if index.is_subtype(&shape.own, "java.io.Serializable") {
+        if index.is_subtype_seen(&shape.own, "java.io.Serializable") {
             let message = format!("Class ({binary}) using singleton design pattern directly or indirectly implements Serializable interface.");
             context.report_listed("SING_SINGLETON_IMPLEMENTS_SERIALIZABLE", shape.class, first, message, type_place.clone(), 2, vec![binary.clone()]);
         }

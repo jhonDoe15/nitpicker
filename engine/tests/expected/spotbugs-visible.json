@@ -872,5 +872,166 @@
     "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
    ]
   ]
+ },
+ "cast_singleton_lib": {
+  "patterns": [
+   "BC_UNCONFIRMED_CAST",
+   "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE",
+   "BC_IMPOSSIBLE_CAST",
+   "BC_IMPOSSIBLE_DOWNCAST",
+   "BC_IMPOSSIBLE_DOWNCAST_OF_TOARRAY",
+   "BC_IMPOSSIBLE_INSTANCEOF",
+   "BC_VACUOUS_INSTANCEOF",
+   "BC_BAD_CAST_TO_ABSTRACT_COLLECTION",
+   "BC_BAD_CAST_TO_CONCRETE_COLLECTION",
+   "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+   "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+   "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+   "SING_SINGLETON_IMPLEMENTS_CLONEABLE"
+  ],
+  "none": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    3,
+    "Impossible cast from lib.Base to lib.Other in app.N11.impossible()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    4,
+    "instanceof will always return false in app.N11.impossibleInstanceof(), since a lib.Base cannot be a lib.Other"
+   ],
+   [
+    "app/N11.java",
+    "BC_VACUOUS_INSTANCEOF",
+    6,
+    "instanceof will always return true for all non-null values in app.N11.vacuous(Sub), since all app.Sub are instances of lib.Base"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    7,
+    "Unchecked/unconfirmed cast from lib.Base to app.Sub in app.N11.fromBase(Base)"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    10,
+    "Unchecked/unconfirmed cast from app.Sub to Runnable in app.N11.sideways(Sub)"
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+    2,
+    "Class (app.Single) using singleton design pattern directly or indirectly implements Serializable interface."
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+    2,
+    "Class (app.Single) using singleton design pattern indirectly implements Cloneable interface."
+   ]
+  ],
+  "listed": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    3,
+    "Impossible cast from lib.Base to lib.Other in app.N11.impossible()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    4,
+    "instanceof will always return false in app.N11.impossibleInstanceof(), since a lib.Base cannot be a lib.Other"
+   ],
+   [
+    "app/N11.java",
+    "BC_VACUOUS_INSTANCEOF",
+    6,
+    "instanceof will always return true for all non-null values in app.N11.vacuous(Sub), since all app.Sub are instances of lib.Base"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    7,
+    "Unchecked/unconfirmed cast from lib.Base to app.Sub in app.N11.fromBase(Base)"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    10,
+    "Unchecked/unconfirmed cast from app.Sub to Runnable in app.N11.sideways(Sub)"
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+    2,
+    "Class (app.Single) using singleton design pattern directly or indirectly implements Serializable interface."
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+    2,
+    "Class (app.Single) using singleton design pattern indirectly implements Cloneable interface."
+   ]
+  ],
+  "empty": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ]
+  ]
  }
 }
