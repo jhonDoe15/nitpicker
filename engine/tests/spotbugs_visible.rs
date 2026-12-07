@@ -14,12 +14,14 @@ use std::process::Command;
 type Row = (String, String, u64, String);
 
 /// One case of the expected file: the patterns it checks (a pattern SpotBugs is silent on in every mode still
-/// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode. `none` is left out when the
-/// engine without the flag legitimately differs from SpotBugs: a class path copy of a JDK class wins over the JDK's.
+/// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode. Exactly one of `none` (SpotBugs'
+/// rows) and `none_engine` (the engine's own no-flag rows) is given: `none_engine` is the explicit choice for a case where
+/// the engine without the flag legitimately differs from SpotBugs, because a class path copy of a JDK class wins over the JDK's.
 #[derive(serde::Deserialize)]
 struct Expected {
     patterns: Vec<String>,
     none: Option<Vec<Row>>,
+    none_engine: Option<Vec<Row>>,
     listed: Vec<Row>,
     empty: Vec<Row>,
 }
@@ -68,8 +70,10 @@ fn views_report_what_spotbugs_reports() {
         let case = root.join("fixtures").join("spotbugs-visible").join(&name);
         let listed = scratch.join(format!("{name}.txt"));
         std::fs::write(&listed, case.join("lib").display().to_string()).expect("flag file");
-        for (mode, flag, rows) in [("none", None, want.none.as_ref()), ("listed", Some(listed.as_path()), Some(&want.listed)), ("empty", Some(empty.as_path()), Some(&want.empty))] {
-            let Some(rows) = rows else { continue };
+        assert!(want.none.is_some() != want.none_engine.is_some(), "case {name}: give exactly one of none and none_engine");
+        let no_flag = want.none.as_ref().or(want.none_engine.as_ref());
+        for (mode, flag, rows) in [("none", None, no_flag), ("listed", Some(listed.as_path()), Some(&want.listed)), ("empty", Some(empty.as_path()), Some(&want.empty))] {
+            let rows = rows.expect("rows of the mode");
             // Only the rows of the case's patterns count; other SpotBugs patterns in the sources are noise here.
             let found: Vec<Row> = run(&case, flag).into_iter().filter(|row| want.patterns.contains(&row.1)).collect();
             let mut rows = rows.clone();

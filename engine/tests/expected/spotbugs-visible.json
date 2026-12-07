@@ -201,6 +201,20 @@
    "EI_EXPOSE_STATIC_REP2",
    "MS_EXPOSE_REP"
   ],
+  "none_engine": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    12,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ]
+  ],
   "listed": [
    [
     "app/Holder.java",
