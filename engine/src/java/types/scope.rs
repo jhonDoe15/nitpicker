@@ -692,12 +692,13 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.
+    /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it
+    /// (a nickname on a class SpotBugs cannot load is no nickname).
     pub fn check_for_null(&self, member: Node) -> bool {
         super::super::helpers::annotation_names(self.file, member).iter().filter(|name| name.contains("Null")).any(|name| {
             let full = self.class_name(member, name);
             full.as_deref().is_some_and(|full| CHECK_FOR_NULL_NAMES.contains(&full))
-                || full.and_then(|class| self.index.get(&class)).is_some_and(|class| class.flags & super::model::flag::CHECK_FOR_NULL != 0)
+                || full.and_then(|class| self.index.get_seen(&class)).is_some_and(|class| class.flags & super::model::flag::CHECK_FOR_NULL != 0)
         })
     }
 

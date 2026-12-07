@@ -734,5 +734,143 @@
     "app.PlainCmp implements Comparator but not Serializable"
    ]
   ]
+ },
+ "np_lib": {
+  "patterns": [
+   "NP_BOOLEAN_RETURN_NULL",
+   "NP_OPTIONAL_RETURN_NULL",
+   "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"
+  ],
+  "none": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    3,
+    "Possible null pointer dereference in app.Caller.direct(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    4,
+    "Possible null pointer dereference in app.Caller.stored(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Caller2.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    1,
+    "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    3,
+    "Possible null pointer dereference in app.Caller.direct(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    4,
+    "Possible null pointer dereference in app.Caller.stored(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Caller2.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    1,
+    "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ],
+   [
+    "app/Sub.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.Sub.isOk() has Boolean return type and returns explicit null"
+   ],
+   [
+    "app/Sub2.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    1,
+    "app.Sub2.isOk() has Boolean return type and returns explicit null"
+   ]
+  ]
+ },
+ "annotation_lib": {
+  "patterns": [
+   "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION"
+  ],
+  "none": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    3,
+    "Use of reflection to check for the presence the annotation lib.Mark which doesn't have runtime retention, in app.N10.viaLib()"
+   ],
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    3,
+    "Use of reflection to check for the presence the annotation lib.Mark which doesn't have runtime retention, in app.N10.viaLib()"
+   ],
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ]
  }
 }

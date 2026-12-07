@@ -4,7 +4,8 @@
 //! optionally `shadow/` (built from `shadow-src/` the same way): an entry ahead of `lib` that the flag never lists.
 //! The engine runs three ways: no `--spotbugs-classpath`, a flag listing `lib`, and an empty flag. SpotBugs 4.9.8
 //! gave the rows in `tests/expected/spotbugs-visible.json`: "none" and "listed" with `lib` as auxiliary class path,
-//! "empty" without it (`parity/spotbugs/run.sh <classes> <out.xml> [aux]`, then `rows.py --json`).
+//! "empty" without it (`parity/spotbugs/run.sh <classes> <out.xml> [aux]`, then `rows.py --json`). `np_lib` was compiled
+//! and run with `jsr305-3.0.2.jar` on javac's and SpotBugs' class path in every mode; the engine runs without it.
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
