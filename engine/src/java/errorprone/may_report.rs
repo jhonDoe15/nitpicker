@@ -46,7 +46,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("RedundantNullCheck", NULL),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
-    ("UnnecessaryMethodReference", Gate::Text(&["::"])),
 ];
 
 fn identifier_part(character: char) -> bool {

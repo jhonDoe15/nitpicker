@@ -544,6 +544,7 @@
   "UnnecessaryCopy",
   "UnnecessaryLongToIntConversion",
   "UnnecessaryMethodInvocationMatcher",
+  "UnnecessaryMethodReference",
   "UnnecessaryOptionalGet",
   "UnnecessaryParentheses",
   "UnnecessaryQualifier",

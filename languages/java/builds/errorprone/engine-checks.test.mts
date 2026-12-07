@@ -304,13 +304,13 @@ describe('engineChecksFor', () => {
         'MissingBraces',
         'UnicodeDirectionalityCharacters',
         'HardCodedSdCardPath',
+        'UnnecessaryMethodReference',
       ].filter((check) => !ENGINE_CHECKS.includes(check)),
     ).toStrictEqual([]);
     expect(
-      ENGINE_CHECKS.filter((check) =>
-        ['ReferenceEquality', 'BadInstanceof', 'UnnecessaryMethodReference'].includes(check),
-      ),
+      ENGINE_CHECKS.filter((check) => ['ReferenceEquality', 'BadInstanceof'].includes(check)),
     ).toStrictEqual([]);
+    expect(ENGINE_CHECKS.filter((check) => check === 'UnnecessaryMethodReference')).toHaveLength(1);
   });
 });
 
