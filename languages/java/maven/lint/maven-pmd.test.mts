@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
 import { runPmd } from '../maven-lint.mts';
-import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
 
 const roots: string[] = [];
@@ -229,6 +229,108 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
       '{"version":"2.1.0","runs":[]}',
     );
     expect(readFileSync(path.join(reportDir, 'pmd-log.txt'), 'utf8')).toBe('');
+  });
+
+  it.each([
+    ['no PMD class path', {}],
+    ['a PMD class path without pmd-java', { pmd: ['pmd.jar'] }],
+  ])('runs every rule on PMD when the engine is off and the build gives %s', (_case, tools) => {
+    const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-pmd-'));
+    roots.push(basedir);
+    fakeJava(basedir, '--report-file');
+    const mainRoot = path.join(basedir, 'src/main/java');
+    const reportDir = path.join(basedir, 'report');
+    for (const directory of [mainRoot, reportDir]) {
+      mkdirSync(directory, { recursive: true });
+    }
+    writeFileSync(path.join(mainRoot, 'Demo.java'), 'class Demo {}\n');
+
+    runPmd({
+      module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
+      reportDir,
+      tools,
+      classpaths: { mainCompile: [], testCompile: [] },
+      configs: { pmd: {} },
+      spring: false,
+      environment: { JAVA_HOME: path.join(basedir, 'jdk'), NITPICKER_ENGINE: 'off' },
+    });
+
+    const args = textsOf(parseJson(readFileSync(path.join(basedir, 'arguments.json'), 'utf8')));
+    expect((args[args.indexOf('--rulesets') + 1] ?? '').split(',')).toEqual([
+      path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml'),
+      path.join(reportDir, 'pmd-tests.xml'),
+      path.join(reportDir, 'pmd-main.xml'),
+      path.join(reportDir, 'pmd-guards-main.xml'),
+    ]);
+  });
+
+  it("answers the project's own ruleset on the engine after PMD has loaded it, and runs no PMD", () => {
+    const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-pmd-'));
+    roots.push(basedir);
+    const java = path.join(basedir, 'jdk/bin/java');
+    const calls = path.join(basedir, 'java-arguments.json');
+    mkdirSync(path.join(basedir, 'jdk/bin'), { recursive: true });
+    mkdirSync(path.join(basedir, 'jdk/jmods'));
+    writeFileSync(
+      java,
+      [
+        `#!${process.execPath}`,
+        `require('node:fs').writeFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));`,
+      ].join('\n'),
+    );
+    chmodSync(java, 0o755);
+    const mainRoot = path.join(basedir, 'src/main/java');
+    const reportDir = path.join(basedir, 'report');
+    for (const directory of [mainRoot, reportDir]) {
+      mkdirSync(directory, { recursive: true });
+    }
+    writeFileSync(path.join(mainRoot, 'Demo.java'), 'class Demo {}\n');
+    const pmdJar = path.join(basedir, 'pmd-java-7.0.0.jar');
+    writeFileSync(pmdJar, zipOf(shippedCategories()));
+    const project = path.join(basedir, 'project-ruleset.xml');
+    writeFileSync(
+      project,
+      '<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"><description>p</description>' +
+        `<rule name="Theirs" language="java" class="${XPATH}" message="theirs"><priority>2</priority>` +
+        '<properties><property name="xpath"><value>//B</value></property></properties></rule></ruleset>',
+    );
+
+    runPmd({
+      module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
+      reportDir,
+      tools: { pmd: [pmdJar] },
+      classpaths: { mainCompile: [], testCompile: [] },
+      configs: { pmd: { project, projectWins: true } },
+      spring: false,
+      environment: { JAVA_HOME: path.join(basedir, 'jdk'), NITPICKER_ENGINE: quietEngine(basedir) },
+    });
+
+    expect(parseJson(readFileSync(calls, 'utf8'))).toEqual([
+      ...['-cp', pmdJar, 'net.sourceforge.pmd.cli.PmdCli', 'check'],
+      ...['--no-cache', '--no-progress', '--format', 'text'],
+      ...['--report-file', path.join(reportDir, 'pmd-load-check.txt')],
+      ...['--rulesets', path.join(reportDir, 'pmd-project.xml')],
+      ...['--file-list', path.join(reportDir, 'pmd-load-check-files.txt')],
+    ]);
+    const rules = listOf(
+      parseJson(readFileSync(path.join(reportDir, 'pmd-engine-rules.json'), 'utf8')),
+    );
+    expect(rules.filter((rule) => fieldOf(rule, 'name') === 'Theirs')).toEqual([
+      {
+        name: 'Theirs',
+        xpath: '//B',
+        port: '',
+        message: 'theirs',
+        suppress: '',
+        properties: {},
+        include: [],
+        exclude: [],
+        vouch: true,
+      },
+    ]);
+    expect(readFileSync(path.join(reportDir, 'pmd.sarif'), 'utf8')).toBe(
+      '{"version":"2.1.0","runs":[]}',
+    );
   });
 });
 

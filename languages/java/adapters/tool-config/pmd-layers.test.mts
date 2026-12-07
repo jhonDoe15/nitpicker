@@ -79,9 +79,10 @@ const layer = (options: {
 
 describe('layering the project ruleset over nitpicker', () => {
   it('overlays the project rules on nitpicker definitions and keeps the rest of nitpicker', () => {
-    const { nitpicker, project, replaced } = layer({ projectText: PROJECT });
+    const { nitpicker, project, replaced, overlaid } = layer({ projectText: PROJECT });
 
     expect(replaced).toEqual(['AvoidLiteralsInIfCondition', 'OwnRule']);
+    expect(overlaid).toEqual([]);
     expect(nitpicker)
       .toBe(`${HEADER}<ruleset name="nitpicker" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
   <description>Nitpicker's PMD rules, without the rules the project's ruleset sets itself.</description>
@@ -130,9 +131,10 @@ describe('layering the project ruleset over nitpicker', () => {
     <properties><property name="testClassPattern" value="Spec.*"/></properties>
   </rule>
 </ruleset>`;
-    const { project, tests, replaced } = layer({ projectText });
+    const { project, tests, replaced, overlaid } = layer({ projectText });
 
     expect(replaced).toEqual([]);
+    expect(overlaid).toEqual(['TestClassWithoutTestCases']);
     expect(project)
       .toBe(`${HEADER}<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
   <description>p</description>
@@ -149,6 +151,20 @@ describe('layering the project ruleset over nitpicker', () => {
   </rule>
 </ruleset>
 `);
+  });
+
+  it('names the test-only and main-only rules the project overrides, tests first', () => {
+    const projectText = `<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>p</description>
+  <rule ref="category/java/security.xml/HardCodedCryptoKey"><priority>1</priority></rule>
+  <rule ref="category/java/errorprone.xml/TestClassWithoutTestCases"><priority>2</priority></rule>
+</ruleset>`;
+
+    expect(layer({ projectText }).overlaid).toEqual([
+      'TestClassWithoutTestCases',
+      'HardCodedCryptoKey',
+    ]);
+    expect(layer({}).overlaid).toEqual([]);
   });
 
   it('keeps the test ruleset as nitpicker has it when the project only enables the category', () => {

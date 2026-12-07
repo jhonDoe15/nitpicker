@@ -1,0 +1,6 @@
+[
+ {"name": "SupXPlain", "file": "test", "message": "println", "xpath": "//MethodCall[@MethodName = 'println']", "suppress": "", "properties": {}},
+ {"name": "SupXGood", "file": "test", "message": "println", "xpath": "//MethodCall[@MethodName = 'println']", "suppress": "./ancestor::MethodDeclaration[@Name = 'helper']", "properties": {}},
+ {"name": "SupXBad", "file": "test", "message": "println", "xpath": "//MethodCall[@MethodName = 'println']", "suppress": "string(./ancestor::MethodDeclaration/@Name) = 'helper'", "properties": {}},
+ {"name": "SupXSome", "file": "test", "message": "println", "xpath": "//MethodCall[@MethodName = 'println']", "suppress": "if (@BeginLine = 10) then string(1) else ./ancestor::MethodDeclaration[@Name = 'zzz']", "properties": {}}
+]

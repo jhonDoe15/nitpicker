@@ -872,7 +872,9 @@ allprojects {
                     // implements in Java, and the list of rulesets to run comes back in pmd-run-rulesets.txt.
                     engine: [
                         rulesets: [nitpickerRuleset] + (projectRuleset ? [projectRuleset] : []) + nitpickerExtras*.absolutePath,
-                        untouched: projectRuleset ? [projectRuleset] : [],
+                        project: projectRuleset ? [projectRuleset] : [],
+                        overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
+                        pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
                         sources: lintedSources().collect { it.toString() },
                         auxClasspath: auxClasspath.absolutePath,
                         pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
