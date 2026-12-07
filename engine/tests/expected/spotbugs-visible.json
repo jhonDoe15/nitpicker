@@ -1033,5 +1033,78 @@
     "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
    ]
   ]
+ },
+ "unread_naming_lib": {
+  "patterns": [
+   "URF_UNREAD_FIELD",
+   "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+   "NM_CLASS_NOT_EXCEPTION"
+  ],
+  "none": [
+   [
+    "app/BarException.java",
+    "NM_CLASS_NOT_EXCEPTION",
+    2,
+    "Class app.BarException is not derived from an Exception, even though it is named as such"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ]
+  ],
+  "listed": [
+   [
+    "app/BarException.java",
+    "NM_CLASS_NOT_EXCEPTION",
+    2,
+    "Class app.BarException is not derived from an Exception, even though it is named as such"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ],
+   [
+    "app/Sub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.Sub.note"
+   ],
+   [
+    "app/Sub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.Sub.shown"
+   ]
+  ]
  }
 }

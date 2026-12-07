@@ -47,7 +47,7 @@ fn line_of(first: Option<usize>) -> usize {
 fn not_exception(context: &Context, own: &str, class: Node, binary: &str, first: Option<usize>) {
     let index = context.resolver.index;
     let kinds = ["class_declaration", "enum_declaration", "record_declaration"];
-    if !kinds.contains(&class.kind()) || !names::short(binary).ends_with("Exception") || !index.complete(own) {
+    if !kinds.contains(&class.kind()) || !names::short(binary).ends_with("Exception") || !index.complete_seen(own) {
         return;
     }
     if short_package(binary) {

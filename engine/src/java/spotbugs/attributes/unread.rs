@@ -39,8 +39,9 @@ pub fn unread(
         .any(|method| method.detail.access & NATIVE != 0);
     if native
         || literals.contains(&info.name)
+        // SpotBugs skips a Serializable class only when it can see the ancestor; the complete guard stays on the full view.
         || (declared.name != "serialVersionUID"
-            && index.is_subtype(&info.name, "java.io.Serializable"))
+            && index.is_subtype_seen(&info.name, "java.io.Serializable"))
         || !index.complete(&info.name)
     {
         return None;
