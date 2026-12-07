@@ -25,13 +25,6 @@ pub enum Gate {
     Declares(&'static str),
     /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
     Inlined,
-    /// A null check of the file (`x == null`, `x != null`, `requireNonNull(x)`) is one Error Prone's `RedundantNullCheck`
-    /// could flag. That check decides per checked expression from its symbol: only an identifier, `this`, a field access,
-    /// a call, `new` and `X.class` have one, and the symbol gets a row unless it is effectively nullable (a nullable
-    /// annotation, a type variable, a local that is reassigned or not set from a literal or a call, a lambda parameter
-    /// without a type) or lies outside a `@NullMarked` scope. `null_check_gate` classifies each null check this way,
-    /// reading class files for members from the class path, and holds wherever it cannot tell.
-    NullChecks,
 }
 
 const SWITCH: Gate = Gate::Text(&["switch"]);
@@ -56,7 +49,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Declares("equals")),
-    ("RedundantNullCheck", Gate::NullChecks),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
 ];
@@ -110,7 +102,6 @@ fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
             let names = index.inline_me_names();
             index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
         }
-        Gate::NullChecks => super::null_check_gate::holds(file, index),
         Gate::Android => index.android_compatible,
         Gate::Always => true,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),

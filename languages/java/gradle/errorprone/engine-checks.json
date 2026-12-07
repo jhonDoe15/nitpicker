@@ -431,6 +431,7 @@
   "RecordComponentOverride",
   "RectIntersectReturnValueIgnored",
   "RedundantControlFlow",
+  "RedundantNullCheck",
   "RedundantOverride",
   "RedundantSetterCall",
   "RedundantThrows",

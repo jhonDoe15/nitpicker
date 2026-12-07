@@ -1,12 +1,7 @@
-//! The precondition of `RedundantNullCheck`: whether one of the null checks in a file is one Error Prone 2.50.0 could
-//! flag. The check decides per null check from the symbol of the checked expression, so each null check of the file is
-//! classified instead of asking for the word `null`.
-//!
-//! A null check is a `==` or `!=` with the `null` literal on one side, or a call named `requireNonNull` (Error Prone
-//! only looks at `java.util.Objects` and only with an option; the receiver and the option are not read here). The
-//! checked expression is the other side, or the first argument. Only an identifier, `this`, a field access, a call,
-//! `new` and `X.class` have a symbol; any other expression gets no row. A symbol gets a row unless it is "effectively
-//! nullable":
+//! RedundantNullCheck (Error Prone 2.50.0): the classifier that decides, for the expression a `==`/`!=` null check
+//! tests, whether Error Prone reports it. Error Prone decides from the symbol of the checked expression: only an
+//! identifier, `this`, a field access, a call, `new` and `X.class` have one, and a symbol gets a row unless it is
+//! "effectively nullable":
 //! - a call: a non-null annotation (read by simple name, see `non_null`) on the method or its result type gives a row,
 //!   a nullable one (see `nullable`) none; a result that is a type variable gives none; otherwise a row inside a
 //!   null-marked scope. `new` always gives a row.
@@ -16,21 +11,22 @@
 //! - any other variable (parameter, field, catch parameter, pattern binding, enum constant): annotations as for a call,
 //!   no row for a type variable or a lambda parameter without a written type, otherwise a row inside a null-marked scope.
 //! - a null-marked scope is the nearest element, from the symbol outwards (method, classes, package, module), that has
-//!   exactly one of `NullMarked` and `NullUnmarked`.
+//!   exactly one of `NullMarked` and `NullUnmarked` (JSpecify's, by full name).
 //!
-//! The gate holds when the file has a unicode escape, a syntax error, a null check that may report, or (with Lombok)
-//! an annotation Lombok turns into a null check. It reads more than Error Prone does wherever the engine does not model
-//! the answer (a member of another source file, a record component, a local the walk does not find): the answer there
-//! is "may report".
-use super::may_report::has_word;
+//! The classifier answers `Row`, `NoRow` or `Unsure`. It is unsure wherever the engine does not model the answer (a
+//! member of another source file, a record component, a pattern binding, a local the walk does not find, a call with
+//! several candidates that disagree, a nullable annotation inside an array type, a mark that is not JSpecify's): the
+//! check then leaves the file to Error Prone.
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier, modifiers};
 use crate::java::types::expr::{Binding, Receiver, unwrap};
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Method, Type, flag};
 use crate::java::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS, enclosing_types, type_parameter};
+use std::cell::Cell;
 use tree_sitter::Node;
 
+const NULL_MARKED: &str = "org.jspecify.annotations.NullMarked";
 const NULL_UNMARKED: &str = "org.jspecify.annotations.NullUnmarked";
 
 /// The kinds that are a literal other than `null` (a class literal is not one).
@@ -74,81 +70,86 @@ enum Mark {
     Unmarked,
 }
 
-/// Marked by a name as written or resolved whose last part is `NullMarked`: more than Error Prone's own class, so the
-/// gate holds more. Unmarked only by the full name of JSpecify's, so it never holds less.
-fn mark_of<'n>(names: impl IntoIterator<Item = &'n str>) -> Option<Mark> {
-    let (mut marked, mut unmarked) = (false, false);
-    for name in names {
-        marked |= simple(name) == "NullMarked";
-        unmarked |= name == NULL_UNMARKED;
-    }
-    match (marked, unmarked) {
-        (true, false) => Some(Mark::Marked),
-        (false, true) => Some(Mark::Unmarked),
-        _ => None,
-    }
-}
-
 fn is_annotation(node: Node) -> bool {
     matches!(node.kind(), "marker_annotation" | "annotation")
 }
 
-/// The null checks of a file: the expression each one checks.
-fn checked_expressions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<Node<'t>> {
-    let mut found = Vec::new();
-    walk(root, |node| match node.kind() {
-        "binary_expression" => {
-            let operator = node.child_by_field_name("operator").map(|operator| file.text_of(operator));
-            let (Some("==" | "!="), Some(left), Some(right)) = (operator, node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-            if unwrap(right).kind() == "null_literal" {
-                found.push(left);
-            } else if unwrap(left).kind() == "null_literal" {
-                found.push(right);
-            }
-        }
-        "method_invocation" if node.child_by_field_name("name").is_some_and(|name| file.text_of(name) == "requireNonNull") => {
-            let first = node.child_by_field_name("arguments").and_then(|list| named_children(list).into_iter().find(|argument| !argument.kind().ends_with("comment")));
-            found.extend(first);
-        }
-        _ => {}
-    });
-    found
+/// The expression a `==` or `!=` null check tests, and the offset of its operator (javac's position of a binary).
+pub fn null_check<'t>(file: &SourceFile, node: Node<'t>) -> Option<(usize, Node<'t>)> {
+    if node.kind() != "binary_expression" {
+        return None;
+    }
+    let operator = node.child_by_field_name("operator").filter(|operator| matches!(file.text_of(*operator), "==" | "!="))?;
+    let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
+    if unwrap(right).kind() == "null_literal" {
+        Some((operator.start_byte(), left))
+    } else if unwrap(left).kind() == "null_literal" {
+        Some((operator.start_byte(), right))
+    } else {
+        None
+    }
 }
 
-/// Lombok turns `@NonNull` (any annotation with a non-null name) on a parameter into a null check that Error Prone flags.
-fn writes_non_null(file: &SourceFile) -> bool {
-    let mut found = false;
-    walk(file.tree.root_node(), |node| {
-        found |= is_annotation(node) && node.child_by_field_name("name").is_some_and(|name| non_null(simple(file.text_of(name))));
-    });
-    found
+/// What Error Prone does with a null check.
+#[derive(Debug, PartialEq)]
+pub enum Verdict {
+    Row,
+    NoRow,
+    /// The engine does not model the answer.
+    Unsure,
 }
 
-pub fn holds(file: &SourceFile, index: &TypeIndex) -> bool {
-    let root = file.tree.root_node();
-    if file.text.contains("\\u") || root.has_error() || (index.lombok && writes_non_null(file)) {
-        return true;
-    }
-    if !has_word(&file.text, "null") && !has_word(&file.text, "requireNonNull") {
-        return false;
-    }
-    let checked = checked_expressions(file, root);
-    if checked.is_empty() {
-        return false;
-    }
-    let scope = FileScope::of(file);
-    let gate = Gate { file, index, scope: &scope, resolver: Resolver::new(index, file, &scope) };
-    checked.into_iter().any(|expression| gate.reports(expression))
-}
-
-struct Gate<'a> {
+pub struct Gate<'a> {
     file: &'a SourceFile,
     index: &'a TypeIndex,
     scope: &'a FileScope,
     resolver: Resolver<'a>,
+    /// Set when an answer was given without the engine modelling it.
+    unsure: Cell<bool>,
 }
 
 impl<'a> Gate<'a> {
+    pub fn new(file: &'a SourceFile, index: &'a TypeIndex, scope: &'a FileScope) -> Self {
+        Gate { file, index, scope, resolver: Resolver::new(index, file, scope), unsure: Cell::new(false) }
+    }
+
+    /// Whether Error Prone flags a null check of this expression.
+    pub fn verdict(&self, expression: Node<'a>) -> Verdict {
+        self.unsure.set(false);
+        let row = self.reports(expression);
+        match (self.unsure.get(), row) {
+            (true, _) => Verdict::Unsure,
+            (false, true) => Verdict::Row,
+            (false, false) => Verdict::NoRow,
+        }
+    }
+
+    /// An answer the engine does not model: it says "row" and the verdict becomes unsure.
+    fn guess(&self) -> bool {
+        self.unsure.set(true);
+        true
+    }
+
+    /// A mark by the names of the annotations on one element. Only JSpecify's `NullMarked` and `NullUnmarked` count for
+    /// Error Prone; another `NullMarked` makes the verdict unsure.
+    fn mark_of<'n>(&self, names: impl IntoIterator<Item = &'n str>) -> Option<Mark> {
+        let (mut marked, mut unmarked) = (false, false);
+        for name in names {
+            if simple(name) == "NullMarked" {
+                marked = true;
+                if name != NULL_MARKED {
+                    self.guess();
+                }
+            }
+            unmarked |= name == NULL_UNMARKED;
+        }
+        match (marked, unmarked) {
+            (true, false) => Some(Mark::Marked),
+            (false, true) => Some(Mark::Unmarked),
+            _ => None,
+        }
+    }
+
     fn text(&self, node: Node) -> &str {
         self.file.text_of(node)
     }
@@ -173,7 +174,7 @@ impl<'a> Gate<'a> {
         }
         match self.resolver.binding(usage, name) {
             Some(Binding::Field(_, class, field)) => self.field(class, field),
-            _ => true,
+            _ => self.guess(),
         }
     }
 
@@ -226,6 +227,15 @@ impl<'a> Gate<'a> {
                         }
                     }
                 },
+                "for_statement" => {
+                    let declared = children(at).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte());
+                    for statement in declared {
+                        let named = declarators(statement).into_iter().find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
+                        if let Some(declarator) = named {
+                            return Some(self.local(statement, declarator, at));
+                        }
+                    }
+                }
                 "enhanced_for_statement" => {
                     if at.child_by_field_name("body") == Some(inner) && at.child_by_field_name("name").is_some_and(|n| self.text(n) == name) {
                         return Some(false);
@@ -257,7 +267,7 @@ impl<'a> Gate<'a> {
                 }
                 if at.kind() == "compact_constructor_declaration" {
                     // A name that is no local there is a record component, whose annotations propagate in ways this gate does not model.
-                    return Some(true);
+                    return Some(self.guess());
                 }
             }
             inner = at;
@@ -279,7 +289,10 @@ impl<'a> Gate<'a> {
                 found.push(node);
             }
         });
-        (!found.is_empty()).then(|| found.into_iter().any(|node| self.variable(node, None)))
+        (!found.is_empty()).then(|| {
+            self.guess();
+            found.into_iter().any(|node| self.variable(node, None))
+        })
     }
 
     /// A local declared in `block`: it can only be flagged when it is never reassigned (or is final) and set from a
@@ -343,10 +356,15 @@ impl<'a> Gate<'a> {
             "spread_parameter" | "catch_formal_parameter" | "type_pattern" | "record_pattern_component" => children(declaration),
             _ => written.into_iter().collect(),
         };
+        // The annotations written inside the type, outside its type arguments (they are not the variable's own) and not
+        // among the modifiers read above.
         let mut inside = Vec::new();
         for region in regions {
             walk(region, |node| {
-                inside.extend(is_annotation(node).then(|| node.child_by_field_name("name")).flatten().map(|name| simple(self.text(name))));
+                let named = is_annotation(node).then(|| node.child_by_field_name("name")).flatten();
+                if named.is_some() && !in_modifiers_or_type_arguments(node, region) {
+                    inside.extend(named.map(|name| simple(self.text(name))));
+                }
             });
         }
         if modified.iter().chain(&inside).any(|name| non_null(name)) {
@@ -358,6 +376,15 @@ impl<'a> Gate<'a> {
         // A type-use `@Nullable String[]` sits on the element, and Error Prone flags the array in a null-marked scope.
         if !array && declaration.kind() != "spread_parameter" && modified.iter().any(|name| nullable(name)) {
             return false;
+        }
+        // A nullable annotation inside the type: `java.lang.@Nullable String` makes the variable nullable, and on an array
+        // (`String @Nullable []`) it is a case the engine does not model.
+        if inside.iter().any(|name| nullable(name)) {
+            if array {
+                self.guess();
+            } else {
+                return false;
+            }
         }
         let typed = written.or_else(|| match declaration.kind() {
             "type_pattern" | "record_pattern_component" => named_children(declaration).into_iter().next(),
@@ -378,7 +405,7 @@ impl<'a> Gate<'a> {
                 || TYPE_DECLARATIONS.contains(&node.kind());
             if element {
                 let names = self.resolver.annotation_names(node);
-                if let Some(mark) = mark_of(names.iter().map(String::as_str)) {
+                if let Some(mark) = self.mark_of(names.iter().map(String::as_str)) {
                     return mark == Mark::Marked;
                 }
             }
@@ -389,13 +416,13 @@ impl<'a> Gate<'a> {
 
     /// Scope rule for a member of an index class: its own annotations, then the class and the classes around it.
     fn marked_by_class(&self, class: &ClassInfo, own: &[String]) -> bool {
-        if let Some(mark) = mark_of(own.iter().map(String::as_str)) {
+        if let Some(mark) = self.mark_of(own.iter().map(String::as_str)) {
             return mark == Mark::Marked;
         }
         let mut current = class.name.clone();
         loop {
             if let Some(info) = self.index.get(&current) {
-                let named = mark_of(info.class_annotations.iter().map(String::as_str));
+                let named = self.mark_of(info.class_annotations.iter().map(String::as_str));
                 let mark = if named.is_none() && info.flags & flag::NULL_MARKED != 0 { Some(Mark::Marked) } else { named };
                 if let Some(mark) = mark {
                     return mark == Mark::Marked;
@@ -412,7 +439,7 @@ impl<'a> Gate<'a> {
     /// After the classes: a `package-info` that is marked (an unmarked one is not looked for), then the module.
     fn beyond(&self, package: &str, source: bool) -> bool {
         let name = if package.is_empty() { "package-info".to_string() } else { format!("{package}.package-info") };
-        let on_package = self.index.get(&name).is_some_and(|info| info.flags & flag::NULL_MARKED != 0 || mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked));
+        let on_package = self.index.get(&name).is_some_and(|info| info.flags & flag::NULL_MARKED != 0 || self.mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked));
         on_package || if source { self.index.module_flags & flag::NULL_MARKED != 0 } else { self.index.module_marked(package) }
     }
 
@@ -449,7 +476,7 @@ impl<'a> Gate<'a> {
     }
 
     fn source_field(&self, class: &ClassInfo, name: &str) -> bool {
-        let Some(declaration) = self.class_node(&class.name) else { return true };
+        let Some(declaration) = self.class_node(&class.name) else { return self.guess() };
         for member in self.members(declaration) {
             match member.kind() {
                 "field_declaration" => {
@@ -463,30 +490,30 @@ impl<'a> Gate<'a> {
             }
         }
         // A record component or a field Lombok writes.
-        true
+        self.guess()
     }
 
     fn field_access(&self, access: Node) -> bool {
-        let (Some(field), Some(object)) = (access.child_by_field_name("field"), access.child_by_field_name("object")) else { return true };
+        let (Some(field), Some(object)) = (access.child_by_field_name("field"), access.child_by_field_name("object")) else { return self.guess() };
         if field.kind() == "this" {
             return self.marked_around(access);
         }
         let class = match self.resolver.receiver(object) {
             Some(Receiver::Value(kind)) => kind.erased().name(),
             Some(Receiver::Static(class)) => class,
-            None => return true,
+            None => return self.guess(),
         };
         match self.index.field(&class, self.text(field)) {
             Some((info, found)) => self.field(info, found),
-            None => true,
+            None => self.guess(),
         }
     }
 
     /// `X.class`: the scope of `X`.
     fn class_literal(&self, literal: Node) -> bool {
         let named = named_children(literal).into_iter().next().and_then(|written| self.resolver.type_node(written));
-        let Some(Type::Class(name, _)) = named else { return true };
-        let Some(info) = self.index.get(&name) else { return true };
+        let Some(Type::Class(name, _)) = named else { return self.guess() };
+        let Some(info) = self.index.get(&name) else { return self.guess() };
         match self.class_node(&name).filter(|_| info.flags & flag::SOURCE != 0) {
             Some(declaration) => self.marked_around(declaration),
             None => self.marked_by_class(info, &[]),
@@ -514,11 +541,20 @@ impl<'a> Gate<'a> {
 
     fn call(&self, call: Node) -> bool {
         let candidates = self.candidates(call);
-        candidates.is_empty() || candidates.iter().any(|(class, method)| self.method(class, method))
+        let answers: Vec<bool> = candidates.iter().map(|(class, method)| self.method(class, method)).collect();
+        self.agreed(&answers)
+    }
+
+    /// The one answer of several candidates; none, or candidates that differ, is a guess.
+    fn agreed(&self, answers: &[bool]) -> bool {
+        match answers.split_first() {
+            Some((first, rest)) if rest.iter().all(|answer| answer == first) => *first,
+            _ => self.guess(),
+        }
     }
 
     fn method(&self, class: &str, method: &Method) -> bool {
-        let Some(info) = self.index.get(class) else { return true };
+        let Some(info) = self.index.get(class) else { return self.guess() };
         if info.flags & flag::SOURCE != 0 {
             return self.source_method(info, method);
         }
@@ -533,7 +569,7 @@ impl<'a> Gate<'a> {
     }
 
     fn source_method(&self, class: &ClassInfo, method: &Method) -> bool {
-        let Some(declaration) = self.class_node(&class.name) else { return true };
+        let Some(declaration) = self.class_node(&class.name) else { return self.guess() };
         let declared: Vec<Node> = self
             .members(declaration)
             .into_iter()
@@ -545,8 +581,24 @@ impl<'a> Gate<'a> {
             })
             .collect();
         // Nothing written for it: a method Lombok or the compiler adds.
-        declared.is_empty() || declared.into_iter().any(|member| self.variable(member, None))
+        let answers: Vec<bool> = declared.into_iter().map(|member| self.variable(member, None)).collect();
+        self.agreed(&answers)
     }
+}
+
+/// Whether an annotation inside `region` sits among the modifiers or in type arguments.
+fn in_modifiers_or_type_arguments(annotation: Node, region: Node) -> bool {
+    let mut current = parent(annotation);
+    while let Some(node) = current {
+        if matches!(node.kind(), "modifiers" | "type_arguments") {
+            return true;
+        }
+        if node.id() == region.id() {
+            return false;
+        }
+        current = parent(node);
+    }
+    false
 }
 
 /// The nodes in which a pattern binding's scope is searched whole.

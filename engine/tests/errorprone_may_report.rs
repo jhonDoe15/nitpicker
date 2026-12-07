@@ -1,4 +1,5 @@
-//! The preconditions that decide which files a Java run still hands to Error Prone for checks the engine lacks.
+//! The preconditions that decide which files a Java run still hands to Error Prone for checks the engine lacks, and the
+//! files the engine hands back for `RedundantNullCheck`, a check it runs.
 use std::path::Path;
 use std::process::Command;
 
@@ -131,63 +132,95 @@ fn redundant_null_classes(case: &str) -> std::path::PathBuf {
     classes
 }
 
-/// The files, relative to `source`, in which the precondition of RedundantNullCheck holds.
-fn redundant_null_held(source: &Path, classes: &Path, lombok: bool) -> Vec<String> {
+/// The `RedundantNullCheck` rows (`file`, `line`, `column`) and the files handed back to Error Prone for it, relative
+/// to `source`.
+fn redundant_null_run(source: &Path, classes: &Path, lombok: bool) -> (Vec<(String, u64, u64)>, Vec<String>) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-redundant-null-{}-{}.json", std::process::id(), lombok));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.arg(source).args(["--rules", "_ErrorProne", "--classpath"]).arg(classes);
     if lombok {
         command.arg("--lombok");
     }
-    assert!(command.arg("--out").arg(&out).env("NP_EP_MAY_REPORT", "RedundantNullCheck").status().expect("engine runs").success());
+    assert!(command.arg("--out").arg(&out).status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
-    let mut held: Vec<String> = report["findings"]
-        .as_array()
-        .expect("findings")
+    let relative = |finding: &serde_json::Value| finding["file"].as_str().expect("file").strip_prefix(&prefix).expect("under the source folder").to_string();
+    let findings = report["findings"].as_array().expect("findings");
+    let mut rows: Vec<(String, u64, u64)> = findings
         .iter()
-        .filter(|finding| finding["rule"] == "_MayReport" && finding["message"] == "RedundantNullCheck")
-        .map(|finding| finding["file"].as_str().expect("file").strip_prefix(&prefix).expect("under the source folder").to_string())
+        .filter(|finding| finding["rule"] == "RedundantNullCheck")
+        .map(|finding| (relative(finding), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column")))
         .collect();
-    held.sort();
-    held
+    rows.sort();
+    let mut handed: Vec<String> = findings
+        .iter()
+        .filter(|finding| finding["rule"] == "_HandBack" && finding["message"].as_str().is_some_and(|checks| checks.split(',').any(|check| check == "RedundantNullCheck")))
+        .map(relative)
+        .collect();
+    handed.sort();
+    (rows, handed)
 }
 
-fn redundant_null_expected(name: &str) -> Vec<String> {
+/// The rows Error Prone 2.50.0 reported (`file`, `line`, `column`).
+fn redundant_null_expected(name: &str) -> Vec<(String, u64, u64)> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join(name);
     let rows: Vec<(String, String, u64, u64)> = serde_json::from_str(&std::fs::read_to_string(path).expect("expected")).expect("rows");
-    rows.into_iter().map(|(file, ..)| file).collect()
+    rows.into_iter().map(|(file, _, line, column)| (file, line, column)).collect()
 }
 
-/// Files where the precondition holds and Error Prone reports nothing, each for a reason the gate does not model.
-const HELD_WITHOUT_A_ROW: &[(&str, &str)] = &[
-    ("app/OtherSourceFileMethod.java", "the method is declared in another source file, which this gate leaves to the cross-file ticket"),
-    ("app/RecordCompact.java", "a name in a compact constructor that is no local is a record component, whose annotations propagate in ways the gate does not model"),
-    ("appm/NullableOnArrayParam.java", "a nullable annotation on the array type (`String @Nullable []`) is not read from the declaration"),
+/// Files the engine hands back to Error Prone, each for a case it does not model.
+const HANDED: &[(&str, &str)] = &[
+    ("app/Binding.java", "a pattern binding: its flow scope is not worked out"),
+    ("app/OtherNullMarkedClass.java", "a `NullMarked` that is not JSpecify's: Error Prone does not read it"),
+    ("app/OtherSourceFileDeclNonNullMethod.java", "the method is declared in another source file"),
+    ("app/OtherSourceFileMethod.java", "the method is declared in another source file"),
+    ("app/RecordCompact.java", "a name in a compact constructor that is no local is a record component"),
+    ("app/RecordCompactNonNull.java", "a name in a compact constructor that is no local is a record component"),
+    ("app/UnicodeEscape.java", "a unicode escape can spell any name"),
+    ("appm/Binding.java", "a pattern binding: its flow scope is not worked out"),
+    ("appm/NullableOnArrayParam.java", "a nullable annotation inside an array type"),
+    ("appm/ParameterOfOuterMethodInAnonymousClass.java", "a name of an enclosing method, read inside a class body"),
+    ("appm/TwoOverloads.java", "two overloads of one arity that the resolver does not tell apart, and that disagree on nullness"),
 ];
 
 #[test]
-fn redundant_null_check_holds_wherever_error_prone_reports() {
+fn redundant_null_check_reports_what_error_prone_reports_and_hands_back_what_it_does_not_model() {
     let classes = redundant_null_classes("sources");
     let source = redundant_null_fixture("errorprone-redundant-null").join("sources");
-    let held = redundant_null_held(&source, &classes, false);
+    let (rows, handed) = redundant_null_run(&source, &classes, false);
     let _ = std::fs::remove_dir_all(&classes);
-    let mut expected: Vec<String> = [
-        redundant_null_expected("errorprone-redundant-null.json"),
-        redundant_null_expected("errorprone-redundant-null-require-non-null.json"),
-        HELD_WITHOUT_A_ROW.iter().map(|(file, _)| file.to_string()).collect(),
-    ]
-    .concat();
-    expected.sort();
-    assert_eq!(held, expected);
+    let expected = redundant_null_expected("errorprone-redundant-null.json");
+    let handed_files: Vec<String> = HANDED.iter().map(|(file, _)| file.to_string()).collect();
+    assert_eq!(handed, handed_files);
+    let reported_elsewhere: Vec<&(String, u64, u64)> = expected.iter().filter(|row| !handed.contains(&row.0)).collect();
+    let mut kept: Vec<&(String, u64, u64)> = rows.iter().collect();
+    kept.sort();
+    assert_eq!(kept, reported_elsewhere);
+    assert!(rows.iter().all(|row| !handed.contains(&row.0)), "reported and handed back: {rows:?}");
+}
+
+/// A call to `Objects.requireNonNull` is flagged only with the check's `CheckRequireNonNull` option, which sends the
+/// check to Error Prone, so the engine says nothing about it.
+#[test]
+fn redundant_null_check_leaves_require_non_null_to_the_option() {
+    let classes = redundant_null_classes("require");
+    let source = redundant_null_fixture("errorprone-redundant-null").join("sources");
+    let (rows, _) = redundant_null_run(&source, &classes, false);
+    let _ = std::fs::remove_dir_all(&classes);
+    let option_rows = redundant_null_expected("errorprone-redundant-null-require-non-null.json");
+    assert!(!option_rows.is_empty());
+    assert!(rows.iter().all(|row| !option_rows.iter().any(|(file, ..)| *file == row.0)), "{rows:?}");
 }
 
 #[test]
-fn redundant_null_check_follows_lombok_null_checks() {
+fn redundant_null_check_leaves_the_null_checks_lombok_writes_alone() {
     let classes = redundant_null_classes("lombok");
     let source = redundant_null_fixture("errorprone-redundant-null-lombok");
-    let held = redundant_null_held(&source, &classes, true);
+    let (rows, handed) = redundant_null_run(&source, &classes, true);
     let _ = std::fs::remove_dir_all(&classes);
-    assert_eq!(held, vec!["app/LombokNonNull.java".to_string(), "app/LombokParam.java".to_string()]);
+    assert!(rows.is_empty(), "{rows:?}");
+    // Lombok writes the null check of a `@NonNull` parameter at the annotation: generated code, whose findings the engine
+    // never reports (the README, "Error Prone on code Lombok rewrote").
+    assert!(handed.is_empty(), "{handed:?}");
 }

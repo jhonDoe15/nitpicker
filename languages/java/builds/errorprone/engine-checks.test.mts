@@ -137,10 +137,11 @@ describe('engineChecksFor', () => {
       classesIn('demo'),
       '--errorprone-flag=-XepOpt:NullAway:ExcludedClasses=demo.A',
       '--errorprone-flag=-XepOpt:IdentifierName:AllowInitialismsInTypeName=true',
+      '--errorprone-flag=-XepOpt:RedundantNullCheck:CheckRequireNonNull=true',
     );
     const { checks } = engineChecksFor(setOf(head));
 
-    const readers = [NULL_AWAY, 'IdentifierName', 'PatternMatchingInstanceof'];
+    const readers = [NULL_AWAY, 'IdentifierName', 'PatternMatchingInstanceof', 'RedundantNullCheck'];
 
     expect(checks).toStrictEqual(IN_REACH.filter((check) => !readers.includes(check)));
   });

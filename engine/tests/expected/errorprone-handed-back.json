@@ -1,10 +1,18 @@
 [
+["e/B4Unicode.java", "RedundantNullCheck"],
+["e/F29BadInstanceof.java", "RedundantNullCheck"],
+["e/F44Ip2.java", "RedundantNullCheck"],
 ["e/F45Am4.java", "AssertThrowsMinimizer"],
 ["e/F45Gm5.java", "MutableGuiceModule"],
 ["e/F45Ta1.java", "TruthAssertExpected"],
+["e/Iv1Vis.java", "RedundantNullCheck"],
+["e/Iv3Print.java", "RedundantNullCheck"],
+["e/S13Bidi.java", "RedundantNullCheck"],
 ["e/S16BoxedTarget.java", "StatementSwitchToExpressionSwitch"],
 ["e/S17Cast.java", "StatementSwitchToExpressionSwitch"],
 ["e/S19Simple.java", "StatementSwitchToExpressionSwitch"],
+["e/S20Flogger.java", "RedundantNullCheck"],
+["e/S23ParamName.java", "RedundantNullCheck"],
 ["e/S25MustBeClosed.java", "StatementSwitchToExpressionSwitch"],
 ["e/S38MissingDefault1.java", "StatementSwitchToExpressionSwitch"],
 ["e/S38MissingDefault3.java", "StatementSwitchToExpressionSwitch"],
@@ -17,6 +25,13 @@
 ["e/S39SstesHandReturn.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevD.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevQ.java", "StatementSwitchToExpressionSwitch"],
+["e/S42EscapedNames.java", "RedundantNullCheck"],
 ["e/S43RncPlaces.java", "StatementSwitchToExpressionSwitch"],
-["e/T3CompatibleWithHandBack.java", "IncompatibleArgumentType"]
+["e/T3CompatibleWithHandBack.java", "IncompatibleArgumentType"],
+["e/inlineme/q/B.java", "RedundantNullCheck"],
+["e/inlineme/q/F.java", "RedundantNullCheck"],
+["e/inlineme/q/G.java", "RedundantNullCheck"],
+["e/inlineme/q/H.java", "RedundantNullCheck"],
+["e/inlineme/q/K.java", "RedundantNullCheck"],
+["e/inlineme/q/N.java", "RedundantNullCheck"]
 ]

@@ -34,9 +34,13 @@
 ["appm/Field.java", "RedundantNullCheck", 10, 15],
 ["appm/LambdaExplicit.java", "RedundantNullCheck", 10, 62],
 ["appm/LocalMarkedCallInit.java", "RedundantNullCheck", 11, 11],
+["appm/NonNullTypeArgument.java", "RedundantNullCheck", 8, 14],
 ["appm/NullableOnArrayElementParam.java", "RedundantNullCheck", 10, 13],
+["appm/NullableTypeArgument.java", "RedundantNullCheck", 8, 14],
+["appm/NullableVarargs.java", "RedundantNullCheck", 7, 14],
 ["appm/OtherNullUnmarkedClass.java", "RedundantNullCheck", 6, 11],
 ["appm/OwnMethod.java", "RedundantNullCheck", 10, 15],
 ["appm/Param.java", "RedundantNullCheck", 10, 11],
+["appm/ParameterOfOuterMethodInAnonymousClass.java", "RedundantNullCheck", 7, 15],
 ["appm/This.java", "RedundantNullCheck", 10, 14]
 ]

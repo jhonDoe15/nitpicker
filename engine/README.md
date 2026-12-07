@@ -113,6 +113,13 @@ shows the type annotations the way javac prints them.
   engine, and Error Prone keeps the checks of that source set.
 - A check the project switched off is not run. Findings in generated source folders are dropped, as the Error
   Prone run excludes those paths.
+- `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
+  works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
+  `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a unicode escape or
+  a syntax error, or when a null check depends on something the engine does not model: a member of another source
+  file, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
+  JSpecify's, or overloads the resolver cannot tell apart. `Objects.requireNonNull` is flagged only with the check's
+  `CheckRequireNonNull` option, which keeps the check on Error Prone for the project.
 - Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
   the platform or when the JDK has no `jmods` folder. When Error Prone is skipped for a module, the engine's
   findings for it are not reported either.
