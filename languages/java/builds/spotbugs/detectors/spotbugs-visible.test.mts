@@ -48,10 +48,25 @@ function argumentsWith(plan: SpotbugsEnginePlan, view: readonly string[]): reado
 describe('the SpotBugs view of the engine plan', () => {
   it('reads it from the plan only when the build writes it', () => {
     const base = { reportDir: '/r', javaHome: '/j' };
+    const whole = {
+      ...base,
+      sources: [],
+      classpath: [],
+      classes: [],
+      processorPath: [],
+      runsProcessors: false,
+      projectArguments: [],
+      processorOutputs: [],
+      generatedRoots: [],
+      analyzeGenerated: false,
+    };
 
-    expect(spotbugsPlanOf(base)).not.toHaveProperty('auxiliary');
-    expect(spotbugsPlanOf({ ...base, auxiliary: [] }).auxiliary).toStrictEqual([]);
-    expect(spotbugsPlanOf({ ...base, auxiliary: ['/a'] }).auxiliary).toStrictEqual(['/a']);
+    expect(spotbugsPlanOf(base)).toStrictEqual(whole);
+    expect(spotbugsPlanOf({ ...base, auxiliary: [] })).toStrictEqual({ ...whole, auxiliary: [] });
+    expect(spotbugsPlanOf({ ...base, auxiliary: ['/a'] })).toStrictEqual({
+      ...whole,
+      auxiliary: ['/a'],
+    });
   });
 
   it('passes no flag when the plan does not list one', () => {

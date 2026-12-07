@@ -97,8 +97,13 @@ describe('spotbugsEnginePlan', () => {
       analyzeGenerated: false,
     });
 
-    expect(plan?.classpath).toStrictEqual([external]);
-    expect(plan?.auxiliary).toStrictEqual([]);
+    expect(plan).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      classpath: [external],
+      auxiliary: [],
+      processorPath: [external, '/missing/lib.jar', module.outputDirectory],
+      runsProcessors: true,
+    });
   });
 
   it('carries the compiler release and source level to the engine', () => {
