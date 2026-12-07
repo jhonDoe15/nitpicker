@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import {
   nitpickerCheckstyleConfig,
@@ -13,11 +13,13 @@ import {
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
+import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
 import {
   SPOTBUGS_ENGINE_ARGUMENTS,
-  spotbugsOnEngine,
   spotbugsPlanOf,
+  startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
+import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 
@@ -39,8 +41,19 @@ function writePmdRulesets(plan: RulesPlan): void {
 
 function writeSpotbugsEngine(plan: RulesPlan): void {
   const engine = spotbugsPlanOf(plan);
-  const added = spotbugsOnEngine(engine, process.env, { log: process.stderr });
-  writeFileSync(path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS), added.join('\n'));
+  const started = startSpotbugsOnEngine(engine, process.env, { log: process.stderr });
+  const argumentsFile = path.join(engine.reportDir, SPOTBUGS_ENGINE_ARGUMENTS);
+  if (started === undefined || started.alone) {
+    const covered = started?.finish() === true;
+    writeFileSync(argumentsFile, '');
+    if (covered) {
+      writtenEmptySpotbugsReport(engine.reportDir);
+    }
+    return;
+  }
+  writeFileSync(argumentsFile, started.arguments.join('\n'));
+  writeSync(1, 'beside\n');
+  started.finish();
 }
 
 function writeCheckstyleConfig(plan: RulesPlan): void {
@@ -74,6 +87,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'cpd-engine',
     (plan) => {
       cpdOnEngine(cpdPlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'structure-engine',
+    (plan) => {
+      structureOnEngine(structureEnginePlanOf(plan), process.env, { log: process.stderr });
     },
   ],
   ['spotbugs-engine', writeSpotbugsEngine],

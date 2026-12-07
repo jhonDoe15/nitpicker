@@ -1,0 +1,1 @@
+package app; public class Sub5 extends lib.ListBase { @Override public boolean equals(Object o) { if (o instanceof SrcList) { return true; } return false; } @Override public int hashCode() { return 5; } }

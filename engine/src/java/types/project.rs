@@ -128,6 +128,10 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
     let modules = module_entries(&options.module_path);
     let mut entries = [modules.as_slice(), classpath].concat();
+    if let Some(view) = &options.spotbugs_classpath {
+        // Modules stay visible: the flag names class path entries only.
+        index.set_view(&[view.as_slice(), modules.as_slice()].concat());
+    }
     index.load_binaries(&entries);
     index.load_modules(&modules);
     // An older release sees the library as it was then: the JDK keeps those signatures in `lib/ct.sym`.

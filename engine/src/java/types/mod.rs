@@ -14,3 +14,5 @@ pub mod lombok;
 pub mod typemarks;
 #[cfg(test)]
 mod order_tests;
+#[cfg(test)]
+mod view_tests;

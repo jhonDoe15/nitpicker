@@ -1,0 +1,1 @@
+export function Panel(props) { const { onChange, value } = props; useEffect(() => { onChange(value); }, [value]); return <div />; }

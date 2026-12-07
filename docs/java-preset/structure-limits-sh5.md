@@ -36,6 +36,8 @@ Part of the [Java preset guide](../java-preset.md).
   contains them: the statements, control nesting and complexity of a lambda are its own, as in
   TypeScript (`lines` is the physical span, so the lines of a nested unit still count towards the one
   around it). A lambda with an expression body has 1 statement. A field initializer unit has 1 statement.
+- **Source of the metrics.** Maven and Gradle runs both take them from the engine's `java-structure` when its
+  binary is present, and fall back to `StructureMetrics.java` on a JVM otherwise (no binary, engine off or declined).
 - **Findings.** `languages/java/adapters/metrics/java-structure.mts` hands the metrics to `evaluateStructure` and keeps
   the enforceable limit findings only (tool `structure`); the per-method descriptive metrics of the
   TypeScript check are not emitted, since they would add four findings per method to every report.

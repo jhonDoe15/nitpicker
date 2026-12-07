@@ -1,0 +1,9 @@
+package p;
+
+public class Box {
+    private int x;
+
+    public void setX(int x) {
+        this.x = x;
+    }
+}

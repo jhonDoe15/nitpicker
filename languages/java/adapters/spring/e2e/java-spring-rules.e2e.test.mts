@@ -53,7 +53,7 @@ describe.skipIf(!enabled)('Spring rules on a Spring project', () => {
   it('reports exactly the violations marked in the fixture sources', () => {
     const root = String(projectRoot);
     const sourceRoot = path.join(root, 'src', 'main', 'java');
-    expect(reportedViolations(path.join(root, 'build', 'nitpicker', 'pmd.sarif'), root)).toEqual(
+    expect(reportedViolations(path.join(root, 'build', 'nitpicker'), root)).toEqual(
       expectedViolations(sourceRoot),
     );
   });

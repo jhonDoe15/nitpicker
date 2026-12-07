@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { async function load() { await fetch(a); } void load(); }, [a]); return <div />; }

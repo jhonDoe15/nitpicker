@@ -16,7 +16,7 @@ type FakeJdkRun = {
 type ToolContext = { readonly after: (name: string) => string; readonly cwd: string };
 
 const FIRST_FINDING_LINE = 3;
-const GOOGLE_CHECKS = [
+export const GOOGLE_CHECKS = [
   '<module name="Checker">',
   '<module name="TreeWalker">',
   '<module name="MethodName"><property name="format" value="^[a-z]+$"/></module>',
@@ -152,11 +152,6 @@ function jdeps({ args, cwd }: Omit<FakeJdkRun, 'tool'>): FakeAnswer {
   return { stdout: reports.map((file) => readFileSync(file, 'utf8')).join('') };
 }
 
-function jar({ cwd }: { readonly cwd: string }): FakeAnswer {
-  put(path.join(cwd, 'google_checks.xml'), GOOGLE_CHECKS);
-  return {};
-}
-
 function javac({ args }: { readonly args: readonly string[] }): FakeAnswer {
   return args[0] === '-version' ? { stdout: 'javac 21.0.1\n' } : {};
 }
@@ -165,7 +160,6 @@ const TOOLS: Readonly<Record<string, (run: Omit<FakeJdkRun, 'tool'>) => FakeAnsw
   java,
   javac,
   jdeps,
-  jar,
 };
 
 export const fakeJdkTools: readonly string[] = Object.keys(TOOLS);

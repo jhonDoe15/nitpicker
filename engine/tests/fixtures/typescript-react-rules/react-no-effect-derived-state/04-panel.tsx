@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); useEffect(() => { async function load() { setX(await read(a)); } void load(); }, [a]); return <div />; }

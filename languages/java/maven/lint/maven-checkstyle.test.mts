@@ -1,6 +1,7 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
@@ -28,7 +29,9 @@ const CHECKSTYLE_REPORT = [
   '',
 ].join('\n');
 
-type Ran = { readonly checked: string[][] };
+const BUNDLED: Record<string, string> = { 'google_checks.xml': GOOGLE_CHECKS };
+
+type Ran = { readonly checked: string[][]; readonly commands: string[] };
 
 function engineAt(root: string, unparsed: string): string {
   const engine = path.join(root, 'engine.cjs');
@@ -48,14 +51,9 @@ function engineAt(root: string, unparsed: string): string {
 }
 
 function javaSpawn(ran: Ran): JavaSpawn {
-  return (command, args, options) => {
-    if (path.basename(command) === 'jar') {
-      if (args[1] === '') {
-        return spawnResult({ status: 1, stderr: 'no jar' });
-      }
-      writeFileSync(path.join(String(options.cwd), 'google_checks.xml'), GOOGLE_CHECKS);
-      return spawnResult({ status: 0 });
-    }
+  const { commands } = ran;
+  return (command, args) => {
+    commands.push(path.basename(command));
     if (args.includes('-version')) {
       return spawnResult({ status: 0, stderr: 'openjdk version "21.0.2" 2024-01-16' });
     }
@@ -66,13 +64,18 @@ function javaSpawn(ran: Ran): JavaSpawn {
   };
 }
 
-function run(unparsed: string, tools: Readonly<Record<string, readonly string[]>>, engine = true) {
+function run(unparsed: string, jar = true, engine = true, entries = BUNDLED) {
   const basedir = projectWith({
     'src/main/java/A.java': 'class A {}\n',
     'src/main/java/B.java': 'class B {}\n',
   });
   const reportDir = path.join(basedir, 'report');
-  const ran: Ran = { checked: [] };
+  const jarPath = path.join(basedir, `checkstyle-${VERSION}.jar`);
+  if (jar) {
+    writeFileSync(jarPath, zipOf(entries));
+  }
+  const tools = jar ? { checkstyle: [jarPath] } : {};
+  const ran: Ran = { checked: [], commands: [] };
   runCheckstyle({
     module: {
       basedir,
@@ -94,18 +97,17 @@ function run(unparsed: string, tools: Readonly<Record<string, readonly string[]>
   return { ran, report: path.join(reportDir, 'checkstyle.xml'), sources };
 }
 
-const TOOLS = { checkstyle: [`/m2/checkstyle-${VERSION}.jar`] };
-
 describe('runCheckstyle', () => {
   it('keeps the engine report and runs no Checkstyle when the engine reads every file', () => {
-    const { ran, report, sources } = run('none', TOOLS);
+    const { ran, report, sources } = run('none');
 
     expect(ran.checked).toEqual([]);
+    expect(ran.commands).toEqual([]);
     expect(readFileSync(report, 'utf8')).toBe(checkstyleXml(VERSION, fileElements(sources, [])));
   });
 
   it('runs Checkstyle on the files the engine leaves and adds the engine files to its report', () => {
-    const { ran, report, sources } = run('B.java', TOOLS);
+    const { ran, report, sources } = run('B.java');
 
     expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
       ['B.java'],
@@ -116,7 +118,7 @@ describe('runCheckstyle', () => {
   });
 
   it('runs Checkstyle on every file when the engine is off', () => {
-    const { ran } = run('none', TOOLS, false);
+    const { ran } = run('none', true, false);
 
     expect(ran.checked.map((files) => files.map((file) => path.basename(file)).toSorted())).toEqual(
       [['A.java', 'B.java']],
@@ -124,6 +126,12 @@ describe('runCheckstyle', () => {
   });
 
   it('fails without a resolved Checkstyle jar to read the Google checks from', () => {
-    expect(() => run('none', {})).toThrow('could not read google_checks.xml from undefined');
+    expect(() => run('none', false)).toThrow('could not read google_checks.xml from undefined');
+  });
+
+  it('fails on a Checkstyle jar that holds no Google checks', () => {
+    expect(() => run('none', true, true, { 'other.xml': '' })).toThrow(
+      /could not read google_checks\.xml from .*checkstyle-13\.5\.0\.jar/u,
+    );
   });
 });

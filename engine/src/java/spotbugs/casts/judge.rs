@@ -85,9 +85,22 @@ fn known_subtypes<'c>(context: &'c Context, of: &str) -> impl Iterator<Item = &'
     context.project.sources.keys().filter(move |class| **class != of && index.is_subtype(class, &of))
 }
 
+/// Whether the type, arrays stripped, is a hidden class or has one among its ancestors: SpotBugs cannot judge such a
+/// pair (even against a JDK target), so it reports no `BC_*` pattern for it.
+fn hidden(context: &Context, kind: &Type) -> bool {
+    let mut innermost = kind;
+    while let Type::Array(element) = innermost {
+        innermost = element;
+    }
+    class_of(innermost).is_some_and(|name| context.resolver.index.touches_hidden(name))
+}
+
 pub fn instanceof(context: &Context, fact: &Fact, target: &Type) -> Option<Verdict> {
     if fact.kind == Type::Null {
         return Some(Verdict { pattern: NULL, priority: 2 });
+    }
+    if hidden(context, &fact.kind) || hidden(context, target) {
+        return None;
     }
     // `instanceof Object` of a value typed `Object` says nothing; of any other type SpotBugs calls it vacuous.
     if matches!(fact.origin, Origin::Element | Origin::Hidden) || (class_of(target) == Some(OBJECT) && class_of(&fact.kind) == Some(OBJECT)) {
@@ -111,6 +124,9 @@ pub struct Checks {
 
 /// The pattern of a cast.
 pub fn cast(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &Checks) -> Option<Verdict> {
+    if hidden(context, &fact.kind) || hidden(context, target) {
+        return None;
+    }
     if matches!(fact.origin, Origin::Element | Origin::Hidden) || fact.kind == Type::Null || subtype(context, &fact.kind, target) {
         return None;
     }

@@ -7,6 +7,7 @@
 //! audited: members, local and anonymous ones by the compiler's numbering, and a class file next to them that no class
 //! of the file accounts for counts as a change too. Code is not compared.
 use super::processor_shapes::{shape_difference, unaccounted};
+use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::compiled::{ACC_STATIC, CompiledClass, shown_parameters};
@@ -52,6 +53,25 @@ pub struct Rewritten {
     pub line: usize,
     pub column: usize,
     pub message: String,
+}
+
+const REWRITTEN: &str = "_Rewritten";
+
+/// `rewritten` as the findings both Error Prone and SpotBugs report: rule `_Rewritten`, placed at the class's name.
+pub(crate) fn rewritten_findings(file: &SourceFile, scope: &FileScope, audited: &[PathBuf], index: &TypeIndex) -> Vec<Finding> {
+    rewritten(file, scope, audited, index)
+        .into_iter()
+        .map(|found| Finding {
+            file: file.path.clone(),
+            line: found.line,
+            column: found.column,
+            rule: REWRITTEN.to_string(),
+            message: found.message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+        })
+        .collect()
 }
 
 /// Every class of the file whose class file differs from its source, or has none, and every class file next to the

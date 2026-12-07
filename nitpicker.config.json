@@ -82,6 +82,11 @@
   "exceptions": [
     {
       "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
+      "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
       "paths": ["scripts/ci/affected-suite.test.mts"],
       "reason": "The test runs the job script under a real node process inside a copy of the sparse checkout the path-only workflows use; an in-process import would resolve files that checkout does not contain and prove nothing."
     },

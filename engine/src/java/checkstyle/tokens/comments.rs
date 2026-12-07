@@ -20,7 +20,8 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     let (content, single) = match node.kind() {
         "line_comment" => (line_content(file, node), true),
         "block_comment" => {
-            let text = file.text_of(node);
+            // As written: Checkstyle splits comment text on `\n` only, so a lone `\r` does not start a line.
+            let text = file.as_written(node.byte_range());
             (
                 text.get(2..text.len().saturating_sub(2).max(2))
                     .unwrap_or("")
@@ -41,8 +42,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
             "'//' must be followed by a whitespace.".to_string(),
         );
     }
-    let lines = content.replace("\r\n", "\n");
-    if todo_format().is_match(&lines).unwrap_or(false) {
+    if todo_format().is_match(&content).unwrap_or(false) {
         report.at(
             line,
             Some(column),
@@ -50,7 +50,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
             "The TODO tag must be written in capitals.".into(),
         );
     }
-    if box_format().is_match(&lines).unwrap_or(false) {
+    if box_format().is_match(&content).unwrap_or(false) {
         let message = "Comment uses box-like repetitive character pattern.".to_string();
         report.at(line, Some(column), &format!("{TODO}#BoxComments"), message);
     }

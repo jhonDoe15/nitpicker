@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { (0, fetch)(a); }, [a]); return <div />; }

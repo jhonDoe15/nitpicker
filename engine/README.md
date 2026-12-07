@@ -49,6 +49,15 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`NITPICKER_JDK`), and takes PMD's `--suppress-marker` from `NP_SUPPRESS_MARKER`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
+- Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
+  inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
+  (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
+  it (an unreadable query, suppress query or path pattern; a function or element name; at run time an attribute
+  pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) gets one `_HandBack` row per file in its scope (message =
+  the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
+  behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
+  parity case changes; `NP_XPATH_VOUCHED_OUT=<file>` writes what one run's rules used. Parity compares file, rule,
+  line and column only; message text is not compared.
 - A file the grammar cannot read in full (`syntaxErrorFiles` in the report) goes back to PMD with the XPath
   rules that cover it, and the engine's findings in it are dropped. Grammar gaps in valid Java are masked before
   parsing, keeping every byte in place (`src/java/grammar/`): an annotation before `...` or after the `|` of a
@@ -58,7 +67,16 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   file broken. So does a literal the grammar accepts but Java rejects (`'ab'`, `"\q"`, a line break after a
   backslash in a string), as it does for PMD and javac.
 - The engine's findings in a file PMD could not read are dropped: PMD reports none there.
-- A project's own PMD ruleset stays with PMD as it is.
+- A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
+  vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise
+  PMD runs every rule, as when the engine is off, and a line on stderr says why.
+- The engine reads class declarations (supertypes, setter-like methods) from the whole compile class path, but
+  SpotBugs only loads the entries it is given. `--spotbugs-classpath <file>` lists those entries; a class whose
+  winning entry is not among them is hidden from the SpotBugs patterns (a source class of the same name replaces
+  it). Without the flag every entry is visible. So far the mutability reads (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`,
+  `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`) use that second view: a hidden type is not mutable and a superclass
+  walk stops at a hidden class. `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
+  the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
   platform, when the engine fails, or when the JDK has no `jmods` folder.
 
@@ -438,23 +456,43 @@ utility class, a private method that only a generated `toString` or delegate cal
 generated code keeps the class around it from being static, as in Error Prone. `tests/fixtures/errorprone-lombok-members`
 comes with its class files. Without class files these differences stay (#2583).
 
-Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine does
-not model these rewrites yet (#2723); with `--lombok` it lists each place as a `_LombokRewrite` row whose message
-names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave that file to Error Prone instead of
-guessing (#2584):
+Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
+three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
+rows for them:
+
+- Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
+  (`src/java/errorprone/lombok_javadoc.rs`). Lombok copies the comment to the accessor and strips the field's own:
+  sections such as `--- GETTER ---`, then `@return` lines for a getter and `@param` lines for the setter kinds, unless
+  the accessor took its text from a section; the new comment reports every position at the start of the field. Which
+  accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
+  the class already has it changes nothing.
+- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
+  a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
+  `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
+  nothing inside it is reported.
+
+Two `lombok.config` keys decide these, read as Lombok reads them from the source file's folder upwards
+(`lombok_config.rs`): `lombok.nonNull.exceptionType` (only the throwing kinds are modelled) and
+`lombok.addSuppressWarnings`. The rest is not modelled; with `--lombok` the engine lists each place as a
+`_LombokRewrite` row whose message names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave
+that file to Error Prone instead of guessing (#2584):
 
 - `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
   try/catch, a try/finally, a synchronized block or lock calls.
-- `NonNull` on a parameter or record component: a null check before the written statements.
+- `NonNull` on a record component, in a type-use position (`String @NonNull []`), on a varargs parameter that gets
+  a check, or with `exceptionType` set to `JDK`, `Guava` or `Assertion`: Error Prone reports on the check Lombok
+  writes at the annotation's position there.
 - `ExtensionMethod` and `Helper`: calls rewritten to static calls or to a helper instance.
-- `Builder.Default` and `Getter(lazy)`: the field's initializer moved into a generated method.
+- `Getter(lazy)`: the field's initializer moved into a generated method.
+- `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
+  `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
 - `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
-- `Javadoc`: a field with a doc comment that gets a getter, setter, wither or builder setter. Lombok copies the
-  comment to the accessor and strips sections and `@param` or `@return` lines from the field's own; Error Prone
-  then reports every finding in that comment at the start of the field. Static fields, and fields Lombok's
-  class-level annotations skip, are not listed, because Lombok writes no accessor for them and leaves their comment
-  alone: names starting with `$`, final fields for `@Setter`, and initialized final fields for `@With` and `@Builder`.
+- `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
+  declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
+  fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for
+  `@Setter`, and initialized final fields for `@With` and `@Builder`.
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
 
@@ -479,27 +517,26 @@ check the engine ran. NullAway stays on Error Prone for these sets, since the co
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
-Measured on 2026-11-27 with the class files and the rewrite rows (#2583, #2584; all ported checks, NullAway off;
-findings same / only Error Prone / only engine / other sentence). The findings only from Error Prone sit on a class
-annotation at the start of a file without a package statement, except one `NonCanonicalType` that does not depend on
-Lombok (#2724); the other sentences are Error Prone fixes printed from positions Lombok moved. Lombok 1.18.36 shares
-the annotations it copies from a field to the accessors and constructors it writes, so Error Prone reports a
-`UnnecessarilyFullyQualified` on a written `@lombok.NonNull` at the generated position: the 12 findings only from
-the engine there. The range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
+Measured on 2026-12-03 with the class files, the modelled rewrites and the rewrite rows (#2583, #2584, #2723; all
+ported checks, NullAway off; findings same / only Error Prone / only engine / other sentence). The findings only from
+Error Prone sit on a class annotation at the start of a file without a package statement, except one
+`NonCanonicalType` that does not depend on Lombok; the one finding only from the engine is a `NonCanonicalType` on
+`a.new B(s) {}`, also not Lombok's (#2724); the other sentences are Error Prone fixes printed from
+positions Lombok moved. Modelling doc comments, `@NonNull` checks and `@Builder.Default` moved 28 files from Error
+Prone to the engine in each version (85 to 57 left). Lombok 1.18.36 shares the annotations it copies from a field to
+the accessors and constructors it writes, so Error Prone reports a `UnnecessarilyFullyQualified` on a written
+`@lombok.NonNull` at the generated position; the range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
 
 | Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings | Inside generated code |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| 1.18.36 | 269 | 85 | 61 | 227 | 1254 / 62 / 12 / 10 | 592 |
-| 1.18.38 | 270 | 85 | 61 | 235 | 1269 / 57 / 0 / 10 | 582 |
-| 1.18.40 | 271 | 85 | 61 | 235 | 1274 / 58 / 0 / 10 | 583 |
-| 1.18.42 | 280 | 85 | 61 | 244 | 1385 / 58 / 0 / 10 | 583 |
-| 1.18.44 | 282 | 85 | 61 | 245 | 1373 / 59 / 0 / 12 | 584 |
-| 1.18.46 | 286 | 85 | 61 | 248 | 1380 / 62 / 0 / 12 | 593 |
-| 1.18.48 | 289 | 85 | 63 | 248 | 1377 / 66 / 0 / 12 | 593 |
+| 1.18.38 | 300 | 57 | 61 | 261 | 1420 / 61 / 1 / 10 | 716 |
+| 1.18.40 | 301 | 57 | 61 | 261 | 1425 / 62 / 1 / 10 | 717 |
+| 1.18.46 | 316 | 57 | 61 | 274 | 1531 / 66 / 1 / 12 | 727 |
+| 1.18.48 | 319 | 57 | 63 | 274 | 1528 / 70 / 1 / 12 | 727 |
 
-Error Prone's own rows on the 351 files that compile alone in all seven (rewrite rows aside) are the same for 1.18.40 and 1.18.42 and for 1.18.44 and
-1.18.46; each other step changes some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, from 1.18.46 to
-1.18.48).
+Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
+and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes
+some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, from 1.18.46 to 1.18.48).
 
 
 ## SpotBugs patterns
@@ -509,9 +546,14 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `NP_SB_ONLY=<pattern,...>` runs some.
 
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
+
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
 below, and the statement patterns of #2113 (see "Statement patterns"). The rest is planned in #2097.
+`EI_EXPOSE_BUF`, `EI_EXPOSE_BUF2`, `EI_EXPOSE_STATIC_BUF2` and `MS_EXPOSE_BUF` (a buffer that wraps or duplicates
+a field, or a field given a buffer over a caller's array) are priority 3 in every shape measured, which `-medium`
+hides, so the engine reports none and SpotBugs no longer runs FindReturnRef (`tests/fixtures/spotbugs/expose_buffers`).
 
 `tests/expected/spotbugs.json` holds what SpotBugs reported for the compiled `tests/fixtures/spotbugs`; each
 fixture folder is one experiment on SpotBugs' behaviour. `parity/spotbugs/run.sh` runs SpotBugs the way a Java
@@ -667,11 +709,24 @@ value that matters, then kept for the run.
 
 An `NP_ALWAYS_NULL` finding carries the place and arguments SpotBugs' SARIF gives (#2509): the local variable, or
 for a field the field under the class of the method that reads it, and the name and method; dereferences on one line
-that name the same place are one finding. A
+that name the same place are one finding. `NP_ALWAYS_NULL` runs on the engine in real runs (SpotBugs'
+FindNullDeref still runs for its other patterns, which are filtered out here), except in Lombok modules.
+`NP_NULL_ON_SOME_PATH` carries the same place and arguments (the local, the field under the class of the reading
+method, or the method when the value has no name) and also runs on the engine in real runs, except in Lombok modules.
+`NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` lists the reading method and names the local or field the result was stored
+in (the first local holding the value, as for the messages), the called method (as the class it is called on, `callee()`)
+for a result used where it is made or a value that met another at a join, and a local named `?` for the copy javac
+keeps of an iterated array, a switched-on string or a locked value; it runs on the engine in real runs too, except in
+Lombok modules. A
 `CT_CONSTRUCTOR_THROW` finding names its constructor the same way, also for what a field initializer throws.
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings of these patterns, all the same):
 
+- A `static final` field of a source file whose initializer is the literal `null` (also a constant of an interface) is
+  null wherever it is read, in its own class or in another file of the run (`tests/fixtures/spotbugs/null_static_final`):
+  `NP_ALWAYS_NULL` for a dereference, `NP_NULL_PARAM_DEREF_NONVIRTUAL` for an argument and
+  `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` for a test. A non-final static, a field without an initializer and a final
+  instance field holding `null` are not reported.
 - Only `@CheckForNull`, or an annotation whose own declaration carries `@CheckForNull` (a nickname, as measured
   with `@TypeQualifierNickname` beside it), marks a method result or a field. `javax.annotation.Nullable` and
   other annotations named `Nullable` that are not such nicknames do nothing. The
@@ -736,6 +791,12 @@ Differences on Elasticsearch `server`, 100:
 | `NP_BOOLEAN_RETURN_NULL` | 10 | 0 | 0 |
 | `NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT` | 2 | 0 | 0 |
 
+A reflective lookup such as `Class.getDeclaredField(name)` starts by requiring a non-null name, so a later null test of `name` is reported as `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` even when the call is inside a `try` that catches `Exception` or `NoSuchFieldException` (fixture `null_reflect_lookup`, recorded from the pinned jar).
+
+`NP_LOAD_OF_KNOWN_NULL_VALUE` runs on the engine in real runs too, at priority 2 with the method as its argument and the local as its place (SpotBugs' `LoadOfKnownNullValue` is no longer run), except in Lombok modules.
+
+`RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE` (priority 1 or 2; SpotBugs shows both as notes), `RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE` (priority 2) and `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` (priority 1 or 2, by the way the test rules out) run on the engine in real runs too, with the tested local or field as the place and SpotBugs' message arguments (`FindNullDeref` still runs for its other patterns), except in Lombok modules.
+
 `NP_BOOLEAN_RETURN_NULL` and `NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT` run on the engine in real runs, with SpotBugs'
 priority and SARIF place (the method; the `equals` parameter); SpotBugs no longer runs `BooleanReturnNull`. The
 other four stay with SpotBugs until Elasticsearch is exact.
@@ -778,7 +839,7 @@ one yet.
 
 `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (`methods/marked_params.rs`, fixtures `null_marked_params`,
 `null_locals`) reports a parameter marked as possibly null that the method dereferences on every path that leaves it
-normally. It is not on in real runs; `spotbugs-engine.mts` does not route it. As measured:
+normally. It runs on the engine in real runs, with the parameter name as its message argument and the parameter as its place (SpotBugs' `NoteUnconditionalParamDerefs` is no longer run), except in Lombok modules. As measured:
 
 - The mark: `@CheckForNull`, a nickname for it, or `@Nonnull(when = MAYBE)` is priority 1; JSR-305 or SpotBugs
   `@Nullable` is priority 2; a plain `@Nullable` that is no nickname says nothing. A parameter without a mark of its
@@ -1011,7 +1072,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is rebuilt but not on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH` and `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
@@ -1547,6 +1608,12 @@ SpotBugs reports nothing inside the members Lombok writes when Lombok marks them
 Lombok does by default from 1.18.34 on (earlier versions only with `lombok.addLombokGeneratedAnnotation = true` in
 a `lombok.config`). Real runs read the version from the `Lombok-Version` line of the jar's manifest, or from the
 declared processor coordinates, and leave a module whose Lombok does not mark them to SpotBugs alone (#2595).
+The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
+1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
+folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
+Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only
+the hand-written classes next to them (`NP_SB_CONTEXT_ROOTS`), unless `analyzeGenerated` is on and they are checked
+like any other source.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 
 - A constructor parameter marked with Lombok's `@NonNull` makes the constructor start with a null check that

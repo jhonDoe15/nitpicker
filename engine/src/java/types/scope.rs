@@ -692,12 +692,13 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it.
+    /// Whether a declaration carries `@CheckForNull` (JSR-305 or SpotBugs) or an annotation that is itself annotated with it
+    /// (a nickname on a class SpotBugs cannot load is no nickname).
     pub fn check_for_null(&self, member: Node) -> bool {
         super::super::helpers::annotation_names(self.file, member).iter().filter(|name| name.contains("Null")).any(|name| {
             let full = self.class_name(member, name);
             full.as_deref().is_some_and(|full| CHECK_FOR_NULL_NAMES.contains(&full))
-                || full.and_then(|class| self.index.get(&class)).is_some_and(|class| class.flags & super::model::flag::CHECK_FOR_NULL != 0)
+                || full.and_then(|class| self.index.get_seen(&class)).is_some_and(|class| class.flags & super::model::flag::CHECK_FOR_NULL != 0)
         })
     }
 
@@ -1203,6 +1204,7 @@ impl<'a> Resolver<'a> {
                             annotations: self.field_annotations(member),
                             guards: self.guard_exprs(member),
                             folded: (info.is_interface || has(member, "final")).then(|| declarator.field("value")).flatten().and_then(|value| self.fold(value)),
+                            null_constant: (info.is_interface || (has(member, "final") && has(member, "static"))) && declarator.field("value").is_some_and(|value| value.kind() == "null_literal"),
                             flags: bits(member) | if info.is_interface { super::model::flag::STATIC | super::model::flag::FINAL } else { 0 },
                         });
                     }
@@ -1223,6 +1225,7 @@ impl<'a> Resolver<'a> {
                             annotations: Vec::new(),
                             guards: self.guard_exprs(member),
                             folded: None,
+                            null_constant: false,
                             flags: super::model::flag::PUBLIC
                                 | super::model::flag::STATIC
                                 | super::model::flag::FINAL
@@ -1336,7 +1339,7 @@ impl<'a> Resolver<'a> {
                 };
                 let name = self.file.text_of(name).to_string();
                 let generic = element(true).unwrap_or(kind.clone());
-                info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
+                info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
                 info.record_components.get_or_insert_with(Vec::new).push(generic.clone());
                 let accessor = plain(&name, Vec::new(), kind.erased());
                 let detail = super::model::Detail { guards: self.guard_exprs(component), ..accessor.detail.clone() };

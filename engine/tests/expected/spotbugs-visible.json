@@ -1,0 +1,1256 @@
+{
+ "mutable": {
+  "patterns": [
+   "EI_EXPOSE_REP",
+   "EI_EXPOSE_REP2",
+   "EI_EXPOSE_STATIC_REP2",
+   "MS_EXPOSE_REP"
+  ],
+  "none": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    14,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    15,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    24,
+    "app.Holder.getSub() may expose internal representation by returning Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    32,
+    "Public static app.Holder.shared() may expose internal representation by returning Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    40,
+    "app.Holder.setShared(Box) may expose internal static state by storing a mutable object into a static field app.Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    14,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    15,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    24,
+    "app.Holder.getSub() may expose internal representation by returning Holder.sub"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    32,
+    "Public static app.Holder.shared() may expose internal representation by returning Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    40,
+    "app.Holder.setShared(Box) may expose internal static state by storing a mutable object into a static field app.Holder.shared"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    16,
+    "new app.Holder(Box, Sub, Date) may expose internal representation by storing an externally mutable object into Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    28,
+    "app.Holder.getWhen() may expose internal representation by returning Holder.when"
+   ],
+   [
+    "app/Holder.java",
+    "MS_EXPOSE_REP",
+    36,
+    "Public static app.Holder.sharedDate() may expose internal representation by returning Holder.sharedDate"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_STATIC_REP2",
+    44,
+    "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
+   ]
+  ]
+ },
+ "duplicate": {
+  "patterns": [
+   "EI_EXPOSE_REP",
+   "EI_EXPOSE_REP2",
+   "EI_EXPOSE_STATIC_REP2",
+   "MS_EXPOSE_REP"
+  ],
+  "none": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    9,
+    "new app.Holder(Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    13,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    9,
+    "new app.Holder(Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    13,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "empty": []
+ },
+ "jdk": {
+  "patterns": [
+   "EI_EXPOSE_REP",
+   "EI_EXPOSE_REP2",
+   "EI_EXPOSE_STATIC_REP2",
+   "MS_EXPOSE_REP"
+  ],
+  "none_engine": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    12,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    11,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    12,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    16,
+    "app.Holder.getDoc() may expose internal representation by returning Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    11,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    16,
+    "app.Holder.getDoc() may expose internal representation by returning Holder.doc"
+   ]
+  ]
+ },
+ "equals_lib": {
+  "patterns": [
+   "EQ_DOESNT_OVERRIDE_EQUALS",
+   "EQ_COMPARETO_USE_OBJECT_EQUALS",
+   "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS"
+  ],
+  "none": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub doesn't override lib.Base.equals(Object)"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub2 doesn't override lib.Base2.equals(Object)"
+   ],
+   [
+    "app/Sub3.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Sub3.equals(Object) checks for operand being a lib.Other"
+   ],
+   [
+    "app/Sub4.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    1,
+    "app.Sub4.equals(Object) checks for operand being a Plain"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub doesn't override lib.Base.equals(Object)"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_DOESNT_OVERRIDE_EQUALS",
+    1,
+    "app.Sub2 doesn't override lib.Base2.equals(Object)"
+   ],
+   [
+    "app/Sub3.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Sub3.equals(Object) checks for operand being a lib.Other"
+   ],
+   [
+    "app/Sub4.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    1,
+    "app.Sub4.equals(Object) checks for operand being a Plain"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Plain.java",
+    "EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS",
+    2,
+    "app.Plain.equals(Object) checks for operand being a String"
+   ],
+   [
+    "app/PlainCmp.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.PlainCmp defines compareTo(PlainCmp) and uses Object.equals()"
+   ],
+   [
+    "app/Sub2.java",
+    "EQ_COMPARETO_USE_OBJECT_EQUALS",
+    2,
+    "app.Sub2 defines compareTo(Sub2) and uses Object.equals()"
+   ]
+  ]
+ },
+ "hiding_lib": {
+  "patterns": [
+   "HSM_HIDING_METHOD"
+  ],
+  "none": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ],
+   [
+    "app/Sub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'Sub' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ],
+   [
+    "app/Sub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'Sub' hides a method in class 'Base'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainSub.java",
+    "HSM_HIDING_METHOD",
+    2,
+    "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
+   ]
+  ]
+ },
+ "clone_lib": {
+  "patterns": [
+   "CN_IDIOM",
+   "CN_IDIOM_NO_SUPER_CALL",
+   "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE"
+  ],
+  "none": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IDIOM_NO_SUPER_CALL",
+    2,
+    "app.SubB.clone() does not call super.clone()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IDIOM_NO_SUPER_CALL",
+    2,
+    "app.SubB.clone() does not call super.clone()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubA.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.SubA defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.SubB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubD.java",
+    "CN_IDIOM",
+    2,
+    "Class app.SubD implements Cloneable but does not define or use clone method"
+   ]
+  ]
+ },
+ "iterator_lib": {
+  "patterns": [
+   "IT_NO_SUCH_ELEMENT"
+  ],
+  "none": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/Sub.java",
+    "IT_NO_SUCH_ELEMENT",
+    5,
+    "app.Sub.next() cannot throw NoSuchElementException"
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/Sub.java",
+    "IT_NO_SUCH_ELEMENT",
+    5,
+    "app.Sub.next() cannot throw NoSuchElementException"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ]
+  ]
+ },
+ "map_lib": {
+  "patterns": [
+   "WMI_WRONG_MAP_ITERATOR"
+  ],
+  "none": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    5,
+    "app.N6.viaBag(Bag) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ],
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    5,
+    "app.N6.viaBag(Bag) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ],
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ]
+ },
+ "calendar_lib": {
+  "patterns": [
+   "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+   "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+   "STCAL_STATIC_CALENDAR_INSTANCE",
+   "STCAL_INVOKE_ON_STATIC_CALENDAR_INSTANCE"
+  ],
+  "none": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.F is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    8,
+    "Call to method of static java.text.DateFormat in app.N7.viaFmt()"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.F is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    8,
+    "Call to method of static java.text.DateFormat in app.N7.viaFmt()"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ]
+ },
+ "serial_lib": {
+  "patterns": [
+   "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+   "SE_BAD_FIELD"
+  ],
+  "none": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field thing"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field shape"
+   ],
+   [
+    "app/HolderSub.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HolderSub defines non-transient non-serializable instance field t"
+   ],
+   [
+    "app/HoldsCmp.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HoldsCmp defines non-transient non-serializable instance field c"
+   ],
+   [
+    "app/MyCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    2,
+    "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/MyCmp2.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    1,
+    "app.MyCmp2 implements Comparator but not Serializable"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field thing"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field shape"
+   ],
+   [
+    "app/HolderSub.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HolderSub defines non-transient non-serializable instance field t"
+   ],
+   [
+    "app/HoldsCmp.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HoldsCmp defines non-transient non-serializable instance field c"
+   ],
+   [
+    "app/MyCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    2,
+    "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/MyCmp2.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    1,
+    "app.MyCmp2 implements Comparator but not Serializable"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ]
+ },
+ "np_lib": {
+  "patterns": [
+   "NP_BOOLEAN_RETURN_NULL",
+   "NP_OPTIONAL_RETURN_NULL",
+   "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+   "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE"
+  ],
+  "none": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    3,
+    "Possible null pointer dereference in app.Caller.direct(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    4,
+    "Possible null pointer dereference in app.Caller.stored(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Caller2.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    1,
+    "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    3,
+    "Possible null pointer dereference in app.Caller.direct(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    4,
+    "Possible null pointer dereference in app.Caller.stored(Repo) due to return value of called method"
+   ],
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Caller2.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    1,
+    "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Caller.java",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    5,
+    "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/PlainBool.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.PlainBool.isOk() has Boolean return type and returns explicit null"
+   ],
+   [
+    "app/Sub.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    2,
+    "app.Sub.isOk() has Boolean return type and returns explicit null"
+   ],
+   [
+    "app/Sub2.java",
+    "NP_BOOLEAN_RETURN_NULL",
+    1,
+    "app.Sub2.isOk() has Boolean return type and returns explicit null"
+   ]
+  ]
+ },
+ "annotation_lib": {
+  "patterns": [
+   "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION"
+  ],
+  "none": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    3,
+    "Use of reflection to check for the presence the annotation lib.Mark which doesn't have runtime retention, in app.N10.viaLib()"
+   ],
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    3,
+    "Use of reflection to check for the presence the annotation lib.Mark which doesn't have runtime retention, in app.N10.viaLib()"
+   ],
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N10.java",
+    "DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION",
+    4,
+    "Use of reflection to check for the presence the annotation app.Local which doesn't have runtime retention, in app.N10.viaLocal()"
+   ]
+  ]
+ },
+ "cast_singleton_lib": {
+  "patterns": [
+   "BC_UNCONFIRMED_CAST",
+   "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE",
+   "BC_IMPOSSIBLE_CAST",
+   "BC_IMPOSSIBLE_DOWNCAST",
+   "BC_IMPOSSIBLE_DOWNCAST_OF_TOARRAY",
+   "BC_IMPOSSIBLE_INSTANCEOF",
+   "BC_VACUOUS_INSTANCEOF",
+   "BC_BAD_CAST_TO_ABSTRACT_COLLECTION",
+   "BC_BAD_CAST_TO_CONCRETE_COLLECTION",
+   "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+   "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+   "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+   "SING_SINGLETON_IMPLEMENTS_CLONEABLE"
+  ],
+  "none": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    3,
+    "Impossible cast from lib.Base to lib.Other in app.N11.impossible()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    4,
+    "instanceof will always return false in app.N11.impossibleInstanceof(), since a lib.Base cannot be a lib.Other"
+   ],
+   [
+    "app/N11.java",
+    "BC_VACUOUS_INSTANCEOF",
+    6,
+    "instanceof will always return true for all non-null values in app.N11.vacuous(Sub), since all app.Sub are instances of lib.Base"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    7,
+    "Unchecked/unconfirmed cast from lib.Base to app.Sub in app.N11.fromBase(Base)"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    10,
+    "Unchecked/unconfirmed cast from app.Sub to Runnable in app.N11.sideways(Sub)"
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+    2,
+    "Class (app.Single) using singleton design pattern directly or indirectly implements Serializable interface."
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+    2,
+    "Class (app.Single) using singleton design pattern indirectly implements Cloneable interface."
+   ]
+  ],
+  "listed": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    3,
+    "Impossible cast from lib.Base to lib.Other in app.N11.impossible()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    4,
+    "instanceof will always return false in app.N11.impossibleInstanceof(), since a lib.Base cannot be a lib.Other"
+   ],
+   [
+    "app/N11.java",
+    "BC_VACUOUS_INSTANCEOF",
+    6,
+    "instanceof will always return true for all non-null values in app.N11.vacuous(Sub), since all app.Sub are instances of lib.Base"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    7,
+    "Unchecked/unconfirmed cast from lib.Base to app.Sub in app.N11.fromBase(Base)"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ],
+   [
+    "app/N11.java",
+    "BC_UNCONFIRMED_CAST",
+    10,
+    "Unchecked/unconfirmed cast from app.Sub to Runnable in app.N11.sideways(Sub)"
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+    2,
+    "Class (app.Single) using singleton design pattern directly or indirectly implements Serializable interface."
+   ],
+   [
+    "app/Single.java",
+    "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+    2,
+    "Class (app.Single) using singleton design pattern indirectly implements Cloneable interface."
+   ]
+  ],
+  "empty": [
+   [
+    "app/Eq.java",
+    "BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS",
+    2,
+    "Equals method for app.Eq assumes the argument is of type Eq"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_CAST",
+    8,
+    "Impossible cast from app.N11$SA to app.N11$SB in app.N11.controlCast()"
+   ],
+   [
+    "app/N11.java",
+    "BC_IMPOSSIBLE_INSTANCEOF",
+    9,
+    "instanceof will always return false in app.N11.controlInstanceof(), since a app.N11$SA cannot be a app.N11$SB"
+   ]
+  ]
+ },
+ "unread_naming_lib": {
+  "patterns": [
+   "URF_UNREAD_FIELD",
+   "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+   "NM_CLASS_NOT_EXCEPTION"
+  ],
+  "none": [
+   [
+    "app/BarException.java",
+    "NM_CLASS_NOT_EXCEPTION",
+    2,
+    "Class app.BarException is not derived from an Exception, even though it is named as such"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ]
+  ],
+  "listed": [
+   [
+    "app/BarException.java",
+    "NM_CLASS_NOT_EXCEPTION",
+    2,
+    "Class app.BarException is not derived from an Exception, even though it is named as such"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.PlainSub.note"
+   ],
+   [
+    "app/PlainSub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.PlainSub.shown"
+   ],
+   [
+    "app/Sub.java",
+    "URF_UNREAD_FIELD",
+    2,
+    "Unread field: app.Sub.note"
+   ],
+   [
+    "app/Sub.java",
+    "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD",
+    2,
+    "Unread public/protected field: app.Sub.shown"
+   ]
+  ]
+ },
+ "taint_lib": {
+  "patterns": [
+   "SQL_INJECTION_SPRING_JDBC"
+  ],
+  "none": [
+   [
+    "app/Leaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/Leaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Leaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/Leaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ]
+ }
+}

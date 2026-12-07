@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +36,10 @@ function script(file: string, lines: readonly string[]): string {
 
 // A SpotBugs that records the arguments of every run and writes its report, and an engine that
 // writes an empty report or, when asked, fails.
-function runWith(engineFails: boolean): { readonly runs: string[][]; readonly reportDir: string } {
+function runWith(
+  engineFails: boolean,
+  extraEnvironment: Record<string, string> = {},
+): { readonly runs: string[][]; readonly reportDir: string; readonly external: string } {
   const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-run-'));
   roots.push(basedir);
   const java = path.join(basedir, 'jdk/bin/java');
@@ -52,6 +63,9 @@ function runWith(engineFails: boolean): { readonly runs: string[][]; readonly re
   mkdirSync(classes, { recursive: true });
   writeFileSync(path.join(source, 'A.java'), 'class A {}');
   writeFileSync(path.join(classes, 'A.class'), '');
+  // A class directory stands in for an external jar: an empty file would read as a jar of unknown content.
+  const external = path.join(basedir, 'repository/lib-classes');
+  mkdirSync(external, { recursive: true });
   const reportDir = path.join(basedir, 'report');
   mkdirSync(reportDir);
   vi.stubEnv('JAVA_HOME', path.join(basedir, 'jdk'));
@@ -61,29 +75,40 @@ function runWith(engineFails: boolean): { readonly runs: string[][]; readonly re
     tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
     configs: {},
     engine: {
-      compileClasspath: [],
+      compileClasspath: [external],
       environment: {
         JAVA_HOME: path.join(basedir, 'jdk'),
         NITPICKER_ENGINE: engine,
         FAKE_ENGINE_FAILS: engineFails ? 'yes' : 'no',
+        ...extraEnvironment,
       },
     },
   });
-  const runs = readFileSync(log, 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => textsOf(parseJson(line)));
-  return { runs, reportDir };
+  const recorded = existsSync(log) ? readFileSync(log, 'utf8').trim() : '';
+  const runs = recorded === '' ? [] : recorded.split('\n').map((line) => textsOf(parseJson(line)));
+  return { runs, reportDir, external };
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
-  it('starts SpotBugs while the engine runs, filtering the engine patterns without omitting detectors', () => {
+  it('starts SpotBugs while the engine runs, omitting the detectors the engine took over after the plugin list', () => {
     const { runs, reportDir } = runWith(false);
 
     expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain('-omitVisitors');
-    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    const [first = []] = runs;
+    expect(first[first.indexOf('-pluginList') + 2]).toBe('-omitVisitors');
+    expect(first.filter((argument) => argument.endsWith('spotbugs-engine-exclude.xml'))).toEqual([
+      path.join(reportDir, 'spotbugs-engine-exclude.xml'),
+    ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+  });
+
+  it('hands the engine the whole compile class path and the SpotBugs view of it, empty for a single module', () => {
+    const { reportDir, external } = runWith(false);
+
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-classpath.txt'), 'utf8')).toBe(
+      external,
+    );
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
   it('runs SpotBugs again with every pattern when the engine fails', () => {
@@ -93,5 +118,23 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
     expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
     expect(runs[1]).not.toContain('-omitVisitors');
+  });
+
+  it('starts no SpotBugs when the engine covers every enabled detector', () => {
+    const { runs, reportDir } = runWith(false, {
+      NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow',
+    });
+
+    expect(runs).toEqual([]);
+    expect(readFileSync(path.join(reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+  });
+
+  it('runs SpotBugs once with every pattern when the engine covering the detectors fails', () => {
+    const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
+    expect(runs[0]).not.toContain('-omitVisitors');
   });
 });

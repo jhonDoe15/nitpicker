@@ -45,10 +45,10 @@ fn unsafe_type(context: &Context, kind: &Type) -> Option<&'static str> {
     }
     let Type::Class(name, _) = kind else { return None };
     let index = context.resolver.index;
-    if index.is_subtype(&name, FORMAT) {
+    if index.is_subtype_seen(&name, FORMAT) {
         return Some(FORMAT);
     }
-    index.is_subtype(&name, CALENDAR).then_some(CALENDAR)
+    index.is_subtype_seen(&name, CALENDAR).then_some(CALENDAR)
 }
 
 fn body_of(class: Node) -> Option<Node> {

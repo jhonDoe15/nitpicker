@@ -93,7 +93,7 @@ pub fn may_hold_null<'c, 'a>(shared: &Shared<'c, 'a>, class: &'c str, body: Node
                         .is_some_and(|call| shared.marked(&call))
             }
             "identifier" | "field_access" => {
-                finder.of(node).is_some_and(|path| finder.all[path].checked)
+                finder.of(node).is_some_and(|path| finder.all[path].checked || finder.all[path].null_constant)
             }
             _ => false,
         };
@@ -120,9 +120,11 @@ pub struct Test {
     /// `Some(true)`: null where the test holds. `None`: only known not to be null where it holds (`instanceof`).
     pub null_holds: Option<bool>,
     pub node: usize,
+    /// Where the test starts in the source.
+    pub at: usize,
     /// Bindings of a record pattern in an `instanceof` that narrow the component's type: known not to be null where
     /// the test holds, as the type test is false for null.
-    pub binds: Vec<usize>,
+    pub binds: Vec<(usize, Option<String>)>,
 }
 
 /// What is shared by the bodies of one file.
@@ -435,9 +437,15 @@ pub struct Unit<'c, 'a> {
     /// The last resource of an empty try-with-resources: step id -> (path, try body).
     pub resource_checks: HashMap<usize, (usize, Node<'a>)>,
     /// The calls whose result is taken as possibly null.
-    pub nullable_calls: HashSet<usize>,
+    pub nullable_calls: HashMap<usize, String>,
     /// Calls that never return null, with the name SpotBugs gives the method.
     pub nonnull_calls: HashMap<usize, String>,
+    /// The call or `new` that produces a value known not to be null, as SpotBugs' places name it: the variable
+    /// holding such a value is named under that callee. Filled when reporting.
+    pub producers: HashMap<usize, String>,
+    /// Each assignment of a call's result to a variable: the variable, where the call ends, and the callee as
+    /// `producer_label` names it. A later test of the variable is named under the latest one before it.
+    pub made: Vec<(usize, usize, String)>,
     /// Calls that hand a value to a parameter the callee dereferences, keyed by the node a site points at:
     /// the pattern for a value that is certainly null (`NP_NULL_PARAM_DEREF_NONVIRTUAL` for a call that cannot be
     /// redirected, `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for one that can) and the callee as SpotBugs names it.
@@ -490,8 +498,10 @@ impl<'c, 'a> Unit<'c, 'a> {
             effects: Vec::new(),
             tests: Vec::new(),
             resource_checks: HashMap::new(),
-            nullable_calls: HashSet::new(),
+            nullable_calls: HashMap::new(),
             nonnull_calls: HashMap::new(),
+            producers: HashMap::new(),
+            made: Vec::new(),
             parameter_calls: HashMap::new(),
             reads: HashMap::new(),
             parameters: Vec::new(),
@@ -552,10 +562,14 @@ impl<'c, 'a> Unit<'c, 'a> {
                     call.method.name
                 )
             };
-            unit.nonnull_calls = called
-                .filter(|(_, call)| shared.never_null(call))
-                .map(|(step, call)| (step, named(&call)))
-                .collect();
+            let never: Vec<_> = called.filter(|(_, call)| shared.never_null(call)).collect();
+            if mode == Mode::Report {
+                for (step, call) in &never {
+                    let label = unit.producer_label(shared, call);
+                    unit.producers.insert(*step, label);
+                }
+            }
+            unit.nonnull_calls = never.into_iter().map(|(step, call)| (step, named(&call))).collect();
         }
         let paths = &unit.finder.all;
         unit.of_this = (0..paths.len())
@@ -658,13 +672,14 @@ impl<'c, 'a> Unit<'c, 'a> {
             compared,
             null_holds,
             node: node.id(),
+            at: node.start_byte(),
             binds,
         })
     }
 
     /// The paths of the variables a record pattern binds with a type narrower than its component's: javac checks
     /// the component's value with `instanceof`, so a variable that holds one is never null.
-    fn narrowed_bindings(&mut self, test: Node<'a>) -> Vec<usize> {
+    fn narrowed_bindings(&mut self, test: Node<'a>) -> Vec<(usize, Option<String>)> {
         let mut names = Vec::new();
         crate::engine::source::walk(test, |part| {
             if part.kind() != "record_pattern_component" {
@@ -679,10 +694,11 @@ impl<'c, 'a> Unit<'c, 'a> {
                 _ => false,
             };
             if narrowed {
-                names.push(self.text(*name).to_string());
+                let accessor = resolver.record_accessor(part).map(|(owner, read)| crate::java::spotbugs::idioms::called(self.finder.context, &owner, &read, &[]));
+                names.push((self.text(*name).to_string(), accessor));
             }
         });
-        names.iter().map(|name| self.finder.local(name)).collect()
+        names.into_iter().map(|(name, accessor)| (self.finder.local(&name), accessor)).collect()
     }
 
     fn instance_access(&self, access: Node<'a>) -> bool {
@@ -762,7 +778,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         }
         let mut found = false;
         crate::engine::source::walk(argument, |node| {
-            found |= node.kind() == "null_literal" || self.nullable_calls.contains(&node.id());
+            found |= node.kind() == "null_literal" || self.nullable_calls.contains_key(&node.id());
         });
         found || self.reads_any(argument, wanted)
     }
@@ -786,7 +802,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             Mode::Dereferences => self.parameters.iter().copied().collect(),
             _ => {
                 let mut start: HashSet<usize> = (0..self.finder.all.len())
-                    .filter(|path| self.finder.all[*path].checked)
+                    .filter(|path| self.finder.all[*path].checked || self.finder.all[*path].null_constant)
                     .collect();
                 start.extend(self.tests.iter().flatten().map(|test| test.path));
                 start.extend(self.effects.iter().flatten().flatten().filter_map(|effect| match effect {
@@ -811,7 +827,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if let Some(from) = from.filter(|_| nulls && !hit) {
                     crate::engine::source::walk(from, |node| {
                         hit |= node.kind() == "null_literal"
-                            || self.nullable_calls.contains(&node.id())
+                            || self.nullable_calls.contains_key(&node.id())
                     });
                 }
                 if hit {
@@ -873,9 +889,8 @@ impl<'c, 'a> Unit<'c, 'a> {
         }
     }
 
-    /// The callee as SpotBugs names it in a message: the class the call is made on (not the one that declares the
-    /// method), without the package of the class the body belongs to, and without that class itself for its own methods.
-    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+    /// The callee as SpotBugs' places name it: the class the call is made on (not the one that declares the method).
+    fn callee_label(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
         let context = shared.context;
         let index = context.resolver.index;
         let on = match &call.receiver {
@@ -885,7 +900,37 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             _ => call.declaring.clone(),
         };
-        let label = crate::java::spotbugs::idioms::called(context, &on, &call.method.name, &call.method.parameters);
+        crate::java::spotbugs::idioms::called(context, &on, &call.method.name, &call.method.parameters)
+    }
+
+    /// Notes a variable assigned the result of a call, for the place of a later test of it.
+    fn note_made(&mut self, shared: &Shared<'c, 'a>, to: usize, from: Option<Node<'a>>) {
+        let Some(call) = from.map(strip).filter(|from| from.kind() == "method_invocation") else { return };
+        if self.mode != Mode::Report {
+            return;
+        }
+        if let Some(resolved) = self.finder.context.resolver.resolve_call(call) {
+            let label = self.producer_label(shared, &resolved);
+            self.made.push((to, call.end_byte(), label));
+        }
+    }
+
+    /// The callee a variable holding a call's result is named under: `callee_label`, except that a method every
+    /// object has (`toString`) called on an interface is named on `Object`.
+    fn producer_label(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+        let context = shared.context;
+        let interface = matches!(&call.receiver, Type::Class(name, _) if context.resolver.index.get(name.split('&').next().unwrap_or(name)).is_some_and(|info| info.is_interface));
+        if interface && call.declaring == "java.lang.Object" {
+            return crate::java::spotbugs::idioms::called(context, &call.declaring, &call.method.name, &call.method.parameters);
+        }
+        self.callee_label(shared, call)
+    }
+
+    /// The callee as SpotBugs names it in a message: `callee_label` without the package of the class the body
+    /// belongs to, and without that class itself for its own methods.
+    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+        let context = shared.context;
+        let label = self.callee_label(shared, call);
         let own = crate::java::spotbugs::names::binary(context, self.finder.class);
         let package = crate::java::spotbugs::names::package_of(&own);
         let (new, rest) = match label.strip_prefix("new ") {
@@ -1051,7 +1096,8 @@ impl<'c, 'a> Unit<'c, 'a> {
                         self.passed(call, step, name, &found, waiting);
                     }
                     if shared.marked(call) {
-                        self.nullable_calls.insert(step.id());
+                        let label = self.callee_label(shared, call);
+                        self.nullable_calls.insert(step.id(), label);
                     } else {
                         called.push((step.id(), call.clone()));
                     }
@@ -1067,6 +1113,10 @@ impl<'c, 'a> Unit<'c, 'a> {
             "object_creation_expression" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
                     self.passed(&call, step, step, &found, waiting);
+                    if self.mode == Mode::Report {
+                        let label = self.producer_label(shared, &call);
+                        self.producers.insert(step.id(), label);
+                    }
                 }
                 if hands_this(&arguments(step)) {
                     found.push(Effect::Invalidate);
@@ -1134,6 +1184,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     }
                     if let Some(to) = self.finder.of(left) {
                         found.push(self.assign(to, right.filter(|_| plain)));
+                        self.note_made(shared, to, right.filter(|_| plain));
                     }
                 }
             }
@@ -1153,6 +1204,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                         .child_by_field_name("value")
                         .filter(|_| step.kind() != "enhanced_for_statement");
                     found.push(self.assign(to, from));
+                    self.note_made(shared, to, from);
                     if step.kind() == "resource" {
                         if let Some(body) = empty_try_resource(step) {
                             self.resource_checks.insert(step.id(), (to, body));

@@ -1,0 +1,1 @@
+import { useEffect } from './effects'; function Panel({ a }) { useEffect(() => { fetch(a); }, [a]); return <div />; }

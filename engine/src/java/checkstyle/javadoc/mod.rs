@@ -52,7 +52,25 @@ pub struct Parsed {
     pub root: JNode,
 }
 
-pub type Result<T> = std::result::Result<T, ()>;
+/// Why a comment did not parse. `At` and the two open-construct shapes are the ones Checkstyle reports as a
+/// parse error of the comment itself, so the checks answer them with its text; everything else is a comment the
+/// engine cannot read the way Checkstyle does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    Other,
+    /// A parse error at one character: its line, its UTF-16 column and Checkstyle's wording of the error.
+    At {
+        line: usize,
+        col: usize,
+        details: String,
+    },
+    /// An inline tag `{@...` that the comment ends inside.
+    OpenInlineTag,
+    /// A `<!--` that the comment ends inside.
+    OpenHtmlComment,
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn parse(body: &str, line: usize, col: usize) -> Result<Parsed> {
     let toks = tokens::tokens(body, line, col);
@@ -60,6 +78,7 @@ pub fn parse(body: &str, line: usize, col: usize) -> Result<Parsed> {
         toks: &toks,
         elements: Default::default(),
         inline: Default::default(),
+        open: Default::default(),
     };
     let children = parser.javadoc()?;
     let mut root = JNode::branch("JAVADOC_CONTENT", children);
@@ -74,6 +93,8 @@ pub struct Parser<'t> {
     pub toks: &'t [Tok],
     pub elements: std::cell::RefCell<std::collections::HashMap<usize, Result<Element>>>,
     pub inline: std::cell::Cell<usize>,
+    /// How many balanced elements the parse is inside of, within the current inline tag or description.
+    pub open: std::cell::Cell<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -109,7 +130,7 @@ impl Parser<'_> {
         let (mut nodes, mut at) = self.content(0, Stop::Block)?;
         while at < self.toks.len() {
             if !self.block_tag_at(at) {
-                return Err(());
+                return Err(Error::Other);
             }
             let (tag, trailing, next) = self.block_tag(at)?;
             nodes.push(tag);
@@ -138,9 +159,10 @@ impl Parser<'_> {
                     nodes.push(node);
                     at = next;
                 }
+                Some('<') if self.nameless_end_at(at) => return Err(self.end_tag_error(at, false)),
                 Some('<') if self.end_tag_at(at) => {
                     if stop == Stop::Block {
-                        return Err(());
+                        return Err(self.end_tag_error(at, true));
                     }
                     break;
                 }

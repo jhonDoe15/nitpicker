@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); useEffect(() => { function sync() { setX(a * 2); } sync(); }, [a]); return <div />; }

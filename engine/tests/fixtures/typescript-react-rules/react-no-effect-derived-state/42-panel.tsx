@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); useLayoutEffect(() => { setX(a); }, [a]); return <div />; }

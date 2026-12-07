@@ -64,17 +64,17 @@ pub fn parse(path: &PathBuf, language: &dyn Language) -> Option<SourceFile> {
 }
 
 pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option<super::encoding::Charset>) -> Option<SourceFile> {
-    let text = super::source::read_text_in(path, encoding)?;
+    let (text, lone_returns) = super::source::read_source(path, encoding)?;
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names })
+    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns })
 }
 
 pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
     let Some(text) = language.outline(&file) else { return Some(file) };
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: file.path, text, tree, names })
+    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new() })
 }
 
 pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {

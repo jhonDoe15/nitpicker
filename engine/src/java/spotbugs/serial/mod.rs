@@ -68,12 +68,12 @@ pub fn check(context: &Context, shape: &Shape) {
     let index = context.resolver.index;
     let kind = shape.class.kind();
     let shaped = matches!(kind, "class_declaration" | "object_creation_expression" | "enum_constant") && !has_modifier(shape.class, "abstract");
-    if !shaped || !context.wants(PATTERNS) || !index.is_subtype(&shape.own, SERIALIZABLE) || index.is_subtype(&shape.own, "java.io.Externalizable") {
+    if !shaped || !context.wants(PATTERNS) || !index.is_subtype_seen(&shape.own, SERIALIZABLE) || index.is_subtype_seen(&shape.own, "java.io.Externalizable") {
         return;
     }
     let transient = fields(shape).any(|(member, _)| has_modifier(member, "transient"));
     let versioned = versioned(context, shape);
-    let throwable = index.is_subtype(&shape.own, "java.lang.Throwable");
+    let throwable = index.is_subtype_seen(&shape.own, "java.lang.Throwable");
     let binary = names::binary(context, &shape.own);
     let named = kind == "class_declaration";
     if let Some(first) = shape.first_line.filter(|_| transient && !versioned && !throwable && named) {

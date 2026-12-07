@@ -2,6 +2,8 @@
 
 Runs PMD with the XPath rules of a rule list and writes what it reports as a sorted list of
 [file, rule, line, column]. A rule whose query fails on a file is listed as "!<rule>" at 0:0, and a file PMD cannot read as "!parse".
+A rule whose violationSuppressXPath fails is told apart by the expression in PMD's error (it has no Rule= there)
+and listed once per file, although PMD reports it once per finding it could not decide on and drops only those findings.
 A row PMD reports twice is listed twice.
 PMD_CLASSPATH holds the class path of the PMD command line (PMD 7).
 """
@@ -38,9 +40,17 @@ rows = []
 for file in found["files"]:
     for seen in file["violations"]:
         rows.append((os.path.relpath(file["filename"], root), seen["rule"], seen["beginline"], seen["begincolumn"]))
+suppressing = {rule["suppress"]: rule["name"] for rule in rules if rule.get("suppress")}
+suppress_failed = set()
 for trouble in found.get("processingErrors", []):
-    rule = re.search(r"Rule=([^\]]+)\]", trouble.get("detail", ""))
-    failed = "!" + rule.group(1) if rule else "!parse"
-    rows.append((os.path.relpath(trouble["filename"], root), failed, 0, 0))
+    detail = trouble.get("detail", "")
+    rule = re.search(r"Rule=([^\]]+)\]", detail)
+    expression = re.search(r"\[3:Expression=(.*?)\]\n\t\[4:", detail, re.S)
+    file = os.path.relpath(trouble["filename"], root)
+    if not rule and expression and expression.group(1) in suppressing:
+        suppress_failed.add((file, "!" + suppressing[expression.group(1)], 0, 0))
+        continue
+    rows.append((file, "!" + rule.group(1) if rule else "!parse", 0, 0))
+rows.extend(suppress_failed)
 open(out, "w").write("[\n" + ",\n".join(json.dumps(row) for row in sorted(rows)) + "\n]\n")
 print(len(rows), "rows")

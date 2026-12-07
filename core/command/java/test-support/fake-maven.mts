@@ -1,6 +1,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
+import { GOOGLE_CHECKS } from './fake-jdk.mts';
 
 type MavenAnswer = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
@@ -15,9 +17,30 @@ function toolClasspaths(argumentsList: readonly string[]): void {
   touch(jar);
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      touch(path.join(directory, entry.name, 'classpath.txt'), jar);
+      const own =
+        entry.name === 'checkstyle' ? checkstyleJar(path.join(directory, entry.name)) : jar;
+      touch(path.join(directory, entry.name, 'classpath.txt'), own ?? jar);
     }
   }
+}
+
+function checkstyleJar(directory: string): string | undefined {
+  const pom = path.join(directory, 'pom.xml');
+  const version = existsSync(pom)
+    ? /<groupId>com\.puppycrawl\.tools<\/groupId><artifactId>checkstyle<\/artifactId>\s*<version>([^<]+)</u.exec(
+        readFileSync(pom, 'utf8'),
+      )?.[1]
+    : undefined;
+  if (version === undefined) {
+    return undefined;
+  }
+  const base = path.resolve(directory, '../..');
+  const jar = path.resolve(base, `checkstyle-${version}.jar`);
+  if (!jar.startsWith(base + path.sep)) {
+    return undefined;
+  }
+  writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
+  return jar;
 }
 
 function classesOf(sourceRoot: string, classesRoot: string): void {

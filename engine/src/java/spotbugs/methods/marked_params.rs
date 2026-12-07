@@ -23,7 +23,7 @@ const NULLABLE_NAMES: &[&str] = &["javax.annotation.Nullable", "edu.umd.cs.findb
 /// The priority of a mark written as the full names of annotations, if any of them is one SpotBugs reads.
 fn priority_of(context: &Context, names: &[String]) -> Option<u8> {
     let high = names.iter().any(|name| {
-        CHECK_FOR_NULL_NAMES.contains(&name.as_str()) || context.resolver.index.get(name).is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
+        CHECK_FOR_NULL_NAMES.contains(&name.as_str()) || context.resolver.index.get_seen(name).is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
     });
     if high {
         Some(1)
@@ -98,6 +98,6 @@ pub fn marked_nullable<'a>(context: &Context<'a>, own: &str, declaration: Node<'
     for (at, parameter, priority) in marked.into_iter().filter(|(at, ..)| *at < 64 && bits & (1 << at) != 0) {
         let name = parameter.child_by_field_name("name").or_else(|| named_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))).map_or("?", |name| context.text(name));
         let message = format!("{name} must be non-null but is marked as nullable");
-        context.report_placed(PATTERN, first, context.line(first), message, place::variable(&label, name), priority);
+        context.report_listed(PATTERN, first, context.line(first), message, place::variable(&label, name), priority, vec![name.to_string()]);
     }
 }

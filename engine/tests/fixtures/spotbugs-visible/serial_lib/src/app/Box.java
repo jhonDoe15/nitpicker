@@ -1,0 +1,1 @@
+package app; public class Box implements java.io.Serializable { private static final long serialVersionUID = 1L; private Payload p; public Box(Payload p) { this.p = p; } public Payload p() { return p; } }

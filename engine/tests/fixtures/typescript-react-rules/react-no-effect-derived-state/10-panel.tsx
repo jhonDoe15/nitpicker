@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const [x, setX] = useState(0); Preact.useEffect(() => { setX(a); }, [a]); return <div />; }

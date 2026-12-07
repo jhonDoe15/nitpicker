@@ -2829,6 +2829,7 @@ dereferences	java.lang.Character.UnicodeBlock	forName	java.lang.String	1
 dereferences	java.lang.Character.UnicodeScript	forName	java.lang.String	1
 dereferences	java.lang.Class	asSubclass	java.lang.Class	1
 dereferences	java.lang.Class	getAnnotation	java.lang.Class	1
+dereferences	java.lang.Class	getDeclaredField	java.lang.String	1
 dereferences	java.lang.Class	getDeclaredMethod	java.lang.String,java.lang.Class[]	1
 dereferences	java.lang.Class	getField	java.lang.String	1
 dereferences	java.lang.Class	getMethod	java.lang.String,java.lang.Class[]	1

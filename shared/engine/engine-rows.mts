@@ -19,6 +19,8 @@ export type EngineFinding = {
   readonly conditions?: readonly (readonly [string, string])[];
 };
 
+/** The row an engine writes, per file, for a rule it declines to answer; the rule's name is the message. */
+export const HAND_BACK_RULE = '_HandBack';
 const PARSE_FAILURE_RULE = '!parse';
 const NO_TYPES_RULE = '!types';
 

@@ -12,6 +12,7 @@ type LaunchOptions = {
   readonly report: string;
   readonly tools: ToolClasspaths;
   readonly settings: readonly string[];
+  readonly engine?: readonly string[];
   readonly auxClasspathFile?: string | undefined;
   readonly targets?: readonly string[];
 };
@@ -34,6 +35,7 @@ export function spotbugsLaunch({
   report,
   tools,
   settings,
+  engine = [],
   auxClasspathFile,
   targets = [module.outputDirectory],
 }: LaunchOptions): SpotbugsLaunch {
@@ -49,6 +51,7 @@ export function spotbugsLaunch({
       '-sarif',
       '-pluginList',
       (tools['spotbugsPlugins'] ?? []).join(path.delimiter),
+      ...engine,
       '-exclude',
       path.join(SECURITY_DIRECTORY, 'exclude.xml'),
       '-output',

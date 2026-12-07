@@ -8,6 +8,8 @@ import { withoutUnconstrainedBodies } from '../web/request-body-constraints.mts'
 import { withCrossedFetches } from '../../jpa/fetches/fetch-filter.mts';
 import { schemaChecked } from '../../../../../core/diff/comparison/test-support/findings-schema-check.mts';
 import { commitBranch, runGitIn } from '../../test-support/gradle-e2e.mts';
+import { readPmdReport } from '../../reporting/sarif/engine/pmd-engine-findings.mts';
+import { readSarifReport } from '../../reporting/sarif/sarif-reports.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import type { JavaRunOptions } from '../../typed/java-run-options.mts';
 import {
@@ -15,7 +17,6 @@ import {
   fieldsOf,
   listOf,
   numberOr,
-  parseJson,
   textOf,
   textsOf,
 } from '../../../../../shared/values/readers.mts';
@@ -70,8 +71,8 @@ function expectedViolations(sourceRoot: string): string[] {
     )
     .sort();
 }
-function reportedViolations(sarifFile: string, projectRoot: string): string[] {
-  const [run] = listOf(fieldOf(parseJson(readFileSync(sarifFile, 'utf8')), 'runs'));
+function reportedViolations(reportDir: string, projectRoot: string): string[] {
+  const [run] = listOf(fieldOf(readPmdReport(reportDir, readSarifReport), 'runs'));
   const findings = listOf(fieldOf(run, 'results'))
     .filter((result) => SPRING_RULE.test(textOf(fieldOf(result, 'ruleId'))))
     .map((result): BodyFinding => {

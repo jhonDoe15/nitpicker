@@ -1,14 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   nitpickerCheckstyleConfig,
@@ -16,16 +6,16 @@ import {
   suppressionsFile,
   withGuardChecks,
 } from '../../builds/checkstyle/checkstyle-config.mts';
-import { removeQuietly } from '../../builds/cleanup/remove-quietly.mts';
 import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
 import { layerCheckstyle } from '../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import { CHECKSTYLE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { readZip } from '../../../../shared/archives/zip-entries.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import { skipWithoutJdk, toolJava } from '../errorprone/maven-jdk.mts';
 import type { SourceModule } from '../compile-sets/compiler-types.mts';
-import { javaCommand, runJava } from '../programs/java-command.mts';
+import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
 import { javaFiles } from './java-files.mts';
 import { handWrittenRoots } from '../generated/generated-roots.mts';
@@ -73,23 +63,12 @@ const CHECKSTYLE = 'checkstyle';
 const CHECKSTYLE_XML = 'checkstyle.xml';
 const GOOGLE_CHECKS = 'google_checks.xml';
 
-function bundledGoogleChecks(checkstyleJar: string | undefined, spawn: JavaSpawn): string {
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-checkstyle-'));
-  try {
-    const result = spawn(javaCommand('jar'), ['xf', checkstyleJar ?? '', GOOGLE_CHECKS], {
-      cwd: directory,
-      encoding: 'utf8',
-    });
-    const file = path.join(directory, GOOGLE_CHECKS);
-    if (result.status !== 0 || !existsSync(file)) {
-      throw new Error(
-        `could not read ${GOOGLE_CHECKS} from ${String(checkstyleJar)}: ${result.stderr}`,
-      );
-    }
-    return readFileSync(file, 'utf8');
-  } finally {
-    removeQuietly(directory);
+function bundledGoogleChecks(checkstyleJar: string | undefined): string {
+  const text = checkstyleJar === undefined ? undefined : readZip(checkstyleJar).text(GOOGLE_CHECKS);
+  if (text === undefined) {
+    throw new Error(`could not read ${GOOGLE_CHECKS} from ${String(checkstyleJar)}`);
   }
+  return text;
 }
 
 function propertiesLine(name: string, value: string): string {
@@ -97,13 +76,13 @@ function propertiesLine(name: string, value: string): string {
 }
 
 function checkstyleSetup(
-  { reportDir, tools, configs, pinned, style, spawn }: CheckstyleOptions,
+  { reportDir, tools, configs, pinned, style }: CheckstyleOptions,
   test: boolean,
 ): EngineSetup {
   const jar = (tools[CHECKSTYLE] ?? []).find(
     (entry) => path.basename(entry) === `checkstyle-${pinned.checkstyle}.jar`,
   );
-  const google = bundledGoogleChecks(jar, spawn ?? spawnSync);
+  const google = bundledGoogleChecks(jar);
   const bundled = textOf(nitpickerCheckstyleConfig(google));
   const unformatted = fieldOf(style, 'javaStyle') === 'none';
   const formatting = unformatted ? 'unformatted' : 'formatted';

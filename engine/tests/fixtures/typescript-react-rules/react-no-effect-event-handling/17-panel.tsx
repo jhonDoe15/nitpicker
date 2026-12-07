@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { useCustom(() => { onSave(); }, [items]); return <div />; }

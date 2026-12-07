@@ -20,6 +20,8 @@ pub struct Path {
     /// A field of the object the method runs on that is not final: calls can change it.
     pub of_this: bool,
     pub static_field: bool,
+    /// A `static final` field initialized to `null`: null wherever it is read.
+    pub null_constant: bool,
 }
 
 /// The expression inside brackets and casts.
@@ -60,7 +62,7 @@ impl<'c, 'a> Finder<'c, 'a> {
     }
 
     pub fn local(&mut self, name: &str) -> usize {
-        self.add(Path { key: name.to_string(), shown: name.to_string(), full: name.to_string(), field: false, checked: false, volatile: false, of_this: false, static_field: false })
+        self.add(Path { key: name.to_string(), shown: name.to_string(), full: name.to_string(), field: false, checked: false, volatile: false, of_this: false, static_field: false, null_constant: false })
     }
 
     fn member(&mut self, base: Option<String>, class: &ClassInfo, field: &Field) -> usize {
@@ -72,7 +74,7 @@ impl<'c, 'a> Finder<'c, 'a> {
         let shown = names::field(self.context, self.class, &class.name, &field.name);
         let checked = marks::field(self.context.resolver.index, class, field);
         let full = format!("{}.{}", names::binary(self.context, &class.name), field.name);
-        self.add(Path { key, shown, full, field: true, checked, volatile: field.flags & flag::VOLATILE != 0, of_this, static_field: field.flags & flag::STATIC != 0 })
+        self.add(Path { key, shown, full, field: true, checked, volatile: field.flags & flag::VOLATILE != 0, of_this, static_field: field.flags & flag::STATIC != 0, null_constant: field.null_constant })
     }
 
     /// A record component read by its name inside the record: the declaration of the component.
@@ -123,7 +125,7 @@ impl<'c, 'a> Finder<'c, 'a> {
                             let shown = names::field(self.context, self.class, self.class, name);
                             let checked = resolver.check_for_null(component);
                             let full = format!("{}.{name}", names::binary(self.context, self.class));
-                            Some(self.add(Path { key, shown, full, field: true, checked, volatile: false, of_this: false, static_field: false }))
+                            Some(self.add(Path { key, shown, full, field: true, checked, volatile: false, of_this: false, static_field: false, null_constant: false }))
                         }
                         None => Some(self.local(name)),
                     },

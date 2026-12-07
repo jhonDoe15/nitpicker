@@ -1,4 +1,4 @@
-use super::{JNode, Parser, Result, Stop, trimmed};
+use super::{Error, JNode, Parser, Result, Stop, trimmed};
 
 fn java_part(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '$' | '.')
@@ -27,7 +27,7 @@ impl Parser<'_> {
                 .chars()
                 .all(|c| c.is_alphanumeric() || matches!(c, '.' | ':' | '-' | '_'))
         {
-            return Err(());
+            return Err(Error::Other);
         }
         nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 1], name.clone()));
         let bare =
@@ -48,15 +48,12 @@ impl Parser<'_> {
                     word.push(c);
                     index += 1;
                 }
-                if word.starts_with('<') {
-                    if self.ch(index) != Some('>') {
-                        return Err(());
-                    }
+                if word.starts_with('<') && self.ch(index) == Some('>') {
                     word.push('>');
                     index += 1;
                 }
                 if word.is_empty() {
-                    return Err(());
+                    return Err(Error::Other);
                 }
                 nodes.push(JNode::leaf("PARAMETER_NAME", &self.toks[start], word));
                 "PARAM_BLOCK_TAG"
@@ -70,7 +67,7 @@ impl Parser<'_> {
                     index += 1;
                 }
                 if word.is_empty() {
-                    return Err(());
+                    return Err(Error::Other);
                 }
                 nodes.push(JNode::leaf("IDENTIFIER", &self.toks[start], word));
                 if name == "throws" {
@@ -89,7 +86,7 @@ impl Parser<'_> {
                         match self.ch(index) {
                             Some('"') => break,
                             Some(c) => literal.push(c),
-                            None => return Err(()),
+                            None => return Err(Error::Other),
                         }
                         index += 1;
                     }
@@ -98,7 +95,7 @@ impl Parser<'_> {
                     let (rest, next) = self.content(index + 1, Stop::Block)?;
                     let (lead, middle, mut tail) = trimmed(rest);
                     if !middle.is_empty() {
-                        return Err(());
+                        return Err(Error::Other);
                     }
                     tail.splice(0..0, lead);
                     let tag = JNode::branch("SEE_BLOCK_TAG", nodes);
@@ -169,7 +166,7 @@ impl Parser<'_> {
             index += 1;
             let (member, next) = self.java_name(index);
             if member.is_empty() {
-                return Err(());
+                return Err(Error::Other);
             }
             let mut parts = vec![JNode::leaf("IDENTIFIER", &self.toks[index], member)];
             index = next;
@@ -198,7 +195,7 @@ impl Parser<'_> {
                             index = self.spaces_into(index + 1, &mut list);
                         }
                         Some(' ' | '\t') if named => index = self.spaces_into(index, &mut list),
-                        _ => return Err(()),
+                        _ => return Err(Error::Other),
                     }
                 }
                 if !list.is_empty() {
@@ -214,7 +211,7 @@ impl Parser<'_> {
                 .ch(index)
                 .is_some_and(|c| !c.is_whitespace() && c != '}')
         {
-            return Err(());
+            return Err(Error::Other);
         }
         Ok((JNode::branch("REFERENCE", nodes), index))
     }
@@ -234,7 +231,7 @@ impl Parser<'_> {
         loop {
             let (name, next) = self.java_name(index);
             if name.is_empty() {
-                return Err(());
+                return Err(Error::Other);
             }
             let argument = JNode::leaf("IDENTIFIER", &self.toks[index], name);
             nodes.push(JNode::branch("TYPE_ARGUMENT", vec![argument]));
@@ -245,7 +242,7 @@ impl Parser<'_> {
                     nodes.push(JNode::leaf("COMMA", &self.toks[index], ",".into()));
                     index = self.spaces_into(index + 1, &mut nodes);
                 }
-                _ => return Err(()),
+                _ => return Err(Error::Other),
             }
         }
         nodes.push(JNode::leaf("GT", &self.toks[index], ">".into()));

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { engineFindingOf } from '../../../../../shared/engine/engine-rows.mts';
+import { engineFindingOf, HAND_BACK_RULE } from '../../../../../shared/engine/engine-rows.mts';
 import { fieldOf, listOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { projectArguments, type ArgumentSet } from '../engine-arguments.mts';
 import { ruleMessages, type EngineRow } from '../engine-diagnostics.mts';
@@ -8,7 +8,6 @@ import { lombokUnsuppressed } from './runner-checks.mts';
 import type { SourceSetPlan } from './source-set-plan.mts';
 
 const MAY_REPORT = '_MayReport';
-const HAND_BACK = '_HandBack';
 const LOMBOK_REWRITE = '_LombokRewrite';
 const FINDINGS = 'findings';
 const CHECKS_SUGGESTING_ONLY_IF_FIX_RECOMPILES = new Set([
@@ -34,7 +33,7 @@ export function mayReportOf(report: unknown): ReadonlyMap<string, readonly strin
 
 /** For each file, the engine's checks that it cannot answer there and leaves to Error Prone. */
 export function handBackOf(report: unknown): ReadonlyMap<string, readonly string[]> {
-  return checksByFile(report, HAND_BACK);
+  return checksByFile(report, HAND_BACK_RULE);
 }
 
 /** The messages of the `_LombokRewrite` rows: each names the Lombok feature that rewrites written code in a file. */

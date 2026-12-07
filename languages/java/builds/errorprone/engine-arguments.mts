@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
+import { entriesRunProcessors, entryHolds } from '../spotbugs/processors/processor-entries.mts';
+
+export { entryHolds };
 
 export type ArgumentSet = {
   readonly head: readonly string[];
@@ -14,10 +17,8 @@ const OWN_CLASSES = '--own-classes=';
 const GENERATED_ROOT = '--generated-root=';
 const RELEASE = '--release=';
 const SOURCE = '--source=';
-const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 const MANIFEST = 'META-INF/MANIFEST.MF';
 const LOMBOK_VERSION = /^Lombok-Version:\s*(\S+)\s*$/mu;
-export const TESTED_LOMBOK = { lowest: '1.18.38', highest: '1.18.48' } as const;
 const JDK_MODULE = /^--(?:add-exports|patch-module)=(?:java|jdk)\./u;
 const PAIRED = ['--add-exports', '--patch-module'];
 
@@ -109,33 +110,13 @@ export function levelArguments(head: readonly string[]): string[] {
   return source === undefined ? [] : ['--source', source];
 }
 
-export function entryHolds(entry: string, name: string): boolean {
-  if (!existsSync(entry)) {
-    return false;
-  }
-  if (statSync(entry).isDirectory()) {
-    const base = path.resolve(entry);
-    const full = path.resolve(base, name);
-    if (!full.startsWith(base + path.sep)) {
-      return false;
-    }
-    return existsSync(full);
-  }
-  const read = readZipOrFailure(entry);
-  return read.kind !== 'zip' || read.zip.names.has(name);
-}
-
-function declaresProcessor(entry: string): boolean {
-  return entryHolds(entry, PROCESSOR_SERVICE);
-}
-
 /** The `-processorpath` entries of the compile. */
 export function processorPathEntries(head: readonly string[]): string[] {
   return entriesOf(optionOf(head, '-processorpath'));
 }
 
 export function runsProcessors(head: readonly string[]): boolean {
-  return processorPathEntries(head).some(declaresProcessor);
+  return entriesRunProcessors(processorPathEntries(head));
 }
 
 function lombokVersionIn(entry: string): string | undefined {
@@ -156,26 +137,6 @@ export function lombokVersions(head: readonly string[]): string[] {
 /** Whether the source set runs Lombok on its processor path. */
 export function runsLombok(head: readonly string[]): boolean {
   return lombokVersions(head).length > 0;
-}
-
-function versionParts(version: string): number[] {
-  return version.split(/[.-]/u).map((part) => Number.parseInt(part, 10) || 0);
-}
-
-function compareVersions(left: string, right: string): number {
-  const [a, b] = [versionParts(left), versionParts(right)];
-  const width = Math.max(a.length, b.length);
-  const at = Array.from({ length: width }, (_, index) => index).find(
-    (index) => (a[index] ?? -1) !== (b[index] ?? -1),
-  );
-  return at === undefined ? 0 : (a[at] ?? -1) - (b[at] ?? -1);
-}
-
-export function lombokTested(version: string): boolean {
-  return (
-    compareVersions(version, TESTED_LOMBOK.lowest) >= 0 &&
-    compareVersions(version, TESTED_LOMBOK.highest) <= 0
-  );
 }
 
 function packagesIn(root: string): string[] {

@@ -49,11 +49,11 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
         return;
     }
     let Some(owner) = written_owner(context, own, node) else { return };
-    if context.resolver.index.get(&owner).is_none_or(|info| info.is_interface) {
+    if context.resolver.index.get_seen(&owner).is_none_or(|info| info.is_interface) {
         return;
     }
     let Some(annotation) = literal(context, argument, 0) else { return };
-    let Some(info) = context.resolver.index.get(&annotation) else { return };
+    let Some(info) = context.resolver.index.get_seen(&annotation) else { return };
     if info.flags & flag::RUNTIME_RETENTION != 0 {
         return;
     }

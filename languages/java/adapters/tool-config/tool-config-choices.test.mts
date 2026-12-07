@@ -104,6 +104,30 @@ describe('the Gradle properties of the project tool configs', () => {
     ]);
   });
 
+  it('passes the names of the nitpicker rules the project overrides in the test and main layers', () => {
+    const head = projectWith({
+      'config/pmd/ruleset.xml': RULESET.replace(
+        '<rule ref="category/java/codestyle.xml/UnnecessaryImport"/>',
+        '<rule ref="category/java/errorprone.xml/TestClassWithoutTestCases"><priority>2</priority></rule>',
+      ),
+    });
+    const directory = path.join(head, 'layers');
+
+    const properties = toolConfigProperties(
+      '/base',
+      { policyRoot: head, toolPrecedence: { pmd: ['project'] } },
+      { directory },
+    );
+
+    expect(properties).toEqual([
+      `-Pnitpicker.pmd.nitpickerRuleset=${path.join(directory, 'pmd-nitpicker.xml')}`,
+      `-Pnitpicker.pmd.projectConfig=${path.join(directory, 'pmd-project.xml')}`,
+      `-Pnitpicker.pmd.testRules=${path.join(directory, 'pmd-test-rules.xml')}`,
+      `-Pnitpicker.pmd.mainRules=${path.join(directory, 'pmd-main-rules.xml')}`,
+      '-Pnitpicker.pmd.overlaidRules=TestClassWithoutTestCases',
+    ]);
+  });
+
   it("adds the project's measured assertion helpers to nitpicker's PMD ruleset without a project file", () => {
     const root = projectWith({});
     const directory = path.join(root, 'layers');

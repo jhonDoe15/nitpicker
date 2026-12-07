@@ -3,6 +3,7 @@ pub mod eval;
 pub mod library;
 pub mod parse;
 pub mod value;
+pub mod vouched;
 pub mod extra;
 #[cfg(test)]
 mod node_names;

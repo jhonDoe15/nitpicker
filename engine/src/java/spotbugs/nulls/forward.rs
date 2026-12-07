@@ -25,6 +25,10 @@ pub struct State {
     /// The path that stands for all paths holding the very same value (a variable copied from another one), or
     /// `copies::NONE`.
     pub same: u32,
+    /// Whether the value is one of two that met where ways join: SpotBugs gives such a value no variable name.
+    pub phi: bool,
+    /// Whether the flow stopped tracking the value (past a split, into a handler): meeting it is no new value.
+    pub forgotten: bool,
 }
 
 impl State {
@@ -33,6 +37,8 @@ impl State {
             tag,
             origin,
             same: copies::NONE,
+            phi: false,
+            forgotten: false,
         }
     }
 }
@@ -73,6 +79,8 @@ pub struct Origin {
     pub name: Option<String>,
     /// The origin whose value this one is: a created value a test then proves keeps the created one.
     pub value: u32,
+    /// For a created value: the callee that produced it, which SpotBugs' place for a variable holding it names.
+    pub producer: Option<String>,
 }
 
 pub struct Site<'a> {
@@ -80,6 +88,9 @@ pub struct Site<'a> {
     pub tag: u8,
     pub of: Node<'a>,
     pub path: Option<usize>,
+    /// The path whose variable SpotBugs names for the value: the first local holding it, else the field.
+    pub named: Option<usize>,
+    pub phi: bool,
     pub at: Node<'a>,
     pub how: How,
 }
@@ -95,8 +106,10 @@ fn merge(a: State, b: State) -> State {
     } else {
         copies::NONE
     };
+    let phi = a.phi || b.phi || (!a.forgotten && !b.forgotten && a.tag != NONNULL && b.tag != NONNULL && a.origin != b.origin);
     State {
         same,
+        phi,
         ..merge_values(a, b)
     }
 }
@@ -157,6 +170,7 @@ fn quiet(store: &Store) -> Store {
             if matches!(state.tag, NULLABLE | NULL | SOME_PATH) {
                 State {
                     same: state.same,
+                    forgotten: true,
                     ..plain(UNKNOWN)
                 }
             } else {
@@ -258,6 +272,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             kind,
             name: name.map(String::from),
             value,
+            producer: None,
         });
         self.keys
             .insert((node, kind), self.origins.len() as u32 - 1);
@@ -314,6 +329,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 store[path] = state;
             }
         }
+        if info.null_constant && state.tag == ABSENT {
+            return State::of(NULL, self.origin(node.id(), Kind::Constant, None));
+        }
         if state.tag == ABSENT {
             plain(UNKNOWN)
         } else {
@@ -353,11 +371,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             "method_invocation" if self.unit.nonnull_calls.contains_key(&step.id()) => {
                 self.created(step)
             }
-            "method_invocation" if self.unit.nullable_calls.contains(&step.id()) => {
-                let called = step
-                    .child_by_field_name("name")
-                    .map(|name| self.unit.finder.context.file.text_of(name));
-                let origin = self.origin(step.id(), Kind::Returned, called);
+            "method_invocation" if self.unit.nullable_calls.contains_key(&step.id()) => {
+                let called = self.unit.nullable_calls.get(&step.id()).cloned();
+                let origin = self.origin(step.id(), Kind::Returned, called.as_deref());
                 State::of(NULLABLE, origin)
             }
             "parenthesized_expression" | "cast_expression" => {
@@ -412,6 +428,8 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         tag: value.tag,
                         of: *of,
                         path: *path,
+                        named: path.map(|path| copies::named(store, path)),
+                        phi: value.phi,
                         at: *at,
                         how: *how,
                     });
@@ -543,7 +561,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     fn created(&mut self, step: Node<'a>) -> State {
-        State::of(NONNULL, self.origin(step.id(), Kind::Created, None))
+        let origin = self.origin(step.id(), Kind::Created, None);
+        if let Some(label) = self.unit.producers.get(&step.id()) {
+            self.origins[origin as usize].producer = Some(label.clone());
+        }
+        State::of(NONNULL, origin)
     }
 
     /// A value becomes known not to be null where it is dereferenced, unless it already was.
@@ -651,6 +673,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             if matches!(state.tag, NULLABLE | SOME_PATH) && !must::has(&self.ends[block], path) {
                 *state = State {
                     same: state.same,
+                    forgotten: true,
                     ..plain(UNKNOWN)
                 };
             }
@@ -749,6 +772,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         if let (NONNULL, Some(value)) = (before, created) {
                             self.origins[proved.origin as usize].value = value;
                         }
+                        let returned = self.origins.get(held[test.path].origin as usize).filter(|origin| origin.kind == Kind::Returned).and_then(|origin| origin.name.clone());
+                        let made = || unit.made.iter().filter(|(path, end, _)| *path == test.path && *end <= test.at).max_by_key(|(_, end, _)| *end).map(|(_, _, label)| label.clone());
+                        if before != NONNULL && proved.tag == NONNULL && self.origins[proved.origin as usize].producer.is_none() {
+                            self.origins[proved.origin as usize].producer = returned.or_else(made);
+                        }
                         let (on_hold, on_fail) = match test.null_holds {
                             Some(true) => (null, proved),
                             Some(false) => (proved, null),
@@ -756,9 +784,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         };
                         copies::set(&mut held, test.path, on_hold);
                         copies::set(&mut failed, test.path, on_fail);
-                        for bound in &test.binds {
+                        for (bound, accessor) in &test.binds {
                             let full = &unit.finder.all[*bound].full;
                             let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
+                            let origin = &mut self.origins[known.origin as usize];
+                            if origin.producer.is_none() {
+                                origin.producer.clone_from(accessor);
+                            }
                             copies::set(&mut held, *bound, known);
                         }
                     }
@@ -840,7 +872,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 }
                 match (&blocks[block].exit, &unit.tests[block]) {
                     (Exit::Branch(node, ..), Some(test)) if test.compared => {
-                        self.checks.push((block, *node, store[test.path]))
+                        let tested = match store[test.path] {
+                            absent if absent.tag == ABSENT && unit.finder.all[test.path].null_constant => plain(NULL),
+                            known => known,
+                        };
+                        self.checks.push((block, *node, tested))
                     }
                     (Exit::Branch(node, ..), None) => self.call_checks.push((block, *node)),
                     _ => {}

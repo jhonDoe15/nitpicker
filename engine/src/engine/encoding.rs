@@ -61,3 +61,58 @@ pub fn decode(bytes: &[u8], set: Charset) -> String {
         Charset::Table(table) => table.decode_without_bom_handling(bytes).0.into_owned(),
     }
 }
+
+/// UTF-8 as the JDK decodes it: each malformed unit becomes one U+FFFD, as in `String::from_utf8_lossy`, except that a
+/// surrogate encoding (`ED A0..BF`) is one unit that also takes a following continuation byte, so `ED A0 80` is one
+/// U+FFFD where `from_utf8_lossy` gives three.
+pub fn decode_utf8(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    loop {
+        match std::str::from_utf8(rest) {
+            Ok(valid) => {
+                text.push_str(valid);
+                return text;
+            }
+            Err(error) => {
+                let (valid, bad) = rest.split_at(error.valid_up_to());
+                text.push_str(std::str::from_utf8(valid).unwrap_or_default());
+                text.push(char::REPLACEMENT_CHARACTER);
+                let skipped = if bad[0] == 0xED && matches!(bad.get(1), Some(0xA0..=0xBF)) {
+                    2 + usize::from(matches!(bad.get(2), Some(0x80..=0xBF)))
+                } else {
+                    error.error_len().unwrap_or(bad.len())
+                };
+                rest = &bad[skipped..];
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_utf8;
+
+    #[test]
+    fn decodes_malformed_utf8_as_the_jdk_does() {
+        let f = "\u{FFFD}";
+        let cases: &[(&[u8], String)] = &[
+            (b"\xC3(", format!("{f}(")),
+            (b"\xA0\xA1", format!("{f}{f}")),
+            (b"\xF0\x9F\x98", f.to_string()),
+            (b"\xE2\x82", f.to_string()),
+            (b"\xED\xA0\x80", f.to_string()),
+            (b"\xED\xA0", f.to_string()),
+            (b"\xED\xA0A", format!("{f}A")),
+            (b"\xED\xBF\xBF", f.to_string()),
+            (b"\xED\xA0\x80\xED\xB0\x80", format!("{f}{f}")),
+            (b"\xED\xA0\xC3\xA9", format!("{f}\u{e9}")),
+            (b"\xED\x9F\xBF", "\u{D7FF}".to_string()),
+            (b"\xED\xC0", format!("{f}{f}")),
+            (b"\xEF\xBB\xBF", "\u{FEFF}".to_string()),
+        ];
+        for (bytes, expected) in cases {
+            assert_eq!(&decode_utf8(bytes), expected, "{bytes:02X?}");
+        }
+    }
+}

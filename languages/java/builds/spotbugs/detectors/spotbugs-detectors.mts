@@ -19,6 +19,7 @@ import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
+  EXPOSE_PATTERNS,
   LOCK_MONITORENTER,
   MISMATCHED_MONITOR,
   SELF_ASSIGNMENTS,
@@ -106,18 +107,18 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SF_SWITCH_NO_DEFAULT',
   ],
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
-  FindReturnRef: [
-    'EI_EXPOSE_REP',
-    'MS_EXPOSE_REP',
-    'EI_EXPOSE_REP2',
-    'EI_EXPOSE_STATIC_REP2',
-    'EI_EXPOSE_BUF',
-    'EI_EXPOSE_BUF2',
-    'EI_EXPOSE_STATIC_BUF2',
-    'MS_EXPOSE_BUF',
-  ],
+  FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
+  LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
+  NoteUnconditionalParamDerefs: [
+    'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
+    'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
+  ],
 };
+
+export function omittedDetectorNames(patterns: readonly string[]): string[] {
+  return omittedDetectors(patterns).map(([detector]) => detector);
+}
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
   return Object.entries(DETECTORS).filter(([, reported]) =>
@@ -137,7 +138,7 @@ function excludeFilter(patterns: readonly string[]): string {
   ].join('\n');
 }
 
-export function writtenExclude(reportDir: string, patterns: readonly string[]): string {
+function writtenExclude(reportDir: string, patterns: readonly string[]): string {
   return writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(patterns));
 }
 

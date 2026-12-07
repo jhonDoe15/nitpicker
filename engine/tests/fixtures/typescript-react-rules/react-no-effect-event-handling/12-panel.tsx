@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const onLocal = () => 1; useEffect(() => { onLocal(); }, [items]); return <div />; }

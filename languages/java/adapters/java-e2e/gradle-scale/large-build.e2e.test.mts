@@ -1,18 +1,12 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
+import { readPmdReport } from '../../reporting/sarif/engine/pmd-engine-findings.mts';
+import { readSarifReport } from '../../reporting/sarif/sarif-reports.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { type Runs, ranOf } from '../test-support/views/runs.mts';
 import { LARGE_BUILD_FILES } from './test-support/large-build-files.mts';
 
@@ -69,7 +63,7 @@ function pmdFilesByReport(reports: string): string[][] {
   return readdirSync(reports, { recursive: true, encoding: 'utf8' })
     .filter((file) => path.basename(file) === 'pmd.sarif')
     .map((file) => {
-      const sarif: unknown = parseJson(readFileSync(path.join(reports, file), 'utf8'));
+      const sarif = readPmdReport(path.dirname(path.join(reports, file)), readSarifReport);
       const uris = listOf(fieldOf(sarif, 'runs')).flatMap((run) =>
         listOf(fieldOf(run, 'results')).flatMap((result) =>
           listOf(fieldOf(result, 'locations')).map((location) =>

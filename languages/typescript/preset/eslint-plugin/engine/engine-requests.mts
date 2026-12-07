@@ -3,6 +3,25 @@ import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 
+export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
+  'testing-library/await-async-events',
+  'testing-library/await-async-queries',
+  'testing-library/await-async-utils',
+  'testing-library/no-debugging-utils',
+  'testing-library/no-manual-cleanup',
+  'testing-library/no-node-access',
+  'testing-library/no-test-id-queries',
+  'testing-library/no-unnecessary-act',
+  'testing-library/prefer-presence-queries',
+  'testing-library/prefer-screen-queries',
+  'testing-library/prefer-user-event',
+  'testing-library/prefer-user-event-setup',
+]);
+
+export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
+  return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
+}
+
 function pluginRuleName(ruleId: string): string | undefined {
   const name = ruleId.startsWith(PLUGIN_RULE_PREFIX)
     ? ruleId.slice(PLUGIN_RULE_PREFIX.length)

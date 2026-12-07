@@ -23,12 +23,12 @@ const REWRITING: &[(&str, &str)] = &[
     ("lombok.Locked.Write", "Locked"),
     ("lombok.experimental.ExtensionMethod", "ExtensionMethod"),
     ("lombok.experimental.Helper", "Helper"),
-    ("lombok.Builder.Default", "Builder.Default"),
 ];
 /// Annotations that make Lombok write accessors whose doc comment it takes from the field's, rewriting the field's.
 const ACCESSORS: &[&str] = &[
     "lombok.Getter", "lombok.Setter", "lombok.Data", "lombok.Value", "lombok.experimental.Value", "lombok.With",
     "lombok.experimental.Wither", "lombok.experimental.WithBy", "lombok.Builder", "lombok.experimental.SuperBuilder",
+    "lombok.SuperBuilder",
 ];
 /// What a class-level accessor annotation leaves without an accessor, besides static fields and `$` names.
 #[derive(Clone, Copy)]
@@ -51,10 +51,12 @@ const CLASS_ACCESSORS: &[(&str, Skips)] = &[
     ("lombok.experimental.WithBy", Skips::InitializedFinal),
     ("lombok.Builder", Skips::InitializedFinal),
     ("lombok.experimental.SuperBuilder", Skips::InitializedFinal),
+    ("lombok.SuperBuilder", Skips::InitializedFinal),
 ];
 /// Other Lombok annotations this module looks at: `NonNull`, and the ones that take `onX` arguments.
 const OTHERS: &[&str] = &[
-    "lombok.NonNull", "lombok.AllArgsConstructor", "lombok.NoArgsConstructor", "lombok.RequiredArgsConstructor",
+    "lombok.NonNull", "lombok.Builder.Default", "lombok.Singular", "lombok.AllArgsConstructor", "lombok.NoArgsConstructor",
+    "lombok.RequiredArgsConstructor",
     "lombok.EqualsAndHashCode",
 ];
 const ON_X: &[&str] = &["onMethod", "onMethod_", "onParam", "onParam_", "onConstructor", "onConstructor_"];
@@ -123,13 +125,9 @@ fn lazy(context: &Context, annotation: Node) -> bool {
     lazy.filter_map(|pair| pair.child_by_field_name("value")).any(|value| context.text(value) != "false")
 }
 
-/// A field with a doc comment that gets an accessor: Lombok copies the comment and rewrites the field's own. A field
-/// annotation always asks for one; a class annotation does not for the fields its handler skips, and Lombok leaves
-/// the comment of a field it writes no accessor for alone.
-fn documented_accessor_field(context: &Context, field: Node) -> bool {
-    if comment_before(context, field).is_none() {
-        return false;
-    }
+/// Whether a field or its class carries an annotation that makes Lombok write accessors from the field. A field
+/// annotation always asks for one; a class annotation does not for the fields its handler skips.
+pub(super) fn asks_for_accessors(context: &Context, field: Node) -> bool {
     if annotations(field).into_iter().any(|annotation| named(context, annotation, ACCESSORS)) {
         return true;
     }
@@ -160,6 +158,68 @@ fn documented_accessor_field(context: &Context, field: Node) -> bool {
     })
 }
 
+/// Whether the class carries `@Builder` or `@SuperBuilder` itself, so its builder setters come from its fields.
+pub(super) fn builds_fields(context: &Context, class: Node) -> bool {
+    annotations(class).into_iter().any(|annotation| named(context, annotation, &["lombok.Builder", "lombok.experimental.SuperBuilder", "lombok.SuperBuilder"]))
+}
+
+/// Whether the field carries `@Singular`: its builder methods copy no doc comment.
+pub(super) fn singular(context: &Context, field: Node) -> bool {
+    annotations(field).into_iter().any(|annotation| named(context, annotation, &["lombok.Singular"]))
+}
+
+/// The initializer `@Builder.Default` moves out of a field into a static method Lombok writes, which carries
+/// `@SuppressWarnings("all")`: Error Prone reports nothing inside it. Its byte range; none when the engine does not
+/// model the move (a static field, a field named with `$` that Lombok's builders skip, several declarators, no
+/// `@Builder` or `@SuperBuilder` on the class, `@Singular`,
+/// or a configuration without the suppression).
+pub(super) fn moved_initializer(context: &Context, annotation: Node) -> Option<(usize, usize)> {
+    let field = parent(annotation).filter(|holder| holder.kind() == "modifiers").and_then(parent).filter(|field| field.kind() == "field_declaration")?;
+    let class = parent(field).and_then(parent).filter(|class| matches!(class.kind(), "class_declaration" | "enum_declaration"))?;
+    let declarators = crate::java::helpers::declarators(field);
+    let static_field = modifiers(field).is_some_and(|list| children(list).iter().any(|part| context.text(*part) == "static"));
+    let dollar = declarators.first().and_then(|declarator| declarator.child_by_field_name("name")).is_some_and(|name| context.text(name).starts_with('$'));
+    if declarators.len() != 1 || dollar || static_field || !builds_fields(context, class) || singular(context, field) {
+        return None;
+    }
+    let value = declarators[0].child_by_field_name("value")?;
+    super::lombok_config::suppresses_warnings(&context.file.path).filter(|suppressed| *suppressed)?;
+    Some((value.start_byte(), value.end_byte()))
+}
+
+/// The ranges of all the initializers `@Builder.Default` moves in a file.
+pub fn moved_initializers(context: &Context, root: Node) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    walk(root, |node| {
+        if matches!(node.kind(), "marker_annotation" | "annotation") && full_name(context, node).as_deref() == Some("lombok.Builder.Default") {
+            found.extend(moved_initializer(context, node));
+        }
+    });
+    found
+}
+
+/// Whether a parameter carries `lombok.NonNull` among its modifiers.
+pub(super) fn non_null(context: &Context, parameter: Node) -> bool {
+    annotations(parameter).into_iter().any(|annotation| named(context, annotation, &["lombok.NonNull"]))
+}
+
+/// A `@NonNull` whose null check the engine does not model (`lombok_nonnull`).
+fn non_null_unmodelled(context: &Context, annotation: Node) -> bool {
+    use super::lombok_nonnull::{Placement, modelled, placement};
+    match placement(annotation) {
+        Placement::Parameter(parameter) => parent(parameter).and_then(parent).is_none_or(|method| !modelled(context, method)),
+        Placement::Nothing => false,
+        Placement::Unmodelled => true,
+    }
+}
+
+/// A field with a doc comment whose rewrite by Lombok the engine cannot tell (`lombok_javadoc`).
+fn documented_accessor_field(context: &Context, field: Node) -> bool {
+    let Some(written) = comment_before(context, field) else { return false };
+    let Some(comment) = super::doc::Comment::of(context.text(written), written.start_byte()) else { return false };
+    matches!(super::lombok_javadoc::field_doc(context, field, &comment), super::lombok_javadoc::FieldDoc::Unknown)
+}
+
 /// Every place in the file where Lombok rewrites written code that the engine does not model.
 pub fn rewrites(context: &Context, root: Node) -> Vec<Rewrite> {
     let mut found = Vec::new();
@@ -172,7 +232,10 @@ pub fn rewrites(context: &Context, root: Node) -> Vec<Rewrite> {
             if !name.starts_with("lombok.") {
                 return;
             }
-            if name == "lombok.NonNull" && ancestor(node, &["formal_parameter", "spread_parameter"]).is_some() {
+            if name == "lombok.Builder.Default" && moved_initializer(context, node).is_none() {
+                found.push(Rewrite { at: node.start_byte(), feature: "Builder.Default" });
+            }
+            if name == "lombok.NonNull" && non_null_unmodelled(context, node) {
                 found.push(Rewrite { at: node.start_byte(), feature: "NonNull" });
             }
             if name == "lombok.Getter" && lazy(context, node) {
