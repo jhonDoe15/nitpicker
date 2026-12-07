@@ -51,16 +51,29 @@ type Build = 'gradle' | 'maven';
 const EMPTY_SPOTBUGS_REPORT =
   '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"SpotBugs","rules":[]}},"results":[]}]}';
 const EXPECTED_ROW = [
-  'CT_CONSTRUCTOR_THROW Guarded.java Be wary of letting constructors throw exceptions. Make the class final',
+  'CT_CONSTRUCTOR_THROW Guarded.java:8 Be wary of letting constructors throw exceptions. Make the class final',
   ' (records already are), or validate in a static factory method before calling a private constructor.',
   ' If this is intended, add {"rule":"spotbugs/CT_CONSTRUCTOR_THROW","paths":["src/main/java/demo/Guarded.java"],',
   '"reason":"..."} to "exceptions" in nitpicker.config.json.',
 ].join('');
 const temporary: string[] = [];
+
+// A row as the run reports it: rule, file and line, then the rule's hint with the exception to add.
+// Rows come back sorted: SpotBugs and the engine order findings differently.
+function sqlRow(rule: string, file: string, line: number): string {
+  return [
+    `${rule} ${file}:${String(line)} Pass values as bind parameters`,
+    ' (:name with JdbcClient or NamedParameterJdbcTemplate, setParameter in JPA;',
+    ' a list binds as in (:ids)) and never build query text from input.',
+    ` If this is intended, add {"rule":"spotbugs/${rule}","paths":["src/main/java/demo/${file}"],`,
+    '"reason":"..."} to "exceptions" in nitpicker.config.json.',
+  ].join('');
+}
+
 const SQL_ROWS = [
-  'SQL_INJECTION_JPA Lookup.java',
-  'SQL_INJECTION_SPRING_JDBC Reports.java',
-  'SQL_INJECTION_SPRING_JDBC Reports.java',
+  sqlRow('SQL_INJECTION_JPA', 'Lookup.java', 16),
+  sqlRow('SQL_INJECTION_SPRING_JDBC', 'Reports.java', 22),
+  sqlRow('SQL_INJECTION_SPRING_JDBC', 'Reports.java', 26),
 ];
 
 const LOOKUP = `package demo;
@@ -196,7 +209,11 @@ function run(
   });
   const rows = findings
     .filter(({ tool }) => tool === 'spotbugs')
-    .map(({ rule, path: file, message }) => `${rule} ${path.basename(file)} ${message}`);
+    .map(
+      ({ rule, path: file, location, message }) =>
+        `${rule} ${path.basename(file)}:${String(location?.line)} ${message}`,
+    )
+    .sort();
   return { rows, reports: build === 'maven' ? project : reports };
 }
 
@@ -262,8 +279,8 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
       const without = run(build, { NITPICKER_ENGINE: 'off' }, SQL_MODULE);
       const engine = run(build, {}, SQL_MODULE);
 
-      expect(without.rows.map((row) => row.split(' ', 2).join(' '))).toEqual(SQL_ROWS);
-      expect(engine.rows).toEqual(without.rows);
+      expect(without.rows).toEqual(SQL_ROWS);
+      expect(engine.rows).toEqual(SQL_ROWS);
     }, 180_000);
   },
 );
