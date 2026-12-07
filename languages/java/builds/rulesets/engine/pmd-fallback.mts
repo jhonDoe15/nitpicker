@@ -18,7 +18,7 @@ import {
 
 export type LoadCheck = (java: string, argumentList: readonly string[]) => EngineRun;
 
-export type StopPlan = SplitPlan & LoadCheckPlan;
+type StopPlan = SplitPlan & LoadCheckPlan;
 export type EngineStop = {
   readonly plan: StopPlan;
   readonly found: EngineSplits;
@@ -67,6 +67,10 @@ function loadStop(
 /**
  * What stops the engine from answering before it starts: the reasons to log, an empty list to stay
  * quiet (nothing for the engine to run), or undefined to go on.
+ *
+ * PMD drops a ruleset it rejects (an unknown property, priority 9, a bad pattern) and still runs the
+ * others, with only stderr to say so. A rule the engine answers from such a file would report where PMD
+ * reports nothing, so the rulesets are loaded by PMD first, with no file to check.
  */
 export function stopBeforeEngine({
   plan,
@@ -103,13 +107,7 @@ export function spawnedLoadCheck(java: string, argumentList: readonly string[]):
   return runEngineSync(argumentList, { binary: java, timeoutMs: TOOL_TIMEOUT_MS });
 }
 
-/**
- * PMD drops a ruleset it rejects (an unknown property, priority 9, a bad pattern) and still runs the
- * others, with only stderr to say so. A rule the engine answers from such a file would report where PMD
- * reports nothing, so the rulesets are loaded by PMD first, with no file to check. Returns why PMD does
- * not load them, or undefined when it does.
- */
-export function loadFailure(
+function loadFailure(
   { reportDir, javaHome, pmdClasspath }: LoadCheckPlan,
   rulesets: readonly string[],
   check: LoadCheck,
@@ -136,7 +134,7 @@ export function loadFailure(
   }
 }
 
-export type LoadCheckPlan = {
+type LoadCheckPlan = {
   readonly reportDir: string;
   readonly javaHome: string;
   readonly pmdClasspath: readonly string[];
