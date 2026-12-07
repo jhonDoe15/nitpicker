@@ -379,6 +379,11 @@ impl TypeIndex {
         if self.hidden.contains(name) { None } else { self.get(name) }
     }
 
+    /// Whether a module on the module path marks the package `@NullMarked`.
+    pub fn module_marked(&self, package: &str) -> bool {
+        self.null_marked_packages.contains(package)
+    }
+
     /// Whether the class comes from a source file of this run, not from the class path.
     pub fn from_source(&self, name: &str) -> bool {
         matches!(self.classes.get(name), Some(Slot::Ready(_)))

@@ -768,6 +768,7 @@ fn mark_method(method: &mut Method, marks: &[Mark], (descriptor, written): (&[u8
     }
     let (parameters, result) = typemarks::descriptor_parts(descriptor);
     let shift = if method.name == "<init>" { shift } else { 0 };
+    method.detail.result_marks = marks.iter().filter(|mark| mark.target == typemarks::RESULT && typemarks::direct(mark, result, inner)).map(|mark| mark.name.clone()).collect();
     for mark in marks.iter().filter(|mark| typemarks::nullable(&mark.name)) {
         let at = usize::from(mark.index) + shift;
         match mark.target {
@@ -916,7 +917,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             if found.optional.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
                 annotations.push("com.google.inject.Inject#optional".to_string());
             }
-            fields.push(Field { name: String::from_utf8_lossy(field_name).into_owned(), kind, generic, constant, number, strict: fixed.is_some(), fixed, is_private: flags & 0x0002 != 0, mock: found.mock, annotations, guards: guard_strings(&found.guards, &utf8), folded: None, null_constant: false, flags: member_flags(flags, &found) | if flags & 0x0040 != 0 { flag::VOLATILE } else { 0 } | if flags & 0x4000 != 0 { flag::ENUM } else { 0 } });
+            fields.push(Field { name: String::from_utf8_lossy(field_name).into_owned(), kind, generic, constant, number, strict: fixed.is_some(), fixed, is_private: flags & 0x0002 != 0, mock: found.mock, annotations, guards: guard_strings(&found.guards, &utf8), folded: None, null_constant: false, type_marks: Vec::new(), flags: member_flags(flags, &found) | if flags & 0x0040 != 0 { flag::VOLATILE } else { 0 } | if flags & 0x4000 != 0 { flag::ENUM } else { 0 } });
         } else if flags & ACC_SYNTHETIC == 0 {
             hidden.push(Hidden { name: String::from_utf8_lossy(field_name).into_owned(), descriptor: String::from_utf8_lossy(descriptor).into_owned(), is_static: flags & ACC_STATIC != 0, is_method: false, before: 0 });
         }
@@ -990,6 +991,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     nullable_types: Vec::new(),
                     kept: std::mem::take(&mut found.kept),
                     parameter_kept: std::mem::take(&mut found.parameter_kept),
+                    result_marks: Vec::new(),
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
@@ -1009,6 +1011,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         _ => None,
     }).collect();
     for (at, marks, descriptor) in field_marks {
+        fields[at].type_marks = marks.iter().filter(|mark| mark.target == typemarks::FIELD && typemarks::direct(mark, descriptor, &inner)).map(|mark| mark.name.clone()).collect();
         if marks.iter().any(|mark| mark.target == typemarks::FIELD && typemarks::nullable(&mark.name) && typemarks::direct(mark, descriptor, &inner)) {
             fields[at].flags |= flag::NULLABLE;
         }

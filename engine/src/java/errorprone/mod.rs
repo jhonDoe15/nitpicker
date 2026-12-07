@@ -334,6 +334,7 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
+mod null_check_gate;
 mod deep;
 mod restricted;
 mod reach;

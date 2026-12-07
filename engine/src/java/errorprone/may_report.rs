@@ -25,12 +25,18 @@ pub enum Gate {
     Declares(&'static str),
     /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
     Inlined,
+    /// A null check of the file (`x == null`, `x != null`, `requireNonNull(x)`) is one Error Prone's `RedundantNullCheck`
+    /// could flag. That check decides per checked expression from its symbol: only an identifier, `this`, a field access,
+    /// a call, `new` and `X.class` have one, and the symbol gets a row unless it is effectively nullable (a nullable
+    /// annotation, a type variable, a local that is reassigned or not set from a literal or a call, a lambda parameter
+    /// without a type) or lies outside a `@NullMarked` scope. `null_check_gate` classifies each null check this way,
+    /// reading class files for members from the class path, and holds wherever it cannot tell.
+    NullChecks,
 }
 
 const SWITCH: Gate = Gate::Text(&["switch"]);
 const INSTANCEOF: Gate = Gate::Text(&["instanceof"]);
 const COMPARED: Gate = Gate::Text(&["==", "!="]);
-const NULL: Gate = Gate::Text(&["null"]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
@@ -50,7 +56,7 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Declares("equals")),
-    ("RedundantNullCheck", NULL),
+    ("RedundantNullCheck", Gate::NullChecks),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
 ];
@@ -59,7 +65,7 @@ fn identifier_part(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '$'
 }
 
-fn has_word(text: &str, word: &str) -> bool {
+pub(super) fn has_word(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(at, _)| {
         let before = text[..at].chars().next_back().is_none_or(|character| !identifier_part(character));
         let after = text[at + word.len()..].chars().next().is_none_or(|character| !identifier_part(character));
@@ -104,6 +110,7 @@ fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
             let names = index.inline_me_names();
             index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
         }
+        Gate::NullChecks => super::null_check_gate::holds(file, index),
         Gate::Android => index.android_compatible,
         Gate::Always => true,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
@@ -135,6 +142,20 @@ mod tests {
         assert!(has_any("s\\u0077itch", &["instanceof"]));
         assert!(has_any("\"\\045d\"", &["%", "\\45", "\\045"]));
         assert!(!has_any("\"\\45d\" no", &["\\045"]));
+    }
+
+    #[test]
+    fn null_annotation_names_match_whole_and_the_non_null_list_wins() {
+        use super::super::null_check_gate::{non_null, nullable};
+        for name in ["NonNull", "RecentlyNonNull", "NonNullDecl", "RecentlyNonNullType", "NotNull", "Nonnull"] {
+            assert!(non_null(name) && !nullable(name), "{name}");
+        }
+        for name in ["Nullable", "RecentlyNullable", "NullableDecl", "NullableType", "CheckForNull", "PolyNull", "MonotonicNonNull", "MonotonicNonNullDecl", "ProtoMethodMayReturnNull", "ProtoMethodAcceptsNullParameter", "ProtoPassThroughNullness"] {
+            assert!(nullable(name) && !non_null(name), "{name}");
+        }
+        for name in ["NonNullable", "NotNullable", "Recently", "NonNullDeclType", "RecentlyNotNull", "nonnull", "Nullables", "NonNullFields"] {
+            assert!(!non_null(name) && !nullable(name), "{name}");
+        }
     }
 
     fn names(json: &serde_json::Value, key: &str) -> Vec<String> {

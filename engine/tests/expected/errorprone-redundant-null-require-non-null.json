@@ -1,0 +1,5 @@
+[
+["app/RequireNonNullDeclNonNullParam.java", "RedundantNullCheck", 9, 37],
+["app/RequireNonNullLocal.java", "RedundantNullCheck", 10, 37],
+["appm/RequireNonNullParam.java", "RedundantNullCheck", 10, 37]
+]
