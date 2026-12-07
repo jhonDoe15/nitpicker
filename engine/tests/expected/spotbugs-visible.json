@@ -385,5 +385,258 @@
     "The method 'make()' in class 'PlainSub' hides a method in class 'PlainBase'. Declare the respective methods non-static or private to eradicate the problem."
    ]
   ]
+ },
+ "clone_lib": {
+  "patterns": [
+   "CN_IDIOM",
+   "CN_IDIOM_NO_SUPER_CALL",
+   "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE"
+  ],
+  "none": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IDIOM_NO_SUPER_CALL",
+    2,
+    "app.SubB.clone() does not call super.clone()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IDIOM_NO_SUPER_CALL",
+    2,
+    "app.SubB.clone() does not call super.clone()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.PlainB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubA.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.SubA defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubB.java",
+    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+    2,
+    "app.SubB defines clone() but doesn't implement Cloneable"
+   ],
+   [
+    "app/SubD.java",
+    "CN_IDIOM",
+    2,
+    "Class app.SubD implements Cloneable but does not define or use clone method"
+   ]
+  ]
+ },
+ "iterator_lib": {
+  "patterns": [
+   "IT_NO_SUCH_ELEMENT"
+  ],
+  "none": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/Sub.java",
+    "IT_NO_SUCH_ELEMENT",
+    5,
+    "app.Sub.next() cannot throw NoSuchElementException"
+   ]
+  ],
+  "listed": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/Sub.java",
+    "IT_NO_SUCH_ELEMENT",
+    5,
+    "app.Sub.next() cannot throw NoSuchElementException"
+   ]
+  ],
+  "empty": [
+   [
+    "app/PlainIt.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt2.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt2.next() cannot throw NoSuchElementException"
+   ],
+   [
+    "app/PlainIt3.java",
+    "IT_NO_SUCH_ELEMENT",
+    6,
+    "app.PlainIt3.next() cannot throw NoSuchElementException"
+   ]
+  ]
+ },
+ "map_lib": {
+  "patterns": [
+   "WMI_WRONG_MAP_ITERATOR"
+  ],
+  "none": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    5,
+    "app.N6.viaBag(Bag) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ],
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    5,
+    "app.N6.viaBag(Bag) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ],
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N6.java",
+    "WMI_WRONG_MAP_ITERATOR",
+    6,
+    "app.N6.viaMap(HashMap) makes inefficient use of keySet iterator instead of entrySet iterator"
+   ]
+  ]
+ },
+ "calendar_lib": {
+  "patterns": [
+   "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+   "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+   "STCAL_STATIC_CALENDAR_INSTANCE",
+   "STCAL_INVOKE_ON_STATIC_CALENDAR_INSTANCE"
+  ],
+  "none": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.F is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    8,
+    "Call to method of static java.text.DateFormat in app.N7.viaFmt()"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.F is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    8,
+    "Call to method of static java.text.DateFormat in app.N7.viaFmt()"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N7.java",
+    "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
+    0,
+    "app.N7.G is a static field of type java.text.DateFormat, which isn't thread safe"
+   ],
+   [
+    "app/N7.java",
+    "STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE",
+    9,
+    "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
+   ]
+  ]
  }
 }

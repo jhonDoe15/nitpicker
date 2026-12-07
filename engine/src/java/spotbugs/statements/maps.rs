@@ -75,9 +75,9 @@ fn key_set_of(context: &Context, node: Node) -> Option<Slot> {
     let map = call(context, node, "keySet", 0)?;
     let Some(Type::Class(name, _)) = receiver_type(context, map).map(|kind| kind.erased()) else { return None };
     let index = context.resolver.index;
-    let sorted = index.is_subtype(&name, "java.util.SortedMap") && !index.is_subtype(&name, "java.util.TreeMap");
-    let skipped = sorted || index.is_subtype(&name, "java.util.EnumMap") || index.is_subtype(&name, "java.util.concurrent.ConcurrentHashMap");
-    if !index.is_subtype(&name, "java.util.Map") || skipped {
+    let sorted = index.is_subtype_seen(&name, "java.util.SortedMap") && !index.is_subtype_seen(&name, "java.util.TreeMap");
+    let skipped = sorted || index.is_subtype_seen(&name, "java.util.EnumMap") || index.is_subtype_seen(&name, "java.util.concurrent.ConcurrentHashMap");
+    if !index.is_subtype_seen(&name, "java.util.Map") || skipped {
         return None;
     }
     receiver_slot(context, map)

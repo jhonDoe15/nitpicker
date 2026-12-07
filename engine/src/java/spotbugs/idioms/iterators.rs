@@ -202,7 +202,7 @@ pub fn check(context: &Context, own: &str, class: Node, methods: &[Compiled]) {
     if !context.wants(&[PATTERN]) || class.kind() == "annotation_type_declaration" {
         return;
     }
-    if !context.resolver.index.is_subtype(own, "java.util.Iterator") {
+    if !context.resolver.index.is_subtype_seen(own, "java.util.Iterator") {
         return;
     }
     if methods.iter().any(|method| !method.lambda && named(context, method.member, "hasNext") && always_true(context, method.member)) {
