@@ -21,7 +21,11 @@ import {
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { EMPTY_SARIF } from '../kotlin/tools/kotlin-files.mts';
-import { startSpotbugsEngine, type SpotbugsEngineInput } from './spotbugs-engine-plan.mts';
+import {
+  existingEntries,
+  startSpotbugsEngine,
+  type SpotbugsEngineInput,
+} from './spotbugs-engine-plan.mts';
 
 type SpotbugsOptions = {
   readonly reportDir: string;
@@ -33,11 +37,6 @@ type SpotbugsOptions = {
   readonly auxClasspath?: readonly string[];
   readonly engine?: SpotbugsEngineInput | undefined;
 };
-
-function auxiliaryEntries(outputDirectory: string, auxClasspath: readonly string[]): string[] {
-  const analyzed = path.resolve(outputDirectory);
-  return auxClasspath.filter((entry) => path.resolve(entry) !== analyzed && existsSync(entry));
-}
 
 function emptyOutput({ outputDirectory }: SourceModule): boolean {
   return !existsSync(outputDirectory) || readdirSync(outputDirectory).length === 0;
@@ -159,7 +158,7 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   if (writtenWhenNoOutput(options)) {
     return;
   }
-  const auxiliary = auxiliaryEntries(options.module.outputDirectory, options.auxClasspath ?? []);
+  const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);
   const { settings, started } = settingsNextToEngine(options, auxiliary);
   const outcome = engineOutcome(options.reportDir, started);
   if (outcome === 'covered') {

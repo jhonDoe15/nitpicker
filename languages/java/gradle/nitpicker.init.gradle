@@ -954,6 +954,8 @@ allprojects {
                         sources      : compileTask.source.files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
                         classpath    : sourceSets.main.compileClasspath.files
                             .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
+                        // The entries SpotBugs loads (-auxclasspathFromFile): the engine hides classes of the rest.
+                        auxiliary    : auxiliary*.absolutePath,
                         classes      : classDirs*.absolutePath,
                         processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
                         projectArguments: compileTask.options.allCompilerArgs.collect { it.toString() },

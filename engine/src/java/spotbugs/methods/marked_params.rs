@@ -23,7 +23,7 @@ const NULLABLE_NAMES: &[&str] = &["javax.annotation.Nullable", "edu.umd.cs.findb
 /// The priority of a mark written as the full names of annotations, if any of them is one SpotBugs reads.
 fn priority_of(context: &Context, names: &[String]) -> Option<u8> {
     let high = names.iter().any(|name| {
-        CHECK_FOR_NULL_NAMES.contains(&name.as_str()) || context.resolver.index.get(name).is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
+        CHECK_FOR_NULL_NAMES.contains(&name.as_str()) || context.resolver.index.get_seen(name).is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
     });
     if high {
         Some(1)

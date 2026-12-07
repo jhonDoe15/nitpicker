@@ -70,6 +70,13 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 - A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
   vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise
   PMD runs every rule, as when the engine is off, and a line on stderr says why.
+- The engine reads class declarations (supertypes, setter-like methods) from the whole compile class path, but
+  SpotBugs only loads the entries it is given. `--spotbugs-classpath <file>` lists those entries; a class whose
+  winning entry is not among them is hidden from the SpotBugs patterns (a source class of the same name replaces
+  it). Without the flag every entry is visible. So far the mutability reads (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`,
+  `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`) use that second view: a hidden type is not mutable and a superclass
+  walk stops at a hidden class. `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
+  the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
   platform, when the engine fails, or when the JDK has no `jmods` folder.
 

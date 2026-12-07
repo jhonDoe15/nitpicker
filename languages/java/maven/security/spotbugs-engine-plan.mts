@@ -39,6 +39,11 @@ type PlanOptions = {
   readonly analyzeGenerated: boolean;
 };
 
+export function existingEntries(outputDirectory: string, entries: readonly string[]): string[] {
+  const analyzed = path.resolve(outputDirectory);
+  return entries.filter((entry) => path.resolve(entry) !== analyzed && existsSync(entry));
+}
+
 const UNCOMPILED = new Set(['package-info.java', 'module-info.java']);
 
 function compiledFrom(root: string, file: string, classes: string): boolean {
@@ -112,7 +117,8 @@ export function spotbugsEnginePlan({
   return {
     reportDir,
     sources: sources.map(({ file }) => file).sort(),
-    classpath: auxiliary,
+    classpath: existingEntries(module.outputDirectory, compileClasspath),
+    auxiliary,
     classes: [module.outputDirectory],
     projectArguments: compiler.compilerArgs,
     processorOutputs: [path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT)],

@@ -65,7 +65,7 @@ pub fn check(context: &Context, shape: &Shape) {
     }
     let index = context.resolver.index;
     let binary = names::binary(context, &shape.own);
-    let cloneable = index.is_subtype(&shape.own, "java.lang.Cloneable");
+    let cloneable = index.is_subtype_seen(&shape.own, "java.lang.Cloneable");
     let anonymous = kind == "object_creation_expression";
     let open = !has_modifier(shape.class, "abstract");
     let clone = public_clone(context, shape);
@@ -88,9 +88,9 @@ pub fn check(context: &Context, shape: &Shape) {
             }
         }
     }
-    let info = index.get(&shape.own);
+    let info = index.get_seen(&shape.own);
     let direct = info.is_some_and(|info| info.interfaces.iter().any(|name| name == "java.lang.Cloneable"));
-    let inherited = info.and_then(|info| info.superclass.as_ref()).is_some_and(|superclass| index.is_subtype(superclass, "java.lang.Cloneable"));
+    let inherited = info.and_then(|info| info.superclass.as_ref()).is_some_and(|superclass| index.is_subtype_seen(superclass, "java.lang.Cloneable"));
     if direct && !inherited && kind != "enum_declaration" && open && clone.is_none() && !shape.members.iter().any(|member| super::singletons::is_clone(context, *member) && covariant(context, *member)) {
         let mut used = false;
         walk(shape.class, |node| used |= calls_clone(context, node, false));

@@ -87,7 +87,7 @@ fn delegated(context: &Context, node: Node, alias: &dyn Fn(Option<Node>) -> bool
     let [argument] = arguments.as_slice() else { return None };
     let kind = context.resolver.type_of(node.child_by_field_name("object")?)?.erased();
     let Type::Class(name, _) = &kind else { return None };
-    let class = context.resolver.index.get(name).is_some_and(|info| !info.is_interface);
+    let class = context.resolver.index.get_seen(name).is_some_and(|info| !info.is_interface);
     (called == Some("equals") && class && alias(Some(*argument))).then_some(kind)
 }
 
@@ -171,6 +171,9 @@ pub fn check(context: &Context, shape: &Shape) {
 /// The type as SpotBugs shows it and the priority, when it is incompatible with the class.
 fn incompatible(context: &Context, shape: &Shape, kind: &Type) -> Option<(String, u8)> {
     let index = context.resolver.index;
+    if index.touches_hidden(&shape.own) {
+        return None;
+    }
     let package = names::package_of(&names::binary(context, &shape.own)).to_string();
     let shown = |binary: String| -> String {
         let local = binary.strip_prefix(&package).and_then(|rest| rest.strip_prefix('.')).filter(|_| !package.is_empty());
@@ -180,10 +183,10 @@ fn incompatible(context: &Context, shape: &Shape, kind: &Type) -> Option<(String
     match kind {
         Type::Array(_) => Some((shown_array(context, kind, &shown), 1 + u8::from(plain_local(context, shape)))),
         Type::Class(name, _) => {
-            if is(kind, OBJECT) || index.is_subtype(&shape.own, name) || index.is_subtype(name, &shape.own) {
+            if is(kind, OBJECT) || index.is_subtype_seen(&shape.own, name) || index.is_subtype_seen(name, &shape.own) {
                 return None;
             }
-            let info = index.get(name)?;
+            let info = index.get_seen(name)?;
             let open = !(has_modifier(shape.class, "final") || matches!(shape.class.kind(), "record_declaration" | "enum_declaration"));
             let binary = names::binary(context, name);
             let util = binary.starts_with("java.util.");
@@ -200,7 +203,7 @@ fn incompatible(context: &Context, shape: &Shape, kind: &Type) -> Option<(String
 /// Two classes that are both a `java.util` `List`, `Set` or `Map`, which SpotBugs takes as comparable.
 fn shares_collection(context: &Context, own: &str, other: &str) -> bool {
     let index = context.resolver.index;
-    ["java.util.List", "java.util.Set", "java.util.Map"].iter().any(|shared| index.is_subtype(own, shared) && index.is_subtype(other, shared))
+    ["java.util.List", "java.util.Set", "java.util.Map"].iter().any(|shared| index.is_subtype_seen(own, shared) && index.is_subtype_seen(other, shared))
 }
 
 /// An anonymous or local class whose superclass is `Object`: SpotBugs lowers its findings by one.

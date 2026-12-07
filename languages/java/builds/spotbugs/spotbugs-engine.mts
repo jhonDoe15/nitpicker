@@ -14,6 +14,7 @@ import {
 import { fieldOf, messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { engineSarif } from './results/spotbugs-engine-sarif.mts';
 import { withoutLombokWrites } from './spotbugs-lombok.mts';
+import { visibleArguments } from './detectors/spotbugs-visible.mts';
 import {
   lombokVersionIn,
   type ProcessorPlan,
@@ -40,6 +41,7 @@ type EngineInputs = ProcessorPlan & GeneratedPlan;
 export type SpotbugsEnginePlan = EngineInputs & {
   readonly reportDir: string;
   readonly classpath: readonly string[];
+  readonly auxiliary?: readonly string[];
   readonly release?: string;
   readonly source?: string;
   readonly javaHome: string;
@@ -53,11 +55,13 @@ const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
+  const auxiliary = fieldOf(plan, 'auxiliary');
   const processorPath = textsOf(fieldOf(plan, 'processorPath'));
   return {
     reportDir: String(fieldOf(plan, 'reportDir')),
     sources: textsOf(fieldOf(plan, 'sources')),
     classpath: textsOf(fieldOf(plan, 'classpath')),
+    ...(Array.isArray(auxiliary) ? { auxiliary: textsOf(auxiliary) } : {}),
     classes: textsOf(fieldOf(plan, 'classes')),
     processorPath,
     runsProcessors: entriesRunProcessors(processorPath),
@@ -90,6 +94,7 @@ function inputArguments(plan: SpotbugsEnginePlan, lombok: boolean): string[] {
     '_SpotBugs',
     '--classpath',
     lookup,
+    ...visibleArguments(plan.reportDir, plan.auxiliary),
     ...(lombok ? ['--lombok'] : []),
     ...compiled,
     ...levelArguments(plan),

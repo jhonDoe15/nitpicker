@@ -40,11 +40,23 @@ enum Above<'i> {
 }
 
 fn above<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
-    let Some(start) = index.get(own) else { return Above::Unknown };
+    walk(index, own, false)
+}
+
+/// `above` as SpotBugs sees the class path: a hidden superclass ends the chain with no `equals` above it.
+fn above_seen<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
+    walk(index, own, true)
+}
+
+fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
+    let get = |name: &str| if view { index.get_seen(name) } else { index.get(name) };
+    let Some(start) = get(own) else { return Above::Unknown };
     let mut below = start;
     let mut next = start.superclass.clone();
     while let Some(name) = next.filter(|name| name != OBJECT) {
-        let Some(info) = index.get(&name) else { return Above::Unknown };
+        let Some(info) = get(&name) else {
+            return if view && index.get(&name).is_some() { Above::Object } else { Above::Unknown };
+        };
         let equals = info.methods.iter().find(|method| method.name == "equals" && takes(&method.parameters, OBJECT));
         if let Some(method) = equals {
             let hidden = info.flags & flag::PUBLIC == 0 && below.flags & flag::PUBLIC != 0;
@@ -89,7 +101,7 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
     if declares_equals(context, shape) || methods(context, shape, "equals").iter().any(typed) {
         return;
     }
-    let Above::Declared(info, method) = above(context.resolver.index, &shape.own) else { return };
+    let Above::Declared(info, method) = above_seen(context.resolver.index, &shape.own) else { return };
     if info.flags & flag::ABSTRACT != 0 || method.is_abstract || method.detail.access & 0x10 != 0 {
         return;
     }
@@ -109,7 +121,7 @@ fn bridged(context: &Context, own: &str) -> bool {
         let inherited = !method.is_static && !method.is_private;
         method.name == "compareTo" && inherited && open && takes(&method.parameters, OBJECT)
     };
-    index.lineage(own).iter().skip(1).filter_map(|name| index.get(name)).any(|info| info.methods.iter().any(generic))
+    index.lineage_seen(own).iter().skip(1).filter_map(|name| index.get_seen(name)).any(|info| info.methods.iter().any(generic))
 }
 
 fn compare_to(context: &Context, shape: &Shape, binary: &str) {
@@ -126,7 +138,7 @@ fn compare_to(context: &Context, shape: &Shape, binary: &str) {
     let class_line = Some(context.line(shape.class));
     let bridge = (others && bridged(context, &shape.own)).then(|| (OBJECT.to_string(), class_line));
     let Some((wanted, Some(line))) = found(&shape.own).or_else(|| found(OBJECT)).or(bridge) else { return };
-    if !matches!(above(context.resolver.index, &shape.own), Above::Object) {
+    if !matches!(above_seen(context.resolver.index, &shape.own), Above::Object) {
         return;
     }
     let shown = if wanted == OBJECT { "Object" } else { names::short(binary) };

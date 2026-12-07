@@ -25,7 +25,7 @@ pub const METHOD_PATTERNS: &[&str] = &[floating::PATTERN, minimum::PATTERN];
 pub fn check(context: &Context, shape: &Shape) {
     let index = context.resolver.index;
     let concrete = matches!(shape.class.kind(), "class_declaration" | "record_declaration") && !has_modifier(shape.class, "abstract");
-    if !concrete || !context.wants(PATTERNS) || !index.is_subtype(&shape.own, "java.util.Comparator") || index.is_subtype(&shape.own, "java.io.Serializable") {
+    if !concrete || !context.wants(PATTERNS) || !index.is_subtype_seen(&shape.own, "java.util.Comparator") || index.is_subtype_seen(&shape.own, "java.io.Serializable") {
         return;
     }
     let binary = names::binary(context, &shape.own);
@@ -42,8 +42,8 @@ pub fn check(context: &Context, shape: &Shape) {
         }
         let Some(Type::Class(name, _)) = kind else { continue };
         let variable = matches!(member.child_by_field_name("type").and_then(|written| context.resolver.written(written, true)), Some(Type::Variable(_)));
-        let comparator = index.is_subtype(&name, "java.util.Comparator") && !index.is_subtype(&name, "java.io.Serializable");
-        let collection = ["java.util.Collection", "java.util.Map"].iter().any(|shared| index.is_subtype(&name, shared));
+        let comparator = index.is_subtype_seen(&name, "java.util.Comparator") && !index.is_subtype_seen(&name, "java.io.Serializable");
+        let collection = ["java.util.Collection", "java.util.Map"].iter().any(|shared| index.is_subtype_seen(&name, shared));
         if comparator && name != shape.own {
             held.push("!".to_string());
         } else if !variable && !collection {
