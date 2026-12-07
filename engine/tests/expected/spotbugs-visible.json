@@ -763,7 +763,8 @@
   "patterns": [
    "NP_BOOLEAN_RETURN_NULL",
    "NP_OPTIONAL_RETURN_NULL",
-   "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"
+   "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+   "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE"
   ],
   "none": [
    [
@@ -789,6 +790,18 @@
     "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
     1,
     "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
    ],
    [
     "app/PlainBool.java",
@@ -823,6 +836,18 @@
     "Possible null pointer dereference in app.Caller2.viaNick(Nick) due to return value of called method"
    ],
    [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
+   ],
+   [
     "app/PlainBool.java",
     "NP_BOOLEAN_RETURN_NULL",
     2,
@@ -835,6 +860,12 @@
     "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
     5,
     "Possible null pointer dereference in app.Caller.local(Local) due to return value of called method"
+   ],
+   [
+    "app/Np.java",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    1,
+    "s must be non-null but is marked as nullable"
    ],
    [
     "app/PlainBool.java",
