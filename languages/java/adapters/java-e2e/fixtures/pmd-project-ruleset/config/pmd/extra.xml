@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="extra" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Project rules</description>
+  <rule name="NoForEach" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="no forEach"><priority>3</priority><properties><property name="xpath"><value>//MethodCall[@MethodName='forEach']</value></property></properties></rule>
+</ruleset>

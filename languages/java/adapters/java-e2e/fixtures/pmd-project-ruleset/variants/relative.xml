@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="project" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Project rules</description>
+  <exclude-pattern>.*/gen/.*</exclude-pattern>
+  <rule name="NoPrintln" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="no println"><priority>3</priority><properties><property name="xpath"><value>//MethodCall[@MethodName='println']</value></property></properties></rule>
+  <rule name="SupXBad" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="sup bad"><priority>2</priority><properties><property name="violationSuppressXPath"><value>string(./ancestor::MethodDeclaration/@Name) = 'helper'</value></property><property name="xpath"><value>//FieldDeclaration</value></property></properties></rule>
+  <rule ref="category/java/multithreading.xml/AvoidUsingVolatile"/>
+  <rule ref="category/java/codestyle.xml/ControlStatementBraces" message="braces please"><priority>1</priority></rule>
+  <rule ref="config/pmd/extra.xml/NoForEach"/>
+</ruleset>

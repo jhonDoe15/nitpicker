@@ -29,6 +29,18 @@ pub struct Machine<'a, 't> {
     pub calls: RefCell<HashMap<u32, Option<std::rc::Rc<super::library::CallFacts>>>>,
     /// A resolver that keeps type variables, made when typeIsExactly first needs to tell a variable from its bound.
     pub symbolic: std::cell::OnceCell<Resolver<'a>>,
+    /// The attributes asked for while a vouched rule (or a recording) runs; `None` the rest of the time.
+    pub seen: RefCell<Option<Seen>>,
+}
+
+/// What a query asked of the attribute axis: each (node name, attribute name) pair, and whether it took
+/// every attribute (`@*`, `@node()`), which no vouched set can cover.
+#[derive(Default)]
+pub struct Seen {
+    pub pairs: std::collections::BTreeSet<(&'static str, Rc<str>)>,
+    pub wild: bool,
+    /// The first regular expression the machine reads differently from XPath, or not at all (see `vouched::regex_outside`).
+    pub regex: Option<String>,
 }
 
 fn sorted(items: &[Item]) -> bool {
@@ -46,7 +58,7 @@ pub fn in_order(mut items: Vec<Item>) -> Vec<Item> {
 
 impl<'a, 't> Machine<'a, 't> {
     pub fn new(tree: &'a PmdTree<'t>, file: &'a SourceFile, resolver: &'a Resolver<'a>) -> Machine<'a, 't> {
-        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new() }
+        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None) }
     }
 
     pub fn fail(&self, message: impl FnOnce() -> String) -> Seq {
@@ -196,6 +208,16 @@ impl<'a, 't> Machine<'a, 't> {
         let tree = self.tree;
         let attribute = axis == Axis::Attribute;
         let start = out.len();
+        if attribute {
+            if let (Item::Node(id), Some(seen)) = (from, self.seen.borrow_mut().as_mut()) {
+                match test {
+                    Test::Named(name) => {
+                        seen.pairs.insert((tree.nodes[*id as usize].name, name.clone()));
+                    }
+                    _ => seen.wild = true,
+                }
+            }
+        }
         match (from, axis) {
             (_, Axis::Own) => out.push(from.clone()),
             (Item::Node(id), Axis::Child) => out.extend(tree.nodes[*id as usize].children.iter().map(|kid| Item::Node(*kid))),

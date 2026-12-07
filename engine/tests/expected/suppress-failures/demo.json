@@ -1,0 +1,11 @@
+[
+["App.java", "!SupXBad", 0, 0],
+["App.java", "!SupXSome", 0, 0],
+["App.java", "SupXGood", 14, 9],
+["App.java", "SupXPlain", 10, 9],
+["App.java", "SupXPlain", 14, 9],
+["App.java", "SupXSome", 14, 9],
+["gen/Generated.java", "!SupXBad", 0, 0],
+["gen/Generated.java", "SupXPlain", 5, 9],
+["gen/Generated.java", "SupXSome", 5, 9]
+]

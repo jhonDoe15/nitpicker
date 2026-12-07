@@ -6,8 +6,10 @@ import { useTempProjects } from '../../../../../shared/test-support/temp-project
 import { resolvedRulesets, rulesetReader } from './pmd-catalog.mts';
 import { onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
 import {
+  appliesAtPmdVersion,
   engineRule,
   portablePattern,
+  projectRuleOnPmd,
   ruleLevel,
   runsOnEngine,
   runsOnPmd,
@@ -131,6 +133,7 @@ describe('engine rules', () => {
         include: [],
         properties: {},
         suppress: '',
+        vouch: false,
       },
     ]);
     expect(engineRule(named('Shipped'), main).port).toBe('');
@@ -146,6 +149,7 @@ describe('engine rules', () => {
       properties: { limit: { type: 'Integer', value: '7' } },
       include: [],
       exclude: [String.raw`/project/src/test/.*`],
+      vouch: false,
     });
     expect(engineRule(named('Own'), main).properties).toEqual({
       limit: { type: 'Integer', value: '9' },
@@ -270,5 +274,118 @@ describe('rule placement', () => {
         },
       ],
     });
+  });
+});
+
+describe('appliesAtPmdVersion', () => {
+  const versioned = (attributes: string) =>
+    resolvedRulesets(() => `${HEAD}${query('Bounded', '//A', attributes)}</ruleset>`)(
+      '/bounded.xml',
+    ).rules;
+
+  it.each([
+    ['no bounds', '', true],
+    ['a maximum of 1.4', 'maximumLanguageVersion="1.4"', false],
+    ['a maximum of 24', 'maximumLanguageVersion="24"', false],
+    ['a maximum of 25', 'maximumLanguageVersion="25"', true],
+    ['a maximum of 25-preview', 'maximumLanguageVersion="25-preview"', true],
+    ['a maximum of 26', 'maximumLanguageVersion="26"', true],
+    ['a minimum of 1.5', 'minimumLanguageVersion="1.5"', true],
+    ['a minimum of 25', 'minimumLanguageVersion="25"', true],
+    ['a minimum of 25-preview', 'minimumLanguageVersion="25-preview"', false],
+    ['a minimum of 26', 'minimumLanguageVersion="26"', false],
+    ['a window around 25', 'minimumLanguageVersion="8" maximumLanguageVersion="26"', true],
+  ])('says whether a rule with %s runs at the version PMD parses at', (_case, attributes, runs) => {
+    const rules = versioned(attributes);
+
+    expect(rules.map(appliesAtPmdVersion)).toEqual([runs]);
+    expect(rules.map(runsOnEngine)).toEqual([runs]);
+  });
+});
+
+const GATE_FILES: Readonly<Record<string, string>> = {
+  'category/java/ported.xml': FILES['category/java/ported.xml'] ?? '',
+  '/rules/gate.xml': [
+    HEAD,
+    query('Plain', '//A'),
+    query('Typed', '//B').replace(
+      '<property name="limit"',
+      [
+        '<property name="s" type="String" value="a"/>',
+        '<property name="r" type="Regex" value="a+"/>',
+        '<property name="b" type="Boolean" value="true"/>',
+        '<property name="l" type="List[String]" value="a|b"/>',
+        '<property name="limit"',
+      ].join(''),
+    ),
+    query('Untyped', '//C').replace(
+      '<property name="limit"',
+      '<property name="version" value="2.0"/><property name="limit"',
+    ),
+    query('Weighted', '//D').replace('type="Integer" value="3"', 'type="Double" value="1.5"'),
+    query('Formatted', '//E').replace('Formatted found', `Formatted \${var}`),
+    query('Suppressed', '//F').replace(
+      '<property name="limit"',
+      '<property name="violationSuppressXPath"><value>//G</value></property><property name="limit"',
+    ),
+    '<rule name="Coded" language="java" class="demo.CodedRule" message="coded"/>',
+    `<rule name="Unshipped" language="java" class="${PORTED}" message="unshipped {0}"/>`,
+    '<rule ref="category/java/ported.xml/Ported" name="Ported"/>',
+    '</ruleset>',
+  ].join(''),
+  '/rules/ported-overrides.xml': `${HEAD}<rule ref="category/java/ported.xml/Ported" message="reworded"/></ruleset>`,
+  '/rules/ported-suppressed.xml': [
+    HEAD,
+    '<rule ref="category/java/ported.xml/Ported"><priority>2</priority><properties>',
+    '<property name="violationSuppressXPath" value="//A"/></properties></rule></ruleset>',
+  ].join(''),
+  '/rules/ported-property.xml': [
+    HEAD,
+    '<rule ref="category/java/ported.xml/Ported"><properties>',
+    '<property name="threshold" value="2"/></properties></rule></ruleset>',
+  ].join(''),
+};
+
+function gated(file: string, name: string): (string | undefined)[] {
+  return resolvedRulesets((reference) => GATE_FILES[reference] ?? '')(file)
+    .rules.filter((candidate) => candidate.name === name)
+    .map(projectRuleOnPmd);
+}
+
+describe('projectRuleOnPmd', () => {
+  it.each([
+    ['/rules/gate.xml', 'Plain', undefined],
+    ['/rules/gate.xml', 'Typed', undefined],
+    ['/rules/gate.xml', 'Suppressed', undefined],
+    ['/rules/gate.xml', 'Untyped', 'its property version has no type the engine is tested on'],
+    ['/rules/gate.xml', 'Weighted', 'its property limit has no type the engine is tested on'],
+    ['/rules/gate.xml', 'Formatted', `its message uses \${...}`],
+    ['/rules/gate.xml', 'Coded', 'the engine does not run it'],
+    ['/rules/gate.xml', 'Unshipped', 'its class does not come from a shipped category'],
+    ['/rules/gate.xml', 'Ported', undefined],
+    ['/rules/ported-overrides.xml', 'Ported', 'an override changes its message or properties'],
+    ['/rules/ported-property.xml', 'Ported', 'an override changes its message or properties'],
+    ['/rules/ported-suppressed.xml', 'Ported', undefined],
+  ])('keeps %s %s on PMD only for the reason it gives: %s', (file, name, reason) => {
+    expect(gated(file, name)).toEqual([reason]);
+  });
+
+  it('writes a vouched rule with the flag the engine reads and an unvouched one without it', () => {
+    const rules = resolved('/rules/main.xml').rules.filter(({ name }) => name === 'Own');
+    const scope = { include: [], exclude: [] };
+    const own = {
+      name: 'Own',
+      xpath: '//D',
+      port: '',
+      message: 'Own found',
+      suppress: '',
+      properties: { limit: { type: 'Integer', value: '9' } },
+      include: [],
+      exclude: [],
+      vouch: false,
+    };
+
+    expect(rules.map((rule) => engineRule(rule, scope, true))).toEqual([{ ...own, vouch: true }]);
+    expect(rules.map((rule) => engineRule(rule, scope))).toEqual([own]);
   });
 });
