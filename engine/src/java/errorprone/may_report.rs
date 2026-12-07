@@ -53,7 +53,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ),
     ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Declares("equals")),
-    ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
 ];
 

@@ -1,6 +1,6 @@
 {
 "3": {
-"handed": ["e/B4Unicode.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java"],
+"handed": ["e/B4Unicode.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java", "refeq/Escaped.java"],
 "rows": [
 ["android/app/Activity.java", 4, 37],
 ["android/app/Fragment.java", 4, 39],
@@ -1002,10 +1002,13 @@
 ["s23pl3/q/Longer.java", 3, 1],
 ["s23pl3/q/Short.java", 3, 1],
 ["s26pkg/Lib.java", 38, 5],
-["s27pi/package-info.java", 12, 1]
+["s27pi/package-info.java", 12, 1],
+["refeq/Certain.java", 90, 5],
+["refeq/Escaped.java", 6, 5],
+["refeq/Receivers.java", 112, 5]
 ]},
 "8": {
-"handed": ["com/google/common/html/types/S12InsideSafeHtml.java", "e/B4Unicode.java", "e/B4bIgnored.java", "e/B7Anonymous.java", "e/B7Branches.java", "e/F29AssignBackTail.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/Iv3Print.java", "e/J5Iv13.java", "e/Returns.java", "e/S10Calls.java", "e/S10Junit.java", "e/S14StreamToString.java", "e/S15Calls.java", "e/S17Cast.java", "e/S18Optional.java", "e/S22FutureAsync.java", "e/S23Ignored.java", "e/S26GuardedBy4.java", "e/S26GuardedBy6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java"],
+"handed": ["com/google/common/html/types/S12InsideSafeHtml.java", "e/B4Unicode.java", "e/B4bIgnored.java", "e/B7Anonymous.java", "e/B7Branches.java", "e/F29AssignBackTail.java", "e/F44At4.java", "e/F44At5.java", "e/F44At6.java", "e/Iv3Print.java", "e/J5Iv13.java", "e/Returns.java", "e/S10Calls.java", "e/S10Junit.java", "e/S14StreamToString.java", "e/S15Calls.java", "e/S17Cast.java", "e/S18Optional.java", "e/S22FutureAsync.java", "e/S23Ignored.java", "e/S26GuardedBy4.java", "e/S26GuardedBy6.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java", "refeq/Escaped.java"],
 "rows": [
 ["com/google/common/html/types/S12InsideSafeHtml.java", 5, 36],
 ["e/B3Calls.java", 40, 24],
@@ -1315,10 +1318,11 @@
 ["refactorswitch/NearSealed.java", 15, 22],
 ["refactorswitch/NearTargets.java", 46, 24],
 ["refactorswitch/Patterns.java", 29, 42],
-["refactorswitch/ReturnArrows.java", 32, 14]
+["refactorswitch/ReturnArrows.java", 32, 14],
+["refeq/Receivers.java", 81, 15]
 ]},
 "14": {
-"handed": ["e/B4Unicode.java", "e/J5Ms2.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java"],
+"handed": ["e/B4Unicode.java", "e/J5Ms2.java", "e/S39MultipleNullnessAnnotations3.java", "e/S39NullEdges2.java", "e/S39NullEdges3.java", "e/S40RevA2.java", "e/S40RevZ1.java", "e/S41MultiCatchAnnotations.java", "e/S42EscapedNames.java", "rapi/use/Calls.java", "refeq/Escaped.java"],
 "rows": [
 ["e/B4Builder.java", 23, 12],
 ["e/B6Threads.java", 278, 26],

@@ -368,10 +368,16 @@ project, since nitpicker turns the check off in Error Prone when the annotation 
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
 
-`ReferenceEquality` and `BadInstanceof` run under `--rules _ErrorProne`, but a Java run leaves them to Error Prone:
-ReferenceEquality's suggested fix and BadInstanceof's message depend on Error Prone's nullness dataflow, which
-`nullness.rs` and `flow_nullness.rs` only approximate (ReferenceEquality differs on 35 Elasticsearch and 14
-jackson-databind findings). They move once that dataflow exists.
+`ReferenceEquality` reports where its suggested fix needs no nullness dataflow: the left side (after a constant moves to
+the front) is a literal, `this`, a `new`, an array, a string concatenation, a boxing `valueOf`, a `static final` field of
+the file with a non-null initializer, or a local or parameter never reassigned that its initializer, a null test around it,
+an earlier dereference or a `requireNonNull` call proves non-null. Error Prone then offers `a.equals(b)` alone. Any other
+left side (a field, a call, a reassigned variable, a use inside a lambda or an assertion) is a `_HandBack` row and no row
+from the engine, since Error Prone adds `Objects.equals(a, b)` there by a dataflow `nullness.rs` does not reproduce.
+A unicode escape that changes how javac reads the file, or a syntax error, hands the file back too.
+
+`BadInstanceof` runs under `--rules _ErrorProne`, but a Java run leaves it to Error Prone: its message depends on Error
+Prone's nullness dataflow, which `nullness.rs` and `flow_nullness.rs` only approximate. It moves once that dataflow exists.
 
 `IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
 method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class

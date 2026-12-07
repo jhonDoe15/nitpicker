@@ -2,7 +2,6 @@
 use super::Context;
 use super::symbol_key::same_symbol as same_variable;
 use super::fixes::Fix;
-use super::fix_helpers::qualify_type;
 use crate::engine::source::parent;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
@@ -38,24 +37,22 @@ fn known_constant(context: &Context, node: Node) -> bool {
     context.resolver.constant_string(node).is_some()
 }
 
-pub fn fixes(context: &Context, binary: Node, operator: &str) -> Vec<Fix> {
-    let (Some(mut left), Some(mut right)) = (binary.child_by_field_name("left"), binary.child_by_field_name("right")) else { return Vec::new() };
+/// The fixes Error Prone suggests for the comparison, or `None` when they depend on nullness the engine cannot prove
+/// (the left side, after a constant moves to the front, might be null: Error Prone then offers `Objects.equals` too).
+pub fn fixes(context: &Context, binary: Node, operator: &str) -> Option<Vec<Fix>> {
+    let (Some(mut left), Some(mut right)) = (binary.child_by_field_name("left"), binary.child_by_field_name("right")) else { return None };
     let is_equal = operator == "==";
     if let Some(fix) = or_statement(context, binary, left, right, is_equal) {
-        return vec![fix];
+        return Some(vec![fix]);
     }
     if !known_constant(context, left) && known_constant(context, right) {
         std::mem::swap(&mut left, &mut right);
     }
     let prefix = if is_equal { "" } else { "!" };
     let (left_text, right_text) = (context.text(left), context.text(right));
-    let mut fixes = Vec::new();
-    if !super::nullness::known_non_null(context, left) {
-        let mut fix = Fix::new();
-        let objects = qualify_type(context, binary, "java.util.Objects", &mut fix);
-        fixes.push(fix.and(binary.start_byte(), binary.end_byte(), format!("{prefix}{objects}.equals({left_text}, {right_text})")));
+    if !super::nullness::certain_non_null(context, left) {
+        return None;
     }
     let shown = if left.kind() == "binary_expression" { format!("({left_text})") } else { left_text.to_string() };
-    fixes.push(Fix::replace(binary.start_byte(), binary.end_byte(), format!("{prefix}{shown}.equals({right_text})")));
-    fixes
+    Some(vec![Fix::replace(binary.start_byte(), binary.end_byte(), format!("{prefix}{shown}.equals({right_text})"))])
 }

@@ -141,7 +141,12 @@ describe('engineChecksFor', () => {
     );
     const { checks } = engineChecksFor(setOf(head));
 
-    const readers = [NULL_AWAY, 'IdentifierName', 'PatternMatchingInstanceof', 'RedundantNullCheck'];
+    const readers = [
+      NULL_AWAY,
+      'IdentifierName',
+      'PatternMatchingInstanceof',
+      'RedundantNullCheck',
+    ];
 
     expect(checks).toStrictEqual(IN_REACH.filter((check) => !readers.includes(check)));
   });
@@ -306,11 +311,10 @@ describe('engineChecksFor', () => {
         'UnicodeDirectionalityCharacters',
         'HardCodedSdCardPath',
         'UnnecessaryMethodReference',
+        'ReferenceEquality',
       ].filter((check) => !ENGINE_CHECKS.includes(check)),
     ).toStrictEqual([]);
-    expect(
-      ENGINE_CHECKS.filter((check) => ['ReferenceEquality', 'BadInstanceof'].includes(check)),
-    ).toStrictEqual([]);
+    expect(ENGINE_CHECKS.filter((check) => check === 'BadInstanceof')).toStrictEqual([]);
     expect(ENGINE_CHECKS.filter((check) => check === 'UnnecessaryMethodReference')).toHaveLength(1);
   });
 });

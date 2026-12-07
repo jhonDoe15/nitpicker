@@ -1105,6 +1105,7 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["GuardedBy"], guarded_by::guarded_by),
     (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
     (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
+    (&["ReferenceEquality"], operators::reference_equality_file),
 ];
 
 /// Checks Error Prone runs only on code that is not test-only (`isTestOnlyTarget()` makes them return early).

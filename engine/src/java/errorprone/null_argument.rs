@@ -84,7 +84,7 @@ pub fn null_argument(context: &Context, root: Node) {
 
 /// A unicode escape outside a string, character or comment can spell any token, and inside one it can still end the
 /// literal or the comment (a quote, a backslash, a line end, `*` or `/`): such a file reads differently to javac.
-fn has_lexical_escape(file: &SourceFile) -> bool {
+pub(super) fn has_lexical_escape(file: &SourceFile) -> bool {
     let text = file.text.as_bytes();
     let mut at = 0;
     while at + 1 < text.len() {

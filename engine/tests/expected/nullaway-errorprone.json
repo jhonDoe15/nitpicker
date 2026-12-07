@@ -874,6 +874,8 @@
 ["org/robolectric/shadow/api/Shadow.java", 7, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["org/robolectric/shadow/api/Shadow.java", 11, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["org/robolectric/util/ReflectionHelpers.java", 6, 7, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
+["refeq/Receivers.java", 9, 26, "[NullAway] assigning @Nullable expression to @NonNull field"],
+["refeq/Receivers.java", 11, 21, "[NullAway] @NonNull field 'field' not initialized"],
 ["rx/Completable.java", 5, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["rx/Completable.java", 9, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["rx/Observable.java", 5, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
