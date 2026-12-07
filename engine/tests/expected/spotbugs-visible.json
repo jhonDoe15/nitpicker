@@ -1106,5 +1106,82 @@
     "Unread public/protected field: app.Sub.shown"
    ]
   ]
+ },
+ "taint_lib": {
+  "patterns": [
+   "SQL_INJECTION_SPRING_JDBC"
+  ],
+  "none": [
+   [
+    "app/Leaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/Leaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Leaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/Leaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ],
+  "empty": [
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    7,
+    "This use of app/MyTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/N13.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    8,
+    "This use of org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ],
+   [
+    "app/SrcLeaf.java",
+    "SQL_INJECTION_SPRING_JDBC",
+    5,
+    "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
+   ]
+  ]
  }
 }

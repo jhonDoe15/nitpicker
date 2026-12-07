@@ -77,7 +77,8 @@ pub struct Sink {
     pub named: String,
 }
 
-/// The row of a method named on a value of class `start`, from the nearest class on the way up that has one.
+/// The row of a method named on a value of class `start`, from the nearest class on the way up that has one. The
+/// walk expands only classes SpotBugs can see, so a hidden class between the call's class and a sink class ends it.
 fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<Row> {
     let rows = rows();
     let mut pending = VecDeque::from([start.to_string()]);
@@ -92,7 +93,7 @@ fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<R
             }
             return found.clone();
         }
-        if let Some(info) = context.resolver.index.get(&class) {
+        if let Some(info) = context.resolver.index.get_seen(&class) {
             pending.extend(info.superclass.iter().cloned());
             pending.extend(info.interfaces.iter().cloned());
         }

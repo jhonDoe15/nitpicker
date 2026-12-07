@@ -6,6 +6,7 @@
 //! gave the rows in `tests/expected/spotbugs-visible.json`: "none" and "listed" with `lib` as auxiliary class path,
 //! "empty" without it (`parity/spotbugs/run.sh <classes> <out.xml> [aux]`, then `rows.py --json`). `np_lib` was compiled
 //! and run with `jsr305-3.0.2.jar` on javac's and SpotBugs' class path in every mode; the engine runs without it.
+//! `taint_lib`'s rows came from runs with `JAVA_TOOL_OPTIONS=-Dfindsecbugs.injection.customconfigfile.SqlInjectionDetector=<languages/java/gradle/security>/jakarta-sinks.txt|SQL_INJECTION_JPA:<...>/spring-jdbc-sinks.txt|SQL_INJECTION_SPRING_JDBC`, as the Gradle init script sets it.
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
