@@ -334,6 +334,7 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
+mod null_argument;
 mod null_check_gate;
 mod redundant_null_check;
 mod deep;
@@ -1100,6 +1101,7 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["MustBeClosedChecker", "MustBeClosed"], must_be_closed::must_be_closed),
     (&["GuardedBy"], guarded_by::guarded_by),
     (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
+    (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
 ];
 
 /// Checks Error Prone runs only on code that is not test-only (`isTestOnlyTarget()` makes them return early).

@@ -364,6 +364,7 @@
   "NonOverridingEquals",
   "NonRuntimeAnnotation",
   "NotJavadoc",
+  "NullArgumentForNonNullParameter",
   "NullNeedsCastForVarargs",
   "NullOptional",
   "NullTernary",

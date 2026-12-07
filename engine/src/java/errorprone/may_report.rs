@@ -36,7 +36,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("MislabeledAndroidString", Gate::Android),
     ("UnsafeWildcard", Gate::Always),
     ("InlineMeInliner", Gate::Inlined),
-    ("NullArgumentForNonNullParameter", Gate::Always),
     ("Immutable", Gate::Always),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
     (

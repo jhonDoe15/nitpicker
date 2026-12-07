@@ -1,4 +1,5 @@
 [
+["e/B4Unicode.java", "NullArgumentForNonNullParameter"],
 ["e/B4Unicode.java", "RedundantNullCheck"],
 ["e/F29BadInstanceof.java", "RedundantNullCheck"],
 ["e/F44Ip2.java", "RedundantNullCheck"],
@@ -25,6 +26,7 @@
 ["e/S39SstesHandReturn.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevD.java", "StatementSwitchToExpressionSwitch"],
 ["e/S40RevQ.java", "StatementSwitchToExpressionSwitch"],
+["e/S42EscapedNames.java", "NullArgumentForNonNullParameter"],
 ["e/S42EscapedNames.java", "RedundantNullCheck"],
 ["e/S43RncPlaces.java", "StatementSwitchToExpressionSwitch"],
 ["e/T3CompatibleWithHandBack.java", "IncompatibleArgumentType"],
@@ -33,5 +35,7 @@
 ["e/inlineme/q/G.java", "RedundantNullCheck"],
 ["e/inlineme/q/H.java", "RedundantNullCheck"],
 ["e/inlineme/q/K.java", "RedundantNullCheck"],
-["e/inlineme/q/N.java", "RedundantNullCheck"]
+["e/inlineme/q/N.java", "RedundantNullCheck"],
+["nullarg/Anonymous.java", "NullArgumentForNonNullParameter"],
+["nullarg/Unions.java", "NullArgumentForNonNullParameter"]
 ]

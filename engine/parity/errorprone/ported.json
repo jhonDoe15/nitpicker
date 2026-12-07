@@ -106,6 +106,7 @@
  "ClassNewInstance",
  "UnnecessaryMethodReference",
  "RedundantNullCheck",
+ "NullArgumentForNonNullParameter",
  "AmbiguousMethodReference",
  "StronglyTypeTime",
  "StringConcatToTextBlock",

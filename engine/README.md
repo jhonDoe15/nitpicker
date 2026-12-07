@@ -120,6 +120,14 @@ shows the type annotations the way javac prints them.
   file, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
   JSpecify's, or overloads the resolver cannot tell apart. `Objects.requireNonNull` is flagged only with the check's
   `CheckRequireNonNull` option, which keeps the check on Error Prone for the project.
+- `NullArgumentForNonNullParameter` reports the definitely-null arguments Error Prone flags (`src/java/errorprone/null_argument.rs`):
+  `null`, a `?:`, switch expression, cast, parenthesised or assigned form of it, `Optional.orNull()`,
+  `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or
+  `ArgumentCaptor.forClass`, or to a parameter in `@NullMarked` code of `com.google.common` (the check's default
+  `Nullness:Conservative` trusts no other package). A file goes back to Error Prone (a `_HandBack` row) when a call that
+  passes such an argument cannot be resolved or typed, for an anonymous class, a union in a `catch`, a nullable annotation
+  on an array parameter, a type variable with a bound, a unicode escape that changes how javac reads the file, or a
+  syntax error.
 - Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
   the platform or when the JDK has no `jmods` folder. When Error Prone is skipped for a module, the engine's
   findings for it are not reported either.
