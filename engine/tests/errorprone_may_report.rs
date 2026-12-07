@@ -66,3 +66,45 @@ fn inline_me_inliner_cannot_report_without_inline_me_members() {
     let files = [("Calls.java", "package p;\nclass Calls { void f(StringBuilder b) { b.reverse(); } }\n".to_string())];
     assert_eq!(may_report("none", &files, "InlineMeInliner"), vec![row("Calls.java", "")]);
 }
+
+#[test]
+fn equals_broken_for_null_needs_a_one_parameter_equals_declaration() {
+    let files = [
+        ("Call.java", "package p;\nclass Call { boolean f(Object a, Object b) { return a.equals(b); } }\n".to_string()),
+        ("Override.java", "package p;\nclass Override { @Override public boolean equals(Object o) { return o.hashCode() == 1; } }\n".to_string()),
+        ("Overload.java", "package p;\nclass Overload { boolean equals(Overload o) { return true; } }\n".to_string()),
+        ("TwoParameters.java", "package p;\nclass TwoParameters { boolean equals(Object a, Object b) { return a == b; } }\n".to_string()),
+        ("NoParameters.java", "package p;\nclass NoParameters { boolean equals() { return true; } }\n".to_string()),
+        ("Varargs.java", "package p;\nclass Varargs { boolean equals(Object... o) { return true; } }\n".to_string()),
+        ("Receiver.java", "package p;\nclass Receiver { boolean equals(Receiver this) { return true; } }\n".to_string()),
+        ("Anonymous.java", "package p;\nclass Anonymous { Object f() { return new Object() { public boolean equals(Object o) { return true; } }; } }\n".to_string()),
+        ("Local.java", "package p;\nclass Local { void f() { class In { public boolean equals(Object o) { return true; } } } }\n".to_string()),
+        ("Nested.java", "package p;\nclass Nested { static class In { public boolean equals(Object o) { return true; } } }\n".to_string()),
+        ("Rec.java", "package p;\nrecord Rec(int a) { public boolean equals(Object o) { return o == this; } }\n".to_string()),
+        ("Kind.java", "package p;\nenum Kind { A; public boolean equals(Object o) { return true; } }\n".to_string()),
+        ("Interface.java", "package p;\ninterface Interface { boolean equals(Object o); }\n".to_string()),
+        ("Escaped.java", "package p;\nclass Escaped { public boolean \\u0065quals(Object o) { return true; } }\n".to_string()),
+        ("Other.java", "package p;\nclass Other { boolean same(Object o) { return true; } }\n".to_string()),
+    ];
+    let found = |file: &str| row(file, "EqualsBrokenForNull");
+    assert_eq!(
+        may_report("equals", &files, "EqualsBrokenForNull"),
+        vec![
+            found("Anonymous.java"),
+            row("Call.java", ""),
+            found("Escaped.java"),
+            found("Interface.java"),
+            found("Kind.java"),
+            found("Local.java"),
+            found("Nested.java"),
+            row("NoParameters.java", ""),
+            row("Other.java", ""),
+            found("Overload.java"),
+            found("Override.java"),
+            found("Rec.java"),
+            row("Receiver.java", ""),
+            row("TwoParameters.java", ""),
+            found("Varargs.java"),
+        ]
+    );
+}

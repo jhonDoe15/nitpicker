@@ -5,6 +5,7 @@
 //! A check matched on a class by its name needs the class on the class path or in the sources, since javac loads it
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
+use crate::engine::source::{SourceFile, children, walk};
 use crate::java::types::index::TypeIndex;
 
 pub enum Gate {
@@ -16,6 +17,12 @@ pub enum Gate {
     Types(&'static [&'static str]),
     /// The file holds one of the words, or one of the symbols.
     Text(&'static [&'static str]),
+    /// The file declares a method of that name with one parameter, in any class (nested, local, anonymous, record, enum),
+    /// or holds a unicode escape, which can spell the name. Error Prone's `EqualsBrokenForNull` only implements
+    /// `matchMethod` and requires `Matchers.equalsMethodDeclaration()`: a method named `equals`, public, with one
+    /// parameter of exact type `java.lang.Object`, returning `boolean` or `Boolean`. This gate keeps the name and the
+    /// parameter count only, so it holds whenever the matcher can.
+    Declares(&'static str),
     /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
     Inlined,
 }
@@ -42,7 +49,7 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ),
     ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
-    ("EqualsBrokenForNull", Gate::Text(&["equals"])),
+    ("EqualsBrokenForNull", Gate::Declares("equals")),
     ("RedundantNullCheck", NULL),
     ("ReferenceEquality", COMPARED),
     ("OptionalEquality", COMPARED),
@@ -72,8 +79,27 @@ fn has_any(text: &str, entries: &[&str]) -> bool {
         })
 }
 
-fn holds(gate: &Gate, text: &str, index: &TypeIndex) -> bool {
+/// Whether a method or method declaration named `name` takes exactly one parameter; a receiver parameter is
+/// not a parameter.
+fn declares_with_one_parameter(file: &SourceFile, name: &str) -> bool {
+    let mut found = false;
+    walk(file.tree.root_node(), |node| {
+        if found || node.kind() != "method_declaration" {
+            return;
+        }
+        let named = node.child_by_field_name("name").is_some_and(|identifier| file.text_of(identifier) == name);
+        let parameters = node.child_by_field_name("parameters").map_or(0, |list| {
+            children(list).iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).count()
+        });
+        found = named && parameters == 1;
+    });
+    found
+}
+
+fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
+    let text = file.text.as_str();
     match gate {
+        Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
         Gate::Inlined => {
             let names = index.inline_me_names();
             index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
@@ -86,11 +112,11 @@ fn holds(gate: &Gate, text: &str, index: &TypeIndex) -> bool {
 }
 
 /// The checks of the list that may report in the file; a check without a precondition may report anywhere.
-pub fn may_report(checks: &[&str], text: &str, index: &TypeIndex) -> Vec<String> {
+pub fn may_report(checks: &[&str], file: &SourceFile, index: &TypeIndex) -> Vec<String> {
     checks
         .iter()
         .filter(|check| {
-            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, text, index))
+            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, file, index))
         })
         .map(|check| check.to_string())
         .collect()
