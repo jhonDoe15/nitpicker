@@ -69,6 +69,10 @@ function setup(...lines: readonly string[]): Setup {
   };
 }
 
+function planRecordsOf(plan: ErrorProneEnginePlan): unknown {
+  return parseJson(readFileSync(path.join(plan.reportDir, 'errorprone-plan.json'), 'utf8'));
+}
+
 function rowIn(file: string, rule: string) {
   return { file, rule, line: 3, column: 24, message: `[${rule}] found` };
 }
@@ -125,6 +129,16 @@ describe('errorProneOnEngine', () => {
     expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', '']);
     expect(lines.filter((line) => line.startsWith('--errorprone-flag='))).toStrictEqual([]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([]);
+    expect(planRecordsOf(plan)).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'none',
+        reason: 'the engine ran every check that can report there',
+        files: 0,
+        of: 2,
+        checks: [],
+      },
+    ]);
   });
 
   it('runs a Lombok set with --lombok and its class folders, without the rewrite audit, and checks rewritten files', () => {
@@ -228,6 +242,16 @@ describe('errorProneOnEngine', () => {
       'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: RefactorSwitch\n',
     ]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([argumentFile]);
+    expect(planRecordsOf(plan)).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'narrowed',
+        reason: 'RefactorSwitch',
+        files: 1,
+        of: 2,
+        checks: ['RefactorSwitch'],
+      },
+    ]);
   });
 
   it('reads the sources in the encoding of the compile', () => {
@@ -348,6 +372,76 @@ describe('errorProneOnEngine', () => {
     errorProneOnEngine(plan, environment, { run: engineWriting({}, started) });
     expect(started).toStrictEqual([]);
     expect(readFileSync(argumentFile, 'utf8')).toBe(before);
+  });
+
+  it('records why the whole source set stays on Error Prone: no engine, no jmods, an option, a failure', () => {
+    const { plan, environment } = setup();
+    const whole = (reason: string) => [
+      { set: 'main', plan: 'whole', reason, files: 2, of: 2, checks: ['*'] },
+    ];
+
+    errorProneOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { run: engineWriting({}) });
+    expect(planRecordsOf(plan)).toStrictEqual(whole('no engine'));
+    errorProneOnEngine({ ...plan, javaHome: plan.reportDir }, environment, {
+      run: engineWriting({}),
+    });
+    expect(planRecordsOf(plan)).toStrictEqual(whole('no jmods'));
+    errorProneOnEngine(
+      { ...plan, argumentFiles: [path.join(plan.reportDir, 'gone.args')] },
+      { NITPICKER_ENGINE: 'off' },
+    );
+    expect(planRecordsOf(plan)).toStrictEqual([
+      { set: 'gone', plan: 'whole', reason: 'no engine', files: 0, of: 0, checks: ['*'] },
+    ]);
+    errorProneOnEngine(plan, environment, {
+      run: () => ({ status: 1, stdout: '', stderr: 'boom\n' }),
+    });
+    expect(planRecordsOf(plan)).toStrictEqual(whole('boom'));
+  });
+
+  it('records the project option, a class file that does not match its source, and a set without sources', () => {
+    const optioned = setup('--errorprone-flag=-XepPatchChecks:MissingOverride');
+    errorProneOnEngine(optioned.plan, optioned.environment, { run: engineWriting({}) });
+    expect(planRecordsOf(optioned.plan)).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'whole',
+        reason: 'the project sets the Error Prone option -XepPatchChecks:MissingOverride',
+        files: 2,
+        of: 2,
+        checks: ['*'],
+      },
+    ]);
+
+    const changed = setup();
+    const findings = [
+      { file: changed.source, rule: '_Rewritten', line: 2, column: 7, message: 'p.A: field log' },
+    ];
+    errorProneOnEngine(changed.plan, changed.environment, { run: engineWriting({ findings }) });
+    expect(planRecordsOf(changed.plan)).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'whole',
+        reason: 'a class file does not match its source (p.A: field log)',
+        files: 2,
+        of: 2,
+        checks: ['*'],
+      },
+    ]);
+
+    const empty = setup();
+    writeFileSync(empty.argumentFile, ['-classpath', '/lib.jar', '--sources', ''].join('\n'));
+    errorProneOnEngine(empty.plan, empty.environment, { run: engineWriting({}) });
+    expect(planRecordsOf(empty.plan)).toStrictEqual([
+      {
+        set: 'main',
+        plan: 'none',
+        reason: 'the engine ran every check that can report there',
+        files: 0,
+        of: 0,
+        checks: [],
+      },
+    ]);
   });
 
   it('reads the plan the build writes and finds the JDK of a java command', () => {
