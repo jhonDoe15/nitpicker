@@ -39,7 +39,7 @@ function script(file: string, lines: readonly string[]): string {
 function runWith(
   engineFails: boolean,
   extraEnvironment: Record<string, string> = {},
-): { readonly runs: string[][]; readonly reportDir: string } {
+): { readonly runs: string[][]; readonly reportDir: string; readonly external: string } {
   const basedir = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-engine-run-'));
   roots.push(basedir);
   const java = path.join(basedir, 'jdk/bin/java');
@@ -63,6 +63,9 @@ function runWith(
   mkdirSync(classes, { recursive: true });
   writeFileSync(path.join(source, 'A.java'), 'class A {}');
   writeFileSync(path.join(classes, 'A.class'), '');
+  // A class directory stands in for an external jar: an empty file would read as a jar of unknown content.
+  const external = path.join(basedir, 'repository/lib-classes');
+  mkdirSync(external, { recursive: true });
   const reportDir = path.join(basedir, 'report');
   mkdirSync(reportDir);
   vi.stubEnv('JAVA_HOME', path.join(basedir, 'jdk'));
@@ -72,7 +75,7 @@ function runWith(
     tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
     configs: {},
     engine: {
-      compileClasspath: [],
+      compileClasspath: [external],
       environment: {
         JAVA_HOME: path.join(basedir, 'jdk'),
         NITPICKER_ENGINE: engine,
@@ -83,7 +86,7 @@ function runWith(
   });
   const recorded = existsSync(log) ? readFileSync(log, 'utf8').trim() : '';
   const runs = recorded === '' ? [] : recorded.split('\n').map((line) => textsOf(parseJson(line)));
-  return { runs, reportDir };
+  return { runs, reportDir, external };
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () => {
@@ -97,6 +100,15 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
       path.join(reportDir, 'spotbugs-engine-exclude.xml'),
     ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+  });
+
+  it('hands the engine the whole compile class path and the SpotBugs view of it, empty for a single module', () => {
+    const { reportDir, external } = runWith(false);
+
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-classpath.txt'), 'utf8')).toBe(
+      external,
+    );
+    expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
   it('runs SpotBugs again with every pattern when the engine fails', () => {

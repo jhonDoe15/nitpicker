@@ -37,6 +37,7 @@ function expectedPlan(root: string, output: string) {
       path.join(root, `src/main/java/p/${name}.java`),
     ),
     classpath: [],
+    auxiliary: [],
     classes: [output],
     projectArguments: [],
     processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
@@ -67,7 +68,8 @@ describe('spotbugsEnginePlan', () => {
       sources: ['A', 'B', 'package-info'].map((name) =>
         path.join(root, `src/main/java/p/${name}.java`),
       ),
-      classpath: ['/build/other/classes'],
+      classpath: [],
+      auxiliary: ['/build/other/classes'],
       classes: [module.outputDirectory],
       projectArguments: [],
       processorOutputs: [path.join(root, 'target/generated-sources/annotations')],
@@ -77,6 +79,26 @@ describe('spotbugsEnginePlan', () => {
       processorPath: ['/lib/a.jar'],
       javaHome: '/jdk',
     });
+  });
+
+  it('gives the engine the compile entries that exist, apart from the class directory, and SpotBugs its own list', () => {
+    const { root, module } = moduleIn('p/A', 'p/B');
+    const external = path.join(root, 'repository/lib.jar');
+    mkdirSync(path.dirname(external), { recursive: true });
+    writeFileSync(external, '');
+
+    const plan = spotbugsEnginePlan({
+      module,
+      reportDir: '/r',
+      compiler: compilerOf({}),
+      compileClasspath: [external, '/missing/lib.jar', module.outputDirectory],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    });
+
+    expect(plan?.classpath).toStrictEqual([external]);
+    expect(plan?.auxiliary).toStrictEqual([]);
   });
 
   it('carries the compiler release and source level to the engine', () => {
