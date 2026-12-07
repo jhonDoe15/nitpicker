@@ -101,6 +101,13 @@ fn main() {
                 let entries = listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim()));
                 if args[index - 1] == "--classpath" { options.classpath.extend(entries) } else { options.module_path.extend(entries) }
             }
+            "--spotbugs-classpath" => {
+                index += 1;
+                value(index);
+                let listed = std::fs::read_to_string(&args[index]).unwrap_or_else(|_| args[index].clone());
+                let entries = listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim()));
+                options.spotbugs_classpath.get_or_insert_with(Vec::new).extend(entries);
+            }
             "--classes" => {
                 index += 1;
                 value(index);

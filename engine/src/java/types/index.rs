@@ -27,6 +27,12 @@ pub struct TypeIndex {
     classes: HashMap<String, Slot>,
     /// Ancestors per class, kept once the index no longer changes.
     lineages: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
+    lineages_seen: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    /// The entries SpotBugs can load (`--spotbugs-classpath`), canonical where possible. `None`: every entry is visible.
+    view: Option<HashSet<PathBuf>>,
+    /// Classes whose winning entry is outside the view. SpotBugs cannot load them; a source class of the same name replaces them.
+    hidden: HashSet<String>,
     /// Per class, whether NullAway takes its code as checked.
     checked: std::sync::RwLock<HashMap<String, bool>>,
     /// Per method name and number of parameters: the source classes that declare such an instance method.
@@ -266,28 +272,42 @@ impl TypeIndex {
         self.load_entries(entries, true);
     }
 
+    /// Sets the entries SpotBugs can load; call before `load_binaries`. Entries given to `load_binaries` that are not
+    /// among them hide the classes they win. Matching is by canonical path, with the literal path as fallback.
+    pub fn set_view(&mut self, entries: &[PathBuf]) {
+        self.view = Some(entries.iter().map(|entry| canonical_or_literal(entry)).collect());
+    }
+
+    fn in_view(&self, entry: &Path) -> bool {
+        self.view.as_ref().is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
+    }
+
     fn load_entries(&mut self, entries: &[PathBuf], jdk: bool) {
         let loaded: Vec<Archived> = entries
             .par_iter()
             .map(|entry| if entry.is_dir() { Archived { classes: folder_classes(entry), ..Archived::default() } } else { archive_classes(entry) })
             .collect();
         let mut classes = Vec::new();
-        for archived in loaded {
+        for (archived, entry) in loaded.into_iter().zip(entries) {
+            let visible = jdk || self.in_view(entry);
             if jdk {
                 self.jdk_archives.extend(archived.classes.first().and_then(|(_, origin)| archive_key(origin)));
             } else {
                 self.versioned.extend(archived.versioned);
                 self.manifest_paths |= archived.manifest_path;
             }
-            classes.extend(archived.classes);
+            classes.extend(archived.classes.into_iter().map(|(name, origin)| (name, origin, visible)));
         }
-        for (name, origin) in classes {
+        for (name, origin, visible) in classes {
             if anonymous(&name) {
                 continue;
             }
             if self.classes.contains_key(&name) {
                 self.compiled.insert(name);
             } else {
+                if !visible {
+                    self.hidden.insert(name.clone());
+                }
                 self.classes.insert(name, Slot::Later(origin, OnceLock::new()));
                 self.binary_classes += 1;
             }
@@ -321,10 +341,26 @@ impl TypeIndex {
     }
 
     pub fn put(&mut self, class: ClassInfo) {
+        self.hidden.remove(&class.name);
         if matches!(self.classes.get(&class.name), Some(Slot::Later(..))) {
             self.compiled.insert(class.name.clone());
         }
         self.classes.insert(class.name.clone(), Slot::Ready(class));
+    }
+
+    /// Whether SpotBugs can load the class: known, and not hidden.
+    pub fn seen(&self, name: &str) -> bool {
+        self.classes.contains_key(name) && !self.hidden.contains(name)
+    }
+
+    #[cfg(test)]
+    pub(super) fn hide(&mut self, name: &str) {
+        self.hidden.insert(name.to_string());
+    }
+
+    /// `get` for the SpotBugs view: `None` for a hidden class.
+    pub fn get_seen(&self, name: &str) -> Option<&ClassInfo> {
+        if self.hidden.contains(name) { None } else { self.get(name) }
     }
 
     /// Whether the class comes from a source file of this run, not from the class path.
@@ -404,20 +440,30 @@ impl TypeIndex {
 
     /// The class and everything it extends or implements, nearest first.
     pub fn lineage(&self, name: &str) -> std::sync::Arc<Vec<String>> {
+        self.lineage_in(name, false)
+    }
+
+    /// `lineage` for the SpotBugs view: a hidden class is listed by name and not expanded, like an unknown one.
+    pub fn lineage_seen(&self, name: &str) -> std::sync::Arc<Vec<String>> {
+        self.lineage_in(name, true)
+    }
+
+    fn lineage_in(&self, name: &str, view: bool) -> std::sync::Arc<Vec<String>> {
         if !self.settled {
-            return std::sync::Arc::new(self.walk_up(name));
+            return std::sync::Arc::new(self.walk_up(name, view));
         }
-        if let Some(known) = self.lineages.read().ok().and_then(|known| known.get(name).cloned()) {
+        let cache = if view { &self.lineages_seen } else { &self.lineages };
+        if let Some(known) = cache.read().ok().and_then(|known| known.get(name).cloned()) {
             return known;
         }
-        let found = std::sync::Arc::new(self.walk_up(name));
-        if let Ok(mut known) = self.lineages.write() {
+        let found = std::sync::Arc::new(self.walk_up(name, view));
+        if let Ok(mut known) = cache.write() {
             known.insert(name.to_string(), found.clone());
         }
         found
     }
 
-    fn walk_up(&self, name: &str) -> Vec<String> {
+    fn walk_up(&self, name: &str, view: bool) -> Vec<String> {
         let mut seen = HashSet::new();
         let mut queue = std::collections::VecDeque::from([name.to_string()]);
         let mut order = Vec::new();
@@ -430,7 +476,7 @@ impl TypeIndex {
             if !seen.insert(current.clone()) {
                 continue;
             }
-            if let Some(class) = self.get(&current) {
+            if let Some(class) = if view { self.get_seen(&current) } else { self.get(&current) } {
                 queue.extend(class.superclass.iter().cloned());
                 queue.extend(class.interfaces.iter().cloned());
                 if class.superclass.is_none() && current != OBJECT {
@@ -447,6 +493,14 @@ impl TypeIndex {
             return of.split('&').all(|part| self.is_subtype(name, part));
         }
         name == of || of == "java.lang.Object" || self.lineage(name).iter().any(|ancestor| ancestor == of)
+    }
+
+    /// `is_subtype` for the SpotBugs view: an ancestor behind a hidden class is not reached.
+    pub fn is_subtype_seen(&self, name: &str, of: &str) -> bool {
+        if of.contains('&') && name != of {
+            return of.split('&').all(|part| self.is_subtype_seen(name, part));
+        }
+        name == of || of == "java.lang.Object" || self.lineage_seen(name).iter().any(|ancestor| ancestor == of)
     }
 
     /// PMD's typeIs for a class type. PMD erases the supertypes of a raw type, and an erased type that takes no type
@@ -794,4 +848,13 @@ impl TypeIndex {
     pub fn complete(&self, name: &str) -> bool {
         self.lineage(name).iter().all(|ancestor| ancestor.contains('&') || self.classes.contains_key(ancestor))
     }
+
+    /// `complete` for the SpotBugs view: every supertype up to the roots is known and not hidden.
+    pub fn complete_seen(&self, name: &str) -> bool {
+        self.lineage_seen(name).iter().all(|ancestor| ancestor.contains('&') || self.seen(ancestor))
+    }
+}
+
+fn canonical_or_literal(entry: &Path) -> PathBuf {
+    entry.canonicalize().unwrap_or_else(|_| entry.to_path_buf())
 }

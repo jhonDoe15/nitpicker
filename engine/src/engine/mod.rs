@@ -28,6 +28,9 @@ pub type Project = dyn std::any::Any + Send + Sync;
 #[derive(Default)]
 pub struct Options {
     pub classpath: Vec<std::path::PathBuf>,
+    /// The entries of `--classpath` that SpotBugs can load (`--spotbugs-classpath`). `None`: all of them. Classes of the
+    /// other entries are hidden from the `_seen` lookups of the type index. An empty list hides every entry.
+    pub spotbugs_classpath: Option<Vec<std::path::PathBuf>>,
     /// The module path of the compile (`--module-path`): looked up before the class path, and each module's declaration is read.
     pub module_path: Vec<std::path::PathBuf>,
     /// The Java release the sources are compiled for (`--release`), when it is older than the JDK: the library of that release is used.
