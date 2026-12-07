@@ -242,6 +242,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         started.elapsed().as_secs_f64() * 1e3 - binaries_ms
     );
     index.settle();
+    index.source_super_wildcards = super::super_wildcards::sources_unsafe(files, &scopes, &index);
     let literals = class_literals(files, &scopes, &index);
     let volatiles = fields_where(files, &scopes, |_, field, _| field.kind() == "field_declaration" && crate::java::helpers::has_modifier(field, "volatile"));
     let null_finals = fields_where(files, &scopes, |_, field, declarator| {
@@ -433,7 +434,13 @@ fn loaded_by_name(resolver: &Resolver, index: &TypeIndex, call: Node) -> Option<
 
 const CLASS_BODIES: [&str; 4] = ["class_body", "interface_body", "enum_body", "annotation_type_body"];
 
-/// The file with the bodies of methods, constructors and initializers blanked, unless a class is declared inside.
+/// Whether the node is a `? super` wildcard, which `UnsafeWildcard`'s gate reads wherever it is written.
+fn super_wildcard(node: Node) -> bool {
+    node.kind() == "wildcard" && crate::engine::source::children(node).iter().any(|part| part.kind() == "super")
+}
+
+/// The file with the bodies of methods, constructors and initializers blanked, unless a class is declared inside, a
+/// `? super` wildcard is written inside, or a unicode escape is (it can spell `super`).
 /// Every byte keeps its place, so what is left sits at the same line and column.
 pub fn outline(file: &SourceFile) -> String {
     let mut bytes = file.text.as_bytes().to_vec();
@@ -447,9 +454,9 @@ pub fn outline(file: &SourceFile) -> String {
                 )
             });
         if body && node.end_byte() - node.start_byte() >= 2 {
-            let mut classes = false;
-            walk(node, |inner| classes |= CLASS_BODIES.contains(&inner.kind()));
-            if !classes {
+            let mut keep = file.text[node.start_byte()..node.end_byte()].contains("\\u");
+            walk(node, |inner| keep |= CLASS_BODIES.contains(&inner.kind()) || super_wildcard(inner));
+            if !keep {
                 for byte in &mut bytes[node.start_byte() + 1..node.end_byte() - 1] {
                     if *byte != b'\n' && *byte != b'\r' {
                         *byte = b' ';

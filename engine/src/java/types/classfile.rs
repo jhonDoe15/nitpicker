@@ -820,12 +820,8 @@ fn drop_enclosing_instance(method: &mut Method, signature: Option<&[u8]>) {
     method.nullable_parameters >>= 1;
 }
 
-pub fn parse(data: &[u8]) -> Option<ClassInfo> {
-    let mut reader = Reader { data, at: 0 };
-    if reader.u4()? != 0xCAFE_BABE {
-        return None;
-    }
-    reader.skip(4)?;
+/// The constant pool, read from just after the version: entry 0 is a placeholder, as in the class file.
+fn constant_pool<'a>(reader: &mut Reader<'a>, data: &'a [u8]) -> Option<Vec<Constant<'a>>> {
     let count = reader.u2()? as usize;
     let mut pool: Vec<Constant> = Vec::with_capacity(count);
     pool.push(Constant::Other);
@@ -860,6 +856,78 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             _ => return None,
         }
     }
+    Some(pool)
+}
+
+/// What a generic signature of a class file belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Member {
+    Class,
+    Field,
+    Method,
+}
+
+/// A class file's internal name and the raw text of its `Signature` attributes, for readers that want the generic
+/// types as written and not the model `parse` builds.
+pub(super) struct Signatures {
+    pub name: String,
+    pub signatures: Vec<(Member, String)>,
+}
+
+/// The `Signature` attribute among the attributes at the reader, if any; the reader ends after all of them.
+fn signature_attribute<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8]>) -> Option<Option<String>> {
+    let mut found = None;
+    for _ in 0..reader.u2()? {
+        let name = utf8(reader.u2()?);
+        let length = reader.u4()? as usize;
+        let end = reader.at.checked_add(length)?;
+        if name == Some(b"Signature".as_slice()) {
+            found = modified_utf8(utf8(reader.u2()?)?);
+        }
+        reader.at = end;
+        (end <= reader.data.len()).then_some(())?;
+    }
+    Some(found)
+}
+
+/// The internal name and every generic signature of the class, its fields and its methods.
+pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
+    let mut reader = Reader { data, at: 0 };
+    if reader.u4()? != 0xCAFE_BABE {
+        return None;
+    }
+    reader.skip(4)?;
+    let pool = constant_pool(&mut reader, data)?;
+    let utf8 = |index: u16| match pool.get(index as usize)? {
+        Constant::Utf8(bytes) => Some(*bytes),
+        _ => None,
+    };
+    reader.skip(2)?;
+    let name = match pool.get(reader.u2()? as usize)? {
+        Constant::Class(index) => modified_utf8(utf8(*index)?)?,
+        _ => return None,
+    };
+    reader.skip(2)?;
+    let interfaces = usize::from(reader.u2()?);
+    reader.skip(interfaces * 2)?;
+    let mut signatures = Vec::new();
+    for member in [Member::Field, Member::Method] {
+        for _ in 0..reader.u2()? {
+            reader.skip(6)?;
+            signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (member, text)));
+        }
+    }
+    signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (Member::Class, text)));
+    Some(Signatures { name, signatures })
+}
+
+pub fn parse(data: &[u8]) -> Option<ClassInfo> {
+    let mut reader = Reader { data, at: 0 };
+    if reader.u4()? != 0xCAFE_BABE {
+        return None;
+    }
+    reader.skip(4)?;
+    let pool = constant_pool(&mut reader, data)?;
     let utf8 = |index: u16| match pool.get(index as usize)? {
         Constant::Utf8(bytes) => Some(*bytes),
         _ => None,

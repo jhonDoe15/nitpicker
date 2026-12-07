@@ -25,6 +25,13 @@ pub enum Gate {
     Declares(&'static str),
     /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
     Inlined,
+    /// Some `? super` type argument of the run can break the bound of its class's type parameter. Error Prone's
+    /// `UnsafeWildcard` reports a `? super L` argument of a class type `G<..>` when G's parameter is bounded by something
+    /// other than `Object` and L, a type variable, is no subtype of the bound, or the bound is a proper subtype of L.
+    /// A wildcard reaches a type only through a declaration, and a class path method can hand one to a file that never
+    /// writes `super`, so the answer is the same for every file: it is read from the sources and from every class file
+    /// of the run (see `types::super_wildcards`), and holds when the class path names entries the index does not read.
+    SuperWildcards,
 }
 
 const SWITCH: Gate = Gate::Text(&["switch"]);
@@ -34,7 +41,7 @@ const COMPARED: Gate = Gate::Text(&["==", "!="]);
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("UnsafeWildcard", Gate::Always),
+    ("UnsafeWildcard", Gate::SuperWildcards),
     ("InlineMeInliner", Gate::Inlined),
     ("Immutable", Gate::Always),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
@@ -101,6 +108,7 @@ fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
             let names = index.inline_me_names();
             index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
         }
+        Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
         Gate::Always => true,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
