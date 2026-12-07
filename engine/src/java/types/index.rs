@@ -303,6 +303,11 @@ impl TypeIndex {
                 continue;
             }
             if self.classes.contains_key(&name) {
+                // SpotBugs loads the name from the first entry it can see (or the JDK), so that declaration replaces
+                // a hidden one that won on the compile class path.
+                if visible && self.hidden.remove(&name) {
+                    self.classes.insert(name.clone(), Slot::Later(origin, OnceLock::new()));
+                }
                 self.compiled.insert(name);
             } else {
                 if !visible {
@@ -332,9 +337,14 @@ impl TypeIndex {
         let found = !loaded.is_empty();
         self.jdk_archives.extend(loaded.first().and_then(|(_, origin)| archive_key(origin)));
         for (name, origin) in loaded {
-            if !anonymous(&name) && !self.classes.contains_key(&name) {
+            if anonymous(&name) {
+                continue;
+            }
+            // A hidden entry's declaration gives way to the release's, as SpotBugs loads the JDK's.
+            let fresh = !self.classes.contains_key(&name);
+            if fresh || self.hidden.remove(&name) {
+                self.binary_classes += usize::from(fresh);
                 self.classes.insert(name, Slot::Later(origin, OnceLock::new()));
-                self.binary_classes += 1;
             }
         }
         found

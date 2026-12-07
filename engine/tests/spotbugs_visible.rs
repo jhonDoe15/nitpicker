@@ -1,6 +1,7 @@
 //! The SpotBugs view of the class path: classes from an entry SpotBugs cannot load are hidden from the detectors
 //! that mirror it. Each case under `tests/fixtures/spotbugs-visible/<case>/` holds `src/` (the analysed sources),
-//! `lib/` (class files the compile class path has, built from `lib-src/` with `javac -g -parameters -d lib`).
+//! `lib/` (class files the compile class path has, built from `lib-src/` with `javac -g -parameters -d lib`), and
+//! optionally `shadow/` (built from `shadow-src/` the same way): an entry ahead of `lib` that the flag never lists.
 //! The engine runs three ways: no `--spotbugs-classpath`, a flag listing `lib`, and an empty flag. SpotBugs 4.9.8
 //! gave the rows in `tests/expected/spotbugs-visible.json`: "none" and "listed" with `lib` as auxiliary class path,
 //! "empty" without it (`parity/spotbugs/run.sh <classes> <out.xml> [aux]`, then `rows.py --json`).
@@ -11,11 +12,12 @@ use std::process::Command;
 type Row = (String, String, u64, String);
 
 /// One case of the expected file: the patterns it checks (a pattern SpotBugs is silent on in every mode still
-/// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode.
+/// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode. `none` is left out when the
+/// engine without the flag legitimately differs from SpotBugs: a class path copy of a JDK class wins over the JDK's.
 #[derive(serde::Deserialize)]
 struct Expected {
     patterns: Vec<String>,
-    none: Vec<Row>,
+    none: Option<Vec<Row>>,
     listed: Vec<Row>,
     empty: Vec<Row>,
 }
@@ -25,7 +27,12 @@ fn run(case: &Path, flag: Option<&Path>) -> Vec<Row> {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-visible-{}-{}.json", case.display().to_string().replace('/', "_"), std::process::id()));
     let sources = case.join("src");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&sources).args(["--rules", "_SpotBugs", "--classpath"]).arg(case.join("lib")).arg("--out").arg(&out);
+    command.arg(&sources).args(["--rules", "_SpotBugs"]);
+    // `shadow/` is an earlier class path entry SpotBugs never sees: it holds names the later `lib` or the JDK also declare.
+    if case.join("shadow").is_dir() {
+        command.arg("--classpath").arg(case.join("shadow"));
+    }
+    command.arg("--classpath").arg(case.join("lib")).arg("--out").arg(&out);
     if let Some(flag) = flag {
         command.arg("--spotbugs-classpath").arg(flag);
     }
@@ -59,7 +66,8 @@ fn views_report_what_spotbugs_reports() {
         let case = root.join("fixtures").join("spotbugs-visible").join(&name);
         let listed = scratch.join(format!("{name}.txt"));
         std::fs::write(&listed, case.join("lib").display().to_string()).expect("flag file");
-        for (mode, flag, rows) in [("none", None, &want.none), ("listed", Some(listed.as_path()), &want.listed), ("empty", Some(empty.as_path()), &want.empty)] {
+        for (mode, flag, rows) in [("none", None, want.none.as_ref()), ("listed", Some(listed.as_path()), Some(&want.listed)), ("empty", Some(empty.as_path()), Some(&want.empty))] {
+            let Some(rows) = rows else { continue };
             // Only the rows of the case's patterns count; other SpotBugs patterns in the sources are noise here.
             let found: Vec<Row> = run(&case, flag).into_iter().filter(|row| want.patterns.contains(&row.1)).collect();
             let mut rows = rows.clone();

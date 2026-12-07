@@ -156,5 +156,90 @@
     "app.Holder.setSharedDate(Date) may expose internal static state by storing a mutable object into a static field app.Holder.sharedDate"
    ]
   ]
+ },
+ "duplicate": {
+  "patterns": [
+   "EI_EXPOSE_REP",
+   "EI_EXPOSE_REP2",
+   "EI_EXPOSE_STATIC_REP2",
+   "MS_EXPOSE_REP"
+  ],
+  "none": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    9,
+    "new app.Holder(Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    13,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    9,
+    "new app.Holder(Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    13,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "empty": []
+ },
+ "jdk": {
+  "patterns": [
+   "EI_EXPOSE_REP",
+   "EI_EXPOSE_REP2",
+   "EI_EXPOSE_STATIC_REP2",
+   "MS_EXPOSE_REP"
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    11,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    12,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.box"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    16,
+    "app.Holder.getDoc() may expose internal representation by returning Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    20,
+    "app.Holder.getBox() may expose internal representation by returning Holder.box"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP2",
+    11,
+    "new app.Holder(Document, Box) may expose internal representation by storing an externally mutable object into Holder.doc"
+   ],
+   [
+    "app/Holder.java",
+    "EI_EXPOSE_REP",
+    16,
+    "app.Holder.getDoc() may expose internal representation by returning Holder.doc"
+   ]
+  ]
  }
 }

@@ -111,3 +111,66 @@ fn complete_seen_is_false_over_a_hidden_ancestor() {
     assert!(!index.complete_seen("p.Sub"));
     assert!(index.complete_seen("p.Root"));
 }
+
+fn fixture(case: &str, entry: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs-visible").join(case).join(entry)
+}
+
+/// SpotBugs loads a name from any visible entry, so a hidden earlier entry does not hide a later visible duplicate.
+#[test]
+fn a_name_declared_by_a_later_visible_entry_is_seen() {
+    let (hidden, visible) = (fixture("duplicate", "shadow"), fixture("duplicate", "lib"));
+    let mut index = TypeIndex::default();
+    index.set_view(std::slice::from_ref(&visible));
+    index.load_binaries(&[hidden.clone(), visible.clone()]);
+    assert!(index.seen("p.Box"));
+    // The visible declaration is the one read: it has `getX`, the hidden one does not.
+    assert!(index.get_seen("p.Box").is_some_and(|found| found.methods.iter().any(|method| method.name == "getX")));
+    let mut reversed = TypeIndex::default();
+    reversed.set_view(std::slice::from_ref(&visible));
+    reversed.load_binaries(&[visible, hidden]);
+    assert!(reversed.seen("p.Box"));
+}
+
+#[test]
+fn a_name_declared_only_by_hidden_entries_stays_hidden() {
+    let (hidden, other) = (fixture("duplicate", "shadow"), fixture("duplicate", "lib"));
+    let mut index = TypeIndex::default();
+    index.set_view(&[]);
+    index.load_binaries(&[hidden, other]);
+    assert!(!index.seen("p.Box"));
+}
+
+/// A hidden jar that re-ships a JDK class does not hide it: SpotBugs reads the JDK's own.
+#[test]
+fn a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
+    let mut index = TypeIndex::default();
+    index.set_view(&[]);
+    index.load_binaries(&[fixture("jdk", "shadow")]);
+    assert!(!index.seen("org.w3c.dom.Document"));
+    index.load_jdk(&[fixture("jdk", "shadow")]);
+    assert!(index.seen("org.w3c.dom.Document"));
+    assert!(index.get_seen("org.w3c.dom.Document").is_some_and(|found| found.name == "org.w3c.dom.Document"));
+}
+
+#[test]
+fn an_older_release_of_a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
+    let signatures = PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).expect("a JDK")).join("lib").join("ct.sym");
+    let mut index = TypeIndex::default();
+    index.set_view(&[]);
+    index.load_binaries(&[fixture("jdk", "shadow")]);
+    assert!(!index.seen("org.w3c.dom.Document"));
+    assert!(index.load_release(&signatures, 17));
+    assert!(index.seen("org.w3c.dom.Document"));
+    // The release's declaration replaced the hidden entry's empty one: it has setters.
+    assert!(index.get_seen("org.w3c.dom.Document").is_some_and(|found| found.methods.iter().any(|method| method.name == "setXmlStandalone")));
+}
+
+/// Module-path entries are not class path entries: the flag never names them, so they stay visible.
+#[test]
+fn a_module_path_entry_stays_visible_when_the_flag_lists_other_entries() {
+    let module = fixture("modules", "module");
+    let options = crate::engine::Options { module_path: vec![module], spotbugs_classpath: Some(Vec::new()), ..crate::engine::Options::default() };
+    let project = super::project::build(&[], &options);
+    assert!(project.index.seen("q.Mod"));
+}
