@@ -638,5 +638,101 @@
     "Call to method of static java.text.DateFormat in app.N7.viaPlain()"
    ]
   ]
+ },
+ "serial_lib": {
+  "patterns": [
+   "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+   "SE_BAD_FIELD"
+  ],
+  "none": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field thing"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field shape"
+   ],
+   [
+    "app/HolderSub.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HolderSub defines non-transient non-serializable instance field t"
+   ],
+   [
+    "app/MyCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    2,
+    "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field thing"
+   ],
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field shape"
+   ],
+   [
+    "app/HolderSub.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.HolderSub defines non-transient non-serializable instance field t"
+   ],
+   [
+    "app/MyCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    2,
+    "app.MyCmp implements Comparator but not Serializable"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Holder.java",
+    "SE_BAD_FIELD",
+    0,
+    "Class app.Holder defines non-transient non-serializable instance field control"
+   ],
+   [
+    "app/PlainCmp.java",
+    "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+    3,
+    "app.PlainCmp implements Comparator but not Serializable"
+   ]
+  ]
  }
 }

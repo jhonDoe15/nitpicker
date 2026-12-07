@@ -87,10 +87,10 @@ impl Known<'_> {
         if class == "!" {
             return Some(0);
         }
-        if QUIET.contains(&class) || index.is_subtype(class, "java.io.Serializable") {
+        if QUIET.contains(&class) || index.is_subtype_seen(class, "java.io.Serializable") {
             return None;
         }
-        let info = index.get(class)?;
+        let info = index.get_seen(class)?;
         let open = info.is_interface || info.flags & ABSTRACT != 0;
         if !open {
             let serializable = |name: &&String| name.as_str() != class && index.is_subtype(name, class) && index.is_subtype(name, "java.io.Serializable");

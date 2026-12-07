@@ -1,0 +1,1 @@
+package app; public class HolderSub extends lib.SerBase { private static final long serialVersionUID = 1L; private Thread t; public HolderSub(Thread t) { this.t = t; } public Thread t() { return t; } }
