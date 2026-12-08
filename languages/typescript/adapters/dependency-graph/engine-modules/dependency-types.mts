@@ -179,7 +179,8 @@ function owns(holder: unknown, key: string): boolean {
     throw new TypeError('Cannot convert undefined or null to object');
   }
 
-  return Object.hasOwn(Object(holder), key);
+  const target: object = Object(holder);
+  return Object.hasOwn(target, key);
 }
 
 function declaredTypes(manifest: unknown, name: string, prefix: string): string[] {
