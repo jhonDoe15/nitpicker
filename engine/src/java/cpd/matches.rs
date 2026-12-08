@@ -109,36 +109,40 @@ impl Pairs {
 }
 
 impl Collector<'_> {
-    fn ended(&self, first: u32, second: u32) -> bool {
-        let (a, b) = (self.ids[first as usize], self.ids[second as usize]);
-        a != b || a == 0 || b == 0
-    }
-
+    /// PMD's pairing loop. Three shortcuts keep a long self-similar file linear without changing what it reports:
+    /// the marks too close to `first` are counted by search, runs of marks that follow the same token as `first`
+    /// (whose pair extends to the left, so PMD passes over it) are jumped as a whole, and once direct comparing
+    /// has cost as much as the rest of the code, the lengths of all pairs with `first` come from one Z array.
     fn collect(&mut self, marks: &[u32]) {
+        let before: Vec<i32> = marks.iter().map(|&mark| if mark == 0 { 0 } else { self.ids[mark as usize - 1] }).collect();
+        let mut run_end = vec![marks.len(); marks.len()];
+        for at in (0..marks.len().saturating_sub(1)).rev() {
+            run_end[at] = if before[at] == before[at + 1] { run_end[at + 1] } else { at + 1 };
+        }
         let mut i = 0;
         while i + 1 < marks.len() {
-            let mut skipped = 0;
             let first = marks[i];
-            for (j, &second) in marks.iter().enumerate().skip(i + 1) {
-                let diff = i64::from(first) - i64::from(second);
-                if -diff < i64::from(self.window) {
-                    skipped += 1;
+            let near = marks.partition_point(|&mark| i64::from(mark) - i64::from(first) < i64::from(self.window));
+            let skipped = near.max(i + 1) - (i + 1);
+            let leftward = if first == 0 { 0 } else { before[i] };
+            let mut lengths = Lengths::new(self.ids, first);
+            let mut j = i + 1 + skipped;
+            while j < marks.len() {
+                if leftward != 0 && before[j] == leftward {
+                    j = run_end[j];
                     continue;
                 }
-                if first != 0 && !self.ended(first - 1, second - 1) {
-                    continue;
-                }
+                let second = marks[j];
                 if self.seen.contains(i, j) {
+                    j += 1;
                     continue;
                 }
-                let mut dupes = 0u32;
-                while !self.ended(first + dupes, second + dupes) {
-                    dupes += 1;
+                let dupes = lengths.common(second);
+                let diff = i64::from(first) - i64::from(second);
+                if dupes >= self.window && diff + i64::from(dupes) < 1 {
+                    self.report((first, i), (second, j), dupes);
                 }
-                if dupes < self.window || diff + i64::from(dupes) >= 1 {
-                    continue;
-                }
-                self.report((first, i), (second, j), dupes);
+                j += 1;
             }
             i += skipped + 1;
         }
@@ -196,6 +200,55 @@ impl Collector<'_> {
         self.tree.insert(lowest, matches);
         self.register(first_place, second_place);
     }
+}
+
+/// How many tokens from `first` and from a later mark are equal, with an end of file equal to nothing.
+struct Lengths<'a> {
+    ids: &'a [i32],
+    first: u32,
+    spent: usize,
+    z: Option<Vec<u32>>,
+}
+
+impl<'a> Lengths<'a> {
+    fn new(ids: &'a [i32], first: u32) -> Lengths<'a> {
+        Lengths { ids, first, spent: 0, z: None }
+    }
+
+    fn common(&mut self, second: u32) -> u32 {
+        if let Some(z) = &self.z {
+            return z[(second - self.first) as usize];
+        }
+        let (first, second) = (self.first as usize, second as usize);
+        let mut dupes = 0;
+        while self.ids[first + dupes] == self.ids[second + dupes] && self.ids[first + dupes] != 0 {
+            dupes += 1;
+        }
+        self.spent += dupes + 1;
+        if self.spent > self.ids.len() - first {
+            self.z = Some(z_array(&self.ids[first..]));
+        }
+        dupes as u32
+    }
+}
+
+/// The Z array of `ids`: at each place, how long the code from there agrees with the code from the start, where an
+/// end of file (`0`) agrees with nothing.
+fn z_array(ids: &[i32]) -> Vec<u32> {
+    let same = |a: usize, b: usize| ids[a] == ids[b] && ids[a] != 0;
+    let mut z = vec![0u32; ids.len()];
+    let (mut left, mut right) = (0usize, 0usize);
+    for at in 1..ids.len() {
+        let mut length = if at < right { (z[at - left] as usize).min(right - at) } else { 0 };
+        while at + length < ids.len() && same(length, at + length) {
+            length += 1;
+        }
+        if at + length > right {
+            (left, right) = (at, at + length);
+        }
+        z[at] = length as u32;
+    }
+    z
 }
 
 enum Meeting {
