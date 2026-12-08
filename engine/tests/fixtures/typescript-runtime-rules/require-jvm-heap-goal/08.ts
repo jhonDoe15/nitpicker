@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; for (const m of modules) spawn('java', ['-Xmx1g', '-jar', 'a.jar'], { env: { ...process.env, JAVA_TOOL_OPTIONS: '-XX:GCTimeRatio=4' } });

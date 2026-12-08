@@ -1,0 +1,1 @@
+import { $ } from 'execa'; export function start() { return $`server`; }

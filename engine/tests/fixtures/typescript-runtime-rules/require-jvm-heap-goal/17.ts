@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; export const f = (javaPath, modules) => Promise.all(modules.map((m) => spawn(javaPath, ['-Xmx2g', m])));

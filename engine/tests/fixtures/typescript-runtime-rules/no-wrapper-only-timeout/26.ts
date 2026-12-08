@@ -1,0 +1,1 @@
+import { spawnSync } from 'other'; spawnSync('gradlew.bat', ['check'], { timeout: 1000 });

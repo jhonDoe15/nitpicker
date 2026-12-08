@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export function clean(patterns) { spawnSync('git', ['clean', '-fd', ...patterns.flatMap((p) => ['-e', p])]); }

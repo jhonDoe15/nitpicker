@@ -1,0 +1,1 @@
+export function config(globs) { blocks.push({ files: globs, rules: {} }); }

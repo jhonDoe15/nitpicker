@@ -1,0 +1,1 @@
+import { spawn, exec, fork } from 'node:child_process'; export const run = (sink) => new Promise((resolve) => { const child = spawn('tool'); child.stdout.pipe(sink); child.on('exit', resolve); });

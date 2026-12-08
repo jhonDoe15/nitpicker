@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export function lint(all) { const dirs = all.filter(exists); if (!dirs.some(Boolean)) return; spawnSync('linter', ['--dir', ...dirs]); }

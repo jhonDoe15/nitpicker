@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from 'node:child_process'; export const run = (options) => execFileSync('tool', [], options);

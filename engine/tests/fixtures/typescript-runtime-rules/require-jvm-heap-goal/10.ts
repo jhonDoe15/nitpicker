@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; export const f = (ms) => getMapper()(ms, (m) => spawn('java', ['-Xmx1g', m]));

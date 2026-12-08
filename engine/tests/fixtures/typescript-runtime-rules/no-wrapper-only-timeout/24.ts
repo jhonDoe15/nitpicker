@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; export const run = (script) => execFileSync('bash', ['-lc', script], { timeout: 60_000 });

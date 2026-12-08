@@ -38,7 +38,6 @@ pub fn callee_method(callee: Node, bindings: &ModuleBindings) -> Option<String> 
 }
 
 /// `promisifiedBinding`: the bindings with the `const name = promisify(wrapped)` of a declarator added.
-#[allow(dead_code)]
 pub fn promisified_binding(declarator: Node, bindings: &ModuleBindings) -> Option<(String, String)> {
     let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
     let init = declarator.node("init").filter(|init| init.is("CallExpression") && init.node("callee").is_some_and(is_promisify))?;

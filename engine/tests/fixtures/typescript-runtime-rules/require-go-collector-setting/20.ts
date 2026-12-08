@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; execFile('/repo/node_modules/.bin/gopls', ['serve'], { env: { ...process.env } }, done);

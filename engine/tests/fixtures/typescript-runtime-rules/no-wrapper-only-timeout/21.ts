@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execSync('npm view nx dist-tags --json', { timeout: 30_000 });

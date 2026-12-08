@@ -1,6 +1,7 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
 mod backoff;
+mod child_heaps;
 mod cleanup;
 mod debounce;
 mod descriptors;
@@ -22,6 +23,8 @@ mod walk;
 use super::Rule;
 
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-buffered-growing-output", processes::output::no_buffered_growing_output::check),
+    ("no-child-exit-event", processes::events::no_child_exit_event::check),
     ("no-child-wait-after-local-work", heavy_steps::no_child_wait_after_local_work::check),
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
     ("no-growing-process-arguments", processes::arguments::no_growing_process_arguments::check),
@@ -30,12 +33,20 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-per-call-debounce", debounce::per_call::check),
     ("no-per-call-registration", registrations::per_call::check),
     ("no-release-outside-finally", release::outside_finally::check),
+    ("no-status-only-spawn-check", processes::results::no_status_only_spawn_check::check),
+    ("no-stderr-as-failure", processes::results::no_stderr_as_failure::check),
     ("no-task-outliving-resource", lifetimes::no_task_outliving_resource::check),
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
+    ("no-unbatched-heavy-run", heavy_steps::no_unbatched_heavy_run::check),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unclosed-file-descriptor", descriptors::no_unclosed_file_descriptor::check),
+    ("no-unguarded-option-list", processes::arguments::no_unguarded_option_list::check),
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
+    ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
+    ("require-go-collector-setting", child_heaps::require_go_collector_setting::check),
+    ("require-jvm-heap-goal", child_heaps::require_jvm_heap_goal::check),
+    ("require-process-timeout", processes::timeouts::require_process_timeout::check),
 ];

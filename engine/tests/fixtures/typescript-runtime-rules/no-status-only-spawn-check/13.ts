@@ -1,0 +1,1 @@
+import { spawnSync } from 'other'; process.exit(spawnSync('tool', []).status);

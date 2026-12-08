@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execFileSync('pnpm', ['install', '--frozen-lockfile'], { timeout: 30_000 });

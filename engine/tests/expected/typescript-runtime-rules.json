@@ -1,5 +1,752 @@
 [
  [
+  "no-buffered-growing-output/01.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  115,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  179
+ ],
+ [
+  "no-buffered-growing-output/02.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  168
+ ],
+ [
+  "no-buffered-growing-output/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  144
+ ],
+ [
+  "no-buffered-growing-output/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  184
+ ],
+ [
+  "no-buffered-growing-output/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  122
+ ],
+ [
+  "no-buffered-growing-output/06.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  170
+ ],
+ [
+  "no-buffered-growing-output/07.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  116,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  170
+ ],
+ [
+  "no-buffered-growing-output/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  183
+ ],
+ [
+  "no-buffered-growing-output/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  173
+ ],
+ [
+  "no-buffered-growing-output/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  179
+ ],
+ [
+  "no-buffered-growing-output/12.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  174
+ ],
+ [
+  "no-buffered-growing-output/13.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  167
+ ],
+ [
+  "no-buffered-growing-output/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  166
+ ],
+ [
+  "no-buffered-growing-output/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  189
+ ],
+ [
+  "no-buffered-growing-output/16.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  189
+ ],
+ [
+  "no-buffered-growing-output/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  195
+ ],
+ [
+  "no-buffered-growing-output/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  195
+ ],
+ [
+  "no-buffered-growing-output/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  182
+ ],
+ [
+  "no-buffered-growing-output/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  186
+ ],
+ [
+  "no-buffered-growing-output/21.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  194
+ ],
+ [
+  "no-buffered-growing-output/22.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  113,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  199
+ ],
+ [
+  "no-buffered-growing-output/23.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  117,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  177
+ ],
+ [
+  "no-buffered-growing-output/24.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  163
+ ],
+ [
+  "no-buffered-growing-output/25.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  179
+ ],
+ [
+  "no-buffered-growing-output/26.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  160
+ ],
+ [
+  "no-buffered-growing-output/27.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  121,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  151
+ ],
+ [
+  "no-buffered-growing-output/28.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  154
+ ],
+ [
+  "no-buffered-growing-output/29.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  177
+ ],
+ [
+  "no-buffered-growing-output/30.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  135
+ ],
+ [
+  "no-buffered-growing-output/31.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  76,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  121
+ ],
+ [
+  "no-buffered-growing-output/33.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  116,
+  "execFileSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  177
+ ],
+ [
+  "no-buffered-growing-output/33.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  116,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  177
+ ],
+ [
+  "no-buffered-growing-output/34.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  166
+ ],
+ [
+  "no-buffered-growing-output/34.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  166
+ ],
+ [
+  "no-buffered-growing-output/35.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execFileSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  192
+ ],
+ [
+  "no-buffered-growing-output/35.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  192
+ ],
+ [
+  "no-buffered-growing-output/36.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  121,
+  "spawnSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  162
+ ],
+ [
+  "no-buffered-growing-output/36.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  121,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  162
+ ],
+ [
+  "no-buffered-growing-output/37.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  130,
+  "spawnSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  158
+ ],
+ [
+  "no-buffered-growing-output/37.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  130,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  158
+ ],
+ [
+  "no-buffered-growing-output/38.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execFileSync keeps the whole output of this command in memory, up to 10,485,760 bytes, and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  187
+ ],
+ [
+  "no-buffered-growing-output/38.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  112,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  187
+ ],
+ [
+  "no-buffered-growing-output/39.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "exec keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  148
+ ],
+ [
+  "no-buffered-growing-output/39.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  148
+ ],
+ [
+  "no-buffered-growing-output/40.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "execFile keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  147
+ ],
+ [
+  "no-buffered-growing-output/40.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  147
+ ],
+ [
+  "no-buffered-growing-output/41.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  173,
+  "execFile keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  197
+ ],
+ [
+  "no-buffered-growing-output/41.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  173,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  197
+ ],
+ [
+  "no-buffered-growing-output/42.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  85,
+  "execa keeps the whole output of this command in memory, up to 100,000,000 bytes, and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  111
+ ],
+ [
+  "no-buffered-growing-output/42.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  85,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  111
+ ],
+ [
+  "no-buffered-growing-output/43.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  123,
+  "spawnSync has a fixed maxBuffer of 104,857,600 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  178
+ ],
+ [
+  "no-buffered-growing-output/43.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  178
+ ],
+ [
+  "no-buffered-growing-output/44.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  156,
+  "execFileSync has a fixed maxBuffer of 134,217,728 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  226
+ ],
+ [
+  "no-buffered-growing-output/44.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  156,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  226
+ ],
+ [
+  "no-buffered-growing-output/45.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "exec has a fixed maxBuffer of 1,000 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  162
+ ],
+ [
+  "no-buffered-growing-output/45.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  89,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  162
+ ],
+ [
+  "no-child-exit-event/01.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  127,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  140
+ ],
+ [
+  "no-child-exit-event/13.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  162
+ ],
+ [
+  "no-child-exit-event/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  181
+ ],
+ [
+  "no-child-exit-event/16.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/18.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  205,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  269
+ ],
+ [
+  "no-child-exit-event/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/19.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  138,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  184
+ ],
+ [
+  "no-child-exit-event/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  136
+ ],
+ [
+  "no-child-exit-event/20.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  109,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  163
+ ],
+ [
+  "no-child-exit-event/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  109,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  122
+ ],
+ [
+  "no-child-exit-event/21.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  204,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  245
+ ],
+ [
+  "no-child-exit-event/21.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  123,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  135
+ ],
+ [
+  "no-child-exit-event/22.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  120,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  167
+ ],
+ [
+  "no-child-exit-event/22.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  106,
+  "Give fork a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  118
+ ],
+ [
+  "no-child-exit-event/23.ts",
+  "nitpicker/no-child-exit-event",
+  1,
+  191,
+  "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine.",
+  1,
+  235
+ ],
+ [
+  "no-child-wait-after-local-work/01.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/02.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/03.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/04.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/06.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/07.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/08.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/09.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  154
+ ],
+ [
+  "no-child-wait-after-local-work/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  128,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  154
+ ],
+ [
   "no-child-wait-after-local-work/10.ts",
   "nitpicker/no-child-wait-after-local-work",
   1,
@@ -7,6 +754,15 @@
   "This waits for a child process after in-process work that the child does not read, and the two results are only combined later. The parent keeps the memory that work grew (V8 does not give the pages back) while the child runs, so the machine holds both peaks at once. Run the child step first and the in-process step after it; the result keeps its order.",
   1,
   280
+ ],
+ [
+  "no-child-wait-after-local-work/10.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
  ],
  [
   "no-child-wait-after-local-work/11.ts",
@@ -18,6 +774,33 @@
   264
  ],
  [
+  "no-child-wait-after-local-work/11.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/11.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  233,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  263
+ ],
+ [
+  "no-child-wait-after-local-work/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  233,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  263
+ ],
+ [
   "no-child-wait-after-local-work/12.ts",
   "nitpicker/no-child-wait-after-local-work",
   1,
@@ -27,6 +810,24 @@
   279
  ],
  [
+  "no-child-wait-after-local-work/12.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/12.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  250,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  278
+ ],
+ [
   "no-child-wait-after-local-work/13.ts",
   "nitpicker/no-child-wait-after-local-work",
   1,
@@ -34,6 +835,15 @@
   "This waits for a child process after in-process work that the child does not read, and the two results are only combined later. The parent keeps the memory that work grew (V8 does not give the pages back) while the child runs, so the machine holds both peaks at once. Run the child step first and the in-process step after it; the result keeps its order.",
   1,
   274
+ ],
+ [
+  "no-child-wait-after-local-work/13.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
  ],
  [
   "no-cleanup-skipped-on-failure/15-x.ts",
@@ -207,6 +1017,114 @@
   47
  ],
  [
+  "no-growing-process-arguments/02.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  222
+ ],
+ [
+  "no-growing-process-arguments/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  254
+ ],
+ [
+  "no-growing-process-arguments/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  260
+ ],
+ [
+  "no-growing-process-arguments/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  228,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  257
+ ],
+ [
+  "no-growing-process-arguments/06.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  212
+ ],
+ [
+  "no-growing-process-arguments/07.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  200,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  242
+ ],
+ [
+  "no-growing-process-arguments/08.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  230
+ ],
+ [
+  "no-growing-process-arguments/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  210,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  284
+ ],
+ [
+  "no-growing-process-arguments/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  202,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  241
+ ],
+ [
+  "no-growing-process-arguments/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  203,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  238
+ ],
+ [
+  "no-growing-process-arguments/12.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  202,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  237
+ ],
+ [
+  "no-growing-process-arguments/13.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  203,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  225
+ ],
+ [
   "no-growing-process-arguments/15.ts",
   "nitpicker/no-growing-process-arguments",
   1,
@@ -214,6 +1132,15 @@
   "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
   1,
   233
+ ],
+ [
+  "no-growing-process-arguments/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  243
  ],
  [
   "no-growing-process-arguments/16.ts",
@@ -225,6 +1152,15 @@
   270
  ],
  [
+  "no-growing-process-arguments/16.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  238,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  282
+ ],
+ [
   "no-growing-process-arguments/17.ts",
   "nitpicker/no-growing-process-arguments",
   1,
@@ -232,6 +1168,15 @@
   "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
   1,
   269
+ ],
+ [
+  "no-growing-process-arguments/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  271
  ],
  [
   "no-growing-process-arguments/18.ts",
@@ -252,6 +1197,15 @@
   221
  ],
  [
+  "no-growing-process-arguments/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  177,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  224
+ ],
+ [
   "no-growing-process-arguments/20.ts",
   "nitpicker/no-growing-process-arguments",
   1,
@@ -261,6 +1215,24 @@
   260
  ],
  [
+  "no-growing-process-arguments/20.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  245,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  260
+ ],
+ [
+  "no-growing-process-arguments/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  213,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  262
+ ],
+ [
   "no-growing-process-arguments/21.ts",
   "nitpicker/no-growing-process-arguments",
   1,
@@ -268,6 +1240,15 @@
   "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
   1,
   137
+ ],
+ [
+  "no-growing-process-arguments/21.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  88,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  139
  ],
  [
   "no-head-cut-error-output/17.ts",
@@ -738,6 +1719,510 @@
   109
  ],
  [
+  "no-status-only-spawn-check/01.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/02.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  62,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  83
+ ],
+ [
+  "no-status-only-spawn-check/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/06.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/07.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/08.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  80,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  101
+ ],
+ [
+  "no-status-only-spawn-check/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  75,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  96
+ ],
+ [
+  "no-status-only-spawn-check/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  48,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  84
+ ],
+ [
+  "no-status-only-spawn-check/12.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  48,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  65
+ ],
+ [
+  "no-status-only-spawn-check/14.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  62,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  112
+ ],
+ [
+  "no-status-only-spawn-check/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  62,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  105
+ ],
+ [
+  "no-status-only-spawn-check/15.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  106,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  119
+ ],
+ [
+  "no-status-only-spawn-check/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  64,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  85
+ ],
+ [
+  "no-status-only-spawn-check/16.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  171,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.",
+  1,
+  184
+ ],
+ [
+  "no-status-only-spawn-check/17.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  140,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.",
+  1,
+  146
+ ],
+ [
+  "no-status-only-spawn-check/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  68,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  89
+ ],
+ [
+  "no-status-only-spawn-check/18.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  86,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  94
+ ],
+ [
+  "no-status-only-spawn-check/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/19.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  86,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  94
+ ],
+ [
+  "no-status-only-spawn-check/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/20.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  87,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  95
+ ],
+ [
+  "no-status-only-spawn-check/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  59,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  80
+ ],
+ [
+  "no-status-only-spawn-check/21.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  47,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  76
+ ],
+ [
+  "no-status-only-spawn-check/21.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  47,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  69
+ ],
+ [
+  "no-status-only-spawn-check/22.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  99,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives exitCode: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  109
+ ],
+ [
+  "no-status-only-spawn-check/22.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  48,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  84
+ ],
+ [
+  "no-stderr-as-failure/01.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/02.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  72,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  164
+ ],
+ [
+  "no-stderr-as-failure/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/11.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/12.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/13.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/15.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  150,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  174
+ ],
+ [
+  "no-stderr-as-failure/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  87,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  144
+ ],
+ [
+  "no-stderr-as-failure/16.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  130,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  145
+ ],
+ [
+  "no-stderr-as-failure/16.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  124
+ ],
+ [
+  "no-stderr-as-failure/17.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  108,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  134
+ ],
+ [
+  "no-stderr-as-failure/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/18.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  126,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  141
+ ],
+ [
+  "no-stderr-as-failure/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  102
+ ],
+ [
+  "no-stderr-as-failure/19.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  139,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  145
+ ],
+ [
+  "no-stderr-as-failure/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  91,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  133
+ ],
+ [
+  "no-stderr-as-failure/20.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  160,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  166
+ ],
+ [
+  "no-stderr-as-failure/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  105,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  219
+ ],
+ [
+  "no-stderr-as-failure/21.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  193,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  217
+ ],
+ [
+  "no-stderr-as-failure/21.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  173,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  187
+ ],
+ [
+  "no-stderr-as-failure/22.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  121,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  129
+ ],
+ [
+  "no-stderr-as-failure/22.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  76,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  112
+ ],
+ [
   "no-task-outliving-resource/26-x.ts",
   "nitpicker/no-task-outliving-resource",
   1,
@@ -1089,6 +2574,87 @@
   52
  ],
  [
+  "no-unbatched-heavy-run/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  124,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  164
+ ],
+ [
+  "no-unbatched-heavy-run/05.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  158,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  203
+ ],
+ [
+  "no-unbatched-heavy-run/08.ts",
+  "nitpicker/no-unbatched-heavy-run",
+  1,
+  175,
+  "This hands a whole file list that grows with the project to one type-aware run (tsc, tsgo, tsgolint, a --type-aware linter). Such a run builds one program over every file it gets, so its memory grows with the project (5.4 GB for 4,400 files). Split the list into bounded batches (for example 500 files, each with the files that change the global scope) and run once per batch. Splitting only to stay under the command line limit does not bound memory.",
+  1,
+  193
+ ],
+ [
+  "no-unbatched-heavy-run/09.ts",
+  "nitpicker/no-unbatched-heavy-run",
+  1,
+  159,
+  "This hands a whole file list that grows with the project to one type-aware run (tsc, tsgo, tsgolint, a --type-aware linter). Such a run builds one program over every file it gets, so its memory grows with the project (5.4 GB for 4,400 files). Split the list into bounded batches (for example 500 files, each with the files that change the global scope) and run once per batch. Splitting only to stay under the command line limit does not bound memory.",
+  1,
+  167
+ ],
+ [
+  "no-unbatched-heavy-run/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  129,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  169
+ ],
+ [
+  "no-unbatched-heavy-run/10.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  143,
+  "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  164
+ ],
+ [
+  "no-unbatched-heavy-run/10.ts",
+  "nitpicker/no-unbatched-heavy-run",
+  1,
+  143,
+  "This hands a whole file list that grows with the project to one type-aware run (tsc, tsgo, tsgolint, a --type-aware linter). Such a run builds one program over every file it gets, so its memory grows with the project (5.4 GB for 4,400 files). Split the list into bounded batches (for example 500 files, each with the files that change the global scope) and run once per batch. Splitting only to stay under the command line limit does not bound memory.",
+  1,
+  164
+ ],
+ [
+  "no-unbatched-heavy-run/10.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  95,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-unbatched-heavy-run/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  95,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  166
+ ],
+ [
   "no-uncleared-timeout/18-login.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -1276,6 +2842,204 @@
   "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
   1,
   92
+ ],
+ [
+  "no-unguarded-option-list/01.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  117,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  184
+ ],
+ [
+  "no-unguarded-option-list/02.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  180,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  226
+ ],
+ [
+  "no-unguarded-option-list/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  182,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  221
+ ],
+ [
+  "no-unguarded-option-list/04.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  145,
+  "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  204
+ ],
+ [
+  "no-unguarded-option-list/04.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  117,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  206
+ ],
+ [
+  "no-unguarded-option-list/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  122,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  195
+ ],
+ [
+  "no-unguarded-option-list/06.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  194,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  209
+ ],
+ [
+  "no-unguarded-option-list/06.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  150,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  211
+ ],
+ [
+  "no-unguarded-option-list/07.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  143,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  189
+ ],
+ [
+  "no-unguarded-option-list/08.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  146,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  192
+ ],
+ [
+  "no-unguarded-option-list/09.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  149,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  193
+ ],
+ [
+  "no-unguarded-option-list/10.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  149,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  197
+ ],
+ [
+  "no-unguarded-option-list/13.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  182,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  223
+ ],
+ [
+  "no-unguarded-option-list/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  189,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  230
+ ],
+ [
+  "no-unguarded-option-list/15.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  171,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  212
+ ],
+ [
+  "no-unguarded-option-list/18.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  188,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  211
+ ],
+ [
+  "no-unguarded-option-list/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  158,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  234
+ ],
+ [
+  "no-unguarded-option-list/19.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  175,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  190
+ ],
+ [
+  "no-unguarded-option-list/19.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  175,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  190
+ ],
+ [
+  "no-unguarded-option-list/19.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  150,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  192
+ ],
+ [
+  "no-unguarded-option-list/20.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  128,
+  "This configuration block takes files from a list that a filter or a listing in this function can leave empty, and nothing checks its length. ESLint rejects a block with an empty files array, and the whole configuration fails to load. Leave the block out when the list is empty.",
+  1,
+  137
+ ],
+ [
+  "no-unguarded-option-list/21.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  80,
+  "This configuration block takes files from a list that a filter or a listing in this function can leave empty, and nothing checks its length. ESLint rejects a block with an empty files array, and the whole configuration fails to load. Leave the block out when the list is empty.",
+  1,
+  85
  ],
  [
   "no-unguarded-registry-delete/17-registry.ts",
@@ -1620,6 +3384,150 @@
   53
  ],
  [
+  "no-wrapper-only-timeout/05.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  96,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  131
+ ],
+ [
+  "no-wrapper-only-timeout/06.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  96,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  121
+ ],
+ [
+  "no-wrapper-only-timeout/08.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  96,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  147
+ ],
+ [
+  "no-wrapper-only-timeout/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  96,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  154
+ ],
+ [
+  "no-wrapper-only-timeout/27.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `gradlew.bat`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  157
+ ],
+ [
+  "no-wrapper-only-timeout/28.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `npm`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  144
+ ],
+ [
+  "no-wrapper-only-timeout/29.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `pnpm`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  166
+ ],
+ [
+  "no-wrapper-only-timeout/30.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  148
+ ],
+ [
+  "no-wrapper-only-timeout/31.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `./scripts/build.sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  153
+ ],
+ [
+  "no-wrapper-only-timeout/32.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `bash`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  154
+ ],
+ [
+  "no-wrapper-only-timeout/33.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  164
+ ],
+ [
+  "no-wrapper-only-timeout/34.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `scripts/build.sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  173
+ ],
+ [
+  "no-wrapper-only-timeout/35.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `mvnw.cmd`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  144
+ ],
+ [
+  "no-wrapper-only-timeout/36.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  161
+ ],
+ [
+  "no-wrapper-only-timeout/37.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `npx`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  166
+ ],
+ [
+  "no-wrapper-only-timeout/38.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  38,
+  "The deadline of this call stops only the process it started, and that process is `yarn`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  88
+ ],
+ [
   "release-listeners-on-close/26-x.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -1708,5 +3616,419 @@
   "arguments.on('x') adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after dispose(). Keep the handler in a variable and remove it with off() in dispose, register it with once, or pass { signal } that dispose aborts. An exception fits only when the emitter or timer dies with this scope.",
   1,
   76
+ ],
+ [
+  "require-go-collector-setting/13.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  98,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  164
+ ],
+ [
+  "require-go-collector-setting/14.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  86
+ ],
+ [
+  "require-go-collector-setting/15.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  88
+ ],
+ [
+  "require-go-collector-setting/16.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  84
+ ],
+ [
+  "require-go-collector-setting/17.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  107
+ ],
+ [
+  "require-go-collector-setting/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  55,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  107
+ ],
+ [
+  "require-go-collector-setting/18.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  101
+ ],
+ [
+  "require-go-collector-setting/19.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  125
+ ],
+ [
+  "require-go-collector-setting/20.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  142
+ ],
+ [
+  "require-go-collector-setting/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  55,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  142
+ ],
+ [
+  "require-go-collector-setting/21.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  86,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  156
+ ],
+ [
+  "require-go-collector-setting/22.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  127,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  141
+ ],
+ [
+  "require-jvm-heap-goal/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  90,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  138
+ ],
+ [
+  "require-jvm-heap-goal/11.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  119
+ ],
+ [
+  "require-jvm-heap-goal/12.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  120
+ ],
+ [
+  "require-jvm-heap-goal/13.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  132
+ ],
+ [
+  "require-jvm-heap-goal/14.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  117
+ ],
+ [
+  "require-jvm-heap-goal/15.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  97,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  125
+ ],
+ [
+  "require-jvm-heap-goal/16.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  149
+ ],
+ [
+  "require-jvm-heap-goal/17.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  127,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  157
+ ],
+ [
+  "require-jvm-heap-goal/18.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  87,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  150
+ ],
+ [
+  "require-jvm-heap-goal/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  87,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  150
+ ],
+ [
+  "require-jvm-heap-goal/19.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  123,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  151
+ ],
+ [
+  "require-jvm-heap-goal/20.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  165
+ ],
+ [
+  "require-process-timeout/31.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  64,
+  "Give $ a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  71
+ ],
+ [
+  "require-process-timeout/32.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  64,
+  "Give $ a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  89
+ ],
+ [
+  "require-process-timeout/33.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  28,
+  "Give $.sync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  40
+ ],
+ [
+  "require-process-timeout/34.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  36,
+  "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  69
+ ],
+ [
+  "require-process-timeout/35.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  34,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  56
+ ],
+ [
+  "require-process-timeout/36.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  154,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  171
+ ],
+ [
+  "require-process-timeout/37.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  117,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  140
+ ],
+ [
+  "require-process-timeout/38.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  102,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  133
+ ],
+ [
+  "require-process-timeout/39.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  102,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  140
+ ],
+ [
+  "require-process-timeout/40.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  102,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  139
+ ],
+ [
+  "require-process-timeout/41.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  102,
+  "Give exec a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  132
+ ],
+ [
+  "require-process-timeout/42.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  121,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  150
+ ],
+ [
+  "require-process-timeout/43.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  102,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  166
+ ],
+ [
+  "require-process-timeout/44.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  154,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  169
+ ],
+ [
+  "require-process-timeout/45.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  182,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  199
+ ],
+ [
+  "require-process-timeout/46.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  168,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  185
+ ],
+ [
+  "require-process-timeout/47.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  182,
+  "Give fork a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  199
+ ],
+ [
+  "require-process-timeout/48.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  121,
+  "Give spawn a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  163
+ ],
+ [
+  "require-process-timeout/49.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  68,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  88
+ ],
+ [
+  "require-process-timeout/50.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  70,
+  "Give execaCommand a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  94
+ ],
+ [
+  "require-process-timeout/51.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  78,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  91
+ ],
+ [
+  "require-process-timeout/52.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  36,
+  "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  93
  ]
 ]
