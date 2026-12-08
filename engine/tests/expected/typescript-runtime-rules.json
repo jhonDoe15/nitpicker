@@ -1,174 +1,102 @@
 [
  [
-  "no-cleanup-skipped-on-failure/15-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
+  "no-overflowing-backoff/14.ts",
+  "nitpicker/no-overflowing-backoff",
   1,
-  32,
-  "this.a.close() can reject, so this.b.end() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  34,
+  "`2 ** attempt` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `attempt` first.",
   1,
-  47
+  52
  ],
  [
-  "no-cleanup-skipped-on-failure/16-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
+  "no-overflowing-backoff/15.ts",
+  "nitpicker/no-overflowing-backoff",
   1,
-  32,
-  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  65
- ],
- [
-  "no-cleanup-skipped-on-failure/17-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  32,
-  "item.close() can reject, so this.items never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  86
- ],
- [
-  "no-cleanup-skipped-on-failure/18-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  32,
-  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  34,
+  "`2 ** attempt` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `attempt` first.",
   1,
   53
  ],
  [
-  "no-cleanup-skipped-on-failure/19-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
+  "no-overflowing-backoff/16.ts",
+  "nitpicker/no-overflowing-backoff",
   1,
-  38,
-  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  34,
+  "`2 ** retries` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `retries` first.",
+  1,
+  60
+ ],
+ [
+  "no-overflowing-backoff/17.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  72,
+  "`2 ** n` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `n` first.",
+  1,
+  84
+ ],
+ [
+  "no-overflowing-backoff/18.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  28,
+  "`2 ** this.attempt` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `this.attempt` first.",
+  1,
+  51
+ ],
+ [
+  "no-overflowing-backoff/19.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  40,
+  "`2 ** attempt` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `attempt` first.",
+  1,
+  59
+ ],
+ [
+  "no-overflowing-backoff/20.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  34,
+  "`2 ** attempt - 1` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `attempt - 1` first.",
+  1,
+  58
+ ],
+ [
+  "no-overflowing-backoff/21.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  34,
+  "`2 ** attempt - 1` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `attempt - 1` first.",
+  1,
+  64
+ ],
+ [
+  "no-overflowing-backoff/22.ts",
+  "nitpicker/no-overflowing-backoff",
+  1,
+  34,
+  "`1 << attempt` wraps around at 32 bits, so the delay turns negative or small for a large `attempt`; cap the exponent (`Math.min(attempt, 10)`) before the shift, or use `2 ** attempt` and clamp the delay with `Math.min`.",
   1,
   54
  ],
  [
-  "no-cleanup-skipped-on-failure/20-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
+  "no-overflowing-backoff/23.ts",
+  "nitpicker/no-overflowing-backoff",
   1,
   32,
-  "this.producer.disconnect() can reject, so this.consumer.disconnect(), this.client, this.x and 1 more never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  "`1 << retry` wraps around at 32 bits, so the delay turns negative or small for a large `retry`; cap the exponent (`Math.min(retry, 10)`) before the shift, or use `2 ** retry` and clamp the delay with `Math.min`.",
   1,
-  65
+  50
  ],
  [
-  "no-cleanup-skipped-on-failure/21-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
+  "no-overflowing-backoff/24.ts",
+  "nitpicker/no-overflowing-backoff",
   1,
-  32,
-  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  53
- ],
- [
-  "no-cleanup-skipped-on-failure/22-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  32,
-  "this.a.close() can reject, so this.client never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  53
- ],
- [
-  "no-cleanup-skipped-on-failure/23-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  32,
-  "this.a?.close() can reject, so this.items.clear never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  54
- ],
- [
-  "no-cleanup-skipped-on-failure/24-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  42,
-  "this.a.close() can reject, so this.b.quit() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  43,
+  "`1 << attempt` wraps around at 32 bits, so the delay turns negative or small for a large `attempt`; cap the exponent (`Math.min(attempt, 10)`) before the shift, or use `2 ** attempt` and clamp the delay with `Math.min`.",
   1,
   63
- ],
- [
-  "no-cleanup-skipped-on-failure/25-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  41,
-  "a.close() can reject, so b.destroy() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  57
- ],
- [
-  "no-cleanup-skipped-on-failure/26-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  38,
-  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  83
- ],
- [
-  "no-cleanup-skipped-on-failure/27-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  38,
-  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  89
- ],
- [
-  "no-cleanup-skipped-on-failure/28-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  38,
-  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  100
- ],
- [
-  "no-cleanup-skipped-on-failure/29-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  24,
-  "server.close() can reject, so db.end() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  45
- ],
- [
-  "no-cleanup-skipped-on-failure/30-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  37,
-  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  72
- ],
- [
-  "no-cleanup-skipped-on-failure/31-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  37,
-  "app.close() can reject, so db.disconnect() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  55
- ],
- [
-  "no-cleanup-skipped-on-failure/32-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  59,
-  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  75
- ],
- [
-  "no-cleanup-skipped-on-failure/33-x.ts",
-  "nitpicker/no-cleanup-skipped-on-failure",
-  1,
-  31,
-  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
-  1,
-  47
  ],
  [
   "no-release-outside-finally/20.ts",
@@ -268,374 +196,5 @@
   "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
   1,
   109
- ],
- [
-  "no-task-outliving-resource/26-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  59
- ],
- [
-  "no-task-outliving-resource/27-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  89
- ],
- [
-  "no-task-outliving-resource/28-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  83
- ],
- [
-  "no-task-outliving-resource/29-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This task is detached with void, but the finally block disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  59
- ],
- [
-  "no-task-outliving-resource/30-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  79
- ],
- [
-  "no-task-outliving-resource/31-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  79
- ],
- [
-  "no-task-outliving-resource/32-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  81
- ],
- [
-  "no-task-outliving-resource/33-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  102
- ],
- [
-  "no-task-outliving-resource/34-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  72
- ],
- [
-  "no-task-outliving-resource/35-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This timer or microtask runs after the block ends, but the finally block has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  79
- ],
- [
-  "no-task-outliving-resource/36-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  86,
-  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  127
- ],
- [
-  "no-task-outliving-resource/37-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  85,
-  "This promise is never awaited, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  92
- ],
- [
-  "no-task-outliving-resource/38-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  60,
-  "This promise is never awaited, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  97
- ],
- [
-  "no-task-outliving-resource/39-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  77,
-  "This returns the promise without awaiting it, so the using declaration disposes db before the task finishes. Write return await ..., or await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  84
- ],
- [
-  "no-task-outliving-resource/40-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  54,
-  "This returns the promise without awaiting it, so the finally block disposes db before the task finishes. Write return await ..., or await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  80
- ],
- [
-  "no-task-outliving-resource/41-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  47,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  59
- ],
- [
-  "no-task-outliving-resource/41-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  61,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  73
- ],
- [
-  "no-task-outliving-resource/42-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  35,
-  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  47
- ],
- [
-  "no-task-outliving-resource/43-x.ts",
-  "nitpicker/no-task-outliving-resource",
-  1,
-  30,
-  "This task is detached with void, but the finally block disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
-  1,
-  42
- ],
- [
-  "no-unclosed-file-descriptor/20.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  55,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  77
- ],
- [
-  "no-unclosed-file-descriptor/21.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  82,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  101
- ],
- [
-  "no-unclosed-file-descriptor/22.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  59,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  94
- ],
- [
-  "no-unclosed-file-descriptor/23.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  82,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  97
- ],
- [
-  "no-unclosed-file-descriptor/24.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  67,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  94
- ],
- [
-  "no-unclosed-file-descriptor/25.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  111,
-  "`out` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(out); } (or await out.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  133
- ],
- [
-  "no-unclosed-file-descriptor/26.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  66,
-  "`fd` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(fd); } (or await fd.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  88
- ],
- [
-  "no-unclosed-file-descriptor/27.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  97,
-  "`handle` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(handle); } (or await handle.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  107
- ],
- [
-  "no-unclosed-file-descriptor/28.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  99,
-  "`handle` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(handle); } (or await handle.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  113
- ],
- [
-  "no-unclosed-file-descriptor/29.ts",
-  "nitpicker/no-unclosed-file-descriptor",
-  1,
-  70,
-  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
-  1,
-  92
- ],
- [
-  "no-use-after-await-when-disposed/18.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  133,
-  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  143
- ],
- [
-  "no-use-after-await-when-disposed/19.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  95,
-  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  118
- ],
- [
-  "no-use-after-await-when-disposed/20.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  95,
-  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  121
- ],
- [
-  "no-use-after-await-when-disposed/21.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  95,
-  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  128
- ],
- [
-  "no-use-after-await-when-disposed/22.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  120,
-  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  154
- ],
- [
-  "no-use-after-await-when-disposed/23.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  108,
-  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  124
- ],
- [
-  "no-use-after-await-when-disposed/24.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  95,
-  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  134
- ],
- [
-  "no-use-after-await-when-disposed/25.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  125,
-  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  148
- ],
- [
-  "no-use-after-await-when-disposed/26.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  101,
-  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  124
- ],
- [
-  "no-use-after-await-when-disposed/27.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  76,
-  "This async method of a class with `closed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this.closed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  93
- ],
- [
-  "no-use-after-await-when-disposed/28.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  135,
-  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  158
- ],
- [
-  "no-use-after-await-when-disposed/29.ts",
-  "nitpicker/no-use-after-await-when-disposed",
-  1,
-  93,
-  "This async method of a class with `destroyed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this.destroyed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
-  1,
-  116
  ]
 ]

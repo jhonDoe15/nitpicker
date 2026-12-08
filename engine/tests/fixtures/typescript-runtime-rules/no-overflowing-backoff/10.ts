@@ -1,0 +1,1 @@
+function delay(attempt) { return 100 * 3 ** attempt; }

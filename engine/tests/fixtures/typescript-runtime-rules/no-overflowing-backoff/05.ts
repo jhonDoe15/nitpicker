@@ -1,0 +1,1 @@
+function delay(attempt) { if (attempt > 10) { return 30000; } return 100 * 2 ** attempt; }

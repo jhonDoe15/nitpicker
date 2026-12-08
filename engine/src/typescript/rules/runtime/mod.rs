@@ -9,6 +9,7 @@ mod cleanup;
 mod descriptors;
 mod disposal;
 mod lifetimes;
+mod backoff;
 mod release;
 mod timers;
 mod walk;
@@ -27,4 +28,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-per-call-debounce", debounce::per_call::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
+    ("no-overflowing-backoff", backoff::no_overflowing_backoff::check),
 ];
