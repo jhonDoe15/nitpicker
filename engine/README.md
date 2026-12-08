@@ -40,6 +40,36 @@ Other switches: `NP_XPATH_ONLY=<rule,rule>` runs some rules, `NP_XPATH_STATS=<fi
 and findings per rule, `NP_SLOW=<ms>` prints the files slower than that, `NP_DBG=1` prints each type question
 the resolver gave up on.
 
+## Custom rules
+
+A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;
+schema `../spec/custom-rule.schema.json`). `src/custom/` reads them: `nitpicker-engine check-rules <file or folder>...`
+checks every `.yaml`, `.yml` and `.json` file it finds and prints each problem as `file:line:column: message`, exit 2
+when there is one. It refuses unknown keys, node kinds that are not ESTree (TypeScript, JavaScript) or PMD 7 (Java)
+names (`src/custom/language/estree-fields.txt`, `tests/rules/pmd-node-names.txt`), fields a kind does not have,
+patterns that do not parse, regular expressions and XPath queries that do not compile, `ref`s with no `define`, cycles
+in `define`, metavariables in `message`, `where` or `report` that no pattern captures, and two rules with one id.
+
+```yaml
+id: no-axios-without-timeout
+language: typescript
+message: "axios.create($$$ARGS) without a timeout can hang forever"
+match:
+  pattern: axios.create($$$ARGS)
+  not:
+    has:
+      kind: Property
+      has: { field: key, regex: ^timeout$ }
+```
+
+A map with several matcher keys matches a node that all of them match. `field` goes inside `has`, where only the
+node's direct child in that field is looked at (`has: { field: superClass }` alone means the field is set), or inside
+`inside`, the field of the ancestor the node is in. `stopBy` is `end` (any distance, the default), `neighbor`, or a
+matcher. A pattern is tried as a statement or declaration (an expression statement stands for its expression), then
+an expression, a class member and a type, and must be one whole node; `pattern.kind` is the kind of that node.
+Metavariables in `message`, `where` and `report` must be bound by a pattern of `match` or a `define` it refers to,
+not one under `not`. Plain YAML numbers, `true`, `false` and `null` are not texts: quote them. `tests/fixtures/custom-rules/` holds valid and broken rule files and the problems expected for them.
+
 ## In a Java run
 
 The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD does and splits them

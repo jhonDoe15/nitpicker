@@ -1,0 +1,28 @@
+tests/fixtures/custom-rules/broken/bad-java-pattern.yaml:5:12: the pattern does not parse as java: it is no Java expression, statement, member, annotation or compilation unit
+tests/fixtures/custom-rules/broken/bad-json.json:1:98: not valid JSON: trailing comma
+tests/fixtures/custom-rules/broken/bad-pattern.yaml:5:12: the pattern does not parse as typescript: Expected `)` but found `EOF`
+tests/fixtures/custom-rules/broken/bad-regex.yaml:5:10: the regular expression does not compile: regex parse error: (unclosed ^ error: unclosed group
+tests/fixtures/custom-rules/broken/bad-shapes.yaml:1:5: `id` is lower-case letters, digits and single dashes, like `no-axios-without-timeout`
+tests/fixtures/custom-rules/broken/bad-shapes.yaml:2:11: `language` is typescript, javascript or java, not `python`
+tests/fixtures/custom-rules/broken/bad-shapes.yaml:4:11: `severity` is error or warning
+tests/fixtures/custom-rules/broken/bad-shapes.yaml:5:9: `labels` must be a list of texts, not a text
+tests/fixtures/custom-rules/broken/bad-xpath.yaml:5:10: in the XPath query: unexpected End at token 6
+tests/fixtures/custom-rules/broken/bad-yaml.yaml:3:10: invalid indentation in quoted scalar
+tests/fixtures/custom-rules/broken/captured-under-not.yaml:3:10: `$Y` in `message` is captured by no pattern
+tests/fixtures/custom-rules/broken/closing-pattern.yaml:5:12: the pattern does not parse as java: it is no Java expression, statement, member, annotation or compilation unit
+tests/fixtures/custom-rules/broken/cycle.yaml:4:1: `define` refers to itself: a -> b -> a
+tests/fixtures/custom-rules/broken/duplicate-b.yaml:1:1: rule id `same-id` is also used by tests/fixtures/custom-rules/broken/duplicate-a.yaml:1:1
+tests/fixtures/custom-rules/broken/java-field.yaml:6:10: PMD 7 Java trees have no named fields; match the child with `has` and `kind`
+tests/fixtures/custom-rules/broken/missing-ref.yaml:7:8: `ref: cal` names no matcher under `define`
+tests/fixtures/custom-rules/broken/typed-scalars.yaml:1:5: `id` must be a text, not a number (quote it to make it a text)
+tests/fixtures/custom-rules/broken/typed-scalars.yaml:3:10: `message` must be a text, not true or false (quote it to make it a text)
+tests/fixtures/custom-rules/broken/typed-scalars.yaml:4:23: `labels` must be a text, not a number (quote it to make it a text)
+tests/fixtures/custom-rules/broken/uncaptured.yaml:3:10: `$CALLEE` in `message` is captured by no pattern
+tests/fixtures/custom-rules/broken/uncaptured.yaml:7:3: `$ARG` in `where` is captured by no pattern
+tests/fixtures/custom-rules/broken/uncaptured.yaml:8:9: `report: $OTHER` is captured by no pattern
+tests/fixtures/custom-rules/broken/unknown-field.yaml:7:12: `CallExpression` has no field `calee`
+tests/fixtures/custom-rules/broken/unknown-java-kind.yaml:5:9: `MethodInvocation` is no PMD 7 Java node kind
+tests/fixtures/custom-rules/broken/unknown-key.yaml:1:1: the rule needs `message`
+tests/fixtures/custom-rules/broken/unknown-key.yaml:3:1: unknown key `mesage`; a rule has id, language, message, severity, labels, files, match, define, where, report, examples
+tests/fixtures/custom-rules/broken/unknown-kind.yaml:5:9: `CallExpresion` is no ESTree (typescript-eslint) node kind (did you mean CallExpression?)
+tests/fixtures/custom-rules/broken/xpath-in-typescript.yaml:5:3: `xpath` is for java rules only

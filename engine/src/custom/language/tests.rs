@@ -1,0 +1,59 @@
+use super::Language;
+
+fn kind(language: Language, snippet: &str) -> String {
+    language.pattern(snippet).map(|kind| kind.unwrap_or_default()).unwrap_or_else(|reason| format!("refused: {reason}"))
+}
+
+#[test]
+fn typescript_patterns_stand_for_the_node_they_are() {
+    let cases = [
+        ("axios.create($$$ARGS)", "CallExpression"),
+        ("foo();", "CallExpression"),
+        ("$X", "Identifier"),
+        ("{ a: $X }", "ObjectExpression"),
+        ("class $C extends $P { $$$B }", "ClassDeclaration"),
+        ("function $F($$$P) { $$$B }", "FunctionDeclaration"),
+        ("async function f() {}", "FunctionDeclaration"),
+        ("($A) => $B", "ArrowFunctionExpression"),
+        ("import $X from 'axios'", "ImportDeclaration"),
+        ("export const x = 1", "ExportNamedDeclaration"),
+        ("<$C />", "JSXElement"),
+        ("$X as $T", "TSAsExpression"),
+        ("foo() {}", "MethodDefinition"),
+        ("constructor() {}", "MethodDefinition"),
+        ("static foo = 1", "PropertyDefinition"),
+        ("private x: number", "PropertyDefinition"),
+        ("@Dec foo() {}", "MethodDefinition"),
+        ("$T[]", "TSArrayType"),
+        ("keyof $T", "TSTypeOperator"),
+        ("if ($X) { $$$B }", "IfStatement"),
+        ("return $X", "ReturnStatement"),
+        ("/* why */ foo($X)", "CallExpression"),
+    ];
+    let found: Vec<_> = cases.iter().map(|(snippet, _)| (*snippet, kind(Language::TypeScript, snippet))).collect();
+    let expected: Vec<_> = cases.iter().map(|(snippet, kind)| (*snippet, kind.to_string())).collect();
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn snippets_that_close_their_surroundings_are_refused() {
+    for snippet in ["1) + (2", "a; b", "foo(", ""] {
+        assert!(kind(Language::TypeScript, snippet).starts_with("refused"), "{snippet}");
+    }
+    for snippet in ["} void n() {", "class A { void f() {} } } class B {", "void ( {"] {
+        assert!(kind(Language::Java, snippet).starts_with("refused"), "{snippet}");
+    }
+}
+
+#[test]
+fn java_patterns_parse_in_the_place_they_fit() {
+    for snippet in ["foo($X)", "return $X", "return $X;", "String s = \"a\"", "@Override", "@Transactional void $M() {}", "class A {}", "import java.util.Date;"] {
+        assert_eq!(kind(Language::Java, snippet), "", "{snippet}");
+    }
+}
+
+#[test]
+fn xpath_names_must_be_pmd_kinds() {
+    assert!(Language::Java.xpath("//MethodDeclaration[@Name = 'x']").is_ok());
+    assert_eq!(Language::Java.xpath("//MethodInvocation").unwrap_err(), "MethodInvocation is no PMD 7 Java node kind");
+}

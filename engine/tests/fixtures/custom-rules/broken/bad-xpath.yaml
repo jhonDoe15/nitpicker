@@ -1,0 +1,5 @@
+id: bad-xpath
+language: java
+message: m
+match:
+  xpath: "//MethodDeclaration[@Name = "
