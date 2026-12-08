@@ -1,0 +1,1 @@
+export function f(findings: Finding[], byField: Map<string, Store[]>) { return findings.filter((finding) => byField.get(finding.field)?.every((s) => !s.changeable) ?? true); }

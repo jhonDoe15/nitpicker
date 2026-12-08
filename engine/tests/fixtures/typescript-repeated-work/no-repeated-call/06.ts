@@ -1,0 +1,1 @@
+export function walk(r: { next(): number }, n: number): number { if (r.next() > n) return 0; const a = walk(r, n); const b = walk(r, n); return a + b; }

@@ -1,0 +1,569 @@
+[
+ [
+  "no-constant-lookup-in-loop/22.ts",
+  "nitpicker/no-constant-lookup-in-loop",
+  1,
+  75,
+  "`document.getElementById(\"total\")` looks up the same element on every pass of this loop or callback: its arguments are constants and nothing in the loop changes the page. Look it up once before the loop and reuse the element.",
+  1,
+  107
+ ],
+ [
+  "no-constant-lookup-in-loop/23.ts",
+  "nitpicker/no-constant-lookup-in-loop",
+  2,
+  81,
+  "`window.document.querySelector(SELECTOR)` looks up the same element on every pass of this loop or callback: its arguments are constants and nothing in the loop changes the page. Look it up once before the loop and reuse the element.",
+  2,
+  120
+ ],
+ [
+  "no-constant-lookup-in-loop/24.ts",
+  "nitpicker/no-constant-lookup-in-loop",
+  1,
+  131,
+  "`document.querySelectorAll(\".cell\")` looks up the same element on every pass of this loop or callback: its arguments are constants and nothing in the loop changes the page. Look it up once before the loop and reuse the element.",
+  1,
+  165
+ ],
+ [
+  "no-constant-lookup-in-loop/25.ts",
+  "nitpicker/no-constant-lookup-in-loop",
+  2,
+  65,
+  "`new URL(BASE)` parses the same constant URL on every pass of this loop or callback, and only its parts are read. Parse it once at module scope or before the loop and read the parts from that object.",
+  2,
+  78
+ ],
+ [
+  "no-constant-lookup-in-loop/26.ts",
+  "nitpicker/no-constant-lookup-in-loop",
+  1,
+  79,
+  "`new URL(\"https://example.com/api\")` parses the same constant URL on every pass of this loop or callback, and only its parts are read. Parse it once at module scope or before the loop and read the parts from that object.",
+  1,
+  113
+ ],
+ [
+  "no-filtered-positional-pairing/24.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  107,
+  "`ka` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  134
+ ],
+ [
+  "no-filtered-positional-pairing/25.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  95,
+  "`kb` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  123
+ ],
+ [
+  "no-filtered-positional-pairing/26.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  136,
+  "`declared` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  180
+ ],
+ [
+  "no-filtered-positional-pairing/27.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  84,
+  "`kept` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  120
+ ],
+ [
+  "no-filtered-positional-pairing/28.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  84,
+  "`kept` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  145
+ ],
+ [
+  "no-filtered-positional-pairing/29.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  2,
+  54,
+  "`a.filter((x) => x > 0)` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  2,
+  84
+ ],
+ [
+  "no-filtered-positional-pairing/30.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  124,
+  "`ka` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  1,
+  152
+ ],
+ [
+  "no-pattern-compiled-in-loop/22.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  127,
+  "`path.matchesGlob` compiles the pattern ``${directory}/**/*.test.ts`` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  178
+ ],
+ [
+  "no-pattern-compiled-in-loop/23.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  90,
+  "`path.posix.matchesGlob` compiles the pattern `pattern` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  127
+ ],
+ [
+  "no-pattern-compiled-in-loop/24.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  69,
+  "`matchesGlob` compiles the pattern `\"**/*.ts\"` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  97
+ ],
+ [
+  "no-pattern-compiled-in-loop/25.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  88,
+  "`minimatch` compiles the pattern `pattern` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  127
+ ],
+ [
+  "no-pattern-compiled-in-loop/26.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  86,
+  "`new Minimatch` compiles the pattern `pattern` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  108
+ ],
+ [
+  "no-pattern-compiled-in-loop/27.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  82,
+  "`minimatch.makeRe` compiles the pattern `root + \"/**\"` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  112
+ ],
+ [
+  "no-pattern-compiled-in-loop/28.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  88,
+  "`picomatch.isMatch` compiles the pattern `pattern` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  120
+ ],
+ [
+  "no-pattern-compiled-in-loop/29.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  113,
+  "`picomatch` compiles the pattern `config.glob` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  135
+ ],
+ [
+  "no-pattern-compiled-in-loop/30.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  91,
+  "`micromatch.isMatch` compiles the pattern `patterns` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  125
+ ],
+ [
+  "no-pattern-compiled-in-loop/31.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  2,
+  91,
+  "`micromatch` compiles the pattern `pattern` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  2,
+  117
+ ],
+ [
+  "no-read-all-before-pass/12.ts",
+  "nitpicker/no-read-all-before-pass",
+  3,
+  50,
+  "Every input is read into `documents` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input.",
+  3,
+  124
+ ],
+ [
+  "no-read-all-before-pass/13.ts",
+  "nitpicker/no-read-all-before-pass",
+  3,
+  44,
+  "Every input is read into `contents` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input.",
+  3,
+  67
+ ],
+ [
+  "no-read-all-before-pass/14.ts",
+  "nitpicker/no-read-all-before-pass",
+  3,
+  44,
+  "Every input is read into `configs` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input.",
+  3,
+  136
+ ],
+ [
+  "no-read-all-before-pass/15.ts",
+  "nitpicker/no-read-all-before-pass",
+  3,
+  50,
+  "Every input is read into `texts` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input.",
+  3,
+  60
+ ],
+ [
+  "no-repeated-call/28.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  70,
+  "`lookup(key)` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = lookup(key); if (found !== undefined) ...`).",
+  1,
+  81
+ ],
+ [
+  "no-repeated-call/29.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  70,
+  "`resolve(node)` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = resolve(node); if (found !== undefined) ...`).",
+  1,
+  83
+ ],
+ [
+  "no-repeated-call/30.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  60,
+  "`lookup(key)` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = lookup(key); if (found !== undefined) ...`).",
+  1,
+  71
+ ],
+ [
+  "no-repeated-call/31.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  159,
+  "`this.typeOf(name)` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = this.typeOf(name); if (found !== undefined) ...`).",
+  1,
+  176
+ ],
+ [
+  "no-repeated-call/32.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  74,
+  "`JSON.parse(text)` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = JSON.parse(text); if (found !== undefined) ...`).",
+  1,
+  90
+ ],
+ [
+  "no-repeated-call/33.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  126,
+  "`typeOf(argument)` is called twice with the same arguments in one run of `typeOf`, so every level of the recursion doubles the work and the cost grows exponentially with depth. Call it once and keep the result, or remember the answers per argument in a `Map`.",
+  1,
+  142
+ ],
+ [
+  "no-repeated-call/34.ts",
+  "nitpicker/no-repeated-call",
+  1,
+  88,
+  "`height(node.left)` is called twice with the same arguments in one run of `height`, so every level of the recursion doubles the work and the cost grows exponentially with depth. Call it once and keep the result, or remember the answers per argument in a `Map`.",
+  1,
+  105
+ ],
+ [
+  "no-repeated-keyed-scan/18.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  103,
+  "`byKey.get(x.key)?.some` scans the collection of `x.key` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  146
+ ],
+ [
+  "no-repeated-keyed-scan/19.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  103,
+  "`byKey.get(xs[i].key)?.some` scans the collection of `xs[i].key` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  150
+ ],
+ [
+  "no-repeated-keyed-scan/20.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  91,
+  "`byKey.get(x.key)?.some` scans the collection of `x.key` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  134
+ ],
+ [
+  "no-repeated-keyed-scan/21.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  141,
+  "`byKey.get(x.key)?.some` scans the collection of `x.key` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  184
+ ],
+ [
+  "no-repeated-keyed-scan/22.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  160,
+  "`stores.some` scans the collection of `finding.field` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  192
+ ],
+ [
+  "no-repeated-keyed-scan/23.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  160,
+  "`stores.some` scans the collection of `finding.field` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  192
+ ],
+ [
+  "no-repeated-keyed-scan/24.ts",
+  "nitpicker/no-repeated-keyed-scan",
+  1,
+  109,
+  "`byField.get(finding.field)?.every` scans the collection of `finding.field` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here.",
+  1,
+  164
+ ],
+ [
+  "no-repeated-parse-per-item/15.ts",
+  "nitpicker/no-repeated-parse-per-item",
+  3,
+  66,
+  "`wrapped` parses the `message` of every item again, although items usually share a handful of values of `message`, and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` from the value to its parse for the length of the loop.",
+  3,
+  87
+ ],
+ [
+  "no-repeated-parse-per-item/16.ts",
+  "nitpicker/no-repeated-parse-per-item",
+  3,
+  73,
+  "`splitRoute` parses the `message` of every item again, although items usually share a handful of values of `message`, and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` from the value to its parse for the length of the loop.",
+  3,
+  109
+ ],
+ [
+  "no-repeated-parse-per-item/17.ts",
+  "nitpicker/no-repeated-parse-per-item",
+  2,
+  85,
+  "`parseRule` parses the `rule` of every item again, although items usually share a handful of values of `rule`, and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` from the value to its parse for the length of the loop.",
+  2,
+  104
+ ],
+ [
+  "no-repeated-parse-per-item/18.ts",
+  "nitpicker/no-repeated-parse-per-item",
+  2,
+  71,
+  "`oneLine` parses the `kind` of every item again, although items usually share a handful of values of `kind`, and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` from the value to its parse for the length of the loop.",
+  2,
+  89
+ ],
+ [
+  "no-stat-per-listed-entry/20.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  4,
+  11,
+  "`statSync` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  4,
+  25
+ ],
+ [
+  "no-stat-per-listed-entry/21.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  4,
+  11,
+  "`statSync` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  4,
+  37
+ ],
+ [
+  "no-stat-per-listed-entry/22.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  5,
+  11,
+  "`statSync` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  5,
+  36
+ ],
+ [
+  "no-stat-per-listed-entry/23.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  4,
+  37,
+  "`lstatSync` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  4,
+  63
+ ],
+ [
+  "no-stat-per-listed-entry/24.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  4,
+  67,
+  "`stat` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  4,
+  88
+ ],
+ [
+  "no-stat-per-listed-entry/25.ts",
+  "nitpicker/no-stat-per-listed-entry",
+  4,
+  11,
+  "`fs.statSync` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose.",
+  4,
+  40
+ ],
+ [
+  "no-subtree-search-per-ancestor/12.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  98,
+  "This loop climbs from `el` towards the root and runs `el.querySelector(\"[data-scope]\")` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  130
+ ],
+ [
+  "no-subtree-search-per-ancestor/13.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  122,
+  "This loop climbs from `at` towards the root and runs `at.getChildren()` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  202
+ ],
+ [
+  "no-subtree-search-per-ancestor/14.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  86,
+  "This loop climbs from `node` towards the root and runs `Array.from(node.childNodes)` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  113
+ ],
+ [
+  "no-subtree-search-per-ancestor/15.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  82,
+  "This loop climbs from `at` towards the root and runs `at?.children.some((child) => child.name === name)` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  131
+ ],
+ [
+  "no-subtree-search-per-ancestor/16.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  2,
+  99,
+  "This loop climbs from `at` towards the root and runs `ts.forEachChild(at, (child) => { console.log(child.kind); })` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  2,
+  159
+ ],
+ [
+  "no-work-before-early-exit/29.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  67,
+  "`keys` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  99
+ ],
+ [
+  "no-work-before-early-exit/30.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  98,
+  "`type` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  136
+ ],
+ [
+  "no-work-before-early-exit/31.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  109,
+  "`symbol` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  159
+ ],
+ [
+  "no-work-before-early-exit/32.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  70,
+  "`due` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  132
+ ],
+ [
+  "no-work-before-early-exit/33.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  90,
+  "`index` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  129
+ ],
+ [
+  "no-work-before-early-exit/34.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  78,
+  "`seen` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  99
+ ],
+ [
+  "no-work-before-early-exit/r-import-equals.ts",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  43,
+  "`m` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  67
+ ],
+ [
+  "no-work-before-early-exit/r-jsx-namespace.tsx",
+  "nitpicker/no-work-before-early-exit",
+  1,
+  43,
+  "`m` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too.",
+  1,
+  72
+ ]
+]

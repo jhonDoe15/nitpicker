@@ -1,0 +1,1 @@
+export function f(rows: { due: boolean }[], active: boolean) { const due = rows.filter((row) => row.due).map((row) => ({ ...row })); if (!active) throw new Error("inactive"); return due; }

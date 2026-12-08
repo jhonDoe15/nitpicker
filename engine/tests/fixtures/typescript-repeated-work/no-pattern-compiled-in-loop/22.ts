@@ -1,0 +1,2 @@
+import path from "node:path";
+export function tests(directories: string[], files: string[]) { for (const directory of directories) { files.filter((file) => path.matchesGlob(file, `${directory}/**/*.test.ts`)); } }

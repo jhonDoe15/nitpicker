@@ -1,0 +1,1 @@
+export function f(store: { readToken(n: number): string }) { return store.readToken(1) !== "" && store.readToken(1); }

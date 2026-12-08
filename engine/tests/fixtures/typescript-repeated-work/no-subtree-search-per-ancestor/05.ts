@@ -1,0 +1,1 @@
+export function f(start: Element | null) { for (let el = start; el; el = el.parentElement) { if (el.tagName !== "SECTION") continue; if (el.querySelector("h2")) return el; } return null; }

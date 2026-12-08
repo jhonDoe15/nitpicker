@@ -1,0 +1,1 @@
+export function f(rows: string[]) { for (const row of rows) { console.log(new URL("/a", row).host); } }

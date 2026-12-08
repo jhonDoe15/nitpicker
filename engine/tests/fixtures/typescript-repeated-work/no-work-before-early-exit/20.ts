@@ -1,0 +1,1 @@
+export function f(enabled: boolean) { const started = Date.now(); if (!enabled) return 0; return started; }

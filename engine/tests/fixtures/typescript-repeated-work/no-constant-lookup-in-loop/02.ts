@@ -1,0 +1,1 @@
+export function f(els: HTMLElement[]) { els.forEach((el) => { el.className = "sel"; console.log(document.querySelectorAll(".sel")); }); }

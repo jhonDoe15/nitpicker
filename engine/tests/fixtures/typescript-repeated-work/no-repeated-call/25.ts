@@ -1,0 +1,1 @@
+export class Scanner { private _match(code: number): boolean { return code > 0; } scan() { if (this._match(61)) { return this._match(61); } return false; } }

@@ -1,0 +1,1 @@
+export function f(rows: number[], other: number[], enabled: boolean) { const seen = new Set(other); if (!enabled) return []; return rows.filter((row) => seen.has(row)); }
