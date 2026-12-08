@@ -7,7 +7,19 @@ pub enum Language {
     Java,
 }
 
+pub const SCALABLE: &[&str] = &["parentheses", "brackets", "braces", "plus chain", "long line", "methods", "big file"];
+
 pub const FIXED: &[&str] = &[
+    "empty",
+    "binary bytes",
+    "invalid UTF-8",
+    "byte order mark",
+    "CRLF",
+    "lone CR",
+    "NUL characters",
+    "unterminated string",
+    "unterminated comment",
+    "unterminated template",
     "over-deep parentheses",
     "over-deep brackets",
     "over-deep braces",
@@ -52,8 +64,27 @@ pub fn scalable(language: Language, name: &str, size: usize) -> Vec<u8> {
     text.into_bytes()
 }
 
+/// About `megabytes` of ordinary code in one file.
+pub fn big_file(language: Language, megabytes: usize) -> Vec<u8> {
+    let line = if language == Language::Java { 80 } else { 70 };
+    scalable(language, "big file", megabytes * 1_000_000 / line)
+}
+
 pub fn fixed(language: Language, name: &str) -> Vec<u8> {
+    let ts = language == Language::TypeScript;
+    let code = |body: &str| if ts { body.to_string() } else { format!("class A {{ {body} }}") };
+    let declared = |value: &str| code(&if ts { format!("const s = {value};\n") } else { format!("String s = {value};\n") });
     match name {
+        "empty" => Vec::new(),
+        "binary bytes" => (0..=255u8).cycle().take(16_384).collect(),
+        "invalid UTF-8" => [declared("\"a").into_bytes(), vec![0xff, 0xfe, 0xc3, 0x28], b"\";\n".to_vec()].concat(),
+        "byte order mark" => [vec![0xef, 0xbb, 0xbf], declared("\"a\"").into_bytes()].concat(),
+        "CRLF" => code(&if ts { "const a = 1;\r\nconst b = `x\r\ny`;\r\n".to_string() } else { "int a = 1;\r\nString b = \"x\";\r\n".to_string() }).into_bytes(),
+        "lone CR" => code(&if ts { "const a = 1;\rconst b = 2;\r".to_string() } else { "int a = 1;\rint b = 2;\r".to_string() }).into_bytes(),
+        "NUL characters" => [declared("\"a").into_bytes(), vec![0], b"b\";\n".to_vec(), vec![0, 0]].concat(),
+        "unterminated string" => declared("\"abc").trim_end_matches(['}', ' ', '\n']).as_bytes().to_vec(),
+        "unterminated comment" => format!("{}/* never closed\n", code("")).into_bytes(),
+        "unterminated template" => if ts { b"const s = `abc ${1 + ".to_vec() } else { b"class A { String s = \"\"\"\n  never closed\n".to_vec() },
         "over-deep parentheses" => scalable(language, "parentheses", OVER_DEEP),
         "over-deep brackets" => scalable(language, "brackets", OVER_DEEP),
         "over-deep braces" => scalable(language, "braces", OVER_DEEP),

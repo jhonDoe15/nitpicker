@@ -15,8 +15,7 @@ use std::time::Instant;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
-    engine::guard::start().unwrap_or_else(|problem| fail(&problem));
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = engine::guard::start(std::env::args().skip(1).collect()).unwrap_or_else(|problem| fail(&problem));
     let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(args));
     if work.map_err(|problem| fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()).is_err() {
         std::process::exit(101);

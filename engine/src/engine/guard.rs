@@ -4,6 +4,7 @@
 //! are handed back before any walk recurses through them.
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 /// The stack of the main work thread and of every worker. Only the part that is used takes memory.
 pub const STACK: usize = 512 << 20;
@@ -19,22 +20,40 @@ pub const TOO_DEEP: &str = "too deeply nested";
 /// The payload of the panic that stops a depth walk at `NESTING_LIMIT`; the panic hook stays quiet about it.
 pub struct TooDeep;
 
+static SLOW: OnceLock<Option<Duration>> = OnceLock::new();
 static TEST_PANIC: OnceLock<Option<String>> = OnceLock::new();
 
-/// Quiets the panic hook for `TooDeep` and gives the worker pool the large stack.
-pub fn start() -> Result<(), String> {
+/// Takes `--slow-files <ms>` out of the arguments, quiets the panic hook for `TooDeep` and gives the worker pool the
+/// large stack. Returns the arguments the subcommand reads.
+pub fn start(args: Vec<String>) -> Result<Vec<String>, String> {
+    let mut rest = Vec::with_capacity(args.len());
+    let mut slow = None;
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] == "--slow-files" {
+            index += 1;
+            let limit = args.get(index).and_then(|value| value.parse::<u64>().ok()).ok_or("--slow-files needs a number of milliseconds")?;
+            slow = Some(Duration::from_millis(limit));
+        } else {
+            rest.push(args[index].clone());
+        }
+        index += 1;
+    }
+    let _ = SLOW.set(slow);
     let earlier = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if !info.payload().is::<TooDeep>() {
             earlier(info);
         }
     }));
-    rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global().map_err(|problem| format!("no worker threads: {problem}"))
+    rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global().map_err(|problem| format!("no worker threads: {problem}"))?;
+    Ok(rest)
 }
 
 /// Runs one pass over one file. A panic in `work` becomes the reason the caller is to analyze the file itself; the
-/// pass and file are named on stderr.
+/// pass and file are named on stderr. With `--slow-files`, a pass that took longer is named on stderr too.
 pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, String> {
+    let started = Instant::now();
     let result = catch_unwind(AssertUnwindSafe(|| {
         if test_panic().is_some_and(|marker| file.contains(marker)) {
             panic!("test panic on {file}");
@@ -42,6 +61,10 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
         work()
     }))
     .map_err(|payload| reason(payload.as_ref()));
+    let took = started.elapsed();
+    if SLOW.get().copied().flatten().is_some_and(|limit| took > limit) {
+        eprintln!("nitpicker-engine: slow file: {} ms {pass} {file}", took.as_millis());
+    }
     if let Err(reason) = &result {
         eprintln!("nitpicker-engine: {pass} left {file} to the caller: {reason}");
     }
