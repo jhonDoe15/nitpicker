@@ -1,13 +1,15 @@
 //! `no-comments`: only tool directives that suppress nothing may be comments, plus doc comments on exported API that
 //! neither restate the name nor run long. With `jsdocTypes`, JSDoc blocks may hold types only.
-use super::{api_node, doc_text, jsdoc};
+use super::{api_node, doc_text, jsdoc, removal};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::{Edit, Fixes};
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-comments";
+const REMOVABLE: &[&str] = &["comment", "internalDocComment", "restatingDocComment", "typescriptSuppression", "eslintSuppression", "coverageSuppression"];
 
 static TYPESCRIPT_SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@ts-(?:ignore|expect-error|nocheck)(?-u:\b)").expect("pattern"));
 static ESLINT_SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^{SPACE}*eslint-(?:disable|enable)(?-u:\b)")).expect("pattern"));
@@ -70,11 +72,16 @@ pub fn check(context: &mut Context) {
     let validation = context.setting(&format!("{RULE}.validation")).unwrap_or("").to_string();
     let comments = &file.program.comments;
     let mut starts: Option<HashMap<u32, u32>> = None;
-    let mut reports: Vec<(u32, u32, String)> = Vec::new();
+    let mut reports: Vec<(u32, u32, String, Option<Edit>)> = Vec::new();
     for comment in comments.iter() {
         let span = comment.content_span();
         let value = file.slice(span.start, span.end);
-        let report = |id: &str, data: Option<&str>| (comment.span.start, comment.span.end, message(id, data, &validation));
+        let (start, end) = (comment.span.start, comment.span.end);
+        let removed = std::cell::OnceCell::new();
+        let report = |id: &str, data: Option<&str>| {
+            let fix = REMOVABLE.contains(&id).then(|| removed.get_or_init(|| removal::removal(file.text, view.program(), (start, end), value)).clone()).flatten();
+            (start, end, message(id, data, &validation), fix)
+        };
         if let Some((id, data)) = suppression(value) {
             reports.push(report(id, data.as_deref()));
             continue;
@@ -114,7 +121,7 @@ pub fn check(context: &mut Context) {
             None => {}
         }
     }
-    for (start, end, text) in reports {
-        context.report_range(RULE, start, Some(end), text);
+    for (start, end, text, fix) in reports {
+        context.report_fixing(RULE, (start, Some(end)), text, &Fixes::fix(fix.into_iter().collect()));
     }
 }

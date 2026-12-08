@@ -43,7 +43,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-31
+31,
+null,
+[
+0,
+31,
+""
+]
 ],
 [
 "file-name-casing/useThing.ts",
@@ -61,7 +67,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-24
+24,
+null,
+[
+0,
+24,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -70,7 +82,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-22
+22,
+null,
+[
+24,
+46,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -79,7 +97,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 3,
-39
+39,
+null,
+[
+46,
+85,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -88,7 +112,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 4,
-20
+20,
+null,
+[
+85,
+105,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -97,7 +127,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 5,
-14
+14,
+null,
+[
+105,
+119,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -106,7 +142,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 6,
-27
+27,
+null,
+[
+119,
+146,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -115,7 +157,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 7,
-29
+29,
+null,
+[
+146,
+175,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -124,7 +172,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 8,
-19
+19,
+null,
+[
+175,
+194,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -133,7 +187,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
 9,
-26
+26,
+null,
+[
+194,
+220,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -142,7 +202,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
 10,
-18
+18,
+null,
+[
+220,
+238,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -151,7 +217,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 16,
-33
+33,
+null,
+[
+332,
+365,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -160,7 +232,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 18,
-29
+29,
+null,
+[
+382,
+411,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -169,7 +247,13 @@ null
 1,
 "This doc comment only restates total. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 22,
-26
+26,
+null,
+[
+457,
+483,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -178,7 +262,13 @@ null
 1,
 "This doc comment only restates userName. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 38,
-4
+4,
+null,
+[
+821,
+865,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -196,7 +286,13 @@ null
 3,
 "This doc comment only restates width. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 65,
-20
+20,
+null,
+[
+1138,
+1158,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -205,7 +301,13 @@ null
 3,
 "This doc comment only restates area. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 69,
-15
+15,
+null,
+[
+1236,
+1251,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -214,7 +316,13 @@ null
 3,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 73,
-19
+19,
+null,
+[
+1295,
+1314,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -223,7 +331,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 80,
-16
+16,
+null,
+[
+1445,
+1461,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -232,7 +346,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 1,
-22
+22,
+null,
+[
+0,
+22,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -241,7 +361,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 3,
-21
+21,
+null,
+[
+39,
+60,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -250,7 +376,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 4,
-22
+22,
+null,
+[
+69,
+91,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -268,7 +400,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 21,
-45
+45,
+null,
+[
+420,
+465,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -277,7 +415,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 22,
-22
+22,
+null,
+[
+465,
+487,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -286,7 +430,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 23,
-39
+39,
+null,
+[
+487,
+526,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -295,7 +445,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 24,
-35
+35,
+null,
+[
+526,
+561,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -304,7 +460,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 25,
-25
+25,
+null,
+[
+561,
+586,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -313,7 +475,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 26,
-17
+17,
+null,
+[
+586,
+603,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -322,7 +490,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 27,
-26
+26,
+null,
+[
+603,
+629,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -331,7 +505,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 28,
-52
+52,
+null,
+[
+629,
+681,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -340,7 +520,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 29,
-18
+18,
+null,
+[
+681,
+699,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -349,7 +535,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 30,
-13
+13,
+null,
+[
+699,
+712,
+""
+]
 ],
 [
 "no-comments/03.tsx",
@@ -367,7 +559,13 @@ null
 1,
 "This doc comment only restates Card. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 2,
-13
+13,
+null,
+[
+51,
+64,
+""
+]
 ],
 [
 "no-comments/03.tsx",
@@ -646,7 +844,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-8
+8,
+null,
+[
+20,
+28,
+""
+]
 ],
 [
 "no-dev-dependency-in-production/broken/src/cli.ts",
@@ -3357,7 +3561,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-31
+31,
+null,
+[
+0,
+31,
+""
+]
 ],
 [
 "file-name-casing/useThing.ts",
@@ -3375,7 +3585,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-24
+24,
+null,
+[
+0,
+24,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3384,7 +3600,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-22
+22,
+null,
+[
+24,
+46,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3393,7 +3615,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 3,
-39
+39,
+null,
+[
+46,
+85,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3402,7 +3630,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 4,
-20
+20,
+null,
+[
+85,
+105,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3411,7 +3645,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 5,
-14
+14,
+null,
+[
+105,
+119,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3420,7 +3660,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 6,
-27
+27,
+null,
+[
+119,
+146,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3429,7 +3675,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 7,
-29
+29,
+null,
+[
+146,
+175,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3438,7 +3690,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 8,
-19
+19,
+null,
+[
+175,
+194,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3447,7 +3705,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
 9,
-26
+26,
+null,
+[
+194,
+220,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3456,7 +3720,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
 10,
-18
+18,
+null,
+[
+220,
+238,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -3717,7 +3987,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 29,
-18
+18,
+null,
+[
+681,
+699,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -3726,7 +4002,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 30,
-13
+13,
+null,
+[
+699,
+712,
+""
+]
 ],
 [
 "no-comments/03.tsx",
@@ -4041,7 +4323,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-8
+8,
+null,
+[
+20,
+28,
+""
+]
 ],
 [
 "no-dev-dependency-in-production/broken/src/cli.ts",
@@ -6824,7 +7112,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 3,
-39
+39,
+null,
+[
+46,
+85,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6833,7 +7127,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 4,
-20
+20,
+null,
+[
+85,
+105,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6842,7 +7142,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 5,
-14
+14,
+null,
+[
+105,
+119,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6851,7 +7157,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 6,
-27
+27,
+null,
+[
+119,
+146,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6860,7 +7172,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 7,
-29
+29,
+null,
+[
+146,
+175,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6869,7 +7187,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 8,
-19
+19,
+null,
+[
+175,
+194,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6878,7 +7202,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
 9,
-26
+26,
+null,
+[
+194,
+220,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -6887,7 +7217,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
 10,
-18
+18,
+null,
+[
+220,
+238,
+""
+]
 ],
 [
 "no-comments/02.js",

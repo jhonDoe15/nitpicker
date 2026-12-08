@@ -135,11 +135,13 @@ pub struct Reported {
     pub finding: Finding,
     pub end: Option<(usize, usize)>,
     pub conditions: Vec<(String, String)>,
+    /// The fix and suggestions, in ESLint's units.
+    pub offered: support::fixes::Offered,
 }
 
 impl From<Finding> for Reported {
     fn from(finding: Finding) -> Reported {
-        Reported { finding, end: None, conditions: Vec::new() }
+        Reported { finding, end: None, conditions: Vec::new(), offered: Default::default() }
     }
 }
 
@@ -187,15 +189,25 @@ impl<'a> Context<'a, '_> {
     pub fn report_before_first_line(&mut self, rule: &str, message: String) {
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
         let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None };
-        self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new() });
+        self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default() });
     }
 
     /// Reports only if the caller answers yes to every condition, a question of policy the engine leaves to it.
     pub fn report_when(&mut self, rule: &str, start: u32, end: Option<u32>, message: String, conditions: Vec<(String, String)>) {
+        self.report_offering(rule, (start, end), message, conditions, &support::fixes::Fixes::default());
+    }
+
+    /// Reports from `start`, up to `end` when given, with the fix and suggestions the ESLint rule offers.
+    pub fn report_fixing(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, fixes: &support::fixes::Fixes) {
+        self.report_offering(rule, (start, end), message, Vec::new(), fixes);
+    }
+
+    fn report_offering(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, conditions: Vec<(String, String)>, fixes: &support::fixes::Fixes) {
         let (line, column) = self.place(start);
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
         let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None };
-        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions });
+        let offered = support::fixes::offer(self.file.text, fixes);
+        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered });
     }
 }
 
