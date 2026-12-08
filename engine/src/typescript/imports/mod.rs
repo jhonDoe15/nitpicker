@@ -4,7 +4,7 @@ mod directives;
 mod extract;
 mod factories;
 mod kept;
-mod relative;
+mod resolve;
 
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -17,12 +17,20 @@ use std::time::Instant;
 /// in the order the TypeScript extraction of dependency-cruiser lists them and `kept` the `[module, dynamic,
 /// moduleSystem]` that the extraction from the transpiled JavaScript finds, or with `unread` and the reason the
 /// caller has to extract the file itself. With `--extensions <comma list>` each line also carries `resolved`, the
-/// absolute file for every relative module name the engine resolves like enhanced-resolve; the rest is left out.
+/// absolute file for every relative module name the engine resolves like enhanced-resolve, and `missing`, the names
+/// enhanced-resolve finds nothing for; the rest is left out.
+/// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
+/// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
 pub fn run(args: &[String]) {
     let started = Instant::now();
-    let (extensions, args) = split_extensions(args);
+    let (options, args) = split_options(args);
     let (files, out) = crate::listed_files(&args);
-    let lines: Vec<String> = files.par_iter().map(|(path, display)| line(path, display, extensions.as_deref()).to_string()).collect();
+    let resolver = options.extensions.map(|extensions| {
+        let mapping = options.paths.map(|file| resolve::mappings(&std::fs::read_to_string(file).expect("--paths")));
+        resolve::Resolver::new(extensions, mapping)
+    });
+    let lines: Vec<String> =
+        files.par_iter().map(|(path, display)| line(path, display, resolver.as_ref()).to_string()).collect();
     let mut sink: Box<dyn Write> = match out {
         Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path).expect("create"))),
         None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
@@ -34,41 +42,64 @@ pub fn run(args: &[String]) {
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-/// Takes `--extensions` out of the arguments, because `listed_files` is shared and rejects flags it does not know.
-fn split_extensions(args: &[String]) -> (Option<Vec<String>>, Vec<String>) {
-    let mut extensions = None;
+#[derive(Default)]
+struct Options {
+    extensions: Option<Vec<String>>,
+    paths: Option<String>,
+}
+
+/// Takes `--extensions` and `--paths` out of the arguments, because `listed_files` is shared and rejects flags it does
+/// not know.
+fn split_options(args: &[String]) -> (Options, Vec<String>) {
+    let mut options = Options::default();
     let mut rest = Vec::new();
     let mut index = 0;
     while index < args.len() {
-        if args[index] == "--extensions" {
-            index += 1;
-            let list = args.get(index).expect("--extensions value");
-            extensions = Some(list.split(',').filter(|part| !part.is_empty()).map(str::to_string).collect());
-        } else {
-            rest.push(args[index].clone());
+        match args[index].as_str() {
+            "--extensions" => {
+                index += 1;
+                let list = args.get(index).expect("--extensions value");
+                let extensions = list.split(',').filter(|part| !part.is_empty()).map(str::to_string);
+                options.extensions = Some(extensions.collect());
+            }
+            "--paths" => {
+                index += 1;
+                options.paths = Some(args.get(index).expect("--paths value").clone());
+            }
+            _ => rest.push(args[index].clone()),
         }
         index += 1;
     }
-    (extensions, rest)
+    (options, rest)
 }
 
-/// The relative module names of the file, from both extractions, resolved against the file's directory.
-fn resolved(path: &str, dependencies: &[Value], kept: &[Value], extensions: &[String]) -> Value {
+/// The module names of the file, from both extractions, resolved against the file's directory: `resolved` maps the
+/// names enhanced-resolve finds to their files, `missing` lists the names it finds nothing for.
+fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resolve::Resolver) -> (Value, Value) {
     let modules: BTreeSet<&str> = dependencies.iter().chain(kept).filter_map(|entry| entry.get(0)?.as_str()).collect();
     let dir = Path::new(path).parent().unwrap_or(Path::new("/"));
-    let found: serde_json::Map<String, Value> = modules
-        .into_iter()
-        .filter_map(|module| Some((module.to_string(), Value::String(relative::resolve(dir, module, extensions)?))))
-        .collect();
-    Value::Object(found)
+    let mut found = serde_json::Map::new();
+    let mut missing = Vec::new();
+    for module in modules {
+        match resolver.answer(dir, module) {
+            resolve::Answer::Found(file) => {
+                found.insert(module.to_string(), Value::String(file));
+            }
+            resolve::Answer::Missing => missing.push(Value::String(module.to_string())),
+            resolve::Answer::Unknown => {}
+        }
+    }
+    (Value::Object(found), Value::Array(missing))
 }
 
-fn line(path: &str, display: &str, extensions: Option<&[String]>) -> Value {
+fn line(path: &str, display: &str, resolver: Option<&resolve::Resolver>) -> Value {
     match file_entry(path) {
         Ok((dependencies, kept)) => {
             let mut entry = json!({ "file": display, "dependencies": dependencies, "kept": kept });
-            if let Some(extensions) = extensions {
-                entry["resolved"] = resolved(path, &dependencies, &kept, extensions);
+            if let Some(resolver) = resolver {
+                let (found, missing) = resolved(path, &dependencies, &kept, resolver);
+                entry["resolved"] = found;
+                entry["missing"] = missing;
             }
             entry
         }

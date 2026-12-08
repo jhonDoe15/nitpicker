@@ -52,7 +52,11 @@ const EXTRACTION: EngineExtraction = {
     },
   ],
   kept: [{ module: './b', dynamic: false }],
-  resolved: new Map([['./b', '/project/b.ts']]),
+  resolved: new Map([
+    ['./b', '/project/b.ts'],
+    ['pkg', '/project/node_modules/pkg/index.js'],
+  ]),
+  missing: new Set(['./gone']),
 };
 
 const SOURCES = ['a.ts', 'b.d.ts', 'c.mjs', 'd.json', 'e.d.mts'];
@@ -90,21 +94,31 @@ describe('gathering sources for the engine', () => {
   it('hands the code files that are not declarations to the engine', () => {
     expect(gathered(READ_OPTIONS)).toEqual(SOURCES);
     expect(engine.mock.calls.map(([request]) => request)).toEqual([
-      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+      {
+        baseDirectory: '/project',
+        files: ['a.ts', 'c.mjs'],
+        extensions: scannableExtensions,
+        paths: [],
+      },
     ]);
   });
 
   it('passes custom extensions to the engine', () => {
     gathered({ ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } });
     expect(engine.mock.calls.map(([request]) => request)).toEqual([
-      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'] },
+      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'], paths: [] },
     ]);
   });
 
   it('uses the working directory when there is no base directory', () => {
     gathered({ ...READ_OPTIONS, baseDir: undefined });
     expect(engine.mock.calls.map(([request]) => request)).toEqual([
-      { baseDirectory: process.cwd(), files: ['a.ts', 'c.mjs'], extensions: scannableExtensions },
+      {
+        baseDirectory: process.cwd(),
+        files: ['a.ts', 'c.mjs'],
+        extensions: scannableExtensions,
+        paths: [],
+      },
     ]);
   });
 
@@ -149,6 +163,44 @@ describe('extracting with the engine', () => {
   });
 });
 
+describe('resolving bare names with the engine', () => {
+  const BARE_OPTIONS = {
+    symlinks: false,
+    extensions: scannableExtensions,
+    modules: ['node_modules', 'node_modules/@types'],
+    exportsFields: [],
+    plugins: [],
+  };
+  const original = vi.fn(() => 'from enhanced-resolve');
+
+  beforeEach(() => {
+    original.mockClear();
+    gathered(READ_OPTIONS);
+  });
+
+  it.skipIf(path.sep !== '/')('answers a package name when there is no tsconfig plugin', () => {
+    expect(withEngineResolve(original)('pkg', '/project', BARE_OPTIONS)).toBe(
+      '/project/node_modules/pkg/index.js',
+    );
+    expect(original).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['other module folders', { ...BARE_OPTIONS, modules: ['node_modules'] }],
+    ['exports fields', { ...BARE_OPTIONS, exportsFields: ['exports'] }],
+    [
+      'a tsconfig plugin the engine was not told about',
+      { ...BARE_OPTIONS, plugins: [tsconfigPlugin] },
+    ],
+    ['roots', { ...BARE_OPTIONS, roots: ['/project'] }],
+    ['relative names preferred', { ...BARE_OPTIONS, preferRelative: true }],
+    ['a fallback map', { ...BARE_OPTIONS, fallback: { nope: './b' } }],
+    ['per-dependency options', { ...BARE_OPTIONS, byDependency: { esm: {} } }],
+  ])('asks enhanced-resolve about a package name with %s', (_name, options) => {
+    expect(withEngineResolve(original)('pkg', '/project', options)).toBe('from enhanced-resolve');
+  });
+});
+
 describe('resolving relative names with the engine', () => {
   const RESOLVE_OPTIONS = {
     symlinks: false,
@@ -176,6 +228,15 @@ describe('resolving relative names with the engine', () => {
     },
   );
 
+  it.skipIf(path.sep !== '/')('fails a name the engine found nothing for', () => {
+    expect(() => withEngineResolve(original)('./gone', '/project', RESOLVE_OPTIONS)).toThrow(
+      "Can't resolve './gone'",
+    );
+    expect(
+      withEngineResolve(original)('./gone', '/project', { ...RESOLVE_OPTIONS, symlinks: true }),
+    ).toBe('from enhanced-resolve');
+  });
+
   it('asks enhanced-resolve about names the engine did not answer', () => {
     const resolve = withEngineResolve(original);
 
@@ -192,6 +253,10 @@ describe('resolving relative names with the engine', () => {
     ['custom main files', { ...RESOLVE_OPTIONS, mainFiles: ['entry'] }],
     ['explicit extensions', { ...RESOLVE_OPTIONS, enforceExtension: true }],
     ['fully specified inputs', { ...RESOLVE_OPTIONS, fullySpecified: true }],
+    ['custom main fields', { ...RESOLVE_OPTIONS, mainFields: ['module'] }],
+    ['no main files', { ...RESOLVE_OPTIONS, mainFiles: [] }],
+    ["enhanced-resolve's own tsconfig", { ...RESOLVE_OPTIONS, tsconfig: '/project/tsconfig.json' }],
+    ['custom description files', { ...RESOLVE_OPTIONS, descriptionFiles: ['component.json'] }],
   ])('asks enhanced-resolve with %s', (_name, options, context?: string) => {
     expect(withEngineResolve(original)('./b', '/project', options, context)).toBe(
       'from enhanced-resolve',

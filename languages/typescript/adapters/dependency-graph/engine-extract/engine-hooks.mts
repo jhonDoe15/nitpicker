@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { type BareNames, bareLookupLikeEngine, bareNamesFor } from './bare-names.mts';
 import {
   type EngineExtraction,
   type ExtractedDependency,
@@ -42,7 +43,11 @@ function stringExtensions(value: unknown): string[] {
 const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
 const extracted = new Map<string, EngineExtraction>();
 const resolvedByDirectory = new Map<string, string>();
-const resolution: { extensions: readonly string[] } = { extensions: scannableExtensions };
+const missingByDirectory = new Set<string>();
+const resolution: { extensions: readonly string[]; bare: BareNames | undefined } = {
+  extensions: scannableExtensions,
+  bare: undefined,
+};
 const RESOLVE_PLUGIN = 'TsconfigPathsPlugin';
 
 function isEngineFile(fileName: string): boolean {
@@ -84,10 +89,18 @@ function resolvesPlainFiles(options: CruiseOptions): boolean {
     ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
       (name) => Object.keys(fieldsOf(options[name])).length === 0,
     ) &&
-    (mainFiles.length === 0 || isDeepStrictEqual(mainFiles, ['index'])) &&
+    (options['mainFiles'] === undefined || isDeepStrictEqual(mainFiles, ['index'])) &&
+    (options['tsconfig'] === undefined || options['tsconfig'] === false) &&
+    options['byDependency'] === undefined &&
+    options['mainFields'] === undefined &&
+    options['descriptionFiles'] === undefined &&
     !options['enforceExtension'] &&
     !options['fullySpecified']
   );
+}
+
+function isRelative(moduleName: string): boolean {
+  return moduleName.startsWith('./') || moduleName.startsWith('../');
 }
 
 /** Whether enhanced-resolve, as configured by these options, resolves a relative name the way the engine does. */
@@ -112,9 +125,14 @@ type Resolve = (
 export function withEngineResolve(resolve: Resolve): Resolve {
   return (...argumentsForResolve) => {
     const [moduleName, fileDirectory, resolveOptions, cachingContext] = argumentsForResolve;
-    const answer = resolvesLikeEngine(resolveOptions, cachingContext)
-      ? resolvedByDirectory.get(`${path.resolve(fileDirectory)}\0${moduleName}`)
-      : undefined;
+    const usable =
+      resolvesLikeEngine(resolveOptions, cachingContext) &&
+      (isRelative(moduleName) || bareLookupLikeEngine(resolveOptions, resolution.bare));
+    const key = `${path.resolve(fileDirectory)}\0${moduleName}`;
+    if (usable && missingByDirectory.has(key)) {
+      throw new Error(`Can't resolve '${moduleName}' in '${fileDirectory}'`);
+    }
+    const answer = usable ? resolvedByDirectory.get(key) : undefined;
     return answer ?? resolve(...argumentsForResolve);
   };
 }
@@ -129,6 +147,9 @@ function rememberExtraction(
   for (const [specifier, resolved] of extraction.resolved) {
     resolvedByDirectory.set(`${directory}\0${specifier}`, resolved);
   }
+  for (const specifier of extraction.missing) {
+    missingByDirectory.add(`${directory}\0${specifier}`);
+  }
 }
 
 export function withEngineSources(
@@ -139,17 +160,25 @@ export function withEngineSources(
     const sources = gather(fileAndDirectoryArray, options);
     extracted.clear();
     resolvedByDirectory.clear();
+    missingByDirectory.clear();
     if (!readsLikeEngine(options)) {
       return sources;
     }
     const baseDir = options['baseDir'];
     const baseDirectory = typeof baseDir === 'string' ? baseDir : process.cwd();
     const extensions = resolveExtensionsOf(options);
+    const bare = bareNamesFor(options);
     const found = extract(
-      { baseDirectory, files: sources.filter(isEngineFile), extensions },
+      {
+        baseDirectory,
+        files: sources.filter(isEngineFile),
+        extensions,
+        ...(bare === undefined ? {} : { paths: bare.entries }),
+      },
       process.env,
     );
     resolution.extensions = extensions;
+    resolution.bare = bare;
     for (const [file, extraction] of found) {
       rememberExtraction(file, extraction, baseDirectory);
     }

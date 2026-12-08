@@ -19,8 +19,10 @@ export type KeptDependency = { readonly module: string; readonly dynamic: boolea
 export type EngineExtraction = {
   readonly dependencies: readonly ExtractedDependency[];
   readonly kept: readonly KeptDependency[];
-  /** Relative module names the engine resolved, as absolute paths. */
+  /** Module names the engine resolved, as absolute paths. */
   readonly resolved: ReadonlyMap<string, string>;
+  /** Module names the engine found nothing for, the way enhanced-resolve finds nothing. */
+  readonly missing: ReadonlySet<string>;
 };
 
 export const ENGINE_SWITCH = 'NITPICKER_IMPORT_GRAPH_ENGINE';
@@ -85,6 +87,7 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
       dependencies: listOf(fieldOf(entry, 'dependencies')).map(dependencyOf),
       kept: listOf(fieldOf(entry, 'kept')).map(keptOf),
       resolved: resolvedOf(fieldOf(entry, 'resolved')),
+      missing: new Set(listOf(fieldOf(entry, 'missing')).map(textOf)),
     });
   }
   return files;
@@ -100,14 +103,20 @@ type Extraction = {
   readonly baseDirectory: string;
   readonly files: readonly string[];
   readonly extensions?: readonly string[];
+  /** tsconfig path mapping entries; when given, the engine resolves bare names too. */
+  readonly paths?: readonly unknown[];
 };
 
 function runIn(
   folder: string,
   binary: string,
-  { baseDirectory, files, extensions }: Extraction,
+  { baseDirectory, files, extensions, paths }: Extraction,
 ): string {
   const list = path.join(folder, 'files.tsv');
+  const mapping = path.join(folder, 'paths.json');
+  if (paths !== undefined) {
+    writeFileSync(mapping, JSON.stringify(paths));
+  }
   const out = path.join(folder, 'out.jsonl');
   const listed = files.filter((file) => !LIST_BREAKS.test(file));
   writeFileSync(
@@ -122,6 +131,7 @@ function runIn(
       '--out',
       out,
       ...(extensions === undefined ? [] : ['--extensions', extensions.join(',')]),
+      ...(paths === undefined ? [] : ['--paths', mapping]),
     ],
     {
       binary,
