@@ -1,0 +1,1 @@
+async function run(runner) { const connection = await getConnection(); if (!pending) { return; } connection.close(); }

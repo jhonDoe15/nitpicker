@@ -1,0 +1,101 @@
+[
+ [
+  "no-release-outside-finally/20.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  136,
+  "`runner.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { runner.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  152
+ ],
+ [
+  "no-release-outside-finally/21.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  90,
+  "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  106
+ ],
+ [
+  "no-release-outside-finally/22.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  92,
+  "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  108
+ ],
+ [
+  "no-release-outside-finally/23.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  98,
+  "`connection.close()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { connection.close(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  116
+ ],
+ [
+  "no-release-outside-finally/24.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  100,
+  "`lock.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { lock.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  114
+ ],
+ [
+  "no-release-outside-finally/25.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  100,
+  "`reader.releaseLock()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { reader.releaseLock(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  120
+ ],
+ [
+  "no-release-outside-finally/26.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  96,
+  "`bundle.close()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { bundle.close(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  110
+ ],
+ [
+  "no-release-outside-finally/27.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  112,
+  "`session.endSession()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { session.endSession(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  132
+ ],
+ [
+  "no-release-outside-finally/28.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  141,
+  "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  157
+ ],
+ [
+  "no-release-outside-finally/29.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  112,
+  "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  128
+ ],
+ [
+  "no-release-outside-finally/30.ts",
+  "nitpicker/no-release-outside-finally",
+  1,
+  92,
+  "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
+  1,
+  109
+ ]
+]

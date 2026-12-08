@@ -1,0 +1,1 @@
+async function run(stream) { const reader = stream.getReader(); const chunk = await reader.read(); reader.releaseLock(); }
