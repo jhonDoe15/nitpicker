@@ -11,7 +11,8 @@ mod text;
 #[cfg(test)]
 mod tests;
 
-use command::{Context, Inputs, dependencies_from_script};
+pub use command::Inputs;
+use command::{Context, dependencies_from_script};
 use serde_json::{Value, json};
 use std::io::BufRead;
 use std::path::Path;
@@ -79,11 +80,33 @@ fn is_word_char(c: char) -> bool {
 }
 
 fn context<'a>(dir: &Path, manifest: &'a Value) -> Context<'a> {
-    let cwd = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()).to_string_lossy().to_string();
-    let cwd = text::js::join(&cwd, "");
-    let cwd = if cwd.len() > 1 { cwd.trim_end_matches('/').to_string() } else { cwd };
+    let cwd = absolute(dir);
     let containing_file = text::js::join(&cwd, "package.json");
     Context { cwd, containing_file, manifest, known_bins_only: false, expanded: None }
+}
+
+/// The workspace directory as knip holds it: absolute, normalized, without a trailing slash.
+pub fn absolute(dir: &Path) -> String {
+    let cwd = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()).to_string_lossy().to_string();
+    let cwd = text::js::join(&cwd, "");
+    if cwd.len() > 1 { cwd.trim_end_matches('/').to_string() } else { cwd }
+}
+
+pub use text::js::join as text_join;
+
+/// Where scripts found in a config file run: the workspace and the config file that names them.
+pub struct ScriptsOrigin<'a> {
+    pub dir: &'a Path,
+    pub manifest: &'a Value,
+    pub containing_file: String,
+}
+
+/// `getInputsFromScripts` of a plugin's `resolveConfig` options, for scripts read from a config file.
+pub fn inputs_from_scripts(scripts: &[Value], origin: &ScriptsOrigin) -> Option<Inputs> {
+    let mut context = context(origin.dir, origin.manifest);
+    context.containing_file = origin.containing_file.clone();
+    let lists: Option<Vec<Inputs>> = scripts.iter().map(|script| script_inputs(script, &context)).collect();
+    lists.map(|lists| lists.concat())
 }
 
 /// `_getInputsFromScripts` for one script value; `None` when knip's answer is not known here.
