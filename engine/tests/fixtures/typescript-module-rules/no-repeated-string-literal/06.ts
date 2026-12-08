@@ -1,0 +1,1 @@
+const a = { status: "error" }; const b = { state: "error" }; const c = { "nitpicker/rule": "error", level: "error" };

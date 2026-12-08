@@ -1,0 +1,1 @@
+function pick(directory) { if (existsSync(path.join(directory, 'pyproject.toml'))) { return read(directory); } else { return { compilerOptions: {} }; } }

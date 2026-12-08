@@ -1,0 +1,1 @@
+const text = existsSync(join(dir, 'tsconfig.json')) ? 'found' : 'none';

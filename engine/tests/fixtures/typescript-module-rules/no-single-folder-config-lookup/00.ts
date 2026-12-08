@@ -1,0 +1,1 @@
+function pick(directory) { return existsSync(path.join(directory, 'package.json')) ? 'a' : DEFAULT_CONFIG; }

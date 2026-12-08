@@ -1,0 +1,1 @@
+const listeners = new Set<() => void>(); export function on(f) { listeners.add(f); }

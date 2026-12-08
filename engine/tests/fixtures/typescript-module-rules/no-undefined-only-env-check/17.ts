@@ -1,0 +1,1 @@
+export const unset = typeof process.env.API_URL === "undefined";

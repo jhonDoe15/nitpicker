@@ -1,0 +1,1 @@
+export const registry: Map<string, number> = new Map();

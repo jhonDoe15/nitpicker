@@ -1,0 +1,1 @@
+function pick(directory) { if (existsSync(path.join(directory, 'tsconfig.json'))) { return 'tsconfig.json'; } return DEFAULT_CONFIG; }

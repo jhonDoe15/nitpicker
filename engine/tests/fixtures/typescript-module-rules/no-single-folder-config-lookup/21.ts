@@ -1,0 +1,1 @@
+function pick(directory) { return existsSync(path.join(directory, 'eslint.config.mjs')) ? 'a' : 'bundled.mjs'; }

@@ -1,0 +1,1 @@
+export const set = "API_URL" in process.env;

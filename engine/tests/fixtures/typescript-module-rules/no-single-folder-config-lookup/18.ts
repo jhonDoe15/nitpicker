@@ -1,0 +1,1 @@
+const NAME = 'jsconfig.json'; function pick(directory) { const file = path.join(directory, NAME); return existsSync(file) ? file : DEFAULT_FILE; }

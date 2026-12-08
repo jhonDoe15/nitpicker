@@ -134,6 +134,10 @@ describe('facts the engine rules get from the project', () => {
       'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
       'no-handwritten-boundary-guard.call=schema.safeParse',
       expect.stringMatching(/^no-handwritten-boundary-guard\.libraries=\[\{"anyReceiver":/u),
+      'no-module-level-mutable-state.composition-root=false',
+      'no-undefined-only-env-check.composition-root=false',
+      'no-unknown-main-folder.source-roots=null',
+      'no-unknown-main-folder.react=false',
     ]);
   });
 
