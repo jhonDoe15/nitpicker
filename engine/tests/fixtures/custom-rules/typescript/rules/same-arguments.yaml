@@ -1,0 +1,7 @@
+id: same-arguments
+language: typescript
+message: "same($X) twice"
+files:
+  include: ["src/{client,other}.ts"]
+match:
+  pattern: same($X, $X)

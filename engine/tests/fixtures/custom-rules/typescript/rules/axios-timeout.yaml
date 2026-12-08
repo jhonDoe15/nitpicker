@@ -1,0 +1,11 @@
+id: axios-timeout
+language: typescript
+message: "axios.create($$$ARGS) has no timeout"
+match:
+  pattern: axios.create($$$ARGS)
+  not:
+    has:
+      field: arguments
+      has:
+        kind: Property
+        has: { field: key, regex: ^timeout$ }

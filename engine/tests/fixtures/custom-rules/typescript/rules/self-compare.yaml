@@ -1,0 +1,7 @@
+id: self-compare
+language: typescript
+message: "$X is compared with itself"
+match:
+  any:
+    - pattern: $X === $X
+    - pattern: $X !== $X

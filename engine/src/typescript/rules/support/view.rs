@@ -21,6 +21,8 @@ struct NodeData {
     end: u32,
     parent: u32,
     fields: (u32, u32),
+    /// One past the index of the last node inside this one: nodes are kept in the order they open.
+    last: u32,
 }
 
 struct Field {
@@ -106,7 +108,7 @@ impl Reader<'_> {
     fn object(&mut self) -> Value {
         self.at += 1;
         let index = self.nodes.len() as u32;
-        self.nodes.push(NodeData { kind: (0, 0), start: 0, end: 0, parent: NONE, fields: (0, 0) });
+        self.nodes.push(NodeData { kind: (0, 0), start: 0, end: 0, parent: NONE, fields: (0, 0), last: 0 });
         let mut found = Vec::new();
         while self.bytes[self.at] != b'}' {
             let (key_start, key_end, _) = self.string();
@@ -124,6 +126,7 @@ impl Reader<'_> {
             }
         }
         self.at += 1;
+        self.nodes[index as usize].last = self.nodes.len() as u32;
         let (kind_start, kind_end) = self.nodes[index as usize].kind;
         if &self.bytes[kind_start as usize..kind_end as usize] == b"ParenthesizedExpression" {
             self.nodes[index as usize].kind = (0, 0);
@@ -489,6 +492,20 @@ impl<'v> Node<'v> {
             index += 1;
         }
         found
+    }
+
+    /// The fields of the node as written, by name.
+    pub fn fields(&self) -> impl Iterator<Item = (&'v str, Value)> + use<'v> {
+        let (start, end) = self.data().fields;
+        let view = self.view;
+        view.fields[start as usize..end as usize].iter().map(move |field| (view.slice(field.key.0, field.key.1), field.value))
+    }
+
+    /// Every typed node under this one, parents before children: a node's descendants are the nodes that opened
+    /// after it and before it closed.
+    pub fn subtree(&self) -> impl Iterator<Item = Node<'v>> + use<'v> {
+        let view = self.view;
+        (self.index + 1..self.data().last).map(move |index| view.at(index)).filter(|node| !node.kind().is_empty())
     }
 
     /// `nameOf` of the ESLint helpers: the `name` of any node that has one as a string.

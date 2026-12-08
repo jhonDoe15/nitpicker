@@ -37,6 +37,11 @@ const PLACES: &[(Place, &str, &str)] = &[
 /// The ESTree kind of the node a snippet is: the one statement or declaration it is (an expression statement
 /// stands for its expression), else an expression, else a class member, else a type.
 pub fn pattern(snippet: &str, typed: bool) -> Result<String, String> {
+    compile(snippet, typed).map(|(view, root)| view.at(root).kind().to_string())
+}
+
+/// The snippet's tree and the index of the node it stands for.
+pub fn compile(snippet: &str, typed: bool) -> Result<(View, u32), String> {
     let source = if typed { SourceType::tsx() } else { SourceType::jsx() }.with_module(true);
     if snippet.trim().is_empty() {
         return Err("the pattern is empty".into());
@@ -44,7 +49,11 @@ pub fn pattern(snippet: &str, typed: bool) -> Result<String, String> {
     let mut first = None;
     for (place, before, after) in PLACES {
         match root(snippet, (*place, before, after), source) {
-            Ok(kind) => return Ok(kind),
+            Ok((view, index)) if view.at(index).is("TSInstantiationExpression") => {
+                let typed = root(snippet, (Place::Type, "type P =\n", "\n;"), source);
+                return Ok(typed.unwrap_or((view, index)));
+            }
+            Ok(found) => return Ok(found),
             Err(reason) => {
                 first.get_or_insert(reason);
             }
@@ -53,7 +62,7 @@ pub fn pattern(snippet: &str, typed: bool) -> Result<String, String> {
     Err(first.unwrap_or_default())
 }
 
-fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: SourceType) -> Result<String, String> {
+fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: SourceType) -> Result<(View, u32), String> {
     let text = format!("{before}{snippet}{after}");
     let allocator = Allocator::default();
     let options = ParseOptions { allow_return_outside_function: true, ..ParseOptions::default() };
@@ -86,5 +95,6 @@ fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: Sour
     if !whole {
         return Err("the snippet does not stand for one node".into());
     }
-    Ok(node.kind().to_string())
+    let index = node.index;
+    Ok((view, index))
 }
