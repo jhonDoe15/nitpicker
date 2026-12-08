@@ -452,16 +452,23 @@ project, since nitpicker turns the check off in Error Prone when the annotation 
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
 
-`ReferenceEquality` reports where its suggested fix needs no nullness dataflow: the left side (after a constant moves to
-the front) is a literal, `this`, a `new`, an array, a string concatenation, a boxing `valueOf`, a `static final` field of
-the file with a non-null initializer, or a local or parameter never reassigned that its initializer, a null test around it,
-an earlier dereference or a `requireNonNull` call proves non-null. Error Prone then offers `a.equals(b)` alone. Any other
-left side (a field, a call, a reassigned variable, a use inside a lambda or an assertion) is a `_HandBack` row and no row
-from the engine, since Error Prone adds `Objects.equals(a, b)` there by a dataflow `nullness.rs` does not reproduce.
-A unicode escape that changes how javac reads the file, or a syntax error, hands the file back too.
-
-`BadInstanceof` runs under `--rules _ErrorProne`, but a Java run leaves it to Error Prone: its message depends on Error
-Prone's nullness dataflow, which `nullness.rs` and `flow_nullness.rs` only approximate. It moves once that dataflow exists.
+`ReferenceEquality`, `BoxedPrimitiveEquality`, `MemorySegmentReferenceEquality`, `OptionalEquality`, `BadInstanceof` and
+`EqualsBrokenForNull` read Error Prone's nullness dataflow (the non-trusting `NullnessAnalysis` of Error Prone 2.50.0,
+on the Checker Framework's flow graph). `errorprone/flow_nullness/` ports it: the lattice, access paths (locals by
+declaration, field chains through `this`, a type name or a local), the transfer rules (null tests, `instanceof`,
+dereferences, unboxing, `+` on text, `requireNonNull` and the other tables, `equals`, field initializers of the file,
+annotations, AutoValue accessors), the graph Error Prone builds (`assert` both on and off, `switch` guards, an exhaustive
+`switch` that never falls out, exceptional edges with the store before the step) and the lub over every node a tree maps
+to. Each answer is sure or unsure; a check that needs an unsure answer (or one the graph has no node for) hands the file
+back. Unsure: the result of a call returning a type variable where Error Prone's inference has constraints (an argument
+or a target that is a literal, `null`, `new`, annotated, or not a plain unannotated name), a type-use annotation on the
+result of a class-file method (javac before 22 does not read those), a `?:` of `null` and a primitive, a method with a
+`try`-with-resources that has `catch` or `finally`, the lock of `synchronized`, and a path the engine cannot name.
+`NP_EP_NULLNESS=<file>` writes the engine's answer for every expression (path, line, start byte, end byte, kind, answer)
+to compare with a javac plugin that prints Error Prone's. On the fixtures and on Error Prone's own `check_api` and
+`core` sources every sure answer matched but four (array dimension annotations in a cast, a capture-typed call that
+unboxes), and 147,000 answers were sure. A unicode escape that changes how javac reads the file, or a syntax error,
+hands `ReferenceEquality` back too.
 
 `IncompatibleArgumentType` infers a type parameter of the called method that `@CompatibleWith` names when the call
 gives it explicitly, or when every parameter that mentions it is the bare type variable and the arguments there have

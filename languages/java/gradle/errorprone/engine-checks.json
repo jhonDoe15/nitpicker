@@ -128,6 +128,7 @@
   "EmptySetMultibindingContributions",
   "EmptyTopLevelDeclaration",
   "EnumOrdinal",
+  "EqualsBrokenForNull",
   "EqualsHashCode",
   "EqualsIncompatibleType",
   "EqualsNaN",

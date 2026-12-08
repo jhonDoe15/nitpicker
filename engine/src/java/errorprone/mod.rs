@@ -70,6 +70,7 @@ mod doctagged;
 mod doctags;
 mod equality;
 mod equals_methods;
+mod equals_broken_for_null;
 mod nodes;
 mod inference;
 mod threads;
@@ -716,6 +717,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["NarrowCalculation"], numeric::narrow_calculation),
     (&["BoxedPrimitiveEquality"], equality::boxed_primitive_equality),
     (&["OptionalEquality"], equality::optional_equality),
+    (&["EqualsBrokenForNull"], equals_broken_for_null::equals_broken_for_null),
     (&["ExplicitArrayForVarargs"], varargs::explicit_array_for_varargs),
     (&["BoxingComparator"], varargs::boxing_comparator),
     (&["MixedArrayDimensions"], arrays::mixed_array_dimensions),

@@ -8,7 +8,6 @@
 use super::Context;
 use super::immutable_gate::immutable;
 use super::inline_me_gate::inlined;
-use crate::engine::source::{SourceFile, children, walk};
 
 pub enum Gate {
     /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
@@ -18,12 +17,6 @@ pub enum Gate {
     Immutable,
     /// One of the classes is on the class path or in the sources.
     Types(&'static [&'static str]),
-    /// The file declares a method of that name with one parameter, in any class (nested, local, anonymous, record, enum),
-    /// or holds a unicode escape, which can spell the name. Error Prone's `EqualsBrokenForNull` only implements
-    /// `matchMethod` and requires `Matchers.equalsMethodDeclaration()`: a method named `equals`, public, with one
-    /// parameter of exact type `java.lang.Object`, returning `boolean` or `Boolean`. This gate keeps the name and the
-    /// parameter count only, so it holds whenever the matcher can.
-    Declares(&'static str),
     /// A call, `new` or method reference in the file uses a method or constructor with an annotation named `InlineMe`,
     /// or one that spells such a name does not resolve (see `inline_me_gate`).
     Inlined,
@@ -51,7 +44,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("EqualsBrokenForNull", Gate::Declares("equals")),
 ];
 
 fn identifier_part(character: char) -> bool {
@@ -66,28 +58,9 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Whether a method or method declaration named `name` takes exactly one parameter; a receiver parameter is
-/// not a parameter.
-fn declares_with_one_parameter(file: &SourceFile, name: &str) -> bool {
-    let mut found = false;
-    walk(file.tree.root_node(), |node| {
-        if found || node.kind() != "method_declaration" {
-            return;
-        }
-        let named = node.child_by_field_name("name").is_some_and(|identifier| file.text_of(identifier) == name);
-        let parameters = node.child_by_field_name("parameters").map_or(0, |list| {
-            children(list).iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).count()
-        });
-        found = named && parameters == 1;
-    });
-    found
-}
-
 fn holds(gate: &Gate, context: &Context) -> bool {
-    let (file, index) = (context.file, context.resolver.index);
-    let text = file.text.as_str();
+    let index = context.resolver.index;
     match gate {
-        Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
         Gate::Inlined => inlined(context),
         Gate::Immutable => immutable(context),
         Gate::SuperWildcards => index.super_wildcards_may_report(),
