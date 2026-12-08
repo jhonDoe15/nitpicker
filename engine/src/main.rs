@@ -48,6 +48,10 @@ fn run(args: Vec<String>) {
         typescript::knip::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("typescript-knip-script-inputs") {
+        typescript::knip::scripts::run_lines();
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-reuse") {
         typescript_reuse(&args[1..]);
         return;

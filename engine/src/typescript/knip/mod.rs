@@ -4,6 +4,7 @@
 mod enable;
 mod glob;
 mod inputs;
+pub mod scripts;
 mod table;
 
 #[cfg(test)]
@@ -15,7 +16,8 @@ use std::path::Path;
 
 /// `typescript-knip-plugins --dir <workspace> [--config <knip config JSON file>] [--production]`: one JSON object
 /// with `enabled` (plugin names in knip's order), `undecided` (plugins whose check needs the scripts parsed),
-/// `plugins` (per enabled plugin its `inputs` and what is still `pending`) and the workspace-wide `pending`.
+/// `plugins` (per enabled plugin its `inputs` and what is still `pending`), `scripts` (what the manifest scripts add)
+/// and the workspace-wide `pending`.
 pub fn run(args: &[String]) {
     let mut dir = None;
     let mut config = Value::Object(Default::default());
@@ -77,8 +79,12 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
     if config.get("workspaces").is_some() {
         pending.push("workspaces");
     }
-    if manifest.get("scripts").and_then(Value::as_object).is_some_and(|scripts| !scripts.is_empty()) {
+    let scripts = scripts::workspace_scripts(dir, &manifest, production);
+    if scripts["pending"].as_array().is_some_and(|names| !names.is_empty()) {
         pending.push("scripts");
     }
-    json!({ "enabled": names, "undecided": undecided, "plugins": plugins, "pending": pending })
+    if scripts["configs"].as_array().is_some_and(|configs| !configs.is_empty()) {
+        pending.push("config files from scripts");
+    }
+    json!({ "enabled": names, "undecided": undecided, "plugins": plugins, "scripts": scripts, "pending": pending })
 }
