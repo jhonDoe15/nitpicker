@@ -1,0 +1,5 @@
+id: unknown-key
+language: typescript
+mesage: typo
+match:
+  kind: CallExpression

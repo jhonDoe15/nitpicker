@@ -15,7 +15,7 @@ mod magic_number;
 mod naming;
 mod pmd_sample;
 mod statements;
-mod pmd;
+pub(crate) mod pmd;
 mod typed_rules;
 mod types;
 mod visibility;

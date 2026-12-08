@@ -1,0 +1,8 @@
+id: uncaptured
+language: typescript
+message: "$CALLEE is called"
+match:
+  pattern: $FN()
+where:
+  $ARG: { kind: Identifier }
+report: $OTHER

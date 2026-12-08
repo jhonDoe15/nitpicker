@@ -1,0 +1,7 @@
+id: cycle
+language: typescript
+message: m
+define:
+  a: { any: [{ ref: b }, { kind: Identifier }] }
+  b: { not: { ref: a } }
+match: { ref: a }

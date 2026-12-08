@@ -1,0 +1,8 @@
+id: unknown-field
+language: typescript
+message: m
+match:
+  kind: CallExpression
+  has:
+    field: calee
+    kind: Identifier

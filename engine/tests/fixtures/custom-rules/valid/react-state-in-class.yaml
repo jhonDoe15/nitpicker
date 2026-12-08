@@ -1,0 +1,13 @@
+id: react-state-in-class
+language: typescript
+message: "$NAME keeps state in a class component"
+define:
+  member: { all: [{ ref: field }, { ref: field }] }
+  field: { pattern: "$NAME = $VALUE" }
+match:
+  kind: ClassDeclaration
+  has:
+    field: superClass
+  all:
+    - has: { ref: member, stopBy: { kind: ClassBody } }
+    - not: { inside: { kind: TSModuleDeclaration } }
