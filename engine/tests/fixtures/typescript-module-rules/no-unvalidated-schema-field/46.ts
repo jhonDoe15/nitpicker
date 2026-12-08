@@ -1,0 +1,1 @@
+export function run(force: boolean) { return force; }

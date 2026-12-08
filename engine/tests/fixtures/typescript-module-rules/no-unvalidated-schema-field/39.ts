@@ -1,0 +1,1 @@
+import { Schema } from 'effect'; const s = Schema.Struct({ a: Schema.Unknown, b: Schema.optional(Schema.Any), c: Schema.Record({ key: Schema.String, value: Schema.Unknown }) });

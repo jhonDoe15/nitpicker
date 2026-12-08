@@ -1,0 +1,1 @@
+import * as validator from 'class-validator'; class Dto { @validator.IsDefined() value: unknown; }

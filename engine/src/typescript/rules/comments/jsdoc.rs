@@ -10,6 +10,14 @@ use std::sync::LazyLock;
 pub struct Parsed {
     pub problems: Vec<(&'static str, Option<(&'static str, String)>)>,
     pub casts: bool,
+    pub tags: Vec<Tag>,
+}
+
+/// A tag that fits its grammar: its name, its `{type}` and the name after the type, as `parseJsdoc` keeps them.
+pub struct Tag {
+    pub tag: String,
+    pub kind: Option<String>,
+    pub name: Option<String>,
 }
 
 struct Grammar {
@@ -91,11 +99,11 @@ fn take_type(text: &str) -> Option<(String, String)> {
     None
 }
 
-/// The tag's type when it parses, and whether text follows it; `None` when the body does not fit the grammar.
-fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, bool)> {
+/// The tag's type and name when it parses, and whether text follows them; `None` when the body does not fit.
+fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, Option<String>, bool)> {
     let text = js_trim(body);
     if grammar.whole {
-        return IMPORT_FORM.is_match(text).then_some((None, false));
+        return IMPORT_FORM.is_match(text).then_some((None, None, false));
     }
     let typed = take_type(text);
     if typed.is_none() && grammar.typed == Some(true) {
@@ -106,10 +114,11 @@ fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, bool)> {
         None => (None, text.to_string()),
     };
     let Some(pattern) = grammar.name else {
-        return Some((kind, !after.is_empty()));
+        let prose = !after.is_empty();
+        return Some((kind, None, prose));
     };
     let name = pattern.find(&after)?;
-    Some((kind, !js_trim(&after[name.end()..]).is_empty()))
+    Some((kind, Some(js_trim(name.as_str()).to_string()), !js_trim(&after[name.end()..]).is_empty()))
 }
 
 fn mentions_any(kind: &str) -> bool {
@@ -146,12 +155,13 @@ pub fn parse(value: &str) -> Parsed {
         push(&mut problems, ("jsdocProse", None));
     }
     let mut casts = false;
+    let mut tags = Vec::new();
     for (tag, text) in &tagged {
         let Some(grammar) = grammar(tag) else {
             push(&mut problems, ("jsdocUnsupportedTag", Some(("tag", tag.clone()))));
             continue;
         };
-        let Some((kind, prose)) = parse_body(&grammar, text) else {
+        let Some((kind, name, prose)) = parse_body(&grammar, text) else {
             push(&mut problems, ("jsdocMalformed", Some(("usage", grammar.usage.to_string()))));
             continue;
         };
@@ -167,6 +177,20 @@ pub fn parse(value: &str) -> Parsed {
             }
         }
         casts |= tag == "type" && kind.as_deref() != Some("const");
+        tags.push(Tag { tag: tag.clone(), kind, name });
     }
-    Parsed { problems, casts }
+    Parsed { problems, casts, tags }
+}
+
+/// `withJsdoc` of the JavaScript preset: the spans of the JSDoc blocks with a tag `select` picks.
+pub fn tagged_blocks(file: &crate::typescript::ParsedFile, select: impl Fn(&Tag) -> bool) -> Vec<(u32, u32)> {
+    let mut found = Vec::new();
+    for comment in file.program.comments.iter().filter(|comment| comment.is_block()) {
+        let span = comment.content_span();
+        let value = file.slice(span.start, span.end);
+        if value.starts_with('*') && parse(value).tags.iter().any(&select) {
+            found.push((comment.span.start, comment.span.end));
+        }
+    }
+    found
 }

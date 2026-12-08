@@ -1,0 +1,1 @@
+import * as t from 'io-ts'; const s = t.type({ a: t.unknown, b: t.array(t.any) });

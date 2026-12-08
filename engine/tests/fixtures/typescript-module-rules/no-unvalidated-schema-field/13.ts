@@ -1,0 +1,1 @@
+const { object, any } = require('superstruct'); module.exports = object({ a: any() });

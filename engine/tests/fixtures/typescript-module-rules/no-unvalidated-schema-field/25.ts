@@ -1,0 +1,1 @@
+import Joi from 'joi'; const s = Joi.object({ a: Joi.any().required(), b: Joi.array().items(Joi.any()) });

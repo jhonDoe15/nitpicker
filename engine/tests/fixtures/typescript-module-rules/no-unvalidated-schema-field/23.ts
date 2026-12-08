@@ -1,0 +1,1 @@
+import * as yup from 'yup'; const s = yup.object({ a: yup.mixed().required() });

@@ -1,0 +1,1 @@
+import typia from 'typia'; const user = typia.assert<{ name: string; meta: unknown; tags: any[] }>(input);
