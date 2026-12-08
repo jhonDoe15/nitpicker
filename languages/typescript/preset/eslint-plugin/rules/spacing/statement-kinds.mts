@@ -56,7 +56,7 @@ function isDeclaration(statement: TSESTree.Node): boolean {
   return DECLARATIONS.has(inner(statement).type);
 }
 
-export function isCompact(statement: TSESTree.Node): boolean {
+function isCompact(statement: TSESTree.Node): boolean {
   return COMPACT.has(inner(statement).type) && !isMultiline(statement);
 }
 

@@ -2180,7 +2180,8 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   - `nitpicker/effect-prefer-match`: a chain of ternaries that compares the same expression with one literal after
     another (`s === "a" ? A : s === "b" ? B : C`). Allowed form: `Match.value(s).pipe(Match.when("a", ...), ...)`.
 - `nitpicker/require-readable-spacing` (production files, fixable): a blank line separates the structural steps of
-  the code, when the project's own files mostly do (`typescript.blankLines`, measured; `padded` by default). Reported
+  the code, when the project's own files mostly do (`typescript.blankLines`, measured: a file with at least three
+  boundaries votes `padded` when 90% of them have a blank line; off by default). Reported
   where no blank line is: between the imports and the code after them; between top-level statements when one of them
   is a declaration (a function, class, interface, type, enum or namespace, or a binding that spans several lines);
   around a binding that spans several lines, in any block; before `if`, `for`, `while`, `do`, `switch`, `try` and
@@ -2188,8 +2189,8 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   a block over several lines. Not reported: adjacent imports, a group of one-line `const`, `let` or `type` bindings
   at the top level (unless one has its own comment above it), the overload signatures of a function and its body,
   statements on one line, and declaration files. A comment above a statement belongs to it, so the blank line goes
-  above the comment. `--fix` inserts the line and never removes one; Prettier keeps it. A project whose files mostly
-  run their statements together votes `compact`, and the rule is off.
+  above the comment. `--fix` inserts the line and never removes one; Prettier keeps it. A project without a padded majority
+  is `compact`, and the rule is off.
 - Child processes the code waits for have a deadline (`nitpicker/require-process-timeout`, production
   files; test files have `nitpicker/require-test-process-timeout`). From `child_process`, `execa` and
   `cross-spawn`: `execSync`, `execFileSync`, `spawnSync`, `execaSync` and `execaCommandSync` need a
