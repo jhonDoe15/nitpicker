@@ -187,5 +187,59 @@
   "This setTimeout in run() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
   1,
   97
+ ],
+ [
+  "no-unguarded-registry-delete/17-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  175,
+  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  204
+ ],
+ [
+  "no-unguarded-registry-delete/18-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  131,
+  "handlers.delete(name) runs later, in a teardown of the call that did handlers.set(name, handler), without checking that the entry is still handler. If a newer registration took the same key in between, this teardown removes it. Check first: `if (handlers.get(name) === handler) { handlers.delete(name); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  152
+ ],
+ [
+  "no-unguarded-registry-delete/19-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  141,
+  "buckets.delete(key) runs later, in a teardown of the call that did buckets.set(key, bucket), without checking that the entry is still bucket. If a newer registration took the same key in between, this teardown removes it. Check first: `if (buckets.get(key) === bucket) { buckets.delete(key); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  160
+ ],
+ [
+  "no-unguarded-registry-delete/20-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  160,
+  "this.providers.delete(group.id) runs later, in a teardown of the call that did this.providers.set(group.id, scope), without checking that the entry is still scope. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(group.id) === scope) { this.providers.delete(group.id); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  191
+ ],
+ [
+  "no-unguarded-registry-delete/21-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  173,
+  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  202
+ ],
+ [
+  "no-unguarded-registry-delete/22-registry.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  209,
+  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  238
  ]
 ]

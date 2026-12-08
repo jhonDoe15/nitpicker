@@ -1,0 +1,1 @@
+class Registry { private readonly providers = new Map<string, P>(); register(provider: P) { const id = this.next++; this.providers.set(id, provider); return () => { this.providers.delete(id); }; } }

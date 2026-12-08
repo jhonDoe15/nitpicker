@@ -1,6 +1,7 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
 mod lifecycles;
+mod registry;
 mod release;
 mod timers;
 mod walk;
@@ -10,4 +11,5 @@ use super::Rule;
 pub const RULES: &[(&str, Rule)] = &[
     ("no-release-outside-finally", release::outside_finally::check),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
+    ("no-unguarded-registry-delete", registry::unguarded_delete::check),
 ];

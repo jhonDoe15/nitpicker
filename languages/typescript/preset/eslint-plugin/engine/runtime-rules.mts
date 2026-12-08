@@ -3,4 +3,5 @@ import type { EngineRule } from './typed/rule-facts.mts';
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-release-outside-finally', {}],
   ['no-uncleared-timeout', {}],
+  ['no-unguarded-registry-delete', {}],
 ];
