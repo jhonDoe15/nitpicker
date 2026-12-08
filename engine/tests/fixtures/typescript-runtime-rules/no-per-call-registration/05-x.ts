@@ -1,0 +1,1 @@
+class Client { private readonly store = new DisposableStore(); onAdd() { const d = this.store.add(new Monitor()); run(() => this.store.delete(d)); } }

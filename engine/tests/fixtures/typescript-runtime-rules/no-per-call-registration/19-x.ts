@@ -1,0 +1,1 @@
+class Client { onAdd(x: X) { const d = this._register(x.onDisposed(() => { this._store.delete(d); })); } }

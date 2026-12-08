@@ -1,0 +1,1 @@
+class Client { constructor(items: I[]) { for (const i of items) { this.addRow(i); } } addRow(i: I) { this._register(new Row(i)); } }

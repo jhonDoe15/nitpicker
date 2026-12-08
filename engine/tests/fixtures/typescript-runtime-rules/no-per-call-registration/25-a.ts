@@ -1,0 +1,1 @@
+function onTask() { process.on("exit", () => {}); }

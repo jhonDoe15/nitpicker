@@ -1,0 +1,1 @@
+class Client { show(items: I[]) { items.forEach((i) => { this._register(new Row(i)); }); } }

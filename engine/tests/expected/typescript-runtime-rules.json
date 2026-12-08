@@ -1,5 +1,113 @@
 [
  [
+  "no-per-call-registration/26-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  49,
+  "this._register(...) runs in onPointerDown(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  78
+ ],
+ [
+  "no-per-call-registration/27-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  36,
+  "this._register(...) runs in onDidChange(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  93
+ ],
+ [
+  "no-per-call-registration/28-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  31,
+  "this._register(...) runs in handleOpen(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  69
+ ],
+ [
+  "no-per-call-registration/29-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  78,
+  "this.store.add(...) runs in onAdd(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  115
+ ],
+ [
+  "no-per-call-registration/30-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  63,
+  "this._register(...) runs in show(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  92
+ ],
+ [
+  "no-per-call-registration/31-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  58,
+  "this._register(...) runs in show(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  84
+ ],
+ [
+  "no-per-call-registration/32-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  63,
+  "this._register(...) runs in add(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  88
+ ],
+ [
+  "no-per-call-registration/33-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  37,
+  "this._register(...) runs in onTask(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  63
+ ],
+ [
+  "no-per-call-registration/34-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  73,
+  "this._register(...) runs in add(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  1,
+  98
+ ],
+ [
+  "no-per-call-registration/35-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  27,
+  "process.on(...) runs in onTask(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
+  1,
+  64
+ ],
+ [
+  "no-per-call-registration/36-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  31,
+  "process.on(...) runs in handleTask(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
+  1,
+  85
+ ],
+ [
+  "no-per-call-registration/37-x.ts",
+  "nitpicker/no-per-call-registration",
+  1,
+  89,
+  "process.on(...) runs in track(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
+  1,
+  123
+ ],
+ [
   "no-release-outside-finally/20.ts",
   "nitpicker/no-release-outside-finally",
   1,
