@@ -30,12 +30,47 @@ const STOPS = new Set([
 ]);
 const TEMPLATE_PART = /\$\{[^}]*\}|\$[\p{L}_][\p{L}\p{N}_]*/gu;
 const TEXT_BLOCK = /^"""\r?\n?([\s\S]*)"""$/u;
+const ESCAPE = /\\(u+[\dA-Fa-f]{4}|[0-3]?[0-7]{1,2}|\r\n|[\s\S])/gu;
+const KOTLIN_PART = new RegExp(`${ESCAPE.source}|${TEMPLATE_PART.source}`, 'gu');
+const ESCAPED: Readonly<Record<string, string>> = {
+  b: '\b',
+  t: '\t',
+  n: '\n',
+  f: '\f',
+  r: '\r',
+  s: ' ',
+  '\n': '',
+  '\r': '',
+  '\r\n': '',
+};
+const OCTAL = /^[0-7]+$/u;
+
+function decodedEscape(_match: string, escape: string): string {
+  if (escape.startsWith('u')) {
+    return String.fromCodePoint(Number.parseInt(escape.slice(-4), 16));
+  }
+  if (OCTAL.test(escape)) {
+    return String.fromCodePoint(Number.parseInt(escape, 8));
+  }
+  return ESCAPED[escape] ?? escape;
+}
+
+function kotlinPart(match: string, escape: string | undefined): string {
+  return escape === undefined ? OPAQUE : decodedEscape(match, escape);
+}
+
+function decoded(text: string): string {
+  return text.replaceAll(ESCAPE, decodedEscape);
+}
 
 export function stringText(token: Token, { kotlin }: { kotlin: boolean }): string {
   const block = TEXT_BLOCK.exec(token.text)?.[1];
+  if (block !== undefined && kotlin) {
+    return block.replaceAll(TEMPLATE_PART, OPAQUE);
+  }
   const text =
     block ?? literalText({ kind: 'string', text: token.text }) ?? token.text.slice(1, -1);
-  return kotlin ? text.replaceAll(TEMPLATE_PART, OPAQUE) : text;
+  return kotlin ? text.replaceAll(KOTLIN_PART, kotlinPart) : decoded(text);
 }
 
 function operandEnd(source: BareSource, from: number): number {

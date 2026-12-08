@@ -91,7 +91,7 @@ impl Ctx<'_, '_, '_> {
             && self.type_is(declaration, "junit.framework.TestCase")
     }
 
-    fn is_junit3_method(&self, method: u32) -> bool {
+    pub fn is_junit3_method(&self, method: u32) -> bool {
         self.enclosing_type(method)
             .is_some_and(|owner| self.is_junit3_class(owner))
             && self.is_void(method)
@@ -99,10 +99,14 @@ impl Ctx<'_, '_, '_> {
             && self.text(method, "Name").starts_with("test")
     }
 
-    fn is_junit5_method(&self, method: u32) -> bool {
+    pub fn is_junit5_method(&self, method: u32) -> bool {
         self.annotations(method)
             .into_iter()
             .any(|annotation| JUNIT5_TESTS.iter().any(|name| self.type_is_exactly(annotation, name)))
+    }
+
+    pub fn is_junit4_method(&self, method: u32) -> bool {
+        self.annotation_present(method, "org.junit.Test") && self.is_public(method)
     }
 
     pub fn is_junit_method(&self, method: u32) -> bool {
@@ -110,7 +114,7 @@ impl Ctx<'_, '_, '_> {
             return false;
         }
         self.is_junit5_method(method)
-            || (self.annotation_present(method, "org.junit.Test") && self.is_public(method))
+            || self.is_junit4_method(method)
             || self.is_junit3_method(method)
     }
 

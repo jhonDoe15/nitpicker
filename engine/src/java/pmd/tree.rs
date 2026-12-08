@@ -1086,7 +1086,11 @@ impl<'a, 't> Builder<'a, 't> {
                 self.nodes[id as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
                 let void = result.is_some_and(|result| result.kind() == "void_type");
                 let annotated = find(node, "modifiers").is_some_and(|list| {
-                    kids(list).iter().any(|part| part.kind() == "marker_annotation" && self.text(*part).trim_start_matches('@').trim() == "Override")
+                    kids(list).iter().any(|part| {
+                        let written: String = self.text(*part).chars().filter(|c| !c.is_whitespace()).collect();
+                        let bare = written.trim_start_matches('@').trim_end_matches("()");
+                        matches!(part.kind(), "marker_annotation" | "annotation") && matches!(bare, "Override" | "java.lang.Override")
+                    })
                 });
                 let strings = || node.field("parameters").is_some_and(|parameters| self.takes_string_array(parameters));
                 let entry = named == "main"
