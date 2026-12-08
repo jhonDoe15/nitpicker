@@ -1,0 +1,1 @@
+function f(pkg, n) { pkg.version = "1"; return pkg.bundleDependencies.includes(n); }

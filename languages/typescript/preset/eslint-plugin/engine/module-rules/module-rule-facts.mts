@@ -13,6 +13,9 @@ import {
 } from '../../rules/typed/policy-views.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
 import { fileLibraries } from '../library-facts/project-libraries-fact.mts';
+import { knownSelectors, syntaxBanFacts } from './syntax-ban-facts.mts';
+import { uiFrameworkFacts } from './ui-framework-facts.mts';
+import { isNonProductionPath } from '../../../../../../shared/rules/placeholders/placeholder-comments.mts';
 import type { ValidationBehavior } from '../../../libraries/typed/library-types.mts';
 
 const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
@@ -132,6 +135,16 @@ function loggerFacts(
   return { loggers: JSON.stringify(fileLibraries(filename, project)?.logger ?? []) };
 }
 
+function placeholderFacts(
+  filename: string,
+  _options: readonly unknown[],
+  { root }: FactProject,
+): Record<string, string> {
+  return { production: String(!isNonProductionPath(path.relative(root, filename))) };
+}
+
+const SYNTAX_BAN: EngineRule = { facts: syntaxBanFacts, supports: knownSelectors };
+
 export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-comments', { facts: commentFacts }],
   ['file-name-casing', { facts: fileNameCasingFacts }],
@@ -151,4 +164,12 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-interpolated-log-message', { facts: loggerFacts }],
   ['no-unsafe-path-join', {}],
   ['no-shell-string-command', {}],
+  ['no-promise-chain', SYNTAX_BAN],
+  ['no-default-export', SYNTAX_BAN],
+  ['no-null', SYNTAX_BAN],
+  ['no-placeholder-implementation', { facts: placeholderFacts }],
+  ['no-hand-quoted-generated-code', {}],
+  ['no-aggregate-package-for-one-member', {}],
+  ['no-single-shape-manifest-field', {}],
+  ['no-ui-framework-in-domain', { facts: uiFrameworkFacts }],
 ];

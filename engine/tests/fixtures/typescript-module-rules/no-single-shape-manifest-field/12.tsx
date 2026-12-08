@@ -1,0 +1,1 @@
+function f(manifest, name) { return manifest.bundleDependencies.includes(name); }

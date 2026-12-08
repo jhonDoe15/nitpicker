@@ -1,0 +1,1 @@
+import { type Config, parser } from 'typescript-eslint'; export const c: Config = { parser };

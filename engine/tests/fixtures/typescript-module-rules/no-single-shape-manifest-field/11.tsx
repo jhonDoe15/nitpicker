@@ -1,0 +1,1 @@
+function f(manifest: { workspaces: string }) { return manifest.workspaces.map(String); }

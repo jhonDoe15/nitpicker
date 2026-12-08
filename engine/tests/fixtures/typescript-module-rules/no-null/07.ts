@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { process.exit(1); } return x.name; }
