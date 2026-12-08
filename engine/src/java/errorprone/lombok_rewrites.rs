@@ -212,6 +212,9 @@ pub(super) fn non_null(context: &Context, parameter: Node) -> bool {
 /// A `@NonNull` whose null check the engine does not model (`lombok_nonnull`).
 fn non_null_unmodelled(context: &Context, annotation: Node) -> bool {
     use super::lombok_nonnull::{Placement, modelled, placement};
+    if super::lombok_nonnull::shares_qualified_name(context) {
+        return true;
+    }
     match placement(annotation) {
         Placement::Parameter(parameter) => parent(parameter).and_then(parent).is_none_or(|method| !modelled(context, method)),
         Placement::Nothing => false,

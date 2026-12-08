@@ -8,8 +8,10 @@
 //! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters
 //! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
 //! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
-//! position with generated code; `Locals` declares `val` locals with modifiers and annotations; `shop/jdk` configures
-//! `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
+//! position with generated code. `Locals` declares `val` locals with modifiers and annotations; the folders below `shop`
+//! configure the other kinds of `@NonNull` check, with varargs and record components; the files that still have a
+//! `_LombokRewrite` row (a type-use `@NonNull`, a record writing its canonical constructor, a written
+//! `com.google.common.base.Preconditions`) go to Error Prone and are not compared.
 //! `fixtures/errorprone-lombok-nullaway` (with `errorprone-lombok-nullaway-classes`) runs NullAway on classes whose
 //! accessors, builders and constructors Lombok wrote: `expected/errorprone-lombok-nullaway.json` holds the rows of
 //! Error Prone 2.50.0 and NullAway 0.14.2 with Lombok 1.18.46 (`StringConcatToTextBlock` crashes on Lombok's
@@ -175,17 +177,19 @@ fn without_lombok_nothing_is_listed_as_rewritten() {
 #[test]
 fn error_prone_checks_see_the_rewrites_the_engine_models() {
     let found = rows_of("errorprone-lombok-modelled", true);
-    let compared: BTreeMap<Row, usize> = found.iter().filter(|(row, _)| row.1 != LOMBOK_REWRITE && row.1 != "NullAway" && !row.0.starts_with("shop/jdk/")).map(|(row, count)| (row.clone(), *count)).collect();
+    let listed: Vec<(&str, u64, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2, row.3)).collect();
+    assert_eq!(listed, [("shop/guava/Qualified.java", 6, 32), ("shop/nullpointerexception/Checks.java", 21, 34), ("shop/nullpointerexception/Checks.java", 45, 23)]);
+    let handed = |row: &Row| listed.iter().any(|(file, _, _)| *file == row.0);
+    let compared: BTreeMap<Row, usize> = found.iter().filter(|(row, _)| row.1 != "NullAway" && !handed(row)).map(|(row, count)| (row.clone(), *count)).collect();
     assert_eq!(compared, expected("errorprone-lombok-modelled"));
-    let listed: Vec<&Row> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).collect();
-    assert_eq!(listed, [&("shop/jdk/Ticket.java".to_string(), LOMBOK_REWRITE.to_string(), 6, 30)]);
 }
 
 #[test]
 fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
     let found = rows_of("errorprone-lombok-modelled", false);
     let listed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2)).collect();
-    assert_eq!(listed, [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/jdk/Ticket.java", 6)]);
+    let wanted = [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/guava/Qualified.java", 6)];
+    assert_eq!(listed, [&wanted[..], &[("shop/nullpointerexception/Checks.java", 21), ("shop/nullpointerexception/Checks.java", 45)]].concat());
 }
 
 #[test]
