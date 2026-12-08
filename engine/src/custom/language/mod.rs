@@ -1,6 +1,6 @@
 //! What a rule file may name for each language: node kinds, their fields, and the snippets a `pattern` holds.
 mod java;
-mod typescript;
+pub(crate) mod typescript;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {

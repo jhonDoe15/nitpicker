@@ -290,6 +290,7 @@ fn typescript_structure(args: &[String]) {
 fn typescript_lint(args: &[String]) {
     let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
     let (mut compiler, mut project) = (None, None);
+    let mut custom_paths = Vec::new();
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
@@ -305,6 +306,7 @@ fn typescript_lint(args: &[String]) {
             "--testing-library-scope" => typescript::rules::testing_library::set_scope_from_imports(),
             "--end-to-end-root" => { index += 1; typescript::rules::testing_library::scope::set_end_to_end_root(args[index].clone()); }
             "--testing-library-upstream" => typescript::rules::testing_library::set_upstream_only(),
+            "--custom-rules" => { index += 1; custom_paths.push(PathBuf::from(&args[index])); }
             other => panic!("unknown argument {other}"),
         }
         index += 1;
@@ -324,6 +326,25 @@ fn typescript_lint(args: &[String]) {
     let unknown = only.as_deref().map(typescript::rules::unknown).unwrap_or_default();
     if !unknown.is_empty() {
         eprintln!("unknown rules: {}", unknown.join(", "));
+        std::process::exit(2);
+    }
+    if !custom_paths.is_empty() {
+        let loaded = custom::load(&custom_paths);
+        if !loaded.problems.is_empty() {
+            loaded.problems.iter().for_each(|problem| eprintln!("{problem}"));
+            std::process::exit(2);
+        }
+        let named: Vec<&str> = only.iter().flatten().filter_map(|name| name.strip_prefix("custom/")).collect();
+        let missing: Vec<&&str> = named.iter().filter(|id| !loaded.rules.iter().any(|(_, rule)| rule.id == **id)).collect();
+        if !missing.is_empty() {
+            eprintln!("unknown rules: {}", missing.iter().map(|id| format!("custom/{id}")).collect::<Vec<_>>().join(", "));
+            std::process::exit(2);
+        }
+        let wanted = |id: &str| named.is_empty() || named.contains(&id);
+        custom::typescript::activate(loaded.rules.into_iter().map(|(_, rule)| rule).filter(|rule| wanted(&rule.id)).collect());
+    }
+    if custom_paths.is_empty() && only.iter().flatten().any(|name| name.starts_with("custom/")) {
+        eprintln!("custom rules named without --custom-rules");
         std::process::exit(2);
     }
     let rules = typescript::rules::selected(only.as_deref());
@@ -355,6 +376,7 @@ fn typescript_lint(args: &[String]) {
         Some(path) => std::fs::write(path, text).expect("write"),
         None => println!("{text}"),
     }
+    custom::typescript::write_stats();
     eprintln!("{} files, {} rules, {} findings; {:.0} ms", files.len(), rules.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 

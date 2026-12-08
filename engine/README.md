@@ -70,6 +70,22 @@ an expression, a class member and a type, and must be one whole node; `pattern.k
 Metavariables in `message`, `where` and `report` must be bound by a pattern of `match` or a `define` it refers to,
 not one under `not`. Plain YAML numbers, `true`, `false` and `null` are not texts: quote them. `tests/fixtures/custom-rules/` holds valid and broken rule files and the problems expected for them.
 
+`typescript-lint --custom-rules <file or folder>` (repeatable) runs the `typescript` rules on `.ts`, `.tsx`, `.mts`
+and `.cts` files and the `javascript` rules on the other JavaScript files, narrowed by `files.include` and
+`files.exclude` (globs on the reported path). They run in the same file pass as the built-in rules, on the same
+ESTree view: each rule is compiled once, rules are indexed by the node kinds their outer matcher can match, and each
+file's nodes are walked once for all of them, each node offered only to the rules for its kind. Findings are rows like
+the built-in ones, rule `custom/<id>`. `--rules` takes `custom/<id>` names too; when it names none, every custom rule
+runs; an unknown `custom/<id>`, or one named without `--custom-rules`, exits 2. A bad rule file stops the run with exit
+2 and the problems on stderr. Globs know `**`, `*`, `?`, `{a,b}` and `[...]`; a leading `./` of the path is dropped. `NP_CUSTOM_STATS=<file>` writes time and
+findings per custom rule.
+
+A pattern matches a node of the same kind whose fields match the pattern's (parentheses and comments are not in the
+tree). It ignores the type annotations, type arguments and decorators it does not write. `$X` takes any node and
+`$$$X` takes any run of list items (a bare JSX text `$$$X` takes the children); the same name twice must take the
+same code (spacing, quotes and parentheses aside). `$X: string` takes a name with that type. Bindings made inside
+`not` are dropped; a `where` or `report` uses the bindings of the first way the match succeeded.
+
 ## In a Java run
 
 The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD does and splits them

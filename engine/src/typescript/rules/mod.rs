@@ -335,7 +335,7 @@ pub struct Selection {
 
 /// The names of `only` that are no rule of the engine.
 pub fn unknown(only: &[String]) -> Vec<&str> {
-    only.iter().map(String::as_str).filter(|wanted| !known().any(|(name, _)| name == *wanted)).collect()
+    only.iter().map(String::as_str).filter(|wanted| !wanted.starts_with("custom/") && !known().any(|(name, _)| name == *wanted)).collect()
 }
 
 pub fn selected(only: Option<&[String]>) -> Selection {
@@ -397,12 +397,16 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
         return Some(unparsed(display, "!parse", &reason));
     }
     let semantic = built.semantic;
-    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
+    let custom = types.is_none() && crate::custom::typescript::wanted(file.path, display);
+    let view = (view || custom).then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
     let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };
     for rule in rules {
         rule(&mut context);
+    }
+    if let Some(view) = view.as_ref().filter(|_| custom) {
+        crate::custom::typescript::run(&mut context, view);
     }
     if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
         return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));

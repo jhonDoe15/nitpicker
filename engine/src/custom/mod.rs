@@ -1,9 +1,9 @@
 //! Rules a project writes in YAML or JSON files, without Rust: read, checked and compiled once per run.
 pub mod language;
 pub mod matcher;
-mod metavariables;
 pub mod rule;
 mod tree;
+pub mod typescript;
 
 use rule::Rule;
 use std::path::{Path, PathBuf};

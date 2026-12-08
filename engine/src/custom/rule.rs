@@ -1,7 +1,7 @@
 //! One rule file read into a rule, with every problem found on the way.
 use super::language::{self, Language};
 use super::matcher::{Matcher, Reader};
-use super::metavariables;
+use super::matcher::metavariables;
 use super::tree::{At, Item, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

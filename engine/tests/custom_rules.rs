@@ -28,3 +28,54 @@ fn missing_path_is_a_problem() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "tests/fixtures/custom-rules/none:1:1: no such file or folder\n");
     assert_eq!(output.status.code(), Some(2));
 }
+
+fn lint(rules: &str) -> Output {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/typescript");
+    let mut sources: Vec<_> = walk(std::path::Path::new(root), &std::path::Path::new(root).join("src"));
+    sources.sort();
+    let list: String = sources.iter().map(|path| format!("{path}\t./{path}\n")).collect();
+    let file = std::env::temp_dir().join(format!("custom-rules-{}.tsv", std::process::id()));
+    std::fs::write(&file, list).expect("list");
+    let ids: Vec<String> = std::fs::read_dir(format!("{root}/rules")).expect("rules").map(|entry| {
+        let name = entry.expect("entry").file_name().to_string_lossy().replace(".yaml", "");
+        format!("custom/{name}")
+    }).collect();
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
+        .arg(&file)
+        .current_dir(root)
+        .output()
+        .expect("engine");
+    let _ = std::fs::remove_file(file);
+    output
+}
+
+fn walk(root: &std::path::Path, folder: &std::path::Path) -> Vec<String> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder).expect("folder") {
+        let path = entry.expect("entry").path();
+        if path.is_dir() {
+            found.extend(walk(root, &path));
+        } else {
+            found.push(path.strip_prefix(root).expect("inside").display().to_string());
+        }
+    }
+    found
+}
+
+#[test]
+fn typescript_rules_report_what_their_matchers_match() {
+    let output = lint("rules");
+    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).expect("rows");
+    let found: String = rows.iter().map(|row| format!("{row}\n")).collect();
+    let expected = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/typescript/expected.jsonl")).expect("expected");
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn broken_rule_files_stop_the_lint() {
+    let output = lint("../broken");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown-kind.yaml:5:9: `CallExpresion` is no ESTree"));
+}

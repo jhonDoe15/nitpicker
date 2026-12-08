@@ -1,0 +1,5 @@
+id: empty-constructor
+language: typescript
+message: "empty constructor"
+match:
+  pattern: "constructor() {}"
