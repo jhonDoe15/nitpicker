@@ -10,6 +10,7 @@ mod descriptors;
 mod disposal;
 mod lifetimes;
 mod backoff;
+mod processes;
 mod release;
 mod timers;
 mod time;
@@ -23,6 +24,9 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-task-outliving-resource", lifetimes::no_task_outliving_resource::check),
     ("no-unclosed-file-descriptor", descriptors::no_unclosed_file_descriptor::check),
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
+    ("no-growing-process-arguments", processes::arguments::no_growing_process_arguments::check),
+    ("no-head-cut-error-output", processes::messages::no_head_cut_error_output::check),
+    ("no-overflowing-backoff", backoff::no_overflowing_backoff::check),
     ("no-release-outside-finally", release::outside_finally::check),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),

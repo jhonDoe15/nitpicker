@@ -2,6 +2,8 @@ import type { EngineRule } from './typed/rule-facts.mts';
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-cleanup-skipped-on-failure', {}],
+  ['no-growing-process-arguments', {}],
+  ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],
   ['no-release-outside-finally', {}],
   ['no-uncleared-timeout', {}],

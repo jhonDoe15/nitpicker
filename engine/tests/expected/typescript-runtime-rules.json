@@ -1,5 +1,131 @@
 [
  [
+  "no-growing-process-arguments/15.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  203,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  233
+ ],
+ [
+  "no-growing-process-arguments/16.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  268,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  270
+ ],
+ [
+  "no-growing-process-arguments/17.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  211,
+  "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  269
+ ],
+ [
+  "no-growing-process-arguments/18.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  277,
+  "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  285
+ ],
+ [
+  "no-growing-process-arguments/19.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  193,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  221
+ ],
+ [
+  "no-growing-process-arguments/20.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  245,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  260
+ ],
+ [
+  "no-growing-process-arguments/21.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  114,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  137
+ ],
+ [
+  "no-head-cut-error-output/17.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  34,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  62
+ ],
+ [
+  "no-head-cut-error-output/18.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  35,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  65
+ ],
+ [
+  "no-head-cut-error-output/19.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  18,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  57
+ ],
+ [
+  "no-head-cut-error-output/20.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  17,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  64
+ ],
+ [
+  "no-head-cut-error-output/21.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  42,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  68
+ ],
+ [
+  "no-head-cut-error-output/22.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  14,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  43
+ ],
+ [
+  "no-head-cut-error-output/23.ts",
+  "nitpicker/no-head-cut-error-output",
+  1,
+  28,
+  "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them.",
+  1,
+  49
+ ],
+ [
   "no-overflowing-backoff/14.ts",
   "nitpicker/no-overflowing-backoff",
   1,

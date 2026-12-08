@@ -1,0 +1,1 @@
+throw new Error(`build failed: ${stderr.slice(0, 2000)} … ${stderr.slice(-2000)}`);
