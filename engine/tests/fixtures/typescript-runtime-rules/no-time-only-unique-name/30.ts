@@ -1,0 +1,1 @@
+const msg = { _id: message._id || String(Date.now()), text };

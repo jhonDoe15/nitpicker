@@ -1,0 +1,1 @@
+fs.mkdirSync(join("runs", "run-" + Date.now()));

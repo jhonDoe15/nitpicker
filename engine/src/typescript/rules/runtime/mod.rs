@@ -12,6 +12,7 @@ mod lifetimes;
 mod backoff;
 mod release;
 mod timers;
+mod unique_names;
 mod walk;
 
 use super::Rule;
@@ -29,4 +30,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
     ("no-overflowing-backoff", backoff::no_overflowing_backoff::check),
+    ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
 ];

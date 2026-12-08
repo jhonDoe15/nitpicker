@@ -196,5 +196,167 @@
   "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
   1,
   109
+ ],
+ [
+  "no-time-only-unique-name/26.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  17,
+  "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+  1,
+  52
+ ],
+ [
+  "no-time-only-unique-name/27.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  17,
+  "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+  1,
+  60
+ ],
+ [
+  "no-time-only-unique-name/28.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  17,
+  "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+  1,
+  51
+ ],
+ [
+  "no-time-only-unique-name/29.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  17,
+  "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+  1,
+  77
+ ],
+ [
+  "no-time-only-unique-name/30.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  20,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  53
+ ],
+ [
+  "no-time-only-unique-name/31.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  19,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  37
+ ],
+ [
+  "no-time-only-unique-name/32.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  13,
+  "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+  1,
+  47
+ ],
+ [
+  "no-time-only-unique-name/33.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  12,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  58
+ ],
+ [
+  "no-time-only-unique-name/34.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  19,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  38
+ ],
+ [
+  "no-time-only-unique-name/35.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  20,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  43
+ ],
+ [
+  "no-time-only-unique-name/36.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  20,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  39
+ ],
+ [
+  "no-time-only-unique-name/37.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  21,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  71
+ ],
+ [
+  "no-time-only-unique-name/38.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  12,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  36
+ ],
+ [
+  "no-time-only-unique-name/39.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  13,
+  "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part.",
+  1,
+  38
+ ],
+ [
+  "no-time-only-unique-name/40.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  15,
+  "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
+  1,
+  39
+ ],
+ [
+  "no-time-only-unique-name/41.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  16,
+  "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
+  1,
+  71
+ ],
+ [
+  "no-time-only-unique-name/42.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  14,
+  "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
+  1,
+  47
+ ],
+ [
+  "no-time-only-unique-name/43.ts",
+  "nitpicker/no-time-only-unique-name",
+  1,
+  19,
+  "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
+  1,
+  52
  ]
 ]
