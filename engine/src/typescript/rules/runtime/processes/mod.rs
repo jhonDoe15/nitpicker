@@ -5,5 +5,6 @@ pub mod bindings;
 pub mod calls;
 pub mod callees;
 pub mod messages;
+pub mod output;
 pub mod resolve;
 pub mod results;

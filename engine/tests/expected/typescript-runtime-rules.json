@@ -1,5 +1,122 @@
 [
  [
+  "no-buffered-growing-output/33.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  116,
+  "execFileSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  177
+ ],
+ [
+  "no-buffered-growing-output/34.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  166
+ ],
+ [
+  "no-buffered-growing-output/35.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execFileSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  192
+ ],
+ [
+  "no-buffered-growing-output/36.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  121,
+  "spawnSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  162
+ ],
+ [
+  "no-buffered-growing-output/37.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  130,
+  "spawnSync keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  158
+ ],
+ [
+  "no-buffered-growing-output/38.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  112,
+  "execFileSync keeps the whole output of this command in memory, up to 10,485,760 bytes, and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  187
+ ],
+ [
+  "no-buffered-growing-output/39.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "exec keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  148
+ ],
+ [
+  "no-buffered-growing-output/40.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "execFile keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  147
+ ],
+ [
+  "no-buffered-growing-output/41.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  173,
+  "execFile keeps the whole output of this command in memory, up to 1 MiB (1,048,576 bytes), and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  197
+ ],
+ [
+  "no-buffered-growing-output/42.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  85,
+  "execa keeps the whole output of this command in memory, up to 100,000,000 bytes, and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+  1,
+  111
+ ],
+ [
+  "no-buffered-growing-output/43.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  123,
+  "spawnSync has a fixed maxBuffer of 104,857,600 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  178
+ ],
+ [
+  "no-buffered-growing-output/44.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  156,
+  "execFileSync has a fixed maxBuffer of 134,217,728 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  226
+ ],
+ [
+  "no-buffered-growing-output/45.ts",
+  "nitpicker/no-buffered-growing-output",
+  1,
+  89,
+  "exec has a fixed maxBuffer of 1,000 bytes, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that.",
+  1,
+  162
+ ],
+ [
   "no-child-wait-after-local-work/10.ts",
   "nitpicker/no-child-wait-after-local-work",
   1,

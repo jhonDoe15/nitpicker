@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export function f() { const { stdout } = spawnSync('rg', ['--files']); return stdout; }

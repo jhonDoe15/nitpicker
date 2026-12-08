@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const f = () => execFileSync('find', ['.', '-maxdepth', '0', '-print'], { encoding: 'utf8' });

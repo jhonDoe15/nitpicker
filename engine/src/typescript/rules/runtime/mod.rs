@@ -22,6 +22,7 @@ mod walk;
 use super::Rule;
 
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-buffered-growing-output", processes::output::no_buffered_growing_output::check),
     ("no-child-wait-after-local-work", heavy_steps::no_child_wait_after_local_work::check),
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
     ("no-growing-process-arguments", processes::arguments::no_growing_process_arguments::check),

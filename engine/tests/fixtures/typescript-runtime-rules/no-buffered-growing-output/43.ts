@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const f = () => JSON.parse(spawnSync(tool, args, { maxBuffer: 100 * 1024 * 1024 }).stdout.toString());
