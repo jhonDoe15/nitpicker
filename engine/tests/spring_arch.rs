@@ -5,12 +5,13 @@
 //! `parity/spring-arch/archrules-expected.py`. Only the rules the engine ports so far are compared (`PORTED`): the
 //! file also holds the rows of the rules still left to ArchUnit.
 //! A class path without the stubs has no `ApplicationContext`, so ArchRules finds no Spring and the engine reports
-//! no root and no Spring rows; the jMolecules rows do not need Spring.
+//! no root and no Spring rows; the jMolecules and contract rows do not need Spring
+//! (`expected/spring-arch-no-spring.json` is ArchRules' output for that run).
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PORTED: [&str; 11] = [
+const PORTED: [&str; 12] = [
     "spring-layout",
     "spring-feature-boundary",
     "spring-shared-pure",
@@ -22,6 +23,7 @@ const PORTED: [&str; 11] = [
     "ddd-aggregate-reference",
     "ddd-foreign-entity",
     "ddd-value-object-reference",
+    "contract-infrastructure-type",
 ];
 
 fn fixtures() -> PathBuf {
@@ -67,7 +69,11 @@ fn ported_rows_equal_archunits() {
 
 #[test]
 fn no_spring_on_the_class_path_means_no_root_and_no_spring_rows() {
+    let expected: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join("../expected/spring-arch-no-spring.json")).expect("expected")).expect("json");
     let found = engine(false);
-    assert!(found["root"].is_null());
-    assert!(ported(&found).iter().all(|row| row["rule"].as_str().is_some_and(|rule| rule.starts_with("ddd-"))));
+    assert!(found["root"].is_null() && expected["root"].is_null());
+    let found = ported(&found);
+    assert!(found.iter().all(|row| ["ddd-", "contract-"].iter().any(|prefix| row["rule"].as_str().is_some_and(|rule| rule.starts_with(prefix)))));
+    assert!(found.iter().any(|row| row["rule"] == "contract-infrastructure-type"));
+    assert_eq!(found, ported(&expected));
 }

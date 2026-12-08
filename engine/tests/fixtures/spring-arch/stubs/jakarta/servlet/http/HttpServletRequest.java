@@ -1,3 +1,3 @@
 package jakarta.servlet.http;
 
-public interface HttpServletRequest {}
+public interface HttpServletRequest extends jakarta.servlet.ServletRequest {}

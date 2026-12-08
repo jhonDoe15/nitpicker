@@ -2,12 +2,13 @@
 //! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
 //! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
 //!
-//! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`)
-//! and the jMolecules aggregate rules (`ddd.rs`); the test directories are accepted and not read yet. Nothing calls the subcommand: the Gradle and Maven
+//! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`),
+//! the jMolecules aggregate rules (`ddd.rs`) and the contract rule (`contracts/`); the test directories are accepted and not read yet. Nothing calls the subcommand: the Gradle and Maven
 //! steps still run ArchUnit.
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
-//! over the main directories and the class path, the way ArchUnit resolves them from its class path.
+//! over the main directories, the class path and the JDK's modules, the way ArchUnit resolves them from its class path.
+mod contracts;
 mod ddd;
 mod layers;
 mod layout;
@@ -159,6 +160,7 @@ pub fn run(args: &[String]) {
     let mut index = TypeIndex::default();
     let entries: Vec<PathBuf> = main_dirs.iter().cloned().chain(classpath).collect();
     index.load_binaries(&entries);
+    index.load_jdk(&super::types::project::jdk_modules());
     index.settle();
     let classes = Classes { main: compiled::read(&main_dirs), index, library: RefCell::default() };
     let mut found = Vec::new();
@@ -171,6 +173,7 @@ pub fn run(args: &[String]) {
         layers::check(&classes, &roles, &mut found);
     }
     ddd::check(&classes, &mut found);
+    contracts::check(&classes, root.as_deref(), &roles, &mut found);
     found.sort_by(|a, b| {
         utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
     });
