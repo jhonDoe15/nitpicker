@@ -312,7 +312,11 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   call during render (`const Themed = withTheme(Panel)`), so each case gets one message.
 - **One form per construct.** `{count && <p />}` renders `0` for a number, so compare
   (`count > 0 && ...`) or use a ternary (`react-x/no-leaked-conditional-rendering`, needs type
-  information). A context value, and a default prop, that is an object, array or function literal
+  information). In a project that depends on `react-dom` and not on `react-native` or `expo`, an
+  operand whose checked type is only strings, booleans and nullish values is left alone on every
+  React version, since an empty string renders nothing in the DOM; numbers, `bigint`, `unknown` and
+  unions that hold them are still reported. In a React Native app a string operand is reported on
+  every React version, since a bare string outside `<Text>` throws. A context value, and a default prop, that is an object, array or function literal
   is a new value on every render: hoist it or wrap it in `useMemo`
   (`react-x/no-unstable-context-value`, `react-x/no-unstable-default-props`). `ref` is a plain prop
   and `<Context value={...}>` is the provider (`react-x/no-forward-ref`,

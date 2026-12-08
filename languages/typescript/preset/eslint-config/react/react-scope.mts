@@ -21,6 +21,7 @@ import { domainGlobsFor } from '../typed/glob-views.mts';
 import { stylingApproachFor as untypedStylingApproachFor } from './react-styling.mts';
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
+  REACT_PLATFORM_SETTING,
   react19RuleIds,
   thirdPartyReactRuleIds,
   typedReactXRules,
@@ -144,11 +145,23 @@ function storyConfigFor() {
   ];
 }
 
-async function reactTypedConfigFor(layout: ResolvedLayout) {
+function platformOf(react: ReactScope, dependencies: readonly string[]) {
+  if (react.nativeApp === true) {
+    return 'native';
+  }
+  return dependencies.includes('react-dom') ? 'web' : undefined;
+}
+
+function platformSettings(platform: string | undefined) {
+  return platform === undefined ? {} : { settings: { [REACT_PLATFORM_SETTING]: platform } };
+}
+
+async function reactTypedConfigFor(layout: ResolvedLayout, platform: string | undefined) {
   const { reactPlugins } = await import('./react-plugins.mts');
   return [
     {
       ...productionScope(layout),
+      ...platformSettings(platform),
       plugins: { '@typescript-eslint': tseslint.plugin, 'react-x': reactPlugins['react-x'] },
       rules: {
         ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, 'error']))),
@@ -187,7 +200,7 @@ export async function reactScopeConfigFor(
   return linterConfigs([
     ...(await reactSyntaxConfigFor(layout, scope)),
     ...storyConfigFor(),
-    ...(await reactTypedConfigFor(layout)),
+    ...(await reactTypedConfigFor(layout, platformOf(scope, dependencies))),
     ...browserGlobalEntries(layout, scope),
   ]);
 }

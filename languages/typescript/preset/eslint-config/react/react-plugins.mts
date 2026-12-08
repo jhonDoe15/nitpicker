@@ -22,6 +22,7 @@ import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/list-records.mts';
+import { stringsByPlatform } from './rules/filters/string-operands.mts';
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
@@ -94,6 +95,9 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
         purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
         'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
         'no-missing-key': outsideRecords(ruleNamed(reactX.rules, 'no-missing-key')),
+        'no-leaked-conditional-rendering': stringsByPlatform(
+          ruleNamed(reactX.rules, 'no-leaked-conditional-rendering'),
+        ),
       },
       reactXHints,
       typedReactXRules,

@@ -35,6 +35,8 @@ export const reactWebApiHints = {
   'no-leaked-intersection-observer': ` ${CLEANUP} that calls \`observer.disconnect()\`.`,
 };
 
+export const REACT_PLATFORM_SETTING = 'nitpickerReactPlatform';
+
 export const typedReactXRules = ['no-leaked-conditional-rendering'];
 
 export const react19RuleIds = ['react-x/no-forward-ref', 'react-x/no-context-provider'];
