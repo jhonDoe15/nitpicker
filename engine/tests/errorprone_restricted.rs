@@ -5,8 +5,8 @@ use std::process::Command;
 type Row = (String, String, u64, u64, String);
 
 /// A library compiled with javac; the uses compile against its class files. Error Prone reports nothing in
-/// `lookahead/Ahead.java`, whose path a look-ahead pattern allows: the engine does not match such patterns and hands
-/// the file back.
+/// `lookahead/Ahead.java`, whose path a look-ahead pattern allows, and in `letters/Letters.java`, allowed by a `\p{Lu}`
+/// pattern: the engine matches the first and hands the second file back.
 #[test]
 fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-restricted");

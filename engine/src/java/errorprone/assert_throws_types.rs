@@ -63,7 +63,7 @@ fn variable(kind: &Type) -> bool {
 
 /// Whether a class or method around the node declares type parameters: the engine reads their uses as their bounds,
 /// where javac keeps the variable.
-fn generic_scope(node: Node) -> bool {
+pub(super) fn generic_scope(node: Node) -> bool {
     std::iter::successors(crate::engine::source::parent(node), |at| crate::engine::source::parent(*at))
         .any(|at| children(at).into_iter().any(|part| part.kind() == "type_parameters"))
 }

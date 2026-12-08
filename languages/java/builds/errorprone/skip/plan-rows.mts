@@ -75,7 +75,12 @@ function javacWarningsFailRecompile(head: readonly string[]): boolean {
   );
 }
 
-/** For each file, the recompiled checks whose suggestions go back to Error Prone because warnings decide them. */
+/**
+ * For each file, the recompiled checks whose suggestions go back to Error Prone because warnings decide them.
+ * Error Prone keeps such a fix only when a recompile of the whole source set with it stays below 100 warnings
+ * and, with `-Werror`, gives no warning at all; javac's lint warnings over all files are outside what the
+ * engine models, so these stay with Error Prone.
+ */
 export function recompiledHandBacks(
   { head }: ArgumentSet,
   rows: readonly EngineRow[],

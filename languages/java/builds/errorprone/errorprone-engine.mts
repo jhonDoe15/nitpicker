@@ -30,7 +30,7 @@ import {
 } from './engine-diagnostics.mts';
 import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
-import { excludedFile, handedBack } from './options/project-options.mts';
+import { excludedFile, quietInGeneratedCode } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
 import {
   handBackOf,
@@ -68,7 +68,11 @@ type Setting = EngineCall & {
   readonly log?: { write(text: string): unknown } | undefined;
 };
 type Selected = EngineChecks &
-  ArgumentSet & { readonly file: string; readonly remaining: readonly string[] };
+  ArgumentSet & {
+    readonly file: string;
+    readonly remaining: readonly string[];
+    readonly levels: CheckLevels;
+  };
 
 const PLAN_RECORD = 'errorprone-plan.json';
 
@@ -87,7 +91,7 @@ export function javaHomeOf(java: string): string {
 }
 
 function engineReport(
-  { file, head, sources, checks, packages, remaining }: Selected,
+  { file, head, sources, checks, packages, remaining, levels }: Selected,
   { binary, javaHome, environment, run }: Setting,
 ): unknown {
   const inputs = writeInputs(file, head, sources);
@@ -95,6 +99,7 @@ function engineReport(
   rmSync(report, { force: true });
   const lombok = runsLombok(head);
   const classes = `${file}.engine-classes.txt`;
+  const quiet = quietInGeneratedCode(head, checks, levels);
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
@@ -107,6 +112,7 @@ function engineReport(
         NP_EP_ONLY: checks.join(','),
         NP_EP_MAY_REPORT: remaining.join(','),
         ...(checks.includes(NULL_AWAY) ? { NP_NULLAWAY_PACKAGES: packages.join(',') } : {}),
+        ...(quiet === undefined ? {} : { NP_EP_QUIET_GENERATED: quiet }),
         ...auditEnvironment(head, sources),
         NITPICKER_JDK: javaHome,
       },
@@ -205,7 +211,9 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const { set, name, levels } = engineSet;
   const selected = engineChecksFor(set, levels);
   const remaining = remainingChecks(set, selected.checks, levels);
-  const report = everyFileRead(engineReport({ file, ...set, ...selected, remaining }, setting));
+  const report = everyFileRead(
+    engineReport({ file, ...set, ...selected, remaining, levels }, setting),
+  );
   if (changedClass(report, engineSet, setting)) {
     return [];
   }
@@ -213,10 +221,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
-      joinedHandBacks(
-        joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
-        recompiledHandBacks(set, found),
-      ),
+      joinedHandBacks(handBackOf(report), recompiledHandBacks(set, found)),
       loggedRewrites(report, { name, checks: selected.checks }, setting),
     ),
   });
