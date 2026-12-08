@@ -97,5 +97,95 @@
   "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
   1,
   109
+ ],
+ [
+  "no-uncleared-timeout/19-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  3,
+  5,
+  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  3,
+  95
+ ],
+ [
+  "no-uncleared-timeout/20-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  3,
+  5,
+  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  3,
+  57
+ ],
+ [
+  "no-uncleared-timeout/21-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  3,
+  5,
+  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  3,
+  56
+ ],
+ [
+  "no-uncleared-timeout/22-Copy.tsx",
+  "nitpicker/no-uncleared-timeout",
+  3,
+  5,
+  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  3,
+  36
+ ],
+ [
+  "no-uncleared-timeout/23-Copy.tsx",
+  "nitpicker/no-uncleared-timeout",
+  3,
+  55,
+  "This setTimeout in an event handler updates state and its handle is dropped, so it runs after the component unmounts and stacks when the handler runs again. Keep the id in a ref, clear it before starting a new one and in an effect cleanup. An exception fits only when the callback must run after the owner is gone.",
+  3,
+  95
+ ],
+ [
+  "no-uncleared-timeout/24-Copy.tsx",
+  "nitpicker/no-uncleared-timeout",
+  1,
+  100,
+  "This setTimeout in an event handler updates state and its handle is dropped, so it runs after the component unmounts and stacks when the handler runs again. Keep the id in a ref, clear it before starting a new one and in an effect cleanup. An exception fits only when the callback must run after the owner is gone.",
+  1,
+  140
+ ],
+ [
+  "no-uncleared-timeout/25-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  1,
+  41,
+  "This setTimeout in onTick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  1,
+  73
+ ],
+ [
+  "no-uncleared-timeout/26-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  1,
+  35,
+  "This setTimeout in onTick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  1,
+  67
+ ],
+ [
+  "no-uncleared-timeout/27-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  1,
+  53,
+  "This setTimeout in handleClick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  1,
+  87
+ ],
+ [
+  "no-uncleared-timeout/28-login.ts",
+  "nitpicker/no-uncleared-timeout",
+  1,
+  65,
+  "This setTimeout in run() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+  1,
+  97
  ]
 ]

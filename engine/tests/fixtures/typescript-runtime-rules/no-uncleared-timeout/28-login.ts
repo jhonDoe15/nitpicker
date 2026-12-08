@@ -1,0 +1,1 @@
+class A { ngOnDestroy() {} run(xs: X[]) { for (const x of xs) { setTimeout(() => this.use(x), 1); } } }

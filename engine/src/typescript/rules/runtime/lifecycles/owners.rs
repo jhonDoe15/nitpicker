@@ -1,0 +1,57 @@
+//! Ported from `closeScope` of `scope/close-owners.mts`: the long-lived scope a field or a variable belongs to, when
+//! it has a close function.
+use super::close::{closers_of, unwrap_expression};
+use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::view::Node;
+
+pub struct CloseScope<'v> {
+    pub container: Node<'v>,
+    pub closers: Vec<Node<'v>>,
+}
+
+/// Follows member objects from `expression` to the member whose object is `this`, or to the last expression that
+/// is not a member of something else.
+fn chain_end<'v>(start: Node<'v>) -> Node<'v> {
+    let mut current = start;
+    loop {
+        let inner = unwrap_expression(current);
+        match inner.node("object").filter(|object| inner.is("MemberExpression") && !object.is("ThisExpression")) {
+            Some(object) => current = object,
+            None => return current,
+        }
+    }
+}
+
+fn this_field(expression: Node) -> Option<Node> {
+    let field = unwrap_expression(chain_end(unwrap_expression(expression)));
+    field.node("object").filter(|object| field.is("MemberExpression") && object.is("ThisExpression")).map(|_| field)
+}
+
+pub fn root_identifier(expression: Node) -> Option<Node> {
+    let mut current = unwrap_expression(expression);
+    loop {
+        let inner = unwrap_expression(current);
+        match inner.node("object").filter(|_| inner.is("MemberExpression")) {
+            Some(object) => current = object,
+            None => break,
+        }
+    }
+    Some(unwrap_expression(current)).filter(|node| node.is("Identifier"))
+}
+
+fn container_of<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Option<Node<'v>> {
+    if let Some(field) = this_field(expression) {
+        return field.ancestors().find(|ancestor| ancestor.is("ClassBody"));
+    }
+    let identifier = root_identifier(expression)?;
+    let variable = scopes.declared_named(identifier)?;
+    let (kind, block) = scopes.scope_of(variable)?;
+    let declared = scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Variable);
+    (declared && matches!(kind, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global)).then_some(block)
+}
+
+pub fn close_scope<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Option<CloseScope<'v>> {
+    let container = container_of(scopes, expression)?;
+    let closers = closers_of(container);
+    (!closers.is_empty()).then_some(CloseScope { container, closers })
+}
