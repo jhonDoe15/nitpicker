@@ -7,7 +7,8 @@ on its class path, and writes ArchRules' whole output to <out.json> (normally te
 The class path is the jars ArchRules needs, joined with ':': archunit 1.5.1, asm, asm-tree, asm-analysis 9.9 and
 slf4j-api. The classes go to <classes out dir> when it is given (tests/fixtures/spring-arch-classes holds them:
 `stubs/` and `main/`), else to a temporary folder, so the committed class files and the expected rows come from one
-compile. ArchRules reads the project's role markers from tests/fixtures/spring-arch/roles.txt. Needs JDK 21 (`javac`,
+compile. A second run without the stubs (no Spring on the class path) goes to <out>'s name with `-no-spring` before
+`.json`. ArchRules reads the project's role markers from tests/fixtures/spring-arch/roles.txt. Needs JDK 21 (`javac`,
 `java`) on the path.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
@@ -39,4 +40,8 @@ with tempfile.TemporaryDirectory() as work:
            str(work / "arch.json"), str(classes / "main"), "", ""]
     subprocess.run(run, check=True)
     shutil.copyfile(work / "arch.json", out)
+    bare = [part for part in run if part != str(classes / "stubs")]
+    bare[bare.index("-cp") + 1] = os.pathsep.join([str(compiled_rules), libraries])
+    subprocess.run(bare, check=True)
+    shutil.copyfile(work / "arch.json", out.removesuffix(".json") + "-no-spring.json")
 print(open(out).read().count('"rule"'), "rows")

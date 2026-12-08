@@ -39,7 +39,7 @@ fn is_layer(name: &str) -> bool {
     LAYER_PACKAGES.contains(&name)
 }
 
-fn is_feature(name: &str) -> bool {
+pub(super) fn is_feature(name: &str) -> bool {
     name != SHARED && !is_layer(name)
 }
 

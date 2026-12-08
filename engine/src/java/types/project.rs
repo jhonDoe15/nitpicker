@@ -55,7 +55,7 @@ fn read_jdk_major() -> u32 {
     major.parse().unwrap_or(0)
 }
 
-fn jdk_modules() -> Vec<PathBuf> {
+pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     let home = jdk_home();
     let mut modules: Vec<PathBuf> = std::fs::read_dir(home.join("jmods"))
         .map(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect())
