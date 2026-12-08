@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; const fixed = ['a.ts']; spawn('tsc', [...fixed]);

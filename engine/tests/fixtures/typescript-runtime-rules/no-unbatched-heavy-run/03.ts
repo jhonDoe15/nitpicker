@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export function f(files) { return spawn(linter, ['--type-aware', ...files.slice(0, 500)]); }

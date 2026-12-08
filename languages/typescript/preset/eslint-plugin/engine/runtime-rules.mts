@@ -1,11 +1,8 @@
 import type { EngineRule } from './typed/rule-facts.mts';
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
-<<<<<<< HEAD
   ['no-buffered-growing-output', {}],
-=======
   ['no-child-exit-event', {}],
->>>>>>> 9e6891af (Run the child process timeout and exit event rules on the engine)
   ['no-child-wait-after-local-work', {}],
   ['no-cleanup-skipped-on-failure', {}],
   ['no-growing-process-arguments', {}],
@@ -18,6 +15,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-stderr-as-failure', {}],
   ['no-task-outliving-resource', {}],
   ['no-time-only-unique-name', {}],
+  ['no-unbatched-heavy-run', {}],
   ['no-uncleared-timeout', {}],
   ['no-unclosed-file-descriptor', {}],
   ['no-unguarded-option-list', {}],

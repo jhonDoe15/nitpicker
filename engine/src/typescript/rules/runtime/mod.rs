@@ -37,6 +37,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-stderr-as-failure", processes::results::no_stderr_as_failure::check),
     ("no-task-outliving-resource", lifetimes::no_task_outliving_resource::check),
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
+    ("no-unbatched-heavy-run", heavy_steps::no_unbatched_heavy_run::check),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unclosed-file-descriptor", descriptors::no_unclosed_file_descriptor::check),
     ("no-unguarded-option-list", processes::arguments::no_unguarded_option_list::check),
