@@ -7,7 +7,8 @@ on its class path, and writes ArchRules' whole output to <out.json> (normally te
 The class path is the jars ArchRules needs, joined with ':': archunit 1.5.1, asm, asm-tree, asm-analysis 9.9 and
 slf4j-api. The classes go to <classes out dir> when it is given (tests/fixtures/spring-arch-classes holds them:
 `stubs/` and `main/`), else to a temporary folder, so the committed class files and the expected rows come from one
-compile. Needs JDK 21 (`javac`, `java`) on the path.
+compile. ArchRules reads the project's role markers from tests/fixtures/spring-arch/roles.txt. Needs JDK 21 (`javac`,
+`java`) on the path.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
@@ -34,7 +35,7 @@ with tempfile.TemporaryDirectory() as work:
     subprocess.run(javac + ["-d", str(classes / "stubs")] + sources(fixture / "stubs"), check=True)
     subprocess.run(javac + ["-cp", str(classes / "stubs"), "-d", str(classes / "main")] + sources(fixture / "main"), check=True)
     subprocess.run(javac[:-1] + ["-cp", libraries, "-d", str(compiled_rules)] + [str(path) for path in rules], check=True)
-    run = ["java", "-cp", os.pathsep.join([str(compiled_rules), libraries, str(classes / "stubs")]), "ArchRules",
+    run = ["java", "-Dnitpicker.spring.roles=" + str(fixture / "roles.txt"), "-cp", os.pathsep.join([str(compiled_rules), libraries, str(classes / "stubs")]), "ArchRules",
            str(work / "arch.json"), str(classes / "main"), "", ""]
     subprocess.run(run, check=True)
     shutil.copyfile(work / "arch.json", out)
