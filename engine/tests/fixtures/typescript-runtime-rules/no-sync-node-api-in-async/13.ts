@@ -1,0 +1,1 @@
+import { parentPort } from "node:worker_threads"; import { pbkdf2Sync } from "node:crypto"; export async function hash(p) { return pbkdf2Sync(p, "s", 1, 32, "sha256"); } parentPort?.on("message", hash);

@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; async function main() { const text = readFileSync("a", "utf8"); console.log(text); } main().catch(console.error);

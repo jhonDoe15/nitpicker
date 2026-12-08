@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function all(files) { return Promise.all(files.map(async (file) => fs.readFileSync("a.txt"))); }
