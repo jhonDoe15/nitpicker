@@ -1,13 +1,15 @@
+file Crlf.java 12
 file First.java 216
 file Then.java 216
 duplication lines=15 tokens=105
-  First.java 2:1-16:15 tokens 5-109
-  First.java 17:1-31:15 tokens 110-214
+  First.java 2:1-16:15 tokens 18-122
+  First.java 17:1-31:15 tokens 123-227
 duplication lines=15 tokens=105
-  Then.java 2:1-16:15 tokens 222-326
-  Then.java 17:1-31:15 tokens 327-431
+  Then.java 2:1-16:15 tokens 235-339
+  Then.java 17:1-31:15 tokens 340-444
 error Block.java LexException: Lexical error in file 'Block.java' at line 5, column 1: <EOF> after : "" (in lexical state IN_TEXT_BLOCK_LITERAL)
 error Chars.java LexException: Lexical error in file 'Chars.java' at line 1, column 26: "q" (113), after : "\'\\" (in lexical state DEFAULT)
 error Latin.java LexException: Lexical error in file 'Latin.java' at line 1, column 46: "\ufffd" (65533), after : "" (in lexical state DEFAULT)
+error Mixed.java LexException: Lexical error in file 'Mixed.java' at line 2, column 15: "\r" (13), after : "\'" (in lexical state DEFAULT)
 error Open.java LexException: Lexical error in file 'Open.java' at line 3, column 12: "#" (35), after : "" (in lexical state DEFAULT)
 skipped Escape.java: net.sourceforge.pmd.lang.ast.impl.javacc.MalformedSourceException: Source format error in file 'Escape.java' at line 1, column 28: Invalid unicode escape \u00G1

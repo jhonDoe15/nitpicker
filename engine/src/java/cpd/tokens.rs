@@ -93,13 +93,13 @@ pub enum Read {
     Skipped(String),
 }
 
-/// `None` when PMD would fail the whole run on the file (a failure in its constructor detector): the caller then
-/// leaves the module to CPD.
+/// `None` when PMD would fail the whole run on the file (a failure in its constructor detector, or a skipped line it
+/// cannot write): the caller then leaves the module to CPD.
 pub fn file_tokens(file: &str, source: &str, detector: Detector) -> Option<(Read, Detector)> {
     let normal = normalized(source);
     let text = match without_class_literals(normal.clone()) {
         Ok(text) => text,
-        Err(malformed) => return Some((Read::Skipped(malformed_escape(file, &malformed, &Lines::new(&normal))), detector)),
+        Err(malformed) => return Some((Read::Skipped(malformed_escape(file, &malformed, &Lines::new(&normal))?), detector)),
     };
     let lines = Lines::new(&text);
     let Ok(mut translation) = translated(&text) else { return None };

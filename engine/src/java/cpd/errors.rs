@@ -65,13 +65,13 @@ pub fn lexical_error(file: &str, text: &[u16], stop: &Stop, translation: &mut Tr
 }
 
 /// The line `CpdReport` writes to `cpd-skipped.txt` for a file whose Unicode escape PMD cannot read.
-pub fn malformed_escape(file: &str, malformed: &Malformed, lines: &Lines) -> String {
+pub fn malformed_escape(file: &str, malformed: &Malformed, lines: &Lines) -> Option<String> {
     let (line, column) = lines.position(malformed.at, true);
-    format!(
+    let escape = malformed.escape.as_deref()?;
+    Some(format!(
         "{file}: net.sourceforge.pmd.lang.ast.impl.javacc.MalformedSourceException: Source format error in file \
-         '{file}' at line {line}, column {column}: Invalid unicode escape {}",
-        malformed.escape
-    )
+         '{file}' at line {line}, column {column}: Invalid unicode escape {escape}"
+    ))
 }
 
 /// The bytes as `new String(bytes, UTF_8)` reads them: each malformed sequence becomes U+FFFD as in Rust, except

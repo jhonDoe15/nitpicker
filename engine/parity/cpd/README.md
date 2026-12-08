@@ -13,5 +13,5 @@ The fixture answers in `tests/expected/cpd.txt` and `cpd-tokens.txt` come from t
 
 Files PMD CPD leaves out: `tests/fixtures/cpd-errors` holds files its lexer stops in (the `<error>` message,
 positions and the constructor detector state they leave behind), a malformed Unicode escape (`cpd-skipped.txt`)
-and bytes that are not UTF-8. The expected answers come from `CpdReport` itself on that folder (`file`,
+bytes that are not UTF-8, and mixed line endings (PMD keeps a `\r` when the first line ends in `\n`). The expected answers come from `CpdReport` itself on that folder (`file`,
 `duplication`, `error` and `skipped` lines) and from `TokDump` on the files it tokenizes.

@@ -1,12 +1,18 @@
-//! The text CPD reads, as PMD prepares it: the byte order mark dropped, every line ending turned into `\n`,
-//! Unicode escapes translated, and the positions of the translated text mapped back to lines and columns of the
-//! file the way PMD maps them (columns count UTF-16 units; the mapping remembers the piece it last looked at).
+//! The text CPD reads, as PMD prepares it: the byte order mark dropped, line endings turned into `\n` when PMD
+//! turns them, Unicode escapes translated, and the positions of the translated text mapped back to lines and columns
+//! of the file the way PMD maps them (columns count UTF-16 units; the mapping remembers the piece it last looked at).
 
-/// The file as PMD reads it: no byte order mark, `\r\n` and `\r` turned into `\n`.
+/// The file as PMD reads it from a string: no byte order mark, and `\r\n` and `\r` turned into `\n` only when the
+/// line ending PMD detects is not `\n`. PMD detects the first ending, and falls back to the system's line separator
+/// once a different one follows; a `\r` it keeps is whitespace to the lexer and no line end to the positions.
 pub fn normalized(text: &str) -> Vec<u16> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut out = Vec::with_capacity(text.len());
-    let mut units = text.encode_utf16().peekable();
+    let units: Vec<u16> = text.encode_utf16().collect();
+    if !needs_normalization(&units) {
+        return units;
+    }
+    let mut out = Vec::with_capacity(units.len());
+    let mut units = units.into_iter().peekable();
     while let Some(unit) = units.next() {
         if unit == u16::from(b'\r') {
             if units.peek() == Some(&u16::from(b'\n')) {
@@ -20,10 +26,38 @@ pub fn normalized(text: &str) -> Vec<u16> {
     out
 }
 
-/// A malformed Unicode escape: where its first backslash is, and the escape as PMD quotes it.
+fn needs_normalization(units: &[u16]) -> bool {
+    let fallback: &[u16] = if cfg!(windows) { &[0x0d, 0x0a] } else { &[0x0a] };
+    let mut detected: Option<&[u16]> = None;
+    let mut at = 0;
+    while at < units.len() {
+        let ending: &[u16] = match (units[at], units.get(at + 1)) {
+            (0x0d, Some(0x0a)) => &units[at..at + 2],
+            (0x0d | 0x0a, _) => &units[at..at + 1],
+            _ => {
+                at += 1;
+                continue;
+            }
+        };
+        at += ending.len();
+        let now = match detected {
+            Some(seen) if seen != ending => fallback,
+            Some(seen) => seen,
+            None => ending,
+        };
+        detected = Some(now);
+        if now != [0x0a] {
+            return true;
+        }
+    }
+    false
+}
+
+/// A malformed Unicode escape: where its first backslash is, and the escape as PMD quotes it. PMD's quote can cut
+/// a surrogate pair in half; writing that line then fails PMD's whole run, so there is no quote to give.
 pub struct Malformed {
     pub at: usize,
-    pub escape: String,
+    pub escape: Option<String>,
 }
 
 struct Piece {
@@ -71,8 +105,9 @@ pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
         let digits = input.get(off..off + 4);
         let value = digits.and_then(|digits| digits.iter().try_fold(0u16, |value, &unit| hex(unit).map(|digit| value << 4 | digit)));
         let Some(value) = value else {
-            let written = String::from_utf16_lossy(&input[off - 1..(off + 4).min(input.len())]);
-            return Err(Malformed { at: first, escape: format!("\\{written}") });
+            let quoted = &input[off - 1..(off + 4).min(input.len())];
+            let written = String::from_utf16(quoted).ok().map(|written| format!("\\{written}"));
+            return Err(Malformed { at: first, escape: written });
         };
         if pieces.is_empty() || first > copied {
             push(&mut pieces, &mut text, copied, &input[copied..first]);
