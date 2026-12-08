@@ -179,13 +179,13 @@ pub fn field_fixed(context: &Context, access: Node) -> bool {
 }
 
 /// The exception types a step can throw, as the Checker Framework's flow graph has them: declared exceptions and the
-/// unchecked roots for a call, a null pointer exception for a dereference.
+/// unchecked roots for a call, a null pointer exception for a dereference (not for a read through `this`). Array
+/// creation, integral division and unboxing carry the unchecked roots too, so a handler for `Error` or `Throwable` is
+/// live after them.
 pub fn thrown(context: &Context, node: Node) -> Vec<String> {
     let resolver = context.resolver;
     let unchecked = || vec!["java.lang.RuntimeException".to_string(), "java.lang.Error".to_string()];
     let null_pointer = "java.lang.NullPointerException".to_string();
-    // Array creation, integral division, unboxing and array access carry the unchecked roots in the Checker
-    // Framework's graph, so a handler for `Error` or `Throwable` is live after them.
     let integral_division = node.kind() == "binary_expression"
         && node.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "/" | "%"))
         && resolver.type_of(node).is_some_and(|kind| matches!(kind.name().as_str(), "int" | "long" | "short" | "byte" | "char"));
@@ -205,7 +205,6 @@ pub fn thrown(context: &Context, node: Node) -> Vec<String> {
             }
             None => unchecked(),
         },
-        // A read through `this` cannot throw.
         "field_access" if !field_fixed(context, node) && node.child_by_field_name("object").is_none_or(|object| unwrap(object).kind() != "this") => vec![null_pointer],
         "array_access" => {
             let mut all = vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()];

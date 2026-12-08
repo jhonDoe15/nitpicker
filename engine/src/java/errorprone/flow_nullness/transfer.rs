@@ -134,7 +134,6 @@ impl<'a, 't> Flow<'a, 't> {
         if let Some(declared) = calls::from_names(field.annotations.iter().map(String::as_str)) {
             return Value::sure(declared);
         }
-        // A field whose type is a type variable takes the annotations of its bound, which the engine sees in source only.
         let variable = matches!(field.generic, Type::Variable(_));
         NULLABLE.tainted(variable && class.flags & flag::SOURCE == 0)
     }

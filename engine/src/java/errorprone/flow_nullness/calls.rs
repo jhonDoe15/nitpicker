@@ -121,11 +121,6 @@ pub fn tabled_name(name: &str) -> bool {
     matches!(name, "requireNonNull" | "checkNotNull" | "verifyNotNull" | "assertNotNull" | "isNullOrEmpty" | "isEmpty" | "nonNull" | "isNull" | "equals")
 }
 
-// Error Prone asks `NullnessQualifierInference` for the result of a call whose declared result is a type variable. Its
-// constraint graph only holds a fact where a literal, `new`, `this` or `null` is passed or written, or where a
-// nullness annotation (on a declaration, a type argument or a type variable's bound) is in reach; otherwise the answer
-// is empty and the assumed nullness stands. The engine answers only in that quiet case.
-
 /// Where a type variable's bound can carry an annotation the engine sees: the JDK has none, a source class shows them.
 fn bounds_known(context: &Context, class: &str) -> bool {
     let jdk = ["java.", "javax.", "jdk.", "sun."].iter().any(|prefix| class.starts_with(prefix));
@@ -186,7 +181,10 @@ fn local_unannotated(context: &Context, identifier: Node) -> bool {
     from_names(declared_names(context.file, declaration)).is_none() && !text.contains('@')
 }
 
-/// A call whose own constraints stay empty: an unannotated callee, and quiet arguments and receiver.
+/// A call whose own constraints stay empty: an unannotated callee, and quiet arguments and receiver. Error Prone asks
+/// `NullnessQualifierInference` for the result of a call whose declared result is a type variable; its constraint graph
+/// only holds a fact where a literal, `new`, `this` or `null` is passed or written, or where a nullness annotation is in
+/// reach. Otherwise the answer is empty and the assumed nullness stands, and only then does the engine answer.
 fn call_quiet(context: &Context, call: Node, depth: usize) -> bool {
     let Some(resolved) = context.resolver.resolve_call(call) else { return false };
     let formals = &resolved.method.generic_parameters;

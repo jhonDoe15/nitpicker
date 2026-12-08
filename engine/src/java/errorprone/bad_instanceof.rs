@@ -38,7 +38,12 @@ pub fn bad_instanceof(context: &Context, node: Node) {
         return;
     }
     let (Some(left), Some(written)) = (node.child_by_field_name("left"), tested_node(node)) else { return };
-    let (Some(operand), Some(tested)) = (context.resolver.type_of(left), context.resolver.type_node(written)) else { return };
+    let (Some(operand), Some(tested)) = (context.resolver.type_of(left), context.resolver.type_node(written)) else {
+        if super::equality::in_guard(node) {
+            context.hand_back("BadInstanceof", node);
+        }
+        return;
+    };
     if !subtype(context, &operand.erased(), &tested.erased()) {
         return;
     }

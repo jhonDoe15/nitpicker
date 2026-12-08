@@ -1,4 +1,6 @@
 [
+["e/B3Switch.java", "BoxedPrimitiveEquality"],
+["e/B3Switch.java", "ReferenceEquality"],
 ["e/B4Unicode.java", "NullArgumentForNonNullParameter"],
 ["e/B4Unicode.java", "RedundantNullCheck"],
 ["e/B4Unicode.java", "ReferenceEquality"],

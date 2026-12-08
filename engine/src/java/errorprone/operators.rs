@@ -172,7 +172,12 @@ pub fn reference_equality(context: &Context, node: Node) {
         if operand.kind() == "null_literal" {
             return;
         }
-        let Some(kind) = context.resolver.type_of(operand) else { return };
+        let Some(kind) = context.resolver.type_of(operand) else {
+            if super::equality::in_guard(node) {
+                context.hand_back("ReferenceEquality", node);
+            }
+            return;
+        };
         if matches!(kind, Type::Primitive(_) | Type::Null) {
             return;
         }

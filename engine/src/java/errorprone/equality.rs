@@ -21,6 +21,12 @@ fn boxed(context: &Context, operand: Node) -> bool {
     }
 }
 
+/// Whether the node sits in a `case` guard: the resolver has no type for a pattern variable read there, so a check that
+/// needs one hands the file back instead of staying silent.
+pub fn in_guard(node: Node) -> bool {
+    std::iter::successors(Some(node), |node| node.parent()).any(|node| node.kind() == "guard")
+}
+
 fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     (same_variable(context, first, lhs) && same_variable(context, second, rhs)) || (same_variable(context, first, rhs) && same_variable(context, second, lhs))
 }
@@ -86,7 +92,14 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     }
     let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-    if left.kind() == "null_literal" || right.kind() == "null_literal" || !boxed(context, left) || !boxed(context, right) {
+    if left.kind() == "null_literal" || right.kind() == "null_literal" {
+        return;
+    }
+    let unknown = |side: Node| context.resolver.type_of(side).is_none();
+    if in_guard(node) && (unknown(left) || unknown(right)) {
+        return context.hand_back("BoxedPrimitiveEquality", node);
+    }
+    if !boxed(context, left) || !boxed(context, right) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };
