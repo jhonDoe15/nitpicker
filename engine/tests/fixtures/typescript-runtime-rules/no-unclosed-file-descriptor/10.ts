@@ -1,0 +1,1 @@
+import fs from 'node:fs'; const fd = fs.openSync('log.txt', 'a'); export const write = (text) => fs.writeSync(fd, text);

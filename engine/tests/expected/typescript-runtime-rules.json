@@ -268,5 +268,95 @@
   "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
   1,
   109
+ ],
+ [
+  "no-unclosed-file-descriptor/20.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  55,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  77
+ ],
+ [
+  "no-unclosed-file-descriptor/21.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  82,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  101
+ ],
+ [
+  "no-unclosed-file-descriptor/22.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  59,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  94
+ ],
+ [
+  "no-unclosed-file-descriptor/23.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  82,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  97
+ ],
+ [
+  "no-unclosed-file-descriptor/24.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  67,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  94
+ ],
+ [
+  "no-unclosed-file-descriptor/25.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  111,
+  "`out` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(out); } (or await out.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  133
+ ],
+ [
+  "no-unclosed-file-descriptor/26.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  66,
+  "`fd` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(fd); } (or await fd.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  88
+ ],
+ [
+  "no-unclosed-file-descriptor/27.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  97,
+  "`handle` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(handle); } (or await handle.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  107
+ ],
+ [
+  "no-unclosed-file-descriptor/28.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  99,
+  "`handle` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync(handle); } (or await handle.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  113
+ ],
+ [
+  "no-unclosed-file-descriptor/29.ts",
+  "nitpicker/no-unclosed-file-descriptor",
+  1,
+  70,
+  "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+  1,
+  92
  ]
 ]

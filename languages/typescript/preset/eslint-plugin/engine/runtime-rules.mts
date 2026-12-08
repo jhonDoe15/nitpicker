@@ -8,4 +8,5 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-per-call-registration', {}],
   ['no-per-call-debounce', {}],
   ['release-listeners-on-close', {}],
+  ['no-unclosed-file-descriptor', {}],
 ];

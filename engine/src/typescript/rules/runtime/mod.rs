@@ -6,6 +6,7 @@ mod lifecycles;
 mod registrations;
 mod registry;
 mod cleanup;
+mod descriptors;
 mod release;
 mod timers;
 mod walk;
@@ -13,6 +14,8 @@ mod walk;
 use super::Rule;
 
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
+    ("no-unclosed-file-descriptor", descriptors::no_unclosed_file_descriptor::check),
     ("no-release-outside-finally", release::outside_finally::check),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),

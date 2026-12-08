@@ -1,0 +1,1 @@
+import { openSync, closeSync, writeSync } from 'fs'; export function run(file) { const fd = openSync(file, 'a'); writeSync(fd, 'x'); closeSync(fd); }

@@ -1,0 +1,1 @@
+import { openSync } from 'other-library'; export function run(file) { openSync(file, 'w'); }
