@@ -1,6 +1,7 @@
 //! Language-neutral core: a language plugs in a grammar, file rules and project passes.
 pub mod encoding;
 pub mod finding;
+pub mod guard;
 pub mod runner;
 pub mod source;
 

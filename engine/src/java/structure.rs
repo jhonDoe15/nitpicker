@@ -64,14 +64,23 @@ pub fn run(args: &[String]) {
             errors.push(format!("{relative}: syntax error"));
             continue;
         }
-        let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
-        let root = file.tree.root_node();
-        for member in named_children(root) {
-            collector.visit_type(member, "");
+        if !crate::engine::guard::within_limit(&file.tree) {
+            errors.push(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
+            continue;
         }
-        file_entries.insert(relative.clone(), describe_file(&file, root));
-        let mut found = ClassCollector { file: &file, name: &relative, classes: &mut class_entries };
-        found.scan(root, "");
+        let described = crate::engine::guard::file("java-structure", &relative, || {
+            let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
+            let root = file.tree.root_node();
+            for member in named_children(root) {
+                collector.visit_type(member, "");
+            }
+            file_entries.insert(relative.clone(), describe_file(&file, root));
+            let mut found = ClassCollector { file: &file, name: &relative, classes: &mut class_entries };
+            found.scan(root, "");
+        });
+        if let Err(reason) = described {
+            errors.push(format!("{relative}: {reason}"));
+        }
     }
     if !errors.is_empty() {
         let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();

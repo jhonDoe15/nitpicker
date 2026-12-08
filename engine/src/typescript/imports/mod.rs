@@ -93,7 +93,8 @@ fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resol
 }
 
 fn line(path: &str, display: &str, resolver: Option<&resolve::Resolver>) -> Value {
-    match file_entry(path) {
+    let entry = crate::engine::guard::file("typescript-import-extract", display, || file_entry(path));
+    match entry.and_then(|entry| entry) {
         Ok((dependencies, kept)) => {
             let mut entry = json!({ "file": display, "dependencies": dependencies, "kept": kept });
             if let Some(resolver) = resolver {

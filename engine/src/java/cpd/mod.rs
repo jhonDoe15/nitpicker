@@ -71,7 +71,9 @@ impl Walk<'_> {
 }
 
 fn file_tokens(file: &str, source: &str, detector: tokens::Detector) -> (tokens::Read, tokens::Detector) {
-    tokens::file_tokens(file, source, detector).unwrap_or_else(|| leave(&format!("PMD would fail the run on {file}")))
+    let tokenized = crate::engine::guard::file("cpd", file, || tokens::file_tokens(file, source, detector));
+    let tokenized = tokenized.unwrap_or_else(|reason| leave(&format!("{file}: {reason}")));
+    tokenized.unwrap_or_else(|| leave(&format!("PMD would fail the run on {file}")))
 }
 
 /// Every file from a fresh constructor detector in parallel, then in order: a file after one that left a type

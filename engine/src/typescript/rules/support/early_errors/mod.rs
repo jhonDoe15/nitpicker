@@ -53,7 +53,8 @@ pub use syntax::Verdict;
 /// syntax its own checks reject. A file oxc read as a script that ESLint reads as a module is to be parsed again.
 pub fn parsed(file: &ParsedFile) -> Verdict {
     if file.panicked {
-        return Verdict::Refused("the parser gave up".to_string());
+        let too_deep = file.errors.first().filter(|error| *error == crate::engine::guard::TOO_DEEP);
+        return Verdict::Refused(too_deep.cloned().unwrap_or_else(|| "the parser gave up".to_string()));
     }
     if let Some(error) = file.errors.iter().find(|error| !PLACEMENTS.contains(&error.as_str())) {
         return Verdict::Refused(error.clone());

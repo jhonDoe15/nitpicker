@@ -15,7 +15,14 @@ use std::time::Instant;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = engine::guard::start(std::env::args().skip(1).collect()).unwrap_or_else(|problem| fail(&problem));
+    let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(args));
+    if work.map_err(|problem| fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()).is_err() {
+        std::process::exit(101);
+    }
+}
+
+fn run(args: Vec<String>) {
     if args.first().map(String::as_str) == Some("typescript-estree") {
         let text = std::fs::read_to_string(&args[1]).expect("file");
         typescript::with_parsed(&args[1], &text, |file| println!("{}", file.program.to_estree_json(true, true)));
@@ -26,11 +33,7 @@ fn main() {
         return;
     }
     if args.first().map(String::as_str) == Some("typescript-lint") {
-        let args = args[1..].to_vec();
-        let run = std::thread::Builder::new().stack_size(typescript::rules::STACK).spawn(move || typescript_lint(&args));
-        if run.expect("lint thread").join().is_err() {
-            std::process::exit(101);
-        }
+        typescript_lint(&args[1..]);
         return;
     }
     if args.first().map(String::as_str) == Some("typescript-imports") {
@@ -141,10 +144,6 @@ fn main() {
     if !options.audit_calls.is_empty() {
         only = Some(vec!["_CallAudit".into()]);
     }
-    // Generated sources nest expressions thousands deep (one string built from thousands of pieces); the walks
-    // over them recurse, so the workers get a large stack. Only the part that is used takes memory.
-    // The whole run happens inside the pool, so a run of one file gets the large stack too.
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(512 << 20).build().unwrap_or_else(|problem| fail(&format!("no worker threads: {problem}")));
     let language = java::Java;
     if dump {
         let Some(path) = roots.first() else { fail("--dump needs a file") };
@@ -166,7 +165,7 @@ fn main() {
         }
     };
     let listed = started.elapsed();
-    let result = pool.install(|| engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options));
+    let result = engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options);
     let analyzed = started.elapsed();
     let mut report = serde_json::json!({
         "language": language.id(),
@@ -247,12 +246,14 @@ fn typescript_imports(args: &[String]) {
     };
     for (path, display) in &files {
         let file = std::path::Path::new(path);
-        let imports: Vec<_> = modules
-            .sources(file)
-            .iter()
-            .map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) }))
-            .collect();
-        writeln!(sink, "{}", serde_json::json!({ "file": display, "imports": imports })).expect("write");
+        let imports = || -> Vec<_> {
+            modules.sources(file).iter().map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) })).collect()
+        };
+        let line = match engine::guard::file("typescript-imports", display, imports) {
+            Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),
+            Err(reason) => serde_json::json!({ "file": display, "unread": reason }),
+        };
+        writeln!(sink, "{line}").expect("write");
     }
 }
 
