@@ -601,7 +601,13 @@ null,
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 10,
-30
+30,
+null,
+[
+176,
+206,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -610,7 +616,13 @@ null,
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 11,
-20
+20,
+null,
+[
+206,
+226,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -736,7 +748,13 @@ null,
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 8,
-4
+4,
+null,
+[
+62,
+110,
+""
+]
 ],
 [
 "no-compatibility-shim/02.js",
@@ -1354,7 +1372,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 4,
-4
+4,
+null,
+[
+0,
+62,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -1363,7 +1387,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 6,
-32
+32,
+null,
+[
+102,
+134,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -1372,7 +1402,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 8,
-37
+37,
+null,
+[
+159,
+196,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -1381,7 +1417,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 10,
-24
+24,
+null,
+[
+222,
+246,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -2362,7 +2404,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 44,
-31
+31,
+null,
+[
+1676,
+1707,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -2371,7 +2419,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 48,
-4
+4,
+null,
+[
+1736,
+1785,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -2380,7 +2434,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 50,
-24
+24,
+null,
+[
+1809,
+1833,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -2389,7 +2449,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 53,
-29
+29,
+null,
+[
+1844,
+1900,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -2398,7 +2464,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 58,
-30
+30,
+null,
+[
+2036,
+2066,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -2668,7 +2740,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/App.tsx",
@@ -2695,7 +2773,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/components/x.tsx",
@@ -2722,7 +2806,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -2731,7 +2821,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -2758,7 +2854,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/domain/d.ts",
@@ -2776,7 +2878,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/index.ts",
@@ -2794,7 +2902,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/ui/c.tsx",
@@ -2821,7 +2935,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/f/index.tsx",
@@ -2839,7 +2959,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/q/web/a.ts",
@@ -2866,7 +2992,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/z.ts",
@@ -2884,7 +3016,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/lib/a.ts",
@@ -2911,7 +3049,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -2920,7 +3064,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -2938,7 +3088,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/ui/y.ts",
@@ -2965,7 +3121,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/x.ts",
@@ -2992,7 +3154,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
@@ -4071,7 +4239,13 @@ null,
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 10,
-30
+30,
+null,
+[
+176,
+206,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -4080,7 +4254,13 @@ null,
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 11,
-20
+20,
+null,
+[
+206,
+226,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -5913,7 +6093,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 58,
-30
+30,
+null,
+[
+2036,
+2066,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -6183,7 +6369,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/App.tsx",
@@ -6201,7 +6393,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/components/x.tsx",
@@ -6219,7 +6417,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -6228,7 +6432,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -6255,7 +6465,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/domain/d.ts",
@@ -6273,7 +6489,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/index.ts",
@@ -6291,7 +6513,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/ui/c.tsx",
@@ -6309,7 +6537,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/f/index.tsx",
@@ -6327,7 +6561,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/q/web/a.ts",
@@ -6354,7 +6594,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/z.ts",
@@ -6372,7 +6618,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/lib/a.ts",
@@ -6399,7 +6651,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -6408,7 +6666,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -6426,7 +6690,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/ui/y.ts",
@@ -6444,7 +6714,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/x.ts",
@@ -6471,7 +6747,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
