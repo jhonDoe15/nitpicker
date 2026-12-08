@@ -1,6 +1,7 @@
 //! The project's callables: functions, methods, constructors, getters and callbacks passed at module level.
 use super::syntax::*;
 use super::targets::target_site;
+use super::names::may_be_script;
 use super::types::{Scoped, scoped_statements};
 use super::{At, Cx, Found, Site};
 use crate::typescript::types::nodes::ROOT;
@@ -14,6 +15,24 @@ fn reserve(cx: &mut Cx, candidate: String) -> String {
     if *count == 1 { candidate } else { format!("{candidate}~{count}") }
 }
 
+/// Whether the symbol a callable declares may have another declaration that is a callable: an overload, the
+/// other accessor of a pair, or a merge across files or namespaces. A function of a module, or a method of a
+/// class, whose name no sibling repeats has none.
+fn may_have_other_closures(t: T, node: u32, path: &str) -> bool {
+    if [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| path.ends_with(extension)) {
+        return true;
+    }
+    let Some(parent) = t.parent(node) else { return true };
+    let (siblings, closed) = match t.kind(node) {
+        K::FUNCTION_DECLARATION if parent == ROOT => (t.listed(ROOT, "statements"), !may_be_script(t)),
+        K::FUNCTION_DECLARATION => (t.listed(parent, "statements"), t.kind(parent) == K::BLOCK),
+        K::METHOD_DECLARATION | K::GET_ACCESSOR | K::SET_ACCESSOR => (t.listed(parent, "members"), is_class_like(t.kind(parent))),
+        _ => return true,
+    };
+    let name = member_name(t, node);
+    !closed || name.is_none() || siblings.into_iter().any(|other| other != node && is_closure(t.kind(other)) && member_name(t, other) == name)
+}
+
 fn register(cx: &mut Cx, site: Site) -> Found<usize> {
     let index = cx.registry.sites.len();
     let node = site.node;
@@ -23,7 +42,7 @@ fn register(cx: &mut Cx, site: Site) -> Found<usize> {
     cx.registry.sites.push(site);
     cx.registry.site_by_node.insert(node, index);
     let table = cx.table(node.file);
-    if let Some(name) = name_of(&table, node.node) {
+    if let Some(name) = name_of(&table, node.node).filter(|_| may_have_other_closures(&table, node.node, cx.path(node.file))) {
         let symbol = cx.symbol(At { file: node.file, node: name })?;
         for declaration in cx.declarations(symbol.as_deref())? {
             if is_closure(cx.kind(declaration)) {

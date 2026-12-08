@@ -4,6 +4,7 @@
 //! published and turns the facts into findings.
 mod calls;
 mod decisions;
+mod names;
 mod sites;
 mod syntax;
 mod targets;
@@ -100,6 +101,7 @@ pub struct Registry {
     pub field_names: HashSet<String>,
     pub enum_cases: HashSet<String>,
     pub constant_names: HashSet<String>,
+    pub names: names::Names,
     pub held_by_constant: HashMap<At, Rc<Vec<usize>>>,
 }
 
@@ -243,7 +245,9 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     }
     for file in &files {
         let table = cx.table(*file);
-        cx.registry.constant_names.extend(calls::constant_names_of(&table));
+        let constants = calls::constant_names_of(&table);
+        cx.registry.constant_names.extend(constants.iter().cloned());
+        names::add_constants(&mut cx, *file, constants);
     }
     types::collect(&mut cx, &files)?;
     types::index(&mut cx);

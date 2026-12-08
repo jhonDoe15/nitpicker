@@ -281,6 +281,7 @@ pub fn collect(cx: &mut Cx, files: &[u32]) -> Found<()> {
 pub fn index(cx: &mut Cx) {
     let registry = &mut cx.registry;
     for entry in &registry.entries {
+        registry.names.entries.insert(entry.name.clone());
         if entry.node_kind == K::CLASS_DECLARATION {
             registry.class_names.insert(entry.name.clone());
         }
