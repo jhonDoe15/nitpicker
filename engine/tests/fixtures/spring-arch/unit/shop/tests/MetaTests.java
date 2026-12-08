@@ -31,10 +31,14 @@ class OuterHolder {
   @SpringBootTest
   static class NestedBootTest {}
 
-  @SpringBootTest
-  abstract static class NestedAbstract {}
-
   void anonymous() {
     new Object() {};
   }
 }
+
+class AbstractHolder {
+  @SpringBootTest
+  abstract static class NestedAbstract {}
+}
+
+class StubBaseTest extends org.example.testing.ContextBase {}

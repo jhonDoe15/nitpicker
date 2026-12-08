@@ -33,27 +33,28 @@ pub type TestClasses = HashMap<String, CompiledClass>;
 pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &mut Vec<Found>) {
     for (name, class) in unit {
         if is_concrete_class(class) && starts_context(classes, unit, name) {
-            add(sink, unit, PLACEMENT, name);
+            add(sink, classes, unit, PLACEMENT, name);
         }
     }
     for tests in [unit, other] {
         for (name, class) in tests {
             if dirties_context(classes, tests, name, class) {
-                add(sink, tests, DIRTIES_CONTEXT, name);
+                add(sink, classes, tests, DIRTIES_CONTEXT, name);
             }
         }
     }
 }
 
-/// `Found.add` for a test class: the outermost class around it in its group, with that class's source file.
-fn add(sink: &mut Vec<Found>, tests: &TestClasses, rule: &'static str, origin: &str) {
-    let mut owner = origin;
+/// `Found.add` for a test class: the outermost class around it, looked up in its group first, with that class's
+/// source file.
+fn add(sink: &mut Vec<Found>, classes: &Classes, tests: &TestClasses, rule: &'static str, origin: &str) {
+    let mut owner = origin.to_string();
     let mut seen = HashSet::new();
-    while let Some(outer) = tests.get(owner).and_then(|class| class.outer.as_deref()).filter(|_| seen.insert(owner)) {
+    while let Some(outer) = lookup(classes, tests, &owner).and_then(|class| class.outer.clone()).filter(|_| seen.insert(owner.clone())) {
         owner = outer;
     }
-    let file_name = tests.get(owner).and_then(|class| class.source_file.clone()).unwrap_or_default();
-    sink.push(Found { rule, class_name: owner.to_string(), file_name, detail: String::new() });
+    let file_name = lookup(classes, tests, &owner).and_then(|class| class.source_file.clone()).unwrap_or_default();
+    sink.push(Found { rule, class_name: owner, file_name, detail: String::new() });
 }
 
 fn lookup<'a>(classes: &'a Classes, tests: &'a TestClasses, name: &str) -> Option<&'a CompiledClass> {

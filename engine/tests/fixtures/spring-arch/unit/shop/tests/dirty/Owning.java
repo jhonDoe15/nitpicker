@@ -93,3 +93,24 @@ class OtherClassConfig {
   @TestConfiguration
   static class Extra {}
 }
+
+@DirtiesContext(classMode = ClassMode.AFTER_CLASS)
+class AfterClassTest {
+  @MockBean Object service;
+}
+
+@DirtiesContext
+class LocalConfigurationTest {
+  void setUp() {
+    @TestConfiguration
+    class Local {}
+  }
+}
+
+@DirtiesContext
+class DeepConfigurationTest {
+  static class Middle {
+    @TestConfiguration
+    static class Inner {}
+  }
+}
