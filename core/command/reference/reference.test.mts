@@ -147,6 +147,14 @@ describe('nitpicker explain', () => {
     );
   });
 
+  it('names the React version a rule applies from', () => {
+    const { stdout } = run(['explain', 'react-x/refs']);
+
+    expect(lineOf(stdout, 'Scope')).toBe(
+      'Scope: A TypeScript or JavaScript project with React: react in package.json or react.enabled. Only from React 18: off when the installed react (or, when none is installed, the declared range) is older.',
+    );
+  });
+
   it('describes a rule named without its tool and a family of rules by the name a finding prints', () => {
     expect(run(['explain', 'F401']).stdout.split('\n')[0]).toBe('ruff/F401');
     expect(run(['explain', 'mypy/attr-defined']).stdout.split('\n')[0]).toBe('mypy/<error code>');
