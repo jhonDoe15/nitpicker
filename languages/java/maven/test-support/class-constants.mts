@@ -15,3 +15,35 @@ export function u16(...values: number[]): Buffer {
   }
   return buffer;
 }
+
+export function classFile({
+  sourceFile,
+  withMember = true,
+}: {
+  readonly sourceFile?: string;
+  readonly withMember?: boolean;
+}): Buffer {
+  const constants = [
+    utf8('demo/Sample'),
+    Buffer.concat([Buffer.from([7]), u16(1)]),
+    Buffer.concat([Buffer.from([5]), Buffer.alloc(8)]),
+    utf8('SourceFile'),
+    utf8(sourceFile ?? 'unused'),
+    utf8('field'),
+    utf8('I'),
+  ];
+  const slots = 1 + 1 + 1 + 2 + 1 + 1 + 1;
+  const field = u16(0, 7, 8, 0);
+  return Buffer.concat([
+    Buffer.from([0xca, 0xfe, 0xba, 0xbe]),
+    u16(0, 65, slots + 1),
+    ...constants,
+    u16(0x21, 2, 0, 0),
+    withMember ? u16(1) : u16(0),
+    ...(withMember ? [field] : []),
+    u16(0),
+    sourceFile === undefined
+      ? u16(0)
+      : Buffer.concat([u16(1), u16(5), Buffer.from([0, 0, 0, 2]), u16(6)]),
+  ]);
+}

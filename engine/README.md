@@ -86,6 +86,23 @@ tree). It ignores the type annotations, type arguments and decorators it does no
 same code (spacing, quotes and parentheses aside). `$X: string` takes a name with that type. Bindings made inside
 `not` are dropped; a `where` or `report` uses the bindings of the first way the match succeeded.
 
+## What runs on the engine, per tool
+
+With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps
+also need a JDK with a `jmods` folder or a readable `lib/modules` for PMD, Error Prone and SpotBugs. Each row below assumes the engine is found.
+
+| Tool | On the engine | The tool still starts when | Why |
+| --- | --- | --- | --- |
+| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/pmd-rule-parts.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a ruleset fails to load, the engine fails or hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
+| CPD | the whole duplicate search (`cpd.xml`) | the engine fails or writes no report | none left |
+| Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, the engine fails, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
+| StructureMetrics | `structure.json` and `classes.json` | the engine fails or declines the module | none left |
+| Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port |
+| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
+| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
+| jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
+
 ## In a Java run
 
 The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD does and splits them
@@ -119,9 +136,12 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 - The engine reads class declarations (supertypes, setter-like methods) from the whole compile class path, but
   SpotBugs only loads the entries it is given. `--spotbugs-classpath <file>` lists those entries; a class whose
   winning entry is not among them is hidden from the SpotBugs patterns (a source class of the same name replaces
-  it). Without the flag every entry is visible. So far the mutability reads (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`,
-  `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`) use that second view: a hidden type is not mutable and a superclass
-  walk stops at a hidden class. `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
+  it). Without the flag every entry is visible. Eight pattern families use that second view: mutability
+  (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`; a hidden type is not mutable and a
+  superclass walk stops at a hidden class), equals and method hiding, clone / iterator / map iterator / calendar,
+  comparator and serializable, null-return marks and annotation retention, casts and singletons, unread fields and
+  `NM_CLASS_NOT_EXCEPTION`, and the taint sink walk. The other families still read the whole compile class path
+  (#3032). `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
   the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
   platform, when the engine fails, or when the JDK has neither a `jmods` folder nor a readable `lib/modules`.
@@ -325,8 +345,6 @@ name; the engine reads only what the annotated class file writes.
 ## Not done yet
 
 - `tests/rules/all.json` is generated but checked in; a Java run builds its rule list from the rulesets.
-- The rules PMD implements in Java (#2031) still run in PMD. A Java run does not start the engine's Error
-  Prone, NullAway and SpotBugs checks yet.
 - The JDK classes are read from `jmods`, or from `lib/modules` when a JDK has no `jmods` (the class files there are
   the same bytes, besides a few that jlink writes). The engine exits with an error when `lib/modules` holds compressed
   class files, and the tools run everything.
@@ -2355,8 +2373,8 @@ DMI_COLLECTION_OF_URLS:
 DMI_BLOCKING_METHODS_ON_URL: `equals(Object)` or `hashCode()` called on a receiver declared `java.net.URL`
 (`((Object) url).equals(…)` and `Objects.equals` are not); one finding per method and called method.
 
-Methods of enum constant bodies count like those of anonymous classes. Known gap (#2668): SpotBugs
-types a `final` field initialised with `null` as `Object`, which the engine does not.
+Methods of enum constant bodies count like those of anonymous classes. A `final` field initialised with `null`
+counts as no `URL`, as in SpotBugs, which types such a field by its `null` value.
 
 On the six comparison code bases, SARIF results, same / missed / extra: Nacos 2 / 0 / 0 (two blocking calls),
 the others 0 / 0 / 0.
@@ -2491,9 +2509,8 @@ runs first gave it one (a field initializer or initializer block before the use,
 - DMI_USELESS_SUBSTRING, DMI_MISLEADING_SUBSTRING: `substring(0)` written against `String`, or `StringBuilder` and
   `StringBuffer`; priority 2.
 - Constants of `final` fields are folded from the type index and, for `byte`, `long`, `double` and other fields
-  the index has no value for, from their declaration in the same file, also through a local stored once;
-  constants declared in another source file are not (#2690), nor folded expressions such as `"x" + 1` or
-  `cond ? a : b` (#2695, #2696).
+  the index has no value for, from their declaration in the same file or in another source file, also through a
+  local stored once. Folded expressions such as `"x" + 1`, `ROOT + 1` and `cond ? a : b` are folded too.
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
 ### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
@@ -2579,7 +2596,7 @@ these DumbMethods no longer runs in SpotBugs.
   field) sets it; a field Lombok may set (`@Setter`, `@Data`, `@Builder` and the like) is not followed. A parameter
   holds an unknown value until a store that always runs; a store on the other arm of an `if` does not count.
   SpotBugs also follows other fields across the whole run; the engine does not (#2719).
-  Compound stores to a local (`i += 2`, `i++`) end what is known (#2720); a field holding `System.out` is named
+  Compound stores to a local (`i += 2`, `i++`) keep what is known; a field holding `System.out` is named
   by its declared type (#2721).
 - NP_IMMEDIATE_DEREFERENCE_OF_READLINE: a call written against `String` with no arguments right on the result of
   `readLine()` returning `String`; priority 2, once per method.

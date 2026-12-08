@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { collectJavaFindings } from '../../../adapters/java-diff.mts';
 import { HOSTS_OFF_VARIABLE, TRACE_VARIABLE } from '../config/host-environment.config.mts';
 import {
@@ -38,6 +39,12 @@ const JAVA_TOOLS = [
   'javac',
   'jdeps',
 ];
+const ENGINE_TOOLS = ['net.sourceforge.pmd.cli.PmdCli', 'CpdReport', 'StructureMetrics'];
+const engineOn = findEngine(process.env) !== undefined;
+const JAVA_STARTED = engineOn
+  ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))
+  : JAVA_TOOLS;
+const JAVA_SKIPPED = engineOn ? ENGINE_TOOLS : [];
 const KOTLIN_TOOLS = ['io.gitlab.arturbosch.detekt.cli.Main', 'nitpicker.kotlinpsi.KotlinPsi'];
 const KOTLIN_MODULES = 2;
 const DUPLICATE_REPORTS =
@@ -102,13 +109,25 @@ function tracePath(preset: string): string {
 }
 
 const CASES = [
-  { preset: 'java', project: javaProject, tools: JAVA_TOOLS, modules: JAVA_MODULES.length },
-  { preset: 'kotlin', project: kotlinProject, tools: KOTLIN_TOOLS, modules: KOTLIN_MODULES },
+  {
+    preset: 'java',
+    project: javaProject,
+    tools: JAVA_STARTED,
+    skipped: JAVA_SKIPPED,
+    modules: JAVA_MODULES.length,
+  },
+  {
+    preset: 'kotlin',
+    project: kotlinProject,
+    tools: KOTLIN_TOOLS,
+    skipped: [],
+    modules: KOTLIN_MODULES,
+  },
 ];
 
 describe.skipIf(!enabled).each(CASES)(
   'the shared tool JVMs of a Gradle build with $preset subprojects',
-  ({ preset, project, tools, modules }) => {
+  ({ preset, project, tools, skipped, modules }) => {
     let root: string;
     let fresh: Run;
     let hosted: Run;
@@ -126,6 +145,7 @@ describe.skipIf(!enabled).each(CASES)(
       expect(hosted.reports).toEqual(fresh.reports);
       expect(hosted.findings).toEqual(fresh.findings);
       expect(hostedEvery(traceLines(preset), tools, modules)).toEqual(tools.map(() => true));
+      expect(hostedEvery(traceLines(preset), skipped, 1)).toEqual(skipped.map(() => false));
       expect(otherOutcomes(traceLines(preset))).toEqual([]);
     });
   },

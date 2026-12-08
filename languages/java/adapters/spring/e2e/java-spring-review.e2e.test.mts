@@ -22,6 +22,8 @@ import {
   stableConsoleEmitters,
 } from '../__tests__/spring-project.mts';
 
+const environment = { ...process.env };
+
 type Runs = { markers: string[]; gradle: JavaFinding[]; maven: JavaFinding[] };
 
 const appendSentence: (message: string, route: string) => string = appendUntyped;
@@ -71,12 +73,12 @@ describe.skipIf(!enabled)('Review rules on Gradle and Maven builds of a Spring p
   beforeAll(() => {
     const gradleProject = copyWithout('pom.xml');
     runs.markers = markedReviewViolations(gradleProject);
-    runs.gradle = [...collectJavaFindings(gradleProject, { gradle, policy: {} })];
+    runs.gradle = [...collectJavaFindings(gradleProject, { gradle, policy: {}, environment })];
   }, 300_000);
 
   beforeAll(() => {
     const mavenProject = copyWithout('build.gradle', 'settings.gradle');
-    runs.maven = [...collectJavaFindings(mavenProject, { maven, policy: {} })];
+    runs.maven = [...collectJavaFindings(mavenProject, { maven, policy: {}, environment })];
   }, 300_000);
 
   afterAll(() => {
