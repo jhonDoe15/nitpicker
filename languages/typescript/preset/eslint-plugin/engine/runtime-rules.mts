@@ -1,3 +1,4 @@
+import { optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
@@ -29,4 +30,5 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
+  ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
 ];

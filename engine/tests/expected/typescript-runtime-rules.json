@@ -4237,5 +4237,365 @@
   "This callback resolves the promise without checking its error argument `parseError`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (parseError) { reject(parseError); return; }`, or use `util.promisify`, which rejects on the error by itself.",
   1,
   144
+ ],
+ [
+  "timeout-abandons-operation/38.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  64
+ ],
+ [
+  "timeout-abandons-operation/39.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/40.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  42,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  55
+ ],
+ [
+  "timeout-abandons-operation/41.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  45,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `paymentGateway.charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  73
+ ],
+ [
+  "timeout-abandons-operation/42.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  86,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  99
+ ],
+ [
+  "timeout-abandons-operation/43.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  57
+ ],
+ [
+  "timeout-abandons-operation/44.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/45.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  53,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  61
+ ],
+ [
+  "timeout-abandons-operation/45.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  63,
+  "`Promise.race` with `rejectAfter(...)` does not stop `notify`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  71
+ ],
+ [
+  "timeout-abandons-operation/46.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/46.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  55,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  64
+ ],
+ [
+  "timeout-abandons-operation/47.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  73,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  86
+ ],
+ [
+  "timeout-abandons-operation/48.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/49.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  83,
+  "`Promise.race` with `setTimeout` from `node:timers/promises` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  96
+ ],
+ [
+  "timeout-abandons-operation/50.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  78,
+  "`Promise.race` with `once(AbortSignal.timeout(...), \"abort\")` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  91
+ ],
+ [
+  "timeout-abandons-operation/51.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  83,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  96
+ ],
+ [
+  "timeout-abandons-operation/52.ts",
+  "nitpicker/timeout-abandons-operation",
+  3,
+  45,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`, and this call leaves out its `signal` parameter, so it keeps running after the timeout wins and a retry overlaps it. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  3,
+  58
+ ],
+ [
+  "timeout-abandons-operation/53.ts",
+  "nitpicker/timeout-abandons-operation",
+  3,
+  45,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`, and this call leaves out its `abort` parameter, so it keeps running after the timeout wins and a retry overlaps it. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  3,
+  58
+ ],
+ [
+  "timeout-abandons-operation/54.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  74
+ ],
+ [
+  "timeout-abandons-operation/55.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/56.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  67
+ ],
+ [
+  "timeout-abandons-operation/57.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  52,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  72
+ ],
+ [
+  "timeout-abandons-operation/58.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  52,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  72
+ ],
+ [
+  "timeout-abandons-operation/59.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  43,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  54
+ ],
+ [
+  "timeout-abandons-operation/60.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  47,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  62
+ ],
+ [
+  "timeout-abandons-operation/61.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  43,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  54
+ ],
+ [
+  "timeout-abandons-operation/62.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  47,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  62
+ ],
+ [
+  "timeout-abandons-operation/63.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  46,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/64.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  46,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/65.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  68,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  81
+ ],
+ [
+  "timeout-abandons-operation/66.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  53,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  66
+ ],
+ [
+  "timeout-abandons-operation/67.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  53,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  66
+ ],
+ [
+  "timeout-abandons-operation/68.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  53,
+  "This promise settles only from the callback passed to `sendPayment`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/68.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  65,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  85
+ ],
+ [
+  "timeout-abandons-operation/69.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  69,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  82
+ ],
+ [
+  "timeout-abandons-operation/70.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  51,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  59
+ ],
+ [
+  "timeout-abandons-operation/70.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  62,
+  "`Promise.race` with `rejectAfter(...)` does not stop `invoice`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  71
+ ],
+ [
+  "timeout-abandons-operation/71.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  100,
+  "`Promise.race` with `setTimeout` from `node:timers/promises` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  113
+ ],
+ [
+  "timeout-abandons-operation/72.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `timeoutAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/73.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `failAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
  ]
 ]

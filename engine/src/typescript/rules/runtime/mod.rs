@@ -14,6 +14,7 @@ mod lifecycles;
 mod lifetimes;
 mod processes;
 mod registrations;
+mod races;
 mod registry;
 mod release;
 mod time;
@@ -52,4 +53,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("require-jvm-heap-goal", child_heaps::require_jvm_heap_goal::check),
     ("require-process-timeout", processes::timeouts::require_process_timeout::check),
     ("require-promise-reject", executors::require_promise_reject::check),
+    ("timeout-abandons-operation", races::timeout_abandons_operation::check),
 ];

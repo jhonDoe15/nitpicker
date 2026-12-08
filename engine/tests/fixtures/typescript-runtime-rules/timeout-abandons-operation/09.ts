@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+const OPTIONS = { signal: AbortSignal.timeout(5) }; export const run = () => Promise.race([sendPayment(OPTIONS), rejectAfter(10)]);

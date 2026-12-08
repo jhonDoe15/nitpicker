@@ -1,6 +1,6 @@
 //! `require-http-timeout`: an outbound HTTP call with no timeout, its client's defaults and the project's
 //! defaults left aside.
-mod clients;
+pub mod clients;
 mod fix;
 
 use self::clients::{AXIOS, ClientScope, Found, axios_position, created_instance};
