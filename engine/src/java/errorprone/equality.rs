@@ -5,6 +5,7 @@ use super::operators::operator;
 use super::parts::arguments;
 use super::qualify::qualify;
 use super::Context;
+use super::flow_nullness::{self, Answer, Nullness};
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::parent;
 use crate::java::types::expr::unwrap;
@@ -38,7 +39,7 @@ pub fn known_non_null(context: &Context, expression: Node) -> bool {
         | "hex_floating_point_literal" | "character_literal" | "true" | "false" => true,
         "binary_expression" | "instanceof_expression" | "unary_expression" | "update_expression" => true,
         "class_literal" => true,
-        "identifier" => super::flow_nullness::non_null_variable(context, expression),
+        "identifier" => super::flow_nullness_old::non_null_variable(context, expression),
         "method_invocation" => {
             let Some(call) = context.resolver.resolve_call(expression) else { return false };
             if matches!(call.method.returns, Type::Primitive(_)) {
@@ -85,11 +86,12 @@ fn or_statement_fix(context: &Context, tree: Node, lhs: Node, rhs: Node) -> Opti
     None
 }
 
-/// The fixes of `AbstractReferenceEquality.addFixes`.
-pub fn equality_fixes(context: &Context, tree: Node) -> Vec<Fix> {
-    let (Some(mut lhs), Some(mut rhs), Some(op)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right"), operator(tree)) else { return Vec::new() };
+/// The fixes of `AbstractReferenceEquality.addFixes`: `Objects.equals` when the left side (after a constant moves to the
+/// front) may be null, `equals` when it may be non-null. `None` when the nullness analysis is not sure of it.
+pub fn equality_fixes(context: &Context, tree: Node) -> Option<Vec<Fix>> {
+    let (Some(mut lhs), Some(mut rhs), Some(op)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right"), operator(tree)) else { return Some(Vec::new()) };
     if let Some(fix) = or_statement_fix(context, tree, lhs, rhs) {
-        return vec![fix];
+        return Some(vec![fix]);
     }
     if constant(context, lhs).is_none() && constant(context, rhs).is_some() {
         std::mem::swap(&mut lhs, &mut rhs);
@@ -97,15 +99,17 @@ pub fn equality_fixes(context: &Context, tree: Node) -> Vec<Fix> {
     let prefix = if context.text(op) == "!=" { "!" } else { "" };
     let (left, right) = (context.text(lhs), context.text(rhs));
     let (start, end) = (tree.start_byte(), tree.end_byte());
-    let non_null = known_non_null(context, lhs);
+    let Answer::Known(nullness) = flow_nullness::nullness(context, lhs) else { return None };
     let mut fixes = Vec::new();
-    if !non_null {
+    if nullness != Nullness::NonNull {
         let objects = qualify(context, tree, "java.util.Objects");
         fixes.push(Fix::replace(start, end, format!("{prefix}{objects}.equals({left}, {right})")).with_imports());
     }
-    let shown = if lhs.kind() == "binary_expression" { format!("({left})") } else { left.to_string() };
-    fixes.push(Fix::replace(start, end, format!("{prefix}{shown}.equals({right})")));
-    fixes
+    if nullness != Nullness::Null {
+        let shown = if lhs.kind() == "binary_expression" { format!("({left})") } else { left.to_string() };
+        fixes.push(Fix::replace(start, end, format!("{prefix}{shown}.equals({right})")));
+    }
+    Some(fixes)
 }
 
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
@@ -117,6 +121,6 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     if left.kind() == "null_literal" || right.kind() == "null_literal" || !boxed(context, left) || !boxed(context, right) {
         return;
     }
-    let fixes = equality_fixes(context, node);
+    let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };
     context.report_fixed("BoxedPrimitiveEquality", node, op.start_byte(), BOXED, &fixes);
 }

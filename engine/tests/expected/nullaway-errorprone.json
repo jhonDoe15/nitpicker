@@ -854,6 +854,8 @@
 ["nullarg/Forms.java", 256, 18, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
 ["nullarg/Unions.java", 9, 18, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
 ["nullarg/Unions.java", 17, 18, "[NullAway] passing @Nullable parameter 'null' where @NonNull is required"],
+["nullflow/Flow.java", 8, 21, "[NullAway] assigning @Nullable expression to @NonNull field"],
+["nullflow/Flow.java", 9, 8, "[NullAway] @NonNull field 'next' not initialized"],
 ["org/hamcrest/CoreMatchers.java", 9, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["org/hamcrest/CoreMatchers.java", 13, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["org/hamcrest/CoreMatchers.java", 17, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],

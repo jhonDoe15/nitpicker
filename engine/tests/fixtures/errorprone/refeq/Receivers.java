@@ -4,7 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** ReferenceEquality where the engine cannot prove the left side is not null: it hands the file back. The fix names `Objects.equals` unless the left side is certain not to be null. */
+/** ReferenceEquality on left sides whose nullness depends on the dataflow: the fix names `Objects.equals` unless the left side is certain not to be null. */
 class Receivers {
   static final Receivers NOTHING = null;
   final Receivers own = new Receivers();
