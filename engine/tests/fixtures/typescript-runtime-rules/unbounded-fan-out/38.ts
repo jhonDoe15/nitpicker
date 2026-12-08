@@ -1,0 +1,1 @@
+import axios from "axios"; await Promise.all(urls.map((url) => axios.defaults.headers.get(url)));

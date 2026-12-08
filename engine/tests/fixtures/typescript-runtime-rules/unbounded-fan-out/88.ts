@@ -1,0 +1,1 @@
+import amqp from "amqplib"; const channel = await (await amqp.connect(url)).createChannel(); await Promise.all(jobs.map((job) => channel.sendToQueue("q", job)));

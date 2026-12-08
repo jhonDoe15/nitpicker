@@ -1,0 +1,1 @@
+import OpenAI from "openai"; const ai = new OpenAI(); await Promise.all(prompts.map((p) => ai.chat.completions.create({ model: "m", messages: [p] })));

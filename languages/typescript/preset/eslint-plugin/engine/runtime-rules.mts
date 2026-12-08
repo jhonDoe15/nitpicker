@@ -36,4 +36,5 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
   ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
+  ['unbounded-fan-out', {}],
 ];

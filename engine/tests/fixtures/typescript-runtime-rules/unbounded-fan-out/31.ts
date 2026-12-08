@@ -1,0 +1,1 @@
+export function run(urls, limit) { return Promise.all(urls.map((url) => limit(() => fetch(url)))); }

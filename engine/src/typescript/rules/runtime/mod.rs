@@ -4,6 +4,7 @@ mod backoff;
 mod batches;
 mod cancellation;
 mod child_heaps;
+mod concurrency;
 mod cleanup;
 mod debounce;
 mod descriptors;
@@ -65,4 +66,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("require-process-timeout", processes::timeouts::require_process_timeout::check),
     ("require-promise-reject", executors::require_promise_reject::check),
     ("timeout-abandons-operation", races::timeout_abandons_operation::check),
+    ("unbounded-fan-out", concurrency::unbounded_fan_out::check),
 ];

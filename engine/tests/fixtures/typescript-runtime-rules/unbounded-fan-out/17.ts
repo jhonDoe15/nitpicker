@@ -1,0 +1,1 @@
+export async function run(urls, size) { for (let i = 0; i < urls.length; i += size) { await Promise.all(urls.slice(i, i + size).map((url) => fetch(url))); } }

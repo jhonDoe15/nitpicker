@@ -5236,5 +5236,473 @@
   "`Promise.race` with `failAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
   2,
   53
+ ],
+ [
+  "unbounded-fan-out/100.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  57
+ ],
+ [
+  "unbounded-fan-out/101.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Object.keys(table)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  63
+ ],
+ [
+  "unbounded-fan-out/102.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  62,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  104
+ ],
+ [
+  "unbounded-fan-out/103.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  65,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  124
+ ],
+ [
+  "unbounded-fan-out/104.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  37,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  96
+ ],
+ [
+  "unbounded-fan-out/105.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls.slice(0, urls.length - 1)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  75
+ ],
+ [
+  "unbounded-fan-out/106.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `limit ? urls.slice(0, limit) : urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  82
+ ],
+ [
+  "unbounded-fan-out/107.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  33,
+  "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  64
+ ],
+ [
+  "unbounded-fan-out/108.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  33,
+  "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  97
+ ],
+ [
+  "unbounded-fan-out/109.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  30,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  72
+ ],
+ [
+  "unbounded-fan-out/110.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  45,
+  "Promise.all starts fetch() for every element of `page.urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  92
+ ],
+ [
+  "unbounded-fan-out/110.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `pages` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/60.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  61,
+  "Promise.all starts ai.chat.completions.create() for every element of `prompts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  137
+ ],
+ [
+  "unbounded-fan-out/61.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  52,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/62.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls.slice()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  57
+ ],
+ [
+  "unbounded-fan-out/63.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  37,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  97
+ ],
+ [
+  "unbounded-fan-out/64.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  35,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/65.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Array.from(urls)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  61
+ ],
+ [
+  "unbounded-fan-out/66.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  84,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  166
+ ],
+ [
+  "unbounded-fan-out/67.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  40,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  93
+ ],
+ [
+  "unbounded-fan-out/68.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  51,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  125
+ ],
+ [
+  "unbounded-fan-out/69.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  78,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  146
+ ],
+ [
+  "unbounded-fan-out/70.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  139,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  157
+ ],
+ [
+  "unbounded-fan-out/71.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  26,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  62
+ ],
+ [
+  "unbounded-fan-out/72.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  63,
+  "Promise.all starts redis.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  129
+ ],
+ [
+  "unbounded-fan-out/73.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  106,
+  "Promise.all starts redis.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  172
+ ],
+ [
+  "unbounded-fan-out/74.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  76,
+  "Promise.all starts client.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  143
+ ],
+ [
+  "unbounded-fan-out/75.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  36,
+  "Promise.all starts fetchy() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  79
+ ],
+ [
+  "unbounded-fan-out/76.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  49
+ ],
+ [
+  "unbounded-fan-out/77.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.allSettled starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  114
+ ],
+ [
+  "unbounded-fan-out/78.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  34,
+  "Promise.all starts axios.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  90
+ ],
+ [
+  "unbounded-fan-out/79.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  80,
+  "Promise.all starts api.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  121
+ ],
+ [
+  "unbounded-fan-out/80.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  35,
+  "Promise.all starts web.default() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  83
+ ],
+ [
+  "unbounded-fan-out/81.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  30,
+  "Promise.all starts got() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  77
+ ],
+ [
+  "unbounded-fan-out/82.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  39,
+  "Promise.all starts axios.get() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  85
+ ],
+ [
+  "unbounded-fan-out/83.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  41,
+  "Promise.all starts request() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  85
+ ],
+ [
+  "unbounded-fan-out/84.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  43,
+  "Promise.all starts fetchJson() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  89
+ ],
+ [
+  "unbounded-fan-out/85.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  101,
+  "Promise.all starts s3.send() for every element of `keys` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  176
+ ],
+ [
+  "unbounded-fan-out/86.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  87,
+  "Promise.all starts sqs.send() for every element of `jobs` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  132
+ ],
+ [
+  "unbounded-fan-out/87.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  83,
+  "Promise.all starts producer.send() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  167
+ ],
+ [
+  "unbounded-fan-out/88.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  100,
+  "Promise.all starts channel.sendToQueue() for every element of `jobs` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  161
+ ],
+ [
+  "unbounded-fan-out/89.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  61,
+  "Promise.all starts ai.chat.completions.create() for every element of `prompts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  151
+ ],
+ [
+  "unbounded-fan-out/90.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  95,
+  "Promise.all starts load() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  136
+ ],
+ [
+  "unbounded-fan-out/91.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  101,
+  "Promise.all starts leaf() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  127
+ ],
+ [
+  "unbounded-fan-out/92.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  79,
+  "Promise.all starts this.one() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  124
+ ],
+ [
+  "unbounded-fan-out/93.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  108,
+  "Promise.all starts this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  155
+ ],
+ [
+  "unbounded-fan-out/94.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  120,
+  "Promise.all starts this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  167
+ ],
+ [
+  "unbounded-fan-out/95.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  109,
+  "Promise.all starts api.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  150
+ ],
+ [
+  "unbounded-fan-out/96.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  52,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  70
+ ],
+ [
+  "unbounded-fan-out/97.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  77,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  95
+ ],
+ [
+  "unbounded-fan-out/98.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  77,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  95
+ ],
+ [
+  "unbounded-fan-out/99.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  54
  ]
 ]

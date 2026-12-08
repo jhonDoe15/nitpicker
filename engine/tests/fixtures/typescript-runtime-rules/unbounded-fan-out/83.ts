@@ -1,0 +1,1 @@
+import { request } from "undici"; await Promise.all(urls.map((url) => request(url)));

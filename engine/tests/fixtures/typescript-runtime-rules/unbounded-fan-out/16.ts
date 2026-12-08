@@ -1,0 +1,1 @@
+await Promise.all(rows.map((row) => db.load(row.id)));

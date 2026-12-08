@@ -1,0 +1,1 @@
+import { SQSClient } from "@aws-sdk/client-sqs"; const sqs = new SQSClient({}); await Promise.all(jobs.map((job) => sqs.send(job)));
