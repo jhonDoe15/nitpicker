@@ -137,8 +137,7 @@ fn declared_type_node(cx: &mut Cx, file: u32, value: u32) -> Found<Option<At>> {
 
 fn entry_of_value(cx: &mut Cx, file: u32, value: u32) -> Found<Option<usize>> {
     let type_node = declared_type_node(cx, file, value)?;
-    let kind = cx.type_at(At { file, node: value })?;
-    entry_of_node_or_type(cx, type_node, kind.as_deref())
+    entry_of_node_or_type(cx, type_node, |cx| cx.type_at(At { file, node: value }))
 }
 
 fn field_subject(cx: &mut Cx, scope: &Scope, value: u32) -> Found<Option<String>> {
