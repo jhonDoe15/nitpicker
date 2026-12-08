@@ -40,6 +40,8 @@ export const PORTED_RULES: ReadonlySet<string> = new Set(
     'codestyle.LocalVariableNamingConventionsRule',
     'codestyle.MethodNamingConventionsRule',
     'codestyle.UnnecessaryConstructorRule',
+    'codestyle.UnnecessaryFullyQualifiedNameRule',
+    'codestyle.UnnecessaryImportRule',
     'codestyle.UnnecessaryLocalBeforeReturnRule',
     'codestyle.UnnecessaryModifierRule',
     'codestyle.UnnecessaryReturnRule',

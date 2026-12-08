@@ -9,6 +9,7 @@ mod errorprone;
 mod exceptions;
 mod flow;
 mod frameworks;
+mod imports;
 mod lambdas;
 mod logging;
 mod loops;
@@ -45,7 +46,8 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| naming::port(name))
         .or_else(|| shape::port(name))
         .or_else(|| redundant::port(name))
-        .or_else(|| lambdas::port(name)) {
+        .or_else(|| lambdas::port(name))
+        .or_else(|| imports::port(name)) {
         return Some(found);
     }
     match category {
