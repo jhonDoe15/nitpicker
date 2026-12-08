@@ -1,0 +1,96 @@
+import path from 'node:path';
+import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
+import { folderCasing as untypedFolderCasing } from '../../../../conventions/file-name-casing.mts';
+import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';
+import { siblingNames } from '../../rules/naming/file-name-casing.mts';
+import { nearestManifest } from '../../rules/dependencies/package-manifest.mts';
+import { isTestSupportFile } from '../../rules/dependencies/test-support.mts';
+import {
+  readHeadPolicy,
+  readLayout,
+  type LibraryChoices,
+} from '../../rules/typed/policy-views.mts';
+import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
+
+const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
+const folderCasing: (file: string, siblingNames: readonly string[]) => string | undefined =
+  untypedFolderCasing;
+const validationBehavior: (libraries: LibraryChoices) => { readonly name: string } =
+  untypedValidationBehavior;
+
+const DEV_DEPENDENCY_RULE = 'nitpicker/no-dev-dependency-in-production';
+const layout = readLayout();
+const validationName = validationBehavior(readHeadPolicy().libraries).name;
+
+function optionFlag(options: readonly unknown[], name: string): string {
+  return String(Reflect.get(Object(options[0]), name) === true);
+}
+
+function projectPath(root: string, file: string): string {
+  return path.relative(root, file).split(path.sep).join('/');
+}
+
+function projectFile(root: string, filename: string): string {
+  const relative = path.relative(root, filename);
+  const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return (inside ? relative : path.basename(filename)).replaceAll('\\', '/');
+}
+
+function fileNameCasingFacts(
+  filename: string,
+  options: readonly unknown[],
+  { root }: FactProject,
+): Record<string, string> {
+  const option: unknown = options[0];
+  const casingOption: unknown = Reflect.get(Object(option), 'casing');
+  const file = projectFile(root, filename);
+  const directory = path.posix.dirname(file);
+  const siblings = siblingNames(filename).filter(
+    (name) => !layout.isGeneratedPath(path.posix.join(directory, name)),
+  );
+  const folder =
+    Reflect.get(Object(option), 'pinned') === true ? undefined : folderCasing(file, siblings);
+  return {
+    casing: folder ?? (typeof casingOption === 'string' ? casingOption : 'kebab-case'),
+    folder: String(folder !== undefined),
+    generated: String(layout.isGeneratedPath(file)),
+  };
+}
+
+function devDependencyFacts(
+  filename: string,
+  _options: readonly unknown[],
+  { root }: FactProject,
+): Record<string, string> {
+  const file = projectPath(root, filename);
+  const manifest = nearestManifest(path.dirname(filename));
+  if (manifest === undefined || isTestSupportFile(file)) {
+    return {};
+  }
+  if (manifest.kind === 'unreadable') {
+    return { unreadable: projectPath(root, manifest.file) };
+  }
+  if (manifest.bundledApp) {
+    return {};
+  }
+  const developmentOnly = [...manifest.development].filter((name) => !manifest.runtime.has(name));
+  return {
+    'dev-only': JSON.stringify(developmentOnly),
+    hint: exceptionHint(DEV_DEPENDENCY_RULE, file),
+  };
+}
+
+function commentFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+  return {
+    'jsdoc-types': optionFlag(options, 'jsdocTypes'),
+    'suppressions-only': optionFlag(options, 'suppressionsOnly'),
+    validation: validationName,
+  };
+}
+
+export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  ['no-comments', { facts: commentFacts }],
+  ['file-name-casing', { facts: fileNameCasingFacts }],
+  ['no-generic-name', {}],
+  ['no-dev-dependency-in-production', { facts: devDependencyFacts }],
+];

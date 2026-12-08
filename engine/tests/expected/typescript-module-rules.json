@@ -1,0 +1,1970 @@
+{
+"default": [
+[
+"file-name-casing/camelCase.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"camelCase.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/four_name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"four_name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/some-name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"some-name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/snake_case.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"snake_case.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+31
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"useThing.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+24
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+22
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+3,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+3,
+39
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+4,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+4,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+5,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+5,
+14
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+6,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+6,
+27
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+7,
+1,
+"Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+7,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+8,
+1,
+"Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+8,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+9,
+1,
+"Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
+9,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+10,
+1,
+"Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
+10,
+18
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+16,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+16,
+33
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+18,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+18,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+22,
+1,
+"This doc comment only restates total. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+22,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+35,
+1,
+"This doc comment only restates userName. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+38,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+42,
+1,
+"This doc comment's description is 6 lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+49,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+65,
+3,
+"This doc comment only restates width. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+65,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+69,
+3,
+"This doc comment only restates area. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+69,
+15
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+73,
+3,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+73,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+80,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+80,
+16
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+1,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+1,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+3,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+3,
+21
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+4,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+4,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+21,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+21,
+45
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+22,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+22,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+23,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+23,
+39
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+24,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+24,
+35
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+25,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+25,
+25
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+26,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+26,
+17
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+27,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+27,
+26
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+28,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+28,
+52
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+29,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+29,
+18
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+30,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+30,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+1,
+27,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+43
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"This doc comment only restates Card. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+2,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+3,
+34,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+3,
+50
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+1,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+4,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+4,
+36
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+5,
+1,
+"@scope/tool is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+5,
+41
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+10,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+10,
+24
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+12,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+12,
+28
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+14,
+15,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+14,
+31
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+15,
+18,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+15,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+16,
+19,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+16,
+36
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+8
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-dev-dependency-in-production",
+2,
+9,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-dev-dependency-in-production/broken/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/common.d.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"common\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"string-utils\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+]
+],
+"jsdoc-types": [
+[
+"file-name-casing/camelCase.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"camelCase.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/four_name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"four_name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/some-name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"some-name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/snake_case.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"snake_case.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+31
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"useThing.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+24
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+22
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+3,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+3,
+39
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+4,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+4,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+5,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+5,
+14
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+6,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+6,
+27
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+7,
+1,
+"Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+7,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+8,
+1,
+"Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+8,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+9,
+1,
+"Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
+9,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+10,
+1,
+"Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
+10,
+18
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+16,
+1,
+"Remove the JSDoc tag @vitest: JSDoc holds types only (@param, @returns, @type, @typedef, @template, @import).",
+16,
+33
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+18,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+18,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+22,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+22,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+26,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+26,
+78
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+28,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+31,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+28,
+1,
+"Write the JSDoc tag as `@param {Type} name`.",
+31,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+35,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+38,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+35,
+1,
+"Write the JSDoc tag as `@param {Type} name`.",
+38,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+42,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+49,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+51,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+62,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+51,
+1,
+"Remove the JSDoc tag @example: JSDoc holds types only (@param, @returns, @type, @typedef, @template, @import).",
+62,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+65,
+3,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+65,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+67,
+3,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+67,
+43
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+69,
+3,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+69,
+15
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+73,
+3,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+73,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+76,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+76,
+36
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+78,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+78,
+13
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+80,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+80,
+16
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+4,
+1,
+"Do not assert with a JSDoc cast (`/** @type {T} */ (value)`). Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `/** @type {const} */` is allowed.",
+4,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+5,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+11,
+4
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+5,
+1,
+"Do not use `any`, `*` or a bare `?` in a JSDoc type. Use `unknown` and parse it into a specific type at the boundary with zod, or write the specific type.",
+11,
+4
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+5,
+1,
+"Use `undefined` for an absent value; `null` and the `?T` and `T?` forms are not allowed in a JSDoc type. Type it as optional with `undefined`.",
+11,
+4
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+15,
+1,
+"Remove the JSDoc tag @deprecated: JSDoc holds types only (@param, @returns, @type, @typedef, @template, @import).",
+15,
+19
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+17,
+1,
+"Write the JSDoc tag as `@param {Type} name`.",
+17,
+19
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+21,
+1,
+"Use `undefined` for an absent value; `null` and the `?T` and `T?` forms are not allowed in a JSDoc type. Type it as optional with `undefined`.",
+21,
+45
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+24,
+1,
+"Write the JSDoc tag as `@import {Name} from 'module'`.",
+24,
+35
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+27,
+1,
+"Use `undefined` for an absent value; `null` and the `?T` and `T?` forms are not allowed in a JSDoc type. Type it as optional with `undefined`.",
+27,
+26
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+28,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+28,
+52
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+29,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+29,
+18
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+30,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+30,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+1,
+27,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+43
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+2,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+3,
+34,
+"Do not assert with a JSDoc cast (`/** @type {T} */ (value)`). Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `/** @type {const} */` is allowed.",
+3,
+50
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+1,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+4,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+4,
+36
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+5,
+1,
+"@scope/tool is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+5,
+41
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+10,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+10,
+24
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+12,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+12,
+28
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+14,
+15,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+14,
+31
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+15,
+18,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+15,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+16,
+19,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+16,
+36
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+8
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-dev-dependency-in-production",
+2,
+9,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-dev-dependency-in-production/broken/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/common.d.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"common\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"string-utils.test.ts\" is not camelCase, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"string-utils\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/session-managers.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"session-managers.ts\" is not camelCase, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+]
+],
+"suppressions-only": [
+[
+"file-name-casing/alpha-one.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"alpha-one.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/beta-two.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"beta-two.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/camelCase.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"camelCase.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/delta-four.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"delta-four.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/fixtures-x.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"fixtures-x.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/gamma-three.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"gamma-three.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/locale-en.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"locale-en.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/oneName.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"oneName.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/some-name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"some-name.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/threeName.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"threeName.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/twoName.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"twoName.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"useThing.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+3,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+3,
+39
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+4,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+4,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+5,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+5,
+14
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+6,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+6,
+27
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+7,
+1,
+"Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+7,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+8,
+1,
+"Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+8,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+9,
+1,
+"Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
+9,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+10,
+1,
+"Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
+10,
+18
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+1,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+4,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+4,
+36
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+5,
+1,
+"@scope/tool is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+5,
+41
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+10,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+10,
+24
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+12,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+12,
+28
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+14,
+15,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+14,
+31
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+15,
+18,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+15,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+16,
+19,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+16,
+36
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-dev-dependency-in-production",
+2,
+9,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-dev-dependency-in-production/broken/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/common.d.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"common\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"string-utils.test.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"string-utils\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/session-managers.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"session-managers.ts\" is not snake_case, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+null,
+null
+]
+]
+}
