@@ -1,3 +1,4 @@
+mod custom;
 mod engine;
 mod java;
 mod near;
@@ -18,6 +19,10 @@ fn main() {
     if args.first().map(String::as_str) == Some("typescript-estree") {
         let text = std::fs::read_to_string(&args[1]).expect("file");
         typescript::with_parsed(&args[1], &text, |file| println!("{}", file.program.to_estree_json(true, true)));
+        return;
+    }
+    if args.first().map(String::as_str) == Some("check-rules") {
+        custom::check_rules(&args[1..]);
         return;
     }
     if args.first().map(String::as_str) == Some("typescript-lint") {

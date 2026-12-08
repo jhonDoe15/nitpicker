@@ -1,0 +1,5 @@
+id: bad-java-pattern
+language: java
+message: m
+match:
+  pattern: "void ( {"

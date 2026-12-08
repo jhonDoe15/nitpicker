@@ -1,0 +1,1 @@
+const [head, ...rest] = text.split(":");

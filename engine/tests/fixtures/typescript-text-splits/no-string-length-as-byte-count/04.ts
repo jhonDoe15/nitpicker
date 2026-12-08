@@ -1,0 +1,1 @@
+export function f(bytes: Uint8Array) { return bytes.length > MAX_BYTES; }

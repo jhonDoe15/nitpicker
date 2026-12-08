@@ -1,0 +1,1 @@
+export function f(items: string[]) { return items.length > MAX_BYTES; }

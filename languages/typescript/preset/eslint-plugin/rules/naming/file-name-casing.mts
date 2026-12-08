@@ -20,7 +20,7 @@ const folderCasing: (file: string, siblingNames: readonly string[]) => string | 
 
 const PIN_EXAMPLE = '"conventions": { "typescript.fileNames": "camelCase" }';
 
-function siblingNames(filename: string): string[] {
+export function siblingNames(filename: string): string[] {
   const directory = path.dirname(filename);
   return existsSync(directory) ? readdirSync(directory) : [];
 }

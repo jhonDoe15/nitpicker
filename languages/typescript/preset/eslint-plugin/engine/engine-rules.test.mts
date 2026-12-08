@@ -121,6 +121,12 @@ describe('facts the engine rules get from the project', () => {
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
       'no-worker-state-in-concurrent-tests.concurrent=false',
+      'no-comments.jsdoc-types=false',
+      'no-comments.suppressions-only=false',
+      'no-comments.validation=zod',
+      'file-name-casing.casing=kebab-case',
+      'file-name-casing.folder=false',
+      'file-name-casing.generated=false',
     ]);
   });
 

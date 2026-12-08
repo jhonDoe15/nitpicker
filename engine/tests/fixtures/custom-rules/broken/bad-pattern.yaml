@@ -1,0 +1,5 @@
+id: bad-pattern
+language: typescript
+message: m
+match:
+  pattern: "axios.create(("

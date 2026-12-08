@@ -1,0 +1,15 @@
+id: no-transactional-private
+language: java
+message: "@Transactional on a private method does nothing: Spring's proxy cannot call it."
+define:
+  transactional:
+    kind: Annotation
+    regex: Transactional
+match:
+  kind: MethodDeclaration
+  all:
+    - has: { ref: transactional }
+    - xpath: //MethodDeclaration[@Visibility = 'private']
+    - any:
+        - pattern: "void $NAME() {}"
+        - regex: private

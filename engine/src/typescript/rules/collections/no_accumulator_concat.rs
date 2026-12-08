@@ -1,5 +1,6 @@
 //! `no-accumulator-concat`: `concat` onto the accumulator array on every step of `reduce` or of a loop copies it
 //! each time, so the work grows with the square of the list.
+use super::copies::accumulator_copy;
 use super::loops::{Site, enclosing_loop};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
@@ -9,6 +10,14 @@ use std::cell::RefCell;
 
 const RULE: &str = "no-accumulator-concat";
 const CONCAT: &str = "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.";
+
+fn copy_message(copy: &str) -> String {
+    format!(
+        "Copying the accumulator with `{copy}` on every step of `reduce` makes the work grow with the square of the list. Build the \
+         result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created \
+         for this `reduce` in place and return it. An exception fits only when the list is always tiny."
+    )
+}
 
 fn loop_concat(name: &str) -> String {
     format!(
@@ -67,6 +76,15 @@ impl Facts<'_, '_, '_> {
         }
     }
 
+    fn reduce_hit(&self, call: Node) -> Option<Option<String>> {
+        if self.reduce_concat(call)? {
+            return Some(Some(CONCAT.to_string()));
+        }
+        let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else { return Some(None) };
+        let holds = !found.needs_array || self.is_array_value(found.receiver)?;
+        Some(holds.then(|| copy_message(&found.copy)))
+    }
+
     fn outside_definition(&self, target: Node, site: &Site) -> bool {
         let definition = self.scopes.variable_named(target).and_then(|symbol| self.scopes.defs(symbol).into_iter().next());
         definition.is_some_and(|definition| !site.node().contains(definition.name))
@@ -93,7 +111,7 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes() {
         let hit = match node.kind() {
-            "CallExpression" => facts.reduce_concat(node).map(|hit| hit.then(|| CONCAT.to_string())),
+            "CallExpression" => facts.reduce_hit(node),
             "AssignmentExpression" => facts.loop_copy(node).map(|name| name.map(|name| loop_concat(&name))),
             _ => continue,
         };

@@ -1,0 +1,6 @@
+id: Bad_Id
+language: python
+message: m
+severity: fatal
+labels: reliability
+match: { kind: Identifier }

@@ -1555,6 +1555,60 @@
   61
  ],
  [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  102,
+  44,
+  "Copying the accumulator with `Object.assign({}, ...)` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  102,
+  87
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  105,
+  18,
+  "Copying the accumulator with `Array.from` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  105,
+  33
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  111,
+  16,
+  "Copying the accumulator with `slice` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  111,
+  27
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  113,
+  52,
+  "Copying the accumulator with `toSpliced` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  113,
+  80
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  114,
+  46,
+  "Copying the accumulator with `toSorted` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  114,
+  60
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  115,
+  54,
+  "Copying the accumulator with `toReversed` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  115,
+  70
+ ],
+ [
   "src/unions/members.ts",
   "nitpicker/no-union-order-dependence",
   9,

@@ -1,0 +1,1 @@
+{"name":"app","dependencies":{"react":"1","both":"1"},"devDependencies":{"vitest":"1","@scope/tool":"1","both":"1","lodash":"1"},"main":"index.js"}

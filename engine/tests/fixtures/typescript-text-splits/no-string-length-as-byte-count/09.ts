@@ -1,0 +1,1 @@
+export function f(value: string, size: number) { return value.slice(0, size); }

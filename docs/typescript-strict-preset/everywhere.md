@@ -1225,8 +1225,13 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   quadratic; the spread forms are `nitpicker/no-accumulating-spread`'s, so no step is reported
   twice. `concat` counts only on an array: with the type checker the accumulator's type must be an
   array or a tuple (a string's `concat` is not reported); without it, the variable or the `reduce`
-  start value must be an array literal. Allowed forms: `flatMap`, `Object.fromEntries`,
-  `Object.groupBy`, or push into an array created before the loop.
+  start value must be an array literal. In a `reduce` or `reduceRight` callback it also reports
+  the other copies of the accumulator, or of a `const` alias of it: `Object.assign({}, acc, ...)`,
+  `Array.from(acc)` and `acc.slice()`, `toSpliced`, `toSorted`, `toReversed` and `with`; the array
+  copies follow the same array test, and `Object.assign(acc, item)`, which changes the accumulator
+  in place, is not reported. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  into an array created before the loop, or change a fresh accumulator created for the `reduce` in
+  place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,
   `unshift` or `splice` of an array, or into `Math.max`, `Math.min`, `String.fromCharCode` or
   `String.fromCodePoint` (`target.push(...items)`, `Math.max(...sizes)`), in all production code.
@@ -2143,6 +2148,48 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `playground`, `cypress` or `playwright` part (also in the plural). Allowed forms: do the real work, or throw an error
   that says the function is not implemented. Deleting the comment leaves the stand-in in place. The same check runs as
   `pmd/PlaceholderImplementation` on Java sources.
+- `nitpicker/no-known-value-widening` (production files, type-aware): a `const` whose type TypeScript knows is not
+  annotated with a wider type that throws that knowledge away, and a value whose type is known is not passed to an
+  `unknown` type predicate. Reported: an annotation `Record<string, T>`, `Record<number, T>`, `Record<PropertyKey, T>`
+  or `{ [key: string]: T }` on an object literal whose keys are all written out (no spread, no computed key), unless
+  the variable later gets keys written, deleted or assigned (`deps['@effect/cli'] = 'latest'`, `Object.assign(deps,
+  extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
+  is exported, where the annotation is the type other modules see; an
+  annotation `unknown`, `object` or `{}` on a value whose type is known (not `any`, `unknown` or `never`; without the
+  type checker, an object, array, string or number literal, a function, a class or `new`); and a call of a type
+  predicate declared in the same file that takes one `unknown` parameter (`(value: unknown): value is User`) with an
+  argument whose type is already assignable to the predicate's type, so the check can never fail. Not reported: an
+  empty `{}` or `[]` that is filled later, a `Record` over a finite key union (`Record<'a' | 'b', T>`, `Record<Kind,
+  T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
+  call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
+  Handler>` instead, and call the predicate where the value arrives unparsed.
+- Effect-TS idioms (production files), only where the nearest `package.json` with dependencies, or the root one,
+  depends on `effect` or `@effect/schema`:
+  - `nitpicker/effect-no-manual-error-tag`: a `_tag` comparison with a string, or a `switch` on `_tag`, inside a
+    function passed to `Effect.catch`, `catchAll`, `catchIf`, `catchSome` or `catchAllDefect`. Allowed form:
+    `Effect.catchTag("Tag", ...)` or `Effect.catchTags({ ... })`.
+  - `nitpicker/effect-no-manual-tag-comparison`: the same `_tag` tests anywhere else (comparisons between two `_tag`
+    values are not reported). Allowed forms: `Match.value(x).pipe(Match.tag(...), Match.exhaustive)`,
+    `Predicate.isTagged(x, "Tag")`, or the `$match` and `$is` helpers of a `Data.taggedEnum`.
+  - `nitpicker/effect-no-manual-tagged-construction`: an object literal with `_tag: "..."`, except a pattern
+    passed to a `Match` function (`Match.when({ _tag: "Start" }, ...)`). Allowed form: the constructor of a
+    `Schema.TaggedClass`, `Schema.TaggedError`, `Data.TaggedError`, `Data.TaggedClass` or `Data.taggedEnum` case.
+  - `nitpicker/effect-no-service-constructor-imports`: a value import of `make<Name>` from a relative module that
+    also provides `<Name>` through a `Layer` (the module mentions `Layer.` and the name `<Name>`), outside
+    `*.test.*` and `*.spec.*` files. Allowed form: provide the Layer and `yield* <Name>`.
+  - `nitpicker/effect-prefer-match`: a chain of ternaries that compares the same expression with one literal after
+    another (`s === "a" ? A : s === "b" ? B : C`). Allowed form: `Match.value(s).pipe(Match.when("a", ...), ...)`.
+- `nitpicker/require-readable-spacing` (production files, fixable): a blank line separates the structural steps of
+  the code, when the project's own files mostly do (`typescript.blankLines`, measured; `padded` by default). Reported
+  where no blank line is: between the imports and the code after them; between top-level statements when one of them
+  is a declaration (a function, class, interface, type, enum or namespace, or a binding that spans several lines);
+  around a binding that spans several lines, in any block; before `if`, `for`, `while`, `do`, `switch`, `try` and
+  `return`, unless the statement before it is a one-line `if` (a guard clause); and after a statement that ends with
+  a block over several lines. Not reported: adjacent imports, a group of one-line `const`, `let` or `type` bindings
+  at the top level (unless one has its own comment above it), the overload signatures of a function and its body,
+  statements on one line, and declaration files. A comment above a statement belongs to it, so the blank line goes
+  above the comment. `--fix` inserts the line and never removes one; Prettier keeps it. A project whose files mostly
+  run their statements together votes `compact`, and the rule is off.
 - Child processes the code waits for have a deadline (`nitpicker/require-process-timeout`, production
   files; test files have `nitpicker/require-test-process-timeout`). From `child_process`, `execa` and
   `cross-spawn`: `execSync`, `execFileSync`, `spawnSync`, `execaSync` and `execaCommandSync` need a

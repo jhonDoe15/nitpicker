@@ -276,7 +276,12 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `take`, `first` or `takeUntil`. The class form is `nitpicker/no-dropped-subscription-handle`.
 - **No array index as `key`** (`react-x/no-array-index-key`): use a stable id from the item. Every
   element rendered from a list has a `key` (`react-x/no-missing-key`) and siblings do not repeat
-  one (`react-x/no-duplicate-key`). A `key` built from `Math.random()`, `Date.now()`,
+  one (`react-x/no-duplicate-key`). An element inside an array used as a record is not a list
+  item: a two-item pair of a label (a literal, call, member or name) and an element that sits in a
+  list of records, is pushed onto a list, or is returned per item by `map` outside the children
+  (`entries={[['Revision', <span />]]}`, `entries={errors.map((entry) => [entry.time, <Details />])}`),
+  or an array typed as a tuple (a variable or
+  `as` type, a list of tuples it sits in, or a tuple list it is pushed onto) needs no `key`. A `key` built from `Math.random()`, `Date.now()`,
   `new Date()`, `performance.now()`, `crypto.randomUUID()` (also through `window.` or
   `globalThis.`), a generator imported from `uuid`, `nanoid`, `cuid`, `@paralleldrive/cuid2`,
   `ulid` or `short-uuid` under any local name, or `randomUUID` from `node:crypto`, directly, inside
@@ -299,7 +304,12 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   initialiser is the place for a one-time read; a ref may be lazily initialised in render
   (`if (ref.current === null) ref.current = new Player()`), but its value is read in handlers and
   effects. These rules come from the React Compiler's
-  analysis and can flag legitimate code, so each message names the exception.
+  analysis and can flag legitimate code, so each message names the exception. A ref written during
+  render is unsafe only when a render can be started and thrown away, which is concurrent
+  rendering from React 18, so `react-x/refs` is off when the installed `react` (or, when none is
+  installed, the declared range) is older than 18: on React 17 the "latest callback" pattern
+  (`latest.current = onRowClick`) behaves correctly. `nitpicker explain <rule>` names the React
+  version a rule applies from.
 - **Components are declared at module level** (`react-x/no-nested-component-definitions`,
   `react-x/static-components`, `react-x/no-nested-lazy-component-declarations`): a component
   declared inside another remounts, and loses its state, on every render. A nested function or
@@ -307,7 +317,11 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   call during render (`const Themed = withTheme(Panel)`), so each case gets one message.
 - **One form per construct.** `{count && <p />}` renders `0` for a number, so compare
   (`count > 0 && ...`) or use a ternary (`react-x/no-leaked-conditional-rendering`, needs type
-  information). A context value, and a default prop, that is an object, array or function literal
+  information). In a project that depends on `react-dom` and not on `react-native` or `expo`, an
+  operand whose checked type is only strings, booleans and nullish values is left alone on every
+  React version, since an empty string renders nothing in the DOM; numbers, `bigint`, `unknown` and
+  unions that hold them are still reported. In a React Native app a string operand is reported on
+  every React version, since a bare string outside `<Text>` throws. A context value, and a default prop, that is an object, array or function literal
   is a new value on every render: hoist it or wrap it in `useMemo`
   (`react-x/no-unstable-context-value`, `react-x/no-unstable-default-props`). `ref` is a plain prop
   and `<Context value={...}>` is the provider (`react-x/no-forward-ref`,

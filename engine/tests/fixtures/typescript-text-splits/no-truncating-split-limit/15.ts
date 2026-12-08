@@ -1,0 +1,1 @@
+const [a, b] = split(text, ":", 2);

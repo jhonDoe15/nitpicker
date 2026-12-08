@@ -1,0 +1,1 @@
+export const big = JSON.stringify(data).length > options.maxBytes;

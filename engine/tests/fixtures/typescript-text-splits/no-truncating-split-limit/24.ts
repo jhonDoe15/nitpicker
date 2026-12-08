@@ -1,0 +1,1 @@
+const last = text.split(":", 3).at(-1);

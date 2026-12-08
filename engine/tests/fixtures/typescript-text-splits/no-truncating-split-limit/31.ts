@@ -1,0 +1,1 @@
+const [entity, field] = path.split(".", 2);

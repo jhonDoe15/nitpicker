@@ -1,0 +1,1 @@
+const first = text.split(":", 2)[0];

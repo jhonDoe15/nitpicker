@@ -35,9 +35,20 @@ export const reactWebApiHints = {
   'no-leaked-intersection-observer': ` ${CLEANUP} that calls \`observer.disconnect()\`.`,
 };
 
+export const REACT_PLATFORM_SETTING = 'nitpickerReactPlatform';
+
 export const typedReactXRules = ['no-leaked-conditional-rendering'];
 
-export const react19RuleIds = ['react-x/no-forward-ref', 'react-x/no-context-provider'];
+export const reactMajorFrom: Readonly<Record<string, number>> = {
+  'react-x/refs': 18,
+  'react-x/no-forward-ref': 19,
+  'react-x/no-context-provider': 19,
+};
+
+export function appliesToReact(id: string, major: number | undefined): boolean {
+  const from = reactMajorFrom[id];
+  return major === undefined || from === undefined || major >= from;
+}
 
 function ids(prefix: string, hints: Readonly<Record<string, string>>): string[] {
   return Object.keys(hints).map((name) => `${prefix}/${name}`);
