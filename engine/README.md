@@ -117,7 +117,8 @@ shows the type annotations the way javac prints them.
   (`src/java/errorprone/generated.rs`). The engine then drops the other checks' findings inside a declaration that
   carries an annotation named `Generated`, and in a whole file when a top-level type carries one, as Error Prone
   does. An annotation whose `value` is an empty array does not count. A finding a check reports without its matched
-  node, at a place inside such a declaration, goes back to Error Prone.
+  node, at a place inside such a declaration, goes back to Error Prone, and so does a check under a `Generated` on a
+  member or variable that is not a known declaration annotation (a type-use one is not on the declaration).
 - `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
   works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
   `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a unicode escape or
@@ -384,9 +385,12 @@ A unicode escape that changes how javac reads the file, or a syntax error, hands
 `BadInstanceof` runs under `--rules _ErrorProne`, but a Java run leaves it to Error Prone: its message depends on Error
 Prone's nullness dataflow, which `nullness.rs` and `flow_nullness.rs` only approximate. It moves once that dataflow exists.
 
-`IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
-method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class
-(it needs the type of the outer instance).
+`IncompatibleArgumentType` infers a type parameter of the called method that `@CompatibleWith` names when the call
+gives it explicitly, or when every parameter that mentions it is the bare type variable and the arguments there have
+one same standalone type (`null` adds nothing). It hands the file back to Error Prone for other inferences (a nested
+mention, varargs, a result or `throws` clause alone, arguments of different types, a generic call or lambda as the
+argument, a call inside a class or method that declares type parameters, an annotation inherited from a generic
+super method) and for a type parameter of a class that encloses an inner class (it needs the type of the outer instance).
 
 The checks are ports of Error Prone's (Apache-2.0, see `NOTICE` at the root of the repository). The doc comment
 parser under them (`doc.rs`, `docparse.rs`, `doctags.rs`, `docref.rs`) is written from the Documentation Comment
