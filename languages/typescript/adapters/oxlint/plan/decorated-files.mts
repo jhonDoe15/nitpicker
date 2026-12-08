@@ -5,7 +5,7 @@ import {
   withParents,
 } from '../../../conventions/measures/parsing/estree-program.mts';
 
-const DECORATOR = /(?:^|[\s(,])@[A-Za-z_$]/mu;
+const DECORATOR = /@[A-Za-z_$]/u;
 
 export function hasDecoratorNode(absoluteFile: string): boolean {
   const text = readFileSync(absoluteFile, 'utf8');

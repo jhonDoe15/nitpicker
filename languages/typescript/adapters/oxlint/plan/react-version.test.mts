@@ -43,6 +43,13 @@ function projectWithReact(version: string): string {
 describe('the React version the leaked-rendering rule reads', () => {
   it.each([
     ['17.0.2', false],
+    ['17.x', false],
+    ['^17.0.0', false],
+    ['>=16', false],
+    ['v17.0.0', false],
+    ['17.0.0+build', false],
+    ['18.x', true],
+    ['18.0.0.1', true],
     ['18.0.0-rc.1', false],
     ['18', true],
     ['18.0.0', true],

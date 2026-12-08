@@ -4,10 +4,24 @@ import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { PlanGroup } from './oxlint-shapes.mts';
 
 const FALLBACK_VERSION = '19.3.0';
-const VERSION = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-.+)?$/u;
+const SEMVER =
+  /^[v^~<>=]*?(\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+))?(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?)?)?$/iu;
+const WILDCARDS = new Set(['*', 'x', 'X']);
 const STRINGS_RENDER = 'react-x/no-leaked-conditional-rendering.strings-allowed';
 
+const detected = new Map<string, string>();
+
 function detectedVersion(projectRoot: string): string {
+  const known = detected.get(projectRoot);
+  if (known !== undefined) {
+    return known;
+  }
+  const version = requiredVersion(projectRoot);
+  detected.set(projectRoot, version);
+  return version;
+}
+
+function requiredVersion(projectRoot: string): string {
   try {
     const version = fieldOf(createRequire(`${projectRoot}${path.sep}`)('react'), 'version');
     return typeof version === 'string' ? version : FALLBACK_VERSION;
@@ -24,15 +38,18 @@ export function reactVersion(group: PlanGroup, projectRoot: string): string {
 }
 
 function isBefore18(version: string): boolean {
-  const found = VERSION.exec(version);
+  const found = SEMVER.exec(version);
   if (found === null) {
     return false;
   }
-  const [, major = '0', minor = '0', patch = '0', prerelease] = found;
-  if (Number(major) !== 18) {
-    return Number(major) < 18;
+  const segments = found.slice(1, 5);
+  for (const [index, target] of [18, 0, 0, 0].entries()) {
+    const segment = segments[index] ?? '0';
+    if (!WILDCARDS.has(segment) && Number.parseInt(segment, 10) !== target) {
+      return Number.parseInt(segment, 10) < target;
+    }
   }
-  return Number(minor) === 0 && Number(patch) === 0 && prerelease !== undefined;
+  return found[5] !== undefined;
 }
 
 export function reactSettings(
