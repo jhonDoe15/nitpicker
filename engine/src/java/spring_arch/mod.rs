@@ -3,16 +3,18 @@
 //! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
 //!
 //! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`),
-//! the jMolecules aggregate rules (`ddd.rs`) and the contract rule (`contracts/`); the test directories are accepted and not read yet. Nothing calls the subcommand: the Gradle and Maven
-//! steps still run ArchUnit.
+//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`) and the test rules (`tests.rs`, on the
+//! classes of the test directories). Nothing calls the subcommand: the Gradle and Maven steps still run ArchUnit.
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
-//! over the main directories, the class path and the JDK's modules, the way ArchUnit resolves them from its class path.
+//! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
+//! class path (the Gradle step puts the test classes on it).
 mod contracts;
 mod ddd;
 mod layers;
 mod layout;
 mod signature;
+mod tests;
 mod world;
 
 use super::types::compiled::{self, CompiledClass};
@@ -157,8 +159,10 @@ pub fn run(args: &[String]) {
         usage();
     }
     let main_dirs = directories(positional[1]);
+    let unit_dirs = directories(positional[2]);
+    let other_dirs = directories(positional.get(3).copied().unwrap_or(""));
     let mut index = TypeIndex::default();
-    let entries: Vec<PathBuf> = main_dirs.iter().cloned().chain(classpath).collect();
+    let entries: Vec<PathBuf> = main_dirs.iter().chain(&unit_dirs).chain(&other_dirs).cloned().chain(classpath).collect();
     index.load_binaries(&entries);
     index.load_jdk(&super::types::project::jdk_modules());
     index.settle();
@@ -171,6 +175,7 @@ pub fn run(args: &[String]) {
     let roles = layers::Roles::load(roles.as_deref());
     if classes.index.has(SPRING_CONTEXT) {
         layers::check(&classes, &roles, &mut found);
+        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
     }
     ddd::check(&classes, &mut found);
     contracts::check(&classes, root.as_deref(), &roles, &mut found);

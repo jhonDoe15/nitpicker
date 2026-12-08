@@ -1,6 +1,6 @@
 //! The `spring-arch` subcommand against ArchUnit. `expected/spring-arch.json` is what the real ArchRules (ArchUnit
-//! 1.5.1, `languages/java/gradle/archunit`) wrote for the class files of `fixtures/spring-arch-classes/main`, with the
-//! stubs of `fixtures/spring-arch-classes/stubs` on the class path and the role markers of
+//! 1.5.1, `languages/java/gradle/archunit`) wrote for the class files of `fixtures/spring-arch-classes/main`, `unit` and
+//! `other` (the test directories), with the stubs of `fixtures/spring-arch-classes/stubs` on the class path and the role markers of
 //! `fixtures/spring-arch/roles.txt`; both come from
 //! `parity/spring-arch/archrules-expected.py`. Only the rules the engine ports so far are compared (`PORTED`): the
 //! file also holds the rows of the rules still left to ArchUnit.
@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PORTED: [&str; 12] = [
+const PORTED: [&str; 14] = [
     "spring-layout",
     "spring-feature-boundary",
     "spring-shared-pure",
@@ -24,6 +24,8 @@ const PORTED: [&str; 12] = [
     "ddd-foreign-entity",
     "ddd-value-object-reference",
     "contract-infrastructure-type",
+    "spring-test-placement",
+    "spring-no-dirties-context",
 ];
 
 fn fixtures() -> PathBuf {
@@ -37,7 +39,7 @@ fn engine(with_stubs: bool) -> Value {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spring-arch-{}-{run}.json", std::process::id()));
     let classes = fixtures().join("spring-arch-classes");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg("spring-arch").arg(&out).arg(classes.join("main")).args(["", ""]);
+    command.arg("spring-arch").arg(&out).arg(classes.join("main")).arg(classes.join("unit")).arg(classes.join("other"));
     if with_stubs {
         command.arg("--classpath").arg(classes.join("stubs"));
     }
