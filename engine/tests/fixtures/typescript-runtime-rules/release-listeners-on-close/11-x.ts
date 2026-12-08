@@ -1,0 +1,1 @@
+class Client { start(signal) { this.socket.addEventListener("x", this.h, { signal }); } close() {} }

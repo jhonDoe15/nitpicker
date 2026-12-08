@@ -306,6 +306,15 @@
   109
  ],
  [
+  "no-uncleared-timeout/18-login.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  44,
+  "setTimeout(...) starts a timer that nothing in this scope clears, so it fires after dispose() and can restart work. Keep the handle (this.timer = setTimeout(...)) and call clearTimeout(this.timer) in dispose. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  76
+ ],
+ [
   "no-uncleared-timeout/19-login.ts",
   "nitpicker/no-uncleared-timeout",
   3,
@@ -448,5 +457,77 @@
   "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
   1,
   238
+ ],
+ [
+  "release-listeners-on-close/26-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  26,
+  "this.socket.on(\"data\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  61
+ ],
+ [
+  "release-listeners-on-close/27-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  26,
+  "this.socket.addEventListener(\"x\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  67
+ ],
+ [
+  "release-listeners-on-close/28-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  39,
+  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  73
+ ],
+ [
+  "release-listeners-on-close/29-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  39,
+  "setTimeout(...) starts a timer that nothing in this scope clears, so it fires after stop() and can restart work. Keep the handle (this.timer = setTimeout(...)) and call clearTimeout(this.timer) in stop. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  70
+ ],
+ [
+  "release-listeners-on-close/30-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  26,
+  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  60
+ ],
+ [
+  "release-listeners-on-close/31-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  36,
+  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  70
+ ],
+ [
+  "release-listeners-on-close/32-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  70,
+  "emitter.on(\"x\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  93
+ ],
+ [
+  "release-listeners-on-close/33-x.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  65,
+  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  90
  ]
 ]

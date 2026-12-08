@@ -1,0 +1,1 @@
+class Client { run() { const t = setTimeout(() => {}, 10); } close() {} }
