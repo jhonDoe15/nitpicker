@@ -1,0 +1,1 @@
+export function f(xs: Row[], lines: string[]) { for (const x of xs) { return [...lines]; } }

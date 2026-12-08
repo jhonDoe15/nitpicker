@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; export async function f() { return JSON.parse(await readFile(file, 'utf8')).results; }

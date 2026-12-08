@@ -1,0 +1,1 @@
+export function f(out, findings) { const issues = findings.map(toIssue); issues.sort(byPath); write(out, issues); }

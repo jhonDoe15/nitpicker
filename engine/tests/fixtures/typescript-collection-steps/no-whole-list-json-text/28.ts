@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; const report = JSON.parse(readFileSync(file, 'utf8')); use(report.findings);
