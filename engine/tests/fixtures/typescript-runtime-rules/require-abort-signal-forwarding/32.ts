@@ -1,0 +1,1 @@
+async function f(signal) { await sleep(10); }

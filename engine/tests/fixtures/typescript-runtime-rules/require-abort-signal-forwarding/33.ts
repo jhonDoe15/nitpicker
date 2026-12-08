@@ -1,0 +1,1 @@
+async function f(signal) { while (true) { await run(); } }

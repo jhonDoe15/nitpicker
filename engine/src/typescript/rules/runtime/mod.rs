@@ -2,6 +2,7 @@
 //! the ESTree-shaped view.
 mod backoff;
 mod batches;
+mod cancellation;
 mod child_heaps;
 mod cleanup;
 mod debounce;
@@ -54,6 +55,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("promise-wait-deadline", executors::promise_wait_deadline::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
+    ("require-abort-signal-forwarding", cancellation::require_abort_signal_forwarding::check),
     ("require-go-collector-setting", child_heaps::require_go_collector_setting::check),
     ("require-jvm-heap-goal", child_heaps::require_jvm_heap_goal::check),
     ("require-process-timeout", processes::timeouts::require_process_timeout::check),

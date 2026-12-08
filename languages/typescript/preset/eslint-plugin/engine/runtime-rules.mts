@@ -28,6 +28,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-wrapper-only-timeout', {}],
   ['promise-wait-deadline', {}],
   ['release-listeners-on-close', {}],
+  ['require-abort-signal-forwarding', {}],
   ['require-go-collector-setting', {}],
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],

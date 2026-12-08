@@ -3861,6 +3861,24 @@
   76
  ],
  [
+  "require-abort-signal-forwarding/33.ts",
+  "nitpicker/require-abort-signal-forwarding",
+  1,
+  28,
+  "This endless loop awaits but never reads the AbortSignal `signal` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `signal.aborted` in the loop condition (or call `signal.throwIfAborted()`).",
+  1,
+  57
+ ],
+ [
+  "require-abort-signal-forwarding/34.ts",
+  "nitpicker/require-abort-signal-forwarding",
+  1,
+  35,
+  "This endless loop awaits but never reads the AbortSignal `signal` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `signal.aborted` in the loop condition (or call `signal.throwIfAborted()`).",
+  1,
+  60
+ ],
+ [
   "require-go-collector-setting/13.ts",
   "nitpicker/require-go-collector-setting",
   1,
