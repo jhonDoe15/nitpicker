@@ -51,6 +51,7 @@ import {
   testHonestyConfigFor,
   testRunnerLintConfig,
   typeImportFixStyle,
+  readableSpacingLevel,
   untypedJavascriptConfig,
   usesRouteHandlerFramework,
   withRunnerTestPaths,
@@ -148,6 +149,7 @@ const presetConfig = defineConfig(
       'nitpicker/contract-infrastructure-type': 'error',
       'nitpicker/handler-entity-type': 'error',
       'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
+      'nitpicker/require-readable-spacing': readableSpacingLevel(policy.conventions),
     },
   },
   ...strictPresetConfig(layout, parserOptions, {

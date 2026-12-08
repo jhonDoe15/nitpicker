@@ -1,3 +1,9 @@
+import { rule as ruleNoTestRetry } from '../test-assertions/no-test-retry.mts';
+import { rule as ruleNoThrow } from '../rules/errors/no-throw.mts';
+import { rule as ruleNoTimeOnlyUniqueName } from '../rules/unique-names/no-time-only-unique-name.mts';
+import { rule as ruleNoTriStateBoolean } from '../rules/signatures/no-tri-state-boolean.mts';
+import { rule as ruleNoTruncatingPairSplit } from '../rules/pair-splits/no-truncating-pair-split.mts';
+import { rule as ruleNoTruncatingSplitLimit } from '../rules/split-limits/no-truncating-split-limit.mts';
 import { rule as ruleNoTypeLookupPerNode } from '../rules/type-lookups/no-type-lookup-per-node.mts';
 import { rule as ruleNoUiFrameworkInDomain } from '../rules/syntax/no-ui-framework-in-domain.mts';
 import { rule as ruleNoUnanchoredAffixReplace } from '../rules/affixes/no-unanchored-affix-replace.mts';
@@ -92,14 +98,14 @@ import { rule as ruleReactTestNoImplementationDetails } from '../rules/react-tes
 import { rule as ruleReleaseListenersOnClose } from '../rules/lifecycles/handles/release-listeners-on-close.mts';
 import { rule as ruleReportModuleLoadEffects } from '../rules/modules/report-module-load-effects.mts';
 import { rule as ruleRequireAbortSignalForwarding } from '../rules/cancellation/abort-signal/require-abort-signal-forwarding.mts';
-import { rule as ruleRequireAtomicUpdates } from '../rules/wrapped/require-atomic-updates.mts';
-import { rule as ruleRequireClientTimeout } from '../rules/clients/require-client-timeout.mts';
-import { rule as ruleRequireCompilerFileName } from '../rules/compiler-api/require-compiler-file-name.mts';
-import { rule as ruleRequireErrorListener } from '../rules/events/require-error-listener.mts';
-import { rule as ruleRequireGoCollectorSetting } from '../rules/child-heaps/require-go-collector-setting.mts';
-import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-http-timeout.mts';
 
 export const partRules = {
+  'no-test-retry': ruleNoTestRetry,
+  'no-throw': ruleNoThrow,
+  'no-time-only-unique-name': ruleNoTimeOnlyUniqueName,
+  'no-tri-state-boolean': ruleNoTriStateBoolean,
+  'no-truncating-pair-split': ruleNoTruncatingPairSplit,
+  'no-truncating-split-limit': ruleNoTruncatingSplitLimit,
   'no-type-lookup-per-node': ruleNoTypeLookupPerNode,
   'no-ui-framework-in-domain': ruleNoUiFrameworkInDomain,
   'no-unanchored-affix-replace': ruleNoUnanchoredAffixReplace,
@@ -194,10 +200,4 @@ export const partRules = {
   'release-listeners-on-close': ruleReleaseListenersOnClose,
   'report-module-load-effects': ruleReportModuleLoadEffects,
   'require-abort-signal-forwarding': ruleRequireAbortSignalForwarding,
-  'require-atomic-updates': ruleRequireAtomicUpdates,
-  'require-client-timeout': ruleRequireClientTimeout,
-  'require-compiler-file-name': ruleRequireCompilerFileName,
-  'require-error-listener': ruleRequireErrorListener,
-  'require-go-collector-setting': ruleRequireGoCollectorSetting,
-  'require-http-timeout': ruleRequireHttpTimeout,
 };

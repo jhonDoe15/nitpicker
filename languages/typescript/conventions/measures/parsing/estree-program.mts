@@ -56,6 +56,7 @@ export function parseProgram(text: string, file: string): ProgramResult {
       sourceType: 'module',
       range: true,
       loc: true,
+      comment: true,
       filePath: file,
     });
     const { visitorKeys } = estree;

@@ -170,8 +170,10 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
 - Await a promise started earlier where its result is first used, after the independent work, so the two
   overlap (`nitpicker/no-early-wait-on-started-work`).
-- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop: push into an array
-  created before the loop, or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
+- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop, nor copy a `reduce`
+  accumulator with `Object.assign({}, acc, ...)`, `Array.from(acc)`, `slice`, `toSpliced`, `toSorted`,
+  `toReversed` or `with`: push into an array created before the loop, change a fresh accumulator in place,
+  or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
 - Load a lazy TypeORM relation with the query that reads the items (`relations: { customer: true }` or
   `leftJoinAndSelect`), never with `await item.customer` once per item (`nitpicker/no-lazy-relation-in-loop`).
 - Write a cache (`redis.set`/`del`, `cache-manager`, a `Map` filled with a new row) after the transaction call returns, not inside
@@ -371,6 +373,15 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
   unchanged copy or empty function under such a comment (`nitpicker/no-placeholder-implementation`).
+- In a project that depends on `effect`: recover from a tagged error with `Effect.catchTag`/`catchTags`, match tags
+  with `Match` or `Predicate.isTagged` instead of `_tag ===` or `switch (x._tag)`, build tagged values with their
+  `Schema`/`Data` constructors instead of `{ _tag: "..." }`, get a service from its Layer (`yield* UserRepo`) instead
+  of importing `makeUserRepo` outside tests, and write `Match.value(x)` for a chain of ternaries over one value
+  (`nitpicker/effect-no-manual-error-tag`, `effect-no-manual-tag-comparison`, `effect-no-manual-tagged-construction`,
+  `effect-no-service-constructor-imports`, `effect-prefer-match`).
+- In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
+  around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
+  needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).
 - A child process you wait for gets a deadline: `{ timeout: 30_000 }` on `execFileSync`/`spawnSync`, or a
   `timeout` or `signal: AbortSignal.timeout(30_000)` on `execFile` and an awaited `spawn` or `execa`
   (`nitpicker/require-process-timeout`; a build wrapper that only runs a child to completion takes an exception).

@@ -401,6 +401,31 @@ UTC dates used as local dates: `nitpicker/no-utc-date-as-local-date` (production
 or as the right side of `||` or `??` whose left side is named `date` or ends in `Date`. Other uses of the expression
 (file names, keys, comparisons, plain properties, parameter defaults) are not reported.
 
+Effect-TS idioms (TypeScript and JavaScript presets, production source, in `eslint-lint`, only for files whose
+nearest package, or the root package, depends on `effect` or `@effect/schema`): `nitpicker/effect-no-manual-error-tag`
+reports a `_tag` test (`===`, `!==`, `==`, `!=` with a string, or `switch (x._tag)`) inside a function passed to
+`Effect.catch`, `catchAll`, `catchIf`, `catchSome` or `catchAllDefect`; `nitpicker/effect-no-manual-tag-comparison`
+reports the same tests elsewhere; `nitpicker/effect-no-manual-tagged-construction` reports an object literal with a
+string `_tag`, except a pattern passed to a `Match` function; `nitpicker/effect-no-service-constructor-imports`
+reports a value import of `make<Name>` from a relative module that mentions `Layer.` and `<Name>`, outside test
+files; `nitpicker/effect-prefer-match` reports a chain of two or more ternaries comparing one expression with
+literals.
+
+Readable spacing: `nitpicker/require-readable-spacing` (TypeScript and JavaScript presets, production source, in
+`eslint-lint`, fixable) reports a missing blank line after the imports, between top-level declarations (compact
+groups of one-line bindings, overloads and adjacent imports excepted), around a multi-line binding, before a
+control-flow or `return` statement not preceded by a one-line `if`, and after a multi-line block. It is on only when
+the `typescript.blankLines` convention is `padded` (the default, and the vote of a file whose boundaries mostly have a
+blank line); the fix inserts the blank line above any comment attached to the statement.
+
+Known value widening: `nitpicker/no-known-value-widening` (TypeScript preset, production source, in `eslint-lint`,
+type-aware) reports a `const` annotated `unknown`, `object` or `{}` whose value has a known type, a `const` annotated
+with an open dictionary (`Record<string | number | PropertyKey, T>`, `{ [key: string]: T }`) over an object literal
+whose keys are all written out, that is not exported, never gets keys written later and is never indexed with a
+non-literal key, and a call of a same-file
+`(value: unknown): value is T` predicate whose argument is already assignable to `T`. Empty `{}` and `[]`
+accumulators, finite-key `Record`s, `let` and `any` or `unknown` values are not reported.
+
 Placeholder implementations: `nitpicker/no-placeholder-implementation` (TypeScript and JavaScript presets, production
 source, in `eslint-lint`) and `pmd/PlaceholderImplementation` (Java preset, main sources, found by the scan of the
 source comments, on `.java` files of Kotlin projects too) report code that a comment calls a stand-in for the real work
@@ -838,7 +863,9 @@ panics or exits on the first failing database or HTTP call of an item (`go-rules
 Accumulator copies: `nitpicker/no-accumulator-concat` (production source, in `eslint-lint`) reports an array
 accumulator copied with `concat` on every step of `reduce` or of a loop (`all = all.concat(item.tags)`), where
 the work grows with the square of the list; the spread forms are `nitpicker/no-accumulating-spread`'s. It reads
-the accumulator's type when the type checker runs, so a string's `concat` is left alone.
+the accumulator's type when the type checker runs, so a string's `concat` is left alone. Inside `reduce` it
+also reports the other copies of the accumulator (`Object.assign({}, acc, ...)`, `Array.from(acc)`,
+`acc.slice()`, `toSpliced`, `toSorted`, `toReversed`, `with`), but not `Object.assign(acc, item)`.
 
 Spread arguments: `nitpicker/no-array-spread-arguments` (production source, in `eslint-lint`) reports an array
 spread into `push`, `unshift` or `splice` of an array, or into `Math.max`, `Math.min`, `String.fromCharCode` or
