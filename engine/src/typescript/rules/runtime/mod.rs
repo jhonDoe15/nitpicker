@@ -23,6 +23,7 @@ use super::Rule;
 
 pub const RULES: &[(&str, Rule)] = &[
     ("no-buffered-growing-output", processes::output::no_buffered_growing_output::check),
+    ("no-child-exit-event", processes::events::no_child_exit_event::check),
     ("no-child-wait-after-local-work", heavy_steps::no_child_wait_after_local_work::check),
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
     ("no-growing-process-arguments", processes::arguments::no_growing_process_arguments::check),
@@ -43,4 +44,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
     ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
+    ("require-process-timeout", processes::timeouts::require_process_timeout::check),
 ];

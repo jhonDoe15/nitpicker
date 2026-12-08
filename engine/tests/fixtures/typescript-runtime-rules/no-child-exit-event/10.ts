@@ -1,0 +1,1 @@
+import { spawn, exec, fork } from 'node:child_process'; export const run = () => { const child = spawn('tool'); child.on('error', fail); };

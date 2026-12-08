@@ -1,0 +1,1 @@
+const { fork } = require('child_process'); exports.run = () => new Promise((resolve) => { const worker = fork('w.js'); worker.on('exit', (code) => resolve(code ?? 0)); });

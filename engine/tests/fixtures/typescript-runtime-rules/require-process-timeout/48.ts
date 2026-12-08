@@ -1,0 +1,1 @@
+import * as events from 'node:events'; import cp from 'node:child_process'; export async function run() { const child = cp.spawn('tool', [], { stdio: 'inherit' }); await events.once(child, 'close'); }

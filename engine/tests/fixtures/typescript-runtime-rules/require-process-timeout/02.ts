@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from 'node:child_process'; const LIMIT = { timeout: 30_000 }; execSync('make', LIMIT);
