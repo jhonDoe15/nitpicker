@@ -9,7 +9,7 @@ use crate::typescript::rules::runtime::processes::calls::option_lookup::{literal
 use crate::typescript::rules::runtime::processes::calls::options_argument::options_argument;
 use crate::typescript::rules::runtime::processes::calls::tracked::{tracked, Tracking};
 use crate::typescript::rules::runtime::processes::callees::callee_method;
-use crate::typescript::rules::runtime::processes::resolve::references_of;
+use crate::typescript::rules::runtime::processes::resolve::{references_of, symbol_references};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::ModuleBindings;
 use crate::typescript::rules::test_runtime::per_test::subprocess::describe_subprocess;
@@ -54,7 +54,7 @@ fn callback_reads<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Reads {
     let own_name = callback.node("id").filter(|id| callback.is("FunctionExpression") && id.name() == output.name());
     let Some(name) = output.name() else { return none };
     let references = match own_name {
-        Some(id) => env.scopes.variable_named(id).map(|symbol| env.scopes.references_with_types(symbol)).unwrap_or_default(),
+        Some(id) => env.scopes.variable_named(id).map(|symbol| symbol_references(env, id, symbol)).unwrap_or_default(),
         None => references_of(env, output, &name),
     };
     let uses: Vec<Node> = references

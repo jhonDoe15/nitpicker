@@ -15,6 +15,7 @@ pub enum Tracking {
 /// Calls `visit` with every node of the program, parents first and children in source order, and the bindings that
 /// hold there: the aliases `const name = promisify(wrapped)` are added when their declarator is entered.
 pub fn tracked<'v>(program: Node<'v>, tracking: Tracking, mut visit: impl FnMut(Node<'v>, &ModuleBindings)) {
+    super::super::resolve::forget_references();
     let mut bindings = subprocess_bindings(program);
     if tracking != Tracking::Plain {
         bindings = with_promisified(program, &bindings);

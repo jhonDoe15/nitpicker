@@ -1,6 +1,7 @@
 //! `process-options-mutations.mts`: whether the options object a call is given may have been changed before it.
 use super::keys::variable_scope;
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::processes::resolve::symbol_references;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -70,7 +71,7 @@ fn is_initialization(env: Env<'_, '_, '_>, symbol: SymbolId, identifier: Node) -
 fn inspect_references<'v>(env: Env<'_, '_, 'v>, symbol: SymbolId, call: Node<'v>) -> (bool, Vec<Node<'v>>) {
     let mut aliases = initializer_aliases(env, symbol);
     let call_scope = variable_scope(call);
-    for reference in env.scopes.references_with_types(symbol) {
+    for reference in symbol_references(env, call, symbol) {
         let name = reference.identifier;
         let after_call = variable_scope(name) == call_scope && name.start() >= call.start();
         if is_initialization(env, symbol, name) || after_call {
