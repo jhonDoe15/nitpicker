@@ -47,3 +47,28 @@ fn finds_files_but_not_in_node_modules_or_git() {
     std::fs::remove_dir_all(&dir).expect("clean");
     assert_eq!(found, vec![".github/a/action.yml".to_string(), "vite.config.ts".to_string()]);
 }
+
+#[test]
+fn refuses_what_picomatch_reads_differently() {
+    for pattern in ["{a}/v.js", "{a..c}/v.js", "(a|b)/v.js", "{*,**}/v.js", "+(a/)v.js", "[[:alpha:]].js", "\\d.js"] {
+        assert!(Glob::new(pattern).is_none(), "{pattern}");
+    }
+    for pattern in ["./v.js", "a/../v.js", "a//v.js", "a/", "!a.js"] {
+        assert!(Glob::new(pattern).is_none(), "{pattern}");
+    }
+}
+
+#[test]
+fn negations_production_marks_links_and_git_hooks() {
+    let dir = std::env::temp_dir().join(format!("knip-glob-links-{}", std::process::id()));
+    for file in ["a.js", "sub/a.js", ".git/hooks/h.js", ".git/x.js"] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        std::fs::write(path, "").expect("write");
+    }
+    std::os::unix::fs::symlink(dir.join("a.js"), dir.join("link.js")).expect("link");
+    let patterns = ["**/*.js", "!sub/**", "a.js!"].map(str::to_string);
+    let found = find_files(&dir, &patterns).expect("patterns");
+    std::fs::remove_dir_all(&dir).expect("clean");
+    assert_eq!(found, vec![".git/hooks/h.js".to_string(), "a.js".to_string()]);
+}

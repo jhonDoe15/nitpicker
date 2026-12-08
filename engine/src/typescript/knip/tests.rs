@@ -78,9 +78,9 @@ fn a_manifest_key_is_read_but_keeps_the_plugin_patterns() {
 #[test]
 fn the_knip_config_turns_plugins_off_and_replaces_entries() {
     let manifest = r#"{"devDependencies":{"@sentry/node":"1"}}"#;
-    let config = json!({ "node": false, "sentry": { "entry": ["sentry/*.ts"] }, "prettier": true });
+    let config = json!({ "node": false, "sentry": { "entry": ["sentry/*.ts"] }, "prettier": true, "jest": "" });
     let configured = answer("config", &[("package.json", manifest)], config);
-    assert_eq!(configured["enabled"], json!(["prettier", "sentry"]));
+    assert_eq!(configured["enabled"], json!(["jest", "prettier", "sentry"]));
     assert_eq!(specifiers(plugin(&configured, "sentry")), ["entry:sentry/*.ts"]);
 }
 
@@ -90,4 +90,13 @@ fn custom_checks_read_files_and_the_manifest() {
     let files = [("package.json", manifest), (".github/workflows/ci.yml", "")];
     let enabled = answer("custom", &files, json!({}))["enabled"].clone();
     assert_eq!(enabled, json!(["eslint", "github-actions", "node", "pnpm"]));
+}
+
+#[test]
+fn unreadable_manifests_and_undecided_plugins_are_pending() {
+    let broken = answer("broken", &[("package.json", "{bad")], json!({}));
+    assert_eq!(broken["pending"], json!(["package.json unreadable"]));
+    let bun = answer("bun", &[("package.json", r#"{"scripts":{"test":"bun test"}}"#)], json!({}));
+    assert_eq!(bun["undecided"], json!(["bun"]));
+    assert_eq!(bun["pending"], json!(["undecided plugins", "scripts"]));
 }

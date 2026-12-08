@@ -43,7 +43,8 @@ pub fn run(args: &[String]) {
 
 pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value {
     let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
-    let manifest: Value = serde_json::from_str(&text).unwrap_or(json!({}));
+    let parsed: Option<Value> = serde_json::from_str(&text).ok().filter(Value::is_object);
+    let manifest = parsed.clone().unwrap_or(json!({}));
     let workspace = Workspace { dir, manifest: &manifest, dependencies: dependencies_of(&manifest), config };
     let mut names = Vec::new();
     let mut undecided = Vec::new();
@@ -53,7 +54,7 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
         if setting == Some(&Value::Bool(false)) {
             continue;
         }
-        let state = if enable::truthy(setting) { Enabled::Yes } else { enabled(plugin, &workspace) };
+        let state = if enable::is_set(setting) { Enabled::Yes } else { enabled(plugin, &workspace) };
         match state {
             Enabled::No => continue,
             Enabled::Undecided => undecided.push(plugin.name.clone()),
@@ -67,6 +68,12 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
         }
     }
     let mut pending = Vec::new();
+    if parsed.is_none() {
+        pending.push("package.json unreadable");
+    }
+    if !undecided.is_empty() {
+        pending.push("undecided plugins");
+    }
     if config.get("workspaces").is_some() {
         pending.push("workspaces");
     }
