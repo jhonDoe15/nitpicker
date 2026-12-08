@@ -7,10 +7,12 @@ type Shim = {
   readonly original: string;
   readonly imports: string;
   readonly body: string;
+  readonly siblings?: readonly (readonly [string, string])[];
 };
 
 const MERGE_MANIFESTS = 'merge-manifests';
 const ENGINE_HOOKS = '../engine-extract/engine-hooks';
+const ENGINE_MODULES = '../engine-modules/module-walk';
 const ORIGINAL_NAMESPACE = '* as original';
 const DEFAULT_ORIGINAL = 'original';
 
@@ -97,7 +99,40 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
       body: 'export const extract = withEngineJavaScriptExtract(original.extract);',
     },
   ],
+  [
+    'extract-index',
+    {
+      module: ENGINE_MODULES,
+      original: DEFAULT_ORIGINAL,
+      imports: 'withEngineModules',
+      siblings: [
+        ['gather', './gather-initial-sources.mjs'],
+        ['getDependencies', './extract-dependencies.mjs'],
+        ['resolve', './resolve/index.mjs'],
+        ['clearCaches', './clear-caches.mjs'],
+      ],
+      body: [
+        'export default withEngineModules(original,',
+        '  { gather, getDependencies, resolve, clearCaches, environment: process.env,',
+        '    plugAndPlay: process.versions.pnp !== undefined });',
+      ].join('\n'),
+    },
+  ],
 ]);
+
+function siblingImport([name, relative]: readonly [string, string], originalUrl: string): string {
+  const sibling = URL.parse(relative, originalUrl);
+
+  if (sibling === null) {
+    throw new TypeError(`Cannot place ${relative} next to ${originalUrl}`);
+  }
+
+  return `import ${name} from ${JSON.stringify(sibling.href)};`;
+}
+
+function siblingImports(shim: Shim, originalUrl: string): string[] {
+  return (shim.siblings ?? []).map((sibling) => siblingImport(sibling, originalUrl));
+}
 
 function replacementModule(name: string): string {
   return checkoutModuleUrl(pathToFileURL(path.join(import.meta.dirname, `${name}.mjs`))).href;
@@ -105,14 +140,18 @@ function replacementModule(name: string): string {
 
 export function shimUrl(name: string, originalUrl: string): string | undefined {
   const shim = SHIMS.get(name);
+
   if (shim === undefined) {
     return undefined;
   }
+
   const source = [
     `import ${shim.original} from ${JSON.stringify(originalUrl)};`,
     `import { ${shim.imports} } from ${JSON.stringify(replacementModule(shim.module))};`,
+    ...siblingImports(shim, originalUrl),
     shim.body,
     '',
   ].join('\n');
+
   return `data:text/javascript,${encodeURIComponent(source)}`;
 }

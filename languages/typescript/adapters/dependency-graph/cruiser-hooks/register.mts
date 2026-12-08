@@ -15,15 +15,22 @@ const REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['extract/extract-dependencies.mjs ./tsc/extract.mjs', 'tsc-extract'],
   ['extract/resolve/resolve-cjs.mjs ./resolve.mjs', 'resolve'],
   ['extract/extract-dependencies.mjs ./acorn/extract.mjs', 'acorn-extract'],
+  ['main/cruise.mjs #extract/index.mjs', 'extract-index'],
 ]);
 
 function replacementFor(specifier: string, parentUrl: string | undefined): string | undefined {
   const at = parentUrl?.lastIndexOf(PACKAGE_SOURCE) ?? -1;
+
   if (parentUrl === undefined || at < 0) {
     return undefined;
   }
+
   const name = REPLACEMENTS.get(`${parentUrl.slice(at + PACKAGE_SOURCE.length)} ${specifier}`);
-  const original = URL.parse(specifier, parentUrl);
+
+  const original = specifier.startsWith('#')
+    ? URL.parse(specifier.slice(1), parentUrl.slice(0, at + PACKAGE_SOURCE.length))
+    : URL.parse(specifier, parentUrl);
+
   return name === undefined || original === null ? undefined : shimUrl(name, original.href);
 }
 
@@ -33,6 +40,7 @@ export function resolve(
   nextResolve: NextResolve,
 ): ResolveFnOutput {
   const url = replacementFor(specifier, context.parentURL);
+
   return url === undefined ? nextResolve(specifier, context) : { url, shortCircuit: true };
 }
 
