@@ -11,7 +11,6 @@ import {
   readExtraction,
   type EngineExtraction,
 } from './engine-dependencies.mts';
-
 const hasEngine = findEngine(process.env) !== undefined;
 const POLICY_TSCONFIG = path.resolve(
   import.meta.dirname,
@@ -200,6 +199,7 @@ describe('import extraction on the engine', () => {
           ],
           kept: [],
           resolved: new Map(),
+          missing: new Set(),
         },
       ],
     ]);
