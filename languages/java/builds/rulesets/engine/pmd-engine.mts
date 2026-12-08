@@ -179,18 +179,16 @@ type EngineReport = {
 
 function withEngineReport({ plan, splits, report, log }: EngineReport): string[] {
   const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  const all = listOf(fieldOf(report, 'findings')).map(engineFindingOf);
+  const all = listOf(fieldOf(report, 'findings'))
+    .map(engineFindingOf)
+    .filter(({ file }) => !unparsed.includes(file));
   const handedBack = handBackReason(all);
   if (handedBack !== undefined) {
     withoutEngineReports(plan.reportDir);
     return fellBack(plan, log, [handedBack]);
   }
   const forPmd = pmdRulesets(plan, splits, unparsed);
-  writeEngineReports(
-    plan.reportDir,
-    all.filter(({ file }) => !unparsed.includes(file)),
-    splits,
-  );
+  writeEngineReports(plan.reportDir, all, splits);
   return forPmd;
 }
 

@@ -21,6 +21,7 @@ const variants: readonly [Variant, boolean][] = [
   ['handback', false],
   ['relative', false],
   ['rejected', false],
+  ['unparsed', true],
 ];
 const builds: readonly Build[] = ['gradle', 'maven'];
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
