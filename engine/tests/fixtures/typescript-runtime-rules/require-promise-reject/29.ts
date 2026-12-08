@@ -1,0 +1,1 @@
+export function ended(s, log) { return new Promise((resolve, reject) => { log.info(() => 'x'); s.on('end', () => resolve(1)); s.on('error', reject); }); }

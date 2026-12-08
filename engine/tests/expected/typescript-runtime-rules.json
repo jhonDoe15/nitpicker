@@ -513,6 +513,15 @@
   136
  ],
  [
+  "no-child-exit-event/01.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  95,
+  "This promise settles only from `child.once('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  102
+ ],
+ [
   "no-child-exit-event/11.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -2655,6 +2664,15 @@
   166
  ],
  [
+  "no-uncleared-timeout/05-login.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  40,
+  "This promise settles only from `server.on('request')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  46
+ ],
+ [
   "no-uncleared-timeout/18-login.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -2689,6 +2707,15 @@
   "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
   3,
   56
+ ],
+ [
+  "no-uncleared-timeout/21-login.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  40,
+  "This promise settles only from `server.on('request')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  46
  ],
  [
   "no-uncleared-timeout/22-Copy.tsx",
@@ -3528,6 +3555,33 @@
   88
  ],
  [
+  "promise-wait-deadline/07.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  49,
+  "This promise settles only from `res.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  56
+ ],
+ [
+  "promise-wait-deadline/08.ts",
+  "nitpicker/promise-wait-deadline",
+  1,
+  137,
+  "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `res`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.",
+  1,
+  173
+ ],
+ [
+  "promise-wait-deadline/09.ts",
+  "nitpicker/promise-wait-deadline",
+  1,
+  73,
+  "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `socket`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.",
+  1,
+  104
+ ],
+ [
   "release-listeners-on-close/26-x.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -3834,6 +3888,42 @@
   165
  ],
  [
+  "require-process-timeout/10.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/11.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/12.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/13.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.stdout.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
   "require-process-timeout/31.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -4030,5 +4120,122 @@
   "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
   1,
   93
+ ],
+ [
+  "require-promise-reject/33.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  66,
+  "This promise settles only from `s.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  73
+ ],
+ [
+  "require-promise-reject/34.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from `body.pipe(...)`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/35.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  56,
+  "This promise settles only from the callback passed to `form.parse`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  63
+ ],
+ [
+  "require-promise-reject/36.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  61,
+  "This promise settles only from `stream.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  68
+ ],
+ [
+  "require-promise-reject/37.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  64,
+  "This promise settles only from `socket.addEventListener('open')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  71
+ ],
+ [
+  "require-promise-reject/38.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  76,
+  "This promise settles only from `worker.once('ready')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  83
+ ],
+ [
+  "require-promise-reject/39.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from the callback passed to `server.close`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/40.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  60,
+  "This promise settles only from the callback passed to `server.listen`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  67
+ ],
+ [
+  "require-promise-reject/41.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  51,
+  "This promise settles only from the callback passed to `task.then`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  58
+ ],
+ [
+  "require-promise-reject/42.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from the callback passed to `Watcher`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/43.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  125,
+  "This callback resolves the promise without checking its error argument `error`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (error) { reject(error); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  130
+ ],
+ [
+  "require-promise-reject/44.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  125,
+  "This callback resolves the promise without checking its error argument `_err`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (_err) { reject(_err); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  129
+ ],
+ [
+  "require-promise-reject/45.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  134,
+  "This callback resolves the promise without checking its error argument `parseError`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (parseError) { reject(parseError); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  144
  ]
 ]

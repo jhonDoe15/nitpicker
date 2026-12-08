@@ -7,6 +7,7 @@ mod debounce;
 mod descriptors;
 mod disposal;
 pub(crate) mod globals;
+mod executors;
 mod handles;
 mod heavy_steps;
 mod lifecycles;
@@ -45,8 +46,10 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
     ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
+    ("promise-wait-deadline", executors::promise_wait_deadline::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
     ("require-go-collector-setting", child_heaps::require_go_collector_setting::check),
     ("require-jvm-heap-goal", child_heaps::require_jvm_heap_goal::check),
     ("require-process-timeout", processes::timeouts::require_process_timeout::check),
+    ("require-promise-reject", executors::require_promise_reject::check),
 ];
