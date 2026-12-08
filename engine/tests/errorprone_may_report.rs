@@ -47,7 +47,7 @@ fn row(file: &str, checks: &str) -> (String, String) {
 }
 
 #[test]
-fn inline_me_inliner_needs_a_name_of_an_inline_me_member() {
+fn inline_me_inliner_needs_a_use_of_an_inline_me_member() {
     let api = "package p;\n@interface InlineMe { String replacement(); }\npublic class Api {\n  @InlineMe(replacement = \"this.fresh()\")\n  public void stale() {}\n  public void fresh() {}\n  @InlineMe(replacement = \"new Api()\")\n  public Api(int x) {}\n  public Api() {}\n}\n";
     let files = [
         ("Api.java", api.to_string()),
@@ -60,7 +60,7 @@ fn inline_me_inliner_needs_a_name_of_an_inline_me_member() {
     assert_eq!(
         may_report("members", &files, "InlineMeInliner"),
         vec![
-            row("Api.java", "InlineMeInliner"),
+            row("Api.java", ""),
             row("Builds.java", "InlineMeInliner"),
             row("Calls.java", "InlineMeInliner"),
             row("Escaped.java", "InlineMeInliner"),

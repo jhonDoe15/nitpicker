@@ -61,8 +61,17 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
         .map(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect())
         .unwrap_or_default();
     modules.sort();
+    let image = home.join("lib").join("modules");
+    if modules.is_empty() && image.is_file() {
+        if super::jimage::classes(&image).is_none() {
+            // A run that cannot see the JDK's classes would report wrongly: the caller runs the tools instead.
+            eprintln!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
+            std::process::exit(2);
+        }
+        return vec![image];
+    }
     if modules.is_empty() {
-        eprintln!("nitpicker-engine: no jmods folder under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
+        eprintln!("nitpicker-engine: no jmods folder or lib/modules under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
     }
     modules
 }

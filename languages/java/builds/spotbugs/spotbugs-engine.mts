@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import {
   runEngineSync,
@@ -151,7 +151,7 @@ function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is
   return (
     binary !== undefined &&
     reportedSources(plan).length > 0 &&
-    existsSync(path.join(plan.javaHome, 'jmods'))
+    engineReadsJdk(plan.javaHome)
   );
 }
 

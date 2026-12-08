@@ -672,7 +672,20 @@ impl<'a> Resolver<'a> {
             kept: self.kept_annotations(member),
             parameter_kept,
             result_marks: Vec::new(),
+            immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
         }
+    }
+
+    /// Whether a type parameter of the declaration carries an annotation with that simple name.
+    fn marks_type_parameter<'t>(member: Node<'t>, text: impl Fn(Node<'t>) -> &'t str, simple: &str) -> bool {
+        children(member)
+            .into_iter()
+            .filter(|child| child.kind() == "type_parameters")
+            .flat_map(children)
+            .flat_map(children)
+            .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+            .filter_map(|annotation| annotation.child_by_field_name("name"))
+            .any(|name| text(name).rsplit('.').next() == Some(simple))
     }
 
     /// Whether a declaration carries JSR-305 `@Nonnull(when = When.MAYBE | UNKNOWN | NEVER)`: SpotBugs reads these as

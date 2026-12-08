@@ -40,3 +40,8 @@ export function findEngine(
     chosen === undefined || chosen === '' ? engineCandidates(host) : [path.resolve(chosen)];
   return candidates.find((candidate) => host.exists(candidate));
 }
+
+/** Whether the engine can read the JDK's own classes: its `jmods`, or `lib/modules` in a JDK without them. */
+export function engineReadsJdk(javaHome: string, exists: (file: string) => boolean = existsSync): boolean {
+  return exists(path.join(javaHome, 'jmods')) || exists(path.join(javaHome, 'lib', 'modules'));
+}

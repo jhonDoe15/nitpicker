@@ -385,7 +385,7 @@ describe('errorProneOnEngine', () => {
     errorProneOnEngine({ ...plan, javaHome: plan.reportDir }, environment, {
       run: engineWriting({}),
     });
-    expect(planRecordsOf(plan)).toStrictEqual(whole('no jmods'));
+    expect(planRecordsOf(plan)).toStrictEqual(whole('no jmods or lib/modules'));
     errorProneOnEngine(
       { ...plan, argumentFiles: [path.join(plan.reportDir, 'gone.args')] },
       { NITPICKER_ENGINE: 'off' },

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
   type EngineCall,
@@ -249,8 +249,8 @@ export function errorProneOnEngine(
   const planFile = path.join(plan.reportDir, PLAN_RECORD);
   rmSync(reportFile, { force: true });
   const binary = findEngine(environment);
-  if (binary === undefined || !existsSync(path.join(plan.javaHome, 'jmods'))) {
-    const reason = binary === undefined ? 'no engine' : 'no jmods';
+  if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
+    const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
     const unrun = plan.argumentFiles.map((file) => wholeRecordOfFile(file, reason));
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
