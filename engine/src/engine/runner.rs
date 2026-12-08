@@ -89,7 +89,10 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let outlines: Vec<SourceFile> = if needed {
         files
             .par_iter()
-            .filter_map(|path| project_outline(parse_in(path, language, options.encoding)?, language))
+            .filter_map(|path| {
+                let outlined = || project_outline(parse_in(path, language, options.encoding)?, language);
+                super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
+            })
             .collect()
     } else {
         Vec::new()
@@ -101,18 +104,22 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let per_file: Vec<(Vec<Finding>, FileFacts, usize, bool, String)> = files
         .par_iter()
         .filter_map(|path| {
-            let file = parse_in(path, language, options.encoding)?;
-            let mut findings = Vec::new();
-            for rule in &rules {
-                rule.check_in(&file, project.as_ref(), &mut findings);
-            }
-            let mut facts = language.facts(&file);
-            if min_tokens == 0 {
-                facts.tokens = Vec::new();
-            }
-            let lines = file.text.lines().count();
-            let broken = language.broken(&file);
-            Some((findings, facts, lines, broken, file.path))
+            let checked = || {
+                let file = parse_in(path, language, options.encoding)?;
+                let lines = file.text.lines().count();
+                let mut findings = Vec::new();
+                for rule in &rules {
+                    rule.check_in(&file, project.as_ref(), &mut findings);
+                }
+                let mut facts = language.facts(&file);
+                if min_tokens == 0 {
+                    facts.tokens = Vec::new();
+                }
+                let broken = language.broken(&file);
+                Some((findings, facts, lines, broken, file.path))
+            };
+            let shown = path.to_string_lossy();
+            super::guard::file("rules", &shown, checked).unwrap_or_else(|_| Some((Vec::new(), FileFacts::default(), 0, true, shown.into_owned())))
         })
         .collect();
     eprintln!(

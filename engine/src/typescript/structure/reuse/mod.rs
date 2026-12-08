@@ -69,23 +69,20 @@ pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
 pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> std::io::Result<()> {
     let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("threads");
     for batch in files.chunks(256) {
-        let lines: Vec<String> = pool.install(|| {
-            batch
-                .par_iter()
-                .map(|(path, display)| {
-                    let bytes = match std::fs::read(path) {
-                        Ok(bytes) => bytes,
-                        Err(error) => {
-                            let unread = FileFacts { path: display.clone(), unparsed: Some(error.to_string()), ..FileFacts::default() };
-                            return serde_json::to_string(&unread).expect("json");
-                        }
-                    };
+        let lines: Vec<String> = pool.install(|| batch
+            .par_iter()
+            .map(|(path, display)| {
+                let line = || {
+                    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
                     let text = String::from_utf8_lossy(&bytes);
                     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-                    with_tokens(path, text, |file| file.halves.json(serde_json::to_string(&file_facts(file, display)).expect("json")))
+                    Ok(with_tokens(path, text, |file| file.halves.json(serde_json::to_string(&file_facts(file, display)).expect("json"))))
+                };
+                crate::engine::guard::file("typescript-reuse", display, line).and_then(|line| line).unwrap_or_else(|reason| {
+                    serde_json::to_string(&FileFacts { path: display.clone(), unparsed: Some(reason), ..FileFacts::default() }).expect("json")
                 })
-                .collect()
-        });
+            })
+            .collect());
         for line in lines {
             out.write_all(line.as_bytes())?;
             out.write_all(b"\n")?;

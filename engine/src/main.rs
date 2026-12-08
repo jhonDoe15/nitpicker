@@ -247,12 +247,14 @@ fn typescript_imports(args: &[String]) {
     };
     for (path, display) in &files {
         let file = std::path::Path::new(path);
-        let imports: Vec<_> = modules
-            .sources(file)
-            .iter()
-            .map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) }))
-            .collect();
-        writeln!(sink, "{}", serde_json::json!({ "file": display, "imports": imports })).expect("write");
+        let imports = || -> Vec<_> {
+            modules.sources(file).iter().map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) })).collect()
+        };
+        let line = match engine::guard::file("typescript-imports", display, imports) {
+            Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),
+            Err(reason) => serde_json::json!({ "file": display, "unread": reason }),
+        };
+        writeln!(sink, "{line}").expect("write");
     }
 }
 

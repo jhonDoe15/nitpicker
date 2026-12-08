@@ -439,6 +439,13 @@ pub struct Listed {
 /// The stack of the threads that lint. `typescript-lint` runs on a thread of this size too, for the typed rules.
 pub const STACK: usize = 512 << 20;
 
+/// `lint_file` with the untyped rules, with a panic leaving the file to ESLint. A panic in the typed rules leaves
+/// those rules to ESLint for that file and the files after it, whose compiler session may be half way through a request.
+fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Reported> {
+    let linted = || lint_file(&file.path, &file.display, &file.settings, rules, None);
+    crate::engine::guard::file("typescript-lint", &file.display, linted).unwrap_or_else(|reason| unparsed(&file.display, "!parse", &reason))
+}
+
 /// Lints every file with the untyped rules, in parallel, then with the typed ones against `types`, one file after
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
@@ -446,12 +453,24 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
     // get a large stack. Only the part that is used takes memory.
     let pool = rayon::ThreadPoolBuilder::new().stack_size(STACK).build().expect("threads");
     let untyped = (&rules.names[..], &rules.rules[..], rules.view);
-    let mut findings: Vec<Reported> = pool.install(|| files.par_iter().flat_map_iter(|file| lint_file(&file.path, &file.display, &file.settings, untyped, None)).collect());
+    let mut findings: Vec<Reported> = pool.install(|| files.par_iter().flat_map_iter(|file| guarded(file, untyped)).collect());
     match types {
         Some(types) if rules.has_typed() => {
             let types = std::cell::RefCell::new(types);
+            let mut failed: Option<String> = None;
             for file in files {
-                findings.extend(lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types)));
+                if let Some(reason) = &failed {
+                    findings.extend(unparsed(&file.display, "!types", reason));
+                    continue;
+                }
+                let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types));
+                match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
+                    Ok(found) => findings.extend(found),
+                    Err(reason) => {
+                        findings.extend(unparsed(&file.display, "!types", &reason));
+                        failed = Some(format!("the compiler session was left unusable on {}", file.display));
+                    }
+                }
             }
             if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
                 eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
