@@ -90,7 +90,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
         files
             .par_iter()
             .filter_map(|path| {
-                let outlined = || project_outline(parse_in(path, language, options.encoding)?, language);
+                let outlined = || project_outline(parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?, language);
                 super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
             })
             .collect()
@@ -107,6 +107,10 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
             let checked = || {
                 let file = parse_in(path, language, options.encoding)?;
                 let lines = file.text.lines().count();
+                if !super::guard::within_limit(&file.tree) {
+                    eprintln!("nitpicker-engine: {} is {}; left to the caller", file.path, super::guard::TOO_DEEP);
+                    return Some((Vec::new(), FileFacts::default(), lines, true, file.path));
+                }
                 let mut findings = Vec::new();
                 for rule in &rules {
                     rule.check_in(&file, project.as_ref(), &mut findings);

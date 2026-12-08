@@ -67,9 +67,8 @@ pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
 /// Writes one JSON line per file, in the order listed. `files` pairs the path to read with the path to report.
 /// Files are read in batches so the text of all facts is never held at once.
 pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> std::io::Result<()> {
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("threads");
     for batch in files.chunks(256) {
-        let lines: Vec<String> = pool.install(|| batch
+        let lines: Vec<String> = batch
             .par_iter()
             .map(|(path, display)| {
                 let line = || {
@@ -82,7 +81,7 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                     serde_json::to_string(&FileFacts { path: display.clone(), unparsed: Some(reason), ..FileFacts::default() }).expect("json")
                 })
             })
-            .collect());
+            .collect();
         for line in lines {
             out.write_all(line.as_bytes())?;
             out.write_all(b"\n")?;

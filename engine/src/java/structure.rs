@@ -64,6 +64,10 @@ pub fn run(args: &[String]) {
             errors.push(format!("{relative}: syntax error"));
             continue;
         }
+        if !crate::engine::guard::within_limit(&file.tree) {
+            errors.push(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
+            continue;
+        }
         let described = crate::engine::guard::file("java-structure", &relative, || {
             let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
             let root = file.tree.root_node();

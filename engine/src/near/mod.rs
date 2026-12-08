@@ -43,9 +43,8 @@ pub fn near_duplicate_search(args: &[String]) {
     let mut lines = text.lines();
     let header: Header = serde_json::from_str(lines.next().expect("header")).expect("near-duplicate header");
     let trees: Vec<&str> = lines.collect();
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(512 << 20).build().expect("threads");
     let prepared: Result<Vec<search::Prepared>, serde_json::Error> =
-        pool.install(|| trees.par_iter().map(|line| search::parse_tree(line).map(search::prepare)).collect());
+        trees.par_iter().map(|line| search::parse_tree(line).map(search::prepare)).collect();
     let mut prepared = prepared.unwrap_or_else(|problem| {
         eprintln!("near-duplicate input: {problem}");
         std::process::exit(1);

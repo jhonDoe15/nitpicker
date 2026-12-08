@@ -397,7 +397,7 @@ mod tests {
         let depth = 200_000;
         let text = format!("{}{}", "{".repeat(depth), "}".repeat(depth));
         let spent = std::thread::Builder::new()
-            .stack_size(crate::typescript::rules::STACK)
+            .stack_size(crate::engine::guard::STACK)
             .spawn(move || {
                 crate::typescript::with_parsed("a.ts", &text, |file| {
                     let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);

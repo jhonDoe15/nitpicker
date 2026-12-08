@@ -1,16 +1,43 @@
-//! A panic on one file must not end the run: every subcommand hands that file back and keeps the other files'
-//! results.
+//! Inputs built to break the engine. Every subcommand must finish on each of them without crashing, write output of
+//! its format and keep the results of the other files.
 mod hostile;
 
-use hostile::inputs::{self, Language};
-use hostile::runs::{self, SUBCOMMANDS, Workspace};
+use hostile::inputs::{self, FIXED, Language};
+use hostile::runs::{self, SUBCOMMANDS, Subcommand, Workspace};
 use std::sync::Mutex;
 
 /// Runs one test at a time: the engine uses every core.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
+fn of(language: Language) -> impl Iterator<Item = &'static Subcommand> {
+    SUBCOMMANDS.iter().filter(move |subcommand| subcommand.language == language)
+}
+
 fn lock() -> std::sync::MutexGuard<'static, ()> {
     ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[test]
+fn every_subcommand_survives_every_fixed_input() {
+    let _one = lock();
+    let workspace = Workspace::new("fixed");
+    let mut failures = Vec::new();
+    for language in [Language::TypeScript, Language::Java] {
+        for name in FIXED {
+            let hostile = inputs::fixed(language, name);
+            for subcommand in of(language) {
+                let ran = workspace.run(subcommand, &hostile, &[]);
+                if let Some(problem) = runs::problem(subcommand, &ran) {
+                    failures.push(format!("{} on {name}: {problem}", subcommand.name));
+                } else if !runs::kept_ordinary(subcommand, &ran) && ran.status == Some(0) {
+                    failures.push(format!("{} on {name}: the ordinary file lost its results", subcommand.name));
+                } else if name.starts_with("over-deep") && !runs::handed_back(subcommand, &ran) {
+                    failures.push(format!("{} on {name}: the file was not handed back", subcommand.name));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]

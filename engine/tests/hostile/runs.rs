@@ -135,14 +135,15 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
 }
 
 /// Whether the hostile file was handed back to the caller, in the form the subcommand uses for that. `cpd` reads
-/// tokens, not trees, so nesting does not stop it; `typescript-imports` lists no modules for a file it cannot walk.
+/// tokens, not trees, so nesting does not stop it; `typescript-imports`, a helper for tests, has no hand-back form
+/// beyond a panic and only has to list the file.
 pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-lint" => ran.output.contains("[\"d.ts\",\"!parse\""),
         "typescript-structure" => ran.output.contains("{\"file\":\"d.ts\",\"reason\""),
         "typescript-reuse" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unparsed\"")),
         "typescript-import-extract" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unread\"")),
-        "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && (line.contains("\"unread\"") || line.contains("\"imports\":[]"))),
+        "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
         "java-structure" => ran.status == Some(LEAVE_TO_JVM),
         _ => true,

@@ -78,8 +78,7 @@ pub fn analyze_source(file: &ParsedFile, display: &str) -> Result<SourceAnalysis
 
 /// `files` pairs the path to read with the path to report, in the order the report lists them.
 pub fn analyze_files(files: &[(String, String)]) -> Analysis {
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("threads");
-    let per_file: Vec<Result<SourceAnalysis, Unparsed>> = pool.install(|| files
+    let per_file: Vec<Result<SourceAnalysis, Unparsed>> = files
         .par_iter()
         .map(|(path, display)| {
             let analyzed = || {
@@ -90,7 +89,7 @@ pub fn analyze_files(files: &[(String, String)]) -> Analysis {
             };
             crate::engine::guard::file("typescript-structure", display, analyzed).and_then(|analyzed| analyzed).map_err(|reason| Unparsed { file: display.clone(), reason })
         })
-        .collect());
+        .collect();
     let mut analysis = Analysis { summary: Summary { files: files.len(), ..Summary::default() }, ..Analysis::default() };
     for result in per_file {
         match result {

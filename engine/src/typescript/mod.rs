@@ -1,4 +1,5 @@
 //! TypeScript and JavaScript front end: one oxc parse per file, shared by every check of this language.
+mod depth;
 pub mod imports;
 pub mod lines;
 pub mod resolve;
@@ -79,6 +80,8 @@ fn parsed<R>(path: &str, text: &str, tokens: bool, run: impl FnOnce(&ParsedFile)
 fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
     let allocator = Allocator::default();
     let options = ParseOptions { preserve_parens: true, allow_return_outside_function: true, ..ParseOptions::default() };
+    let deep = depth::text_too_deep(text, source_type, options);
+    let text = if deep { "" } else { text };
     let parsed = if tokens {
         Parser::new(&allocator, text, source_type).with_options(options).with_config(TokensParserConfig).parse()
     } else {
@@ -88,8 +91,12 @@ fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, r
         let written = &text[comment.span.start as usize..];
         written.starts_with("<!--") || written.starts_with("-->")
     });
-    let panicked = parsed.fatal_error || html_comment;
+    let deep = deep || depth::tree_too_deep(&parsed.program);
+    let panicked = parsed.fatal_error || html_comment || deep;
     let mut errors: Vec<String> = parsed.diagnostics.iter().map(|error| error.to_string()).collect();
+    if deep {
+        errors.insert(0, crate::engine::guard::TOO_DEEP.to_string());
+    }
     if html_comment {
         errors.push("HTML-like comment".to_string());
     }
