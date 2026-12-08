@@ -82,12 +82,12 @@ fn in_hash_code(file: &SourceFile, literal: Node) -> bool {
 }
 
 fn in_annotation(literal: Node) -> bool {
-    let mut current = literal.parent();
+    let mut current = crate::engine::source::parent(literal);
     while let Some(node) = current {
         if matches!(node.kind(), "annotation" | "annotation_type_element_declaration") {
             return true;
         }
-        current = node.parent();
+        current = crate::engine::source::parent(node);
     }
     false
 }
