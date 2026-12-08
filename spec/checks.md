@@ -401,6 +401,16 @@ UTC dates used as local dates: `nitpicker/no-utc-date-as-local-date` (production
 or as the right side of `||` or `??` whose left side is named `date` or ends in `Date`. Other uses of the expression
 (file names, keys, comparisons, plain properties, parameter defaults) are not reported.
 
+Effect-TS idioms (TypeScript and JavaScript presets, production source, in `eslint-lint`, only for files whose
+nearest package, or the root package, depends on `effect` or `@effect/schema`): `nitpicker/effect-no-manual-error-tag`
+reports a `_tag` test (`===`, `!==`, `==`, `!=` with a string, or `switch (x._tag)`) inside a function passed to
+`Effect.catch`, `catchAll`, `catchIf`, `catchSome` or `catchAllDefect`; `nitpicker/effect-no-manual-tag-comparison`
+reports the same tests elsewhere; `nitpicker/effect-no-manual-tagged-construction` reports an object literal with a
+string `_tag`, except a pattern passed to a `Match` function; `nitpicker/effect-no-service-constructor-imports`
+reports a value import of `make<Name>` from a relative module that mentions `Layer.` and `<Name>`, outside test
+files; `nitpicker/effect-prefer-match` reports a chain of two or more ternaries comparing one expression with
+literals.
+
 Readable spacing: `nitpicker/require-readable-spacing` (TypeScript and JavaScript presets, production source, in
 `eslint-lint`, fixable) reports a missing blank line after the imports, between top-level declarations (compact
 groups of one-line bindings, overloads and adjacent imports excepted), around a multi-line binding, before a

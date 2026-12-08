@@ -1,5 +1,13 @@
 export const IDIOM_RULE_FILES = [
   'languages/typescript/preset/checks/plugin-rules/idioms/idiom-rule-files.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/effect-project.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/effect-no-service-constructor-imports.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/effect-prefer-match.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/service-modules.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/tags/tag-checks.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/tags/effect-no-manual-error-tag.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/tags/effect-no-manual-tag-comparison.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/effect/tags/effect-no-manual-tagged-construction.mjs',
   'languages/typescript/preset/eslint-plugin/rules/spacing/require-readable-spacing.mjs',
   'languages/typescript/preset/eslint-plugin/rules/spacing/spacing-sites.mjs',
   'languages/typescript/preset/eslint-plugin/rules/spacing/statement-kinds.mjs',

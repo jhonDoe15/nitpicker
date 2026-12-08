@@ -22,6 +22,11 @@ export const productionSourceRules: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-type-lookup-per-node': 'error',
   'nitpicker/no-union-order-dependence': 'error',
   'nitpicker/no-known-value-widening': 'error',
+  'nitpicker/effect-no-manual-error-tag': 'error',
+  'nitpicker/effect-no-manual-tag-comparison': 'error',
+  'nitpicker/effect-no-manual-tagged-construction': 'error',
+  'nitpicker/effect-no-service-constructor-imports': 'error',
+  'nitpicker/effect-prefer-match': 'error',
 };
 
 export const productionGuardEntries: Record<string, Linter.RuleEntry> = {

@@ -373,6 +373,12 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
   unchanged copy or empty function under such a comment (`nitpicker/no-placeholder-implementation`).
+- In a project that depends on `effect`: recover from a tagged error with `Effect.catchTag`/`catchTags`, match tags
+  with `Match` or `Predicate.isTagged` instead of `_tag ===` or `switch (x._tag)`, build tagged values with their
+  `Schema`/`Data` constructors instead of `{ _tag: "..." }`, get a service from its Layer (`yield* UserRepo`) instead
+  of importing `makeUserRepo` outside tests, and write `Match.value(x)` for a chain of ternaries over one value
+  (`nitpicker/effect-no-manual-error-tag`, `effect-no-manual-tag-comparison`, `effect-no-manual-tagged-construction`,
+  `effect-no-service-constructor-imports`, `effect-prefer-match`).
 - In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
   around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
   needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).

@@ -134,6 +134,12 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `unknown`, `object`, `{}` or an open dictionary (`Record<string, Handler>` over an object literal), and call an
   `unknown` type predicate where the value arrives unparsed, not on a value that already has its type
   (`nitpicker/no-known-value-widening`).
+- In a project that depends on `effect`: recover from a tagged error with `Effect.catchTag`/`catchTags`, match tags
+  with `Match` or `Predicate.isTagged` instead of `_tag ===` or `switch (x._tag)`, build tagged values with their
+  `Schema`/`Data` constructors instead of `{ _tag: "..." }`, get a service from its Layer (`yield* UserRepo`) instead
+  of importing `makeUserRepo` outside tests, and write `Match.value(x)` for a chain of ternaries over one value
+  (`nitpicker/effect-no-manual-error-tag`, `effect-no-manual-tag-comparison`, `effect-no-manual-tagged-construction`,
+  `effect-no-service-constructor-imports`, `effect-prefer-match`).
 - In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
   around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
   needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).

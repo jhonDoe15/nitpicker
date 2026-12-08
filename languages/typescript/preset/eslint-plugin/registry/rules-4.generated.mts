@@ -1,3 +1,8 @@
+import { rule as ruleRequireAtomicUpdates } from '../rules/wrapped/require-atomic-updates.mts';
+import { rule as ruleRequireClientTimeout } from '../rules/clients/require-client-timeout.mts';
+import { rule as ruleRequireCompilerFileName } from '../rules/compiler-api/require-compiler-file-name.mts';
+import { rule as ruleRequireErrorListener } from '../rules/events/require-error-listener.mts';
+import { rule as ruleRequireGoCollectorSetting } from '../rules/child-heaps/require-go-collector-setting.mts';
 import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-http-timeout.mts';
 import { rule as ruleRequireJvmHeapGoal } from '../rules/child-heaps/require-jvm-heap-goal.mts';
 import { rule as ruleRequireMovedTsconfigTypeRoots } from '../rules/temp-staging/require-moved-tsconfig-type-roots.mts';
@@ -22,6 +27,11 @@ import { rule as ruleUnboundedReactiveFanOut } from '../rules/concurrency/reacti
 import { rule as ruleUntestedRoundTrip } from '../rules/round-trips/untested-round-trip.mts';
 
 export const partRules = {
+  'require-atomic-updates': ruleRequireAtomicUpdates,
+  'require-client-timeout': ruleRequireClientTimeout,
+  'require-compiler-file-name': ruleRequireCompilerFileName,
+  'require-error-listener': ruleRequireErrorListener,
+  'require-go-collector-setting': ruleRequireGoCollectorSetting,
   'require-http-timeout': ruleRequireHttpTimeout,
   'require-jvm-heap-goal': ruleRequireJvmHeapGoal,
   'require-moved-tsconfig-type-roots': ruleRequireMovedTsconfigTypeRoots,

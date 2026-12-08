@@ -2,6 +2,11 @@ import { rule as ruleBoundedContainerTeardown } from '../rules/test-runtime/life
 import { rule as ruleCognitiveComplexity } from '../rules/analysis/cognitive-complexity.mts';
 import { rule as ruleContainerPauseRequiresFinallyUnpause } from '../rules/test-runtime/lifecycle/container-pause-requires-finally-unpause.mts';
 import { rule as ruleContractInfrastructureType } from '../rules/contracts/contract-infrastructure-type.mts';
+import { rule as ruleEffectNoManualErrorTag } from '../rules/effect/tags/effect-no-manual-error-tag.mts';
+import { rule as ruleEffectNoManualTagComparison } from '../rules/effect/tags/effect-no-manual-tag-comparison.mts';
+import { rule as ruleEffectNoManualTaggedConstruction } from '../rules/effect/tags/effect-no-manual-tagged-construction.mts';
+import { rule as ruleEffectNoServiceConstructorImports } from '../rules/effect/effect-no-service-constructor-imports.mts';
+import { rule as ruleEffectPreferMatch } from '../rules/effect/effect-prefer-match.mts';
 import { rule as ruleExhaustiveUnionPredicate } from '../rules/api-shape/exhaustive-union-predicate.mts';
 import { rule as ruleFakeTimersRequireRestore } from '../test-quality/fake-timers-require-restore.mts';
 import { rule as ruleFileNameCasing } from '../rules/naming/file-name-casing.mts';
@@ -93,17 +98,17 @@ import { rule as ruleNoIoInLoop } from '../rules/loops/no-io-in-loop.mts';
 import { rule as ruleNoKeywordRegexOverSource } from '../rules/source-text/no-keyword-regex-over-source.mts';
 import { rule as ruleNoKnownValueWidening } from '../rules/widening/no-known-value-widening.mts';
 import { rule as ruleNoLazyRelationInLoop } from '../rules/effects/no-lazy-relation-in-loop.mts';
-import { rule as ruleNoListenOnAllInterfaces } from '../rules/listeners/no-listen-on-all-interfaces.mts';
-import { rule as ruleNoListingOrderInAssertions } from '../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
-import { rule as ruleNoLoadedRowsSavedBack } from '../rules/queries/rows/no-loaded-rows-saved-back.mts';
-import { rule as ruleNoLocalTimeZone } from '../rules/time/no-local-time-zone.mts';
-import { rule as ruleNoLookupAsPresence } from '../rules/presence/lookups/no-lookup-as-presence.mts';
 
 export const partRules = {
   'bounded-container-teardown': ruleBoundedContainerTeardown,
   'cognitive-complexity': ruleCognitiveComplexity,
   'container-pause-requires-finally-unpause': ruleContainerPauseRequiresFinallyUnpause,
   'contract-infrastructure-type': ruleContractInfrastructureType,
+  'effect-no-manual-error-tag': ruleEffectNoManualErrorTag,
+  'effect-no-manual-tag-comparison': ruleEffectNoManualTagComparison,
+  'effect-no-manual-tagged-construction': ruleEffectNoManualTaggedConstruction,
+  'effect-no-service-constructor-imports': ruleEffectNoServiceConstructorImports,
+  'effect-prefer-match': ruleEffectPreferMatch,
   'exhaustive-union-predicate': ruleExhaustiveUnionPredicate,
   'fake-timers-require-restore': ruleFakeTimersRequireRestore,
   'file-name-casing': ruleFileNameCasing,
@@ -195,9 +200,4 @@ export const partRules = {
   'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
   'no-known-value-widening': ruleNoKnownValueWidening,
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
-  'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
-  'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
-  'no-loaded-rows-saved-back': ruleNoLoadedRowsSavedBack,
-  'no-local-time-zone': ruleNoLocalTimeZone,
-  'no-lookup-as-presence': ruleNoLookupAsPresence,
 };
