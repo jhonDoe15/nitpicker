@@ -170,8 +170,10 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
 - Await a promise started earlier where its result is first used, after the independent work, so the two
   overlap (`nitpicker/no-early-wait-on-started-work`).
-- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop: push into an array
-  created before the loop, or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
+- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop, nor copy a `reduce`
+  accumulator with `Object.assign({}, acc, ...)`, `Array.from(acc)`, `slice`, `toSpliced`, `toSorted`,
+  `toReversed` or `with`: push into an array created before the loop, change a fresh accumulator in place,
+  or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
 - Load a lazy TypeORM relation with the query that reads the items (`relations: { customer: true }` or
   `leftJoinAndSelect`), never with `await item.customer` once per item (`nitpicker/no-lazy-relation-in-loop`).
 - Write a cache (`redis.set`/`del`, `cache-manager`, a `Map` filled with a new row) after the transaction call returns, not inside

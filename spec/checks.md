@@ -838,7 +838,9 @@ panics or exits on the first failing database or HTTP call of an item (`go-rules
 Accumulator copies: `nitpicker/no-accumulator-concat` (production source, in `eslint-lint`) reports an array
 accumulator copied with `concat` on every step of `reduce` or of a loop (`all = all.concat(item.tags)`), where
 the work grows with the square of the list; the spread forms are `nitpicker/no-accumulating-spread`'s. It reads
-the accumulator's type when the type checker runs, so a string's `concat` is left alone.
+the accumulator's type when the type checker runs, so a string's `concat` is left alone. Inside `reduce` it
+also reports the other copies of the accumulator (`Object.assign({}, acc, ...)`, `Array.from(acc)`,
+`acc.slice()`, `toSpliced`, `toSorted`, `toReversed`, `with`), but not `Object.assign(acc, item)`.
 
 Spread arguments: `nitpicker/no-array-spread-arguments` (production source, in `eslint-lint`) reports an array
 spread into `push`, `unshift` or `splice` of an array, or into `Math.max`, `Math.min`, `String.fromCharCode` or

@@ -1225,8 +1225,13 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   quadratic; the spread forms are `nitpicker/no-accumulating-spread`'s, so no step is reported
   twice. `concat` counts only on an array: with the type checker the accumulator's type must be an
   array or a tuple (a string's `concat` is not reported); without it, the variable or the `reduce`
-  start value must be an array literal. Allowed forms: `flatMap`, `Object.fromEntries`,
-  `Object.groupBy`, or push into an array created before the loop.
+  start value must be an array literal. In a `reduce` or `reduceRight` callback it also reports
+  the other copies of the accumulator, or of a `const` alias of it: `Object.assign({}, acc, ...)`,
+  `Array.from(acc)` and `acc.slice()`, `toSpliced`, `toSorted`, `toReversed` and `with`; the array
+  copies follow the same array test, and `Object.assign(acc, item)`, which changes the accumulator
+  in place, is not reported. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  into an array created before the loop, or change a fresh accumulator created for the `reduce` in
+  place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,
   `unshift` or `splice` of an array, or into `Math.max`, `Math.min`, `String.fromCharCode` or
   `String.fromCodePoint` (`target.push(...items)`, `Math.max(...sizes)`), in all production code.
