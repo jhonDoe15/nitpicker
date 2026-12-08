@@ -113,6 +113,11 @@ shows the type annotations the way javac prints them.
   engine, and Error Prone keeps the checks of that source set.
 - A check the project switched off is not run. Findings in generated source folders are dropped, as the Error
   Prone run excludes those paths.
+- With `-XepDisableWarningsInGeneratedCode`, the step sets `NP_EP_QUIET_GENERATED` to the checks at error level
+  (`src/java/errorprone/generated.rs`). The engine then drops the other checks' findings inside a declaration that
+  carries an annotation named `Generated`, and in a whole file when a top-level type carries one, as Error Prone
+  does. An annotation whose `value` is an empty array does not count. A finding a check reports without its matched
+  node, at a place inside such a declaration, goes back to Error Prone.
 - `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
   works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
   `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a unicode escape or

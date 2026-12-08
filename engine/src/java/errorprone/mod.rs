@@ -361,6 +361,7 @@ mod lombok_config;
 mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
+mod generated;
 
 use super::helpers::{paths_of, under_any};
 use super::types::project::JavaProject;
@@ -382,6 +383,9 @@ pub struct Context<'a> {
     handed: std::cell::RefCell<Vec<&'static str>>,
     /// The class each name in the file stands for, as written and in full: two checks read every name.
     pub named: std::cell::RefCell<std::collections::HashMap<usize, Option<(String, String)>>>,
+    /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
+    /// which still report in generated code.
+    quiet_generated: Option<Vec<String>>,
 }
 
 impl Context<'_> {
@@ -400,6 +404,11 @@ impl Context<'_> {
         if self.suppressed(check, node) || self.skipped(check) || self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) {
             return;
         }
+        self.hand_back_unchecked(check);
+    }
+    fn hand_back_unchecked(&self, check: &str) {
+        let known = CHECKS.iter().chain(FILE_CHECKS.iter()).flat_map(|(names, _)| names.iter()).find(|name| **name == check);
+        let Some(check) = known.copied() else { return };
         let mut handed = self.handed.borrow_mut();
         if !handed.contains(&check) {
             handed.push(check);
@@ -420,6 +429,14 @@ impl Context<'_> {
     pub fn report_always(&self, check: &'static str, offset: usize, message: &str) {
         if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) || self.skipped(check) {
             return;
+        }
+        if self.quiet_in_generated(check) {
+            if generated::whole_file(self) {
+                return;
+            }
+            if generated::around_offset(self, offset) {
+                self.hand_back(check, self.file.tree.root_node());
+            }
         }
         let (line, column) = self.line_column(offset);
         self.out.borrow_mut().push(Finding {
@@ -463,11 +480,23 @@ impl Context<'_> {
     pub fn test_only(&self) -> bool {
         self.resolver.index.test_only
     }
+    /// Whether Error Prone drops the check's findings in generated code: below error level, with the option on.
+    fn quiet_in_generated(&self, check: &str) -> bool {
+        self.quiet_generated.as_ref().is_some_and(|errors| !errors.iter().any(|name| name == check))
+    }
     fn skipped(&self, check: &str) -> bool {
         self.test_only() && NOT_ON_TEST_ONLY.contains(&check)
     }
-    /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all".
+    /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all", or
+    /// the check is quiet in generated code and the node is in some.
     pub fn suppressed(&self, check: &str, node: Node) -> bool {
+        if self.quiet_in_generated(check) {
+            match generated::within(self, node) {
+                generated::Marked::Yes => return true,
+                generated::Marked::Unsure => self.hand_back_unchecked(check),
+                generated::Marked::No => {}
+            }
+        }
         let mut current = Some(node);
         while let Some(at) = current {
             if DECLARATIONS.contains(&at.kind()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
@@ -1200,7 +1229,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()) };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks() };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))

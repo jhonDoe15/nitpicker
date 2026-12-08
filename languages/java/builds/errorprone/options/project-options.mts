@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import FACTS from '../../../gradle/errorprone/option-facts.json' with { type: 'json' };
-import { encodingOf, projectFlags } from '../engine-arguments.mts';
+import { projectFlags } from '../engine-arguments.mts';
 import { GLOBAL_FLAGS, levelFlag, type CheckLevels } from './check-levels.mts';
 
 const OPTION = '-XepOpt:';
@@ -14,8 +13,6 @@ const NULL_AWAY_READERS = ['NullAway', ...FACTS.pluginChecks];
 const READERS: Readonly<Record<string, readonly string[]>> = FACTS.flagReaders;
 const PLAIN_PATTERN = /^(?:[\w/.*+?|()[\]{},^$:=!~@#%&'"<>-]|\\[.\\/()[\]{}*+?|^$dDwW-])*$/u;
 const NOT_IN_SCRIPT = /\(\?(?![:=!])|[*+?}]\+|&&|\[\[/u;
-const GENERATED_WORD = /\bGenerated\b/u;
-const WIDE_ENCODING = /^(?:utf-?(?:16|32)|unicode|x-utf-?(?:16|32))/iu;
 const SKIP_GENERATED = '--skip-generated';
 const OUTPUT_FOLDER = '-s';
 
@@ -101,35 +98,18 @@ function quietInGenerated(head: readonly string[]): boolean {
   return projectFlags(head).includes(QUIET_GENERATED);
 }
 
-/** Whether the text may hold a `@Generated` annotation, which marks code Error Prone treats as generated. */
-export function mayBeGenerated(text: string): boolean {
-  return GENERATED_WORD.test(text);
-}
-
-type Row = { readonly rule: string; readonly file: string };
-
 /**
  * With `-XepDisableWarningsInGeneratedCode`, Error Prone drops the findings below error level in code under an
- * annotation named `Generated`. For each file that may hold one, the engine's checks that found something there go
- * back to Error Prone, which decides; every file with rows when the sources are not in an ASCII-based encoding.
+ * annotation named `Generated`. The engine drops them itself when told which checks stay at error level: this
+ * gives that list, comma separated, or `undefined` when the flag is off.
  */
-export function handedBack(
-  { head }: { readonly head: readonly string[] },
-  rows: readonly Row[],
+export function quietInGeneratedCode(
+  head: readonly string[],
+  checks: readonly string[],
   levels: CheckLevels,
-): ReadonlyMap<string, readonly string[]> {
-  const back = new Map<string, string[]>();
+): string | undefined {
   if (!quietInGenerated(head)) {
-    return back;
+    return undefined;
   }
-  const wide = WIDE_ENCODING.test(encodingOf(head) ?? '');
-  const generated = new Map<string, boolean>();
-  for (const { rule, file } of rows) {
-    const marked = wide || (generated.get(file) ?? mayBeGenerated(readFileSync(file, 'latin1')));
-    generated.set(file, marked);
-    if (marked && levels.get(rule) !== 'ERROR') {
-      back.set(file, [...new Set([...(back.get(file) ?? []), rule])]);
-    }
-  }
-  return back;
+  return checks.filter((check) => levels.get(check) === 'ERROR').join(',');
 }
