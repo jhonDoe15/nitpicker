@@ -7,7 +7,6 @@ tests/fixtures/custom-rules/broken/bad-shapes.yaml:2:11: `language` is typescrip
 tests/fixtures/custom-rules/broken/bad-shapes.yaml:4:11: `severity` is error or warning
 tests/fixtures/custom-rules/broken/bad-shapes.yaml:5:9: `labels` must be a list of texts, not a text
 tests/fixtures/custom-rules/broken/bad-xpath.yaml:5:10: in the XPath query: unexpected End at token 6
-tests/fixtures/custom-rules/broken/bad-yaml.yaml:3:10: invalid indentation in quoted scalar
 tests/fixtures/custom-rules/broken/captured-under-not.yaml:3:10: `$Y` in `message` is captured by no pattern
 tests/fixtures/custom-rules/broken/closing-pattern.yaml:5:12: the pattern does not parse as java: it is no Java expression, statement, member, annotation or compilation unit
 tests/fixtures/custom-rules/broken/cycle.yaml:4:1: `define` refers to itself: a -> b -> a

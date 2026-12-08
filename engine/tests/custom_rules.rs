@@ -1,5 +1,6 @@
 //! `check-rules` reads the rule files of `tests/fixtures/custom-rules/`: every file in `valid/` loads, and every file in `broken/`
-//! gives the problems listed in `expected.txt`, one per line as `file:line:column: message`.
+//! gives the problems listed in `expected.txt`, one per line as `file:line:column: message`. `unparsable/` holds
+//! files that are not YAML at all, under another extension so tools that read every `.yaml` file can.
 use std::process::{Command, Output};
 
 fn check(paths: &[&str]) -> Output {
@@ -18,6 +19,20 @@ fn valid_rules_load() {
 fn broken_rules_name_file_line_and_key() {
     let output = check(&["tests/fixtures/custom-rules/broken"]);
     let expected = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/expected.txt")).expect("expected");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn unparsable_yaml_names_file_line_and_column() {
+    let folder = std::env::temp_dir().join(format!("custom-rules-unparsable-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/unparsable/bad-yaml.yaml.txt");
+    let file = folder.join("bad-yaml.yaml");
+    std::fs::copy(fixture, &file).expect("copy");
+    let output = check(&[file.to_str().expect("path")]);
+    let _ = std::fs::remove_dir_all(&folder);
+    let expected = format!("{}:3:10: invalid indentation in quoted scalar\n", file.display());
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
     assert_eq!(output.status.code(), Some(2));
 }
