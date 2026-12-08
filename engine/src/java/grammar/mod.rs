@@ -3,6 +3,7 @@
 
 pub mod catches;
 mod code;
+mod escapes;
 pub mod literals;
 pub mod names;
 mod numbers;
@@ -19,10 +20,16 @@ use std::sync::LazyLock;
 /// space. A NUL in code is left, so the file stays broken, as it is for PMD at the end of a file. The grammar rejects
 /// a parenthesized assignment target (`(x) = 2`, `(this.f) += 1`): those parentheses become spaces, and the PMD tree
 /// puts them back from the real text. Annotations after the `|` of a multi-catch become spaces too, and the backslash
-/// of a Unicode escape in a name becomes a `_` (`names`). A U+FFFD in code (a byte that is not UTF-8, as the JDK
+/// of a Unicode escape in a name becomes a `_` (`names`); escaped comment delimiters and separators become plain
+/// ones (`escapes`). A U+FFFD in code (a byte that is not UTF-8, as the JDK
 /// decodes it) becomes three `_`, as Checkstyle accepts it in a name and the grammar does not.
 pub fn masked(text: &str) -> Option<String> {
     let mut bytes: Option<Vec<u8>> = None;
+    if text.contains("\\u") {
+        escapes::mask_escaped_delimiters(text, &mut bytes);
+    }
+    let delimited = bytes.as_ref().and_then(|bytes| String::from_utf8(bytes.clone()).ok());
+    let text = delimited.as_deref().unwrap_or(text);
     if text.contains('\0') {
         blank_quoted_nul(text, &mut bytes);
     }

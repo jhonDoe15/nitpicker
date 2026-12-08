@@ -173,4 +173,33 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
       expect(lines).toEqual([`${FALLBACK}the engine handed back ${said}\n`]);
     },
   );
+
+  it('sends only a file the engine could not parse to PMD, whatever the engine handed back there', () => {
+    const { plan, environment } = projectSetup(queryRule('Theirs'));
+    const [, project = ''] = plan.rulesets;
+    const root = path.dirname(plan.reportDir);
+    const [parsed, broken] = ['src/main/A.java', 'src/main/Broken.java'].map((file) =>
+      path.join(root, file),
+    );
+    const findings = [
+      { file: parsed, rule: 'Theirs', line: 2, column: 3, message: 'Theirs' },
+      { file: broken, rule: '_HandBack', line: 0, column: 0, message: 'Theirs' },
+    ];
+    const { lines, log } = logged();
+
+    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+      run: engineWriting({ findings, syntaxErrorFiles: [broken] }, []),
+      loadCheck: loadsFine,
+      log,
+    });
+
+    expect(rulesets).toEqual(
+      ['pmd-0-unparsed.xml', 'pmd-1-unparsed.xml'].map((file) => path.join(plan.reportDir, file)),
+    );
+    expect(readFileSync(rulesets[1] ?? '', 'utf8')).toContain(`<rule ref="${project}/Theirs"/>`);
+    const sarif = readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8');
+    expect(sarif).toContain(`"uri":"file://${parsed}"`);
+    expect(sarif).not.toContain('Broken.java');
+    expect(lines).toEqual([]);
+  });
 });

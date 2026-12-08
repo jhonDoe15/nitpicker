@@ -1,7 +1,10 @@
 //! `cpd --report <cpd.xml> [--tokens <n>] <source dir>...`: nitpicker's CPD step (`CpdReport.java`: PMD CPD,
 //! 100 tokens, identifiers and literals anonymized) without a JVM, writing the `cpd.xml` PMD writes, without the
-//! code fragments and the time stamp. Exit status 3 (with the reason on stderr) means "leave this one to CPD":
-//! a file PMD would skip or report as a lexical error, a symbolic link, a file that is not UTF-8.
+//! code fragments and the time stamp. A file PMD's lexer stops in becomes an `<error>` of the report, and a file
+//! `CpdReport` skips (a malformed Unicode escape, a symbolic link loop) a line of `cpd-skipped.txt`, as with PMD.
+//! Exit status 3 (with the reason on stderr) means "leave this one to CPD": a directory or file that cannot be
+//! read, or a file on which PMD's constructor detector would fail the whole run.
+mod errors;
 mod letters;
 mod lexer;
 mod matches;
@@ -20,57 +23,79 @@ fn leave(reason: &str) -> ! {
     std::process::exit(LEAVE_TO_CPD)
 }
 
-fn java_files(roots: &[PathBuf]) -> Vec<String> {
-    let mut files = Vec::new();
+/// The Java files under the roots as `CpdReport.sourceFiles` walks them (`Files.walkFileTree`, links followed): a
+/// file reached twice (through a link or two roots) kept once at the first path seen, then sorted; a directory that
+/// is one of its own ancestors skipped with a `cpd-skipped.txt` line; a broken link ignored.
+fn java_files(roots: &[PathBuf], skipped: &mut Vec<String>) -> Vec<String> {
+    let mut walk = Walk { files: Vec::new(), real: std::collections::HashSet::new(), skipped };
     for root in roots {
-        for entry in walkdir::WalkDir::new(root).follow_links(false) {
-            let entry = entry.unwrap_or_else(|problem| leave(&format!("cannot walk {}: {problem}", root.display())));
-            if entry.path_is_symlink() {
-                leave(&format!("symbolic link {}", entry.path().display()));
-            }
-            if entry.file_type().is_file() && entry.path().to_string_lossy().ends_with(".java") {
-                files.push(entry.path().to_string_lossy().into_owned());
-            }
-        }
+        walk.visit(root, &mut Vec::new());
     }
+    let mut files = walk.files;
     files.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
-    files.dedup();
-    let mut real = std::collections::HashSet::new();
-    for file in &files {
-        let path = std::fs::canonicalize(file).unwrap_or_else(|problem| leave(&format!("cannot resolve {file}: {problem}")));
-        if !real.insert(path) {
-            leave(&format!("{file} is reached through two source directories"));
-        }
-    }
     files
 }
 
-fn file_tokens(file: &str, source: &str, detector: tokens::Detector) -> (tokens::FileTokens, tokens::Detector) {
-    tokens::file_tokens(source, detector).unwrap_or_else(|| leave(&format!("PMD would not tokenize {file}")))
+struct Walk<'a> {
+    files: Vec<String>,
+    real: std::collections::HashSet<PathBuf>,
+    skipped: &'a mut Vec<String>,
+}
+
+impl Walk<'_> {
+    fn visit(&mut self, path: &Path, ancestors: &mut Vec<PathBuf>) {
+        let shown = path.display().to_string();
+        let Ok(metadata) = std::fs::metadata(path) else {
+            if std::fs::symlink_metadata(path).is_err() {
+                leave(&format!("cannot read {shown}"));
+            }
+            return;
+        };
+        let real = std::fs::canonicalize(path).unwrap_or_else(|problem| leave(&format!("cannot resolve {shown}: {problem}")));
+        if metadata.is_dir() {
+            if ancestors.contains(&real) {
+                self.skipped.push(format!("{shown}: symbolic link loop"));
+                return;
+            }
+            let entries = std::fs::read_dir(path).unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
+            ancestors.push(real);
+            for entry in entries {
+                let entry = entry.unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
+                self.visit(&entry.path(), ancestors);
+            }
+            ancestors.pop();
+        } else if metadata.is_file() && shown.ends_with(".java") && self.real.insert(real) {
+            self.files.push(shown);
+        }
+    }
+}
+
+fn file_tokens(file: &str, source: &str, detector: tokens::Detector) -> (tokens::Read, tokens::Detector) {
+    tokens::file_tokens(file, source, detector).unwrap_or_else(|| leave(&format!("PMD would fail the run on {file}")))
 }
 
 /// Every file from a fresh constructor detector in parallel, then in order: a file after one that left a type
-/// open is tokenized again from that state, as PMD's one detector for the whole run sees it.
-fn tokenize(files: &[String]) -> Vec<tokens::FileTokens> {
-    let fresh: Vec<(String, tokens::FileTokens, tokens::Detector)> = files
+/// open is read again from that state, as PMD's one detector for the whole run sees it.
+fn tokenize(files: &[String]) -> Vec<tokens::Read> {
+    let fresh: Vec<(String, tokens::Read, tokens::Detector)> = files
         .par_iter()
         .map(|file| {
             let bytes = std::fs::read(Path::new(file)).unwrap_or_else(|problem| leave(&format!("cannot read {file}: {problem}")));
-            let source = String::from_utf8(bytes).unwrap_or_else(|_| leave(&format!("{file} is not UTF-8")));
-            let (tokens, end) = file_tokens(file, &source, tokens::Detector::default());
-            (source, tokens, end)
+            let source = errors::decoded(&bytes);
+            let (read, end) = file_tokens(file, &source, tokens::Detector::default());
+            (source, read, end)
         })
         .collect();
     let mut state = tokens::Detector::default();
     let mut out = Vec::with_capacity(files.len());
-    for (file, (source, tokens, end)) in files.iter().zip(fresh) {
+    for (file, (source, read, end)) in files.iter().zip(fresh) {
         if state.is_fresh() {
             state = state.then(&end);
-            out.push(tokens);
+            out.push(read);
         } else {
-            let (tokens, end) = file_tokens(file, &source, state);
+            let (read, end) = file_tokens(file, &source, state);
             state = end;
-            out.push(tokens);
+            out.push(read);
         }
     }
     out
@@ -95,8 +120,22 @@ pub fn run(args: &[String]) {
     }
     let report = report.unwrap_or_else(|| leave("--report is missing"));
     let started = std::time::Instant::now();
-    let files = java_files(&roots);
-    let tokenized = tokenize(&files);
+    let mut skipped = Vec::new();
+    let walked = java_files(&roots, &mut skipped);
+    let read = tokenize(&walked);
+    let mut files = Vec::new();
+    let mut tokenized = Vec::new();
+    let mut lexical = Vec::new();
+    for (file, read) in walked.into_iter().zip(read) {
+        match read {
+            tokens::Read::Tokens(tokens) => {
+                files.push(file);
+                tokenized.push(tokens);
+            }
+            tokens::Read::Stopped(message) => lexical.push((file, message)),
+            tokens::Read::Skipped(line) => skipped.push(line),
+        }
+    }
     if let Ok(dump) = std::env::var("NP_CPD_TOKENS") {
         dump_tokens(&dump, &files, &tokenized);
     }
@@ -146,7 +185,15 @@ pub fn run(args: &[String]) {
         }
         xml.push_str("   </duplication>\n");
     }
+    for (file, message) in &lexical {
+        xml.push_str(&format!("   <error filename=\"{}\" msg=\"{}\"/>\n", escaped(file), escaped(message)));
+    }
     xml.push_str("</pmd-cpd>\n");
+    if !skipped.is_empty() {
+        let list = Path::new(&report).with_file_name("cpd-skipped.txt");
+        let text: String = skipped.iter().map(|line| format!("{line}\n")).collect();
+        std::fs::write(&list, text).unwrap_or_else(|problem| leave(&format!("cannot write {}: {problem}", list.display())));
+    }
     std::fs::write(&report, xml).unwrap_or_else(|problem| leave(&format!("cannot write {report}: {problem}")));
     eprintln!("{} files, {} tokens, {} duplications; {:.0} ms", files.len(), code.ids.len(), found.len(), started.elapsed().as_secs_f64() * 1e3);
 }

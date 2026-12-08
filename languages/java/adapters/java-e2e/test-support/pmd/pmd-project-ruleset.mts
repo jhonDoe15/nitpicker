@@ -10,7 +10,7 @@ export type Setup = {
   readonly command: string;
   readonly temporary: string[];
 };
-export type Variant = 'answered' | 'handback' | 'relative' | 'rejected';
+export type Variant = 'answered' | 'handback' | 'relative' | 'rejected' | 'unparsed';
 export type Run = { readonly rows: readonly string[]; readonly reports: string };
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/pmd-project-ruleset');
@@ -31,6 +31,7 @@ const POM = `<?xml version="1.0" encoding="UTF-8"?>
 const PROJECT_RULES = new Set([
   'AvoidUsingVolatile',
   'ControlStatementBraces',
+  'NoFor',
   'NoForEach',
   'NoPrintln',
   'Qualified',
@@ -45,7 +46,9 @@ const VARIANT_XML: Readonly<Record<Variant, string>> = {
   handback: path.join(variants, 'handback.xml'),
   relative: path.join(variants, 'relative.xml'),
   rejected: path.join(variants, 'rejected.xml'),
+  unparsed: path.join(variants, 'unparsed/ruleset.xml'),
 };
+const UNPARSED: Variant = 'unparsed';
 
 function projectOf({ build, variant, temporary }: Setup): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-pmd-project-'));
@@ -67,17 +70,26 @@ function projectOf({ build, variant, temporary }: Setup): string {
   cpSync(path.join(fixture, 'src'), path.join(root, 'src'), { recursive: true });
   cpSync(path.join(fixture, 'config'), path.join(root, 'config'), { recursive: true });
   cpSync(VARIANT_XML[variant], path.join(root, 'config/pmd/ruleset.xml'));
+  if (variant === UNPARSED) {
+    cpSync(
+      path.join(variants, 'unparsed/Broken.java'),
+      path.join(root, 'src/main/java/demo/Broken.java'),
+    );
+  }
   return root;
 }
 
 export function runPmd(setup: Setup, environment: Record<string, string | undefined>): Run {
-  const { build, command, temporary } = setup;
+  const { build, command, temporary, variant } = setup;
   const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-pmd-project-reports-'));
   temporary.push(reports);
   const project = projectOf(setup);
   const findings = collectJavaFindings(project, {
     ...(build === MAVEN ? { maven: command } : { gradle: command }),
-    policy: { toolPrecedence: { pmd: ['project'] } },
+    policy: {
+      toolPrecedence: { pmd: ['project'] },
+      ...(variant === UNPARSED ? { javaStyle: 'none' } : {}),
+    },
     reportDirectory: reports,
     environment,
   });
@@ -101,8 +113,14 @@ export function engineSarifs(directory: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-function row(rule: string, line: number, column: number, message: string): string {
-  return `${rule} App.java ${JSON.stringify({ line, column })} ${message}`;
+function row(
+  rule: string,
+  line: number,
+  column: number,
+  message: string,
+  file = 'App.java',
+): string {
+  return `${rule} ${file} ${JSON.stringify({ line, column })} ${message}`;
 }
 
 const VOLATILE = row(
@@ -124,4 +142,9 @@ export const PROJECT_ROWS: Readonly<Record<Variant, readonly string[]>> = {
   handback: ANSWERED,
   relative: [...ANSWERED, row('NoForEach', 20, 9, 'no forEach.')].sort(),
   rejected: [],
+  unparsed: [
+    ...ANSWERED,
+    row('NoFor', 6, 9, 'no for.', 'Broken.java'),
+    row('NoPrintln', 7, 13, 'no println.', 'Broken.java'),
+  ].sort(),
 };

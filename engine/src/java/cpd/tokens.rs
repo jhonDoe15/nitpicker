@@ -3,7 +3,8 @@
 //! identifiers anonymized: package and import statements, semicolons, `CPD-OFF` ... `CPD-ON` comments and
 //! `@SuppressWarnings("CPD-START")` ... `"CPD-END"` dropped, a constructor's name kept.
 use super::lexer::{lex, Kind, Lexed, Token};
-use super::text::{normalized, translated, Lines, Translated};
+use super::errors::{lexical_error, malformed_escape};
+use super::text::{normalized, translated, Lines, Malformed, Translated};
 
 pub struct Entry {
     /// Index into `FileTokens::requests`.
@@ -49,10 +50,11 @@ fn is_keyword(text: &[u16], token: &Token, word: &str) -> bool {
     token.kind == Kind::Keyword && text[token.start..token.end].iter().copied().eq(word.encode_utf16())
 }
 
-/// The file text with each `.class` overwritten by `const` and spaces, as `CpdReport.lexable` does.
-fn without_class_literals(mut text: Vec<u16>) -> Option<Vec<u16>> {
+/// The file text with each `.class` overwritten by `const` and spaces, as `CpdReport.lexable` does; when its lexer
+/// stops, the literals before the stop are overwritten and the rest is left as it is.
+fn without_class_literals(mut text: Vec<u16>) -> Result<Vec<u16>, Malformed> {
     let mut translation = translated(&text)?;
-    let lexed = lex(&translation.text)?;
+    let lexed = lex(&translation.text).unwrap_or_else(|stopped| stopped.before);
     let mut starts = Vec::new();
     for pair in lexed.tokens.windows(2) {
         if is_keyword(&translation.text, &pair[1], "class") && is_operator(&translation.text, &pair[0], ".") {
@@ -67,7 +69,7 @@ fn without_class_literals(mut text: Vec<u16>) -> Option<Vec<u16>> {
         let replacement: Vec<u16> = "const".encode_utf16().chain(std::iter::repeat_n(u16::from(b' '), end - start - 5)).collect();
         text.splice(start..end, replacement);
     }
-    Some(text)
+    Ok(text)
 }
 
 fn next_java_char(text: &[u16], index: usize) -> usize {
@@ -81,14 +83,37 @@ fn next_java_char(text: &[u16], index: usize) -> usize {
     hex + 4
 }
 
-/// `None` when PMD would not tokenize the file as a whole (bad escape, lexical error, a failure in its
-/// constructor detector): the caller then leaves the module to CPD.
-pub fn file_tokens(source: &str, detector: Detector) -> Option<(FileTokens, Detector)> {
-    let text = without_class_literals(normalized(source))?;
+/// What PMD CPD makes of one file.
+pub enum Read {
+    Tokens(FileTokens),
+    /// Its lexer stops: the file is left out, the message goes to an `<error>` of the report, and the tokens before
+    /// the stop still moved the constructor detector.
+    Stopped(String),
+    /// `CpdReport` skips the file before lexing it, with this line in `cpd-skipped.txt`.
+    Skipped(String),
+}
+
+/// `None` when PMD would fail the whole run on the file (a failure in its constructor detector, or a skipped line it
+/// cannot write): the caller then leaves the module to CPD.
+pub fn file_tokens(file: &str, source: &str, detector: Detector) -> Option<(Read, Detector)> {
+    let normal = normalized(source);
+    let text = match without_class_literals(normal.clone()) {
+        Ok(text) => text,
+        Err(malformed) => return Some((Read::Skipped(malformed_escape(file, &malformed, &Lines::new(&normal))?), detector)),
+    };
     let lines = Lines::new(&text);
-    let mut translation = translated(&text)?;
-    let lexed = lex(&translation.text)?;
-    Filter { detector, ..Filter::default() }.run(&lexed, &mut translation, &lines)
+    let Ok(mut translation) = translated(&text) else { return None };
+    match lex(&translation.text) {
+        Ok(lexed) => {
+            let (tokens, end) = Filter { detector, ..Filter::default() }.run(&lexed, &mut translation, &lines)?;
+            Some((Read::Tokens(tokens), end))
+        }
+        Err(stopped) => {
+            let (_, end) = Filter { detector, ..Filter::default() }.run(&stopped.before, &mut translation, &lines)?;
+            let message = lexical_error(file, &translation.text.clone(), &stopped.stop, &mut translation, &lines);
+            Some((Read::Stopped(message), end))
+        }
+    }
 }
 
 #[derive(Default)]
