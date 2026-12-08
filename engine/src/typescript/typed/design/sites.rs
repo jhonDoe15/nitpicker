@@ -16,21 +16,29 @@ fn reserve(cx: &mut Cx, candidate: String) -> String {
 }
 
 /// Whether the symbol a callable declares may have another declaration that is a callable: an overload, the
-/// other accessor of a pair, or a merge across files or namespaces. A function of a module, or a method of a
-/// class, whose name no sibling repeats has none.
+/// other accessor of a pair, or a merge across script files or namespaces. A function of a module or a block, or
+/// a method of a class, whose plain name no sibling callable repeats and whose siblings all have plain names (a
+/// quoted, numeric or computed name may spell the same property differently) has none. A module augmentation can
+/// add only declarations without a body, which are no sites, and sites are found through every declaration.
 fn may_have_other_closures(t: T, node: u32, path: &str) -> bool {
     if [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| path.ends_with(extension)) {
         return true;
     }
     let Some(parent) = t.parent(node) else { return true };
-    let (siblings, closed) = match t.kind(node) {
-        K::FUNCTION_DECLARATION if parent == ROOT => (t.listed(ROOT, "statements"), !may_be_script(t)),
-        K::FUNCTION_DECLARATION => (t.listed(parent, "statements"), t.kind(parent) == K::BLOCK),
-        K::METHOD_DECLARATION | K::GET_ACCESSOR | K::SET_ACCESSOR => (t.listed(parent, "members"), is_class_like(t.kind(parent))),
+    let siblings = match t.kind(node) {
+        K::FUNCTION_DECLARATION if parent == ROOT && !may_be_script(t) => t.listed(ROOT, "statements"),
+        K::FUNCTION_DECLARATION if t.kind(parent) == K::BLOCK => t.listed(parent, "statements"),
+        K::METHOD_DECLARATION | K::GET_ACCESSOR | K::SET_ACCESSOR if is_class_like(t.kind(parent)) => t.listed(parent, "members"),
         _ => return true,
     };
-    let name = member_name(t, node);
-    !closed || name.is_none() || siblings.into_iter().any(|other| other != node && is_closure(t.kind(other)) && member_name(t, other) == name)
+    let Some(name) = plain_name(t, node) else { return true };
+    siblings.into_iter().filter(|other| *other != node && is_closure(t.kind(*other))).any(|other| plain_name(t, other).is_none_or(|other| other == name))
+}
+
+/// The name of a declaration when it is a plain identifier written without escapes.
+fn plain_name(t: T, node: u32) -> Option<String> {
+    let name = name_of(t, node).filter(|name| matches!(t.kind(*name), K::IDENTIFIER | K::PRIVATE_IDENTIFIER))?;
+    Some(t.node_text(name).to_string()).filter(|text| !text.contains('\\'))
 }
 
 fn register(cx: &mut Cx, site: Site) -> Found<usize> {

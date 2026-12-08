@@ -1,13 +1,15 @@
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
 import { createProject, factsOf, removeProject } from '../test-support/project.mts';
 
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
+const engine = findEngine(process.env);
 const hasEngine =
-  findEngine(process.env) !== undefined &&
-  nativeCompilerPath() !== undefined &&
-  process.platform !== 'win32';
+  engine !== undefined && nativeCompilerPath() !== undefined && process.platform !== 'win32';
 const roots: string[] = [];
 
 afterEach(() => {
@@ -27,6 +29,11 @@ const FILES = {
     '  grow(by: string): void;',
     '  grow(by: number | string): void { this.size += Number(by); }',
     '}',
+    'export class Quoted {',
+    "  get 'side'(): number { return 1; }",
+    '  set side(value: number) { void value; }',
+    '}',
+    'export function sideOf(quoted: Quoted): number { return quoted.side; }',
   ].join('\n'),
   'src/overloads.ts': [
     "import { Box } from './shapes';",
@@ -59,6 +66,21 @@ const FILES = {
     'export function useLimit(): number { return SCRIPT_LIMIT + scriptHelper(1); }\n',
 };
 
+function statusLoggingEngine(): string {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-status-'));
+  roots.push(folder);
+  const log = path.join(folder, 'status.log');
+  const binary = path.join(folder, 'engine');
+  writeFileSync(log, '');
+  writeFileSync(
+    binary,
+    `#!/bin/sh\n'${engine ?? ''}' "$@"\nstatus=$?\necho "$1 $status" >> '${log}'\nexit $status\n`,
+  );
+  chmodSync(binary, 0o755);
+  vi.stubEnv('NITPICKER_ENGINE', binary);
+  return log;
+}
+
 function factsWith(root: string, setting: string): unknown {
   vi.stubEnv(SWITCH, setting);
   try {
@@ -74,8 +96,10 @@ it.runIf(hasEngine)(
     const root = createProject({ files: FILES });
     roots.push(root);
 
+    const log = statusLoggingEngine();
     const viaEngine = factsWith(root, 'required');
 
+    expect(readFileSync(log, 'utf8')).toBe('typescript-typed 0\n');
     expect(viaEngine).toEqual(factsWith(root, 'off'));
   },
 );

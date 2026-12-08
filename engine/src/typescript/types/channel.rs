@@ -66,8 +66,9 @@ impl Channel {
         self.requests += 1;
         self.round_trips += 1;
         self.sent += payload.len() as u64;
-        self.waited += started.elapsed();
-        self.tally(method, 1, started.elapsed(), answer.1.len() as u64);
+        let spent = started.elapsed();
+        self.waited += spent;
+        self.tally(method, 1, spent, if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 });
         match answer {
             (RESPONSE, body) => {
                 self.received += body.len() as u64;
@@ -101,9 +102,10 @@ impl Channel {
         self.requests += payloads.len() as u64;
         self.round_trips += 1;
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();
-        self.waited += started.elapsed();
-        let received = answers.iter().map(|(_, body)| body.len() as u64).sum();
-        self.tally(method, payloads.len() as u64, started.elapsed(), received);
+        let spent = started.elapsed();
+        self.waited += spent;
+        let received = answers.iter().filter(|(kind, _)| *kind == RESPONSE).map(|(_, body)| body.len() as u64).sum();
+        self.tally(method, payloads.len() as u64, spent, received);
         answers
             .into_iter()
             .map(|answer| match answer {
@@ -118,7 +120,10 @@ impl Channel {
     }
 
     fn tally(&mut self, method: &str, questions: u64, waited: Duration, received: u64) {
-        let totals = self.by_method.entry(method.to_string()).or_default();
+        if !self.by_method.contains_key(method) {
+            self.by_method.insert(method.to_string(), MethodTotals::default());
+        }
+        let Some(totals) = self.by_method.get_mut(method) else { return };
         totals.questions += questions;
         totals.waited += waited;
         totals.received += received;
@@ -161,8 +166,9 @@ fn read_answer(output: &mut impl Read) -> std::io::Result<(u8, Vec<u8>)> {
 impl Drop for Channel {
     fn drop(&mut self) {
         if std::env::var_os(TRACE).is_some() {
+            let mut error = std::io::stderr();
             for line in method_lines(&self.by_method) {
-                eprintln!("compiler questions\t{line}");
+                let _ = writeln!(error, "compiler questions\t{line}");
             }
         }
         let _ = self.child.kill();

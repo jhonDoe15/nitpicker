@@ -23,6 +23,9 @@ fn plugin() -> PathBuf {
 fn sources(folder: &Path, root: &Path, found: &mut Vec<(String, String)>) {
     for entry in std::fs::read_dir(folder).expect("plugin folder") {
         let path = entry.expect("entry").path();
+        if path.file_name().is_some_and(|name| name == "node_modules") {
+            continue;
+        }
         if path.is_dir() {
             sources(&path, root, found);
         } else if path.to_string_lossy().ends_with(".mts") && !path.to_string_lossy().ends_with(".test.mts") {
@@ -63,8 +66,9 @@ fn only_fixes_use_the_falsy_value_helpers() {
         .filter(|(file, text)| file != "rules/support/array-items.mts" && FIX_ONLY_EXPORTS.iter().any(|name| names(text, name)))
         .map(|(file, _)| file)
         .collect();
-    assert!(importers.iter().any(|file| file.contains("fixes/")), "{importers:?}");
-    let outside: Vec<&String> = importers.iter().filter(|file| !file.contains("fixes/")).collect();
+    let in_fixes = |file: &&String| file.split('/').any(|folder| folder == "fixes");
+    assert!(importers.iter().any(|file| in_fixes(&file)), "{importers:?}");
+    let outside: Vec<&String> = importers.iter().filter(|file| !in_fixes(file)).collect();
     assert!(outside.is_empty(), "{outside:?}");
 }
 
