@@ -21,6 +21,7 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
+import { outsideRecords } from './rules/filters/list-records.mts';
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
@@ -92,6 +93,7 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
         ...reactX.rules,
         purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
         'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
+        'no-missing-key': outsideRecords(ruleNamed(reactX.rules, 'no-missing-key')),
       },
       reactXHints,
       typedReactXRules,

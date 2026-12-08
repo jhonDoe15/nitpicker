@@ -276,7 +276,12 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `take`, `first` or `takeUntil`. The class form is `nitpicker/no-dropped-subscription-handle`.
 - **No array index as `key`** (`react-x/no-array-index-key`): use a stable id from the item. Every
   element rendered from a list has a `key` (`react-x/no-missing-key`) and siblings do not repeat
-  one (`react-x/no-duplicate-key`). A `key` built from `Math.random()`, `Date.now()`,
+  one (`react-x/no-duplicate-key`). An element inside an array used as a record is not a list
+  item: a two-item pair of a label (a literal, call, member or name) and an element that sits in a
+  list of records, is pushed onto a list, or is returned per item by `map` outside the children
+  (`entries={[['Revision', <span />]]}`, `entries={errors.map((entry) => [entry.time, <Details />])}`),
+  or an array typed as a tuple (a variable or
+  `as` type, a list of tuples it sits in, or a tuple list it is pushed onto) needs no `key`. A `key` built from `Math.random()`, `Date.now()`,
   `new Date()`, `performance.now()`, `crypto.randomUUID()` (also through `window.` or
   `globalThis.`), a generator imported from `uuid`, `nanoid`, `cuid`, `@paralleldrive/cuid2`,
   `ulid` or `short-uuid` under any local name, or `randomUUID` from `node:crypto`, directly, inside
