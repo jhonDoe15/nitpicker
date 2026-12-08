@@ -36,6 +36,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unclosed-file-descriptor", descriptors::no_unclosed_file_descriptor::check),
+    ("no-unguarded-option-list", processes::arguments::no_unguarded_option_list::check),
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),

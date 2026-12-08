@@ -261,6 +261,15 @@
   260
  ],
  [
+  "no-growing-process-arguments/20.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  245,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  260
+ ],
+ [
   "no-growing-process-arguments/21.ts",
   "nitpicker/no-growing-process-arguments",
   1,
@@ -1429,6 +1438,69 @@
   "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
   1,
   92
+ ],
+ [
+  "no-unguarded-option-list/04.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  145,
+  "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  204
+ ],
+ [
+  "no-unguarded-option-list/06.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  194,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  209
+ ],
+ [
+  "no-unguarded-option-list/18.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  188,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  211
+ ],
+ [
+  "no-unguarded-option-list/19.ts",
+  "nitpicker/no-growing-process-arguments",
+  1,
+  175,
+  "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+  1,
+  190
+ ],
+ [
+  "no-unguarded-option-list/19.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  175,
+  "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+  1,
+  190
+ ],
+ [
+  "no-unguarded-option-list/20.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  128,
+  "This configuration block takes files from a list that a filter or a listing in this function can leave empty, and nothing checks its length. ESLint rejects a block with an empty files array, and the whole configuration fails to load. Leave the block out when the list is empty.",
+  1,
+  137
+ ],
+ [
+  "no-unguarded-option-list/21.ts",
+  "nitpicker/no-unguarded-option-list",
+  1,
+  80,
+  "This configuration block takes files from a list that a filter or a listing in this function can leave empty, and nothing checks its length. ESLint rejects a block with an empty files array, and the whole configuration fails to load. Leave the block out when the list is empty.",
+  1,
+  85
  ],
  [
   "no-unguarded-registry-delete/17-registry.ts",
