@@ -30,6 +30,10 @@ pub fn workspace_scripts(dir: &Path, manifest: &Value, production: bool) -> Valu
     for (name, script) in
         js_order(scripts).into_iter().filter(|(name, _)| name.chars().next().is_some_and(is_word_char))
     {
+        if name == "__proto__" {
+            pending.push(name.clone());
+            continue;
+        }
         match script_inputs(script, &context) {
             Some(inputs) if name == "start" => start.extend(inputs),
             Some(inputs) => development.extend(inputs),

@@ -172,7 +172,7 @@ fn normalize_entry(entry: &Js) -> Vec<Js> {
         _ if !entry.truthy() => Vec::new(),
         Js::Text(_) => vec![entry.clone()],
         Js::List(items) => items.iter().flat_map(normalize_entry).collect(),
-        Js::Object(fields) => fields.iter().flat_map(|(_, value)| value.flat()).collect(),
+        Js::Object(fields) => js_values(fields).into_iter().flat_map(|value| value.flat()).collect(),
         _ => Vec::new(),
     }
 }
@@ -243,4 +243,17 @@ fn vitest(parsed: &Js) -> Option<Inputs> {
         inputs.push(text_input("dependency", if checker == "tsc" { "typescript" } else { checker }));
     }
     Some(inputs)
+}
+
+/// `Object.values`: array-index keys first, ascending, then the others in insertion order.
+fn js_values(fields: &[(String, Js)]) -> Vec<&Js> {
+    let index = |name: &str| {
+        let canonical = name == "0" || (!name.starts_with('0') && name.chars().all(|c| c.is_ascii_digit()));
+        name.parse::<u64>().ok().filter(|&value| canonical && value < u64::from(u32::MAX))
+    };
+    let mut indexed: Vec<(u64, &Js)> =
+        fields.iter().filter_map(|(name, value)| index(name).map(|at| (at, value))).collect();
+    indexed.sort_by_key(|(at, _)| *at);
+    let rest = fields.iter().filter(|(name, _)| index(name).is_none()).map(|(_, value)| value);
+    indexed.into_iter().map(|(_, value)| value).chain(rest).collect()
 }

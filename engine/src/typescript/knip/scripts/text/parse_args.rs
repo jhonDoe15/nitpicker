@@ -123,7 +123,8 @@ pub fn parse_owned(argv: &[String], options: &Owned) -> Option<Js> {
         let names =
             groups.iter().find(|(group, _)| *group == key).map_or_else(|| vec![key.clone()], |(_, n)| n.clone());
         for name in names {
-            if name.split('.').any(is_prototype_key) {
+            let root = name.split('.').next().unwrap_or_default();
+            if name.split('.').any(is_prototype_key) || root == "_" || root == "--" {
                 return None;
             }
             set_nested(&mut result, &name, value.clone())?;
@@ -186,7 +187,8 @@ fn tokens(args: Vec<String>) -> Vec<Token> {
                 remaining.insert(offset, format!("-{c}"));
             }
         } else if chars.len() > 2 && arg.starts_with("--") {
-            match chars[3..].iter().position(|&c| c == '=').map(|at| at + 3) {
+            let has_value = chars[3..].contains(&'=');
+            match chars[2..].iter().position(|&c| c == '=').map(|at| at + 2).filter(|_| has_value) {
                 None => {
                     tokens.push(Token::Option { name: chars[2..].iter().collect(), raw_name: arg.clone(), value: None })
                 }

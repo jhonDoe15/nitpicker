@@ -155,3 +155,21 @@ fn knip_sources_are_the_ones_this_port_follows() {
     reviewed.sort();
     assert_eq!(sources, reviewed);
 }
+
+#[test]
+fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
+    let answer = scripts(
+        json!({
+            "a": "node --_=abc",
+            "b": "foo ----=x -- tsc",
+            "c": "'$(npm bin)/tsc' -p x",
+            "d": "npx 'a\u{2028}@1'",
+            "__proto__": "eslint ."
+        }),
+        false,
+    );
+    assert_eq!(answer["pending"], json!(["a", "b", "c", "d", "__proto__"]));
+    let entries = scripts(json!({ "build": "tsdown --entry.2=a --entry.1=b --entry.x=c" }), false);
+    let entries = specifiers(&entries, "inputs");
+    assert_eq!(entries, ["binary:\"tsdown\"", "entry:\"b\"", "entry:\"a\"", "entry:\"c\""]);
+}

@@ -102,6 +102,9 @@ fn is_name(text: &str) -> bool {
 }
 
 fn tokens(script: &str) -> Option<Vec<Token>> {
+    if script.contains(['$', '\u{2028}', '\u{2029}', '\u{feff}']) {
+        return None;
+    }
     let chars: Vec<char> = script.chars().collect();
     let mut tokens = Vec::new();
     let mut index = 0;
