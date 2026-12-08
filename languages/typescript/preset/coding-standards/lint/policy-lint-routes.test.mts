@@ -58,13 +58,34 @@ describe('the route a coding-standards lint takes', () => {
     ]);
   });
 
-  it('keeps the engine results and lints only the files the engine could not parse with ESLint', async () => {
+  it('keeps the engine results and marks the files the engine could not parse as unparsed', async () => {
     const route = { linted: { results: [engineResult], unparsed: [files[0] ?? ''] } };
 
     expect(await linted(route)).toEqual([
       ['src/a.ts', true],
       ['src/b.ts', false],
     ]);
+  });
+
+  it("reports the parser's own error for a file the engine could not parse, like ESLint does", async () => {
+    const policy = { files, environment: {}, nativeFrom: Infinity, root, policyRoot };
+    const fromEslint = await lintPolicy({
+      ...policy,
+      routes: routesOf({ eslint: { engine: 'eslint' } }),
+    });
+    const fromParser = await lintPolicy({
+      ...policy,
+      routes: routesOf({ linted: { results: [engineResult], unparsed: [files[0] ?? ''] } }),
+    });
+
+    expect(fromParser).toEqual(fromEslint);
+    expect(fromParser[0]?.messages[0]?.message).toMatch(/^Parsing error: /u);
+  });
+
+  it('lints a file with ESLint when the engine refused it but the parser accepts it', async () => {
+    const route = { linted: { results: [], unparsed: [files[1] ?? ''] } };
+
+    expect(await linted(route)).toEqual([['src/b.ts', false]]);
   });
 
   it('keeps the engine results alone when it parsed every file', async () => {

@@ -11,6 +11,7 @@ import { withListedFiles } from '../../../adapters/oxlint/plan/listed-files.mts'
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
 import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
 import { lintWithEngine } from './engine-lint.mts';
+import { parseOutcome } from './parse-failures.mts';
 import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
 
 export type { LintMessage, LintResult };
@@ -154,21 +155,17 @@ function byFile(left: LintResult, right: LintResult): number {
 
 async function engineResults(request: PolicyLint): Promise<LintResult[] | undefined> {
   const { root, files, environment, trace, routes = ROUTES } = request;
-  const linted = await routes.engine({
-    eslint: await policyEslint(request),
-    root,
-    files,
-    environment,
-    trace,
-  });
+  const eslint = await policyEslint(request);
+  const linted = await routes.engine({ eslint, root, files, environment, trace });
   if (linted === undefined) {
     return undefined;
   }
-  const reparsed =
-    linted.unparsed.length === 0
-      ? []
-      : await lintWithEslint({ ...request, files: linted.unparsed });
-  return [...linted.results, ...reparsed].sort(byFile);
+  const outcomes = await Promise.all(linted.unparsed.map((file) => parseOutcome(eslint, file)));
+  const refused = outcomes.flatMap((outcome) => (outcome.parsed ? [] : [outcome.result]));
+  const accepted = outcomes.flatMap((outcome) => (outcome.parsed ? [outcome.file] : []));
+  const relinted =
+    accepted.length === 0 ? [] : await lintWithEslint({ ...request, files: accepted });
+  return [...linted.results, ...refused, ...relinted].sort(byFile);
 }
 
 async function oxlintResults(request: PolicyLint): Promise<LintResult[]> {
