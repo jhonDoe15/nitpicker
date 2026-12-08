@@ -909,6 +909,24 @@
   42
  ],
  [
+  "no-task-outliving-resource/44-namespaced-element.tsx",
+  "nitpicker/no-task-outliving-resource",
+  3,
+  1,
+  "This task is detached with void, but the using declaration disposes r when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  3,
+  13
+ ],
+ [
+  "no-task-outliving-resource/44-namespaced-element.tsx",
+  "nitpicker/no-task-outliving-resource",
+  7,
+  1,
+  "This task is detached with void, but the using declaration disposes r when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  7,
+  17
+ ],
+ [
   "no-time-only-unique-name/26.ts",
   "nitpicker/no-time-only-unique-name",
   1,

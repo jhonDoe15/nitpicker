@@ -53,14 +53,33 @@ pub fn finally_regions<'v>(scopes: &Scopes, statement: Node<'v>) -> Vec<Resource
         .collect()
 }
 
+/// The identifiers of a namespaced element name, `<r:x />`, which typescript-eslint references and oxc does not.
+fn namespaced_parts<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) -> Vec<Node<'v>> {
+    let name = scopes.name(entry.variable);
+    entry
+        .region
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("JSXNamespacedName"))
+        .filter(|node| node.parent().is_some_and(|parent| matches!(parent.kind(), "JSXOpeningElement" | "JSXClosingElement")))
+        .flat_map(|node| [node.node("namespace"), node.node("name")])
+        .flatten()
+        .filter(|part| part.is("JSXIdentifier") && part.name().as_deref() == Some(name))
+        .filter(|part| scopes.variable_by_name(name, part.start()) == Some(entry.variable))
+        .collect()
+}
+
 /// `referencesIn`: the identifiers that read or write the variable inside the region, declaration excluded.
 pub fn references_in<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) -> Vec<Node<'v>> {
     let declared: Vec<Node> = scopes.defs(entry.variable).into_iter().map(|definition| definition.name).collect();
-    scopes
+    let mut found: Vec<Node> = scopes
         .references_with_types(entry.variable)
         .into_iter()
         .filter(|reference| !(reference.write && !reference.read && declared.contains(&reference.identifier)))
         .map(|reference| reference.identifier)
         .filter(|identifier| entry.region.contains(*identifier))
-        .collect()
+        .collect();
+    found.extend(namespaced_parts(scopes, entry));
+    found.sort_by_key(|identifier| identifier.start());
+    found
 }
