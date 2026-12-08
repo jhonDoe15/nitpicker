@@ -110,6 +110,6 @@ fn unreadable_manifests_and_undecided_plugins_are_pending() {
     assert_eq!(bun["undecided"], json!(["bun"]));
     assert_eq!(bun["pending"], json!(["undecided plugins"]));
     let shell = answer("shell", &[("package.json", r#"{"scripts":{"a":"echo $HOME","b":"tsc -p x"}}"#)], json!({}));
-    assert_eq!(shell["pending"], json!(["scripts", "config files from scripts"]));
+    assert_eq!(shell["pending"], json!(["scripts"]));
     assert_eq!(shell["scripts"]["pending"], json!(["a"]));
 }
