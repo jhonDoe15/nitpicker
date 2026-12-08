@@ -68,8 +68,11 @@ function typeChecked(rule: Rule.RuleModule): Rule.RuleModule {
 function hintedRules(rules: unknown, hints: Hints, typedNames: readonly string[] = []): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
-      const rule = withoutFixes(withHint(ruleNamed(rules, name), hint));
-      return [name, typedNames.includes(name) ? typeChecked(rule) : rule];
+      const typed = typedNames.includes(name);
+      const upstream = ruleNamed(rules, name);
+      const source = typed ? replayedByEngine(`react-x/${name}`, upstream) : upstream;
+      const rule = withoutFixes(withHint(source, hint));
+      return [name, typed ? typeChecked(rule) : rule];
     }),
   );
 }

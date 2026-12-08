@@ -24,6 +24,7 @@ import { withTypescript7Config } from '../../typecheck/removed-options/typescrip
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
+import { reactSettings } from '../plan/react-version.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -47,6 +48,7 @@ type EngineRequests = {
   readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isTypedOnEngine: (ruleId: string) => boolean;
   readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
+  readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
 };
 
 type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
@@ -62,6 +64,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'runsOnEngine',
     'isTypedOnEngine',
     'isTestingLibraryRuleOnEngine',
+    'isReactXRuleOnEngine',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
@@ -110,6 +113,7 @@ function listedLine(
     file,
     ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
     ...fallback,
+    ...reactSettings(group, projectRoot, chosen),
   ].join('\t');
 }
 
@@ -154,7 +158,10 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const testingLibrary = testingLibraryOnEngine(plan.groups);
   const ruleIds = plan.groups.flatMap((group) => Object.keys(group.rules));
   const library = testingLibrary ? ruleIds.filter(requests.isTestingLibraryRuleOnEngine) : [];
-  const plugin = pluginRulesOnEngine(plan.groups, requests);
+  const plugin = [
+    ...pluginRulesOnEngine(plan.groups, requests),
+    ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
+  ];
   const groups = typedGroups(
     plan,
     pass.environment[TYPED_SWITCH],

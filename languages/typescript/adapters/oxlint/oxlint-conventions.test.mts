@@ -136,14 +136,12 @@ async function decoratorRun(compilerOptions: Readonly<Record<string, boolean>>) 
 }
 
 describe('type imports where the compiler emits decorator metadata', () => {
-  it('runs the type import rule of decorated files through ESLint, which knows the metadata', async () => {
+  it('drops the type import rule on decorated files, where ESLint reports nothing', async () => {
     const run = await decoratorRun({ experimentalDecorators: true, emitDecoratorMetadata: true });
 
     expect(run).toEqual({
       ruleIds: ['src/sizes.ts:@typescript-eslint/consistent-type-imports'],
-      residualRuns: [
-        { files: ['src/cats.ts'], rules: ['@typescript-eslint/consistent-type-imports'] },
-      ],
+      residualRuns: [],
     });
   });
 

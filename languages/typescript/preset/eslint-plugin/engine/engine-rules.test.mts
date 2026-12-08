@@ -97,6 +97,7 @@ describe('facts the engine rules get from the project', () => {
       'require-http-timeout.node-fetch-timeout=',
       'require-http-timeout.project-defaults=',
       'report-module-load-effects.common-js-exports=false',
+      'strict-boolean-expressions.options={}',
       expect.stringMatching(/^structured-catch-logging\.logger-shapes=/u),
       expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       expect.stringMatching(/^test-must-use-production-runtime\.helper-file=./u),
