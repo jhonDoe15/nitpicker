@@ -1,0 +1,1 @@
+const [a, , c] = text.split(":", 3).slice(0);

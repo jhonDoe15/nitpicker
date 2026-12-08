@@ -1,0 +1,1 @@
+export const name = hostname.split(":")[0];

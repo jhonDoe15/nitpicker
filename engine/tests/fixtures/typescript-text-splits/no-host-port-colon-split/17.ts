@@ -1,0 +1,1 @@
+export const [hostname, portStr] = req.get("host")?.split(":") ?? [];

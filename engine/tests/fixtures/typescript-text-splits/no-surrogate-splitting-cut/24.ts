@@ -1,0 +1,1 @@
+export const a = s.length > max ? `${s.slice(0, max - 1)}…` : s;

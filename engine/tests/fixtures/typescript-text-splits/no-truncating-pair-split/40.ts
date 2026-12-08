@@ -1,0 +1,1 @@
+export function parse(pair: string) { const [name, secret] = pair.split("="); return name + secret; }

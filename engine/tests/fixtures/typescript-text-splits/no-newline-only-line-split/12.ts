@@ -1,0 +1,1 @@
+export const lines = comment.text.split("\n");
