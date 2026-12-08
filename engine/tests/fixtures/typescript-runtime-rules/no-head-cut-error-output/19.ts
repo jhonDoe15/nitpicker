@@ -1,0 +1,1 @@
+reject(new Error(stderr.toString().trim().slice(0, 1000)));

@@ -1,0 +1,1 @@
+const name = `Report ${new Date().toISOString().slice(0, 10)}`;

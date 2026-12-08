@@ -1,0 +1,1 @@
+class Client { onTask() { emitter.on("exit", () => this.kill()); } }

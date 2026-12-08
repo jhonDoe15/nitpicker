@@ -1,0 +1,1 @@
+writeFileSync(`out-${Date.now()}.json`, data);

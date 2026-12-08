@@ -1,0 +1,1 @@
+throw new Error(`request ${trace.slice(0, 8)} failed`);

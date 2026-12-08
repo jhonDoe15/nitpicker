@@ -1,0 +1,1 @@
+class Client { onPointerDown() { this.monitor = this._register(new Monitor()); } }

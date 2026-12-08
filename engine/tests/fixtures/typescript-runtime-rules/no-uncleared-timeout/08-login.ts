@@ -1,0 +1,1 @@
+function start() { setTimeout(() => { log(1); }, 5000); }

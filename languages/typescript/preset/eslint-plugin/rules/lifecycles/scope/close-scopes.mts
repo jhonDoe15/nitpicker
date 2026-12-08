@@ -59,7 +59,8 @@ function keyName(key: TSESTree.Node, computed: boolean): string | undefined {
     return key.value;
   }
   if (key.type === AST_NODE_TYPES.MemberExpression && nameOf(key.object) === 'Symbol') {
-    return SYMBOL_DISPOSERS[nameOf(key.property) ?? ''];
+    const name = nameOf(key.property) ?? '';
+    return Object.hasOwn(SYMBOL_DISPOSERS, name) ? SYMBOL_DISPOSERS[name] : undefined;
   }
   return undefined;
 }

@@ -1,0 +1,1 @@
+function Filter() { return <input type="text" defaultValue={new Date().toISOString().split("T")[0]} />; return null; }

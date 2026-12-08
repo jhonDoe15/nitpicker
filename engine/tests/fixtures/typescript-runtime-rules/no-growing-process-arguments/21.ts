@@ -1,0 +1,1 @@
+import { delimiter } from 'node:path'; import { spawnSync } from 'node:child_process'; spawnSync('java', ['-cp', entries.join(delimiter)]);

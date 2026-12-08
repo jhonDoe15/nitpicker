@@ -1,0 +1,1 @@
+class Client { async close() { for (const item of this.items) { await item.close(); } this.items = []; } }

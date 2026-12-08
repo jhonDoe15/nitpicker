@@ -1,0 +1,1 @@
+function debounce(f: () => void) { return f; } class A { init() { use(debounce(f)); } }

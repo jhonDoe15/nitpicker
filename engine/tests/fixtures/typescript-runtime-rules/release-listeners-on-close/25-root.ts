@@ -1,0 +1,1 @@
+process.on("SIGTERM", () => {}); class A { close() {} }

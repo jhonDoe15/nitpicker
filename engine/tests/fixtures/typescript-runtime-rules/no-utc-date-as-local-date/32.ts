@@ -1,0 +1,1 @@
+function Filter() { const now = new Date(); now.setUTCDate(now.getUTCDate() - 7); const [day, setDay] = useState(now.toISOString().slice(0, 10)); return null; }

@@ -1,0 +1,1 @@
+function Filter() { const [day, setDay] = useState(new Intl.DateTimeFormat("en-CA").format(new Date())); return null; }

@@ -1,0 +1,1 @@
+class Client { private readonly rows = this.build(); build() { return this._register(new Rows()); } }

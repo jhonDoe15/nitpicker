@@ -1,0 +1,1 @@
+function delay(retry) { return (1 << retry) * 100; }

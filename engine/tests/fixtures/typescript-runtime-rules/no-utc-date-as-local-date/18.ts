@@ -1,0 +1,1 @@
+function Filter() { let day = new Date().toISOString().split("T")[0]; day = other(); const [shown, setShown] = useState(day); return null; }

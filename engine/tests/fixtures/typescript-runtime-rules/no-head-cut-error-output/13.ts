@@ -1,0 +1,1 @@
+const head = stderr.slice(0, 100); const tail = stderr.slice(-100); throw new Error(head + tail);

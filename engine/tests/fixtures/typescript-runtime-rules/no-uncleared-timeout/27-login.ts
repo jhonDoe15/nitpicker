@@ -1,0 +1,1 @@
+class A { disconnectedCallback() {} handleClick() { setTimeout(() => this.render(), 1); } }

@@ -1,0 +1,1 @@
+class Client { onTask() { process.on("exit", () => {}); process.off("exit", this.h); } }

@@ -1,0 +1,1 @@
+const msg = { uid: Date.now().toString(36) };

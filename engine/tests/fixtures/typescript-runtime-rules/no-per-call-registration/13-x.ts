@@ -1,0 +1,1 @@
+class Client { setup() { process.on("exit", () => this.kill()); } }

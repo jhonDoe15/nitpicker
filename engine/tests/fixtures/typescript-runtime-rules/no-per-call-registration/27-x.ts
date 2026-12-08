@@ -1,0 +1,1 @@
+class Client { onDidChange(e: E) { this._register(e.model.onDidChange(() => this.refresh())); } }

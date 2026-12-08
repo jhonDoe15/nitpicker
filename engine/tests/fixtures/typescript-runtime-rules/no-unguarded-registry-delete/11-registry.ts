@@ -1,0 +1,1 @@
+function listen(name: string, handler: H) { const local = new Map<string, H>(); local.set(name, handler); return () => { local.delete(name); }; }

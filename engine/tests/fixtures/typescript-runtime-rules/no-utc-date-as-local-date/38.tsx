@@ -1,0 +1,1 @@
+function Filter() { return <input type={kind} max={new Date().toISOString().split("T")[0]} />; return null; }

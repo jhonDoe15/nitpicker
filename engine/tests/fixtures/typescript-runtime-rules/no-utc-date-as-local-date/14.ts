@@ -1,0 +1,1 @@
+function Filter() { const form = useFormik({ onSubmit: (values) => send({ ...values, filedOn: new Date().toISOString().split("T")[0] }) }); return null; }

@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { const fd = fs.openSync(file, 'a'); process.stdout.write = (chunk) => { fs.writeSync(fd, chunk); return true; }; }

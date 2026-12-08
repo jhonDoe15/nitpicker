@@ -1,0 +1,1 @@
+process.on("SIGTERM", async () => { await app.close(); await db.disconnect(); });

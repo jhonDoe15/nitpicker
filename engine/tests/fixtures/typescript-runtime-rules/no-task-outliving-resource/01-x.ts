@@ -1,0 +1,1 @@
+async function f() { await using db = open(); await db.query(); }

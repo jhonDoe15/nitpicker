@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { const fd = fs.openSync(file, 'a'); try { fs.writeSync(fd, 'x'); } finally { fs.closeSync(fd); } }

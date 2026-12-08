@@ -1,0 +1,1 @@
+function createClient() { const emitter = make(); function start() { emitter.on("x", handle); } function close() {} return { start, close }; }

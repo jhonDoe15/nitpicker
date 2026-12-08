@@ -1,0 +1,1 @@
+app.addHook('onClose', async () => { await a.close(); await b.close(); });

@@ -1,0 +1,1 @@
+async function run(client) { const session = client.startSession(); await session.withTransaction(work); await session.endSession(); }

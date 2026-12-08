@@ -1,0 +1,1 @@
+class Client { async close() { const results = await Promise.allSettled([this.a.close(), this.b.close()]); for (const r of results) { if (r.status === "rejected") { throw r.reason; } } } }

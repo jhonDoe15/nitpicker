@@ -1,0 +1,1 @@
+class Client { start() { this.t = setInterval(() => {}, 1); } close() { const t = this.t; clearInterval(t); } }

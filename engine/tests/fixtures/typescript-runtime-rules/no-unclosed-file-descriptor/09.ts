@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { return fs.openSync(file, 'r'); }
