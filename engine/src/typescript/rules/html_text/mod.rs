@@ -1,9 +1,11 @@
 //! `no-unescaped-html-interpolation`: a value put into an HTML string, by a template or a `+` chain, without
 //! escaping.
 pub mod parts;
+mod placement;
 mod safe;
 
-use self::parts::{fragment_of, is_diagnostic_text, is_fragment_top, is_markup, is_placed_in_markup};
+use self::parts::{fragment_of, is_diagnostic_text, is_fragment_top, is_markup};
+use self::placement::placed_values;
 use self::safe::is_safe_value;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::unwrapped;
@@ -17,13 +19,16 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("TemplateLiteral") || node.is("BinaryExpression")) {
-        let Some(fragment) = fragment_of(node) else { continue };
-        if !is_fragment_top(node) || !is_markup(&fragment.texts) || is_diagnostic_text(node) {
+        if !is_fragment_top(node) {
             continue;
         }
-        for value in &fragment.values {
-            if is_placed_in_markup(&fragment, *value) && !is_safe_value(scopes, *value) {
-                found.push((*value, source(text, unwrapped(*value)).to_string()));
+        let Some(fragment) = fragment_of(node) else { continue };
+        if !is_markup(&fragment.texts) || is_diagnostic_text(node) {
+            continue;
+        }
+        for value in placed_values(&fragment) {
+            if !is_safe_value(scopes, value) {
+                found.push((value, source(text, unwrapped(value)).to_string()));
             }
         }
     }

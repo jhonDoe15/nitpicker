@@ -25,7 +25,6 @@ const START: &[(&str, usize, usize)] = &[
 /// Growing faster than linear, with the issue that tracks each. These run at the start size only, checked for
 /// crashes and output, until the issue is fixed.
 const KNOWN_SLOW: &[(&str, &str, u32)] = &[
-    ("typescript-lint", "plus chain", 3133),
     ("typescript-lint", "parentheses", 3136),
     ("typescript-lint", "braces", 3136),
     ("typescript-structure", "braces", 3176),
