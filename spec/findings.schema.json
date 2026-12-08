@@ -106,6 +106,27 @@
           "type": "array",
           "items": { "$ref": "#/$defs/nonEmptyString" }
         },
+        "labels": {
+          "description": "Labels the analyzer gives the finding itself, as a project's own rules (custom/<id>) do from their rule file. Without it nitpicker labels the finding from its rule reference.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "bug",
+              "security",
+              "performance",
+              "reliability",
+              "simplification",
+              "maintainability",
+              "tests",
+              "style",
+              "spring",
+              "react",
+              "persistence",
+              "async"
+            ]
+          }
+        },
         "anchor": { "$ref": "#/$defs/anchor" },
         "helpUri": {
           "description": "Link to the page that explains the rule. Nitpicker fills it in new-findings.json from its rule reference (docs/rules); an analyzer may set its own.",

@@ -29,6 +29,18 @@ describe('findingLabeler', () => {
     ]);
   });
 
+  it('keeps the labels a finding brings, as the rules a project writes do', () => {
+    const labelsOf = findingLabeler({ areaOf, index: () => index });
+
+    expect(labelsOf({ tool: 'custom-rules', rule: 'custom/x', labels: ['security'] })).toEqual([
+      'security',
+    ]);
+    expect(labelsOf({ tool: 'pmd', rule: 'UnorderedQuery', labels: ['security'] })).toEqual([
+      'bug',
+      'persistence',
+    ]);
+  });
+
   it('labels Go findings from its own table', () => {
     const labelsOf = findingLabeler({ areaOf, index: () => index });
 

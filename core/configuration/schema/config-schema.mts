@@ -67,6 +67,14 @@ const TOP_LEVEL: SchemaTable = {
   react: areas.react,
   i18n: areas.i18n,
   analyzers: areas.analyzers,
+  customRules: {
+    description:
+      'Rule files (YAML or JSON) or folders of them, inside the project, run with the ones in ' +
+      '.nitpicker/rules/. TypeScript and JavaScript presets.',
+    type: 'array',
+    minItems: 1,
+    items: projectPath,
+  },
   analyzerTimeoutMinutes: {
     description:
       'Minutes each named analyzer may run before it is stopped. A deadline is not policy: it leaves the policy hash alone.',

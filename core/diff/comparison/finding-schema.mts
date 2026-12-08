@@ -1,5 +1,6 @@
 import { hasField } from '../../../shared/values/readers.mts';
 import { normalizeGitPath } from '../git/normalize.mts';
+import { LABELS } from '../../labels/taxonomy.mts';
 import { parseFix } from './schema/fix-field.mts';
 import { parseNotRunFields } from './schema/not-run-fields.mts';
 import { parseRatchet } from './schema/ratchet-field.mts';
@@ -111,6 +112,7 @@ const OPTIONAL_PARSERS: Readonly<Record<string, (value: unknown, context: string
   location: parseLocation,
   ratchet: parseRatchet,
   tokens: parseTokens,
+  labels: parseLabels,
   anchor: parseAnchor,
   helpUri: parseHelpUri,
   cause: parseCause,
@@ -227,6 +229,15 @@ function parseTokens(value: unknown, context: string): string[] {
   return value.map((token: unknown, index: number) =>
     requiredString(token, `${context}[${String(index)}]`),
   );
+}
+
+function parseLabels(value: unknown, context: string): string[] {
+  const labels = parseTokens(value, context);
+  const unknown = labels.find((label) => !LABELS.includes(label));
+  if (unknown !== undefined) {
+    throw new TypeError(`${context} has "${unknown}", which is no label; use ${LABELS.join(', ')}`);
+  }
+  return labels;
 }
 
 function parseCause(value: unknown, context: string): Cause {

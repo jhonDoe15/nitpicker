@@ -148,7 +148,7 @@ function buildAnalyzers(checks: QualityChecks): PackageAnalyzer[] {
   ];
 }
 
-function createQualityAreaCheckAnalyzer(
+export function createQualityAreaCheckAnalyzer(
   check: QualityCheck,
   adapterArguments: readonly string[] | undefined = check.adapterArguments,
 ): PackageAnalyzer {
@@ -176,7 +176,7 @@ function createQualityAreaCheckAnalyzer(
   );
 }
 
-const SOURCE_INPUTS = sourceInputs([
+export const SOURCE_INPUTS = sourceInputs([
   ...codeExtensionNames,
   ...stylesheetExtensionNames,
   'html',

@@ -7,9 +7,11 @@ import {
   PYTHON_ANALYZER_NAME,
 } from '../../languages/python/adapters/python-analyzer.mts';
 import { applyDisable } from './config.mts';
+import { CUSTOM_RULES_ANALYZER, RULE_PRESETS } from '../../shared/custom-rules/settings.mts';
 import { GO_ANALYZER_NAME } from '../../languages/go/adapters/go-analyzer.mts';
 import {
   applyAnalyzerTimeouts,
+  applyCustomRules,
   applyLayout,
   applyLegacyInventory,
   applyTestRunner,
@@ -33,7 +35,7 @@ export function configureAnalyzers(
   return applyAnalyzerTimeouts(
     configuredWithoutTimeouts(analyzers, config, objectOf(headPolicy)),
     config.analyzerTimeoutMinutes,
-    [...analyzers, ...(config.analyzers ?? [])].map(({ name }) => name),
+    [...analyzers, ...(config.analyzers ?? []), ...customRulesName(config)].map(({ name }) => name),
   );
 }
 
@@ -47,7 +49,7 @@ function configuredWithoutTimeouts(
       applyJavaConfig(
         applyTestRunner(
           applyThresholds(
-            applyLayout(applyDisable(analyzers, config), headPolicy),
+            applyLayout(disabledWithCustomRules(analyzers, config, headPolicy), headPolicy),
             config.thresholds,
             headPolicy,
           ),
@@ -59,6 +61,33 @@ function configuredWithoutTimeouts(
     ),
     config.legacyInventory,
   );
+}
+
+function customRulesName(config: NitpickerConfig): { name: string }[] {
+  return RULE_PRESETS.includes(config.preset) ? [{ name: CUSTOM_RULES_ANALYZER }] : [];
+}
+
+function disabledWithCustomRules(
+  analyzers: readonly Analyzer[],
+  config: NitpickerConfig,
+  headPolicy: object | undefined,
+): readonly Analyzer[] {
+  const configured = withCustomRules(analyzers, config, headPolicy);
+  const absent =
+    customRulesName(config).length > 0 &&
+    !configured.some(({ name }) => name === CUSTOM_RULES_ANALYZER);
+  const disable = (config.disable ?? []).filter(
+    (name) => !absent || name !== CUSTOM_RULES_ANALYZER,
+  );
+  return applyDisable(configured, { ...config, disable });
+}
+
+function withCustomRules(
+  analyzers: readonly Analyzer[],
+  config: NitpickerConfig,
+  headPolicy: object | undefined,
+): readonly Analyzer[] {
+  return RULE_PRESETS.includes(config.preset) ? applyCustomRules(analyzers, headPolicy) : analyzers;
 }
 
 function styleFilesOf(config: NitpickerConfig, analyzerName: string): StyleFiles | undefined {

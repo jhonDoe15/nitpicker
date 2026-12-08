@@ -19,6 +19,7 @@ import {
   applyTestRunner as untypedApplyTestRunner,
   applyThresholds as untypedApplyThresholds,
 } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
+import { applyCustomRules as untypedApplyCustomRules } from '../../../languages/typescript/preset/diff/custom-rules.mts';
 
 export type StyleFiles = (policyRoot: string) => readonly string[];
 
@@ -58,6 +59,13 @@ export function applyTestRunner(
   headPolicy: object | undefined,
 ): Analyzer[] {
   return analyzersOf(callUntyped(untypedApplyTestRunner, analyzers, headPolicy));
+}
+
+export function applyCustomRules(
+  analyzers: readonly Analyzer[],
+  headPolicy: object | undefined,
+): Analyzer[] {
+  return analyzersOf(callUntyped(untypedApplyCustomRules, analyzers, headPolicy));
 }
 
 export function applyThresholds(

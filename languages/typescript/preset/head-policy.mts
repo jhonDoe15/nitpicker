@@ -117,7 +117,7 @@ function withProjectFacts(
     ...policy,
     ...(scoped
       ? {
-          ...withDetectedScopes(policy, projectRoot),
+          ...withDetectedScopes(policy, projectRoot, config.customRules),
           libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
         }
       : {}),
@@ -155,6 +155,7 @@ const HEAD_CHECKOUT_FACTS = [
   'spring',
   'featureFolders',
   'kotlin',
+  'customRules',
 ];
 const SCOPE_FACTS = [
   ['react', ['enabled', 'iconPackage', 'major', 'styling', 'autoCleanup']],

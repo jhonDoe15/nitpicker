@@ -30,6 +30,7 @@ const VALUE_ARGUMENTS = new Set([
   '--baseline-moves-file',
   '--crap-score-limit',
   '--legacy-inventory',
+  '--rules-digest',
   MUTATION_SCOPE_OPTION,
 ]);
 

@@ -300,6 +300,24 @@ describe('spec/findings.schema.json', () => {
     expect(validate({ findings: [finding] })).toEqual([]);
   });
 
+  it('accepts labels an analyzer gives and rejects one that is no label', () => {
+    const finding = {
+      tool: 'custom-rules',
+      rule: 'custom/no-axios-without-timeout',
+      path: 'src/a.ts',
+      identity: 'id',
+      message: 'message',
+      classification: 'enforceable',
+      labels: ['reliability', 'performance'],
+    };
+    const unknown = { ...finding, labels: ['reliable'] };
+
+    expect(parseFinding(finding)).toEqual(finding);
+    expect(validate({ findings: [finding] })).toEqual([]);
+    expect(() => parseFinding(unknown)).toThrow('has "reliable", which is no label');
+    expect(validate({ findings: [unknown] })).not.toEqual([]);
+  });
+
   it('accepts a ratchet with growth advice and rejects an empty one', () => {
     const finding = {
       tool: 'tool',
