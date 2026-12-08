@@ -20,6 +20,12 @@ pub fn normalized(text: &str) -> Vec<u16> {
     out
 }
 
+/// A malformed Unicode escape: where its first backslash is, and the escape as PMD quotes it.
+pub struct Malformed {
+    pub at: usize,
+    pub escape: String,
+}
+
 struct Piece {
     in_start: usize,
     in_len: usize,
@@ -43,8 +49,8 @@ fn hex(unit: u16) -> Option<u16> {
 
 /// Translates `\uXXXX` escapes as PMD's `JavaEscapeTranslator` does: an odd run of backslashes followed by `u`
 /// starts an escape at the run's first backslash. The first piece is there even when it is empty, as in PMD.
-/// `None` when an escape is malformed (PMD then skips the file).
-pub fn translated(input: &[u16]) -> Option<Translated> {
+/// `Err` when an escape is malformed (PMD then skips the file).
+pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
     let mut text = Vec::with_capacity(input.len());
     let mut pieces: Vec<Piece> = Vec::new();
     let mut copied = 0;
@@ -62,8 +68,12 @@ pub fn translated(input: &[u16]) -> Option<Translated> {
         while off < input.len() && input[off] == U {
             off += 1;
         }
-        let digits = input.get(off..off + 4)?;
-        let value = digits.iter().try_fold(0u16, |value, &unit| hex(unit).map(|digit| value << 4 | digit))?;
+        let digits = input.get(off..off + 4);
+        let value = digits.and_then(|digits| digits.iter().try_fold(0u16, |value, &unit| hex(unit).map(|digit| value << 4 | digit)));
+        let Some(value) = value else {
+            let written = String::from_utf16_lossy(&input[off - 1..(off + 4).min(input.len())]);
+            return Err(Malformed { at: first, escape: format!("\\{written}") });
+        };
         if pieces.is_empty() || first > copied {
             push(&mut pieces, &mut text, copied, &input[copied..first]);
         }
@@ -73,12 +83,12 @@ pub fn translated(input: &[u16]) -> Option<Translated> {
         at = copied;
     }
     if pieces.is_empty() {
-        return Some(Translated { text: input.to_vec(), pieces, last: 0 });
+        return Ok(Translated { text: input.to_vec(), pieces, last: 0 });
     }
     if copied < input.len() {
         push(&mut pieces, &mut text, copied, &input[copied..]);
     }
-    Some(Translated { text, pieces, last: 0 })
+    Ok(Translated { text, pieces, last: 0 })
 }
 
 fn push(pieces: &mut Vec<Piece>, text: &mut Vec<u16>, start: usize, units: &[u16]) {

@@ -1,0 +1,104 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { collectJavaFindings } from '../../../java-diff.mts';
+
+export type Build = 'gradle' | 'maven';
+export type CpdRun = { readonly rows: readonly string[]; readonly logs: readonly string[] };
+
+const MAVEN: Build = 'maven';
+const POM = `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>cpd</groupId>
+  <artifactId>cpd</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+</project>
+`;
+const GRADLE = `plugins { id 'java' }
+repositories { mavenCentral() }
+`;
+
+function copyOf(name: string, pkg: string): string {
+  const steps = Array.from(
+    { length: 8 },
+    (_, index) => `        total = total * ${String(index + 3)} + values[${String(index)}] % 7;`,
+  );
+  return [
+    `package ${pkg};`,
+    '',
+    `public class ${name} {`,
+    '    public int mix(int[] values) {',
+    '        int total = 0;',
+    ...steps,
+    '        return total;',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function writeSources(root: string): void {
+  const demo = path.join(root, 'src/main/java/demo');
+  const outside = path.join(root, 'shared/more');
+  mkdirSync(demo, { recursive: true });
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(path.join(demo, 'Left.java'), copyOf('Left', 'demo'));
+  writeFileSync(path.join(outside, 'Right.java'), copyOf('Right', 'demo.more'));
+  symlinkSync(outside, path.join(demo, 'more'), 'dir');
+}
+
+function projectOf(build: Build, temporary: string[]): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-'));
+  temporary.push(root);
+  if (build === MAVEN) {
+    writeFileSync(path.join(root, 'pom.xml'), POM);
+  } else {
+    writeFileSync(path.join(root, 'settings.gradle'), "rootProject.name = 'cpd'\n");
+    writeFileSync(path.join(root, 'build.gradle'), GRADLE);
+  }
+  writeSources(root);
+  return root;
+}
+
+function logsUnder(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === 'cpd-engine-log.txt')
+    .map((entry) => readFileSync(path.join(entry.parentPath, entry.name), 'utf8'));
+}
+
+export function runCpd(
+  build: Build,
+  command: string,
+  temporary: string[],
+  environment: Record<string, string | undefined>,
+): CpdRun {
+  const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-reports-'));
+  temporary.push(reports);
+  const project = projectOf(build, temporary);
+  const findings = collectJavaFindings(project, {
+    ...(build === MAVEN ? { maven: command } : { gradle: command }),
+    policy: { javaStyle: 'none' },
+    reportDirectory: reports,
+    environment,
+  });
+  const rows = findings
+    .filter(({ tool }) => tool === 'duplicates')
+    .map(
+      ({ rule, path: file, location, message }) =>
+        `${rule} ${path.basename(file)} ${JSON.stringify(location)} ${message}`,
+    )
+    .sort();
+  return { rows, logs: logsUnder(build === MAVEN ? project : reports) };
+}
