@@ -61,6 +61,12 @@ final class RequestState {
           "jakarta.annotation.Resource",
           "javax.annotation.Resource");
 
+  private static final Map<String, String> STARTUP_HOOKS =
+      Map.of(
+          "org.springframework.boot.ApplicationRunner", "run(Lorg/springframework/boot/ApplicationArguments;)V",
+          "org.springframework.boot.CommandLineRunner", "run([Ljava/lang/String;)V",
+          "org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated()V");
+
   private RequestState() {}
 
   static void check(JavaClasses main, Set<Found> sink) {
@@ -86,6 +92,9 @@ final class RequestState {
     Summaries summaries = new Summaries(flows, classes, stateful::contains);
     Map<Reach.Sink, String> reported = new TreeMap<>();
     for (MethodFlow flow : flows.values()) {
+      if ((flow.setsUp && !flow.name.equals("<init>")) || startsUp(flow, classes)) {
+        continue;
+      }
       for (Map.Entry<String, String> source : sources(flow, declared.get(flow.key()), library).entrySet()) {
         for (Reach.Sink found : summaries.reach(flow, Set.of(source.getKey())).sinks) {
           reported.merge(new Reach.Sink(found.owner, found.field, "", false), found.op + ":" + source.getValue(),
@@ -105,6 +114,12 @@ final class RequestState {
         Found.add(sink, REQUEST_STATE, owner, found.field + ":" + use);
       }
     });
+  }
+
+  private static boolean startsUp(MethodFlow flow, Map<String, JavaClass> classes) {
+    JavaClass owner = classes.get(flow.owner);
+    return owner != null && STARTUP_HOOKS.entrySet().stream()
+        .anyMatch(hook -> (flow.name + flow.desc).equals(hook.getValue()) && owner.isAssignableTo(hook.getKey()));
   }
 
   private static boolean isObject(JavaClass type) {

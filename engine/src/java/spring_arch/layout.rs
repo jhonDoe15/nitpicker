@@ -80,7 +80,7 @@ fn root_class(classes: &Classes, name: &str, sink: &mut Vec<Found>) {
 }
 
 fn allowed_at_root(classes: &Classes, owner: &str) -> bool {
-    classes.is_meta_annotated_with(owner, CONFIGURATION) || classes.is_annotated_with(owner, PROPERTIES) || classes.is_assignable_to(owner, SERVLET_INITIALIZER)
+    classes.meta_annotated(owner, CONFIGURATION) || classes.is_annotated_with(owner, PROPERTIES) || classes.is_assignable_to(owner, SERVLET_INITIALIZER)
 }
 
 fn shares_file_with_allowed(classes: &Classes, facade: &str) -> bool {
@@ -100,7 +100,7 @@ fn feature_class(classes: &Classes, name: &str, feature: &str, root: &str, sink:
 }
 
 fn shared_class(classes: &Classes, name: &str, root: &str, sink: &mut Vec<Found>) {
-    if classes.is_meta_annotated_with(name, COMPONENT) || classes.is_entity(name) {
+    if classes.meta_annotated(name, COMPONENT) || classes.is_entity(name) {
         add(sink, classes, SHARED_PURE, name, "");
     }
     for target in &classes.main[name].references {

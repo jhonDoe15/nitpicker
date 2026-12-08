@@ -113,11 +113,16 @@ per field, on the class that declares the shared field (a base class of a single
 singleton reached through its getter), with the first handler parameter or source that reaches it:
 `last:put:VisitController.create(visit)`, identity `VisitController|last`. Stores are writes to a
 field, an array element or a collection, map (also `MultiValueMap`, `HttpHeaders`, `Properties`),
-`Map.Entry`, `ListIterator`, `AtomicReference` or `StringBuilder` mutator.
+`Map.Entry`, `ListIterator`, `AtomicReference` or `StringBuilder` mutator. A call on a static field
+whose value is an instance of one of the project's own classes (`Services.audit.record(id)`) is not a
+store into that field, even when that object keeps the value; a static collection or map that is
+filled, or a static field that is assigned, is.
 
 Constructors, static initializers, `@PostConstruct`, `afterPropertiesSet`, `@Bean` methods and
-injection methods (`@Autowired`, `@Inject`, `@Resource`) are set-up and never report, and neither
-does an injected field (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a
+injection methods (`@Autowired`, `@Inject`, `@Resource`) are set-up and never report. In set-up methods
+other than constructors, and in the start-up hooks `ApplicationRunner.run`, `CommandLineRunner.run` and
+`SmartInitializingSingleton.afterSingletonsInstantiated`, what the code reads from `RequestContextHolder` or
+`SecurityContextHolder` is not request data either. An injected field never reports (a Kotlin `@Autowired lateinit var` set through its setter). Also fine: a
 local collection, a counter that only counts (`AtomicLong.incrementAndGet()`), a cache call
 (`Cache.put`, `@Cacheable`), a `ThreadLocal`, a field of a primitive, boxed or enum type (a flag or a
 running total), a field whose type only a per-use bean (`@RequestScope`, prototype, also declared

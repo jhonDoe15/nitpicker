@@ -249,16 +249,25 @@ whole project. Class files are listed at start and read on first use.
 
 ## Spring architecture rules (not wired yet)
 
-`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>` takes the
+`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
+[--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. Nothing calls it yet: the Gradle and Maven steps still run ArchUnit.
 
-It ports the layout rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
-`spring-shared-pure`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+It ports these rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
+`spring-shared-pure` (`layout.rs`); `spring-controller-repository`, `spring-controller-controller`,
+`spring-controller-entity`, `spring-service-web` and `spring-repository-service`, with the project's role markers from
+the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules `ddd-aggregate-reference`,
+`ddd-foreign-entity` and `ddd-value-object-reference` (`ddd.rs`). Left to ArchUnit: `spring-request-state` (bytecode
+dataflow), `spring-scope-capture`, `spring-typed-request-field`, `spring-unmapped-exception`, the test rules and
+`contract-*`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the
-main directories and the class path; `usesSpring` means it holds `ApplicationContext`.
+main directories and the class path; `usesSpring` means it holds `ApplicationContext`. The layer and jMolecules rules
+read a class-path class from its class file when a rule first asks (`world.rs`), with the generic field, method and
+supertype signatures ArchUnit models (`signature.rs`); a class the class path lacks has only its name, as ArchUnit's
+stub classes have.
 
 `tests/spring_arch.rs` compares the ported rows with `tests/expected/spring-arch.json`, which the real ArchRules wrote
 for the class files in `tests/fixtures/spring-arch-classes` (sources: `tests/fixtures/spring-arch`).

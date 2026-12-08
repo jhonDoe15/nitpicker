@@ -2,15 +2,21 @@
 //! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
 //! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
 //!
-//! Only the layout rules are ported so far (`layout.rs`); the test directories are accepted and not read yet. Nothing
-//! calls the subcommand: the Gradle and Maven steps still run ArchUnit.
+//! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`)
+//! and the jMolecules aggregate rules (`ddd.rs`); the test directories are accepted and not read yet. Nothing calls the subcommand: the Gradle and Maven
+//! steps still run ArchUnit.
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main directories and the class path, the way ArchUnit resolves them from its class path.
+mod ddd;
+mod layers;
 mod layout;
+mod signature;
+mod world;
 
 use super::types::compiled::{self, CompiledClass};
 use super::types::index::TypeIndex;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -24,30 +30,12 @@ const KOTLIN_FILE_FACADE: i32 = 2;
 pub(crate) struct Classes {
     pub main: HashMap<String, CompiledClass>,
     index: TypeIndex,
+    library: RefCell<HashMap<String, Option<&'static CompiledClass>>>,
 }
 
 impl Classes {
     pub fn is_annotated_with(&self, class: &str, annotation: &str) -> bool {
         self.main.get(class).is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
-    }
-
-    /// ArchUnit's `isMetaAnnotatedWith`: the class has the annotation, or one of its annotations is (transitively)
-    /// annotated with it. Annotation types the class path lacks are not followed.
-    pub fn is_meta_annotated_with(&self, class: &str, annotation: &str) -> bool {
-        let Some(class) = self.main.get(class) else { return false };
-        let mut seen = std::collections::HashSet::new();
-        class.annotations.iter().any(|name| self.meta(name, annotation, &mut seen))
-    }
-
-    fn meta(&self, name: &str, target: &str, seen: &mut std::collections::HashSet<String>) -> bool {
-        if name == target {
-            return true;
-        }
-        if !seen.insert(name.to_string()) {
-            return false;
-        }
-        let Some(info) = self.index.get(&name.replace('$', ".")) else { return false };
-        info.class_annotations.iter().any(|next| self.meta(next, target, seen))
     }
 
     pub fn is_assignable_to(&self, class: &str, of: &str) -> bool {
@@ -64,7 +52,7 @@ impl Classes {
     }
 
     pub fn is_entity(&self, class: &str) -> bool {
-        self.is_annotated_with(class, ENTITY) || self.is_annotated_with(class, LEGACY_ENTITY)
+        self.annotated(class, ENTITY) || self.annotated(class, LEGACY_ENTITY)
     }
 
     pub fn is_file_facade(&self, class: &str) -> bool {
@@ -143,15 +131,18 @@ fn directories(joined: &str) -> Vec<PathBuf> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: spring-arch <output.json> <main-class-dirs> <unit-test-class-dirs> [<other-test-class-dirs>] [--classpath <file>]");
+    eprintln!("usage: spring-arch <output.json> <main-class-dirs> <unit-test-class-dirs> [<other-test-class-dirs>] [--classpath <file>] [--roles <file>]");
     std::process::exit(2)
 }
 
 pub fn run(args: &[String]) {
-    let (mut positional, mut classpath) = (Vec::new(), Vec::new());
+    let (mut positional, mut classpath, mut roles) = (Vec::new(), Vec::new(), None);
     let mut at = 0;
     while at < args.len() {
-        if args[at] == "--classpath" {
+        if args[at] == "--roles" {
+            at += 1;
+            roles = Some(args.get(at).unwrap_or_else(|| usage()).clone());
+        } else if args[at] == "--classpath" {
             at += 1;
             let listed = args.get(at).unwrap_or_else(|| usage());
             let listed = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.clone());
@@ -169,12 +160,17 @@ pub fn run(args: &[String]) {
     let entries: Vec<PathBuf> = main_dirs.iter().cloned().chain(classpath).collect();
     index.load_binaries(&entries);
     index.settle();
-    let classes = Classes { main: compiled::read(&main_dirs), index };
+    let classes = Classes { main: compiled::read(&main_dirs), index, library: RefCell::default() };
     let mut found = Vec::new();
     let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
     if let Some(root) = &root {
         layout::check(&classes, root, &mut found);
     }
+    let roles = layers::Roles::load(roles.as_deref());
+    if classes.index.has(SPRING_CONTEXT) {
+        layers::check(&classes, &roles, &mut found);
+    }
+    ddd::check(&classes, &mut found);
     found.sort_by(|a, b| {
         utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
     });

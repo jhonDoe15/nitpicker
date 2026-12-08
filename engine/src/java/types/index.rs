@@ -390,6 +390,14 @@ impl TypeIndex {
         self.classes.keys().filter(|name| name.strip_prefix(prefix.as_str()).is_some_and(|rest| !rest.contains('.'))).cloned().collect()
     }
 
+    /// The class file the index would read for a binary name with dots, from its jar or folder.
+    pub fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
+        match self.classes.get(name)? {
+            Slot::Later(origin, _) => read_bytes(origin),
+            Slot::Ready(_) => None,
+        }
+    }
+
     pub fn get(&self, name: &str) -> Option<&ClassInfo> {
         match self.classes.get(name)? {
             Slot::Ready(class) => Some(class),

@@ -1,15 +1,28 @@
 //! The `spring-arch` subcommand against ArchUnit. `expected/spring-arch.json` is what the real ArchRules (ArchUnit
 //! 1.5.1, `languages/java/gradle/archunit`) wrote for the class files of `fixtures/spring-arch-classes/main`, with the
-//! stubs of `fixtures/spring-arch-classes/stubs` on the class path; both come from
+//! stubs of `fixtures/spring-arch-classes/stubs` on the class path and the role markers of
+//! `fixtures/spring-arch/roles.txt`; both come from
 //! `parity/spring-arch/archrules-expected.py`. Only the rules the engine ports so far are compared (`PORTED`): the
 //! file also holds the rows of the rules still left to ArchUnit.
 //! A class path without the stubs has no `ApplicationContext`, so ArchRules finds no Spring and the engine reports
-//! no root and no layout rows.
+//! no root and no Spring rows; the jMolecules rows do not need Spring.
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PORTED: [&str; 3] = ["spring-layout", "spring-feature-boundary", "spring-shared-pure"];
+const PORTED: [&str; 11] = [
+    "spring-layout",
+    "spring-feature-boundary",
+    "spring-shared-pure",
+    "spring-controller-repository",
+    "spring-controller-controller",
+    "spring-controller-entity",
+    "spring-service-web",
+    "spring-repository-service",
+    "ddd-aggregate-reference",
+    "ddd-foreign-entity",
+    "ddd-value-object-reference",
+];
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
@@ -26,6 +39,7 @@ fn engine(with_stubs: bool) -> Value {
     if with_stubs {
         command.arg("--classpath").arg(classes.join("stubs"));
     }
+    command.arg("--roles").arg(fixtures().join("spring-arch").join("roles.txt"));
     let status = command.status().expect("engine runs");
     assert!(status.success());
     let report = std::fs::read_to_string(&out).expect("report");
@@ -38,7 +52,7 @@ fn ported(report: &Value) -> Vec<Value> {
 }
 
 #[test]
-fn layout_rows_equal_archunits() {
+fn ported_rows_equal_archunits() {
     let expected: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join("../expected/spring-arch.json")).expect("expected")).expect("json");
     let found = engine(true);
     assert_eq!(found["root"], expected["root"]);
@@ -52,8 +66,8 @@ fn layout_rows_equal_archunits() {
 }
 
 #[test]
-fn no_spring_on_the_class_path_means_no_root_and_no_layout_rows() {
+fn no_spring_on_the_class_path_means_no_root_and_no_spring_rows() {
     let found = engine(false);
     assert!(found["root"].is_null());
-    assert!(ported(&found).is_empty());
+    assert!(ported(&found).iter().all(|row| row["rule"].as_str().is_some_and(|rule| rule.starts_with("ddd-"))));
 }
