@@ -658,7 +658,7 @@ generated code keeps the class around it from being static, as in Error Prone. `
 comes with its class files. Without class files these differences stay (#2583).
 
 Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
-three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
+these rewrites (#2723, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
 rows for them:
 
 - Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
@@ -670,6 +670,9 @@ rows for them:
 - The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
   a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
   `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- `val` with modifiers or annotations: Lombok adds a `@val` annotation after the modifiers, written where the type
+  was, so `AnnotationPosition` reports it after `final` (`annotated.rs`). Error Prone crashes in `AnnotationPosition`
+  on a `val` without modifiers, so a Java run switches the check off for that compile (#3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
 
@@ -689,7 +692,7 @@ that file to Error Prone instead of guessing (#2584):
 - `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
   `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
-- `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
+- `var`: a Lombok `var` local with modifiers or annotations (Java 10 and later read `var` as Java's own).
 - `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
   declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
   fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for

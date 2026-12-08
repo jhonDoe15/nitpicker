@@ -253,10 +253,10 @@ pub fn rewrites(context: &Context, root: Node) -> Vec<Rewrite> {
         }
         "local_variable_declaration" | "enhanced_for_statement" => {
             let written = node.child_by_field_name("type").map(|kind| context.text(kind));
-            let lombok = |written: &str| ["val", "var"].iter().any(|name| context.resolver.lombok_name(written, name));
+            let lombok = |written: &str| context.resolver.lombok_name(written, "var");
             let inferred = context.resolver.index.lombok && written.is_some_and(lombok);
             if inferred && modifiers(node).is_some_and(|list| list.child_count() > 0) {
-                found.push(Rewrite { at: node.start_byte(), feature: "val" });
+                found.push(Rewrite { at: node.start_byte(), feature: "var" });
             }
         }
         "field_declaration" if documented_accessor_field(context, node) => {

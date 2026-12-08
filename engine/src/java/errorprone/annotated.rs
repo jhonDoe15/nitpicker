@@ -92,6 +92,7 @@ fn variable(context: &Context, node: Node) {
     };
     let Some(written) = node.child_by_field_name("type").or_else(|| children(node).into_iter().find(|part| part.kind().ends_with("type") || part.kind() == "type_identifier")) else { return };
     let var = context.text(written) == "var";
+    let lombok_val = (declared == "LOCAL_VARIABLE" && context.resolver.index.lombok && context.resolver.lombok_name(context.text(written), "val")).then_some(written);
     let modifiers = crate::java::helpers::modifiers(node);
     let end = if var { modifiers.map_or(node.start_byte(), |held| held.end_byte()) } else { written.start_byte() };
     let element = Element { declared: target::bit(declared), typed: !var };
@@ -109,16 +110,28 @@ fn variable(context: &Context, node: Node) {
     };
     for name in names {
         let element = Element { declared: element.declared, typed: element.typed };
-        handle(context, node, name, Some(context.text(name)), end, name.start_byte(), Some(element));
+        handle_with(context, node, name, Some(context.text(name)), (end, name.start_byte()), Some(element), lombok_val);
     }
 }
 
 /// Error Prone's rule for one declaration. `element` is none for a class, whose annotations all go before.
 fn handle(context: &Context, declaration: Node, reported: Node, name: Option<&str>, end: usize, at: usize, element: Option<Element>) {
+    handle_with(context, declaration, reported, name, (end, at), element, None);
+}
+
+/// `lombok_val` is the type of a local Lombok's `val` declares: Lombok puts a `@val` annotation there, after the
+/// modifiers, so Error Prone sees one more declaration annotation, written as the type was.
+fn handle_with(context: &Context, declaration: Node, reported: Node, name: Option<&str>, (end, at): (usize, usize), element: Option<Element>, lombok_val: Option<Node>) {
     // A method's annotations written after its type parameters are children of the declaration, not of its modifiers.
     let mut annotations = crate::java::helpers::modifiers(declaration).map(annotations_in).unwrap_or_default();
     annotations.extend(annotations_in(declaration));
+    annotations.extend(lombok_val);
     check(context, declaration, reported, name, (declaration.start_byte(), end), &annotations, at, element);
+}
+
+/// The type of a Lombok `val` local, standing for the `@val` annotation Lombok adds.
+fn is_val(node: Node) -> bool {
+    !matches!(node.kind(), "marker_annotation" | "annotation")
 }
 
 fn annotations_in(holder: Node) -> Vec<Node> {
@@ -168,7 +181,7 @@ fn check(context: &Context, declaration: Node, reported: Node, name: Option<&str
     let names = |listed: &[Node]| -> (String, usize) {
         let written: Vec<String> = listed
             .iter()
-            .filter_map(|annotation| annotation.child_by_field_name("name"))
+            .filter_map(|annotation| annotation.child_by_field_name("name").or_else(|| is_val(*annotation).then_some(*annotation)))
             .map(|name| format!("@{}", context.text(name).rsplit('.').next().unwrap_or_default().trim()))
             .collect();
         (written.join(", "), written.len())

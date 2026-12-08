@@ -8,7 +8,8 @@
 //! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters
 //! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
 //! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
-//! position with generated code; `shop/jdk` configures `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
+//! position with generated code; `Locals` declares `val` locals with modifiers and annotations; `shop/jdk` configures
+//! `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
 //! `fixtures/errorprone-lombok-nullaway` (with `errorprone-lombok-nullaway-classes`) runs NullAway on classes whose
 //! accessors, builders and constructors Lombok wrote: `expected/errorprone-lombok-nullaway.json` holds the rows of
 //! Error Prone 2.50.0 and NullAway 0.14.2 with Lombok 1.18.46 (`StringConcatToTextBlock` crashes on Lombok's
@@ -139,7 +140,6 @@ fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed(
         (29, 5, "Cleanup"),
         (33, 3, "Synchronized"),
         (38, 3, "Locked"),
-        (44, 5, "val"),
         (45, 5, "Helper"),
     ];
     let on_demand = [(7, 1, "onX"), (15, 3, "Locked")];
