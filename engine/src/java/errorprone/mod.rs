@@ -336,6 +336,7 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
+mod inline_me_gate;
 mod null_argument;
 mod null_check_gate;
 mod redundant_null_check;
@@ -1265,6 +1266,10 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
+        let may_report_answer = std::env::var("NP_EP_MAY_REPORT").ok().map(|asked| {
+            let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
+            may_report::may_report(&asked, &context)
+        });
         let handed = context.handed.take();
         let mut found = context.out.into_inner();
         found.retain(|finding| !moved.iter().any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to));
@@ -1296,9 +1301,7 @@ impl ErrorProne {
                 arguments: None,
             });
         }
-        if let Ok(asked) = std::env::var("NP_EP_MAY_REPORT") {
-            let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
-            let found = may_report::may_report(&asked, file, &project.index);
+        if let Some(found) = may_report_answer {
             out.push(Finding {
                 file: file.path.clone(),
                 line: 1,

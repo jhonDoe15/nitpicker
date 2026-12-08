@@ -5,8 +5,9 @@
 //! A check matched on a class by its name needs the class on the class path or in the sources, since javac loads it
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
+use super::Context;
+use super::inline_me_gate::inlined;
 use crate::engine::source::{SourceFile, children, walk};
-use crate::java::types::index::TypeIndex;
 
 pub enum Gate {
     /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
@@ -23,7 +24,8 @@ pub enum Gate {
     /// parameter of exact type `java.lang.Object`, returning `boolean` or `Boolean`. This gate keeps the name and the
     /// parameter count only, so it holds whenever the matcher can.
     Declares(&'static str),
-    /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
+    /// A call, `new` or method reference in the file uses a method or constructor with an annotation named `InlineMe`,
+    /// or one that spells such a name does not resolve (see `inline_me_gate`).
     Inlined,
     /// Some `? super` type argument of the run can break the bound of its class's type parameter. Error Prone's
     /// `UnsafeWildcard` reports a `? super L` argument of a class type `G<..>` when G's parameter is bounded by something
@@ -97,14 +99,12 @@ fn declares_with_one_parameter(file: &SourceFile, name: &str) -> bool {
     found
 }
 
-fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
+fn holds(gate: &Gate, context: &Context) -> bool {
+    let (file, index) = (context.file, context.resolver.index);
     let text = file.text.as_str();
     match gate {
         Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
-        Gate::Inlined => {
-            let names = index.inline_me_names();
-            index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
-        }
+        Gate::Inlined => inlined(context),
         Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
         Gate::Always => true,
@@ -114,11 +114,11 @@ fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
 }
 
 /// The checks of the list that may report in the file; a check without a precondition may report anywhere.
-pub fn may_report(checks: &[&str], file: &SourceFile, index: &TypeIndex) -> Vec<String> {
+pub fn may_report(checks: &[&str], context: &Context) -> Vec<String> {
     checks
         .iter()
         .filter(|check| {
-            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, file, index))
+            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, context))
         })
         .map(|check| check.to_string())
         .collect()
