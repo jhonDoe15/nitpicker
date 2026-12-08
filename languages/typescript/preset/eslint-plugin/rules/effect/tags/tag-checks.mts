@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../analysis/ancestry.mts';
 import { isTagRead, staticCallee } from '../effect-project.mts';
 
@@ -31,7 +31,7 @@ export function tagCheckOf(node: TSESTree.Node): TagCheck | undefined {
   return compares ? node : undefined;
 }
 
-export function isEffectCatch(call: TSESTree.CallExpression): boolean {
+function isEffectCatch(call: TSESTree.CallExpression): boolean {
   const callee = staticCallee(call);
   return callee?.owner === 'Effect' && CATCH_METHODS.has(callee.method);
 }
@@ -45,4 +45,14 @@ export function catchHandlerOf(check: TSESTree.Node): TSESTree.CallExpression | 
         isEffectCatch(call) &&
         call.arguments.some((argument) => FUNCTIONS.has(argument.type) && chain.includes(argument)),
     );
+}
+
+export function onTagChecks(report: (check: TagCheck) => void): TSESLint.RuleListener {
+  function visit(node: TSESTree.Node): void {
+    const check = tagCheckOf(node);
+    if (check !== undefined) {
+      report(check);
+    }
+  }
+  return { BinaryExpression: visit, SwitchStatement: visit };
 }

@@ -1,5 +1,6 @@
 import { textsOf } from '../../../../../shared/values/readers.mts';
 import { regexpRuleIds } from '../regexp/regexp-rules.mts';
+import { IDIOM_RULE_IDS } from './idioms/idiom-rule-ids.mts';
 
 export const strictEslintRuleIds = [
   '@typescript-eslint/explicit-module-boundary-types',
@@ -219,12 +220,6 @@ export const strictEslintRuleIds = [
   'nitpicker/no-error-response-without-status',
   'nitpicker/no-utc-date-as-local-date',
   'nitpicker/no-placeholder-implementation',
-  'nitpicker/no-known-value-widening',
-  'nitpicker/effect-no-manual-error-tag',
-  'nitpicker/effect-no-manual-tag-comparison',
-  'nitpicker/effect-no-manual-tagged-construction',
-  'nitpicker/effect-no-service-constructor-imports',
-  'nitpicker/effect-prefer-match',
   'nitpicker/require-process-timeout',
   'nitpicker/no-unguarded-option-list',
   'nitpicker/no-growing-process-arguments',
@@ -275,4 +270,5 @@ export const strictEslintRuleIds = [
   'no-restricted-syntax',
   'nitpicker/require-atomic-updates',
   ...textsOf(regexpRuleIds),
+  ...IDIOM_RULE_IDS,
 ];

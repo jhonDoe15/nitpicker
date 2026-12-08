@@ -25,11 +25,11 @@ function functionOf(definition: TSESTree.Node): FunctionNode | undefined {
   if (isFunction(definition)) {
     return definition;
   }
-  const constant =
-    definition.type === AST_NODE_TYPES.VariableDeclarator &&
-    definition.parent.kind === 'const' &&
-    isFunction(definition.init ?? undefined);
-  return constant && isFunction(definition.init ?? undefined) ? definition.init : undefined;
+  const init =
+    definition.type === AST_NODE_TYPES.VariableDeclarator && definition.parent.kind === 'const'
+      ? (definition.init ?? undefined)
+      : undefined;
+  return isFunction(init) ? init : undefined;
 }
 
 function isUnknownPredicate(fn: FunctionNode): boolean {

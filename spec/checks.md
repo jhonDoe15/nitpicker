@@ -415,8 +415,8 @@ Readable spacing: `nitpicker/require-readable-spacing` (TypeScript and JavaScrip
 `eslint-lint`, fixable) reports a missing blank line after the imports, between top-level declarations (compact
 groups of one-line bindings, overloads and adjacent imports excepted), around a multi-line binding, before a
 control-flow or `return` statement not preceded by a one-line `if`, and after a multi-line block. It is on only when
-the `typescript.blankLines` convention is `padded` (the default, and the vote of a file whose boundaries mostly have a
-blank line); the fix inserts the blank line above any comment attached to the statement.
+the `typescript.blankLines` convention is `padded` (more than half of the voting files pad at least 90% of their
+boundaries; a file votes when it has at least three; `compact` is the default); the fix inserts the blank line above any comment attached to the statement.
 
 Known value widening: `nitpicker/no-known-value-widening` (TypeScript preset, production source, in `eslint-lint`,
 type-aware) reports a `const` annotated `unknown`, `object` or `{}` whose value has a known type, a `const` annotated

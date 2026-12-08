@@ -16,7 +16,7 @@ function subjectOf(context: Context, test: TSESTree.Expression): string | undefi
     return undefined;
   }
   const { left, right } = test;
-  if (isLiteral(right) && left.type !== AST_NODE_TYPES.PrivateIdentifier) {
+  if (isLiteral(right)) {
     return context.sourceCode.getText(left);
   }
   return isLiteral(left) ? context.sourceCode.getText(right) : undefined;
