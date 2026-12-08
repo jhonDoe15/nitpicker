@@ -93,8 +93,8 @@ fn constant_creator(context: &Context, node: Node) -> bool {
     creates && arguments(node).into_iter().all(|argument| constant(context, argument).is_some())
 }
 
-/// Whether the swapped chain resolves call by call; `None` when a call does not, which the engine cannot tell from an
-/// error.
+/// Whether the swapped chain resolves call by call, innermost first: `false` at a call javac rejects, `None` at one the
+/// engine cannot decide.
 fn swap_resolves(context: &Context, call: Node, fix: &Fix) -> Option<bool> {
     let text = fix.applied(&context.file.text)?;
     let tree = crate::engine::runner::parse_text(&text, &crate::java::Java)?;
@@ -106,9 +106,11 @@ fn swap_resolves(context: &Context, call: Node, fix: &Fix) -> Option<bool> {
     while swapped.kind() != "method_invocation" || swapped.byte_range() != call.byte_range() {
         swapped = swapped.parent()?;
     }
-    let chain = std::iter::once(swapped).chain(receivers(swapped)).filter(|node| node.kind() == "method_invocation");
-    for node in chain {
-        resolver.resolve_call(node)?;
+    let chain: Vec<Node> = std::iter::once(swapped).chain(receivers(swapped)).filter(|node| node.kind() == "method_invocation").collect();
+    for node in chain.into_iter().rev() {
+        if resolver.resolve_call(node).is_none() {
+            return resolver.rejected(node).then_some(false);
+        }
     }
     Some(true)
 }
