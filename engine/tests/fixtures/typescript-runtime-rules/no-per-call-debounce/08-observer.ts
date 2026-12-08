@@ -1,0 +1,1 @@
+import { debounce } from 'rxjs'; class A { onChange() { this.x$.pipe(debounce(() => timer(1))); } }

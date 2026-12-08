@@ -1,5 +1,6 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
+mod debounce;
 mod lifecycles;
 mod registrations;
 mod registry;
@@ -14,4 +15,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-uncleared-timeout", timers::uncleared_timeout::check),
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),
     ("no-per-call-registration", registrations::per_call::check),
+    ("no-per-call-debounce", debounce::per_call::check),
 ];

@@ -1,0 +1,1 @@
+import { throttle } from 'throttle-debounce'; export function useScroll() { const [y, setY] = useState(0); const onScroll = throttle(100, () => setY(1)); document.addEventListener("scroll", onScroll); return y; }

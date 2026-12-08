@@ -1,5 +1,104 @@
 [
  [
+  "no-per-call-debounce/21-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  2,
+  46,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  82
+ ],
+ [
+  "no-per-call-debounce/22-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  1,
+  87,
+  "throttle() creates a new throttled function with its own timer on every call or render, so nothing is throttled and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  1,
+  118
+ ],
+ [
+  "no-per-call-debounce/23-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  1,
+  50,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  1,
+  67
+ ],
+ [
+  "no-per-call-debounce/24-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  1,
+  77,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  1,
+  96
+ ],
+ [
+  "no-per-call-debounce/25-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  1,
+  78,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  1,
+  97
+ ],
+ [
+  "no-per-call-debounce/26-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  2,
+  43,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  64
+ ],
+ [
+  "no-per-call-debounce/27-observer.ts",
+  "nitpicker/no-per-call-debounce",
+  2,
+  37,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  58
+ ],
+ [
+  "no-per-call-debounce/28-Form.tsx",
+  "nitpicker/no-per-call-debounce",
+  2,
+  44,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  73
+ ],
+ [
+  "no-per-call-debounce/29-Form.tsx",
+  "nitpicker/no-per-call-debounce",
+  2,
+  56,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  85
+ ],
+ [
+  "no-per-call-debounce/30-Form.tsx",
+  "nitpicker/no-per-call-debounce",
+  2,
+  66,
+  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  2,
+  85
+ ],
+ [
+  "no-per-call-debounce/31-Form.tsx",
+  "nitpicker/no-per-call-debounce",
+  1,
+  125,
+  "throttle() creates a new throttled function with its own timer on every call or render, so nothing is throttled and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  1,
+  153
+ ],
+ [
   "no-per-call-registration/26-x.ts",
   "nitpicker/no-per-call-registration",
   1,

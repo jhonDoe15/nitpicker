@@ -1,0 +1,2 @@
+import debounce from 'lodash/debounce';
+function ForgotPassword() { const ref = useRef<any>(null); if (!ref.current) { ref.current = debounce(send, 250); } const submit = ref.current; return <form onSubmit={submit} />; }

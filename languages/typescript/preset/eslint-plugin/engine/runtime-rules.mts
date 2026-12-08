@@ -5,4 +5,5 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-uncleared-timeout', {}],
   ['no-unguarded-registry-delete', {}],
   ['no-per-call-registration', {}],
+  ['no-per-call-debounce', {}],
 ];
