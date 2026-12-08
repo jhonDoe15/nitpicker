@@ -1,5 +1,6 @@
 //! `child-events.mts`: the listeners of a child process and what their handlers do.
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::walk::walk;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{imported_callee_name, ModuleBindings};
 
@@ -18,6 +19,11 @@ pub struct Listener<'v> {
 pub struct Child<'v> {
     pub node: Node<'v>,
     pub text: Option<String>,
+}
+
+/// The node and everything under it, parents first, in `children` order.
+fn descendants(root: Node) -> Vec<Node> {
+    walk(root, |_| false)
 }
 
 fn name_of(node: Option<Node>) -> Option<String> {
@@ -82,8 +88,7 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 }
 
 fn assigned_names(scope: Node) -> Vec<String> {
-    scope
-        .descendants()
+    descendants(scope)
         .into_iter()
         .filter_map(|node| {
             if node.is("AssignmentExpression") {
@@ -114,22 +119,22 @@ fn output_assignments(env: Env<'_, '_, '_>, node: Node, child: &str) -> Vec<Stri
 }
 
 pub fn collected_output(env: Env<'_, '_, '_>, scope: Node, child: &str) -> Vec<String> {
-    let names = scope.descendants().into_iter().flat_map(|node| output_assignments(env, node, child));
+    let names = descendants(scope).into_iter().flat_map(|node| output_assignments(env, node, child));
     names.filter(|name| !name.is_empty()).collect()
 }
 
 pub fn uses_any(handler: Option<Node>, names: &[String]) -> bool {
     let Some(handler) = handler.filter(|_| !names.is_empty()) else { return false };
-    handler.descendants().into_iter().any(|node| node.is("Identifier") && node.name().is_some_and(|name| names.iter().any(|known| *known == name)))
+    descendants(handler).into_iter().any(|node| node.is("Identifier") && node.name().is_some_and(|name| names.iter().any(|known| *known == name)))
 }
 
 pub fn awaits_inside(handler: Option<Node>) -> bool {
     let Some(handler) = handler.filter(|handler| is_function(*handler)) else { return false };
-    handler.node("body").is_some_and(|body| body.descendants().into_iter().any(|node| node.is("AwaitExpression")))
+    handler.node("body").is_some_and(|body| descendants(body).into_iter().any(|node| node.is("AwaitExpression")))
 }
 
 pub fn listens_for(env: Env<'_, '_, '_>, scope: Node, child: &str, event: &str) -> bool {
-    scope.descendants().into_iter().any(|node| {
+    descendants(scope).into_iter().any(|node| {
         let heard = node.is("CallExpression").then(|| listener(node)).flatten();
         heard.is_some_and(|heard| heard.event == event && env.text(heard.receiver) == child)
     })
@@ -158,14 +163,14 @@ pub fn discards_output(child: &Child) -> bool {
 pub fn tests_signal(handler: Option<Node>) -> bool {
     let Some(handler) = handler.filter(|handler| is_function(*handler)) else { return false };
     let Some(signal) = name_of(handler.list("params").get(1).copied().flatten()) else { return false };
-    handler.node("body").is_some_and(|body| body.descendants().into_iter().any(|node| node.is("Identifier") && node.name().as_deref() == Some(signal.as_str())))
+    handler.node("body").is_some_and(|body| descendants(body).into_iter().any(|node| node.is("Identifier") && node.name().as_deref() == Some(signal.as_str())))
 }
 
 pub fn defaults_exit_code(handler: Option<Node>) -> bool {
     let Some(handler) = handler.filter(|handler| is_function(*handler)) else { return false };
     let Some(code) = handler.list("params").first().copied().flatten().filter(|code| code.is("Identifier")).and_then(|code| code.name()) else { return false };
     let Some(body) = handler.node("body") else { return false };
-    body.descendants().into_iter().any(|node| {
+    descendants(body).into_iter().any(|node| {
         let operator = node.text("operator");
         node.is("LogicalExpression")
             && matches!(operator.as_deref(), Some("??" | "||"))
