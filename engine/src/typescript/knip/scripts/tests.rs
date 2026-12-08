@@ -114,14 +114,13 @@ fn every_function_in_the_table_is_ported() {
     assert_eq!(PORTED.len(), 24);
 }
 
-/// The knip files this port follows, as reviewed. A knip upgrade that changes one fails here: compare the change
-/// with the port, then update the digest.
-const REVIEWED: [(&str, &str); 28] = [
+/// The knip files this port and the config reads follow, as reviewed. A knip upgrade that changes one fails here:
+/// compare the change with the port, then update the digest.
+const REVIEWED: [(&str, &str); 39] = [
     ("binaries/bash-parser.js", "1166fdede1c0c774"),
     ("binaries/fallback.js", "e6a17ebddc0a87e9"),
     ("binaries/index.js", "ccc3c391bf6dc30d"),
     ("binaries/plugins.js", "fce95476641da171"),
-    ("binaries/util.js", "64e3ff046d90dceb"),
     ("binaries/resolvers/bun.js", "45250ba4b8a48a4d"),
     ("binaries/resolvers/bunx.js", "477e37a16dd01a59"),
     ("binaries/resolvers/find.js", "7cb2dc756e9492b3"),
@@ -132,19 +131,31 @@ const REVIEWED: [(&str, &str); 28] = [
     ("binaries/resolvers/pnpm.js", "41517f0070a5a9c7"),
     ("binaries/resolvers/pnpx.js", "7e8a3d7a0b2c431d"),
     ("binaries/resolvers/yarn.js", "b46284f6f6efa0f8"),
+    ("binaries/util.js", "64e3ff046d90dceb"),
     ("manifest/helpers.js", "dd4d34b2e17d9495"),
-    ("util/input.js", "2a60a560503e8850"),
-    ("util/modules.js", "efc497f75a75069a"),
-    ("util/parse-args.js", "9435a363b648090c"),
-    ("util/scripts.js", "d0fc0d3824cd39bb"),
+    ("plugins/biome/index.js", "faf1c865737a4ab5"),
     ("plugins/borp/index.js", "27be5fdfa3a10321"),
+    ("plugins/changesets/index.js", "dc5811a5ea1d81fd"),
     ("plugins/eslint/helpers.js", "78e5a09d26fc8002"),
+    ("plugins/lint-staged/index.js", "38f3df7548e99479"),
     ("plugins/mocha/index.js", "8c603bee943cfb80"),
+    ("plugins/nest/index.js", "7e0dae60b4c594ce"),
     ("plugins/next/index.js", "b9381671b0b3a957"),
+    ("plugins/prettier/index.js", "3e0599ff752f93e8"),
     ("plugins/prisma/index.js", "1ac487beb0b66f4c"),
     ("plugins/react-email/index.js", "bca18664b9bb5d98"),
     ("plugins/tsdown/index.js", "3490048291381a9b"),
+    ("plugins/typescript/index.js", "c16bd3abb0f85198"),
     ("plugins/vitest/helpers.js", "9e0abf8ef8966b3c"),
+    ("util/array.js", "16e8544afc0391ff"),
+    ("util/fs.js", "a0004f04c8fc86a7"),
+    ("util/input.js", "2a60a560503e8850"),
+    ("util/loader.js", "11fa01ca82e6b44a"),
+    ("util/modules.js", "efc497f75a75069a"),
+    ("util/object.js", "e7d17f3a0d0786e7"),
+    ("util/parse-args.js", "9435a363b648090c"),
+    ("util/plugin.js", "9ddfe1285b5714a2"),
+    ("util/scripts.js", "d0fc0d3824cd39bb"),
 ];
 
 #[test]

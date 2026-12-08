@@ -1,6 +1,7 @@
 //! The part of a knip run that comes from its plugins, for one workspace, so dead-code checks can start from the
 //! engine's import graph: which plugins knip enables and the entry and config files they add. knip is ISC licensed;
 //! `plugins.json` is generated from its plugins and the logic follows its `WorkspaceWorker`.
+mod configs;
 mod enable;
 mod glob;
 mod inputs;
@@ -51,6 +52,7 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
     let mut names = Vec::new();
     let mut undecided = Vec::new();
     let mut plugins = Vec::new();
+    let mut config_files = false;
     for plugin in table::plugins() {
         let setting = config.get(&plugin.name);
         if setting == Some(&Value::Bool(false)) {
@@ -64,8 +66,11 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
                 let answer = inputs::run_plugin(plugin, &workspace, production);
                 names.push(plugin.name.clone());
                 let (name, title) = (&plugin.name, &plugin.title);
-                let pending = answer.pending;
-                plugins.push(json!({ "name": name, "title": title, "inputs": answer.inputs, "pending": pending }));
+                let (inputs, configs, pending) = (answer.inputs, answer.configs, answer.pending);
+                let has_configs = !configs.is_empty();
+                let plugin = json!({ "name": name, "title": title, "inputs": inputs, "configs": configs, "pending": pending });
+                plugins.push(plugin);
+                config_files |= has_configs;
             }
         }
     }
@@ -85,6 +90,9 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
     }
     if scripts["configs"].as_array().is_some_and(|configs| !configs.is_empty()) {
         pending.push("config files from scripts");
+    }
+    if config_files {
+        pending.push("config files from configs");
     }
     json!({ "enabled": names, "undecided": undecided, "plugins": plugins, "scripts": scripts, "pending": pending })
 }

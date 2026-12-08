@@ -2,6 +2,7 @@
 //! manifest alone: the config files found, the plugin's own entry and production patterns when it takes them, and the
 //! `resolve` answers of the plugins ported here. Whatever needs a config file loaded or read, or the scripts parsed,
 //! is named in `pending` instead.
+use super::configs;
 use super::enable::{Workspace, scripts_mention, truthy};
 use super::glob::find_files;
 use super::table::{FUNCTION, Plugin};
@@ -38,11 +39,12 @@ fn text_of(value: &Value) -> String {
 
 pub struct Answer {
     pub inputs: Vec<Value>,
+    pub configs: Vec<Value>,
     pub pending: Vec<String>,
 }
 
 pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool) -> Answer {
-    let mut answer = Answer { inputs: Vec::new(), pending: Vec::new() };
+    let mut answer = Answer { inputs: Vec::new(), configs: Vec::new(), pending: Vec::new() };
     let overridden = workspace.config.get(&plugin.name).and_then(override_of);
     let patterns = overridden.as_ref().and_then(|value| value.config.clone()).unwrap_or_else(|| plugin.config.clone());
     let patterns: Vec<String> = patterns.into_iter().filter(|pattern| !pattern.is_empty()).collect();
@@ -64,11 +66,14 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool) -> A
     }
     for file in &files {
         if is_manifest(file) {
-            manifest_config(plugin, workspace, &mut answer);
+            manifest_config(plugin, workspace, production, &mut answer);
             continue;
         }
         if reads_config {
-            answer.pending.push(format!("config file {file}"));
+            match configs::read_file(plugin, workspace, file, production) {
+                Some(found) => answer.add(found),
+                None => answer.pending.push(format!("config file {file}")),
+            }
         }
         answer.inputs.push(entry_input(file, false, None));
     }
@@ -98,7 +103,14 @@ fn entry_input(specifier: &str, production: bool, containing: Option<&str>) -> V
     input
 }
 
-fn manifest_config(plugin: &Plugin, workspace: &Workspace, answer: &mut Answer) {
+impl Answer {
+    fn add(&mut self, found: configs::Found) {
+        self.inputs.extend(found.inputs);
+        self.configs.extend(found.configs);
+    }
+}
+
+fn manifest_config(plugin: &Plugin, workspace: &Workspace, production: bool, answer: &mut Answer) {
     if !plugin.resolve_config {
         return;
     }
@@ -109,7 +121,10 @@ fn manifest_config(plugin: &Plugin, workspace: &Workspace, answer: &mut Answer) 
     }
     let value = key.split('.').try_fold(workspace.manifest, |value, part| value.get(part));
     if truthy(value) {
-        answer.pending.push(format!("package.json#{key}"));
+        match value.and_then(|config| configs::read_manifest(plugin, workspace, config, production)) {
+            Some(found) => answer.add(found),
+            None => answer.pending.push(format!("package.json#{key}")),
+        }
     }
 }
 
