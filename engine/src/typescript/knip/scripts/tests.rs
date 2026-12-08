@@ -1,0 +1,175 @@
+use super::hooks::{PORTED, is_ported};
+use super::table::table;
+use super::text::js::{coerce, join, number_text};
+use super::workspace_scripts;
+use serde_json::{Value, json};
+use std::path::Path;
+
+fn specifiers(answer: &Value, field: &str) -> Vec<String> {
+    let list = answer[field].as_array().expect(field);
+    list.iter().map(|input| format!("{}:{}", input["type"].as_str().unwrap_or("?"), input["specifier"])).collect()
+}
+
+fn scripts(scripts: Value, production: bool) -> Value {
+    workspace_scripts(Path::new("/work/app"), &json!({ "name": "app", "scripts": scripts }), production)
+}
+
+#[test]
+fn reads_binaries_configs_and_expanded_scripts() {
+    let answer = scripts(
+        json!({
+            "build": "tsc -p tsconfig.build.json && vite build",
+            "test": "NODE_OPTIONS='-r dotenv/config' vitest run --coverage",
+            "e2e": "pnpm build --watch",
+            "start": "node dist/server.js",
+            "_word": "counted-binary",
+            "-dash": "ignored-binary"
+        }),
+        false,
+    );
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"tsc\"",
+            "binary:\"vite\"",
+            "binary:\"vitest\"",
+            "dependency:\"@vitest/coverage-v8\"",
+            "deferResolve:\"dotenv/config\"",
+            "binary:\"tsc\"",
+            "binary:\"vite\"",
+            "binary:\"counted-binary\"",
+            "binary:\"node\"",
+            "deferResolveEntry:\"dist/server.js\"",
+        ]
+    );
+    assert_eq!(specifiers(&answer, "configs"), ["config:\"tsconfig.build.json\"", "config:\"tsconfig.build.json\""]);
+}
+
+#[test]
+fn production_keeps_start_inputs_and_inputs_marked_production() {
+    let answer = scripts(json!({ "start": "node server.js", "dev": "node server.js && tailwindcss -i in.css" }), true);
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"node\"",
+            "deferResolveEntry:\"server.js\"",
+            "entry:\"in.css\"",
+            "binary:\"node\"",
+            "deferResolveEntry:\"server.js\""
+        ]
+    );
+}
+
+#[test]
+fn leaves_scripts_outside_the_supported_syntax_to_knip() {
+    let answer = scripts(
+        json!({
+            "a": "echo $HOME",
+            "b": "vite & tsc",
+            "c": "if true; then x; fi",
+            "d": "(cd x && y)",
+            "e": "a \\\n b",
+            "f": 5,
+            "g": "yarn --cwd packages/a build",
+            "h": "eslint . > report.txt",
+            "i": "\"unclosed"
+        }),
+        false,
+    );
+    assert_eq!(answer["pending"], json!(["a", "b", "c", "d", "e", "f", "g", "i"]));
+    assert_eq!(specifiers(&answer, "inputs"), ["binary:\"eslint\""]);
+}
+
+#[test]
+fn numbers_read_like_javascript() {
+    assert_eq!(coerce("0x1f"), Some(super::text::js::Js::Number(31.0)));
+    assert_eq!(coerce("1e3").map(|n| n.string()), Some(Some("1000".to_string())));
+    assert_eq!(number_text(1e21), "1e+21");
+    assert_eq!(number_text(0.000001), "0.000001");
+    assert_eq!(number_text(1.5e-7), "1.5e-7");
+    assert_eq!(coerce("1.").map(|n| n.string()), Some(Some("1".to_string())));
+    assert_eq!(coerce("1E3"), Some(super::text::js::Js::Text("1E3".to_string())));
+    assert_eq!(join("a/b", "../c/"), "a/c/");
+    assert_eq!(join("/", ".."), "/");
+}
+
+#[test]
+fn every_function_in_the_table_is_ported() {
+    for (binary, args) in &table().binaries {
+        for (kind, value) in [("args", &args.args), ("resolveInputs", &args.resolve_inputs)] {
+            if let Some(digest) = value {
+                assert!(is_ported(kind, &args.plugin, digest), "{binary} {kind} {digest}");
+            }
+        }
+        if let Value::String(digest) = &args.from_args {
+            assert!(is_ported("fromArgs", &args.plugin, digest), "{binary} fromArgs {digest}");
+        }
+        if let Value::Array(items) = &args.config {
+            for digest in items.iter().filter_map(|item| item.as_array()?.get(1)?.as_str()) {
+                assert!(is_ported("config", &args.plugin, digest), "{binary} config {digest}");
+            }
+        }
+    }
+    assert_eq!(PORTED.len(), 24);
+}
+
+/// The knip files this port follows, as reviewed. A knip upgrade that changes one fails here: compare the change
+/// with the port, then update the digest.
+const REVIEWED: [(&str, &str); 28] = [
+    ("binaries/bash-parser.js", "1166fdede1c0c774"),
+    ("binaries/fallback.js", "e6a17ebddc0a87e9"),
+    ("binaries/index.js", "ccc3c391bf6dc30d"),
+    ("binaries/plugins.js", "fce95476641da171"),
+    ("binaries/util.js", "64e3ff046d90dceb"),
+    ("binaries/resolvers/bun.js", "45250ba4b8a48a4d"),
+    ("binaries/resolvers/bunx.js", "477e37a16dd01a59"),
+    ("binaries/resolvers/find.js", "7cb2dc756e9492b3"),
+    ("binaries/resolvers/index.js", "f551e12f5f8902f7"),
+    ("binaries/resolvers/npm.js", "af18a8edb2186f80"),
+    ("binaries/resolvers/npx.js", "1ee202e3a713072f"),
+    ("binaries/resolvers/nub.js", "dc8ca57fa3c90906"),
+    ("binaries/resolvers/pnpm.js", "41517f0070a5a9c7"),
+    ("binaries/resolvers/pnpx.js", "7e8a3d7a0b2c431d"),
+    ("binaries/resolvers/yarn.js", "b46284f6f6efa0f8"),
+    ("manifest/helpers.js", "dd4d34b2e17d9495"),
+    ("util/input.js", "2a60a560503e8850"),
+    ("util/modules.js", "efc497f75a75069a"),
+    ("util/parse-args.js", "9435a363b648090c"),
+    ("util/scripts.js", "d0fc0d3824cd39bb"),
+    ("plugins/borp/index.js", "27be5fdfa3a10321"),
+    ("plugins/eslint/helpers.js", "78e5a09d26fc8002"),
+    ("plugins/mocha/index.js", "8c603bee943cfb80"),
+    ("plugins/next/index.js", "b9381671b0b3a957"),
+    ("plugins/prisma/index.js", "1ac487beb0b66f4c"),
+    ("plugins/react-email/index.js", "bca18664b9bb5d98"),
+    ("plugins/tsdown/index.js", "3490048291381a9b"),
+    ("plugins/vitest/helpers.js", "9e0abf8ef8966b3c"),
+];
+
+#[test]
+fn knip_sources_are_the_ones_this_port_follows() {
+    let sources: Vec<(&str, &str)> =
+        table().sources.iter().map(|(file, digest)| (file.as_str(), digest.as_str())).collect();
+    let mut reviewed = REVIEWED.to_vec();
+    reviewed.sort();
+    assert_eq!(sources, reviewed);
+}
+
+#[test]
+fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
+    let answer = scripts(
+        json!({
+            "a": "node --_=abc",
+            "b": "foo ----=x -- tsc",
+            "c": "'$(npm bin)/tsc' -p x",
+            "d": "npx 'a\u{2028}@1'",
+            "__proto__": "eslint ."
+        }),
+        false,
+    );
+    assert_eq!(answer["pending"], json!(["a", "b", "c", "d", "__proto__"]));
+    let entries = scripts(json!({ "build": "tsdown --entry.2=a --entry.1=b --entry.x=c" }), false);
+    let entries = specifiers(&entries, "inputs");
+    assert_eq!(entries, ["binary:\"tsdown\"", "entry:\"b\"", "entry:\"a\"", "entry:\"c\""]);
+}

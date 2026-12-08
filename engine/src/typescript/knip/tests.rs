@@ -26,10 +26,19 @@ fn plugin<'a>(answer: &'a Value, name: &str) -> &'a Value {
 }
 
 fn specifiers(plugin: &Value) -> Vec<String> {
-    plugin["inputs"].as_array().expect("inputs").iter().map(|input| {
-        let production = if input["production"] == true { "!" } else { "" };
-        format!("{}:{}{production}", input["type"].as_str().expect("type"), input["specifier"].as_str().expect("id"))
-    }).collect()
+    plugin["inputs"]
+        .as_array()
+        .expect("inputs")
+        .iter()
+        .map(|input| {
+            let production = if input["production"] == true { "!" } else { "" };
+            format!(
+                "{}:{}{production}",
+                input["type"].as_str().expect("type"),
+                input["specifier"].as_str().expect("id")
+            )
+        })
+        .collect()
 }
 
 #[test]
@@ -48,7 +57,8 @@ fn node_is_always_enabled_and_waits_for_test_scripts() {
     let plain = answer("node", &[("package.json", r#"{"scripts":{"start":"node server.js"}}"#)], json!({}));
     assert_eq!(plain["enabled"], json!(["node"]));
     assert_eq!(specifiers(plugin(&plain, "node")), ["entry:server.js", "entry:server.js!"]);
-    assert_eq!(plain["pending"], json!(["scripts"]));
+    assert_eq!(plain["pending"], json!([]));
+    assert_eq!(specifiers(&plain["scripts"]), ["binary:node", "deferResolveEntry:server.js"]);
     let tests = answer("node-test", &[("package.json", r#"{"scripts":{"test":"node --test"}}"#)], json!({}));
     assert_eq!(plugin(&tests, "node")["pending"], json!(["resolve"]));
 }
@@ -98,5 +108,8 @@ fn unreadable_manifests_and_undecided_plugins_are_pending() {
     assert_eq!(broken["pending"], json!(["package.json unreadable"]));
     let bun = answer("bun", &[("package.json", r#"{"scripts":{"test":"bun test"}}"#)], json!({}));
     assert_eq!(bun["undecided"], json!(["bun"]));
-    assert_eq!(bun["pending"], json!(["undecided plugins", "scripts"]));
+    assert_eq!(bun["pending"], json!(["undecided plugins"]));
+    let shell = answer("shell", &[("package.json", r#"{"scripts":{"a":"echo $HOME","b":"tsc -p x"}}"#)], json!({}));
+    assert_eq!(shell["pending"], json!(["scripts", "config files from scripts"]));
+    assert_eq!(shell["scripts"]["pending"], json!(["a"]));
 }
