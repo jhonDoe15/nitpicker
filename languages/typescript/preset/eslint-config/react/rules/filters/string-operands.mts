@@ -1,10 +1,9 @@
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import type TypeScript from 'typescript';
-import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { withReportFilter } from '../../../typed/rule-views.mts';
 import { isNode } from '../../../../eslint-plugin/rules/typed/node-views.mts';
-import { ts } from '../../../../eslint-plugin/rules/typed/typescript-views.mts';
+import { everyResolvedPart, ts } from '../../../../eslint-plugin/rules/typed/typescript-views.mts';
 import { REACT_PLATFORM_SETTING } from '../third-party-rules.mts';
 
 const STRING_VERSION = '17.0.0';
@@ -30,10 +29,6 @@ function isTyped(services: unknown): services is Services {
   );
 }
 
-function isTypeParameter(type: TypeScript.Type): boolean {
-  return (type.flags & ts.TypeFlags.TypeParameter) !== 0;
-}
-
 function isStringPart(type: TypeScript.Type): boolean {
   return type.isIntersection()
     ? type.types.some((part) => (part.flags & ts.TypeFlags.StringLike) !== 0)
@@ -41,19 +36,12 @@ function isStringPart(type: TypeScript.Type): boolean {
 }
 
 function rendersNothingVisible(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {
-  const pending = [type];
-  for (const part of pending) {
-    const resolved = isTypeParameter(part) ? checker.getBaseConstraintOfType(part) : part;
-    if (resolved === undefined || isTypeParameter(resolved)) {
-      return false;
-    }
-    if (resolved.isUnion()) {
-      appendAll(pending, resolved.types);
-    } else if (!isStringPart(resolved)) {
-      return false;
-    }
-  }
-  return true;
+  return everyResolvedPart(
+    checker,
+    type,
+    (part) => (part.isUnion() ? part.types : undefined),
+    isStringPart,
+  );
 }
 
 function isStringOperand(context: Rule.RuleContext, node: unknown): boolean {

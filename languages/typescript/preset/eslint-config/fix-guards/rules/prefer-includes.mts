@@ -4,8 +4,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { ts } from '../../../eslint-plugin/rules/typed/typescript-views.mts';
+import { everyResolvedPart, ts } from '../../../eslint-plugin/rules/typed/typescript-views.mts';
 import {
   demoted,
   reportedNode,
@@ -33,24 +32,13 @@ function isTyped(services: GuardContext['sourceCode']['parserServices']): servic
   return services?.program !== null && services?.program !== undefined;
 }
 
-function isTypeParameter(type: TypeScript.Type): boolean {
-  return (type.flags & ts.TypeFlags.TypeParameter) !== 0;
-}
-
 function everyPart(checker: TypeScript.TypeChecker, type: TypeScript.Type, flags: number): boolean {
-  const pending = [type];
-  for (const part of pending) {
-    const resolved = isTypeParameter(part) ? checker.getBaseConstraintOfType(part) : part;
-    if (resolved === undefined || isTypeParameter(resolved)) {
-      return false;
-    }
-    if (resolved.isUnionOrIntersection()) {
-      appendAll(pending, resolved.types);
-    } else if ((resolved.flags & flags) === 0) {
-      return false;
-    }
-  }
-  return true;
+  return everyResolvedPart(
+    checker,
+    type,
+    (part) => (part.isUnionOrIntersection() ? part.types : undefined),
+    (part) => (part.flags & flags) !== 0,
+  );
 }
 
 function searchedCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {
