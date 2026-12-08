@@ -41,12 +41,18 @@ pub struct TypeIndex {
     guarded: OnceLock<HashSet<String>>,
     /// The names that calls to methods with annotations some checks look for spell.
     marked: OnceLock<Marked>,
+    /// Whether some `? super` argument in a class file of the run, the JDK's included, can break a bound; see
+    /// `super_wildcards`. Read once, on the first ask.
+    class_super_wildcards: OnceLock<bool>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
     versioned: Vec<Origin>,
     /// A class path jar's manifest names more entries with `Class-Path`, which javac reads and the index does not.
     pub manifest_paths: bool,
+    /// Some `? super` argument written in the sources can break a bound, or a unicode escape could spell one; see
+    /// `super_wildcards`. Set by `project::build`.
+    pub source_super_wildcards: bool,
     settled: bool,
     /// The classes of the source files that the class path holds too.
     compiled: HashSet<String>,
@@ -377,6 +383,11 @@ impl TypeIndex {
     /// `get` for the SpotBugs view: `None` for a hidden class.
     pub fn get_seen(&self, name: &str) -> Option<&ClassInfo> {
         if self.hidden.contains(name) { None } else { self.get(name) }
+    }
+
+    /// Whether a module on the module path marks the package `@NullMarked`.
+    pub fn module_marked(&self, package: &str) -> bool {
+        self.null_marked_packages.contains(package)
     }
 
     /// Whether the class comes from a source file of this run, not from the class path.
@@ -842,6 +853,41 @@ impl TypeIndex {
     /// `InlineMe` holds; see `Marked`.
     pub fn inline_me_names(&self) -> &HashSet<String> {
         &self.marked().inline_me
+    }
+
+    /// Whether Error Prone's `UnsafeWildcard` can report in any file of the run: a source site or a class file's can
+    /// break a bound, or the class path names more entries the index does not read. The class files are read once, and
+    /// only when the sources and the manifests leave it open.
+    pub fn super_wildcards_may_report(&self) -> bool {
+        self.manifest_paths || self.source_super_wildcards || *self.class_super_wildcards.get_or_init(|| super::super_wildcards::class_files_unsafe(self))
+    }
+
+    /// The bytes of a class that comes from a class file; `None` for a source class or an unknown one.
+    pub(super) fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
+        match self.classes.get(name)? {
+            Slot::Ready(_) => None,
+            Slot::Later(origin, _) => read_bytes(origin),
+        }
+    }
+
+    /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
+    /// class path's, and the versioned entries of multi-release jars. The entries of one archive are read together and
+    /// archives in parallel.
+    pub(super) fn scan_class_files<T: Send>(&self, scan: impl Fn(&[u8]) -> Vec<T> + Sync) -> Vec<T> {
+        let mut archives: HashMap<usize, Vec<&Origin>> = HashMap::new();
+        let mut files: Vec<&Origin> = Vec::new();
+        let later = self.classes.values().filter_map(|slot| match slot {
+            Slot::Later(origin, _) => Some(origin),
+            Slot::Ready(_) => None,
+        });
+        for origin in later.chain(&self.versioned) {
+            match archive_key(origin) {
+                Some(key) => archives.entry(key).or_default().push(origin),
+                None => files.push(origin),
+            }
+        }
+        let groups: Vec<Vec<&Origin>> = archives.into_values().chain(files.chunks(256).map(<[&Origin]>::to_vec)).collect();
+        groups.par_iter().flat_map_iter(|group| group.iter().filter_map(|origin| read_bytes(origin)).flat_map(|bytes| scan(&bytes)).collect::<Vec<_>>()).collect()
     }
 
     /// The names of the methods carrying `@RestrictedApi`; see `Marked`.

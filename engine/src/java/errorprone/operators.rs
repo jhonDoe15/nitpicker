@@ -185,8 +185,21 @@ pub fn reference_equality(context: &Context, node: Node) {
             }
         }
     }
-    let fixes = super::equality_fix::fixes(context, node, context.text(own));
+    // The fixes name `Objects.equals` as well when the left side may be null, which only Error Prone's dataflow knows.
+    let Some(fixes) = super::equality_fix::fixes(context, node, context.text(own)) else {
+        context.hand_back("ReferenceEquality", node);
+        return;
+    };
     context.report_fixed("ReferenceEquality", node, own.start_byte(), "Comparison using reference equality instead of value equality", &fixes);
+}
+
+/// ReferenceEquality reads `==` and `!=` as written: a unicode escape that changes how javac reads the file, or a syntax
+/// error, sends the file to Error Prone.
+pub fn reference_equality_file(context: &Context, root: Node) {
+    let text = &context.file.text;
+    if super::null_argument::has_lexical_escape(context.file) || (root.has_error() && (text.contains("==") || text.contains("!="))) {
+        context.hand_back("ReferenceEquality", root);
+    }
 }
 
 const MEMORY_SEGMENT: &str = "java.lang.foreign.MemorySegment";

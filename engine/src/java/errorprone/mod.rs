@@ -176,6 +176,8 @@ mod finals;
 mod classes3;
 mod deadlock;
 mod statement_switch;
+mod switch_cases;
+mod refactor_switch;
 mod returns_null_collection;
 mod switches;
 mod capital;
@@ -334,6 +336,9 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
+mod null_argument;
+mod null_check_gate;
+mod redundant_null_check;
 mod deep;
 mod restricted;
 mod reach;
@@ -693,6 +698,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["InconsistentCapitalization"], capital::inconsistent_capitalization),
     (&["MissingCasesInEnumSwitch"], switches::missing_cases_in_enum_switch),
     (&["StatementSwitchToExpressionSwitch"], statement_switch::statement_switch_to_expression_switch),
+    (&["RefactorSwitch"], refactor_switch::refactor_switch),
     (&["ReturnsNullCollection"], returns_null_collection::returns_null_collection),
     (&["EqualsIncompatibleType"], equalsincompat::equals_incompatible_type),
     (&["ClassInitializationDeadlock"], deadlock::class_initialization_deadlock),
@@ -1097,6 +1103,9 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["NoAllocation"], no_allocation::no_allocation),
     (&["MustBeClosedChecker", "MustBeClosed"], must_be_closed::must_be_closed),
     (&["GuardedBy"], guarded_by::guarded_by),
+    (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
+    (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
+    (&["ReferenceEquality"], operators::reference_equality_file),
 ];
 
 /// Checks Error Prone runs only on code that is not test-only (`isTestOnlyTarget()` makes them return early).
@@ -1260,7 +1269,7 @@ impl ErrorProne {
         }
         if let Ok(asked) = std::env::var("NP_EP_MAY_REPORT") {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
-            let found = may_report::may_report(&asked, &file.text, &project.index);
+            let found = may_report::may_report(&asked, file, &project.index);
             out.push(Finding {
                 file: file.path.clone(),
                 line: 1,

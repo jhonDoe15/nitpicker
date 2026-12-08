@@ -232,6 +232,9 @@ pub struct Field {
     pub folded: Option<super::guards::Expr>,
     /// A `static final` field of a source file whose initializer is the literal `null`: null wherever it is read.
     pub null_constant: bool,
+    /// Full names of the type annotations a class file writes directly on the field's type, all of them, not only
+    /// the nullable ones; empty for a source field. `errorprone::null_check_gate` reads them next to `annotations`.
+    pub type_marks: Vec<String>,
     pub flags: u32,
 }
 
@@ -288,6 +291,9 @@ pub struct Detail {
     pub kept: Vec<super::annotation_values::Kept>,
     /// The same for each parameter, in order; empty when no parameter was read.
     pub parameter_kept: Vec<Vec<super::annotation_values::Kept>>,
+    /// Full names of the type annotations a class file writes directly on the result type, all of them, not only the
+    /// nullable ones; empty for a source method. `errorprone::null_check_gate` reads them next to `annotations`.
+    pub result_marks: Vec<String>,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.

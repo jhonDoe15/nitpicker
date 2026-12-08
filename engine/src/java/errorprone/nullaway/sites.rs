@@ -24,7 +24,8 @@ impl<'t> Flow<'_, 't> {
     /// Which parameter positions of the called method must not be given null.
     fn required(&self, call: &Call) -> Vec<bool> {
         let resolver = self.context.resolver;
-        let checked = annotated(self.context, &call.declaring);
+        // A `@NullUnmarked` method is unannotated code, as its class would be.
+        let checked = annotated(self.context, &call.declaring) && call.method.flags & flag::NULL_UNMARKED == 0;
         let mut required: Vec<bool> = (0..call.method.parameters.len())
             .map(|position| {
                 let plain = call.method.parameters[position].name() != "java.lang.Void";

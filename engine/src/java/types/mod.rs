@@ -10,6 +10,7 @@ pub mod index;
 pub mod model;
 pub mod project;
 pub mod scope;
+mod super_wildcards;
 pub mod lombok;
 pub mod typemarks;
 #[cfg(test)]

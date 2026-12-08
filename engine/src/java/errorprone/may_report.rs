@@ -5,6 +5,7 @@
 //! A check matched on a class by its name needs the class on the class path or in the sources, since javac loads it
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
+use crate::engine::source::{SourceFile, children, walk};
 use crate::java::types::index::TypeIndex;
 
 pub enum Gate {
@@ -16,21 +17,31 @@ pub enum Gate {
     Types(&'static [&'static str]),
     /// The file holds one of the words, or one of the symbols.
     Text(&'static [&'static str]),
+    /// The file declares a method of that name with one parameter, in any class (nested, local, anonymous, record, enum),
+    /// or holds a unicode escape, which can spell the name. Error Prone's `EqualsBrokenForNull` only implements
+    /// `matchMethod` and requires `Matchers.equalsMethodDeclaration()`: a method named `equals`, public, with one
+    /// parameter of exact type `java.lang.Object`, returning `boolean` or `Boolean`. This gate keeps the name and the
+    /// parameter count only, so it holds whenever the matcher can.
+    Declares(&'static str),
     /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
     Inlined,
+    /// Some `? super` type argument of the run can break the bound of its class's type parameter. Error Prone's
+    /// `UnsafeWildcard` reports a `? super L` argument of a class type `G<..>` when G's parameter is bounded by something
+    /// other than `Object` and L, a type variable, is no subtype of the bound, or the bound is a proper subtype of L.
+    /// A wildcard reaches a type only through a declaration, and a class path method can hand one to a file that never
+    /// writes `super`, so the answer is the same for every file: it is read from the sources and from every class file
+    /// of the run (see `types::super_wildcards`), and holds when the class path names entries the index does not read.
+    SuperWildcards,
 }
 
-const SWITCH: Gate = Gate::Text(&["switch"]);
 const INSTANCEOF: Gate = Gate::Text(&["instanceof"]);
 const COMPARED: Gate = Gate::Text(&["==", "!="]);
-const NULL: Gate = Gate::Text(&["null"]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("UnsafeWildcard", Gate::Always),
+    ("UnsafeWildcard", Gate::SuperWildcards),
     ("InlineMeInliner", Gate::Inlined),
-    ("NullArgumentForNonNullParameter", Gate::Always),
     ("Immutable", Gate::Always),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
     (
@@ -40,20 +51,16 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("RefactorSwitch", SWITCH),
     ("BadInstanceof", INSTANCEOF),
-    ("EqualsBrokenForNull", Gate::Text(&["equals"])),
-    ("RedundantNullCheck", NULL),
-    ("ReferenceEquality", COMPARED),
+    ("EqualsBrokenForNull", Gate::Declares("equals")),
     ("OptionalEquality", COMPARED),
-    ("UnnecessaryMethodReference", Gate::Text(&["::"])),
 ];
 
 fn identifier_part(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '$'
 }
 
-fn has_word(text: &str, word: &str) -> bool {
+pub(super) fn has_word(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(at, _)| {
         let before = text[..at].chars().next_back().is_none_or(|character| !identifier_part(character));
         let after = text[at + word.len()..].chars().next().is_none_or(|character| !identifier_part(character));
@@ -73,12 +80,32 @@ fn has_any(text: &str, entries: &[&str]) -> bool {
         })
 }
 
-fn holds(gate: &Gate, text: &str, index: &TypeIndex) -> bool {
+/// Whether a method or method declaration named `name` takes exactly one parameter; a receiver parameter is
+/// not a parameter.
+fn declares_with_one_parameter(file: &SourceFile, name: &str) -> bool {
+    let mut found = false;
+    walk(file.tree.root_node(), |node| {
+        if found || node.kind() != "method_declaration" {
+            return;
+        }
+        let named = node.child_by_field_name("name").is_some_and(|identifier| file.text_of(identifier) == name);
+        let parameters = node.child_by_field_name("parameters").map_or(0, |list| {
+            children(list).iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).count()
+        });
+        found = named && parameters == 1;
+    });
+    found
+}
+
+fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
+    let text = file.text.as_str();
     match gate {
+        Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
         Gate::Inlined => {
             let names = index.inline_me_names();
             index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
         }
+        Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
         Gate::Always => true,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
@@ -87,11 +114,11 @@ fn holds(gate: &Gate, text: &str, index: &TypeIndex) -> bool {
 }
 
 /// The checks of the list that may report in the file; a check without a precondition may report anywhere.
-pub fn may_report(checks: &[&str], text: &str, index: &TypeIndex) -> Vec<String> {
+pub fn may_report(checks: &[&str], file: &SourceFile, index: &TypeIndex) -> Vec<String> {
     checks
         .iter()
         .filter(|check| {
-            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, text, index))
+            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, file, index))
         })
         .map(|check| check.to_string())
         .collect()
@@ -110,6 +137,20 @@ mod tests {
         assert!(has_any("s\\u0077itch", &["instanceof"]));
         assert!(has_any("\"\\045d\"", &["%", "\\45", "\\045"]));
         assert!(!has_any("\"\\45d\" no", &["\\045"]));
+    }
+
+    #[test]
+    fn null_annotation_names_match_whole_and_the_non_null_list_wins() {
+        use super::super::null_check_gate::{non_null, nullable};
+        for name in ["NonNull", "RecentlyNonNull", "NonNullDecl", "RecentlyNonNullType", "NotNull", "Nonnull"] {
+            assert!(non_null(name) && !nullable(name), "{name}");
+        }
+        for name in ["Nullable", "RecentlyNullable", "NullableDecl", "NullableType", "CheckForNull", "PolyNull", "MonotonicNonNull", "MonotonicNonNullDecl", "ProtoMethodMayReturnNull", "ProtoMethodAcceptsNullParameter", "ProtoPassThroughNullness"] {
+            assert!(nullable(name) && !non_null(name), "{name}");
+        }
+        for name in ["NonNullable", "NotNullable", "Recently", "NonNullDeclType", "RecentlyNotNull", "nonnull", "Nullables", "NonNullFields"] {
+            assert!(!non_null(name) && !nullable(name), "{name}");
+        }
     }
 
     fn names(json: &serde_json::Value, key: &str) -> Vec<String> {

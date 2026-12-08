@@ -182,6 +182,7 @@ impl Resolver<'_> {
             guards: Vec::new(),
             folded: None,
             null_constant: false,
+            type_marks: Vec::new(),
             flags: flag::STATIC | flag::FINAL,
         });
     }
