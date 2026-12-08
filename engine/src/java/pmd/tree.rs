@@ -1155,18 +1155,19 @@ impl<'a, 't> Builder<'a, 't> {
         }
     }
 
-    /// A method with that name and parameter count exists in a supertype of the class around the declaration.
-    fn overrides(&self, method: Node, name: &str, arity: usize) -> bool {
-        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else { return false };
-        let index = self.resolver.index;
-        let variables = index.get(&own).map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
-        let receiver = Type::Class(own.clone(), variables);
-        let written: Vec<(Option<Type>, Option<Type>)> = method
-            .field("parameters")
-            .map(kids)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter"))
+    /// The parameter types, type variables and their bounds a method declaration writes.
+    fn written_signature(&self, method: Node) -> super::overridden::Written {
+        let formals: Vec<Node> = method.field("parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let shapes = formals
+            .iter()
+            .map(|kid| {
+                let written = kid.field("type").or_else(|| kids(*kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")));
+                written.map(|written| super::overridden::shape(self.text(written))).unwrap_or_default()
+            })
+            .collect();
+        let parameters = formals
+            .iter()
+            .copied()
             .map(|kid| {
                 if kid.kind() == "spread_parameter" {
                     let written = kids(kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"));
@@ -1180,17 +1181,40 @@ impl<'a, 't> Builder<'a, 't> {
                 }
             })
             .collect();
-        let own_variables: Vec<String> = method
-            .field("type_parameters")
+        let declared: Vec<Node> = method.field("type_parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| kid.kind() == "type_parameter").collect();
+        let variables = declared
+            .iter()
+            .filter_map(|kid| kids(*kid).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+            .map(|name| self.text(name).to_string())
+            .collect();
+        let bounds = declared.iter().map(|kid| self.resolver.bound(*kid)).collect();
+        super::overridden::Written { parameters, variables, bounds, shapes }
+    }
+
+    /// A method of a supertype of the class around the declaration has a signature this one is a subsignature of.
+    /// A method that fits only through erasure does not count when another method of the class has the same
+    /// signature as the inherited one, as PMD reads that name clash.
+    fn overrides(&self, method: Node, name: &str, arity: usize) -> bool {
+        use super::overridden::{Fit, fit};
+        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else { return false };
+        let index = self.resolver.index;
+        let info = index.get(&own);
+        let variables = info.map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
+        let class_bounds: HashMap<String, Type> = info.map(|info| info.type_parameters.iter().cloned().collect()).unwrap_or_default();
+        let receiver = Type::Class(own.clone(), variables);
+        let written = self.written_signature(method);
+        let siblings: Vec<super::overridden::Written> = method
+            .parent()
             .map(kids)
             .unwrap_or_default()
             .into_iter()
-            .filter(|kid| kid.kind() == "type_parameter")
-            .filter_map(|kid| kids(kid).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
-            .map(|name| self.text(name).to_string())
+            .filter(|kid| kid.id() != method.id() && kid.kind() == "method_declaration")
+            .filter(|kid| kid.field("name").is_some_and(|named| self.text(named) == name))
+            .map(|kid| self.written_signature(kid))
+            .filter(|sibling| sibling.parameters.len() == arity)
             .collect();
-        let interface = index.get(&own).is_some_and(|info| info.is_interface);
-        let package = index.get(&own).map(|info| info.package.clone()).unwrap_or_default();
+        let interface = info.is_some_and(|info| info.is_interface);
+        let package = info.map(|info| info.package.clone()).unwrap_or_default();
         index
             .lineage(&own)
             .iter()
@@ -1200,20 +1224,18 @@ impl<'a, 't> Builder<'a, 't> {
                 let object = info.name == "java.lang.Object";
                 let map = index.member_map(&receiver, &info.name);
                 info.methods.iter().any(|known| {
-                    let renamed: HashMap<&str, &str> = if known.type_parameters.len() == own_variables.len() {
-                        known.type_parameters.iter().map(String::as_str).zip(own_variables.iter().map(String::as_str)).collect()
-                    } else {
-                        HashMap::new()
-                    };
-                    known.name == name
+                    let visible = known.name == name
                         && known.parameters.len() == arity
                         && !(known.package_private && info.package != package)
                         && !(interface && object && known.flags & crate::java::types::model::flag::PUBLIC == 0)
                         && !known.is_static
-                        && !known.is_private
-                        && known.generic_parameters.iter().zip(&known.parameters).zip(&written).all(|((theirs, erased), (ours, generic))| {
-                            super::overridden::same_parameter(&theirs.substitute(&map), erased, ours.as_ref(), generic.as_ref(), &renamed)
-                        })
+                        && !known.is_private;
+                    visible
+                        && match fit(&written, known, &map, &class_bounds) {
+                            Some(Fit::Same) => true,
+                            Some(Fit::Erased) => !siblings.iter().any(|sibling| fit(sibling, known, &map, &class_bounds) == Some(Fit::Same)),
+                            None => false,
+                        }
                 })
             })
     }

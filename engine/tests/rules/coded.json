@@ -974,5 +974,27 @@
   "include": [],
   "exclude": [],
   "vouch": false
+ },
+ {
+  "name": "UnnecessaryFullyQualifiedName",
+  "xpath": "",
+  "port": "net.sourceforge.pmd.lang.java.rule.codestyle.UnnecessaryFullyQualifiedNameRule",
+  "message": "Unnecessary qualifier ''{0}'': ''{1}'' is already in scope{2}",
+  "suppress": "",
+  "properties": {},
+  "include": [],
+  "exclude": [],
+  "vouch": false
+ },
+ {
+  "name": "UnnecessaryImport",
+  "xpath": "",
+  "port": "net.sourceforge.pmd.lang.java.rule.codestyle.UnnecessaryImportRule",
+  "message": "Unnecessary import ''{0}''",
+  "suppress": "",
+  "properties": {},
+  "include": [],
+  "exclude": [],
+  "vouch": false
  }
 ]

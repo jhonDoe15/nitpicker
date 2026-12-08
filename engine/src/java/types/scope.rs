@@ -364,7 +364,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
-    fn bound(&self, parameter: Node) -> Type {
+    pub fn bound(&self, parameter: Node) -> Type {
         let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
         let written: Vec<Node> = list.map(crate::engine::source::named_children).unwrap_or_default();
         // A lone bound with type arguments keeps one wildcard each, so that it does not read as a raw type.
