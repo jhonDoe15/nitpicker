@@ -124,3 +124,23 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };
     context.report_fixed("BoxedPrimitiveEquality", node, op.start_byte(), BOXED, &fixes);
 }
+
+const OPTIONAL_CLASSES: [&str; 2] = ["com.google.common.base.Optional", "java.util.Optional"];
+
+/// OptionalEquality: `==` or `!=` where neither operand is the `null` literal and both have an `Optional` type, Guava's
+/// or the JDK's, by erasure.
+pub fn optional_equality(context: &Context, node: Node) {
+    if node.kind() != "binary_expression" {
+        return;
+    }
+    let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };
+    for side in ["left", "right"] {
+        let Some(operand) = node.child_by_field_name(side) else { return };
+        let optional = matches!(context.resolver.type_of(operand), Some(Type::Class(name, _)) if OPTIONAL_CLASSES.contains(&name.as_str()));
+        if operand.kind() == "null_literal" || !optional {
+            return;
+        }
+    }
+    let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("OptionalEquality", node) };
+    context.report_fixed("OptionalEquality", node, op.start_byte(), "Comparison using reference equality instead of value equality", &fixes);
+}

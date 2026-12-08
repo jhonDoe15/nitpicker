@@ -716,6 +716,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["LongDoubleConversion"], numeric::long_double_conversion),
     (&["NarrowCalculation"], numeric::narrow_calculation),
     (&["BoxedPrimitiveEquality"], equality::boxed_primitive_equality),
+    (&["OptionalEquality"], equality::optional_equality),
     (&["ExplicitArrayForVarargs"], varargs::explicit_array_for_varargs),
     (&["BoxingComparator"], varargs::boxing_comparator),
     (&["MixedArrayDimensions"], arrays::mixed_array_dimensions),

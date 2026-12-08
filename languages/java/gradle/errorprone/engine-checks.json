@@ -380,6 +380,7 @@
   "ObjectToString",
   "ObjectsHashCodePrimitive",
   "OperatorPrecedence",
+  "OptionalEquality",
   "OptionalMapToOptional",
   "OptionalMapUnusedValue",
   "OptionalNotPresent",
