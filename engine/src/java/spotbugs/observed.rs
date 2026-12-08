@@ -25,6 +25,8 @@ pub struct Memo<'a> {
     types: RefCell<HashMap<(String, String, String, usize), Option<Type>>>,
     /// The initializers javac copies into each class's constructors (`false`) or static initializer (`true`).
     pub initializers: RefCell<HashMap<(usize, bool), Rc<Vec<Node<'a>>>>>,
+    /// The stores and compound statements of each method body, for the many uses in one body.
+    pub bodies: RefCell<HashMap<usize, Rc<super::dumb::numbers::stores::Body<'static>>>>,
 }
 
 pub use super::fields::field_key;

@@ -29,7 +29,6 @@ const KNOWN_SLOW: &[(&str, &str, u32)] = &[
     ("java", "methods", 3135),
     ("java", "big file", 3135),
     ("java", "plus chain", 3122),
-    ("java", "long line", 3146),
     ("cpd", "big file", 3147),
 ];
 

@@ -233,6 +233,12 @@ pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
     }
 }
 
+/// Whether `node` is a node of the tree under `root`, as far as the table of the current thread knows: false when
+/// no table of that tree is live.
+pub fn in_table_of(root: Node, node: Node) -> bool {
+    TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id() && (node.id() == root.id() || table.parents.contains_key(&node.id()))))
+}
+
 fn first_inner(node: Node) -> Option<Node> {
     named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment"))
 }
