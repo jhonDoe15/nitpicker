@@ -1,0 +1,1 @@
+export function f(id: string) { return id.length > MAX_CHARS; }

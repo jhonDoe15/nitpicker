@@ -1,0 +1,1 @@
+export const i = text.indexOf(":"); export const value = text.slice(i + 1);

@@ -1,0 +1,1 @@
+export function f(value: string) { return value.substring(0, chunkByteSize); }

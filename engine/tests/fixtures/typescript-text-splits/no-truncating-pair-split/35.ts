@@ -1,0 +1,1 @@
+let key, value; [key, value] = line.split(":");

@@ -1,0 +1,1 @@
+export const name = headers.get("host")!.split(":")[0];

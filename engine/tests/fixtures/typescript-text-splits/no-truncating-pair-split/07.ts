@@ -1,0 +1,1 @@
+export const [h, m] = value.split(":").map(Number);

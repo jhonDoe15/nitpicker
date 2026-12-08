@@ -1,0 +1,1 @@
+export const lines = cache.get("x").split("\n");

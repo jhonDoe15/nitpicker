@@ -1,0 +1,1 @@
+export const [a] = headers.get("content-type").split(":");

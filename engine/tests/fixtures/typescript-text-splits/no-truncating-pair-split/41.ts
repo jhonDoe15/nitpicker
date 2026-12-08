@@ -1,0 +1,1 @@
+export const [key, value] = `${prefix}${line}`.split(":");

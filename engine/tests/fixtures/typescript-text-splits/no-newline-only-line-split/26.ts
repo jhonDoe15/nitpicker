@@ -1,0 +1,1 @@
+export function check(comment: { value: string }) { return comment.value.split("\n"); }

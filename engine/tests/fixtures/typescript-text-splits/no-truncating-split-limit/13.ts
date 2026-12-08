@@ -1,0 +1,1 @@
+const part = text.split(":", 2).length;
