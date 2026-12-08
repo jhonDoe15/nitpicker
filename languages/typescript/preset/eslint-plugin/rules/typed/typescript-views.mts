@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { lazyTypeScriptApi as untypedLazyTypeScriptApi } from '../../../../typescript-api/lazy-typescript-api.mts';
 
@@ -78,4 +79,30 @@ export function innermostExpression(
     }
   }
   return chain.at(-1) ?? expression;
+}
+
+function isTypeParameter(type: TypeScript.Type): boolean {
+  return (type.flags & ts.TypeFlags.TypeParameter) !== 0;
+}
+
+export function everyResolvedPart(
+  checker: TypeScript.TypeChecker,
+  type: TypeScript.Type,
+  split: (type: TypeScript.Type) => readonly TypeScript.Type[] | undefined,
+  accepts: (type: TypeScript.Type) => boolean,
+): boolean {
+  const pending = [type];
+  for (const part of pending) {
+    const resolved = isTypeParameter(part) ? checker.getBaseConstraintOfType(part) : part;
+    if (resolved === undefined || isTypeParameter(resolved)) {
+      return false;
+    }
+    const parts = split(resolved);
+    if (parts !== undefined) {
+      appendAll(pending, parts);
+    } else if (!accepts(resolved)) {
+      return false;
+    }
+  }
+  return true;
 }

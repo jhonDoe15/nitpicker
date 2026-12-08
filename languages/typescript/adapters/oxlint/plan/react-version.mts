@@ -30,7 +30,7 @@ function requiredVersion(projectRoot: string): string {
   }
 }
 
-export function reactVersion(group: PlanGroup, projectRoot: string): string {
+function reactVersion(group: PlanGroup, projectRoot: string): string {
   const version = fieldOf(fieldOf(group.settings, 'react-x'), 'version');
   return typeof version === 'string' && version !== '' && version !== 'detect'
     ? version
