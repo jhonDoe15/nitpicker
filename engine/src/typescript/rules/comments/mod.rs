@@ -3,3 +3,4 @@ pub mod api_node;
 mod doc_text;
 pub mod jsdoc;
 pub mod no_comments;
+mod removal;

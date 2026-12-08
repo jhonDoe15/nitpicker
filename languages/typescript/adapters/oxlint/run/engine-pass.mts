@@ -265,17 +265,11 @@ function engineLint(pass: EnginePass): EngineLint {
   };
 }
 
-function replayRow({ file, rule, line, column, message, end, conditions }: EngineFinding) {
-  const ends = end === undefined ? [undefined, undefined] : [end.line, end.column];
-  return [
-    file,
-    rule,
-    line,
-    column,
-    message,
-    ...ends,
-    ...(conditions === undefined ? [] : [conditions]),
-  ];
+function replayRow({ file, rule, line, column, message, end, conditions, offered }: EngineFinding) {
+  const cells: unknown[] = [end?.line, end?.column, conditions, ...(offered ?? [])];
+  const kept = cells.findLastIndex((cell) => (cell ?? undefined) !== undefined) + 1;
+
+  return [file, rule, line, column, message, ...cells.slice(0, kept)];
 }
 
 export async function withEngineLint<Result>(

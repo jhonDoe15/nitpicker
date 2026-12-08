@@ -5,15 +5,18 @@ import { engineFindingsFile } from '../../../../../shared/engine/engine-findings
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { FINDING_KIND, isSetKind, type SetKind } from './replay-file.mts';
+import { type Offered, offeredOf, offerOf } from './replay-fixes.mts';
 
 type Place = { readonly line: number; readonly column: number };
 type Conditions = readonly (readonly [string, string])[];
 type Holds = (conditions: Conditions, filename: string) => boolean;
+
 type Report = {
   readonly message: string;
   readonly start: Place;
   readonly end: Place | undefined;
   readonly conditions: Conditions;
+  readonly offered: Offered;
 };
 type Replay = {
   readonly covered: ReadonlySet<string>;
@@ -42,7 +45,9 @@ function placeOf(line: unknown, column: unknown): Place | undefined {
 }
 
 function reportFrom(row: unknown): { readonly key: string; readonly report: Report } | undefined {
-  const [name, ruleId, line, column, message, endLine, endColumn, conditions] = listOf(row);
+  const [name, ruleId, line, column, message, endLine, endColumn, conditions, fix, suggest] =
+    listOf(row);
+
   const start = placeOf(line, column);
   if (start === undefined) {
     return undefined;
@@ -55,6 +60,7 @@ function reportFrom(row: unknown): { readonly key: string; readonly report: Repo
       const [kind, value] = listOf(pair).map(String);
       return [kind ?? '', value ?? ''] as const;
     }),
+    offered: offeredOf(fix, suggest),
   };
   return { key: reportKey(String(name), String(ruleId)), report };
 }
@@ -149,7 +155,11 @@ export function replayedByEngine(
           for (const report of reports.filter((found) =>
             holds(found.conditions, context.filename),
           )) {
-            context.report({ message: report.message, loc: locationOf(report) });
+            context.report({
+              message: report.message,
+              loc: locationOf(report),
+              ...offerOf(report.offered),
+            });
           }
         },
       };

@@ -17,6 +17,8 @@ export type EngineFinding = {
   readonly message: string;
   readonly end?: { readonly line: number; readonly column: number };
   readonly conditions?: readonly (readonly [string, string])[];
+  /** The fix and suggestion cells as the engine wrote them, for the replay to hand to ESLint. */
+  readonly offered?: readonly [unknown, unknown];
 };
 
 /** The row an engine writes, per file, for a rule it declines to answer; the rule's name is the message. */
@@ -39,8 +41,16 @@ function conditionsOf(cell: unknown): Pick<EngineFinding, 'conditions'> {
     : { conditions: conditions.map(([kind = '', value = '']) => [kind, value] as const) };
 }
 
+function offeredOf(fix: unknown, suggest: unknown): Pick<EngineFinding, 'offered'> {
+  return (fix ?? undefined) === undefined && (suggest ?? undefined) === undefined
+    ? {}
+    : { offered: [fix, suggest] };
+}
+
 function findingOf(row: unknown): EngineFinding {
-  const [file, rule, line, column, message, endLine, endColumn, conditions] = cellsOf(row);
+  const [file, rule, line, column, message, endLine, endColumn, conditions, fix, suggest] =
+    cellsOf(row);
+
   if (
     typeof file !== 'string' ||
     typeof rule !== 'string' ||
@@ -60,6 +70,7 @@ function findingOf(row: unknown): EngineFinding {
     message,
     ...endOf(endLine, endColumn),
     ...conditionsOf(conditions),
+    ...offeredOf(fix, suggest),
   };
 }
 

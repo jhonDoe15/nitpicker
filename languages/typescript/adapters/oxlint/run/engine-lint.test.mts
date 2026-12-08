@@ -93,7 +93,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
           'finding',
           ['src/a.ts', PLAIN_RULE, 1, 1, 'silent', 1, 9, [['kind', 'value']]],
         ]),
-        JSON.stringify(['finding', ['src/b.ts', TYPED_RULE, 2, 3, 'mutates', null, null]]),
+        JSON.stringify(['finding', ['src/b.ts', TYPED_RULE, 2, 3, 'mutates']]),
         '',
       ].join('\n'),
     );

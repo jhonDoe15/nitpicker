@@ -373,13 +373,14 @@ fn typescript_lint(args: &[String]) {
         .map(|reported| {
             let found = &reported.finding;
             let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
-            match reported.end {
-                Some((line, column)) => row.extend([line.into(), column.into()]),
-                None if !reported.conditions.is_empty() => row.extend([serde_json::Value::Null, serde_json::Value::Null]),
-                None => {}
-            }
-            if !reported.conditions.is_empty() {
-                row.push(serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()));
+            let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
+            let conditions = match reported.conditions.is_empty() {
+                true => serde_json::Value::Null,
+                false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
+            };
+            row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
+            while row.last().is_some_and(serde_json::Value::is_null) {
+                row.pop();
             }
             serde_json::Value::Array(row)
         })
