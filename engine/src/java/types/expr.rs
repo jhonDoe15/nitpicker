@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::children;
 use tree_sitter::Node;
+mod rejected;
 
 const STRING: &str = "java.lang.String";
 

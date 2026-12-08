@@ -146,7 +146,7 @@ fn calls_fail(context: &Context, statement: Node) -> bool {
         && statement.named_child(0).is_some_and(|call| {
             call.kind() == "method_invocation"
                 && call.child_by_field_name("name").is_some_and(|name| context.text(name) == "fail")
-                && context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.is_static)
+                && context.resolver.resolve_call(call).map(|resolved| resolved.method.is_static).or_else(|| context.resolver.calls_static(call)) == Some(true)
         })
 }
 
@@ -156,6 +156,7 @@ fn unresolved_fail(context: &Context, statement: Node) -> bool {
             call.kind() == "method_invocation"
                 && call.child_by_field_name("name").is_some_and(|name| context.text(name) == "fail")
                 && context.resolver.resolve_call(call).is_none()
+                && context.resolver.calls_static(call).is_none()
         })
 }
 
