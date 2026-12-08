@@ -768,6 +768,7 @@ fn mark_method(method: &mut Method, marks: &[Mark], (descriptor, written): (&[u8
     }
     let (parameters, result) = typemarks::descriptor_parts(descriptor);
     let shift = if method.name == "<init>" { shift } else { 0 };
+    method.detail.result_marks = marks.iter().filter(|mark| mark.target == typemarks::RESULT && typemarks::direct(mark, result, inner)).map(|mark| mark.name.clone()).collect();
     for mark in marks.iter().filter(|mark| typemarks::nullable(&mark.name)) {
         let at = usize::from(mark.index) + shift;
         match mark.target {
@@ -819,12 +820,8 @@ fn drop_enclosing_instance(method: &mut Method, signature: Option<&[u8]>) {
     method.nullable_parameters >>= 1;
 }
 
-pub fn parse(data: &[u8]) -> Option<ClassInfo> {
-    let mut reader = Reader { data, at: 0 };
-    if reader.u4()? != 0xCAFE_BABE {
-        return None;
-    }
-    reader.skip(4)?;
+/// The constant pool, read from just after the version: entry 0 is a placeholder, as in the class file.
+fn constant_pool<'a>(reader: &mut Reader<'a>, data: &'a [u8]) -> Option<Vec<Constant<'a>>> {
     let count = reader.u2()? as usize;
     let mut pool: Vec<Constant> = Vec::with_capacity(count);
     pool.push(Constant::Other);
@@ -859,6 +856,78 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             _ => return None,
         }
     }
+    Some(pool)
+}
+
+/// What a generic signature of a class file belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Member {
+    Class,
+    Field,
+    Method,
+}
+
+/// A class file's internal name and the raw text of its `Signature` attributes, for readers that want the generic
+/// types as written and not the model `parse` builds.
+pub(super) struct Signatures {
+    pub name: String,
+    pub signatures: Vec<(Member, String)>,
+}
+
+/// The `Signature` attribute among the attributes at the reader, if any; the reader ends after all of them.
+fn signature_attribute<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8]>) -> Option<Option<String>> {
+    let mut found = None;
+    for _ in 0..reader.u2()? {
+        let name = utf8(reader.u2()?);
+        let length = reader.u4()? as usize;
+        let end = reader.at.checked_add(length)?;
+        if name == Some(b"Signature".as_slice()) {
+            found = modified_utf8(utf8(reader.u2()?)?);
+        }
+        reader.at = end;
+        (end <= reader.data.len()).then_some(())?;
+    }
+    Some(found)
+}
+
+/// The internal name and every generic signature of the class, its fields and its methods.
+pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
+    let mut reader = Reader { data, at: 0 };
+    if reader.u4()? != 0xCAFE_BABE {
+        return None;
+    }
+    reader.skip(4)?;
+    let pool = constant_pool(&mut reader, data)?;
+    let utf8 = |index: u16| match pool.get(index as usize)? {
+        Constant::Utf8(bytes) => Some(*bytes),
+        _ => None,
+    };
+    reader.skip(2)?;
+    let name = match pool.get(reader.u2()? as usize)? {
+        Constant::Class(index) => modified_utf8(utf8(*index)?)?,
+        _ => return None,
+    };
+    reader.skip(2)?;
+    let interfaces = usize::from(reader.u2()?);
+    reader.skip(interfaces * 2)?;
+    let mut signatures = Vec::new();
+    for member in [Member::Field, Member::Method] {
+        for _ in 0..reader.u2()? {
+            reader.skip(6)?;
+            signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (member, text)));
+        }
+    }
+    signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (Member::Class, text)));
+    Some(Signatures { name, signatures })
+}
+
+pub fn parse(data: &[u8]) -> Option<ClassInfo> {
+    let mut reader = Reader { data, at: 0 };
+    if reader.u4()? != 0xCAFE_BABE {
+        return None;
+    }
+    reader.skip(4)?;
+    let pool = constant_pool(&mut reader, data)?;
     let utf8 = |index: u16| match pool.get(index as usize)? {
         Constant::Utf8(bytes) => Some(*bytes),
         _ => None,
@@ -916,7 +985,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             if found.optional.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
                 annotations.push("com.google.inject.Inject#optional".to_string());
             }
-            fields.push(Field { name: String::from_utf8_lossy(field_name).into_owned(), kind, generic, constant, number, strict: fixed.is_some(), fixed, is_private: flags & 0x0002 != 0, mock: found.mock, annotations, guards: guard_strings(&found.guards, &utf8), folded: None, null_constant: false, flags: member_flags(flags, &found) | if flags & 0x0040 != 0 { flag::VOLATILE } else { 0 } | if flags & 0x4000 != 0 { flag::ENUM } else { 0 } });
+            fields.push(Field { name: String::from_utf8_lossy(field_name).into_owned(), kind, generic, constant, number, strict: fixed.is_some(), fixed, is_private: flags & 0x0002 != 0, mock: found.mock, annotations, guards: guard_strings(&found.guards, &utf8), folded: None, null_constant: false, type_marks: Vec::new(), flags: member_flags(flags, &found) | if flags & 0x0040 != 0 { flag::VOLATILE } else { 0 } | if flags & 0x4000 != 0 { flag::ENUM } else { 0 } });
         } else if flags & ACC_SYNTHETIC == 0 {
             hidden.push(Hidden { name: String::from_utf8_lossy(field_name).into_owned(), descriptor: String::from_utf8_lossy(descriptor).into_owned(), is_static: flags & ACC_STATIC != 0, is_method: false, before: 0 });
         }
@@ -990,6 +1059,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     nullable_types: Vec::new(),
                     kept: std::mem::take(&mut found.kept),
                     parameter_kept: std::mem::take(&mut found.parameter_kept),
+                    result_marks: Vec::new(),
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
@@ -1009,6 +1079,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         _ => None,
     }).collect();
     for (at, marks, descriptor) in field_marks {
+        fields[at].type_marks = marks.iter().filter(|mark| mark.target == typemarks::FIELD && typemarks::direct(mark, descriptor, &inner)).map(|mark| mark.name.clone()).collect();
         if marks.iter().any(|mark| mark.target == typemarks::FIELD && typemarks::nullable(&mark.name) && typemarks::direct(mark, descriptor, &inner)) {
             fields[at].flags |= flag::NULLABLE;
         }

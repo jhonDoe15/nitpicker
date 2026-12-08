@@ -1,0 +1,2 @@
+package w;
+class Probes { static <X> X id(X x) { return x; } Object m(boolean c, Box<Integer> i, Box<Double> d, Box<?> q) { var v = c ? i : d; Object a = id(v); Object b = id(c ? i : d); Object e = java.util.List.of(q, i); Box<?> n = null; Object f = id(n); java.util.function.Function<Box<?>, Box<?>> g = x -> null; return java.util.Collections.max(java.util.List.of(1, 2), java.util.Comparator.naturalOrder()); } }
