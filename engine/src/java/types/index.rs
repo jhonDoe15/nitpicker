@@ -862,14 +862,6 @@ impl TypeIndex {
         self.manifest_paths || self.source_super_wildcards || *self.class_super_wildcards.get_or_init(|| super::super_wildcards::class_files_unsafe(self))
     }
 
-    /// The bytes of a class that comes from a class file; `None` for a source class or an unknown one.
-    pub(super) fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
-        match self.classes.get(name)? {
-            Slot::Ready(_) => None,
-            Slot::Later(origin, _) => read_bytes(origin),
-        }
-    }
-
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
     /// class path's, and the versioned entries of multi-release jars. The entries of one archive are read together and
     /// archives in parallel.
