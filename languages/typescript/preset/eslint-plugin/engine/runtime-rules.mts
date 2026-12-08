@@ -9,6 +9,8 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-per-call-debounce', {}],
   ['no-per-call-registration', {}],
   ['no-release-outside-finally', {}],
+  ['no-status-only-spawn-check', {}],
+  ['no-stderr-as-failure', {}],
   ['no-task-outliving-resource', {}],
   ['no-time-only-unique-name', {}],
   ['no-uncleared-timeout', {}],

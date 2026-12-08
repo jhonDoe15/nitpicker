@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; const result = spawnSync('tool', [], { timeout: 60_000 }); if (result.status !== 0) { throw new Error(`tool exited with ${result.status}: ${result.stderr}`); }

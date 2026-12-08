@@ -738,6 +738,159 @@
   109
  ],
  [
+  "no-status-only-spawn-check/14.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  62,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  112
+ ],
+ [
+  "no-status-only-spawn-check/15.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  106,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  119
+ ],
+ [
+  "no-status-only-spawn-check/16.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  171,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.",
+  1,
+  184
+ ],
+ [
+  "no-status-only-spawn-check/17.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  140,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.",
+  1,
+  146
+ ],
+ [
+  "no-status-only-spawn-check/18.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  86,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  94
+ ],
+ [
+  "no-status-only-spawn-check/19.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  86,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  94
+ ],
+ [
+  "no-status-only-spawn-check/20.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  87,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure.",
+  1,
+  95
+ ],
+ [
+  "no-status-only-spawn-check/21.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  47,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives status: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  76
+ ],
+ [
+  "no-status-only-spawn-check/22.ts",
+  "nitpicker/no-status-only-spawn-check",
+  1,
+  99,
+  "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives exitCode: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+  1,
+  109
+ ],
+ [
+  "no-stderr-as-failure/15.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  150,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  174
+ ],
+ [
+  "no-stderr-as-failure/16.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  130,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  145
+ ],
+ [
+  "no-stderr-as-failure/17.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  108,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  134
+ ],
+ [
+  "no-stderr-as-failure/18.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  126,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  141
+ ],
+ [
+  "no-stderr-as-failure/19.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  139,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  145
+ ],
+ [
+  "no-stderr-as-failure/20.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  160,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  166
+ ],
+ [
+  "no-stderr-as-failure/21.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  193,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  217
+ ],
+ [
+  "no-stderr-as-failure/22.ts",
+  "nitpicker/no-stderr-as-failure",
+  1,
+  121,
+  "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message.",
+  1,
+  129
+ ],
+ [
   "no-task-outliving-resource/26-x.ts",
   "nitpicker/no-task-outliving-resource",
   1,

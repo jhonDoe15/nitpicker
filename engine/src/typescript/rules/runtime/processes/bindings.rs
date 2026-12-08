@@ -36,7 +36,6 @@ pub fn promisified_name(call: Node, bindings: &ModuleBindings) -> Option<String>
 }
 
 /// `withPromisified`: the bindings, and the top level `const name = promisify(wrapped)` declarations over them.
-#[allow(dead_code)]
 pub fn with_promisified(program: Node, bindings: &ModuleBindings) -> ModuleBindings {
     let mut named = bindings.named.clone();
     let declarators = program.nodes("body").into_iter().filter(|statement| statement.is("VariableDeclaration")).flat_map(|statement| statement.nodes("declarations"));

@@ -30,6 +30,8 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-per-call-debounce", debounce::per_call::check),
     ("no-per-call-registration", registrations::per_call::check),
     ("no-release-outside-finally", release::outside_finally::check),
+    ("no-status-only-spawn-check", processes::results::no_status_only_spawn_check::check),
+    ("no-stderr-as-failure", processes::results::no_stderr_as_failure::check),
     ("no-task-outliving-resource", lifetimes::no_task_outliving_resource::check),
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
     ("no-uncleared-timeout", timers::uncleared_timeout::check),

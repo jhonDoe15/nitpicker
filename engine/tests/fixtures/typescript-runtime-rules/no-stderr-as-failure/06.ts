@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; const child = spawn('fmt', []); if (child.stderr) { throw new Error('no stream'); }
