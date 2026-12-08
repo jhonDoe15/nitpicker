@@ -138,6 +138,8 @@ describe('facts the engine rules get from the project', () => {
       'no-undefined-only-env-check.composition-root=false',
       'no-unknown-main-folder.source-roots=null',
       'no-unknown-main-folder.react=false',
+      expect.stringMatching(/^no-dropped-log-arguments\.loggers=\[/u),
+      expect.stringMatching(/^no-interpolated-log-message\.loggers=\[/u),
     ]);
   });
 

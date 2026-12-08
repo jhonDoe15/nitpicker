@@ -172,4 +172,30 @@ describe('facts of the module and naming rules', () => {
       'no-unknown-main-folder.react=false',
     ]);
   });
+
+  it('passes the loggers the policy lists for the file on', () => {
+    const root = projectWith({
+      'policy.json': JSON.stringify({ libraries: { logger: ['pino', 'winston'] } }),
+      'src/a.ts': '',
+    });
+    const rules = {
+      'nitpicker/no-dropped-log-arguments': 'error',
+      'nitpicker/no-interpolated-log-message': 'error',
+    };
+    const settings = engineSettings({
+      rules,
+      filename: path.join(root, 'src/a.ts'),
+      chosen: new Set(Object.keys(rules)),
+      project: { root, environment: { NITPICKER_POLICY: path.join(root, 'policy.json') } },
+    });
+
+    expect(settings).toEqual([
+      'no-dropped-log-arguments.loggers=["pino","winston"]',
+      'no-interpolated-log-message.loggers=["pino","winston"]',
+    ]);
+    expect(settingsOf(rules, root, 'src/a.ts')).toEqual([
+      'no-dropped-log-arguments.loggers=[]',
+      'no-interpolated-log-message.loggers=[]',
+    ]);
+  });
 });

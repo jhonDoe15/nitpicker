@@ -667,6 +667,96 @@ null
 1
 ],
 [
+"no-falsy-error-check/00.ts",
+"nitpicker/no-falsy-error-check",
+1,
+40,
+"`reason` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+46
+],
+[
+"no-falsy-error-check/01.ts",
+"nitpicker/no-falsy-error-check",
+1,
+39,
+"`error` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+44
+],
+[
+"no-falsy-error-check/02.ts",
+"nitpicker/no-falsy-error-check",
+3,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+3,
+44
+],
+[
+"no-falsy-error-check/03.ts",
+"nitpicker/no-falsy-error-check",
+1,
+35,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+36
+],
+[
+"no-falsy-error-check/04.ts",
+"nitpicker/no-falsy-error-check",
+3,
+33,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+34
+],
+[
+"no-falsy-error-check/05.ts",
+"nitpicker/no-falsy-error-check",
+4,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+4,
+44
+],
+[
+"no-falsy-error-check/06.ts",
+"nitpicker/no-falsy-error-check",
+1,
+36,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+37
+],
+[
+"no-falsy-error-check/07.ts",
+"nitpicker/no-falsy-error-check",
+3,
+45,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+46
+],
+[
+"no-falsy-error-check/08.ts",
+"nitpicker/no-falsy-error-check",
+4,
+32,
+"`typeof e === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `e !== null` to the test.",
+4,
+40
+],
+[
+"no-falsy-error-check/09.ts",
+"nitpicker/no-falsy-error-check",
+4,
+26,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+4,
+27
+],
+[
 "no-generic-name/01.ts",
 "nitpicker/no-generic-name",
 1,
@@ -1439,6 +1529,96 @@ null
 "The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
 1,
 192
+],
+[
+"no-shell-string-command/00.ts",
+"nitpicker/no-shell-string-command",
+4,
+45,
+"`sh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+82
+],
+[
+"no-shell-string-command/01.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+80
+],
+[
+"no-shell-string-command/02.ts",
+"nitpicker/no-shell-string-command",
+1,
+114,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+126
+],
+[
+"no-shell-string-command/03.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/04.ts",
+"nitpicker/no-shell-string-command",
+3,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+99
+],
+[
+"no-shell-string-command/05.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
+],
+[
+"no-shell-string-command/06.ts",
+"nitpicker/no-shell-string-command",
+1,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+99
+],
+[
+"no-shell-string-command/07.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/08.ts",
+"nitpicker/no-shell-string-command",
+3,
+48,
+"`/bin/zsh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+81
+],
+[
+"no-shell-string-command/09.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
 ],
 [
 "no-single-folder-config-lookup/03.ts",
@@ -2809,6 +2989,96 @@ null
 15
 ],
 [
+"no-unsafe-path-join/00.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+94,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+128
+],
+[
+"no-unsafe-path-join/01.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+141
+],
+[
+"no-unsafe-path-join/02.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+97,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+134
+],
+[
+"no-unsafe-path-join/03.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+103,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+139
+],
+[
+"no-unsafe-path-join/04.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
+"no-unsafe-path-join/05.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+166,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+195
+],
+[
+"no-unsafe-path-join/06.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+95,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+145
+],
+[
+"no-unsafe-path-join/07.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+111,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+140
+],
+[
+"no-unsafe-path-join/08.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+122,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+159
+],
+[
+"no-unsafe-path-join/09.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
 "no-unvalidated-schema-field/00.ts",
 "nitpicker/no-unvalidated-schema-field",
 1,
@@ -4062,6 +4332,96 @@ null
 1
 ],
 [
+"no-falsy-error-check/00.ts",
+"nitpicker/no-falsy-error-check",
+1,
+40,
+"`reason` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+46
+],
+[
+"no-falsy-error-check/01.ts",
+"nitpicker/no-falsy-error-check",
+1,
+39,
+"`error` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+44
+],
+[
+"no-falsy-error-check/02.ts",
+"nitpicker/no-falsy-error-check",
+3,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+3,
+44
+],
+[
+"no-falsy-error-check/03.ts",
+"nitpicker/no-falsy-error-check",
+1,
+35,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+36
+],
+[
+"no-falsy-error-check/04.ts",
+"nitpicker/no-falsy-error-check",
+3,
+33,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+34
+],
+[
+"no-falsy-error-check/05.ts",
+"nitpicker/no-falsy-error-check",
+4,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+4,
+44
+],
+[
+"no-falsy-error-check/06.ts",
+"nitpicker/no-falsy-error-check",
+1,
+36,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+37
+],
+[
+"no-falsy-error-check/07.ts",
+"nitpicker/no-falsy-error-check",
+3,
+45,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+46
+],
+[
+"no-falsy-error-check/08.ts",
+"nitpicker/no-falsy-error-check",
+4,
+32,
+"`typeof e === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `e !== null` to the test.",
+4,
+40
+],
+[
+"no-falsy-error-check/09.ts",
+"nitpicker/no-falsy-error-check",
+4,
+26,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+4,
+27
+],
+[
 "no-generic-name/01.ts",
 "nitpicker/no-generic-name",
 1,
@@ -4834,6 +5194,96 @@ null
 "The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
 1,
 192
+],
+[
+"no-shell-string-command/00.ts",
+"nitpicker/no-shell-string-command",
+4,
+45,
+"`sh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+82
+],
+[
+"no-shell-string-command/01.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+80
+],
+[
+"no-shell-string-command/02.ts",
+"nitpicker/no-shell-string-command",
+1,
+114,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+126
+],
+[
+"no-shell-string-command/03.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/04.ts",
+"nitpicker/no-shell-string-command",
+3,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+99
+],
+[
+"no-shell-string-command/05.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
+],
+[
+"no-shell-string-command/06.ts",
+"nitpicker/no-shell-string-command",
+1,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+99
+],
+[
+"no-shell-string-command/07.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/08.ts",
+"nitpicker/no-shell-string-command",
+3,
+48,
+"`/bin/zsh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+81
+],
+[
+"no-shell-string-command/09.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
 ],
 [
 "no-single-folder-config-lookup/03.ts",
@@ -6195,6 +6645,96 @@ null
 15
 ],
 [
+"no-unsafe-path-join/00.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+94,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+128
+],
+[
+"no-unsafe-path-join/01.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+141
+],
+[
+"no-unsafe-path-join/02.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+97,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+134
+],
+[
+"no-unsafe-path-join/03.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+103,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+139
+],
+[
+"no-unsafe-path-join/04.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
+"no-unsafe-path-join/05.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+166,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+195
+],
+[
+"no-unsafe-path-join/06.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+95,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+145
+],
+[
+"no-unsafe-path-join/07.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+111,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+140
+],
+[
+"no-unsafe-path-join/08.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+122,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+159
+],
+[
+"no-unsafe-path-join/09.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
 "no-unvalidated-schema-field/00.ts",
 "nitpicker/no-unvalidated-schema-field",
 1,
@@ -6708,6 +7248,3770 @@ null
 40
 ]
 ],
+"loggers": [
+[
+"file-name-casing/camelCase.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"camelCase.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/four_name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"four_name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/mixed/some-name.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"some-name.ts\" is not camelCase, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/snake_case.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"snake_case.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+31
+],
+[
+"file-name-casing/useThing.ts",
+"nitpicker/file-name-casing",
+1,
+1,
+"File name \"useThing.ts\" is not kebab-case, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.",
+null,
+null
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+1,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+24
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+22
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+3,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+3,
+39
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+4,
+1,
+"Fix the violation; inline ESLint disables are not allowed.",
+4,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+5,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+5,
+14
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+6,
+1,
+"Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+6,
+27
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+7,
+1,
+"Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+7,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+8,
+1,
+"Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+8,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+9,
+1,
+"Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
+9,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+10,
+1,
+"Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
+10,
+18
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+16,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+16,
+33
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+18,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+18,
+29
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+22,
+1,
+"This doc comment only restates total. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+22,
+26
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+35,
+1,
+"This doc comment only restates userName. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+38,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+42,
+1,
+"This doc comment's description is 6 lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+49,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+65,
+3,
+"This doc comment only restates width. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+65,
+20
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+69,
+3,
+"This doc comment only restates area. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+69,
+15
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+73,
+3,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+73,
+19
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+80,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+80,
+16
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+1,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+1,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+3,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+3,
+21
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+4,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+4,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-compatibility-shim",
+15,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+15,
+19
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+21,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+21,
+45
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+22,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+22,
+22
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+23,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+23,
+39
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+24,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+24,
+35
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+25,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+25,
+25
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+26,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+26,
+17
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+27,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+27,
+26
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+28,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+28,
+52
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+29,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+29,
+18
+],
+[
+"no-comments/02.js",
+"nitpicker/no-comments",
+30,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+30,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+1,
+27,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+1,
+43
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"This doc comment only restates Card. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+2,
+13
+],
+[
+"no-comments/03.tsx",
+"nitpicker/no-comments",
+3,
+34,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+3,
+50
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+1,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+1,
+28
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+4,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+7,
+4
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-comments",
+10,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+10,
+30
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-comments",
+11,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+11,
+20
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+12,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+13,
+15
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+14,
+1,
+"`alias` is a second exported name for `next`. Delete `alias` and update its callers to import `next`.",
+14,
+27
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+15,
+1,
+"`plain` is a second exported name for `value`. Delete `plain` and update its callers to import `value`.",
+15,
+28
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+17,
+1,
+"`OldShape` is a second exported name for `Shape`. Delete `OldShape` and update its callers to import `Shape`.",
+17,
+30
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+21,
+1,
+"`Paren` is a second exported name for `Shape`. Delete `Paren` and update its callers to import `Shape`.",
+21,
+29
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+24,
+10,
+"`renamed` is a second exported name for `local`. Delete `renamed` and update its callers to import `local`.",
+24,
+26
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+26,
+10,
+"`nextAgain` is a second exported name for `next`. Delete `nextAgain` and update its callers to import `next`.",
+26,
+27
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+26,
+29,
+"`quoted value` is a second exported name for `value`. Delete `quoted value` and update its callers to import `value`.",
+26,
+52
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+29,
+1,
+"`mutable` is a second exported name for `value`. Delete `mutable` and update its callers to import `value`.",
+29,
+28
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+31,
+1,
+"`kindAlias` is a second exported name for `Kind`. Delete `kindAlias` and update its callers to import `Kind`.",
+31,
+31
+],
+[
+"no-compatibility-shim/01.ts",
+"nitpicker/no-compatibility-shim",
+33,
+1,
+"`klassAlias` is a second exported name for `Klass`. Delete `klassAlias` and update its callers to import `Klass`.",
+33,
+33
+],
+[
+"no-compatibility-shim/02.js",
+"nitpicker/no-compatibility-shim",
+1,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+1,
+19
+],
+[
+"no-compatibility-shim/02.js",
+"nitpicker/no-compatibility-shim",
+3,
+1,
+"`b` is a second exported name for `a`. Delete `b` and update its callers to import `a`.",
+3,
+20
+],
+[
+"no-compatibility-shim/02.js",
+"nitpicker/no-comments",
+4,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+8,
+4
+],
+[
+"no-compatibility-shim/02.js",
+"nitpicker/no-compatibility-shim",
+4,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+8,
+4
+],
+[
+"no-compatibility-shim/03.ts",
+"nitpicker/no-compatibility-shim",
+1,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+2,
+19
+],
+[
+"no-compatibility-shim/03.ts",
+"nitpicker/no-compatibility-shim",
+4,
+1,
+"A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+5,
+18
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+1,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+4,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+4,
+36
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+5,
+1,
+"@scope/tool is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+5,
+41
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+10,
+1,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+10,
+24
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+12,
+1,
+"vitest is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+12,
+28
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+14,
+15,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+14,
+31
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+15,
+18,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+15,
+35
+],
+[
+"no-dev-dependency-in-production/app/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+16,
+19,
+"lodash is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. If this is intended, add {\"rule\":\"nitpicker/no-dev-dependency-in-production\",\"paths\":[\"no-dev-dependency-in-production/app/src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+16,
+36
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+8
+],
+[
+"no-dev-dependency-in-production/broken/src/cli.ts",
+"nitpicker/no-dev-dependency-in-production",
+2,
+9,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-dev-dependency-in-production/broken/src/index.ts",
+"nitpicker/no-dev-dependency-in-production",
+1,
+1,
+"no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
+3,
+1
+],
+[
+"no-dropped-log-arguments/00.ts",
+"nitpicker/no-dropped-log-arguments",
+3,
+1,
+"pino drops `detail`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+3,
+44
+],
+[
+"no-dropped-log-arguments/01.ts",
+"nitpicker/no-dropped-log-arguments",
+3,
+1,
+"pino drops `config`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+3,
+34
+],
+[
+"no-dropped-log-arguments/02.ts",
+"nitpicker/no-dropped-log-arguments",
+4,
+1,
+"winston drops `name`: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+4,
+30
+],
+[
+"no-dropped-log-arguments/03.ts",
+"nitpicker/no-dropped-log-arguments",
+5,
+1,
+"winston drops `'x'`: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+5,
+30
+],
+[
+"no-dropped-log-arguments/04.ts",
+"nitpicker/no-dropped-log-arguments",
+5,
+1,
+"winston drops `'x'`: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+5,
+30
+],
+[
+"no-dropped-log-arguments/05.ts",
+"nitpicker/no-dropped-log-arguments",
+3,
+1,
+"pino drops `{ a: 1 }`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+3,
+36
+],
+[
+"no-dropped-log-arguments/06.ts",
+"nitpicker/no-dropped-log-arguments",
+4,
+1,
+"winston drops `name`, `count`: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+4,
+41
+],
+[
+"no-dropped-log-arguments/07.ts",
+"nitpicker/no-dropped-log-arguments",
+3,
+1,
+"pino drops `a`, `b`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+3,
+33
+],
+[
+"no-dropped-log-arguments/08.ts",
+"nitpicker/no-dropped-log-arguments",
+3,
+1,
+"pino drops `config`, `other`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+3,
+42
+],
+[
+"no-dropped-log-arguments/09.ts",
+"nitpicker/no-dropped-log-arguments",
+5,
+1,
+"winston drops `'x'`: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+5,
+30
+],
+[
+"no-falsy-error-check/00.ts",
+"nitpicker/no-falsy-error-check",
+1,
+40,
+"`reason` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+46
+],
+[
+"no-falsy-error-check/01.ts",
+"nitpicker/no-falsy-error-check",
+1,
+39,
+"`error` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+44
+],
+[
+"no-falsy-error-check/02.ts",
+"nitpicker/no-falsy-error-check",
+3,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+3,
+44
+],
+[
+"no-falsy-error-check/03.ts",
+"nitpicker/no-falsy-error-check",
+1,
+35,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+36
+],
+[
+"no-falsy-error-check/04.ts",
+"nitpicker/no-falsy-error-check",
+3,
+33,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+34
+],
+[
+"no-falsy-error-check/05.ts",
+"nitpicker/no-falsy-error-check",
+4,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+4,
+44
+],
+[
+"no-falsy-error-check/06.ts",
+"nitpicker/no-falsy-error-check",
+1,
+36,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+37
+],
+[
+"no-falsy-error-check/07.ts",
+"nitpicker/no-falsy-error-check",
+3,
+45,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+46
+],
+[
+"no-falsy-error-check/08.ts",
+"nitpicker/no-falsy-error-check",
+4,
+32,
+"`typeof e === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `e !== null` to the test.",
+4,
+40
+],
+[
+"no-falsy-error-check/09.ts",
+"nitpicker/no-falsy-error-check",
+4,
+26,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+4,
+27
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/01.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/common.d.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"common\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+1,
+14,
+"Type name \"StringUtils\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+1,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+2,
+14,
+"Type name \"Helper\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+2,
+20
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+4,
+14,
+"Type name \"FileManager\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+4,
+25
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+5,
+18,
+"Type name \"CommonFunctions\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+5,
+33
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+6,
+13,
+"Type name \"MiscImpl\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+6,
+21
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+7,
+13,
+"Type name \"Utils2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+7,
+19
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+10,
+19,
+"Type name \"Helpers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+10,
+26
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+16,
+25,
+"Type name \"UtilsV2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+16,
+32
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+18,
+14,
+"Type name \"Manager2\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+18,
+22
+],
+[
+"no-generic-name/helpers/price.service.ts",
+"nitpicker/no-generic-name",
+19,
+14,
+"Type name \"UserManagerManagers\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+19,
+33
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"File name \"string-utils\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-generic-name/helpers/string-utils.test.ts",
+"nitpicker/no-generic-name",
+1,
+1,
+"Folder \"helpers/\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+null,
+null
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+6,
+41,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+6,
+54
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+9,
+75,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+9,
+85
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+10,
+37,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+10,
+47
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+11,
+41,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+11,
+51
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+13,
+38,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+13,
+56
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+14,
+46,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+14,
+59
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+15,
+40,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+15,
+50
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+17,
+36,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+17,
+46
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+20,
+31,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+20,
+41
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+21,
+38,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+21,
+48
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+24,
+7,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+24,
+32
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+25,
+7,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+25,
+32
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+26,
+7,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+26,
+21
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+32,
+7,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+32,
+32
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+34,
+7,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+34,
+19
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+49,
+50,
+"Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+49,
+62
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+57,
+35,
+"Do not hand-write a type guard for unknown input: parse it once at the boundary with a zod schema (schema.parse or schema.safeParse). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+57,
+45
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+61,
+8,
+"This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.",
+61,
+58
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+63,
+1,
+"This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.",
+63,
+45
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+66,
+3,
+"This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.",
+66,
+42
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+68,
+13,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+68,
+29
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+73,
+14,
+"Copy a value with `structuredClone(value)`, not `JSON.parse(JSON.stringify(value))`. An exception fits only when it is deliberate.",
+73,
+47
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+75,
+30,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+75,
+46
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+77,
+23,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+77,
+39
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+78,
+26,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+78,
+42
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+79,
+32,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+79,
+48
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+80,
+31,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+80,
+47
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+83,
+24,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+83,
+40
+],
+[
+"no-handwritten-boundary-guard/01.ts",
+"nitpicker/no-handwritten-boundary-guard",
+85,
+17,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+85,
+34
+],
+[
+"no-handwritten-boundary-guard/02.js",
+"nitpicker/no-comments",
+1,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+4,
+4
+],
+[
+"no-handwritten-boundary-guard/02.js",
+"nitpicker/no-comments",
+6,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+6,
+32
+],
+[
+"no-handwritten-boundary-guard/02.js",
+"nitpicker/no-comments",
+8,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+8,
+37
+],
+[
+"no-handwritten-boundary-guard/02.js",
+"nitpicker/no-comments",
+10,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+10,
+24
+],
+[
+"no-handwritten-boundary-guard/02.js",
+"nitpicker/no-handwritten-boundary-guard",
+12,
+16,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+12,
+32
+],
+[
+"no-interpolated-log-message/00.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+19,
+"The bunyan message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+37
+],
+[
+"no-interpolated-log-message/01.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+10,
+"The winston message is built from runtime values, so every message differs and the values cannot be searched. Pass them as metadata and keep the message constant: logger.info('loaded order', { orderId }).",
+3,
+28
+],
+[
+"no-interpolated-log-message/02.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+19,
+"The pino message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+37
+],
+[
+"no-interpolated-log-message/03.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+18,
+"The bunyan message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+38
+],
+[
+"no-interpolated-log-message/04.ts",
+"nitpicker/no-interpolated-log-message",
+4,
+10,
+"The winston message is built from runtime values, so every message differs and the values cannot be searched. Pass them as metadata and keep the message constant: logger.info('loaded order', { orderId }).",
+4,
+30
+],
+[
+"no-interpolated-log-message/05.ts",
+"nitpicker/no-interpolated-log-message",
+4,
+11,
+"The winston message is built from runtime values, so every message differs and the values cannot be searched. Pass them as metadata and keep the message constant: logger.info('loaded order', { orderId }).",
+4,
+37
+],
+[
+"no-interpolated-log-message/06.ts",
+"nitpicker/no-interpolated-log-message",
+4,
+10,
+"The winston message is built from runtime values, so every message differs and the values cannot be searched. Pass them as metadata and keep the message constant: logger.info('loaded order', { orderId }).",
+4,
+28
+],
+[
+"no-interpolated-log-message/07.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+10,
+"The bunyan message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+28
+],
+[
+"no-interpolated-log-message/08.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+16,
+"The pino message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+30
+],
+[
+"no-interpolated-log-message/09.ts",
+"nitpicker/no-interpolated-log-message",
+3,
+11,
+"The pino message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+3,
+19
+],
+[
+"no-module-level-mutable-state/04.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/11.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/12.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'counters' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+46
+],
+[
+"no-module-level-mutable-state/13.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/14.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'lookup' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/15.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'buffer' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/16.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+22
+],
+[
+"no-module-level-mutable-state/17.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+43
+],
+[
+"no-module-level-mutable-state/18.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'http' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+11
+],
+[
+"no-module-level-mutable-state/19.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'table' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/20.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+19
+],
+[
+"no-module-level-mutable-state/21.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'listeners' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+16
+],
+[
+"no-module-level-mutable-state/22.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'items' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/23.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'config' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/24.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/26.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 't' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+37
+],
+[
+"no-module-level-mutable-state/27.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'u' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+27
+],
+[
+"no-repeated-string-literal/00.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+100
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+77,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+94
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+109,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+126
+],
+[
+"no-repeated-string-literal/02.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+47,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+64
+],
+[
+"no-repeated-string-literal/03.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+98
+],
+[
+"no-repeated-string-literal/04.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+98,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+113
+],
+[
+"no-repeated-string-literal/05.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+104,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+119
+],
+[
+"no-repeated-string-literal/06.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+108,
+"The string \"error\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+115
+],
+[
+"no-repeated-string-literal/07.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+127,
+"The string \"always\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+135
+],
+[
+"no-repeated-string-literal/08.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+81,
+"The string \"alpha beta\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+93
+],
+[
+"no-repeated-string-literal/09.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+152,
+"The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+192
+],
+[
+"no-shell-string-command/00.ts",
+"nitpicker/no-shell-string-command",
+4,
+45,
+"`sh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+82
+],
+[
+"no-shell-string-command/01.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+80
+],
+[
+"no-shell-string-command/02.ts",
+"nitpicker/no-shell-string-command",
+1,
+114,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+126
+],
+[
+"no-shell-string-command/03.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/04.ts",
+"nitpicker/no-shell-string-command",
+3,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+99
+],
+[
+"no-shell-string-command/05.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
+],
+[
+"no-shell-string-command/06.ts",
+"nitpicker/no-shell-string-command",
+1,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+99
+],
+[
+"no-shell-string-command/07.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/08.ts",
+"nitpicker/no-shell-string-command",
+3,
+48,
+"`/bin/zsh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+81
+],
+[
+"no-shell-string-command/09.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
+],
+[
+"no-single-folder-config-lookup/03.ts",
+"nitpicker/no-repeated-string-literal",
+2,
+34,
+"The string \"tsconfig.json\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+2,
+49
+],
+[
+"no-single-folder-config-lookup/09.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/11.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/12.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/13.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+81
+],
+[
+"no-single-folder-config-lookup/14.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+84
+],
+[
+"no-single-folder-config-lookup/15.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+60
+],
+[
+"no-single-folder-config-lookup/16.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+33,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+85
+],
+[
+"no-single-folder-config-lookup/17.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+82
+],
+[
+"no-single-folder-config-lookup/18.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+106,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+122
+],
+[
+"no-single-folder-config-lookup/19.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+97
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+52,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+111
+],
+[
+"no-single-folder-config-lookup/21.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+88
+],
+[
+"no-single-folder-config-lookup/22.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+28,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+64
+],
+[
+"no-single-folder-config-lookup/23.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+68
+],
+[
+"no-single-folder-config-lookup/24.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/25.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+24,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+65
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+37,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+100
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+99
+],
+[
+"no-single-folder-config-lookup/27.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+31,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+67
+],
+[
+"no-single-folder-config-lookup/28.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+52
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+7,
+3,
+"Optional `item` and `items` are two ways to pass the same data. Keep `items` and pass a single item as a one-element array.",
+7,
+18
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+9,
+3,
+"Optional `child` and `children` are two ways to pass the same data. Keep `children` and pass a single item as a one-element array.",
+9,
+30
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+11,
+3,
+"Optional `index` and `indexes` are two ways to pass the same data. Keep `indexes` and pass a single item as a one-element array.",
+11,
+27
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+12,
+3,
+"Optional `index` and `indices` are two ways to pass the same data. Keep `indices` and pass a single item as a one-element array.",
+12,
+35
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+14,
+3,
+"Optional `entry` and `entries` are two ways to pass the same data. Keep `entries` and pass a single item as a one-element array.",
+14,
+29
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+16,
+3,
+"Optional `value` and `values` are two ways to pass the same data. Keep `values` and pass a single item as a one-element array.",
+16,
+21
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+18,
+44,
+"Optional `tag` and `tags` are two ways to pass the same data. Keep `tags` and pass a single item as a one-element array.",
+18,
+59
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+18,
+77,
+"Optional `box` and `boxes` are two ways to pass the same data. Keep `boxes` and pass a single item as a one-element array.",
+18,
+90
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+19,
+47,
+"Optional `id` and `ids` are two ways to pass the same data. Keep `ids` and pass a single item as a one-element array.",
+19,
+62
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+20,
+32,
+"Optional `name` and `names` are two ways to pass the same data. Keep `names` and pass a single item as a one-element array.",
+20,
+48
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+24,
+35,
+"Optional `id` and `ids` are two ways to pass the same data. Keep `ids` and pass a single item as a one-element array.",
+24,
+49
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+24,
+72,
+"Optional `person` and `people` are two ways to pass the same data. Keep `people` and pass a single item as a one-element array.",
+24,
+89
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+25,
+40,
+"Optional `query` and `queries` are two ways to pass the same data. Keep `queries` and pass a single item as a one-element array.",
+25,
+58
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+27,
+19,
+"Optional `row` and `rows` are two ways to pass the same data. Keep `rows` and pass a single item as a one-element array.",
+27,
+31
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+30,
+44,
+"Optional `city` and `cities` are two ways to pass the same data. Keep `cities` and pass a single item as a one-element array.",
+30,
+66
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+32,
+30,
+"Optional `key` and `keys` are two ways to pass the same data. Keep `keys` and pass a single item as a one-element array.",
+32,
+45
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+34,
+41,
+"Optional `word` and `words` are two ways to pass the same data. Keep `words` and pass a single item as a one-element array.",
+34,
+57
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+35,
+47,
+"Optional `title` and `titles` are two ways to pass the same data. Keep `titles` and pass a single item as a one-element array.",
+35,
+64
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+36,
+59,
+"Optional `tag` and `tags` are two ways to pass the same data. Keep `tags` and pass a single item as a one-element array.",
+36,
+74
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+40,
+36,
+"Optional `mouse` and `mice` are two ways to pass the same data. Keep `mice` and pass a single item as a one-element array.",
+40,
+46
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+44,
+39,
+"Optional `analysis` and `analyses` are two ways to pass the same data. Keep `analyses` and pass a single item as a one-element array.",
+44,
+53
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+53,
+3,
+"Optional `user` and `users` are two ways to pass the same data. Keep `users` and pass a single item as a one-element array.",
+53,
+40
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+55,
+3,
+"Optional `tag` and `tags` are two ways to pass the same data. Keep `tags` and pass a single item as a one-element array.",
+55,
+45
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+57,
+3,
+"Optional `city` and `cities` are two ways to pass the same data. Keep `cities` and pass a single item as a one-element array.",
+57,
+56
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+61,
+59,
+"Optional `party` and `parties` are two ways to pass the same data. Keep `parties` and pass a single item as a one-element array.",
+61,
+99
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+62,
+62,
+"Optional `ox` and `oxes` are two ways to pass the same data. Keep `oxes` and pass a single item as a one-element array.",
+62,
+107
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+65,
+40,
+"Optional `tile` and `tiles` are two ways to pass the same data. Keep `tiles` and pass a single item as a one-element array.",
+65,
+56
+],
+[
+"no-singular-and-plural-prop/01.tsx",
+"nitpicker/no-singular-and-plural-prop",
+68,
+61,
+"Optional `sheet` and `sheets` are two ways to pass the same data. Keep `sheets` and pass a single item as a one-element array.",
+68,
+101
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+1,
+24,
+"`on` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+1,
+36
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+1,
+38,
+"`off` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+1,
+62
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+1,
+109,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+1,
+130
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+4,
+29,
+"`value` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+4,
+52
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+4,
+53,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+4,
+83
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+5,
+27,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+5,
+59
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+8,
+25,
+"`flag` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+8,
+55
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+8,
+57,
+"`other` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+8,
+85
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+10,
+3,
+"`enabled` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+10,
+21
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+11,
+3,
+"`hidden` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+11,
+34
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+12,
+3,
+"`this member` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+12,
+22
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+13,
+3,
+"`computed` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+13,
+24
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+14,
+32,
+"`visible` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+14,
+49
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+14,
+58,
+"`shown` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+14,
+84
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+15,
+7,
+"`value` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+15,
+22
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+16,
+11,
+"`value` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+16,
+37
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+21,
+3,
+"`enabled` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+21,
+30
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+24,
+17,
+"`fill` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+24,
+31
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+28,
+3,
+"`pressed` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+28,
+32
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+33,
+3,
+"`verbose` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+33,
+21
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+34,
+9,
+"`flag` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+34,
+23
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+34,
+24,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+34,
+40
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+35,
+10,
+"`flag` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+35,
+24
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+35,
+26,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+35,
+57
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+39,
+19,
+"`a` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+39,
+30
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+39,
+32,
+"`b` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+39,
+55
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+41,
+34,
+"`a` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+41,
+45
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+41,
+46,
+"The return value is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+41,
+67
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+43,
+33,
+"`on` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+43,
+45
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-comments",
+44,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+44,
+31
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-comments",
+46,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+48,
+4
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-comments",
+50,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+50,
+24
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-comments",
+52,
+1,
+"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+53,
+29
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-comments",
+58,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+58,
+30
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+60,
+10,
+"`a` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+60,
+21
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+60,
+44,
+"`b` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+60,
+62
+],
+[
+"no-tri-state-boolean/01.ts",
+"nitpicker/no-tri-state-boolean",
+61,
+25,
+"`c` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+61,
+36
+],
+[
+"no-tri-state-boolean/02.tsx",
+"nitpicker/no-tri-state-boolean",
+3,
+31,
+"`selected` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
+3,
+49
+],
+[
+"no-undefined-only-env-check/10.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'map' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+17
+],
+[
+"no-undefined-only-env-check/11.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/12.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-undefined-only-env-check/13.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/14.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/15.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/16.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+29,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+62
+],
+[
+"no-undefined-only-env-check/17.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/18.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+44
+],
+[
+"no-undefined-only-env-check/19.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/20.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/21.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/22.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+74
+],
+[
+"no-undefined-only-env-check/23.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/24.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `VITE_API` for a value, not only for `undefined`: `VITE_API=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.VITE_API)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/25.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+49
+],
+[
+"no-undefined-only-env-check/26.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/27.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/28.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/29.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+67
+],
+[
+"no-undefined-only-env-check/30.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Write `process.env.NEXT_PUBLIC_API || fallback`: `NEXT_PUBLIC_API=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/31.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/32.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+61
+],
+[
+"no-undefined-only-env-check/33.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+23,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+50
+],
+[
+"no-undefined-only-env-check/34.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'App.tsx' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'components/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/composition-root/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'b.ts' sits directly in a feature folder, which holds only its public index.ts besides domain/ and adapters/ (and ui/ for components in a React project). Move it into domain/ if it is pure logic or adapters/ if it does I/O. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'web/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'lib/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/main.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'x.ts' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unsafe-path-join/00.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+94,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+128
+],
+[
+"no-unsafe-path-join/01.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+141
+],
+[
+"no-unsafe-path-join/02.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+97,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+134
+],
+[
+"no-unsafe-path-join/03.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+103,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+139
+],
+[
+"no-unsafe-path-join/04.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
+"no-unsafe-path-join/05.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+166,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+195
+],
+[
+"no-unsafe-path-join/06.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+95,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+145
+],
+[
+"no-unsafe-path-join/07.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+111,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+140
+],
+[
+"no-unsafe-path-join/08.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+122,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+159
+],
+[
+"no-unsafe-path-join/09.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
+"no-unvalidated-schema-field/00.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+120,
+"additionalProperties: {} lets unknown keys through unvalidated. Use additionalProperties: false, which rejects unknown keys (removeAdditional on the Ajv instance drops them instead). An exception fits only when the extra keys are genuinely opaque.",
+1,
+144
+],
+[
+"no-unvalidated-schema-field/02.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+54,
+"@Allow() alone lets any value of this field through unchecked. Validate the field in the schema, e.g. @IsString() @MinLength(1) or @IsEmail(). An exception fits only when the field is genuinely opaque.",
+1,
+80
+],
+[
+"no-unvalidated-schema-field/03.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+106,
+"@IsOptional() alone lets any value of this field through unchecked. Validate the field in the schema, e.g. @IsString() @MinLength(1) or @IsEmail(). An exception fits only when the field is genuinely opaque.",
+1,
+147
+],
+[
+"no-unvalidated-schema-field/04.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+59,
+"@IsDefined() alone lets any value of this field through unchecked. Validate the field in the schema, e.g. @IsString() @MinLength(1) or @IsEmail(). An exception fits only when the field is genuinely opaque.",
+1,
+97
+],
+[
+"no-unvalidated-schema-field/05.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+70,
+"The type unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. string & tags.MinLength<1> or string & tags.Format<'email'>. An exception fits only when the field is genuinely opaque.",
+1,
+84
+],
+[
+"no-unvalidated-schema-field/05.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+85,
+"The type any[] lets any value of this field through unchecked. Validate the field in the schema, e.g. string & tags.MinLength<1> or string & tags.Format<'email'>. An exception fits only when the field is genuinely opaque.",
+1,
+96
+],
+[
+"no-unvalidated-schema-field/06.tsx",
+"nitpicker/no-unvalidated-schema-field",
+1,
+54,
+"The type Record<string, unknown> lets any value of this field through unchecked. Validate the field in the schema, e.g. string & tags.MinLength<1> or string & tags.Format<'email'>. An exception fits only when the field is genuinely opaque.",
+1,
+84
+],
+[
+"no-unvalidated-schema-field/07.tsx",
+"nitpicker/no-unvalidated-schema-field",
+1,
+54,
+"The type unknown | null lets any value of this field through unchecked. Validate the field in the schema, e.g. string & tags.MinLength<1> or string & tags.Format<'email'>. An exception fits only when the field is genuinely opaque.",
+1,
+77
+],
+[
+"no-unvalidated-schema-field/09.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+48,
+".passthrough() lets unknown keys through unvalidated. Use z.object({...}), which drops unknown keys, or z.strictObject({...}) to reject them. An exception fits only when the extra keys are genuinely opaque.",
+1,
+93
+],
+[
+"no-unvalidated-schema-field/09.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+65,
+"z.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. z.string().trim().min(1) or z.email(). An exception fits only when the field is genuinely opaque.",
+1,
+76
+],
+[
+"no-unvalidated-schema-field/10.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+70,
+"v.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+77
+],
+[
+"no-unvalidated-schema-field/11.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+46,
+".unknown() lets unknown keys through unvalidated. Use Joi.object({...}) as it is, which rejects unknown keys, or name the extra keys. An exception fits only when the extra keys are genuinely opaque.",
+1,
+87
+],
+[
+"no-unvalidated-schema-field/11.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+65,
+"Joi.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Joi.string().trim().min(1) or Joi.any().valid(...) or Joi.any().custom(...). An exception fits only when the field is genuinely opaque.",
+1,
+74
+],
+[
+"no-unvalidated-schema-field/12.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+62,
+"Joi.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Joi.string().trim().min(1) or Joi.any().valid(...) or Joi.any().custom(...). An exception fits only when the field is genuinely opaque.",
+1,
+71
+],
+[
+"no-unvalidated-schema-field/13.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+78,
+"any() lets any value of this field through unchecked. Validate the field in the schema, e.g. nonempty(string()) or refine(string(), ...). An exception fits only when the field is genuinely opaque.",
+1,
+83
+],
+[
+"no-unvalidated-schema-field/14.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+82,
+"Type.Unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. Type.String({ minLength: 1 }) or Type.String({ format: 'email' }). An exception fits only when the field is genuinely opaque.",
+1,
+96
+],
+[
+"no-unvalidated-schema-field/17.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+55,
+"v.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+66
+],
+[
+"no-unvalidated-schema-field/17.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+71,
+"v.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+78
+],
+[
+"no-unvalidated-schema-field/18.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+76,
+"v.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+95
+],
+[
+"no-unvalidated-schema-field/19.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+55,
+"v.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+84
+],
+[
+"no-unvalidated-schema-field/19.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+89,
+"v.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.pipe(v.string(), v.trim(), v.minLength(1)) or v.pipe(v.string(), v.email()). An exception fits only when the field is genuinely opaque.",
+1,
+123
+],
+[
+"no-unvalidated-schema-field/20.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+41,
+"v.looseObject() lets unknown keys through unvalidated. Use v.object({...}), which drops unknown keys, or v.strictObject({...}) to reject them. An exception fits only when the extra keys are genuinely opaque.",
+1,
+73
+],
+[
+"no-unvalidated-schema-field/21.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+41,
+"v.objectWithRest(..., v.unknown()) lets unknown keys through unvalidated. Use v.object({...}), which drops unknown keys, or v.strictObject({...}) to reject them. An exception fits only when the extra keys are genuinely opaque.",
+1,
+89
+],
+[
+"no-unvalidated-schema-field/23.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+55,
+"yup.mixed() lets any value of this field through unchecked. Validate the field in the schema, e.g. yup.string().trim().required() or mixed().oneOf([...]) or mixed().test(...). An exception fits only when the field is genuinely opaque.",
+1,
+77
+],
+[
+"no-unvalidated-schema-field/24.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+75,
+"yup.mixed() lets any value of this field through unchecked. Validate the field in the schema, e.g. yup.string().trim().required() or mixed().oneOf([...]) or mixed().test(...). An exception fits only when the field is genuinely opaque.",
+1,
+94
+],
+[
+"no-unvalidated-schema-field/25.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+50,
+"Joi.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Joi.string().trim().min(1) or Joi.any().valid(...) or Joi.any().custom(...). An exception fits only when the field is genuinely opaque.",
+1,
+70
+],
+[
+"no-unvalidated-schema-field/25.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+75,
+"Joi.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Joi.string().trim().min(1) or Joi.any().valid(...) or Joi.any().custom(...). An exception fits only when the field is genuinely opaque.",
+1,
+103
+],
+[
+"no-unvalidated-schema-field/26.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+57,
+"Joi.any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Joi.string().trim().min(1) or Joi.any().valid(...) or Joi.any().custom(...). An exception fits only when the field is genuinely opaque.",
+1,
+78
+],
+[
+"no-unvalidated-schema-field/27.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+34,
+".unknown() lets unknown keys through unvalidated. Use Joi.object({...}) as it is, which rejects unknown keys, or name the extra keys. An exception fits only when the extra keys are genuinely opaque.",
+1,
+75
+],
+[
+"no-unvalidated-schema-field/28.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+34,
+".unknown() lets unknown keys through unvalidated. Use Joi.object({...}) as it is, which rejects unknown keys, or name the extra keys. An exception fits only when the extra keys are genuinely opaque.",
+1,
+79
+],
+[
+"no-unvalidated-schema-field/29.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+34,
+".pattern(key, Joi.any()) lets unknown keys through unvalidated. Use Joi.object({...}) as it is, which rejects unknown keys, or name the extra keys. An exception fits only when the extra keys are genuinely opaque.",
+1,
+79
+],
+[
+"no-unvalidated-schema-field/30.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+34,
+"allowUnknown: true lets unknown keys through unvalidated. Use Joi.object({...}) as it is, which rejects unknown keys, or name the extra keys. An exception fits only when the extra keys are genuinely opaque.",
+1,
+95
+],
+[
+"no-unvalidated-schema-field/32.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+70,
+"Type.Unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. Type.String({ minLength: 1 }) or Type.String({ format: 'email' }). An exception fits only when the field is genuinely opaque.",
+1,
+84
+],
+[
+"no-unvalidated-schema-field/32.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+89,
+"Type.Any() lets any value of this field through unchecked. Validate the field in the schema, e.g. Type.String({ minLength: 1 }) or Type.String({ format: 'email' }). An exception fits only when the field is genuinely opaque.",
+1,
+114
+],
+[
+"no-unvalidated-schema-field/33.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+56,
+"Type.Unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. Type.String({ minLength: 1 }) or Type.String({ format: 'email' }). An exception fits only when the field is genuinely opaque.",
+1,
+98
+],
+[
+"no-unvalidated-schema-field/34.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+53,
+"additionalProperties: true or an unchecked schema lets unknown keys through unvalidated. Use Type.Object({...}) without additionalProperties, which Value.Parse cleans of unknown keys, or additionalProperties: false to reject them. An exception fits only when the extra keys are genuinely opaque.",
+1,
+118
+],
+[
+"no-unvalidated-schema-field/35.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+51,
+"t.unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. t.string with a refinement or a branded codec. An exception fits only when the field is genuinely opaque.",
+1,
+60
+],
+[
+"no-unvalidated-schema-field/35.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+65,
+"t.any lets any value of this field through unchecked. Validate the field in the schema, e.g. t.string with a refinement or a branded codec. An exception fits only when the field is genuinely opaque.",
+1,
+79
+],
+[
+"no-unvalidated-schema-field/36.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+79,
+"t.unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. t.string with a refinement or a branded codec. An exception fits only when the field is genuinely opaque.",
+1,
+86
+],
+[
+"no-unvalidated-schema-field/37.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+91,
+"any() lets any value of this field through unchecked. Validate the field in the schema, e.g. nonempty(string()) or refine(string(), ...). An exception fits only when the field is genuinely opaque.",
+1,
+96
+],
+[
+"no-unvalidated-schema-field/37.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+101,
+"unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. nonempty(string()) or refine(string(), ...). An exception fits only when the field is genuinely opaque.",
+1,
+120
+],
+[
+"no-unvalidated-schema-field/37.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+145,
+"any() lets any value of this field through unchecked. Validate the field in the schema, e.g. nonempty(string()) or refine(string(), ...). An exception fits only when the field is genuinely opaque.",
+1,
+150
+],
+[
+"no-unvalidated-schema-field/38.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+75,
+"Unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. String.withConstraint(...) or a literal union. An exception fits only when the field is genuinely opaque.",
+1,
+93
+],
+[
+"no-unvalidated-schema-field/38.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+120,
+"Unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. String.withConstraint(...) or a literal union. An exception fits only when the field is genuinely opaque.",
+1,
+127
+],
+[
+"no-unvalidated-schema-field/39.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+63,
+"Schema.Unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. Schema.NonEmptyTrimmedString or Schema.String.pipe(Schema.pattern(...)). An exception fits only when the field is genuinely opaque.",
+1,
+77
+],
+[
+"no-unvalidated-schema-field/39.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+82,
+"Schema.Any lets any value of this field through unchecked. Validate the field in the schema, e.g. Schema.NonEmptyTrimmedString or Schema.String.pipe(Schema.pattern(...)). An exception fits only when the field is genuinely opaque.",
+1,
+109
+],
+[
+"no-unvalidated-schema-field/39.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+114,
+"Schema.Unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. Schema.NonEmptyTrimmedString or Schema.String.pipe(Schema.pattern(...)). An exception fits only when the field is genuinely opaque.",
+1,
+174
+],
+[
+"no-unvalidated-schema-field/40.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+61,
+"Schema.Unknown lets any value of this field through unchecked. Validate the field in the schema, e.g. Schema.NonEmptyTrimmedString or Schema.String.pipe(Schema.pattern(...)). An exception fits only when the field is genuinely opaque.",
+1,
+79
+],
+[
+"no-unvalidated-schema-field/41.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+44,
+"A Struct index signature of Schema.Unknown or Schema.Any lets unknown keys through unvalidated. Use Schema.Struct({...}) without the index signature, which drops unknown keys on decode, or a Record whose value schema validates. An exception fits only when the extra keys are genuinely opaque.",
+1,
+141
+],
+[
+"no-unvalidated-schema-field/42.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+62,
+"v.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.string().assert((value) => value.length > 0). An exception fits only when the field is genuinely opaque.",
+1,
+84
+],
+[
+"no-unvalidated-schema-field/42.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+89,
+"v.unknown() lets any value of this field through unchecked. Validate the field in the schema, e.g. v.string().assert((value) => value.length > 0). An exception fits only when the field is genuinely opaque.",
+1,
+109
+],
+[
+"no-unvalidated-schema-field/43.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+48,
+".rest(v.unknown()) lets unknown keys through unvalidated. Use v.object({...}), which rejects unknown keys, or .rest() with a validating schema. An exception fits only when the extra keys are genuinely opaque.",
+1,
+93
+],
+[
+"no-unvalidated-schema-field/44.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+53,
+"\"unknown\" lets any value of this field through unchecked. Validate the field in the schema, e.g. \"string > 0\" or \"string.email\". An exception fits only when the field is genuinely opaque.",
+1,
+62
+],
+[
+"no-unvalidated-schema-field/44.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+70,
+"\"any\" lets any value of this field through unchecked. Validate the field in the schema, e.g. \"string > 0\" or \"string.email\". An exception fits only when the field is genuinely opaque.",
+1,
+75
+],
+[
+"no-unvalidated-schema-field/44.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+80,
+"\"unknown[]\" lets any value of this field through unchecked. Validate the field in the schema, e.g. \"string > 0\" or \"string.email\". An exception fits only when the field is genuinely opaque.",
+1,
+91
+],
+[
+"no-unvalidated-schema-field/45.ts",
+"nitpicker/no-unvalidated-schema-field",
+1,
+63,
+"\"unknown\" lets any value of this field through unchecked. Validate the field in the schema, e.g. \"string > 0\" or \"string.email\". An exception fits only when the field is genuinely opaque.",
+1,
+72
+]
+],
 "suppressions-only": [
 [
 "file-name-casing/alpha-one.ts",
@@ -7149,6 +11453,96 @@ null
 "no-dev-dependency-in-production/broken/package.json is not a JSON object, so imports cannot be checked against its dependencies. Fix the file.",
 3,
 1
+],
+[
+"no-falsy-error-check/00.ts",
+"nitpicker/no-falsy-error-check",
+1,
+40,
+"`reason` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+46
+],
+[
+"no-falsy-error-check/01.ts",
+"nitpicker/no-falsy-error-check",
+1,
+39,
+"`error` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+44
+],
+[
+"no-falsy-error-check/02.ts",
+"nitpicker/no-falsy-error-check",
+3,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+3,
+44
+],
+[
+"no-falsy-error-check/03.ts",
+"nitpicker/no-falsy-error-check",
+1,
+35,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+36
+],
+[
+"no-falsy-error-check/04.ts",
+"nitpicker/no-falsy-error-check",
+3,
+33,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+34
+],
+[
+"no-falsy-error-check/05.ts",
+"nitpicker/no-falsy-error-check",
+4,
+34,
+"`typeof err === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `err !== null` to the test.",
+4,
+44
+],
+[
+"no-falsy-error-check/06.ts",
+"nitpicker/no-falsy-error-check",
+1,
+36,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+1,
+37
+],
+[
+"no-falsy-error-check/07.ts",
+"nitpicker/no-falsy-error-check",
+3,
+45,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+3,
+46
+],
+[
+"no-falsy-error-check/08.ts",
+"nitpicker/no-falsy-error-check",
+4,
+32,
+"`typeof e === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `e !== null` to the test.",
+4,
+40
+],
+[
+"no-falsy-error-check/09.ts",
+"nitpicker/no-falsy-error-check",
+4,
+26,
+"`e` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+4,
+27
 ],
 [
 "no-generic-name/01.ts",
@@ -7905,6 +12299,96 @@ null
 "The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
 1,
 192
+],
+[
+"no-shell-string-command/00.ts",
+"nitpicker/no-shell-string-command",
+4,
+45,
+"`sh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+82
+],
+[
+"no-shell-string-command/01.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+80
+],
+[
+"no-shell-string-command/02.ts",
+"nitpicker/no-shell-string-command",
+1,
+114,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+126
+],
+[
+"no-shell-string-command/03.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/04.ts",
+"nitpicker/no-shell-string-command",
+3,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+99
+],
+[
+"no-shell-string-command/05.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
+],
+[
+"no-shell-string-command/06.ts",
+"nitpicker/no-shell-string-command",
+1,
+52,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+1,
+99
+],
+[
+"no-shell-string-command/07.ts",
+"nitpicker/no-shell-string-command",
+3,
+45,
+"`cmd.exe /c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+74
+],
+[
+"no-shell-string-command/08.ts",
+"nitpicker/no-shell-string-command",
+3,
+48,
+"`/bin/zsh -c` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+3,
+81
+],
+[
+"no-shell-string-command/09.ts",
+"nitpicker/no-shell-string-command",
+4,
+43,
+"A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+4,
+59
 ],
 [
 "no-single-folder-config-lookup/03.ts",
@@ -8994,6 +13478,96 @@ null
 "Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
 3,
 15
+],
+[
+"no-unsafe-path-join/00.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+94,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+128
+],
+[
+"no-unsafe-path-join/01.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+141
+],
+[
+"no-unsafe-path-join/02.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+97,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+134
+],
+[
+"no-unsafe-path-join/03.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+103,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+139
+],
+[
+"no-unsafe-path-join/04.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
+],
+[
+"no-unsafe-path-join/05.ts",
+"nitpicker/no-unsafe-path-join",
+4,
+166,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+4,
+195
+],
+[
+"no-unsafe-path-join/06.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+95,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+145
+],
+[
+"no-unsafe-path-join/07.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+111,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+140
+],
+[
+"no-unsafe-path-join/08.ts",
+"nitpicker/no-unsafe-path-join",
+1,
+122,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+1,
+159
+],
+[
+"no-unsafe-path-join/09.ts",
+"nitpicker/no-unsafe-path-join",
+3,
+104,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+3,
+161
 ],
 [
 "no-unvalidated-schema-field/00.ts",
