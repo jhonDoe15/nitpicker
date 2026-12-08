@@ -102,14 +102,36 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
     Loaded { rules, problems }
 }
 
-/// `check-rules <file or folder>...`: prints each problem as `file:line:column: message` and exits 2 when there is
-/// one, else prints how many rules it read and exits 0.
+/// What a caller needs to know of a rule to run it and report its findings.
+fn described(file: &str, rule: &Rule) -> serde_json::Value {
+    let severity = match rule.severity {
+        rule::Severity::Error => "error",
+        rule::Severity::Warning => "warning",
+    };
+    serde_json::json!({
+        "file": file,
+        "id": rule.id,
+        "language": rule.language.name(),
+        "severity": severity,
+        "labels": rule.labels,
+    })
+}
+
+/// `check-rules [--json] <file or folder>...`: prints each problem as `file:line:column: message` and exits 2 when
+/// there is one, else prints how many rules it read and exits 0. With `--json` it also prints, when there is no
+/// problem, one JSON array of the rules: file, id, language, severity and labels.
 pub fn check_rules(args: &[String]) {
+    let json = args.first().is_some_and(|arg| arg == "--json");
+    let args = if json { &args[1..] } else { args };
     if args.is_empty() || args.iter().any(|arg| arg == "--help") {
-        eprintln!("usage: nitpicker-engine check-rules <rule file or folder>...");
+        eprintln!("usage: nitpicker-engine check-rules [--json] <rule file or folder>...");
         std::process::exit(if args.is_empty() { 2 } else { 0 });
     }
     let loaded = load(&args.iter().map(PathBuf::from).collect::<Vec<_>>());
+    if json && loaded.problems.is_empty() {
+        let rules = loaded.rules.iter().map(|(file, rule)| described(file, rule)).collect();
+        println!("{}", serde_json::Value::Array(rules));
+    }
     for problem in &loaded.problems {
         println!("{problem}");
     }

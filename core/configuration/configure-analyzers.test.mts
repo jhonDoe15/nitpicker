@@ -237,6 +237,19 @@ describe('analyzer timeouts', () => {
     );
   });
 
+  it('knows custom-rules in TypeScript and JavaScript projects with no rule files', () => {
+    const configured = configureAnalyzers(
+      packageAnalyzers,
+      { disable: ['custom-rules'], analyzerTimeoutMinutes: { 'custom-rules': 5 } },
+      resolveHeadPolicy({}),
+    );
+
+    expect(configured.map(({ name }) => name)).not.toContain('custom-rules');
+    expect(() =>
+      configureAnalyzers(goAnalyzers(), { preset: 'go', disable: ['custom-rules'] }, undefined),
+    ).toThrow(/"disable" names unknown analyzers: custom-rules/);
+  });
+
   it('is left out of the overrides that make up the policy hash', () => {
     expect(
       describeConfigOverrides({ analyzerTimeoutMinutes: { java: 60 }, disable: ['crap'] }),

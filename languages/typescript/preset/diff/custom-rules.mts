@@ -1,0 +1,41 @@
+import type { QualityCheck } from '../checks/typed/check-types.mts';
+import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
+import type { PackageAnalyzer } from './typed/analyzer-types.mts';
+import { createQualityAreaCheckAnalyzer, SOURCE_INPUTS } from './configured-analyzers.mts';
+import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
+
+const RUNNER_FILES = [
+  'languages/typescript/adapters/quality-areas/runners/custom-rules/custom-rules.mjs',
+  'shared/custom-rules/rule-files.mjs',
+  'shared/engine/engine-binary.mjs',
+];
+
+const CUSTOM_RULES_CHECK: QualityCheck = {
+  name: CUSTOM_RULES_ANALYZER,
+  kind: CUSTOM_RULES_ANALYZER,
+  version: '1',
+  exclusions: [],
+  shardWeight: 2,
+  configurationFiles: RUNNER_FILES,
+};
+
+/** Adds the analyzer that runs the project's rule files when the head policy found any. */
+export function applyCustomRules(
+  analyzers: readonly PackageAnalyzer[],
+  headPolicy: HeadPolicyFile | undefined,
+): readonly PackageAnalyzer[] {
+  const customRules = fieldOf(headPolicy, 'customRules');
+  const sources = textsOf(fieldOf(customRules, 'sources'));
+  if (sources.length === 0 || analyzers.some(({ name }) => name === CUSTOM_RULES_ANALYZER)) {
+    return analyzers;
+  }
+  const digest = textOf(fieldOf(customRules, 'digest'));
+  const analyzer: PackageAnalyzer = {
+    ...createQualityAreaCheckAnalyzer(CUSTOM_RULES_CHECK, ['--rules-digest', digest]),
+    requiresDependencies: false,
+    inputs: SOURCE_INPUTS,
+    resolveVersion: () => CUSTOM_RULES_CHECK.version,
+  };
+  return [...analyzers, analyzer];
+}

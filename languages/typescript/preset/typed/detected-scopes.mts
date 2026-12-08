@@ -8,12 +8,21 @@ import { stylingApproachFor } from '../eslint-config/react/react-styling.mts';
 import { resolveLayoutFor } from '../layout.mts';
 import { markedGeneratedFiles } from '../layout/generated-files.mts';
 import type { HeadPolicyFile, ScopeSettings } from './head-policy-types.mts';
+import { customRulesFact } from '../../../../shared/custom-rules/rule-files.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
-export function withDetectedScopes(policy: HeadPolicyFile, projectRoot: string): Fields {
+export function withDetectedScopes(
+  policy: HeadPolicyFile,
+  projectRoot: string,
+  customRules: readonly string[] | undefined,
+): Fields {
   const generatedFiles = markedGeneratedFiles(projectRoot);
-  return { generatedFiles, ...detectedScopes({ ...policy, generatedFiles }, projectRoot) };
+  return {
+    generatedFiles,
+    ...detectedScopes({ ...policy, generatedFiles }, projectRoot),
+    ...customRulesFact(projectRoot, customRules),
+  };
 }
 
 function detectedScope(

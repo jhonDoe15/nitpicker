@@ -49,6 +49,8 @@ when there is one. It refuses unknown keys, node kinds that are not ESTree (Type
 names (`src/custom/language/estree-fields.txt`, `tests/rules/pmd-node-names.txt`), fields a kind does not have,
 patterns that do not parse, regular expressions and XPath queries that do not compile, `ref`s with no `define`, cycles
 in `define`, metavariables in `message`, `where` or `report` that no pattern captures, and two rules with one id.
+With `--json` first and no problem, it prints one JSON line listing each rule's file, id, language, severity and
+labels; nitpicker's `custom-rules` analyzer reads that, then runs `typescript-lint --custom-rules` on the project.
 
 ```yaml
 id: no-axios-without-timeout
