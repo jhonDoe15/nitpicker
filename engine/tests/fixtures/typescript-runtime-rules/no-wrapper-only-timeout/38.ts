@@ -1,0 +1,1 @@
+import { execa } from 'execa'; await execa('yarn', ['run', 'build'], { timeout: 1000 });

@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execFileSync('./gradlew', ['check'], { timeout: 60_000 });

@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execSync('curl "https://x/?a=1&b=2"', { timeout: 5000 });

@@ -1962,6 +1962,114 @@
   53
  ],
  [
+  "no-wrapper-only-timeout/27.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `gradlew.bat`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  157
+ ],
+ [
+  "no-wrapper-only-timeout/28.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `npm`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  144
+ ],
+ [
+  "no-wrapper-only-timeout/29.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `pnpm`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  166
+ ],
+ [
+  "no-wrapper-only-timeout/30.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  148
+ ],
+ [
+  "no-wrapper-only-timeout/31.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `./scripts/build.sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  153
+ ],
+ [
+  "no-wrapper-only-timeout/32.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `bash`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  154
+ ],
+ [
+  "no-wrapper-only-timeout/33.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  164
+ ],
+ [
+  "no-wrapper-only-timeout/34.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `scripts/build.sh`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  173
+ ],
+ [
+  "no-wrapper-only-timeout/35.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `mvnw.cmd`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  144
+ ],
+ [
+  "no-wrapper-only-timeout/36.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  161
+ ],
+ [
+  "no-wrapper-only-timeout/37.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  96,
+  "The deadline of this call stops only the process it started, and that process is `npx`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  166
+ ],
+ [
+  "no-wrapper-only-timeout/38.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  1,
+  38,
+  "The deadline of this call stops only the process it started, and that process is `yarn`: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  1,
+  88
+ ],
+ [
   "release-listeners-on-close/26-x.ts",
   "nitpicker/release-listeners-on-close",
   1,

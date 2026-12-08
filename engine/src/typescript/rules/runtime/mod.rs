@@ -41,5 +41,6 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
+    ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
 ];
