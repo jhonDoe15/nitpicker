@@ -2,42 +2,10 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { u16, utf8 } from '../test-support/class-constants.mts';
+import { classFile } from '../test-support/class-constants.mts';
 import { copyJavaClasses, sourceFileOf } from './java-classes.mts';
 
 const trees = temporaryTrees('nitpicker-kotlin-classes-');
-
-function classFile({
-  sourceFile,
-  withMember = true,
-}: {
-  readonly sourceFile?: string;
-  readonly withMember?: boolean;
-}): Buffer {
-  const constants = [
-    utf8('demo/Sample'),
-    Buffer.concat([Buffer.from([7]), u16(1)]),
-    Buffer.concat([Buffer.from([5]), Buffer.alloc(8)]),
-    utf8('SourceFile'),
-    utf8(sourceFile ?? 'unused'),
-    utf8('field'),
-    utf8('I'),
-  ];
-  const slots = 1 + 1 + 1 + 2 + 1 + 1 + 1;
-  const field = u16(0, 7, 8, 0);
-  return Buffer.concat([
-    Buffer.from([0xca, 0xfe, 0xba, 0xbe]),
-    u16(0, 65, slots + 1),
-    ...constants,
-    u16(0x21, 2, 0, 0),
-    withMember ? u16(1) : u16(0),
-    ...(withMember ? [field] : []),
-    u16(0),
-    sourceFile === undefined
-      ? u16(0)
-      : Buffer.concat([u16(1), u16(5), Buffer.from([0, 0, 0, 2]), u16(6)]),
-  ]);
-}
 
 function tree(files: Readonly<Record<string, string | Buffer>>): string {
   return trees.tree(files);
