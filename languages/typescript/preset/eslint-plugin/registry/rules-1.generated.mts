@@ -91,13 +91,13 @@ import { rule as ruleNoInterpolatedLogMessage } from '../rules/logging/interpola
 import { rule as ruleNoIntervalPollingInTests } from '../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
 import { rule as ruleNoIoInLoop } from '../rules/loops/no-io-in-loop.mts';
 import { rule as ruleNoKeywordRegexOverSource } from '../rules/source-text/no-keyword-regex-over-source.mts';
+import { rule as ruleNoKnownValueWidening } from '../rules/widening/no-known-value-widening.mts';
 import { rule as ruleNoLazyRelationInLoop } from '../rules/effects/no-lazy-relation-in-loop.mts';
 import { rule as ruleNoListenOnAllInterfaces } from '../rules/listeners/no-listen-on-all-interfaces.mts';
 import { rule as ruleNoListingOrderInAssertions } from '../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
 import { rule as ruleNoLoadedRowsSavedBack } from '../rules/queries/rows/no-loaded-rows-saved-back.mts';
 import { rule as ruleNoLocalTimeZone } from '../rules/time/no-local-time-zone.mts';
 import { rule as ruleNoLookupAsPresence } from '../rules/presence/lookups/no-lookup-as-presence.mts';
-import { rule as ruleNoLookupPerElement } from '../rules/concurrency/reactive/no-lookup-per-element.mts';
 
 export const partRules = {
   'bounded-container-teardown': ruleBoundedContainerTeardown,
@@ -193,11 +193,11 @@ export const partRules = {
   'no-interval-polling-in-tests': ruleNoIntervalPollingInTests,
   'no-io-in-loop': ruleNoIoInLoop,
   'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
+  'no-known-value-widening': ruleNoKnownValueWidening,
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
   'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
   'no-loaded-rows-saved-back': ruleNoLoadedRowsSavedBack,
   'no-local-time-zone': ruleNoLocalTimeZone,
   'no-lookup-as-presence': ruleNoLookupAsPresence,
-  'no-lookup-per-element': ruleNoLookupPerElement,
 };

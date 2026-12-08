@@ -401,6 +401,14 @@ UTC dates used as local dates: `nitpicker/no-utc-date-as-local-date` (production
 or as the right side of `||` or `??` whose left side is named `date` or ends in `Date`. Other uses of the expression
 (file names, keys, comparisons, plain properties, parameter defaults) are not reported.
 
+Known value widening: `nitpicker/no-known-value-widening` (TypeScript preset, production source, in `eslint-lint`,
+type-aware) reports a `const` annotated `unknown`, `object` or `{}` whose value has a known type, a `const` annotated
+with an open dictionary (`Record<string | number | PropertyKey, T>`, `{ [key: string]: T }`) over an object literal
+whose keys are all written out, that is not exported, never gets keys written later and is never indexed with a
+non-literal key, and a call of a same-file
+`(value: unknown): value is T` predicate whose argument is already assignable to `T`. Empty `{}` and `[]`
+accumulators, finite-key `Record`s, `let` and `any` or `unknown` values are not reported.
+
 Placeholder implementations: `nitpicker/no-placeholder-implementation` (TypeScript and JavaScript presets, production
 source, in `eslint-lint`) and `pmd/PlaceholderImplementation` (Java preset, main sources, found by the scan of the
 source comments, on `.java` files of Kotlin projects too) report code that a comment calls a stand-in for the real work

@@ -130,6 +130,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
   unchanged copy or empty function under such a comment (`nitpicker/no-placeholder-implementation`).
+- Let TypeScript infer a `const`'s type, or check it with `satisfies`, instead of annotating a known value as
+  `unknown`, `object`, `{}` or an open dictionary (`Record<string, Handler>` over an object literal), and call an
+  `unknown` type predicate where the value arrives unparsed, not on a value that already has its type
+  (`nitpicker/no-known-value-widening`).
 - A child process you wait for gets a deadline: `{ timeout: 30_000 }` on `execFileSync`/`spawnSync`, or a
   `timeout` or `signal: AbortSignal.timeout(30_000)` on `execFile` and an awaited `spawn` or `execa`
   (`nitpicker/require-process-timeout`; a build wrapper that only runs a child to completion takes an exception).

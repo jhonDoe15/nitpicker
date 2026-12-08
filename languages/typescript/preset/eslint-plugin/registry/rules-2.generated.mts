@@ -1,3 +1,4 @@
+import { rule as ruleNoLookupPerElement } from '../rules/concurrency/reactive/no-lookup-per-element.mts';
 import { rule as ruleNoLoopInvariantCopy } from '../rules/repeated-work/copies/no-loop-invariant-copy.mts';
 import { rule as ruleNoLossyJsonStringify } from '../rules/json-values/no-lossy-json-stringify.mts';
 import { rule as ruleNoLossyUtf8Decode } from '../rules/decoding/no-lossy-utf8-decode.mts';
@@ -97,9 +98,9 @@ import { rule as ruleNoThrow } from '../rules/errors/no-throw.mts';
 import { rule as ruleNoTimeOnlyUniqueName } from '../rules/unique-names/no-time-only-unique-name.mts';
 import { rule as ruleNoTriStateBoolean } from '../rules/signatures/no-tri-state-boolean.mts';
 import { rule as ruleNoTruncatingPairSplit } from '../rules/pair-splits/no-truncating-pair-split.mts';
-import { rule as ruleNoTruncatingSplitLimit } from '../rules/split-limits/no-truncating-split-limit.mts';
 
 export const partRules = {
+  'no-lookup-per-element': ruleNoLookupPerElement,
   'no-loop-invariant-copy': ruleNoLoopInvariantCopy,
   'no-lossy-json-stringify': ruleNoLossyJsonStringify,
   'no-lossy-utf8-decode': ruleNoLossyUtf8Decode,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-time-only-unique-name': ruleNoTimeOnlyUniqueName,
   'no-tri-state-boolean': ruleNoTriStateBoolean,
   'no-truncating-pair-split': ruleNoTruncatingPairSplit,
-  'no-truncating-split-limit': ruleNoTruncatingSplitLimit,
 };

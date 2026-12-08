@@ -2148,6 +2148,21 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `playground`, `cypress` or `playwright` part (also in the plural). Allowed forms: do the real work, or throw an error
   that says the function is not implemented. Deleting the comment leaves the stand-in in place. The same check runs as
   `pmd/PlaceholderImplementation` on Java sources.
+- `nitpicker/no-known-value-widening` (production files, type-aware): a `const` whose type TypeScript knows is not
+  annotated with a wider type that throws that knowledge away, and a value whose type is known is not passed to an
+  `unknown` type predicate. Reported: an annotation `Record<string, T>`, `Record<number, T>`, `Record<PropertyKey, T>`
+  or `{ [key: string]: T }` on an object literal whose keys are all written out (no spread, no computed key), unless
+  the variable later gets keys written, deleted or assigned (`deps['@effect/cli'] = 'latest'`, `Object.assign(deps,
+  extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
+  is exported, where the annotation is the type other modules see; an
+  annotation `unknown`, `object` or `{}` on a value whose type is known (not `any`, `unknown` or `never`; without the
+  type checker, an object, array, string or number literal, a function, a class or `new`); and a call of a type
+  predicate declared in the same file that takes one `unknown` parameter (`(value: unknown): value is User`) with an
+  argument whose type is already assignable to the predicate's type, so the check can never fail. Not reported: an
+  empty `{}` or `[]` that is filled later, a `Record` over a finite key union (`Record<'a' | 'b', T>`, `Record<Kind,
+  T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
+  call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
+  Handler>` instead, and call the predicate where the value arrives unparsed.
 - Child processes the code waits for have a deadline (`nitpicker/require-process-timeout`, production
   files; test files have `nitpicker/require-test-process-timeout`). From `child_process`, `execa` and
   `cross-spawn`: `execSync`, `execFileSync`, `spawnSync`, `execaSync` and `execaCommandSync` need a

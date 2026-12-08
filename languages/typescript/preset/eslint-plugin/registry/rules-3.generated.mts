@@ -1,3 +1,4 @@
+import { rule as ruleNoTruncatingSplitLimit } from '../rules/split-limits/no-truncating-split-limit.mts';
 import { rule as ruleNoTypeLookupPerNode } from '../rules/type-lookups/no-type-lookup-per-node.mts';
 import { rule as ruleNoUiFrameworkInDomain } from '../rules/syntax/no-ui-framework-in-domain.mts';
 import { rule as ruleNoUnanchoredAffixReplace } from '../rules/affixes/no-unanchored-affix-replace.mts';
@@ -97,9 +98,9 @@ import { rule as ruleRequireClientTimeout } from '../rules/clients/require-clien
 import { rule as ruleRequireCompilerFileName } from '../rules/compiler-api/require-compiler-file-name.mts';
 import { rule as ruleRequireErrorListener } from '../rules/events/require-error-listener.mts';
 import { rule as ruleRequireGoCollectorSetting } from '../rules/child-heaps/require-go-collector-setting.mts';
-import { rule as ruleRequireHttpTimeout } from '../rules/security/http/require-http-timeout.mts';
 
 export const partRules = {
+  'no-truncating-split-limit': ruleNoTruncatingSplitLimit,
   'no-type-lookup-per-node': ruleNoTypeLookupPerNode,
   'no-ui-framework-in-domain': ruleNoUiFrameworkInDomain,
   'no-unanchored-affix-replace': ruleNoUnanchoredAffixReplace,
@@ -199,5 +200,4 @@ export const partRules = {
   'require-compiler-file-name': ruleRequireCompilerFileName,
   'require-error-listener': ruleRequireErrorListener,
   'require-go-collector-setting': ruleRequireGoCollectorSetting,
-  'require-http-timeout': ruleRequireHttpTimeout,
 };

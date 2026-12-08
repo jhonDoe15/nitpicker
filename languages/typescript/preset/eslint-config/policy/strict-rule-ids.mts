@@ -219,6 +219,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-error-response-without-status',
   'nitpicker/no-utc-date-as-local-date',
   'nitpicker/no-placeholder-implementation',
+  'nitpicker/no-known-value-widening',
   'nitpicker/require-process-timeout',
   'nitpicker/no-unguarded-option-list',
   'nitpicker/no-growing-process-arguments',
