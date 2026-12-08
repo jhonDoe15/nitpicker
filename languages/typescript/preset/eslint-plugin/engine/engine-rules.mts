@@ -20,6 +20,7 @@ import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
 import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
 import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
+import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
@@ -270,6 +271,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-module-level-let', {}],
   ['no-process-globals-outside-main-guard', {}],
   ...TEST_ENGINE_RULES,
+  ...VALUE_ENGINE_RULES,
   ...MODULE_ENGINE_RULES,
 ]);
 

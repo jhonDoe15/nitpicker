@@ -1,0 +1,1 @@
+export function f(b: Uint8Array) { const out = []; for (let i = 0; i < b.length; i += CHUNK_BYTES) { out.push(b.slice(i, i + CHUNK_BYTES)); } return out; }

@@ -21,7 +21,8 @@ import { domainGlobsFor } from '../typed/glob-views.mts';
 import { stylingApproachFor as untypedStylingApproachFor } from './react-styling.mts';
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
-  react19RuleIds,
+  REACT_PLATFORM_SETTING,
+  appliesToReact,
   thirdPartyReactRuleIds,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
@@ -39,8 +40,6 @@ export { isReactProject } from '../scope-support.mts';
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
 const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRuleIds.includes(id));
 
-const REACT_19_MAJOR = 19;
-
 const stylingApproachFor: (input: {
   projectRoot: string;
   react: ReactScope;
@@ -48,8 +47,7 @@ const stylingApproachFor: (input: {
 }) => unknown = untypedStylingApproachFor;
 
 function ruleIdsForReact(major: number | undefined) {
-  const before19 = major !== undefined && major < REACT_19_MAJOR;
-  return untypedThirdPartyRuleIds.filter((id) => !before19 || !react19RuleIds.includes(id));
+  return untypedThirdPartyRuleIds.filter((id) => appliesToReact(id, major));
 }
 
 function scannableLayout(layout: ResolvedLayout) {
@@ -144,11 +142,23 @@ function storyConfigFor() {
   ];
 }
 
-async function reactTypedConfigFor(layout: ResolvedLayout) {
+function platformOf(react: ReactScope, dependencies: readonly string[]) {
+  if (react.nativeApp === true) {
+    return 'native';
+  }
+  return dependencies.includes('react-dom') ? 'web' : undefined;
+}
+
+function platformSettings(platform: string | undefined) {
+  return platform === undefined ? {} : { settings: { [REACT_PLATFORM_SETTING]: platform } };
+}
+
+async function reactTypedConfigFor(layout: ResolvedLayout, platform: string | undefined) {
   const { reactPlugins } = await import('./react-plugins.mts');
   return [
     {
       ...productionScope(layout),
+      ...platformSettings(platform),
       plugins: { '@typescript-eslint': tseslint.plugin, 'react-x': reactPlugins['react-x'] },
       rules: {
         ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, 'error']))),
@@ -187,7 +197,7 @@ export async function reactScopeConfigFor(
   return linterConfigs([
     ...(await reactSyntaxConfigFor(layout, scope)),
     ...storyConfigFor(),
-    ...(await reactTypedConfigFor(layout)),
+    ...(await reactTypedConfigFor(layout, platformOf(scope, dependencies))),
     ...browserGlobalEntries(layout, scope),
   ]);
 }

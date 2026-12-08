@@ -1,0 +1,1 @@
+export const value = header.split(":")?.[1];

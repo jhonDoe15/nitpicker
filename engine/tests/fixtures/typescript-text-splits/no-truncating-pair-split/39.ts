@@ -1,0 +1,1 @@
+const SEP = ":"; export const [key, value] = line.split(SEP);

@@ -1,0 +1,1 @@
+export const name = url.origin.split(":")[2];

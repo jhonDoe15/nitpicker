@@ -1,0 +1,1 @@
+export function f(value: string) { const out = []; for (let i = 0; i < value.length; i += CHUNK_BYTES) { out.push(value.slice(i, i + CHUNK_BYTES)); } return out; }

@@ -1485,6 +1485,10 @@
                 "type": "array",
                 "items": { "type": "string", "pattern": "^[A-Za-z_]\\w*$" }
               },
+              "typescript.blankLines": {
+                "description": "Blank lines at structural boundaries: \"padded\" (a blank line between declarations, around multi-line bindings, before control flow), \"compact\" (no blank line required).",
+                "enum": ["padded", "compact"]
+              },
               "prettier.jsxQuotes": {
                 "description": "JSX attribute quotes: \"double\" (double (\"\")), \"single\" (single ('')).",
                 "enum": ["double", "single"]
@@ -1746,6 +1750,10 @@
                 "description": "Route auth requirement: how routes declare their auth requirement: nest__<decorator>, nest__fallback or route__<middleware>.",
                 "type": "array",
                 "items": { "type": "string", "pattern": "^[A-Za-z_]\\w*$" }
+              },
+              "typescript.blankLines": {
+                "description": "Blank lines at structural boundaries: \"padded\" (a blank line between declarations, around multi-line bindings, before control flow), \"compact\" (no blank line required).",
+                "enum": ["padded", "compact"]
               }
             },
             "additionalProperties": false

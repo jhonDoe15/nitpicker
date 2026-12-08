@@ -1,0 +1,1 @@
+const subtype = mime.split("/", 2)[1];

@@ -1,0 +1,1 @@
+export function f(a: string, b: string) { return a.startsWith("x=") ? b.split("=")[1] : ""; }

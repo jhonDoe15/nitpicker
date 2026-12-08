@@ -1,3 +1,9 @@
+import { rule as ruleNoListenOnAllInterfaces } from '../rules/listeners/no-listen-on-all-interfaces.mts';
+import { rule as ruleNoListingOrderInAssertions } from '../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
+import { rule as ruleNoLoadedRowsSavedBack } from '../rules/queries/rows/no-loaded-rows-saved-back.mts';
+import { rule as ruleNoLocalTimeZone } from '../rules/time/no-local-time-zone.mts';
+import { rule as ruleNoLookupAsPresence } from '../rules/presence/lookups/no-lookup-as-presence.mts';
+import { rule as ruleNoLookupPerElement } from '../rules/concurrency/reactive/no-lookup-per-element.mts';
 import { rule as ruleNoLoopInvariantCopy } from '../rules/repeated-work/copies/no-loop-invariant-copy.mts';
 import { rule as ruleNoLossyJsonStringify } from '../rules/json-values/no-lossy-json-stringify.mts';
 import { rule as ruleNoLossyUtf8Decode } from '../rules/decoding/no-lossy-utf8-decode.mts';
@@ -92,14 +98,14 @@ import { rule as ruleNoSwitchedOffTests } from '../test-assertions/no-switched-o
 import { rule as ruleNoSyncNodeApiInAsync } from '../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../rules/lifetimes/no-task-outliving-resource.mts';
 import { rule as ruleNoTestHelpersInSource } from '../test-placement/no-test-helpers-in-source.mts';
-import { rule as ruleNoTestRetry } from '../test-assertions/no-test-retry.mts';
-import { rule as ruleNoThrow } from '../rules/errors/no-throw.mts';
-import { rule as ruleNoTimeOnlyUniqueName } from '../rules/unique-names/no-time-only-unique-name.mts';
-import { rule as ruleNoTriStateBoolean } from '../rules/signatures/no-tri-state-boolean.mts';
-import { rule as ruleNoTruncatingPairSplit } from '../rules/pair-splits/no-truncating-pair-split.mts';
-import { rule as ruleNoTruncatingSplitLimit } from '../rules/split-limits/no-truncating-split-limit.mts';
 
 export const partRules = {
+  'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
+  'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
+  'no-loaded-rows-saved-back': ruleNoLoadedRowsSavedBack,
+  'no-local-time-zone': ruleNoLocalTimeZone,
+  'no-lookup-as-presence': ruleNoLookupAsPresence,
+  'no-lookup-per-element': ruleNoLookupPerElement,
   'no-loop-invariant-copy': ruleNoLoopInvariantCopy,
   'no-lossy-json-stringify': ruleNoLossyJsonStringify,
   'no-lossy-utf8-decode': ruleNoLossyUtf8Decode,
@@ -195,10 +201,4 @@ export const partRules = {
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
   'no-test-helpers-in-source': ruleNoTestHelpersInSource,
-  'no-test-retry': ruleNoTestRetry,
-  'no-throw': ruleNoThrow,
-  'no-time-only-unique-name': ruleNoTimeOnlyUniqueName,
-  'no-tri-state-boolean': ruleNoTriStateBoolean,
-  'no-truncating-pair-split': ruleNoTruncatingPairSplit,
-  'no-truncating-split-limit': ruleNoTruncatingSplitLimit,
 };

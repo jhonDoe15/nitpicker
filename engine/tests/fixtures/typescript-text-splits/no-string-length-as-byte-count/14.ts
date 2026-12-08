@@ -1,0 +1,1 @@
+export function f(key: string) { return key.length >= this.maxBytes; }

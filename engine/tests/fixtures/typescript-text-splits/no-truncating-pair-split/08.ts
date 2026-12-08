@@ -1,0 +1,1 @@
+export const [start, end] = timeRange.split(":");

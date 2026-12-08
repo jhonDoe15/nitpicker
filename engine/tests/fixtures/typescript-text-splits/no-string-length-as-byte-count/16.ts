@@ -1,0 +1,1 @@
+export function f(s: string, suffix: string) { return s.length + suffix.length > MAX_KEY_BYTES; }

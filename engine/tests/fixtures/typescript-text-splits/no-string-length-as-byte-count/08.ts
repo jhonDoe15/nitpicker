@@ -1,0 +1,1 @@
+export function f(items: number[]) { return items.slice(0, MAX_BYTES); }
