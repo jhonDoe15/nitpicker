@@ -1,3 +1,4 @@
+pub mod bytecode;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;

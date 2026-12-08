@@ -12,6 +12,8 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 - `src/java/cpd/`: PMD CPD's Java tokens and match search, for the duplicates step (see "In a Java run").
 - `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods` or `lib/modules`) and the
   sources, and expression and call resolution.
+- `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
+  "Class files with method bodies").
 - `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
@@ -343,6 +345,82 @@ rules and writes both, so the class files and the rows come from one compile; it
 
 Known difference, left to the later slices: ArchUnit also counts the classes an annotation type's own default values
 name; the engine reads only what the annotated class file writes.
+
+## Class files with method bodies (`src/java/bytecode/`)
+
+The effects analysis and the Spring request-state rule read compiled code through ASM's tree API and its frame
+analyser (issue #2429, #2428). `src/java/bytecode/` gives the engine the same view without a JVM. Nothing uses it
+yet; it is the base those ports build on.
+
+- `class.rs`, `annotations.rs`, `pool.rs`: `ClassFile::read(bytes, options)` is `new ClassReader(bytes).accept(node,
+  flags)`: header, `SourceFile`, `SourceDebugExtension`, `InnerClasses`, `EnclosingMethod`, fields and methods with
+  access (ASM's pseudo flags for `Deprecated`, `Synthetic` and `Record` included), descriptor, generic signature,
+  `MethodParameters`, and visible and invisible annotations with every element value. `Options` are ASM's
+  `SKIP_CODE`, `SKIP_DEBUG` and `SKIP_FRAMES`. An error means ASM throws for the file.
+- `code/`: a method body as `MethodNode.instructions`: instructions with resolved operands (short forms such as
+  `iload_0`, `ldc_w`, `goto_w` and `wide` folded as ASM folds them), and label, line-number and frame nodes where
+  `ClassReader.readCode` puts them. A node's index is ASM's `InsnList.indexOf`; jump and switch targets, exception
+  ranges and local-variable ranges are node indices.
+- `analysis/`: ASM's `Analyzer` and `Frame`, generic over an `Interpreter` trait with ASM's operations.
+  `source::SourceInterpreter` (which instructions produced each value) and `basic::BasicInterpreter` (the kind of
+  each value) are ports of ASM's; a rule brings its own by implementing the trait, as the unit test's constant
+  folder does.
+
+Where labels come from decides the indices, so the reader copies ASM's sources of labels exactly: jump and switch
+targets, exception ranges, line entries, local-variable ranges, the ranges of type annotations on local variables,
+the offset of every stack map frame (read one frame ahead, so a first frame at offset 0 gets no label), and every
+byte 8 in the stack map table that is followed by the offset of a `new` instruction (ASM's shortcut for
+uninitialised types, false positives included).
+
+Known differences from ASM, none of which a compiler produces today:
+
+- A method with `jsr` or `ret` (class files older than Java 6) is refused: `analysis::SUBROUTINES`. ASM analyses
+  its subroutines. The node list of such a method is still the same.
+- A jump or exception range that points inside an instruction makes the class unreadable; ASM returns a label node
+  that is in no list. A variable range that does so reads as `code::NOT_IN_LIST`, ASM's index -1.
+- An unpaired surrogate in a string reads as U+FFFD.
+- Opcodes above 201, which only ASM's writer uses between two of its passes, make the class unreadable.
+- A `Code` attribute whose code is longer than the attribute itself is unreadable, so that the work stays in step
+  with the size of the file. ASM reads on into the bytes that follow.
+- Dynamic constants nested more than 16 deep are unreadable. Each one is built once, as in ASM.
+- Names and descriptors are not validated. A missing name (pool index 0) is unreadable here and `null` in ASM. A
+  descriptor that is no type, a class constant with an empty name, an index to a pool entry of the wrong kind, a
+  `StackMap` attribute before a `StackMapTable`, a `tableswitch` whose size overflows an `int` and a number
+  element of an annotation that points at a string are taken differently on the two sides: one reads the class or
+  analyses the method where the other refuses (#3204).
+
+### Same nodes and frames as ASM
+
+`nitpicker-engine bytecode-dump [--digest] [--stats] [--interpreter source|basic|none] [--skip-frames] [--only
+<text>] <jar, folder or class file>...` prints, per class, everything the reader decodes and, per method, every
+node (index, line, opcode and operands) and the frame before every node (for each local and stack slot its size and
+the node indices of its producers, or its kind with `basic`). `parity/bytecode/Dump.java` prints the same text from
+ASM 9.9, and `parity/bytecode/compare.sh <folder with the ASM jars> <engine binary> <inputs>...` runs both and
+shows the first difference. `--digest` prints one SHA-256 per class, `--stats` only totals.
+
+Equal text, with both interpreters and with `--skip-frames`, on:
+
+| Input | Classes | Refused for `jsr`/`ret` |
+| --- | --- | --- |
+| `kafka-clients` 4.1.0 | 3,976 | 0 |
+| `kotlin-stdlib` 2.2.20 | 974 | 0 |
+| `commons-lang3` 3.12.0 (compiled for Java 8) | 345 | 0 |
+| `java.base` of JDK 21 | 7,616 | 0 |
+| the effects fixture projects, built with Gradle (`effects-project`, `effects-kotlin-project`, `kotlin-fan-out-project`, `kotlin-reactive-fan-out-project`) and `effects-samples` compiled with `javac -g` | 379 | 0 |
+| every jar those builds download (Spring, Hibernate, Reactor, the Kotlin compiler and more) | 88,443 | 39 methods |
+| the jars of a Gradle 8.14.3 distribution | 82,496 | 65 methods |
+| `tests/fixtures/spring-arch-classes` and the other class files under `tests/fixtures` | 307 | 0 |
+
+`tests/bytecode.rs` keeps that true for `tests/fixtures/bytecode/classes` (javac output with every instruction
+family, annotations of every element kind, lambdas, switches, `finally`, type annotations on locals; plus classes
+ASM wrote with `jsr`, a dynamic constant, wide instructions, every stack shuffle and code the analysis rejects) and
+for the spring-arch fixture classes. A unit test damages four of those class files byte by byte and cuts them at
+every length: the result is an error or a class, never a panic. `tests_hostile.rs` builds class files by hand for
+the cases above that have a rule: overlapping `Code` attributes, a dynamic constant used many times, a variable
+range that ends inside an instruction and versions with the top bit set.
+
+Decoding all of `kafka-clients` and analysing its 50,978 method bodies (1,535,697 nodes) with the source
+interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-dump --stats`).
 
 ## Not done yet
 

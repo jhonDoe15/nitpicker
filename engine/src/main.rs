@@ -84,6 +84,10 @@ fn run(args: Vec<String>) {
         java::structure::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("bytecode-dump") {
+        java::bytecode::dump::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("spring-arch") {
         java::spring_arch::run(&args[1..]);
         return;
