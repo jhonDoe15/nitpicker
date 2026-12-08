@@ -1,7 +1,7 @@
 //! The rules of the ESLint plugin's `escaping/` folder: `replace` chains that escape or unescape text.
 mod chains;
 pub mod incomplete;
-mod js_regex;
+use crate::typescript::js_regex;
 
 /// `\w` as JavaScript reads it with both `u` and `i`, which `\b` follows too.
 pub fn is_js_word(code: u32) -> bool {

@@ -44,6 +44,10 @@ fn run(args: Vec<String>) {
         typescript::imports::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("typescript-gather-sources") {
+        typescript::imports::gather::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-knip-plugins") {
         typescript::knip::run(&args[1..]);
         return;
