@@ -210,9 +210,11 @@ fn archive_key(origin: &Origin) -> Option<usize> {
     }
 }
 
-/// Whether the bytes hold `InlineMe;` or `RestrictedApi;`, the end of a descriptor of such an annotation.
+/// Whether the bytes hold `InlineMe;`, `RestrictedApi;`, `/Immutable;` or `/ImmutableTypeParameter;`, the end of a
+/// descriptor of such an annotation.
 fn mentions_marks(bytes: &[u8]) -> bool {
-    bytes.iter().enumerate().any(|(at, byte)| *byte == b';' && (bytes[..at].ends_with(b"InlineMe") || bytes[..at].ends_with(b"RestrictedApi")))
+    const MARKS: [&[u8]; 4] = [b"InlineMe", b"RestrictedApi", b"/Immutable", b"/ImmutableTypeParameter"];
+    bytes.iter().enumerate().any(|(at, byte)| *byte == b';' && MARKS.iter().any(|mark| bytes[..at].ends_with(mark)))
 }
 
 const RESTRICTED_API: &str = "com.google.errorprone.annotations.RestrictedApi";
@@ -232,12 +234,25 @@ pub struct Marked {
     pub inline_me: HashSet<String>,
     /// For `@RestrictedApi`: the method's name, or `new ` and the simple name of a constructor's class.
     pub restricted: HashSet<String>,
+    /// For `Immutable`: the simple names of the classes with an `@ImmutableTypeParameter`, and the names of the methods
+    /// (for a constructor, the simple name of its class) with one.
+    pub immutable_uses: HashSet<String>,
+    /// Some interface carries `@Immutable` or has an `@ImmutableTypeParameter`: a lambda or method reference may
+    /// implement it.
+    pub immutable_interface: bool,
 }
 
 impl Marked {
     fn add(&mut self, class: &ClassInfo) {
         let last = class.name.rsplit('.').next().unwrap_or_default();
+        if !class.immutable_parameters.is_empty() {
+            self.immutable_uses.insert(simple_name(&class.name).to_string());
+        }
+        self.immutable_interface |= class.is_interface && (class.flags & super::model::flag::IMMUTABLE != 0 || !class.immutable_parameters.is_empty());
         for method in &class.methods {
+            if method.detail.immutable_type_parameters {
+                self.immutable_uses.insert(if method.name == "<init>" { simple_name(&class.name).to_string() } else { method.name.clone() });
+            }
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {
                 self.restricted.insert(if method.name == "<init>" { format!("new {}", simple_name(&class.name)) } else { method.name.clone() });
             }
@@ -885,6 +900,16 @@ impl TypeIndex {
     /// The names of the methods carrying `@RestrictedApi`; see `Marked`.
     pub fn restricted_names(&self) -> &HashSet<String> {
         &self.marked().restricted
+    }
+
+    /// See `Marked::immutable_uses`.
+    pub fn immutable_uses(&self) -> &HashSet<String> {
+        &self.marked().immutable_uses
+    }
+
+    /// See `Marked::immutable_interface`.
+    pub fn immutable_interface(&self) -> bool {
+        self.marked().immutable_interface
     }
 
     /// Every class of the sources and every class file outside the JDK whose bytes mention a marking annotation.

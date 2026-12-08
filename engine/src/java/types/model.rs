@@ -294,6 +294,9 @@ pub struct Detail {
     /// Full names of the type annotations a class file writes directly on the result type, all of them, not only the
     /// nullable ones; empty for a source method. `errorprone::null_check_gate` reads them next to `annotations`.
     pub result_marks: Vec<String>,
+    /// A type parameter of the method carries `@ImmutableTypeParameter`; from a source file, any annotation of that
+    /// simple name.
+    pub immutable_type_parameters: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.

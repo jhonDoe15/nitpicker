@@ -337,6 +337,7 @@ mod rect_intersect;
 mod is_loggable;
 mod may_report;
 mod inline_me_gate;
+mod immutable_gate;
 mod null_argument;
 mod null_check_gate;
 mod redundant_null_check;

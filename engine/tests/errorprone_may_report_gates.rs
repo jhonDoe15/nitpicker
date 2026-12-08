@@ -1,5 +1,6 @@
-//! The precondition of `InlineMeInliner`, on a compiled library of `@InlineMe` members. Error Prone 2.50.0 reports in
-//! no file where the gate does not hold here.
+//! The preconditions of `Immutable` and `InlineMeInliner`, on a compiled library of `@Immutable`,
+//! `@ImmutableTypeParameter` and `@InlineMe` types. Error Prone 2.50.0 reports in every file where the gate holds here
+//! and in none where it does not (`tests/expected/errorprone-may-report-gates.json`).
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -66,6 +67,36 @@ fn written(case: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn rows(entries: &[(&str, &str)]) -> Vec<(String, String)> {
     entries.iter().map(|(file, checks)| (format!("p/{file}"), checks.to_string())).collect()
+}
+
+#[test]
+fn immutable_holds_where_a_class_lambda_or_call_meets_an_immutable_type() {
+    let classes = library();
+    let found = gate(&fixture("immutable"), Some(&classes), "Immutable");
+    let _ = std::fs::remove_dir_all(&classes);
+    let expected = rows(&[
+        ("Creates.java", "Immutable"),
+        ("Generic.java", "Immutable"),
+        ("Implements.java", "Immutable"),
+        ("Lambda.java", "Immutable"),
+        ("Plain.java", ""),
+    ]);
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn immutable_holds_for_an_unknown_supertype_or_a_named_annotation() {
+    let files = [
+        ("Unknown.java", "package p;\nclass Unknown extends missing.Base {}\n"),
+        ("Named.java", "package p;\n@com.google.errorprone.annotations.Immutable\nclass Named {}\n"),
+        ("Escaped.java", "package p;\nclass Escaped { String s = \"\\u0041\"; }\n"),
+        ("Plain.java", "package p;\nclass Plain implements Runnable { public void run() { Runnable r = () -> {}; r.run(); } }\n"),
+    ];
+    let dir = written("immutable-alone", &files);
+    let found = gate(&dir, None, "Immutable");
+    let _ = std::fs::remove_dir_all(&dir);
+    let expected = rows(&[("Escaped.java", "Immutable"), ("Named.java", "Immutable"), ("Plain.java", ""), ("Unknown.java", "Immutable")]);
+    assert_eq!(found, expected);
 }
 
 #[test]

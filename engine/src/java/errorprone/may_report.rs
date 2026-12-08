@@ -6,14 +6,16 @@
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
 use super::Context;
+use super::immutable_gate::immutable;
 use super::inline_me_gate::inlined;
 use crate::engine::source::{SourceFile, children, walk};
 
 pub enum Gate {
     /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
     Android,
-    /// Can report in any file.
-    Always,
+    /// A class, lambda or call in the file meets an `@Immutable` type or an `@ImmutableTypeParameter` (see
+    /// `immutable_gate`).
+    Immutable,
     /// One of the classes is on the class path or in the sources.
     Types(&'static [&'static str]),
     /// The file holds one of the words, or one of the symbols.
@@ -44,7 +46,7 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("MislabeledAndroidString", Gate::Android),
     ("UnsafeWildcard", Gate::SuperWildcards),
     ("InlineMeInliner", Gate::Inlined),
-    ("Immutable", Gate::Always),
+    ("Immutable", Gate::Immutable),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
     (
         "MisformattedTestData",
@@ -105,9 +107,9 @@ fn holds(gate: &Gate, context: &Context) -> bool {
     match gate {
         Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
         Gate::Inlined => inlined(context),
+        Gate::Immutable => immutable(context),
         Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
-        Gate::Always => true,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
         Gate::Text(entries) => has_any(text, entries),
     }

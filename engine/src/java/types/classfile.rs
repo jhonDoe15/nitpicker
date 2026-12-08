@@ -1029,6 +1029,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             if method_name == b"<init>" {
                 constructors.push((methods.len(), descriptor, signature));
             }
+            let immutable_type_parameters = marks.iter().any(|mark| mark.target == 0x01 && mark.name == flag::IMMUTABLE_PARAMETER_NAME);
             method_marks.push((methods.len(), marks, descriptor, written.unwrap_or(descriptor)));
             methods.push(Method {
                 name: String::from_utf8_lossy(method_name).into_owned(),
@@ -1060,6 +1061,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     kept: std::mem::take(&mut found.kept),
                     parameter_kept: std::mem::take(&mut found.parameter_kept),
                     result_marks: Vec::new(),
+                    immutable_type_parameters,
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
