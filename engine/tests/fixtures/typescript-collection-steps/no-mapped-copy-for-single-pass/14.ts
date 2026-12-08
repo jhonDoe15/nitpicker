@@ -1,0 +1,1 @@
+function* pieces(items) { yield "["; yield* items; yield "]"; } export const f = (results) => pieces(results.flatMap((r) => r.items));

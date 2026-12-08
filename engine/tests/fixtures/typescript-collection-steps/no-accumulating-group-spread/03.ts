@@ -1,0 +1,1 @@
+export function f(x: Row, groups: Map<string, Row[]>) { groups.set(x.k, [...(groups.get(x.k) ?? []), x]); }

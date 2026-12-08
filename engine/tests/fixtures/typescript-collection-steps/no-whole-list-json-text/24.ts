@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; export function f(results) { writeFileSync(out, JSON.stringify(results, null, 2) + "\n"); }

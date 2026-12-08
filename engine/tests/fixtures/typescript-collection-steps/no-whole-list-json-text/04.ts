@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; writeFileSync(out, ['a', 'b'].join('\n'));
