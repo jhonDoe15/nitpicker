@@ -134,6 +134,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `unknown`, `object`, `{}` or an open dictionary (`Record<string, Handler>` over an object literal), and call an
   `unknown` type predicate where the value arrives unparsed, not on a value that already has its type
   (`nitpicker/no-known-value-widening`).
+- In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
+  around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
+  needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).
 - A child process you wait for gets a deadline: `{ timeout: 30_000 }` on `execFileSync`/`spawnSync`, or a
   `timeout` or `signal: AbortSignal.timeout(30_000)` on `execFile` and an awaited `spawn` or `execa`
   (`nitpicker/require-process-timeout`; a build wrapper that only runs a child to completion takes an exception).

@@ -2163,6 +2163,17 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
   call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
   Handler>` instead, and call the predicate where the value arrives unparsed.
+- `nitpicker/require-readable-spacing` (production files, fixable): a blank line separates the structural steps of
+  the code, when the project's own files mostly do (`typescript.blankLines`, measured; `padded` by default). Reported
+  where no blank line is: between the imports and the code after them; between top-level statements when one of them
+  is a declaration (a function, class, interface, type, enum or namespace, or a binding that spans several lines);
+  around a binding that spans several lines, in any block; before `if`, `for`, `while`, `do`, `switch`, `try` and
+  `return`, unless the statement before it is a one-line `if` (a guard clause); and after a statement that ends with
+  a block over several lines. Not reported: adjacent imports, a group of one-line `const`, `let` or `type` bindings
+  at the top level (unless one has its own comment above it), the overload signatures of a function and its body,
+  statements on one line, and declaration files. A comment above a statement belongs to it, so the blank line goes
+  above the comment. `--fix` inserts the line and never removes one; Prettier keeps it. A project whose files mostly
+  run their statements together votes `compact`, and the rule is off.
 - Child processes the code waits for have a deadline (`nitpicker/require-process-timeout`, production
   files; test files have `nitpicker/require-test-process-timeout`). From `child_process`, `execa` and
   `cross-spawn`: `execSync`, `execFileSync`, `spawnSync`, `execaSync` and `execaCommandSync` need a

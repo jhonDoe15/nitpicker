@@ -401,6 +401,13 @@ UTC dates used as local dates: `nitpicker/no-utc-date-as-local-date` (production
 or as the right side of `||` or `??` whose left side is named `date` or ends in `Date`. Other uses of the expression
 (file names, keys, comparisons, plain properties, parameter defaults) are not reported.
 
+Readable spacing: `nitpicker/require-readable-spacing` (TypeScript and JavaScript presets, production source, in
+`eslint-lint`, fixable) reports a missing blank line after the imports, between top-level declarations (compact
+groups of one-line bindings, overloads and adjacent imports excepted), around a multi-line binding, before a
+control-flow or `return` statement not preceded by a one-line `if`, and after a multi-line block. It is on only when
+the `typescript.blankLines` convention is `padded` (the default, and the vote of a file whose boundaries mostly have a
+blank line); the fix inserts the blank line above any comment attached to the statement.
+
 Known value widening: `nitpicker/no-known-value-widening` (TypeScript preset, production source, in `eslint-lint`,
 type-aware) reports a `const` annotated `unknown`, `object` or `{}` whose value has a known type, a `const` annotated
 with an open dictionary (`Record<string | number | PropertyKey, T>`, `{ [key: string]: T }`) over an object literal

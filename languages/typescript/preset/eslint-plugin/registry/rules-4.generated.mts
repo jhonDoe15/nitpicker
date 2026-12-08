@@ -3,6 +3,7 @@ import { rule as ruleRequireJvmHeapGoal } from '../rules/child-heaps/require-jvm
 import { rule as ruleRequireMovedTsconfigTypeRoots } from '../rules/temp-staging/require-moved-tsconfig-type-roots.mts';
 import { rule as ruleRequireProcessTimeout } from '../rules/processes/require-process-timeout.mts';
 import { rule as ruleRequirePromiseReject } from '../rules/promises/executors/require-promise-reject.mts';
+import { rule as ruleRequireReadableSpacing } from '../rules/spacing/require-readable-spacing.mts';
 import { rule as ruleRequireStagedParentNodeModules } from '../rules/temp-staging/require-staged-parent-node-modules.mts';
 import { rule as ruleRequireTestProcessTimeout } from '../rules/test-runtime/processes/timeouts/require-test-process-timeout.mts';
 import { rule as ruleRequireTreeSitterErrorCheck } from '../rules/tree-sitter/require-tree-sitter-error-check.mts';
@@ -26,6 +27,7 @@ export const partRules = {
   'require-moved-tsconfig-type-roots': ruleRequireMovedTsconfigTypeRoots,
   'require-process-timeout': ruleRequireProcessTimeout,
   'require-promise-reject': ruleRequirePromiseReject,
+  'require-readable-spacing': ruleRequireReadableSpacing,
   'require-staged-parent-node-modules': ruleRequireStagedParentNodeModules,
   'require-test-process-timeout': ruleRequireTestProcessTimeout,
   'require-tree-sitter-error-check': ruleRequireTreeSitterErrorCheck,

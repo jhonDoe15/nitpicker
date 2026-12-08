@@ -373,6 +373,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
   unchanged copy or empty function under such a comment (`nitpicker/no-placeholder-implementation`).
+- In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
+  around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
+  needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).
 - A child process you wait for gets a deadline: `{ timeout: 30_000 }` on `execFileSync`/`spawnSync`, or a
   `timeout` or `signal: AbortSignal.timeout(30_000)` on `execFile` and an awaited `spawn` or `execa`
   (`nitpicker/require-process-timeout`; a build wrapper that only runs a child to completion takes an exception).

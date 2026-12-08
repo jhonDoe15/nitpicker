@@ -98,6 +98,7 @@ describe('conventions per preset', () => {
       'typescript.transactions',
       'typescript.softDeleteFilters',
       'typescript.routeAuth',
+      'typescript.blankLines',
       'typescript.typeImports',
     ]);
     expect(nonPrettierIds('javascript')).toEqual([
@@ -107,6 +108,7 @@ describe('conventions per preset', () => {
       'typescript.transactions',
       'typescript.softDeleteFilters',
       'typescript.routeAuth',
+      'typescript.blankLines',
     ]);
   });
 
