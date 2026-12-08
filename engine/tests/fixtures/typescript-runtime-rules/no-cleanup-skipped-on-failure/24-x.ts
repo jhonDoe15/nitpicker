@@ -1,0 +1,1 @@
+class Client { async onModuleDestroy() { await this.a.close(); await this.b.quit(); } }

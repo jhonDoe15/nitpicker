@@ -1,0 +1,1 @@
+class Client { async close() { await Promise.all([this.a.close()]); } }

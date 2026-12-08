@@ -5,6 +5,7 @@ mod handles;
 mod lifecycles;
 mod registrations;
 mod registry;
+mod cleanup;
 mod release;
 mod timers;
 mod walk;
@@ -18,4 +19,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-per-call-registration", registrations::per_call::check),
     ("no-per-call-debounce", debounce::per_call::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
+    ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
 ];

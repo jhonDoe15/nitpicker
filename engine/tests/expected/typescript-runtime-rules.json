@@ -1,210 +1,174 @@
 [
  [
-  "no-per-call-debounce/21-observer.ts",
-  "nitpicker/no-per-call-debounce",
-  2,
-  46,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  82
+  "no-cleanup-skipped-on-failure/15-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  32,
+  "this.a.close() can reject, so this.b.end() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  47
  ],
  [
-  "no-per-call-debounce/22-observer.ts",
-  "nitpicker/no-per-call-debounce",
+  "no-cleanup-skipped-on-failure/16-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  87,
-  "throttle() creates a new throttled function with its own timer on every call or render, so nothing is throttled and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  32,
+  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  118
+  65
  ],
  [
-  "no-per-call-debounce/23-observer.ts",
-  "nitpicker/no-per-call-debounce",
+  "no-cleanup-skipped-on-failure/17-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  50,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  32,
+  "item.close() can reject, so this.items never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  67
+  86
  ],
  [
-  "no-per-call-debounce/24-observer.ts",
-  "nitpicker/no-per-call-debounce",
+  "no-cleanup-skipped-on-failure/18-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  77,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  32,
+  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  96
+  53
  ],
  [
-  "no-per-call-debounce/25-observer.ts",
-  "nitpicker/no-per-call-debounce",
+  "no-cleanup-skipped-on-failure/19-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  78,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
+  38,
+  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  97
+  54
  ],
  [
-  "no-per-call-debounce/26-observer.ts",
-  "nitpicker/no-per-call-debounce",
-  2,
-  43,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  64
+  "no-cleanup-skipped-on-failure/20-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  32,
+  "this.producer.disconnect() can reject, so this.consumer.disconnect(), this.client, this.x and 1 more never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  65
  ],
  [
-  "no-per-call-debounce/27-observer.ts",
-  "nitpicker/no-per-call-debounce",
-  2,
-  37,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  58
+  "no-cleanup-skipped-on-failure/21-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  32,
+  "this.a.close() can reject, so this.b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  53
  ],
  [
-  "no-per-call-debounce/28-Form.tsx",
-  "nitpicker/no-per-call-debounce",
-  2,
-  44,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  73
+  "no-cleanup-skipped-on-failure/22-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  32,
+  "this.a.close() can reject, so this.client never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  53
  ],
  [
-  "no-per-call-debounce/29-Form.tsx",
-  "nitpicker/no-per-call-debounce",
-  2,
-  56,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  85
+  "no-cleanup-skipped-on-failure/23-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  32,
+  "this.a?.close() can reject, so this.items.clear never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  54
  ],
  [
-  "no-per-call-debounce/30-Form.tsx",
-  "nitpicker/no-per-call-debounce",
-  2,
-  66,
-  "debounce() creates a new debounced function with its own timer on every call or render, so nothing is debounced and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  2,
-  85
- ],
- [
-  "no-per-call-debounce/31-Form.tsx",
-  "nitpicker/no-per-call-debounce",
+  "no-cleanup-skipped-on-failure/24-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  125,
-  "throttle() creates a new throttled function with its own timer on every call or render, so nothing is throttled and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance.",
-  1,
-  153
- ],
- [
-  "no-per-call-registration/26-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  49,
-  "this._register(...) runs in onPointerDown(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  78
- ],
- [
-  "no-per-call-registration/27-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  36,
-  "this._register(...) runs in onDidChange(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  93
- ],
- [
-  "no-per-call-registration/28-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  31,
-  "this._register(...) runs in handleOpen(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  69
- ],
- [
-  "no-per-call-registration/29-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  78,
-  "this.store.add(...) runs in onAdd(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  115
- ],
- [
-  "no-per-call-registration/30-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  63,
-  "this._register(...) runs in show(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  92
- ],
- [
-  "no-per-call-registration/31-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  58,
-  "this._register(...) runs in show(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  84
- ],
- [
-  "no-per-call-registration/32-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  63,
-  "this._register(...) runs in add(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
-  1,
-  88
- ],
- [
-  "no-per-call-registration/33-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  37,
-  "this._register(...) runs in onTask(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  42,
+  "this.a.close() can reject, so this.b.quit() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
   63
  ],
  [
-  "no-per-call-registration/34-x.ts",
-  "nitpicker/no-per-call-registration",
+  "no-cleanup-skipped-on-failure/25-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  73,
-  "this._register(...) runs in add(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+  41,
+  "a.close() can reject, so b.destroy() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  98
+  57
  ],
  [
-  "no-per-call-registration/35-x.ts",
-  "nitpicker/no-per-call-registration",
+  "no-cleanup-skipped-on-failure/26-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
-  27,
-  "process.on(...) runs in onTask(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
+  38,
+  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  64
+  83
  ],
  [
-  "no-per-call-registration/36-x.ts",
-  "nitpicker/no-per-call-registration",
+  "no-cleanup-skipped-on-failure/27-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  38,
+  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  89
+ ],
+ [
+  "no-cleanup-skipped-on-failure/28-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  38,
+  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  100
+ ],
+ [
+  "no-cleanup-skipped-on-failure/29-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  24,
+  "server.close() can reject, so db.end() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  45
+ ],
+ [
+  "no-cleanup-skipped-on-failure/30-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  37,
+  "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  72
+ ],
+ [
+  "no-cleanup-skipped-on-failure/31-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  37,
+  "app.close() can reject, so db.disconnect() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  55
+ ],
+ [
+  "no-cleanup-skipped-on-failure/32-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
+  1,
+  59,
+  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+  1,
+  75
+ ],
+ [
+  "no-cleanup-skipped-on-failure/33-x.ts",
+  "nitpicker/no-cleanup-skipped-on-failure",
   1,
   31,
-  "process.on(...) runs in handleTask(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
+  "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
-  85
- ],
- [
-  "no-per-call-registration/37-x.ts",
-  "nitpicker/no-per-call-registration",
-  1,
-  89,
-  "process.on(...) runs in track(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once.",
-  1,
-  123
+  47
  ],
  [
   "no-release-outside-finally/20.ts",
@@ -304,230 +268,5 @@
   "`client.release()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { client.release(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit.",
   1,
   109
- ],
- [
-  "no-uncleared-timeout/18-login.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  44,
-  "setTimeout(...) starts a timer that nothing in this scope clears, so it fires after dispose() and can restart work. Keep the handle (this.timer = setTimeout(...)) and call clearTimeout(this.timer) in dispose. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  76
- ],
- [
-  "no-uncleared-timeout/19-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  3,
-  5,
-  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  3,
-  95
- ],
- [
-  "no-uncleared-timeout/20-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  3,
-  5,
-  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  3,
-  57
- ],
- [
-  "no-uncleared-timeout/21-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  3,
-  5,
-  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  3,
-  56
- ],
- [
-  "no-uncleared-timeout/22-Copy.tsx",
-  "nitpicker/no-uncleared-timeout",
-  3,
-  5,
-  "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  3,
-  36
- ],
- [
-  "no-uncleared-timeout/23-Copy.tsx",
-  "nitpicker/no-uncleared-timeout",
-  3,
-  55,
-  "This setTimeout in an event handler updates state and its handle is dropped, so it runs after the component unmounts and stacks when the handler runs again. Keep the id in a ref, clear it before starting a new one and in an effect cleanup. An exception fits only when the callback must run after the owner is gone.",
-  3,
-  95
- ],
- [
-  "no-uncleared-timeout/24-Copy.tsx",
-  "nitpicker/no-uncleared-timeout",
-  1,
-  100,
-  "This setTimeout in an event handler updates state and its handle is dropped, so it runs after the component unmounts and stacks when the handler runs again. Keep the id in a ref, clear it before starting a new one and in an effect cleanup. An exception fits only when the callback must run after the owner is gone.",
-  1,
-  140
- ],
- [
-  "no-uncleared-timeout/25-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  1,
-  41,
-  "This setTimeout in onTick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  1,
-  73
- ],
- [
-  "no-uncleared-timeout/26-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  1,
-  35,
-  "This setTimeout in onTick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  1,
-  67
- ],
- [
-  "no-uncleared-timeout/27-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  1,
-  53,
-  "This setTimeout in handleClick() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  1,
-  87
- ],
- [
-  "no-uncleared-timeout/28-login.ts",
-  "nitpicker/no-uncleared-timeout",
-  1,
-  65,
-  "This setTimeout in run() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
-  1,
-  97
- ],
- [
-  "no-unguarded-registry-delete/17-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  175,
-  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  204
- ],
- [
-  "no-unguarded-registry-delete/18-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  131,
-  "handlers.delete(name) runs later, in a teardown of the call that did handlers.set(name, handler), without checking that the entry is still handler. If a newer registration took the same key in between, this teardown removes it. Check first: `if (handlers.get(name) === handler) { handlers.delete(name); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  152
- ],
- [
-  "no-unguarded-registry-delete/19-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  141,
-  "buckets.delete(key) runs later, in a teardown of the call that did buckets.set(key, bucket), without checking that the entry is still bucket. If a newer registration took the same key in between, this teardown removes it. Check first: `if (buckets.get(key) === bucket) { buckets.delete(key); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  160
- ],
- [
-  "no-unguarded-registry-delete/20-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  160,
-  "this.providers.delete(group.id) runs later, in a teardown of the call that did this.providers.set(group.id, scope), without checking that the entry is still scope. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(group.id) === scope) { this.providers.delete(group.id); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  191
- ],
- [
-  "no-unguarded-registry-delete/21-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  173,
-  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  202
- ],
- [
-  "no-unguarded-registry-delete/22-registry.ts",
-  "nitpicker/no-unguarded-registry-delete",
-  1,
-  209,
-  "this.providers.delete(vendor) runs later, in a teardown of the call that did this.providers.set(vendor, provider), without checking that the entry is still provider. If a newer registration took the same key in between, this teardown removes it. Check first: `if (this.providers.get(vendor) === provider) { this.providers.delete(vendor); }`. An exception fits only when the key can never be registered twice.",
-  1,
-  238
- ],
- [
-  "release-listeners-on-close/26-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  26,
-  "this.socket.on(\"data\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  61
- ],
- [
-  "release-listeners-on-close/27-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  26,
-  "this.socket.addEventListener(\"x\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  67
- ],
- [
-  "release-listeners-on-close/28-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  39,
-  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  73
- ],
- [
-  "release-listeners-on-close/29-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  39,
-  "setTimeout(...) starts a timer that nothing in this scope clears, so it fires after stop() and can restart work. Keep the handle (this.timer = setTimeout(...)) and call clearTimeout(this.timer) in stop. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  70
- ],
- [
-  "release-listeners-on-close/30-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  26,
-  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  60
- ],
- [
-  "release-listeners-on-close/31-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  36,
-  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  70
- ],
- [
-  "release-listeners-on-close/32-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  70,
-  "emitter.on(\"x\") adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after close(). Keep the handler in a variable and remove it with off() in close, register it with once, or pass { signal } that close aborts. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  93
- ],
- [
-  "release-listeners-on-close/33-x.ts",
-  "nitpicker/release-listeners-on-close",
-  1,
-  65,
-  "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
-  1,
-  90
  ]
 ]

@@ -1,0 +1,1 @@
+class Client { async close() { try { await this.a.close(); } catch (error) { log(error); } await this.b.close(); } }
