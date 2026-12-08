@@ -77,7 +77,7 @@ function engineStep(javaHome: string, environment: Environment): SetSteps['engin
 }
 
 function setSteps(
-  { java }: CompareOptions,
+  { java, tools }: CompareOptions,
   { javaHome, classes }: { readonly javaHome: string; readonly classes: string },
   environment: Environment,
 ): SetSteps {
@@ -85,7 +85,16 @@ function setSteps(
   return {
     errorProne: (report, files) =>
       succeeded(
-        timed(java, [...JVM_FLAGS, '-cp', classes, 'ErrorProneReport', report, checks, ...files]),
+        timed(java, [
+          ...JVM_FLAGS,
+          `-Dnitpicker.errorprone.toolPath=${tools}`,
+          '-cp',
+          classes,
+          'ErrorProneReport',
+          report,
+          checks,
+          ...files,
+        ]),
         `Error Prone on ${files.join(' ')}`,
       ).cost,
     engine: engineStep(javaHome, environment),

@@ -38,6 +38,7 @@ public final class ErrorProneReport {
   private static final String PATCH_LOCATION = PROJECT_FLAG + "-XepPatchLocation:";
   private static final String FIX_CHECKS = PROJECT_FLAG + "-XepNitpickerFixChecks:";
   private static final String PROCESSOR_PATH = "-processorpath";
+  private static final String TOOL_PATH = "nitpicker.errorprone.toolPath";
   private static final List<String> MODULE_OPTIONS = List.of("--add-exports", "--add-modules", "--add-reads", "--patch-module");
   private static final List<String> NULLAWAY_OPTIONS =
       List.of("ExcludedFieldAnnotations", "ExternalInitAnnotations", "CustomInitializerAnnotations");
@@ -349,6 +350,25 @@ public final class ErrorProneReport {
     return false;
   }
 
+  /**
+   * The arguments with Error Prone's own jars first on the processor path. Gradle resolves them only when some
+   * arguments file keeps sources, and passes them in this property instead of writing them into every file.
+   */
+  static List<String> withTools(List<String> head, String tools) {
+    List<String> options = new ArrayList<>(head);
+    if (tools.isEmpty()) {
+      return options;
+    }
+    int at = options.indexOf(PROCESSOR_PATH) + 1;
+    if (at == 0) {
+      options.addAll(0, List.of(PROCESSOR_PATH, tools));
+    } else {
+      String own = options.get(at);
+      options.set(at, own.isEmpty() ? tools : tools + java.io.File.pathSeparator + own);
+    }
+    return options;
+  }
+
   /** The sources of the whole source set that a narrowed arguments file names, or none for any other file. */
   static List<String> wholeSources(List<String> head) {
     return head.contains(NARROWED)
@@ -360,7 +380,7 @@ public final class ErrorProneReport {
   private static List<Job> jobs(JavaCompiler compiler, Path argumentsFile, String checks) throws IOException {
     List<String> lines = Files.readAllLines(argumentsFile, StandardCharsets.UTF_8);
     int separator = lines.indexOf(SOURCES);
-    List<String> head = lines.subList(0, separator);
+    List<String> head = withTools(lines.subList(0, separator), System.getProperty(TOOL_PATH, ""));
     List<String> sources = lines.subList(separator + 1, lines.size());
     List<String> whole = wholeSources(head);
     List<Job> wholeJobs = whole.isEmpty() ? List.of()
