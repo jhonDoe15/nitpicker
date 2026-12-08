@@ -30,6 +30,6 @@ export function moduleText(importer: string, specifier: string): string | undefi
 const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
 
 export function providesLayerFor(text: string, capability: string): boolean {
-  const names = text.match(IDENTIFIER) ?? [];
+  const names: readonly string[] = text.match(IDENTIFIER) ?? [];
   return text.includes('Layer.') && names.includes(capability);
 }

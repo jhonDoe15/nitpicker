@@ -1,6 +1,6 @@
 import { EFFECT_DOCS, projectLibraries, whenEffect, type EffectRule } from '../effect-project.mts';
 import type { LibraryChoices } from '../../typed/policy-views.mts';
-import { catchHandlerOf, tagCheckOf, type TagCheck } from './tag-checks.mts';
+import { catchHandlerOf, onTagChecks } from './tag-checks.mts';
 
 type MessageId = 'manualTagComparison';
 
@@ -19,21 +19,13 @@ export function effectNoManualTagComparisonRule(libraries: LibraryChoices): Effe
       },
     },
     create: (context) =>
-      whenEffect(context, libraries, () => {
-        function check(node: TagCheck | undefined): void {
-          if (node !== undefined && catchHandlerOf(node) === undefined) {
+      whenEffect(context, libraries, () =>
+        onTagChecks((node) => {
+          if (catchHandlerOf(node) === undefined) {
             context.report({ node, messageId: 'manualTagComparison' });
           }
-        }
-        return {
-          BinaryExpression: (node) => {
-            check(tagCheckOf(node));
-          },
-          SwitchStatement: (node) => {
-            check(tagCheckOf(node));
-          },
-        };
-      }),
+        }),
+      ),
   };
 }
 

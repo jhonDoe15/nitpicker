@@ -7,7 +7,6 @@ type Docs = { readonly requiresTypeChecking: boolean };
 type Visitors = TSESLint.RuleListener;
 
 export type EffectRule<MessageId extends string> = TSESLint.RuleModule<MessageId, [], Docs>;
-export type EffectContext<MessageId extends string> = Readonly<TSESLint.RuleContext<MessageId, []>>;
 
 const librariesForFile: (
   context: FileContext,

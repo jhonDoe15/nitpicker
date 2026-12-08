@@ -6,7 +6,7 @@ import {
   type EffectRule,
 } from '../effect-project.mts';
 import type { LibraryChoices } from '../../typed/policy-views.mts';
-import { catchHandlerOf, tagCheckOf, type TagCheck } from './tag-checks.mts';
+import { catchHandlerOf, onTagChecks } from './tag-checks.mts';
 
 type MessageId = 'manualErrorTag';
 
@@ -26,23 +26,15 @@ export function effectNoManualErrorTagRule(libraries: LibraryChoices): EffectRul
       },
     },
     create: (context) =>
-      whenEffect(context, libraries, () => {
-        function check(node: TagCheck | undefined): void {
-          const handler = node && catchHandlerOf(node);
+      whenEffect(context, libraries, () =>
+        onTagChecks((node) => {
+          const handler = catchHandlerOf(node);
           const method = handler && staticCallee(handler)?.method;
-          if (node !== undefined && method !== undefined) {
+          if (method !== undefined) {
             context.report({ node, messageId: 'manualErrorTag', data: { method } });
           }
-        }
-        return {
-          BinaryExpression: (node) => {
-            check(tagCheckOf(node));
-          },
-          SwitchStatement: (node) => {
-            check(tagCheckOf(node));
-          },
-        };
-      }),
+        }),
+      ),
   };
 }
 
