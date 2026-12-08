@@ -50,6 +50,7 @@ fn read_elsewhere(ctx: &Ctx, declaration: u32, variable: u32) -> bool {
     ctx.all("FieldAccess").iter().any(|&access| {
         ctx.text(access, "Name") == name
             && ctx.usages().declaration(access).is_none()
+            && !ctx.usages().untyped_receiver(access)
             && read_usage(ctx, access)
             && ctx.nth(access, 0).and_then(|on| ctx.type_of(on)).is_some_and(|on| {
                 index.field(&on.erased().name(), &name).is_some_and(|(class, _)| class.name == owner)
