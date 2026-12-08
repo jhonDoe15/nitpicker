@@ -188,19 +188,18 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
         let initial = info.iter().any(|entry| entries[*entry as usize].unbound == Some(Special::InitialField));
         let unbound = info.iter().any(|entry| entries[*entry as usize].unbound.is_some());
         let set: Vec<u32> = info.iter().copied().filter(|entry| entries[*entry as usize].unbound.is_none()).collect();
-        let fresh = Reaching { set, not_fully_known: initial || unbound };
+        let fresh = Reaching { set, not_fully_known: initial || unbound, initial_field: initial };
         match self.flow.reaching.get_mut(&sink) {
             Some(current) => {
                 current.not_fully_known |= fresh.not_fully_known;
+                current.initial_field |= fresh.initial_field;
                 for entry in fresh.set {
                     if !current.set.contains(&entry) {
                         current.set.push(entry);
                     }
                 }
             }
-            None => {
-                self.flow.reaching.insert(sink, fresh);
-            }
+            None => _ = self.flow.reaching.insert(sink, fresh),
         }
     }
 

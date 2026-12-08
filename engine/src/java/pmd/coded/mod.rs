@@ -9,11 +9,15 @@ mod errorprone;
 mod exceptions;
 mod flow;
 mod frameworks;
+mod lambdas;
 mod logging;
 mod loops;
+pub(crate) mod naming;
 pub(crate) mod message;
 mod performance;
+pub(crate) mod redundant;
 mod resources;
+mod shape;
 pub mod suppressions;
 mod text;
 mod unused;
@@ -37,7 +41,11 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| loops::port(name))
         .or_else(|| logging::port(name))
         .or_else(|| flow::port(name))
-        .or_else(|| resources::port(name)) {
+        .or_else(|| resources::port(name))
+        .or_else(|| naming::port(name))
+        .or_else(|| shape::port(name))
+        .or_else(|| redundant::port(name))
+        .or_else(|| lambdas::port(name)) {
         return Some(found);
     }
     match category {

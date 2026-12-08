@@ -63,6 +63,8 @@ pub type Defs = Rc<Vec<u32>>;
 pub struct Reaching {
     pub set: Vec<u32>,
     pub not_fully_known: bool,
+    /// PMD `containsInitialFieldValue`: the value a field has when the method starts reaches the access.
+    pub initial_field: bool,
 }
 
 #[derive(Default)]
