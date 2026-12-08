@@ -270,6 +270,177 @@
   109
  ],
  [
+  "no-task-outliving-resource/26-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  59
+ ],
+ [
+  "no-task-outliving-resource/27-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  89
+ ],
+ [
+  "no-task-outliving-resource/28-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  83
+ ],
+ [
+  "no-task-outliving-resource/29-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This task is detached with void, but the finally block disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  59
+ ],
+ [
+  "no-task-outliving-resource/30-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  79
+ ],
+ [
+  "no-task-outliving-resource/31-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  79
+ ],
+ [
+  "no-task-outliving-resource/32-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  81
+ ],
+ [
+  "no-task-outliving-resource/33-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  102
+ ],
+ [
+  "no-task-outliving-resource/34-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  72
+ ],
+ [
+  "no-task-outliving-resource/35-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This timer or microtask runs after the block ends, but the finally block has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  79
+ ],
+ [
+  "no-task-outliving-resource/36-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  86,
+  "This timer or microtask runs after the block ends, but the using declaration has disposed db by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  127
+ ],
+ [
+  "no-task-outliving-resource/37-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  85,
+  "This promise is never awaited, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  92
+ ],
+ [
+  "no-task-outliving-resource/38-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  60,
+  "This promise is never awaited, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  97
+ ],
+ [
+  "no-task-outliving-resource/39-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  77,
+  "This returns the promise without awaiting it, so the using declaration disposes db before the task finishes. Write return await ..., or await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  84
+ ],
+ [
+  "no-task-outliving-resource/40-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  54,
+  "This returns the promise without awaiting it, so the finally block disposes db before the task finishes. Write return await ..., or await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  80
+ ],
+ [
+  "no-task-outliving-resource/41-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  47,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  59
+ ],
+ [
+  "no-task-outliving-resource/41-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  61,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  73
+ ],
+ [
+  "no-task-outliving-resource/42-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  35,
+  "This task is detached with void, but the using declaration disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  47
+ ],
+ [
+  "no-task-outliving-resource/43-x.ts",
+  "nitpicker/no-task-outliving-resource",
+  1,
+  30,
+  "This task is detached with void, but the finally block disposes db when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+  1,
+  42
+ ],
+ [
   "no-unclosed-file-descriptor/20.ts",
   "nitpicker/no-unclosed-file-descriptor",
   1,

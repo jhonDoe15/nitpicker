@@ -1,0 +1,1 @@
+async function f() { await using db = open(); void run(db); void run(db); }

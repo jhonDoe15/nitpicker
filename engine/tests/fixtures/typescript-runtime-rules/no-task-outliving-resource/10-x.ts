@@ -1,0 +1,1 @@
+async function f() { await using db = open(); const pending = work(db); queue.push(pending); }
