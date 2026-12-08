@@ -1,5 +1,122 @@
 [
  [
+  "no-all-or-nothing-batch/22.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  134
+ ],
+ [
+  "no-all-or-nothing-batch/23.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  66,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  128
+ ],
+ [
+  "no-all-or-nothing-batch/24.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  84,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  159
+ ],
+ [
+  "no-all-or-nothing-batch/25.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  50,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  127
+ ],
+ [
+  "no-all-or-nothing-batch/26.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  141,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  176
+ ],
+ [
+  "no-all-or-nothing-batch/27.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  152
+ ],
+ [
+  "no-all-or-nothing-batch/28.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  79,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  135
+ ],
+ [
+  "no-all-or-nothing-batch/29.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  102,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  157
+ ],
+ [
+  "no-all-or-nothing-batch/30.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  86,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  166
+ ],
+ [
+  "no-all-or-nothing-batch/31.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  56,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  151
+ ],
+ [
+  "no-all-or-nothing-batch/32.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  94,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  144
+ ],
+ [
+  "no-all-or-nothing-batch/33.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  136
+ ],
+ [
+  "no-all-or-nothing-batch/34.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  42,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  98
+ ],
+ [
   "no-buffered-growing-output/01.ts",
   "nitpicker/require-process-timeout",
   1,

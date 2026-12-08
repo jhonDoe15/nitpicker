@@ -1,6 +1,7 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
 mod backoff;
+mod batches;
 mod child_heaps;
 mod cleanup;
 mod debounce;
@@ -8,6 +9,7 @@ mod descriptors;
 mod disposal;
 pub(crate) mod globals;
 mod executors;
+mod function_values;
 mod handles;
 mod heavy_steps;
 mod lifecycles;
@@ -26,6 +28,7 @@ mod wall_clock;
 use super::Rule;
 
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-all-or-nothing-batch", batches::no_all_or_nothing_batch::check),
     ("no-buffered-growing-output", processes::output::no_buffered_growing_output::check),
     ("no-child-exit-event", processes::events::no_child_exit_event::check),
     ("no-child-wait-after-local-work", heavy_steps::no_child_wait_after_local_work::check),

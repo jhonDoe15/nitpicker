@@ -1,0 +1,1 @@
+export async function load(files: string[]) { return Promise.all(files.map(async (file) => parser.parse(file))); }

@@ -1,0 +1,1 @@
+export async function load(files: string[]) { await Promise.all(files.map(async (file) => readFile(file, "utf8"))); }

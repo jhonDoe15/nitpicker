@@ -2,6 +2,7 @@ import { optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  ['no-all-or-nothing-batch', {}],
   ['no-buffered-growing-output', {}],
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
