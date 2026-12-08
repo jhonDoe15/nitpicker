@@ -1,0 +1,1 @@
+run().catch((e: unknown) => { if (!e) { log(1); } });

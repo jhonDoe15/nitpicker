@@ -1,0 +1,1 @@
+import { mkdirSync } from "node:fs"; import path from "node:path"; export function f(name) { mkdirSync(path.join("/srv", name)); }

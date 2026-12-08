@@ -124,6 +124,14 @@ function mainFolderFacts(_filename: string, options: readonly unknown[]): Record
   };
 }
 
+function loggerFacts(
+  filename: string,
+  _options: readonly unknown[],
+  project: FactProject,
+): Record<string, string> {
+  return { loggers: JSON.stringify(fileLibraries(filename, project)?.logger ?? []) };
+}
+
 export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-comments', { facts: commentFacts }],
   ['file-name-casing', { facts: fileNameCasingFacts }],
@@ -138,4 +146,9 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-undefined-only-env-check', { facts: compositionRootFacts }],
   ['no-unknown-main-folder', { facts: mainFolderFacts }],
   ['no-single-folder-config-lookup', {}],
+  ['no-falsy-error-check', {}],
+  ['no-dropped-log-arguments', { facts: loggerFacts }],
+  ['no-interpolated-log-message', { facts: loggerFacts }],
+  ['no-unsafe-path-join', {}],
+  ['no-shell-string-command', {}],
 ];

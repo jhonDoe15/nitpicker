@@ -1,15 +1,16 @@
-//! The module, naming, dependency, API-shape, boundary, module state, literal, layout and config lookup rules on
-//! fixtures, against what their ESLint-plugin rules report for the same
+//! The module, naming, dependency, API-shape, boundary, module state, literal, layout, config lookup, error check,
+//! logging, path and shell command rules on fixtures, against what their ESLint-plugin rules report for the same
 //! files. Each option variant of `expected/typescript-module-rules.settings.tsv` lists every fixture with the settings
-//! the plugin computes for it (folder casing, the nearest package.json, the validation libraries); the expected rows of each variant come from
-//! running the JavaScript rules with that variant's options on the fixture folder.
+//! the plugin computes for it (folder casing, the nearest package.json, the validation libraries, the loggers); the
+//! expected rows of each variant come from running the JavaScript rules with that variant's options on the fixture
+//! folder.
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "no-comments,file-name-casing,no-generic-name,no-dev-dependency-in-production,no-tri-state-boolean,no-compatibility-shim,no-singular-and-plural-prop,no-handwritten-boundary-guard,no-unvalidated-schema-field,no-module-level-mutable-state,no-repeated-string-literal,no-undefined-only-env-check,no-unknown-main-folder,no-single-folder-config-lookup";
+const RULES: &str = "no-comments,file-name-casing,no-generic-name,no-dev-dependency-in-production,no-tri-state-boolean,no-compatibility-shim,no-singular-and-plural-prop,no-handwritten-boundary-guard,no-unvalidated-schema-field,no-module-level-mutable-state,no-repeated-string-literal,no-undefined-only-env-check,no-unknown-main-folder,no-single-folder-config-lookup,no-falsy-error-check,no-dropped-log-arguments,no-interpolated-log-message,no-unsafe-path-join,no-shell-string-command";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
