@@ -2,6 +2,7 @@ import type { EngineRule } from './typed/rule-facts.mts';
 import { loggerShapesFact } from './library-facts/logger-shapes-fact.mts';
 import { validationPhraseFact } from './library-facts/validation-phrase-fact.mts';
 import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
+import { MODULE_ENGINE_RULES } from './module-rules/module-rule-facts.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';
 import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../layout.mts';
@@ -269,6 +270,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-module-level-let', {}],
   ['no-process-globals-outside-main-guard', {}],
   ...TEST_ENGINE_RULES,
+  ...MODULE_ENGINE_RULES,
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';
