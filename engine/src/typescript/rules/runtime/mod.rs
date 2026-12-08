@@ -21,6 +21,7 @@ mod time;
 mod timers;
 mod unique_names;
 mod walk;
+mod wall_clock;
 
 use super::Rule;
 
@@ -46,6 +47,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-unguarded-registry-delete", registry::unguarded_delete::check),
     ("no-use-after-await-when-disposed", disposal::no_use_after_await_when_disposed::check),
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
+    ("no-wall-clock-elapsed", wall_clock::no_wall_clock_elapsed::check),
     ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("promise-wait-deadline", executors::promise_wait_deadline::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),

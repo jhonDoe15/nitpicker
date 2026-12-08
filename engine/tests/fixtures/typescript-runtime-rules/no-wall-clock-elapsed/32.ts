@@ -1,0 +1,1 @@
+function run(task) { const start = Date.now(); task(); histogram.observe(Date.now() - start); }

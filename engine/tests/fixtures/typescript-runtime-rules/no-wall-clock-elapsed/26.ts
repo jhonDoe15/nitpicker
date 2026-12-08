@@ -1,0 +1,1 @@
+class A { begin() { this.start = Date.now(); } age() { return Date.now() - this.start; } }

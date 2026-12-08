@@ -23,6 +23,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-unguarded-registry-delete', {}],
   ['no-use-after-await-when-disposed', {}],
   ['no-utc-date-as-local-date', {}],
+  ['no-wall-clock-elapsed', {}],
   ['no-wrapper-only-timeout', {}],
   ['promise-wait-deadline', {}],
   ['release-listeners-on-close', {}],

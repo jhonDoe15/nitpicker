@@ -3411,6 +3411,78 @@
   53
  ],
  [
+  "no-wall-clock-elapsed/30.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  44,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  62
+ ],
+ [
+  "no-wall-clock-elapsed/31.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/32.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/33.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`started` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  58
+ ],
+ [
+  "no-wall-clock-elapsed/34.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`t0` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  44
+ ],
+ [
+  "no-wall-clock-elapsed/35.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  32,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  50
+ ],
+ [
+  "no-wall-clock-elapsed/36.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/37.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  72,
+  "`this.start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  95
+ ],
+ [
   "no-wrapper-only-timeout/05.ts",
   "nitpicker/require-process-timeout",
   1,
