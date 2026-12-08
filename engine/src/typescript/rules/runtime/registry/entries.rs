@@ -1,3 +1,4 @@
+use crate::typescript::rules::runtime::globals::is_built_in;
 use crate::typescript::rules::runtime::lifecycles::scopes::{
     all_nodes, callee_property, calls_in, is_function, source_of,
 };
@@ -46,7 +47,7 @@ fn shared_map(scopes: &Scopes<'_, '_>, map: Node, owner: Node) -> bool {
     let name = root.unwrap_or_default();
     match scopes.variable_by_name(&name, owner.start()) {
         Some(variable) => scopes.defs(variable).iter().all(|definition| !owner.contains(definition.node)),
-        None => name == "arguments" && implicit_arguments(owner),
+        None => (name == "arguments" && implicit_arguments(owner)) || is_built_in(&name),
     }
 }
 

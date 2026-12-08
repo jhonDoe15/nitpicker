@@ -1314,6 +1314,15 @@
   238
  ],
  [
+  "no-unguarded-registry-delete/23-builtin-global-map.ts",
+  "nitpicker/no-unguarded-registry-delete",
+  1,
+  63,
+  "Math.delete(key) runs later, in a teardown of the call that did Math.set(key, value), without checking that the entry is still value. If a newer registration took the same key in between, this teardown removes it. Check first: `if (Math.get(key) === value) { Math.delete(key); }`. An exception fits only when the key can never be registered twice.",
+  1,
+  79
+ ],
+ [
   "no-use-after-await-when-disposed/18.ts",
   "nitpicker/no-use-after-await-when-disposed",
   1,
@@ -1663,5 +1672,23 @@
   "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
   1,
   90
+ ],
+ [
+  "release-listeners-on-close/34-builtin-global-emitter.ts",
+  "nitpicker/release-listeners-on-close",
+  2,
+  1,
+  "globalThis.on('x') adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after dispose(). Keep the handler in a variable and remove it with off() in dispose, register it with once, or pass { signal } that dispose aborts. An exception fits only when the emitter or timer dies with this scope.",
+  2,
+  22
+ ],
+ [
+  "release-listeners-on-close/35-implicit-arguments.ts",
+  "nitpicker/release-listeners-on-close",
+  1,
+  56,
+  "arguments.on('x') adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after dispose(). Keep the handler in a variable and remove it with off() in dispose, register it with once, or pass { signal } that dispose aborts. An exception fits only when the emitter or timer dies with this scope.",
+  1,
+  76
  ]
 ]

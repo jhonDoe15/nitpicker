@@ -5,6 +5,7 @@ mod cleanup;
 mod debounce;
 mod descriptors;
 mod disposal;
+mod globals;
 mod handles;
 mod heavy_steps;
 mod lifecycles;
