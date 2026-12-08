@@ -529,5 +529,113 @@
   "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
   1,
   92
+ ],
+ [
+  "no-use-after-await-when-disposed/18.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  133,
+  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  143
+ ],
+ [
+  "no-use-after-await-when-disposed/19.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  95,
+  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  118
+ ],
+ [
+  "no-use-after-await-when-disposed/20.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  95,
+  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  121
+ ],
+ [
+  "no-use-after-await-when-disposed/21.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  95,
+  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  128
+ ],
+ [
+  "no-use-after-await-when-disposed/22.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  120,
+  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  154
+ ],
+ [
+  "no-use-after-await-when-disposed/23.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  108,
+  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  124
+ ],
+ [
+  "no-use-after-await-when-disposed/24.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  95,
+  "This async method of a class with `_isDisposed` starts a timer or process after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  134
+ ],
+ [
+  "no-use-after-await-when-disposed/25.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  125,
+  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  148
+ ],
+ [
+  "no-use-after-await-when-disposed/26.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  101,
+  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  124
+ ],
+ [
+  "no-use-after-await-when-disposed/27.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  76,
+  "This async method of a class with `closed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this.closed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  93
+ ],
+ [
+  "no-use-after-await-when-disposed/28.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  135,
+  "This async method of a class with `_isDisposed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this._isDisposed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  158
+ ],
+ [
+  "no-use-after-await-when-disposed/29.ts",
+  "nitpicker/no-use-after-await-when-disposed",
+  1,
+  93,
+  "This async method of a class with `destroyed` fires an event after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this.destroyed) return;` after the await, before this use. An exception fits only when dispose waits for the method.",
+  1,
+  116
  ]
 ]
