@@ -67,4 +67,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("require-promise-reject", executors::require_promise_reject::check),
     ("timeout-abandons-operation", races::timeout_abandons_operation::check),
     ("unbounded-fan-out", concurrency::unbounded_fan_out::check),
+    ("unbounded-reactive-fan-out", concurrency::unbounded_reactive_fan_out::check),
 ];

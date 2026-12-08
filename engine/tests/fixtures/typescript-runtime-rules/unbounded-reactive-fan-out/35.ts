@@ -1,0 +1,1 @@
+forkJoin(ids.map((id) => from(fetch(id))));

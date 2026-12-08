@@ -5704,5 +5704,275 @@
   "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
   54
+ ],
+ [
+  "unbounded-reactive-fan-out/38.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  49
+ ],
+ [
+  "unbounded-reactive-fan-out/39.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/40.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/41.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  41,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  74
+ ],
+ [
+  "unbounded-reactive-fan-out/42.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  35,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-reactive-fan-out/43.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  45,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/44.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  3,
+  108,
+  "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  3,
+  143
+ ],
+ [
+  "unbounded-reactive-fan-out/45.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  50,
+  "`mergeMap` without a concurrency argument subscribes to ajax.getJSON() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  84
+ ],
+ [
+  "unbounded-reactive-fan-out/46.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  54,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-reactive-fan-out/47.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  47,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  86
+ ],
+ [
+  "unbounded-reactive-fan-out/48.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  63,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  96
+ ],
+ [
+  "unbounded-reactive-fan-out/49.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  56
+ ],
+ [
+  "unbounded-reactive-fan-out/50.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  3,
+  142,
+  "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  3,
+  177
+ ],
+ [
+  "unbounded-reactive-fan-out/51.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-reactive-fan-out/52.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  63,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  102
+ ],
+ [
+  "unbounded-reactive-fan-out/53.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  71,
+  "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  109
+ ],
+ [
+  "unbounded-reactive-fan-out/54.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  60
+ ],
+ [
+  "unbounded-reactive-fan-out/55.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  55,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  94
+ ],
+ [
+  "unbounded-reactive-fan-out/56.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  45,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  63
+ ],
+ [
+  "unbounded-reactive-fan-out/57.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  80
+ ],
+ [
+  "unbounded-reactive-fan-out/58.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  65
+ ],
+ [
+  "unbounded-reactive-fan-out/59.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/60.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/61.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-reactive-fan-out/62.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`forkJoin` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Bound it with `from(items).pipe(mergeMap((item, index) => load(item).pipe(last(), map((value) => [index, value])), 8), toArray())` and sort the pairs by index to keep the input order. That form differs from `forkJoin`: an empty collection emits `[]` where `forkJoin([])` completes without a value, and a source that emits nothing errors in `last()` where `forkJoin` completes without a value. Or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  43
+ ],
+ [
+  "unbounded-reactive-fan-out/63.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  43
+ ],
+ [
+  "unbounded-reactive-fan-out/64.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  49,
+  "`forkJoin` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Bound it with `from(items).pipe(mergeMap((item, index) => load(item).pipe(last(), map((value) => [index, value])), 8), toArray())` and sort the pairs by index to keep the input order. That form differs from `forkJoin`: an empty collection emits `[]` where `forkJoin([])` completes without a value, and a source that emits nothing errors in `last()` where `forkJoin` completes without a value. Or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  64
+ ],
+ [
+  "unbounded-reactive-fan-out/65.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  22,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `batch.ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/66.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/67.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  60
  ]
 ]
