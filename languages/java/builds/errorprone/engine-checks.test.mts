@@ -312,9 +312,9 @@ describe('engineChecksFor', () => {
         'HardCodedSdCardPath',
         'UnnecessaryMethodReference',
         'ReferenceEquality',
+        'BadInstanceof',
       ].filter((check) => !ENGINE_CHECKS.includes(check)),
     ).toStrictEqual([]);
-    expect(ENGINE_CHECKS.filter((check) => check === 'BadInstanceof')).toStrictEqual([]);
     expect(ENGINE_CHECKS.filter((check) => check === 'UnnecessaryMethodReference')).toHaveLength(1);
   });
 });

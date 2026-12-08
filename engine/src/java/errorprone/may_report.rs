@@ -18,8 +18,6 @@ pub enum Gate {
     Immutable,
     /// One of the classes is on the class path or in the sources.
     Types(&'static [&'static str]),
-    /// The file holds one of the words, or one of the symbols.
-    Text(&'static [&'static str]),
     /// The file declares a method of that name with one parameter, in any class (nested, local, anonymous, record, enum),
     /// or holds a unicode escape, which can spell the name. Error Prone's `EqualsBrokenForNull` only implements
     /// `matchMethod` and requires `Matchers.equalsMethodDeclaration()`: a method named `equals`, public, with one
@@ -38,7 +36,6 @@ pub enum Gate {
     SuperWildcards,
 }
 
-const INSTANCEOF: Gate = Gate::Text(&["instanceof"]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
@@ -54,7 +51,6 @@ pub const PRECONDITIONS: &[(&str, Gate)] = &[
             "com.google.errorprone.BugCheckerRefactoringTestHelper",
         ]),
     ),
-    ("BadInstanceof", INSTANCEOF),
     ("EqualsBrokenForNull", Gate::Declares("equals")),
 ];
 
@@ -68,18 +64,6 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
         let after = text[at + word.len()..].chars().next().is_none_or(|character| !identifier_part(character));
         before && after
     })
-}
-
-/// A word is matched whole, a symbol anywhere. A unicode escape can spell any word, so a file with one holds them all.
-fn has_any(text: &str, entries: &[&str]) -> bool {
-    text.contains("\\u")
-        || entries.iter().any(|entry| {
-            if entry.starts_with(|first: char| first.is_ascii_alphabetic()) {
-                has_word(text, entry)
-            } else {
-                text.contains(entry)
-            }
-        })
 }
 
 /// Whether a method or method declaration named `name` takes exactly one parameter; a receiver parameter is
@@ -109,7 +93,6 @@ fn holds(gate: &Gate, context: &Context) -> bool {
         Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
-        Gate::Text(entries) => has_any(text, entries),
     }
 }
 
@@ -129,14 +112,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn words_match_whole_and_symbols_anywhere() {
-        assert!(has_any("x = switch (y) {", &["switch"]));
-        assert!(!has_any("int switcher = 1; mySwitch();", &["switch"]));
-        assert!(!has_any("String$switch", &["switch"]));
-        assert!(has_any("a != b", &["==", "!="]));
-        assert!(has_any("s\\u0077itch", &["instanceof"]));
-        assert!(has_any("\"\\045d\"", &["%", "\\45", "\\045"]));
-        assert!(!has_any("\"\\45d\" no", &["\\045"]));
+    fn words_match_whole() {
+        assert!(has_word("x = switch (y) {", "switch"));
+        assert!(!has_word("int switcher = 1; mySwitch();", "switch"));
+        assert!(!has_word("String$switch", "switch"));
     }
 
     #[test]

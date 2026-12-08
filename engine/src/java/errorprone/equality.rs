@@ -21,38 +21,6 @@ fn boxed(context: &Context, operand: Node) -> bool {
     }
 }
 
-const NON_NULL_CLASSES: [&str; 9] = [
-    "com.google.common.base.Optional", "com.google.common.base.Preconditions", "com.google.common.base.Verify", "java.lang.String",
-    "java.math.BigInteger", "java.math.BigDecimal", "com.google.common.primitives.UnsignedInteger", "com.google.common.primitives.UnsignedLong", "java.util.Objects",
-];
-const VALUE_OF: [&str; 10] = [
-    "java.lang.Boolean", "java.lang.Byte", "java.lang.Character", "java.lang.Double", "java.lang.Float", "java.lang.Integer", "java.lang.Long",
-    "java.lang.Short", "java.lang.Enum", "java.lang.String",
-];
-
-/// Whether the nullness analysis knows the expression is never null, as far as its shape and the callee tell.
-pub fn known_non_null(context: &Context, expression: Node) -> bool {
-    let expression = unwrap(expression);
-    match expression.kind() {
-        "object_creation_expression" | "string_literal" | "this" | "lambda_expression" | "method_reference" | "array_creation_expression" => true,
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "decimal_floating_point_literal"
-        | "hex_floating_point_literal" | "character_literal" | "true" | "false" => true,
-        "binary_expression" | "instanceof_expression" | "unary_expression" | "update_expression" => true,
-        "class_literal" => true,
-        "identifier" => super::flow_nullness_old::non_null_variable(context, expression),
-        "method_invocation" => {
-            let Some(call) = context.resolver.resolve_call(expression) else { return false };
-            if matches!(call.method.returns, Type::Primitive(_)) {
-                return true;
-            }
-            let name = call.method.name.as_str();
-            let owner = call.declaring.as_str();
-            (name == "valueOf" && VALUE_OF.contains(&owner)) || NON_NULL_CLASSES.contains(&owner) || (owner == "java.lang.Class" && matches!(name, "getName" | "getSimpleName" | "forName"))
-        }
-        _ => false,
-    }
-}
-
 fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     (same_variable(context, first, lhs) && same_variable(context, second, rhs)) || (same_variable(context, first, rhs) && same_variable(context, second, lhs))
 }

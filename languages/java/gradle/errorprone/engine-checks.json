@@ -39,6 +39,7 @@
   "BadAnnotationImplementation",
   "BadComparable",
   "BadImport",
+  "BadInstanceof",
   "BadShiftAmount",
   "BanClassLoader",
   "BanJNDI",

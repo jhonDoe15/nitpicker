@@ -93,7 +93,6 @@ mod members;
 mod fix_helpers;
 mod nullaway;
 pub mod flow_nullness;
-mod flow_nullness_old;
 mod operators;
 mod returns;
 mod namefixes;
