@@ -413,8 +413,9 @@ Equal text, with both interpreters and with `--skip-frames`, on:
 
 `tests/bytecode.rs` keeps that true for `tests/fixtures/bytecode/classes` (javac output with every instruction
 family, annotations of every element kind, lambdas, switches, `finally`, type annotations on locals; plus classes
-ASM wrote with `jsr`, a dynamic constant, wide instructions, every stack shuffle and code the analysis rejects) and
-for the spring-arch fixture classes. A unit test damages four of those class files byte by byte and cuts them at
+ASM wrote with `jsr`, a dynamic constant, wide instructions, every stack shuffle and code the analysis rejects). The
+spring-arch fixture classes change with their own tests, so no ASM output is kept for them: the test checks that
+every one is read and analysed. A unit test damages four of those class files byte by byte and cuts them at
 every length: the result is an error or a class, never a panic. `tests_hostile.rs` builds class files by hand for
 the cases above that have a rule: overlapping `Code` attributes, a dynamic constant used many times, a variable
 range that ends inside an instruction and versions with the top bit set.
