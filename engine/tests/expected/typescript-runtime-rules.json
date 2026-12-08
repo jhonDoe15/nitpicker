@@ -1143,6 +1143,33 @@
   47
  ],
  [
+  "no-collected-stream-rows/17-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  129,
+  "`all` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  132
+ ],
+ [
+  "no-collected-stream-rows/18-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  92,
+  "`jobs` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  96
+ ],
+ [
+  "no-collected-stream-rows/19-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  116,
+  "`files` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  121
+ ],
+ [
   "no-growing-process-arguments/02.ts",
   "nitpicker/require-process-timeout",
   1,

@@ -15,6 +15,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-release-outside-finally', {}],
   ['no-status-only-spawn-check', {}],
   ['no-stderr-as-failure', {}],
+  ['no-collected-stream-rows', {}],
   ['no-sync-node-api-in-async', {}],
   ['no-task-outliving-resource', {}],
   ['no-time-only-unique-name', {}],

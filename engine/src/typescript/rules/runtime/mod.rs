@@ -20,6 +20,7 @@ mod registrations;
 mod races;
 mod registry;
 mod release;
+mod stream_rows;
 mod sync_apis;
 mod time;
 mod timers;
@@ -43,6 +44,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-release-outside-finally", release::outside_finally::check),
     ("no-status-only-spawn-check", processes::results::no_status_only_spawn_check::check),
     ("no-stderr-as-failure", processes::results::no_stderr_as_failure::check),
+    ("no-collected-stream-rows", stream_rows::no_collected_stream_rows::check),
     ("no-sync-node-api-in-async", sync_apis::no_sync_node_api_in_async::check),
     ("no-task-outliving-resource", lifetimes::no_task_outliving_resource::check),
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
