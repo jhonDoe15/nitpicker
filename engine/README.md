@@ -10,8 +10,8 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates).
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
 - `src/java/cpd/`: PMD CPD's Java tokens and match search, for the duplicates step (see "In a Java run").
-- `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods`) and the sources, and
-  expression and call resolution.
+- `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods` or `lib/modules`) and the
+  sources, and expression and call resolution.
 - `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
@@ -124,7 +124,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   walk stops at a hidden class. `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
   the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
-  platform, when the engine fails, or when the JDK has no `jmods` folder.
+  platform, when the engine fails, or when the JDK has neither a `jmods` folder nor a readable `lib/modules`.
 
 The Error Prone step of a module (Gradle or Maven) asks the engine first
 (`languages/java/builds/errorprone/`). For each source set it runs `--rules _ErrorProne` with the checks of
@@ -188,8 +188,8 @@ shows the type annotations the way javac prints them.
   same symbol (`x` and `this.x`), an enum or selector the engine cannot resolve, and the file go back too. The check's
   simplify rewrite is off unless the project sets an option, which keeps the check on Error Prone.
 - Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
-  the platform or when the JDK has no `jmods` folder. When Error Prone is skipped for a module, the engine's
-  findings for it are not reported either.
+  the platform or when the JDK has neither a `jmods` folder nor a readable `lib/modules`. When Error Prone is
+  skipped for a module, the engine's findings for it are not reported either.
 
 On 16 Gradle modules of Apache Kafka (clients, metadata, raft, server-common and smaller ones) the reports hold
 the same 17,557 findings either way, 3,025 of them from the engine. The step takes as long as before: Error
@@ -326,7 +326,9 @@ name; the engine reads only what the annotated class file writes.
 - `tests/rules/all.json` is generated but checked in; a Java run builds its rule list from the rulesets.
 - The rules PMD implements in Java (#2031) still run in PMD. A Java run does not start the engine's Error
   Prone, NullAway and SpotBugs checks yet.
-- The JDK classes are read from `jmods`; a JDK without that folder leaves all rules to PMD.
+- The JDK classes are read from `jmods`, or from `lib/modules` when a JDK has no `jmods` (the class files there are
+  the same bytes, besides a few that jlink writes). The engine exits with an error when `lib/modules` holds compressed
+  class files, and the tools run everything.
 - A type question that needs more than 20,000 resolution steps is answered "unknown" (29 on Elasticsearch).
 
 ## TypeScript structure and reuse facts

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { engineCandidates, findEngine } from './engine-binary.mts';
+import { engineCandidates, engineReadsJdk, findEngine } from './engine-binary.mts';
 import {
   engineFindings,
   engineTrace,
@@ -24,6 +24,16 @@ const BUILT = '/package/engine/target/release/nitpicker-engine';
 function hostWith(...present: string[]) {
   return { ...host, exists: (file: string) => present.includes(file) };
 }
+
+describe('reading the JDK classes', () => {
+  it('reads them from jmods, or from lib/modules in a JDK without jmods', () => {
+    const jdk = path.join('/', 'jdk');
+    const holding = (...files: string[]) => (file: string) => files.includes(file);
+    expect(engineReadsJdk(jdk, holding(path.join(jdk, 'jmods')))).toBe(true);
+    expect(engineReadsJdk(jdk, holding(path.join(jdk, 'lib', 'modules')))).toBe(true);
+    expect(engineReadsJdk(jdk, holding())).toBe(false);
+  });
+});
 
 describe('finding the engine binary', () => {
   it('prefers the binary packaged for this platform over a local build', () => {

@@ -7,6 +7,7 @@ pub mod expr;
 pub mod field_uses;
 pub mod guards;
 pub mod index;
+mod jimage;
 pub mod model;
 pub mod project;
 pub mod scope;

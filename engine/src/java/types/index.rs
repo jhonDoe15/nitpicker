@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 enum Origin {
     Archive(Arc<Mutex<Archive>>, usize),
     File(PathBuf),
+    /// In a JDK's `lib/modules`: the offset and size of the class file.
+    Image(Arc<super::jimage::Image>, u64, u64),
 }
 
 type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
@@ -105,6 +107,13 @@ fn archive_classes(path: &Path) -> Archived {
     }
 }
 
+/// The class files of a JDK's `lib/modules`; none when it cannot be read.
+fn image_classes(path: &Path) -> Archived {
+    let Some(opened) = super::jimage::classes(path) else { return Archived::default() };
+    let classes = opened.entries.iter().map(|entry| (classfile::dotted(&entry.name), Origin::Image(opened.image.clone(), entry.offset, entry.size))).collect();
+    Archived { classes, ..Archived::default() }
+}
+
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
 /// and whether its manifest names more entries with `Class-Path`. The index reads neither of the last two.
 #[derive(Default)]
@@ -190,6 +199,7 @@ fn read(origin: &Origin) -> Option<ClassInfo> {
 fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
     let bytes = match origin {
         Origin::File(path) => std::fs::read(path).ok()?,
+        Origin::Image(image, offset, size) => image.read(*offset, *size)?,
         Origin::Archive(archive, position) => {
             let mut archive = archive.lock().ok()?;
             let mut entry = archive.by_index(*position).ok()?;
@@ -206,6 +216,7 @@ fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
 fn archive_key(origin: &Origin) -> Option<usize> {
     match origin {
         Origin::Archive(archive, _) => Some(Arc::as_ptr(archive) as usize),
+        Origin::Image(image, ..) => Some(Arc::as_ptr(image) as usize),
         Origin::File(_) => None,
     }
 }
@@ -306,7 +317,11 @@ impl TypeIndex {
     fn load_entries(&mut self, entries: &[PathBuf], jdk: bool) {
         let loaded: Vec<Archived> = entries
             .par_iter()
-            .map(|entry| if entry.is_dir() { Archived { classes: folder_classes(entry), ..Archived::default() } } else { archive_classes(entry) })
+            .map(|entry| match () {
+                _ if entry.is_dir() => Archived { classes: folder_classes(entry), ..Archived::default() },
+                _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => image_classes(entry),
+                _ => archive_classes(entry),
+            })
             .collect();
         let mut classes = Vec::new();
         for (archived, entry) in loaded.into_iter().zip(entries) {

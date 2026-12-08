@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   runEngineSync,
@@ -7,6 +7,7 @@ import {
 } from '../../../../../shared/engine/engine-run.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
+import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -82,7 +83,7 @@ export function stopBeforeEngine({
   if (unsplit.length > 0 || !wholeRunOnEngine(plan, splits)) {
     return [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)];
   }
-  if (rules.length === 0 || !existsSync(path.join(plan.javaHome, 'jmods'))) {
+  if (rules.length === 0 || !engineReadsJdk(plan.javaHome)) {
     return [];
   }
   return loadStop(plan, splits, loadCheck);
