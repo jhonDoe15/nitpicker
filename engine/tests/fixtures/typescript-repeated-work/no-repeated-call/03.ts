@@ -1,0 +1,1 @@
+export function f(re: RegExp, s: string) { return re.test(s) ? re.test(s) : false; }

@@ -1,0 +1,1 @@
+export function f() { return new URL("https://example.com").host; }

@@ -1,0 +1,1 @@
+export function f(a: number[], b: number[]) { const ka = a.filter((x) => x > 0).map((x) => x * 2); return ka.map((x, i) => x + b[i]!); }

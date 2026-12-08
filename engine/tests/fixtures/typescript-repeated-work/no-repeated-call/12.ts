@@ -1,0 +1,1 @@
+export function f(value: string) { return Number(value) > 0 && Number(value) < 10; }

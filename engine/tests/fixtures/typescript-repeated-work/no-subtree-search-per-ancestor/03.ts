@@ -1,0 +1,1 @@
+export function f(start: Element) { return start.closest("[data-scope]"); }

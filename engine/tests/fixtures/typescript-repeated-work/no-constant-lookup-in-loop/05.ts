@@ -1,0 +1,1 @@
+export function f(els: HTMLElement[]) { for (const el of els) { const node = el; node.hidden = true; console.log(document.querySelector(".x")); } }

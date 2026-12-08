@@ -1,0 +1,1 @@
+export function f(start: Node | null) { let node = start; while (node) { const hit = Array.from(node.childNodes).find((child) => child.nodeName === "A"); if (hit) return hit; node = node.parentNode; } return null; }

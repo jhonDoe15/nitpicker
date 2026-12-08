@@ -1,0 +1,1 @@
+export function f(a: number[], b: number[], run: "map") { return a[run]((x, i) => x + b[i]!); }

@@ -1,0 +1,1 @@
+export function mk(src: string) { let pos = 0; function parseValue(depth: number): unknown[] { if (src[pos] === "]") { pos++; return []; } const key = parseValue(depth + 1); const val = parseValue(depth + 1); return [key, val]; } return parseValue(0); }

@@ -1,0 +1,1 @@
+export function f(els: HTMLElement[]) { for (const el of els) { el.focus(); console.log(document.querySelector(":focus")); } }

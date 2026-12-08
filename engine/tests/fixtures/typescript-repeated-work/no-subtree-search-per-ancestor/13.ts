@@ -1,0 +1,2 @@
+export function f(usage: N, name: string) { for (let at: N | undefined = usage; at !== undefined; at = at.getParent()) { for (const child of at.getChildren()) { if (child.name === name) return child; } } return undefined; }
+type N = { name: string; getParent(): N | undefined; getChildren(): N[] };

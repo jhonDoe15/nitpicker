@@ -1,0 +1,1 @@
+export function f(items: string[], key: string) { return items.indexOf(key) >= 0 && items.indexOf(key) < 3; }

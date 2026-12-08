@@ -1,0 +1,1 @@
+export function f(rows: string[], document: Document) { for (const row of rows) { console.log(document.querySelector("#total"), row); } }

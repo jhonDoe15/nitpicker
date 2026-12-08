@@ -1,0 +1,1 @@
+export function f(rows: { id: string }[]) { const seen: string[] = []; for (const row of rows) { seen.push(row.id); const cells = document.querySelectorAll(".cell"); console.log(cells.length); } return seen; }

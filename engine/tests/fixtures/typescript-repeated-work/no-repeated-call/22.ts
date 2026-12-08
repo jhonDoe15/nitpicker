@@ -1,0 +1,2 @@
+const memo = new Map<N, number>(); export function depth(node: N): number { if (memo.has(node)) return memo.get(node)!; const value = depth(node) + depth(node); memo.set(node, value); return value; }
+type N = { kids: N[] };

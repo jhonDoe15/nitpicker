@@ -1,0 +1,1 @@
+export function f(rows: number[], ready: boolean) { const found = ready && rows.some((row) => row > 1); if (!ready) return false; return found; }

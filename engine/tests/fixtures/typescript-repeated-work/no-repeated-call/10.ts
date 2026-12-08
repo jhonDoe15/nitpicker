@@ -1,0 +1,1 @@
+export function f(queue: { next(n: number): number | undefined }) { return queue.next(1) !== undefined && queue.next(1); }

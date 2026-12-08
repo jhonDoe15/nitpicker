@@ -1,0 +1,1 @@
+export class Types { typeOf(name: string): string | undefined { return undefined; } check(name: string) { if (this.typeOf(name) !== undefined) { const type = this.typeOf(name); return type; } return ""; } }
