@@ -1,0 +1,1 @@
+import { exact, partial, unknown } from 'io-ts'; const s = exact(partial({ a: unknown }));

@@ -1,0 +1,1 @@
+import Type from 'typebox'; const s = Type.Object({ a: Type.Record(Type.String(), Type.Unknown()) });

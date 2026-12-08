@@ -1,0 +1,1 @@
+import { object, optional, unknown } from 'valibot'; const s = object({ a: optional(unknown()) });

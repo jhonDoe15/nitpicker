@@ -11,11 +11,13 @@ import {
   type LibraryChoices,
 } from '../../rules/typed/policy-views.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
+import { fileLibraries } from '../library-facts/project-libraries-fact.mts';
+import type { ValidationBehavior } from '../../../libraries/typed/library-types.mts';
 
 const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
 const folderCasing: (file: string, siblingNames: readonly string[]) => string | undefined =
   untypedFolderCasing;
-const validationBehavior: (libraries: LibraryChoices) => { readonly name: string } =
+const validationBehavior: (libraries: LibraryChoices | undefined) => ValidationBehavior =
   untypedValidationBehavior;
 
 const DEV_DEPENDENCY_RULE = 'nitpicker/no-dev-dependency-in-production';
@@ -80,6 +82,25 @@ function devDependencyFacts(
   };
 }
 
+function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+  return { jsdoc: optionFlag(options, 'jsdoc') };
+}
+
+function boundaryGuardFacts(
+  filename: string,
+  options: readonly unknown[],
+  project: FactProject,
+): Record<string, string> {
+  const { phrase, example, call, accepted } = validationBehavior(fileLibraries(filename, project));
+  return {
+    jsdoc: optionFlag(options, 'jsdoc'),
+    phrase,
+    example,
+    call,
+    libraries: JSON.stringify(accepted),
+  };
+}
+
 function commentFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
   return {
     'jsdoc-types': optionFlag(options, 'jsdocTypes'),
@@ -93,4 +114,8 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['file-name-casing', { facts: fileNameCasingFacts }],
   ['no-generic-name', {}],
   ['no-dev-dependency-in-production', { facts: devDependencyFacts }],
+  ['no-tri-state-boolean', { facts: jsdocFacts }],
+  ['no-compatibility-shim', { facts: jsdocFacts }],
+  ['no-singular-and-plural-prop', {}],
+  ['no-handwritten-boundary-guard', { facts: boundaryGuardFacts }],
 ];

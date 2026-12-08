@@ -127,6 +127,13 @@ describe('facts the engine rules get from the project', () => {
       'file-name-casing.casing=kebab-case',
       'file-name-casing.folder=false',
       'file-name-casing.generated=false',
+      'no-tri-state-boolean.jsdoc=false',
+      'no-compatibility-shim.jsdoc=false',
+      'no-handwritten-boundary-guard.jsdoc=false',
+      'no-handwritten-boundary-guard.phrase=a zod schema',
+      'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
+      'no-handwritten-boundary-guard.call=schema.safeParse',
+      expect.stringMatching(/^no-handwritten-boundary-guard\.libraries=\[\{"anyReceiver":/u),
     ]);
   });
 

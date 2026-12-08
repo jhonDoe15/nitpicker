@@ -1,0 +1,1 @@
+import { Allow } from 'class-validator'; class Dto { @Allow() payload: unknown; }

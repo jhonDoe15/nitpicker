@@ -108,4 +108,38 @@ describe('facts of the module and naming rules', () => {
     ]);
     expect(settingsOf(DEV, bundled, 'src/a.ts')).toEqual([]);
   });
+
+  it('passes the jsdoc option of the API-shape and boundary rules on', () => {
+    const root = projectWith({ 'src/a.ts': '' });
+    const rules = {
+      'nitpicker/no-tri-state-boolean': ['error', { jsdoc: true }],
+      'nitpicker/no-compatibility-shim': 'error',
+    };
+
+    expect(settingsOf(rules, root, 'src/a.ts')).toEqual([
+      'no-tri-state-boolean.jsdoc=true',
+      'no-compatibility-shim.jsdoc=false',
+    ]);
+  });
+
+  it('gives the boundary guard the validation libraries the file accepts', () => {
+    const root = projectWith({ 'src/a.ts': '' });
+    const rule = { 'nitpicker/no-handwritten-boundary-guard': ['error', { jsdoc: true }] };
+    const settings = settingsOf(rule, root, 'src/a.ts');
+    const libraries: unknown = JSON.parse(
+      settings
+        .find((setting) => setting.includes('.libraries='))
+        ?.split('=')
+        .slice(1)
+        .join('=') ?? '',
+    );
+
+    expect(settings.slice(0, 4)).toEqual([
+      'no-handwritten-boundary-guard.jsdoc=true',
+      'no-handwritten-boundary-guard.phrase=a zod schema',
+      'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
+      'no-handwritten-boundary-guard.call=schema.safeParse',
+    ]);
+    expect(libraries).toEqual([expect.objectContaining({ id: 'zod', packages: ['zod'] })]);
+  });
 });

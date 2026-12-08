@@ -1,0 +1,1 @@
+import * as v from '@badrap/valita'; const s = v.object({ a: v.string() }).rest(v.unknown());

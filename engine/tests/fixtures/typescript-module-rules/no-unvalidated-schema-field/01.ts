@@ -1,0 +1,1 @@
+import { ApiProperty } from '@nestjs/swagger'; class Dto { @ApiProperty() name?: string; }

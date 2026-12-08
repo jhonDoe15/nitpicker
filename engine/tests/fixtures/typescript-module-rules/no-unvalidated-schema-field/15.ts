@@ -1,0 +1,1 @@
+import * as v from 'valibot'; const s = v.object({ name: v.pipe(v.string(), v.minLength(1)) });
