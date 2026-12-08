@@ -52,7 +52,8 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| COPIES.contains(&node.kind())) {
-        let (Some(source), Some(repeat)) = (copied_source(node), open_repeat(node)) else { continue };
+        let Some(source) = copied_source(node) else { continue };
+        let Some(repeat) = open_repeat(node) else { continue };
         if is_plain_path(source)
             && !is_literal_source(scopes, source)
             && invariant_in(scopes, source, repeat.node)
