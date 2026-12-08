@@ -2,6 +2,7 @@
 //! parser finds, and which of those survive the transpile to JavaScript, which marks the rest pre-compilation only.
 mod directives;
 mod extract;
+pub mod gather;
 mod factories;
 mod kept;
 mod resolve;

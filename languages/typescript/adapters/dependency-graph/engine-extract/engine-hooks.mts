@@ -43,7 +43,7 @@ function stringExtensions(value: unknown): string[] {
   return listOf(value).filter((extension): extension is string => typeof extension === 'string');
 }
 
-const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
+export const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
 const extracted = new Map<string, EngineExtraction>();
 const resolvedByDirectory = new Map<string, string>();
 const missingByDirectory = new Set<string>();

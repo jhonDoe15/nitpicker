@@ -5,7 +5,9 @@ import {
   extractWithEngine,
   forgetEngineExtraction,
   readsLikeEngine,
+  scannableExtensions,
 } from '../engine-extract/engine-hooks.mts';
+import { engineSources } from '../engine-sources/gather-sources.mts';
 import { STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
 import { patternTest } from './dependency-types.mts';
 import {
@@ -244,7 +246,10 @@ function assembled(inputs: CruiserInputs, parts: CruiserParts): Module[] {
   const [fileAndDirectoryArray, cruiseOptions, resolveOptions, transpileOptions] = inputs;
   parts.clearCaches();
   forgetEngineExtraction();
-  const sources = parts.gather(fileAndDirectoryArray, cruiseOptions).map(String);
+  const sources = (
+    engineSources(fileAndDirectoryArray, cruiseOptions, scannableExtensions, parts.environment) ??
+    parts.gather(fileAndDirectoryArray, cruiseOptions)
+  ).map(String);
 
   const lookups = {
     matches: patternTest(),
