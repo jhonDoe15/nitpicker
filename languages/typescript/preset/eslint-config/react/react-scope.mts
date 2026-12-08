@@ -22,7 +22,7 @@ import { stylingApproachFor as untypedStylingApproachFor } from './react-styling
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
   REACT_PLATFORM_SETTING,
-  react19RuleIds,
+  appliesToReact,
   thirdPartyReactRuleIds,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
@@ -40,8 +40,6 @@ export { isReactProject } from '../scope-support.mts';
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
 const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRuleIds.includes(id));
 
-const REACT_19_MAJOR = 19;
-
 const stylingApproachFor: (input: {
   projectRoot: string;
   react: ReactScope;
@@ -49,8 +47,7 @@ const stylingApproachFor: (input: {
 }) => unknown = untypedStylingApproachFor;
 
 function ruleIdsForReact(major: number | undefined) {
-  const before19 = major !== undefined && major < REACT_19_MAJOR;
-  return untypedThirdPartyRuleIds.filter((id) => !before19 || !react19RuleIds.includes(id));
+  return untypedThirdPartyRuleIds.filter((id) => appliesToReact(id, major));
 }
 
 function scannableLayout(layout: ResolvedLayout) {

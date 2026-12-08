@@ -304,7 +304,12 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   initialiser is the place for a one-time read; a ref may be lazily initialised in render
   (`if (ref.current === null) ref.current = new Player()`), but its value is read in handlers and
   effects. These rules come from the React Compiler's
-  analysis and can flag legitimate code, so each message names the exception.
+  analysis and can flag legitimate code, so each message names the exception. A ref written during
+  render is unsafe only when a render can be started and thrown away, which is concurrent
+  rendering from React 18, so `react-x/refs` is off when the installed `react` (or, when none is
+  installed, the declared range) is older than 18: on React 17 the "latest callback" pattern
+  (`latest.current = onRowClick`) behaves correctly. `nitpicker explain <rule>` names the React
+  version a rule applies from.
 - **Components are declared at module level** (`react-x/no-nested-component-definitions`,
   `react-x/static-components`, `react-x/no-nested-lazy-component-declarations`): a component
   declared inside another remounts, and loses its state, on every render. A nested function or
