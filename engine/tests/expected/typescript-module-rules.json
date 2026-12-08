@@ -1189,6 +1189,456 @@ null
 32
 ],
 [
+"no-module-level-mutable-state/04.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/11.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/12.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'counters' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+46
+],
+[
+"no-module-level-mutable-state/13.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/14.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'lookup' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/15.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'buffer' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/16.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+22
+],
+[
+"no-module-level-mutable-state/17.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+43
+],
+[
+"no-module-level-mutable-state/18.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'http' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+11
+],
+[
+"no-module-level-mutable-state/19.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'table' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/20.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+19
+],
+[
+"no-module-level-mutable-state/21.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'listeners' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+16
+],
+[
+"no-module-level-mutable-state/22.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'items' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/23.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'config' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/24.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/26.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 't' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+37
+],
+[
+"no-module-level-mutable-state/27.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'u' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+27
+],
+[
+"no-repeated-string-literal/00.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+100
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+77,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+94
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+109,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+126
+],
+[
+"no-repeated-string-literal/02.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+47,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+64
+],
+[
+"no-repeated-string-literal/03.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+98
+],
+[
+"no-repeated-string-literal/04.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+98,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+113
+],
+[
+"no-repeated-string-literal/05.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+104,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+119
+],
+[
+"no-repeated-string-literal/06.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+108,
+"The string \"error\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+115
+],
+[
+"no-repeated-string-literal/07.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+127,
+"The string \"always\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+135
+],
+[
+"no-repeated-string-literal/08.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+81,
+"The string \"alpha beta\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+93
+],
+[
+"no-repeated-string-literal/09.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+152,
+"The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+192
+],
+[
+"no-single-folder-config-lookup/03.ts",
+"nitpicker/no-repeated-string-literal",
+2,
+34,
+"The string \"tsconfig.json\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+2,
+49
+],
+[
+"no-single-folder-config-lookup/09.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/11.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/12.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/13.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+81
+],
+[
+"no-single-folder-config-lookup/14.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+84
+],
+[
+"no-single-folder-config-lookup/15.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+60
+],
+[
+"no-single-folder-config-lookup/16.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+33,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+85
+],
+[
+"no-single-folder-config-lookup/17.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+82
+],
+[
+"no-single-folder-config-lookup/18.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+106,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+122
+],
+[
+"no-single-folder-config-lookup/19.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+97
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+52,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+111
+],
+[
+"no-single-folder-config-lookup/21.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+88
+],
+[
+"no-single-folder-config-lookup/22.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+28,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+64
+],
+[
+"no-single-folder-config-lookup/23.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+68
+],
+[
+"no-single-folder-config-lookup/24.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/25.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+24,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+65
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+37,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+100
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+99
+],
+[
+"no-single-folder-config-lookup/27.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+31,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+67
+],
+[
+"no-single-folder-config-lookup/28.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+52
+],
+[
 "no-singular-and-plural-prop/01.tsx",
 "nitpicker/no-singular-and-plural-prop",
 7,
@@ -1781,6 +2231,582 @@ null
 "`selected` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
 3,
 49
+],
+[
+"no-undefined-only-env-check/10.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'map' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+17
+],
+[
+"no-undefined-only-env-check/11.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/12.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-undefined-only-env-check/13.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/14.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/15.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/16.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+29,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+62
+],
+[
+"no-undefined-only-env-check/17.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/18.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+44
+],
+[
+"no-undefined-only-env-check/19.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/20.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/21.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/22.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+74
+],
+[
+"no-undefined-only-env-check/23.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/24.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `VITE_API` for a value, not only for `undefined`: `VITE_API=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.VITE_API)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/25.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+49
+],
+[
+"no-undefined-only-env-check/26.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/27.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/28.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/29.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+67
+],
+[
+"no-undefined-only-env-check/30.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Write `process.env.NEXT_PUBLIC_API || fallback`: `NEXT_PUBLIC_API=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/31.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/32.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+61
+],
+[
+"no-undefined-only-env-check/33.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+23,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+50
+],
+[
+"no-undefined-only-env-check/34.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'App.tsx' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'components/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/composition-root/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'b.ts' sits directly in a feature folder, which holds only its public index.ts besides domain/ and adapters/ (and ui/ for components in a React project). Move it into domain/ if it is pure logic or adapters/ if it does I/O. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'web/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'lib/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/main.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'x.ts' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
 ],
 [
 "no-unvalidated-schema-field/00.ts",
@@ -3567,6 +4593,447 @@ null
 32
 ],
 [
+"no-module-level-mutable-state/11.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/12.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'counters' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+46
+],
+[
+"no-module-level-mutable-state/13.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/14.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'lookup' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/15.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'buffer' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/16.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+22
+],
+[
+"no-module-level-mutable-state/17.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+43
+],
+[
+"no-module-level-mutable-state/18.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'http' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+11
+],
+[
+"no-module-level-mutable-state/19.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'table' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/20.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+19
+],
+[
+"no-module-level-mutable-state/21.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'listeners' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+16
+],
+[
+"no-module-level-mutable-state/22.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'items' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/23.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'config' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/24.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/26.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 't' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+37
+],
+[
+"no-module-level-mutable-state/27.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'u' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+27
+],
+[
+"no-repeated-string-literal/00.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+100
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+77,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+94
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+109,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+126
+],
+[
+"no-repeated-string-literal/02.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+47,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+64
+],
+[
+"no-repeated-string-literal/03.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+98
+],
+[
+"no-repeated-string-literal/04.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+98,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+113
+],
+[
+"no-repeated-string-literal/05.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+104,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+119
+],
+[
+"no-repeated-string-literal/06.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+108,
+"The string \"error\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+115
+],
+[
+"no-repeated-string-literal/07.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+127,
+"The string \"always\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+135
+],
+[
+"no-repeated-string-literal/08.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+81,
+"The string \"alpha beta\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+93
+],
+[
+"no-repeated-string-literal/09.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+152,
+"The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+192
+],
+[
+"no-single-folder-config-lookup/03.ts",
+"nitpicker/no-repeated-string-literal",
+2,
+34,
+"The string \"tsconfig.json\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+2,
+49
+],
+[
+"no-single-folder-config-lookup/09.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/11.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/12.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/13.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+81
+],
+[
+"no-single-folder-config-lookup/14.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+84
+],
+[
+"no-single-folder-config-lookup/15.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+60
+],
+[
+"no-single-folder-config-lookup/16.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+33,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+85
+],
+[
+"no-single-folder-config-lookup/17.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+82
+],
+[
+"no-single-folder-config-lookup/18.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+106,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+122
+],
+[
+"no-single-folder-config-lookup/19.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+97
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+52,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+111
+],
+[
+"no-single-folder-config-lookup/21.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+88
+],
+[
+"no-single-folder-config-lookup/22.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+28,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+64
+],
+[
+"no-single-folder-config-lookup/23.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+68
+],
+[
+"no-single-folder-config-lookup/24.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/25.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+24,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+65
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+37,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+100
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+99
+],
+[
+"no-single-folder-config-lookup/27.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+31,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+67
+],
+[
+"no-single-folder-config-lookup/28.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+52
+],
+[
 "no-singular-and-plural-prop/01.tsx",
 "nitpicker/no-singular-and-plural-prop",
 7,
@@ -4195,6 +5662,537 @@ null
 "`selected` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
 3,
 49
+],
+[
+"no-undefined-only-env-check/10.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'map' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+17
+],
+[
+"no-undefined-only-env-check/11.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/12.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-undefined-only-env-check/13.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/14.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/15.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/16.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+29,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+62
+],
+[
+"no-undefined-only-env-check/17.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/18.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+44
+],
+[
+"no-undefined-only-env-check/19.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/20.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/21.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/22.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+74
+],
+[
+"no-undefined-only-env-check/23.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/24.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `VITE_API` for a value, not only for `undefined`: `VITE_API=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.VITE_API)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/25.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+49
+],
+[
+"no-undefined-only-env-check/26.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/27.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/28.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/29.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+67
+],
+[
+"no-undefined-only-env-check/30.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Write `process.env.NEXT_PUBLIC_API || fallback`: `NEXT_PUBLIC_API=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/31.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/32.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+61
+],
+[
+"no-undefined-only-env-check/33.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+23,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+50
+],
+[
+"no-undefined-only-env-check/34.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/composition-root/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'b.ts' sits directly in a feature folder, which holds only its public index.ts besides domain/ and adapters/ (and ui/ for components in a React project). Move it into domain/ if it is pure logic or adapters/ if it does I/O. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'web/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'lib/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/main.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'x.ts' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-comments",
+2,
+1,
+"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+2,
+5
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
 ],
 [
 "no-unvalidated-schema-field/00.ts",
@@ -5657,6 +7655,456 @@ null
 32
 ],
 [
+"no-module-level-mutable-state/04.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/11.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/12.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'counters' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+46
+],
+[
+"no-module-level-mutable-state/13.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/14.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'lookup' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/15.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'buffer' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/16.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+22
+],
+[
+"no-module-level-mutable-state/17.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'registry' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+43
+],
+[
+"no-module-level-mutable-state/18.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'http' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+11
+],
+[
+"no-module-level-mutable-state/19.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'table' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/20.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'state' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+19
+],
+[
+"no-module-level-mutable-state/21.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'listeners' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+16
+],
+[
+"no-module-level-mutable-state/22.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'items' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/23.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'config' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+13
+],
+[
+"no-module-level-mutable-state/24.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+7,
+"Module-level 'cache' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+12
+],
+[
+"no-module-level-mutable-state/26.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 't' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+1,
+37
+],
+[
+"no-module-level-mutable-state/27.ts",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'u' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+27
+],
+[
+"no-repeated-string-literal/00.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+100
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+77,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+94
+],
+[
+"no-repeated-string-literal/01.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+109,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+126
+],
+[
+"no-repeated-string-literal/02.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+47,
+"The string \"order not found\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+64
+],
+[
+"no-repeated-string-literal/03.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+83,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+98
+],
+[
+"no-repeated-string-literal/04.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+98,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+113
+],
+[
+"no-repeated-string-literal/05.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+104,
+"The string \"pending order\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+119
+],
+[
+"no-repeated-string-literal/06.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+108,
+"The string \"error\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+115
+],
+[
+"no-repeated-string-literal/07.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+127,
+"The string \"always\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+135
+],
+[
+"no-repeated-string-literal/08.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+81,
+"The string \"alpha beta\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+93
+],
+[
+"no-repeated-string-literal/09.ts",
+"nitpicker/no-repeated-string-literal",
+1,
+152,
+"The string \"some long message that never e...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+1,
+192
+],
+[
+"no-single-folder-config-lookup/03.ts",
+"nitpicker/no-repeated-string-literal",
+2,
+34,
+"The string \"tsconfig.json\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+2,
+49
+],
+[
+"no-single-folder-config-lookup/09.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/11.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/12.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+36,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/13.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+81
+],
+[
+"no-single-folder-config-lookup/14.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+84
+],
+[
+"no-single-folder-config-lookup/15.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+60
+],
+[
+"no-single-folder-config-lookup/16.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+33,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+85
+],
+[
+"no-single-folder-config-lookup/17.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+32,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+82
+],
+[
+"no-single-folder-config-lookup/18.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+106,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+122
+],
+[
+"no-single-folder-config-lookup/19.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+97
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+41,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+112
+],
+[
+"no-single-folder-config-lookup/20.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+52,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+111
+],
+[
+"no-single-folder-config-lookup/21.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+35,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+88
+],
+[
+"no-single-folder-config-lookup/22.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+28,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+64
+],
+[
+"no-single-folder-config-lookup/23.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+68
+],
+[
+"no-single-folder-config-lookup/24.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+27,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+72
+],
+[
+"no-single-folder-config-lookup/25.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+24,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+65
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-handwritten-boundary-guard",
+1,
+37,
+"Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+1,
+100
+],
+[
+"no-single-folder-config-lookup/26.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+48,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+99
+],
+[
+"no-single-folder-config-lookup/27.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+31,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+67
+],
+[
+"no-single-folder-config-lookup/28.ts",
+"nitpicker/no-single-folder-config-lookup",
+1,
+16,
+"This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.",
+1,
+52
+],
+[
 "no-singular-and-plural-prop/01.tsx",
 "nitpicker/no-singular-and-plural-prop",
 7,
@@ -6204,6 +8652,348 @@ null
 "`selected` is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`).",
 3,
 49
+],
+[
+"no-undefined-only-env-check/10.tsx",
+"nitpicker/no-module-level-mutable-state",
+1,
+14,
+"Module-level 'map' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.",
+1,
+17
+],
+[
+"no-undefined-only-env-check/13.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/14.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/15.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/16.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+29,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+62
+],
+[
+"no-undefined-only-env-check/17.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+22,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/18.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+44
+],
+[
+"no-undefined-only-env-check/19.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/20.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/21.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/22.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+74
+],
+[
+"no-undefined-only-env-check/23.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+64
+],
+[
+"no-undefined-only-env-check/24.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `VITE_API` for a value, not only for `undefined`: `VITE_API=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.VITE_API)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+58
+],
+[
+"no-undefined-only-env-check/25.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+49
+],
+[
+"no-undefined-only-env-check/26.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/27.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+53
+],
+[
+"no-undefined-only-env-check/28.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+21,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+47
+],
+[
+"no-undefined-only-env-check/29.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+53,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+67
+],
+[
+"no-undefined-only-env-check/30.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+20,
+"Write `process.env.NEXT_PUBLIC_API || fallback`: `NEXT_PUBLIC_API=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+57
+],
+[
+"no-undefined-only-env-check/31.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+70
+],
+[
+"no-undefined-only-env-check/32.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+45,
+"Test `API_URL` for a value, not only for `undefined`: `API_URL=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.API_URL)`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+1,
+61
+],
+[
+"no-undefined-only-env-check/33.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+23,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+50
+],
+[
+"no-undefined-only-env-check/34.ts",
+"nitpicker/no-undefined-only-env-check",
+1,
+9,
+"Write `process.env.PORT || fallback`: `PORT=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.",
+1,
+22
+],
+[
+"no-unknown-main-folder/src/main/App.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/components/x.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/b.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/domain/d.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/index.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/a/ui/c.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/f/index.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/q/web/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/features/z.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/lib/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/shared/a.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/ui/y.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/src/main/x.ts",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-unknown-main-folder",
+3,
+1,
+"'ui/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+5,
+1
+],
+[
+"no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
+"nitpicker/no-module-level-mutable-state",
+3,
+14,
+"Module-level 'a' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+3,
+15
 ],
 [
 "no-unvalidated-schema-field/00.ts",

@@ -1,0 +1,1 @@
+const names = ["a"]; export function first() { return names[0]; }

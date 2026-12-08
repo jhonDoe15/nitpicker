@@ -1,0 +1,1 @@
+const cache = new Map(); export function size() { return cache.size; }

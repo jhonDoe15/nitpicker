@@ -1,0 +1,1 @@
+export function url() { if (!process.env.API_URL) { throw new Error("API_URL"); } }

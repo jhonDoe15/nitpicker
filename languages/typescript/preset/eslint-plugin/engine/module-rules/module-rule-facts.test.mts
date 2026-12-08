@@ -142,4 +142,34 @@ describe('facts of the module and naming rules', () => {
     ]);
     expect(libraries).toEqual([expect.objectContaining({ id: 'zod', packages: ['zod'] })]);
   });
+
+  it('tells the state and environment rules whether the file is a composition root', () => {
+    const root = projectWith({ 'src/main.ts': '', 'src/a.ts': '' });
+    const rules = {
+      'nitpicker/no-module-level-mutable-state': ['error', { compositionRootPattern: 'wiring' }],
+      'nitpicker/no-undefined-only-env-check': 'error',
+    };
+
+    expect(settingsOf(rules, root, 'src/main.ts')).toEqual([
+      'no-module-level-mutable-state.composition-root=true',
+      'no-undefined-only-env-check.composition-root=true',
+    ]);
+    expect(settingsOf(rules, root, 'src/a.ts')).toEqual([
+      'no-module-level-mutable-state.composition-root=false',
+      'no-undefined-only-env-check.composition-root=false',
+    ]);
+  });
+
+  it('passes the source roots and the React flag of the main folder rule on', () => {
+    const root = projectWith({ 'app/main/x.ts': '' });
+    const rule = 'nitpicker/no-unknown-main-folder';
+
+    expect(
+      settingsOf({ [rule]: ['error', { sourceRoots: ['app'], react: true }] }, root, 'app/main/x.ts'),
+    ).toEqual(['no-unknown-main-folder.source-roots=["app"]', 'no-unknown-main-folder.react=true']);
+    expect(settingsOf({ [rule]: 'error' }, root, 'app/main/x.ts')).toEqual([
+      'no-unknown-main-folder.source-roots=null',
+      'no-unknown-main-folder.react=false',
+    ]);
+  });
 });

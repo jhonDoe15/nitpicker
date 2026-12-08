@@ -1,0 +1,1 @@
+export const set = globalThis.process.env.API_URL !== undefined;

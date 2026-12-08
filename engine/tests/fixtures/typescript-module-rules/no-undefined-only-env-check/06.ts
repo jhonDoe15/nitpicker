@@ -1,0 +1,1 @@
+export const set = process.env.API_URL !== undefined && process.env.API_URL.length > 0;

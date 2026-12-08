@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isCompositionRootFile } from '../../rules/boundaries/composition-root-files.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { folderCasing as untypedFolderCasing } from '../../../../conventions/file-name-casing.mts';
 import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';
@@ -109,6 +110,20 @@ function commentFacts(_filename: string, options: readonly unknown[]): Record<st
   };
 }
 
+function compositionRootFacts(
+  filename: string,
+  options: readonly unknown[],
+): Record<string, string> {
+  return { 'composition-root': String(isCompositionRootFile({ filename, options })) };
+}
+
+function mainFolderFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+  return {
+    'source-roots': JSON.stringify(Reflect.get(Object(options[0]), 'sourceRoots') ?? null),
+    react: optionFlag(options, 'react'),
+  };
+}
+
 export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-comments', { facts: commentFacts }],
   ['file-name-casing', { facts: fileNameCasingFacts }],
@@ -118,4 +133,9 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-compatibility-shim', { facts: jsdocFacts }],
   ['no-singular-and-plural-prop', {}],
   ['no-handwritten-boundary-guard', { facts: boundaryGuardFacts }],
+  ['no-module-level-mutable-state', { facts: compositionRootFacts }],
+  ['no-repeated-string-literal', {}],
+  ['no-undefined-only-env-check', { facts: compositionRootFacts }],
+  ['no-unknown-main-folder', { facts: mainFolderFacts }],
+  ['no-single-folder-config-lookup', {}],
 ];
