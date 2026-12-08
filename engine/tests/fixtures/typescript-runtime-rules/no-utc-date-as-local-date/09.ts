@@ -1,0 +1,1 @@
+const day = candidate || new Date().toISOString().split("T")[0];

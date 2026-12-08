@@ -358,5 +358,176 @@
   "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
   1,
   52
+ ],
+ [
+  "no-utc-date-as-local-date/40.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  64,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  102
+ ],
+ [
+  "no-utc-date-as-local-date/41.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  72,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  110
+ ],
+ [
+  "no-utc-date-as-local-date/42.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  58,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  95
+ ],
+ [
+  "no-utc-date-as-local-date/43.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  58,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  99
+ ],
+ [
+  "no-utc-date-as-local-date/44.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  52,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  100
+ ],
+ [
+  "no-utc-date-as-local-date/45.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  108,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  146
+ ],
+ [
+  "no-utc-date-as-local-date/45.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  64,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  102
+ ],
+ [
+  "no-utc-date-as-local-date/46.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  72,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  110
+ ],
+ [
+  "no-utc-date-as-local-date/47.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  35,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  73
+ ],
+ [
+  "no-utc-date-as-local-date/48.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  108,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  139
+ ],
+ [
+  "no-utc-date-as-local-date/49.tsx",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  61,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as a value of a date input: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  99
+ ],
+ [
+  "no-utc-date-as-local-date/50.tsx",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  35,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as a value of a date input: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  73
+ ],
+ [
+  "no-utc-date-as-local-date/51.tsx",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  63,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as a value of a date input: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  101
+ ],
+ [
+  "no-utc-date-as-local-date/52.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  48,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the value for a date that was not given: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  86
+ ],
+ [
+  "no-utc-date-as-local-date/53.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  27,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the value for a date that was not given: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  65
+ ],
+ [
+  "no-utc-date-as-local-date/54.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  55,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  93
+ ],
+ [
+  "no-utc-date-as-local-date/55.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  59,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  97
+ ],
+ [
+  "no-utc-date-as-local-date/56.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  76,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the first value of component or form state: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  114
+ ],
+ [
+  "no-utc-date-as-local-date/57.ts",
+  "nitpicker/no-utc-date-as-local-date",
+  1,
+  15,
+  "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as the value for a date that was not given: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC.",
+  1,
+  53
  ]
 ]

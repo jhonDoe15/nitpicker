@@ -1,0 +1,1 @@
+function Filter() { const form = useForm({ defaultValues: { issueDate: new Date().toISOString().split("T")[0], notes: "" } }); return null; }

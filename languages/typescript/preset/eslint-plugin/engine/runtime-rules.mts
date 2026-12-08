@@ -13,4 +13,5 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-unclosed-file-descriptor', {}],
   ['no-use-after-await-when-disposed', {}],
   ['no-time-only-unique-name', {}],
+  ['no-utc-date-as-local-date', {}],
 ];

@@ -1,0 +1,1 @@
+function Filter() { const [state, dispatch] = useReducer((s, a) => ({ ...s, issued: new Date().toISOString().split("T")[0] }), initial); return null; }

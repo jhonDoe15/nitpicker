@@ -12,6 +12,7 @@ mod lifetimes;
 mod backoff;
 mod release;
 mod timers;
+mod time;
 mod unique_names;
 mod walk;
 
@@ -31,4 +32,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-cleanup-skipped-on-failure", cleanup::skipped_on_failure::check),
     ("no-overflowing-backoff", backoff::no_overflowing_backoff::check),
     ("no-time-only-unique-name", unique_names::no_time_only_unique_name),
+    ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
 ];

@@ -1,0 +1,1 @@
+function Filter() { return <Input type="date" value={value ?? new Date().toISOString().split("T")[0]} onChange={change} />; return null; }

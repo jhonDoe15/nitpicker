@@ -1,0 +1,1 @@
+const today = new Date().toISOString().split("T")[0]; const name = "visits-" + today + ".csv";

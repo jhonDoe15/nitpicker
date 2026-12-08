@@ -1,0 +1,1 @@
+const key = new Date().toISOString().split("T")[0]; cache.set(key, rows);

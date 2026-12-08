@@ -1,0 +1,1 @@
+function Filter() { const [day, setDay] = useState(() => new Date().toISOString().substring(0, 10)); return null; }

@@ -1,0 +1,1 @@
+const row = { date: new Date().toISOString().split("T")[0], count: 1 };
