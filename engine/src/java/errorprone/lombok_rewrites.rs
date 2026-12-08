@@ -187,6 +187,12 @@ pub(super) fn moved_initializer(context: &Context, annotation: Node) -> Option<(
     Some((value.start_byte(), value.end_byte()))
 }
 
+/// Whether `@Builder.Default` moves the initializer of this field declaration out of it (`moved_initializer`).
+pub(super) fn moves_initializer(context: &Context, field: Node) -> bool {
+    let default = |annotation: &Node| full_name(context, *annotation).as_deref() == Some("lombok.Builder.Default");
+    context.resolver.index.lombok && annotations(field).iter().filter(|annotation| default(annotation)).any(|annotation| moved_initializer(context, *annotation).is_some())
+}
+
 /// The ranges of all the initializers `@Builder.Default` moves in a file.
 pub fn moved_initializers(context: &Context, root: Node) -> Vec<(usize, usize)> {
     let mut found = Vec::new();

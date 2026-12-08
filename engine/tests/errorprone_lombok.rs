@@ -9,6 +9,11 @@
 //! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
 //! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
 //! position with generated code; `shop/jdk` configures `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
+//! `fixtures/errorprone-lombok-nullaway` (with `errorprone-lombok-nullaway-classes`) runs NullAway on classes whose
+//! accessors, builders and constructors Lombok wrote: `expected/errorprone-lombok-nullaway.json` holds the rows of
+//! Error Prone 2.50.0 and NullAway 0.14.2 with Lombok 1.18.46 (`StringConcatToTextBlock` crashes on Lombok's
+//! `@NonNull` checks and was switched off, as Java runs do), without findings sharing a position with generated code.
+//! NullAway's findings at a constructor Lombok wrote stay, as in Java runs: they sit on the annotation that asked for it.
 //! `fixtures/errorprone-lombok-rewrites` uses each Lombok feature that rewrites written code in a way the engine does
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
 use std::collections::BTreeMap;
@@ -37,13 +42,17 @@ fn engine_rows() -> BTreeMap<Row, usize> {
 }
 
 fn rows_of(fixture: &str, with_classes: bool) -> BTreeMap<Row, usize> {
+    rows_with(fixture, with_classes, &[])
+}
+
+fn rows_with(fixture: &str, with_classes: bool, variables: &[(&str, &str)]) -> BTreeMap<Row, usize> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join(fixture);
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out);
+    command.arg(&source).args(["--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).envs(variables.iter().copied());
     if with_classes {
         command.arg("--classes").arg(fixtures.join(format!("{fixture}-classes")));
     }
@@ -81,9 +90,8 @@ fn nothing_is_reported_where_only_lombok_generated_code_sits() {
 
 #[test]
 fn error_prone_checks_see_the_members_lombok_wrote_into_the_class_files() {
-    let found: BTreeMap<Row, usize> = rows_of("errorprone-lombok-members", true).into_iter().filter(|(row, _)| row.1 != "NullAway").collect();
-    let wanted: BTreeMap<Row, usize> = expected("errorprone-lombok-members").into_iter().filter(|(row, _)| row.1 != "NullAway").collect();
-    assert_eq!(found, wanted);
+    let found = rows_with("errorprone-lombok-members", true, &[("NP_NULLAWAY_PACKAGES", "crew")]);
+    assert_eq!(found, expected("errorprone-lombok-members"));
 }
 
 #[test]
@@ -178,4 +186,11 @@ fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
     let found = rows_of("errorprone-lombok-modelled", false);
     let listed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2)).collect();
     assert_eq!(listed, [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/jdk/Ticket.java", 6)]);
+}
+
+#[test]
+fn null_away_reads_the_accessors_and_constructors_lombok_wrote() {
+    let found = rows_with("errorprone-lombok-nullaway", true, &[("NP_NULLAWAY_PACKAGES", "shop")]);
+    let compared: BTreeMap<Row, usize> = found.into_iter().filter(|(row, _)| row.1 != "StringConcatToTextBlock").collect();
+    assert_eq!(compared, expected("errorprone-lombok-nullaway"));
 }

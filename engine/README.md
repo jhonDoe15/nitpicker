@@ -702,9 +702,10 @@ Lombok's own transformation test sources (`test/transform/resource/before`, fetc
 here): each file compiled alone with javac 21, its `//CONF:` lines as a `lombok.config` (its `//version`
 lines are not followed: a file that does not compile on 21 is counted as such), Lombok on the processor
 path, the libraries of Lombok's own tests and its stubs on the class path, and Error Prone with the preset's
-`checks.json` (NullAway off). A check that crashes is switched off and the file compiled again, as Java runs do;
-the engine's findings of that check are then not compared in that file. Files with a `_LombokRewrite` row are
-counted per feature and not compared, since a run leaves them to Error Prone.
+`checks.json` (NullAway off; `NULLAWAY=1` runs it too, with each file without a package statement moved into package
+`corpus` on its first line so NullAway checks it). A check that crashes is switched off and the file compiled
+again, as Java runs do; the engine's findings of that check are then not compared in that file. Files with a
+`_LombokRewrite` row are counted per feature and not compared, since a run leaves them to Error Prone.
 It prints a table per version: files compared, findings the same, only from Error Prone, only from the engine,
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
@@ -714,7 +715,11 @@ engine when its Lombok version is in that range, Lombok is the only processor th
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
 `NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
-check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
+which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
+NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
+written code, so the engine reports those at the annotation that asked for the constructor (the line javac gives it);
+where two such annotations share that line the file goes back to Error Prone for NullAway. A Lombok set
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
