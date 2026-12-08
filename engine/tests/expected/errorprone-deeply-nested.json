@@ -895,6 +895,11 @@
 ["nullarg/Forms.java", 252, 18],
 ["nullarg/Mine.java", 8, 18],
 ["nullarg/Unions.java", 16, 5],
+["nullflow/EqualsNull.java", 153, 27],
+["nullflow/Flow.java", 167, 5],
+["nullflow/Instances.java", 62, 5],
+["nullflow/Optionals.java", 42, 5],
+["nullflow/Shadowed.java", 18, 5],
 ["org/checkerframework/checker/nullness/compatqual/NonNullDecl.java", 9, 9],
 ["org/checkerframework/checker/nullness/compatqual/NullableDecl.java", 9, 9],
 ["org/checkerframework/checker/nullness/qual/NonNull.java", 9, 9],
@@ -1326,6 +1331,8 @@
 ["nullarg/Anonymous.java", 8, 28],
 ["nullarg/Expected.java", 114, 19],
 ["nullarg/Forms.java", 254, 26],
+["nullflow/EqualsNull.java", 149, 40],
+["nullflow/Flow.java", 158, 16],
 ["org/joda/time/S18InsideJoda.java", 13, 20],
 ["rapi/Lib.java", 122, 10],
 ["rapi/use/Calls.java", 207, 9],
@@ -1365,6 +1372,7 @@
 ["e/S20Constants.java", 65, 44],
 ["e/S26GuardedByGaps.java", 141, 45],
 ["e/S40RevP.java", 31, 89],
-["e/S9Binary.java", 64, 34]
+["e/S9Binary.java", 64, 34],
+["nullflow/EqualsNull.java", 129, 19]
 ]}
 }

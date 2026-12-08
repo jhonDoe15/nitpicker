@@ -70,6 +70,7 @@ mod doctagged;
 mod doctags;
 mod equality;
 mod equals_methods;
+mod equals_broken_for_null;
 mod nodes;
 mod inference;
 mod threads;
@@ -92,9 +93,7 @@ mod timeunit;
 mod members;
 mod fix_helpers;
 mod nullaway;
-mod equality_fix;
-mod nullness;
-mod flow_nullness;
+pub mod flow_nullness;
 mod operators;
 mod returns;
 mod namefixes;
@@ -388,6 +387,8 @@ pub struct Context<'a> {
     /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
     /// which still report in generated code.
     quiet_generated: Option<Vec<String>>,
+    /// Error Prone's nullness answers, worked out once per body.
+    pub nullness: flow_nullness::Cache,
 }
 
 impl Context<'_> {
@@ -715,6 +716,8 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["LongDoubleConversion"], numeric::long_double_conversion),
     (&["NarrowCalculation"], numeric::narrow_calculation),
     (&["BoxedPrimitiveEquality"], equality::boxed_primitive_equality),
+    (&["OptionalEquality"], equality::optional_equality),
+    (&["EqualsBrokenForNull"], equals_broken_for_null::equals_broken_for_null),
     (&["ExplicitArrayForVarargs"], varargs::explicit_array_for_varargs),
     (&["BoxingComparator"], varargs::boxing_comparator),
     (&["MixedArrayDimensions"], arrays::mixed_array_dimensions),
@@ -1231,7 +1234,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks() };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default() };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
@@ -1252,6 +1255,7 @@ impl ErrorProne {
                 }
             }
         });
+        flow_nullness::dump(&context, file.tree.root_node());
         let mut file_spent = Vec::new();
         for (names, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
             let started = std::time::Instant::now();

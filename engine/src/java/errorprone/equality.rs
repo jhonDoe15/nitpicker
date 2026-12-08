@@ -5,6 +5,7 @@ use super::operators::operator;
 use super::parts::arguments;
 use super::qualify::qualify;
 use super::Context;
+use super::flow_nullness::{self, Answer, Nullness};
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::parent;
 use crate::java::types::expr::unwrap;
@@ -20,36 +21,10 @@ fn boxed(context: &Context, operand: Node) -> bool {
     }
 }
 
-const NON_NULL_CLASSES: [&str; 9] = [
-    "com.google.common.base.Optional", "com.google.common.base.Preconditions", "com.google.common.base.Verify", "java.lang.String",
-    "java.math.BigInteger", "java.math.BigDecimal", "com.google.common.primitives.UnsignedInteger", "com.google.common.primitives.UnsignedLong", "java.util.Objects",
-];
-const VALUE_OF: [&str; 10] = [
-    "java.lang.Boolean", "java.lang.Byte", "java.lang.Character", "java.lang.Double", "java.lang.Float", "java.lang.Integer", "java.lang.Long",
-    "java.lang.Short", "java.lang.Enum", "java.lang.String",
-];
-
-/// Whether the nullness analysis knows the expression is never null, as far as its shape and the callee tell.
-pub fn known_non_null(context: &Context, expression: Node) -> bool {
-    let expression = unwrap(expression);
-    match expression.kind() {
-        "object_creation_expression" | "string_literal" | "this" | "lambda_expression" | "method_reference" | "array_creation_expression" => true,
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "decimal_floating_point_literal"
-        | "hex_floating_point_literal" | "character_literal" | "true" | "false" => true,
-        "binary_expression" | "instanceof_expression" | "unary_expression" | "update_expression" => true,
-        "class_literal" => true,
-        "identifier" => super::flow_nullness::non_null_variable(context, expression),
-        "method_invocation" => {
-            let Some(call) = context.resolver.resolve_call(expression) else { return false };
-            if matches!(call.method.returns, Type::Primitive(_)) {
-                return true;
-            }
-            let name = call.method.name.as_str();
-            let owner = call.declaring.as_str();
-            (name == "valueOf" && VALUE_OF.contains(&owner)) || NON_NULL_CLASSES.contains(&owner) || (owner == "java.lang.Class" && matches!(name, "getName" | "getSimpleName" | "forName"))
-        }
-        _ => false,
-    }
+/// Whether the node sits in a `case` guard: the resolver has no type for a pattern variable read there, so a check that
+/// needs one hands the file back instead of staying silent.
+pub fn in_guard(node: Node) -> bool {
+    std::iter::successors(Some(node), |node| node.parent()).any(|node| node.kind() == "guard")
 }
 
 fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
@@ -85,11 +60,12 @@ fn or_statement_fix(context: &Context, tree: Node, lhs: Node, rhs: Node) -> Opti
     None
 }
 
-/// The fixes of `AbstractReferenceEquality.addFixes`.
-pub fn equality_fixes(context: &Context, tree: Node) -> Vec<Fix> {
-    let (Some(mut lhs), Some(mut rhs), Some(op)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right"), operator(tree)) else { return Vec::new() };
+/// The fixes of `AbstractReferenceEquality.addFixes`: `Objects.equals` when the left side (after a constant moves to the
+/// front) may be null, `equals` when it may be non-null. `None` when the nullness analysis is not sure of it.
+pub fn equality_fixes(context: &Context, tree: Node) -> Option<Vec<Fix>> {
+    let (Some(mut lhs), Some(mut rhs), Some(op)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right"), operator(tree)) else { return Some(Vec::new()) };
     if let Some(fix) = or_statement_fix(context, tree, lhs, rhs) {
-        return vec![fix];
+        return Some(vec![fix]);
     }
     if constant(context, lhs).is_none() && constant(context, rhs).is_some() {
         std::mem::swap(&mut lhs, &mut rhs);
@@ -97,15 +73,17 @@ pub fn equality_fixes(context: &Context, tree: Node) -> Vec<Fix> {
     let prefix = if context.text(op) == "!=" { "!" } else { "" };
     let (left, right) = (context.text(lhs), context.text(rhs));
     let (start, end) = (tree.start_byte(), tree.end_byte());
-    let non_null = known_non_null(context, lhs);
+    let Answer::Known(nullness) = flow_nullness::nullness(context, lhs) else { return None };
     let mut fixes = Vec::new();
-    if !non_null {
+    if nullness != Nullness::NonNull {
         let objects = qualify(context, tree, "java.util.Objects");
         fixes.push(Fix::replace(start, end, format!("{prefix}{objects}.equals({left}, {right})")).with_imports());
     }
-    let shown = if lhs.kind() == "binary_expression" { format!("({left})") } else { left.to_string() };
-    fixes.push(Fix::replace(start, end, format!("{prefix}{shown}.equals({right})")));
-    fixes
+    if nullness != Nullness::Null {
+        let shown = if lhs.kind() == "binary_expression" { format!("({left})") } else { left.to_string() };
+        fixes.push(Fix::replace(start, end, format!("{prefix}{shown}.equals({right})")));
+    }
+    Some(fixes)
 }
 
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
@@ -114,9 +92,36 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     }
     let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-    if left.kind() == "null_literal" || right.kind() == "null_literal" || !boxed(context, left) || !boxed(context, right) {
+    if left.kind() == "null_literal" || right.kind() == "null_literal" {
         return;
     }
-    let fixes = equality_fixes(context, node);
+    let unknown = |side: Node| context.resolver.type_of(side).is_none();
+    if in_guard(node) && (unknown(left) || unknown(right)) {
+        return context.hand_back("BoxedPrimitiveEquality", node);
+    }
+    if !boxed(context, left) || !boxed(context, right) {
+        return;
+    }
+    let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };
     context.report_fixed("BoxedPrimitiveEquality", node, op.start_byte(), BOXED, &fixes);
+}
+
+const OPTIONAL_CLASSES: [&str; 2] = ["com.google.common.base.Optional", "java.util.Optional"];
+
+/// OptionalEquality: `==` or `!=` where neither operand is the `null` literal and both have an `Optional` type, Guava's
+/// or the JDK's, by erasure.
+pub fn optional_equality(context: &Context, node: Node) {
+    if node.kind() != "binary_expression" {
+        return;
+    }
+    let Some(op) = operator(node).filter(|op| matches!(context.text(*op), "==" | "!=")) else { return };
+    for side in ["left", "right"] {
+        let Some(operand) = node.child_by_field_name(side) else { return };
+        let optional = matches!(context.resolver.type_of(operand), Some(Type::Class(name, _)) if OPTIONAL_CLASSES.contains(&name.as_str()));
+        if operand.kind() == "null_literal" || !optional {
+            return;
+        }
+    }
+    let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("OptionalEquality", node) };
+    context.report_fixed("OptionalEquality", node, op.start_byte(), "Comparison using reference equality instead of value equality", &fixes);
 }

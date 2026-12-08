@@ -582,5 +582,7 @@
  "DeeplyNested",
  "StatementSwitchToExpressionSwitch",
  "ReturnsNullCollection",
- "RequireExplicitNullMarking"
+ "RequireExplicitNullMarking",
+ "OptionalEquality",
+ "EqualsBrokenForNull"
 ]

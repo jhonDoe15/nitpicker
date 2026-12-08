@@ -65,20 +65,19 @@ fn without(rows: BTreeMap<Row, usize>, rules: &[&str]) -> BTreeMap<Row, usize> {
     rows.into_iter().filter(|(row, _)| !rules.contains(&row.1.as_str())).collect()
 }
 
-/// `Prices.java` compares a field that may be null: the engine hands ReferenceEquality back there, so Error Prone's row for
-/// that file is not the engine's to report.
+/// `Prices.java` compares a field that may be null: the engine's nullness dataflow answers it as Error Prone does.
 #[test]
 fn error_prone_checks_report_what_error_prone_reports_next_to_autovalue_and_mapstruct() {
     let all = without(rows_of("errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes"), &["NullAway", "_MayReport"]);
     let handed: Vec<&str> = all.keys().filter(|row| row.1 == "_HandBack").map(|row| row.0.as_str()).collect();
-    assert_eq!(handed, ["shop/Prices.java"]);
+    assert_eq!(handed, Vec::<&str>::new());
     let found = without(all.clone(), &["_HandBack"]);
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/errorprone-processors.json");
     let mut wanted = BTreeMap::new();
     for row in serde_json::from_str::<Vec<Row>>(&std::fs::read_to_string(file).expect("expected")).expect("rows") {
         *wanted.entry(row).or_default() += 1;
     }
-    let wanted: BTreeMap<Row, usize> = without(wanted, &["NullAway"]).into_iter().filter(|(row, _)| !(row.1 == "ReferenceEquality" && handed.contains(&row.0.as_str()))).collect();
+    let wanted = without(wanted, &["NullAway"]);
     assert_eq!(found, wanted);
 }
 
