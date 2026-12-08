@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
@@ -11,6 +11,7 @@ import { isInvokedModule } from '../typed/static-checks.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { configResolver } from './plan/configs/config-resolver.mts';
+import { hasDecoratorNode } from './plan/decorated-files.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -27,7 +28,7 @@ type KeyedSettings = { readonly settings: GroupSettings; readonly key: string };
 
 type Derived = {
   readonly plain: KeyedSettings;
-  readonly metadata: KeyedSettings;
+  readonly decorated: KeyedSettings;
   readonly metadataRules: readonly string[];
   readonly noInlineConfig: boolean;
 };
@@ -43,7 +44,6 @@ type Plan = {
 
 const readTsconfig: (configFile: string) => { readonly options: Settings } = parsedTsconfig;
 const DECORATOR_METADATA_RULES = ['@typescript-eslint/consistent-type-imports'];
-const DECORATOR = /(?:^|[\s(,])@[A-Za-z_$]/mu;
 const wrapperConfigPath = fileURLToPath(
   checkoutModuleUrl(new URL('../eslint-wrapper.config.mjs', import.meta.url)),
 );
@@ -117,17 +117,11 @@ export async function filePlan(
 
 function addFile(plan: Plan, { root, file }: { root: string; file: string }, config: unknown) {
   const derived = derivedConfig(plan, config);
-  const programRules = programRulesOf(derived, path.join(root, file));
-  addToGroup(plan.groups, file, programRules.length === 0 ? derived.plain : derived.metadata);
+  const decorated = derived.metadataRules.length > 0 && hasDecoratorNode(path.join(root, file));
+  addToGroup(plan.groups, file, decorated ? derived.decorated : derived.plain);
   if (derived.noInlineConfig) {
     plan.noInlineConfig.push(file);
   }
-}
-
-function programRulesOf({ metadataRules }: Derived, absoluteFile: string) {
-  return metadataRules.length > 0 && DECORATOR.test(readFileSync(absoluteFile, 'utf8'))
-    ? metadataRules
-    : [];
 }
 
 function derivedConfig(plan: Plan, config: unknown): Derived {
@@ -149,12 +143,16 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   addRuleMessages(plan.ruleMessages, config, rules);
   const derived: Derived = {
     plain: keyed(plain),
-    metadata: keyed({ ...plain, programRules: metadataRules }),
+    decorated: keyed({ ...plain, rules: withoutRules(rules, metadataRules) }),
     metadataRules,
     noInlineConfig: fieldOf(fieldOf(config, 'linterOptions'), 'noInlineConfig') === true,
   };
   plan.derived.set(key, derived);
   return derived;
+}
+
+function withoutRules(rules: Settings, dropped: readonly string[]): Settings {
+  return Object.fromEntries(Object.entries(rules).filter(([ruleId]) => !dropped.includes(ruleId)));
 }
 
 function keyed(settings: GroupSettings): KeyedSettings {

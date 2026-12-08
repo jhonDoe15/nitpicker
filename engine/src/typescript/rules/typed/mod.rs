@@ -47,6 +47,8 @@ use super::signatures;
 use super::spreads;
 use super::stale_retries;
 use super::time_zones;
+use super::rendering;
+use super::truthiness;
 use super::union_members;
 use super::unknown_types;
 use super::whole_rows;
@@ -90,6 +92,8 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unmapped-exception", handlers::unmapped_exception),
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
+    ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),
+    ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
 ];
 
 pub fn is_typed(name: &str) -> bool {

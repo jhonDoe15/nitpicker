@@ -18,6 +18,14 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/prefer-user-event-setup',
 ]);
 
+export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
+  'react-x/no-leaked-conditional-rendering',
+]);
+
+export function isReactXRuleOnEngine(ruleId: string): boolean {
+  return ENGINE_REACT_X_RULES.has(ruleId);
+}
+
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
 }
@@ -34,7 +42,10 @@ export function engineRuleName(ruleId: string): string {
 }
 
 export function isTypedOnEngine(ruleId: string): boolean {
-  return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types';
+  return (
+    isReactXRuleOnEngine(ruleId) ||
+    ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
+  );
 }
 
 function optionsOf(setting: unknown): readonly unknown[] {

@@ -1,0 +1,64 @@
+// Writes what a typed rule of nitpicker's ESLint plugin reports, with the JavaScript compiler's program, for
+// comparison with `nitpicker-engine typescript-lint --files <list> --rules <rule> --project <tsconfig>`.
+// Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
+// Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
+// A `rule` with a `react-x/` prefix is the preset's React rule of that name; `settings` are ESLint's shared settings.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import * as parser from '@typescript-eslint/parser';
+import { Linter } from 'eslint';
+import { directoryRules } from '../../languages/typescript/preset/eslint-plugin/rules.generated.mts';
+import { reactPlugins } from '../../languages/typescript/preset/eslint-config/react/react-plugins.mts';
+
+const [tsconfig, list, out, rule, ruleOptions = '[]', shared = '{}'] = process.argv.slice(2);
+if (tsconfig === undefined || list === undefined || out === undefined || rule === undefined) {
+  throw new Error(
+    'usage: typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options]',
+  );
+}
+const options: unknown[] = JSON.parse(ruleOptions);
+const files = readFileSync(list, 'utf8')
+  .split('\n')
+  .filter((line) => line !== '')
+  .map((line) => line.split('\t'));
+const react = rule.startsWith('react-x/');
+const ruleId = react ? rule : `nitpicker/${rule}`;
+const plugins = react
+  ? { 'react-x': reactPlugins['react-x'] }
+  : { nitpicker: { rules: { [rule]: directoryRules[rule] } } };
+const linter = new Linter({ cwd: path.dirname(path.resolve(tsconfig)) });
+const rows = [];
+for (const [file = '', display = file] of files) {
+  const messages = linter.verify(
+    readFileSync(file, 'utf8'),
+    [
+      {
+        files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
+        languageOptions: {
+          parser,
+          sourceType: 'module',
+          parserOptions: {
+            project: path.resolve(tsconfig),
+            tsconfigRootDir: path.dirname(path.resolve(tsconfig)),
+          },
+        },
+        linterOptions: { noInlineConfig: true },
+        plugins,
+        settings: JSON.parse(shared),
+        rules: { [ruleId]: ['error', ...options] },
+      },
+    ],
+    { filename: path.resolve(file) },
+  );
+  for (const message of messages) {
+    rows.push([
+      display,
+      message.ruleId,
+      message.line,
+      message.column,
+      message.message,
+      ...(message.endLine === undefined ? [] : [message.endLine, message.endColumn]),
+    ]);
+  }
+}
+writeFileSync(out, JSON.stringify(rows, undefined, 1));

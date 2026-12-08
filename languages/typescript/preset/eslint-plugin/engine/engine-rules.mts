@@ -245,6 +245,10 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ],
   ['settle-pending-on-close', {}],
   [
+    'strict-boolean-expressions',
+    { ...TYPED, facts: (_filename, options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
+  ],
+  [
     'structured-catch-logging',
     {
       facts: (filename, _options, project) => ({

@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  ENGINE_REACT_X_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
+  isReactXRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
   runsOnEngine,
@@ -30,8 +32,24 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTestingLibraryRuleOnEngine('testing-library/no-wait-for-snapshot')).toBe(false);
   });
 
+  it('knows the React rules the engine has, all of them typed', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/typed/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const engineRules = [...source.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
+    );
+
+    expect([...ENGINE_REACT_X_RULES]).toEqual(engineRules);
+    expect(isReactXRuleOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(false);
+    expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+  });
+
   it('knows which engine rules need types', () => {
     expect(isTypedOnEngine('nitpicker/no-mutating-method-in-domain')).toBe(true);
+    expect(isTypedOnEngine('nitpicker/strict-boolean-expressions')).toBe(true);
     expect(isTypedOnEngine('nitpicker/no-silent-catch')).toBe(false);
     expect(isTypedOnEngine('eqeqeq')).toBe(false);
   });
