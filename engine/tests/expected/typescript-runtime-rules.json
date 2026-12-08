@@ -280,6 +280,78 @@
   235
  ],
  [
+  "no-child-wait-after-local-work/01.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/02.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/03.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/04.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/06.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/07.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/08.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/09.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  154
+ ],
+ [
   "no-child-wait-after-local-work/09.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -299,6 +371,15 @@
   280
  ],
  [
+  "no-child-wait-after-local-work/10.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
   "no-child-wait-after-local-work/11.ts",
   "nitpicker/no-child-wait-after-local-work",
   1,
@@ -306,6 +387,24 @@
   "This waits for a child process after in-process work that the child does not read, and the two results are only combined later. The parent keeps the memory that work grew (V8 does not give the pages back) while the child runs, so the machine holds both peaks at once. Run the child step first and the in-process step after it; the result keeps its order.",
   1,
   264
+ ],
+ [
+  "no-child-wait-after-local-work/11.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/11.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  233,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  263
  ],
  [
   "no-child-wait-after-local-work/11.ts",
@@ -327,6 +426,15 @@
  ],
  [
   "no-child-wait-after-local-work/12.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
+ ],
+ [
+  "no-child-wait-after-local-work/12.ts",
   "nitpicker/require-process-timeout",
   1,
   250,
@@ -342,6 +450,15 @@
   "This waits for a child process after in-process work that the child does not read, and the two results are only combined later. The parent keeps the memory that work grew (V8 does not give the pages back) while the child runs, so the machine holds both peaks at once. Run the child step first and the in-process step after it; the result keeps its order.",
   1,
   274
+ ],
+ [
+  "no-child-wait-after-local-work/13.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  128,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  166
  ],
  [
   "no-cleanup-skipped-on-failure/15-x.ts",
@@ -2466,6 +2583,222 @@
   "setInterval(...) starts a timer that nothing in this scope clears, so it fires after close() and can restart work. Keep the handle (this.timer = setInterval(...)) and call clearInterval(this.timer) in close. An exception fits only when the emitter or timer dies with this scope.",
   1,
   90
+ ],
+ [
+  "require-go-collector-setting/13.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  98,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  164
+ ],
+ [
+  "require-go-collector-setting/14.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  86
+ ],
+ [
+  "require-go-collector-setting/15.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  88
+ ],
+ [
+  "require-go-collector-setting/16.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  84
+ ],
+ [
+  "require-go-collector-setting/17.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  107
+ ],
+ [
+  "require-go-collector-setting/17.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  55,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  107
+ ],
+ [
+  "require-go-collector-setting/18.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  101
+ ],
+ [
+  "require-go-collector-setting/19.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  125
+ ],
+ [
+  "require-go-collector-setting/20.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  55,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  142
+ ],
+ [
+  "require-go-collector-setting/20.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  55,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  142
+ ],
+ [
+  "require-go-collector-setting/21.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  86,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  156
+ ],
+ [
+  "require-go-collector-setting/22.ts",
+  "nitpicker/require-go-collector-setting",
+  1,
+  127,
+  "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT).",
+  1,
+  141
+ ],
+ [
+  "require-jvm-heap-goal/03.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  90,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  138
+ ],
+ [
+  "require-jvm-heap-goal/11.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  119
+ ],
+ [
+  "require-jvm-heap-goal/12.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  120
+ ],
+ [
+  "require-jvm-heap-goal/13.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  132
+ ],
+ [
+  "require-jvm-heap-goal/14.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  117
+ ],
+ [
+  "require-jvm-heap-goal/15.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  97,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  125
+ ],
+ [
+  "require-jvm-heap-goal/16.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  149
+ ],
+ [
+  "require-jvm-heap-goal/17.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  127,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  157
+ ],
+ [
+  "require-jvm-heap-goal/18.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  87,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  150
+ ],
+ [
+  "require-jvm-heap-goal/18.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  87,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  150
+ ],
+ [
+  "require-jvm-heap-goal/19.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  123,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  151
+ ],
+ [
+  "require-jvm-heap-goal/20.ts",
+  "nitpicker/require-jvm-heap-goal",
+  1,
+  81,
+  "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling.",
+  1,
+  165
  ],
  [
   "require-process-timeout/31.ts",

@@ -26,5 +26,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-utc-date-as-local-date', {}],
   ['no-wrapper-only-timeout', {}],
   ['release-listeners-on-close', {}],
+  ['require-go-collector-setting', {}],
+  ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
 ];

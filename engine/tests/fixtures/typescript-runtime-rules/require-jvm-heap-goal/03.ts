@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; export function once(cp) { return spawnSync('java', ['-Xmx2g', '-cp', cp, 'Main']); }

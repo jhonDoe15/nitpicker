@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; spawn('node', ['server.js', '--api']);

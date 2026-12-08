@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; for (const m of modules) spawn('gradle', ['build'], { env: { ...process.env, JAVA_TOOL_OPTIONS: '-Xmx1g -XX:GCTimeRatio=4' } });

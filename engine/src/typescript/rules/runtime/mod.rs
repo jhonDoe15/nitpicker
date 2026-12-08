@@ -1,6 +1,7 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
 mod backoff;
+mod child_heaps;
 mod cleanup;
 mod debounce;
 mod descriptors;
@@ -44,5 +45,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-utc-date-as-local-date", time::no_utc_date_as_local_date::check),
     ("no-wrapper-only-timeout", processes::wrappers::no_wrapper_only_timeout::check),
     ("release-listeners-on-close", handles::release_listeners_on_close::check),
+    ("require-go-collector-setting", child_heaps::require_go_collector_setting::check),
+    ("require-jvm-heap-goal", child_heaps::require_jvm_heap_goal::check),
     ("require-process-timeout", processes::timeouts::require_process_timeout::check),
 ];
