@@ -41,6 +41,10 @@ fn main() {
         typescript::imports::run(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("typescript-knip-plugins") {
+        typescript::knip::run(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("typescript-reuse") {
         typescript_reuse(&args[1..]);
         return;
