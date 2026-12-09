@@ -6,7 +6,7 @@ import { runJava } from '../maven-command.mts';
 import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
 import { springArchOnEngine } from '../../builds/spring-arch/spring-arch-engine.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 
@@ -24,6 +24,9 @@ const ARCHUNIT = 'archunit';
 const RULES_DIRECTORY = path.join(GRADLE_DIRECTORY, ARCHUNIT);
 const TOOL = 'Spring architecture rules';
 const ROLES_PROPERTY = 'nitpicker.spring.roles';
+const OUTPUT_DIRECTORY = 'outputDirectory';
+const TEST_OUTPUT_DIRECTORY = 'testOutputDirectory';
+const BASEDIR = 'basedir';
 
 function accepted(result: unknown): boolean {
   return fieldOf(result, 'status') === 0;
@@ -35,8 +38,8 @@ function existing(entries: readonly string[]): string[] {
 
 function projectPathOf(module: unknown, classpaths: unknown): string[] {
   return existing([
-    textOf(fieldOf(module, 'outputDirectory')),
-    textOf(fieldOf(module, 'testOutputDirectory')),
+    textOf(fieldOf(module, OUTPUT_DIRECTORY)),
+    textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY)),
     ...textsOf(fieldOf(classpaths, 'mainCompile')),
     ...textsOf(fieldOf(classpaths, 'testCompile')),
   ]);
@@ -44,19 +47,19 @@ function projectPathOf(module: unknown, classpaths: unknown): string[] {
 
 function ranOnEngine(options: ArchOptions, output: string): boolean {
   const { module, classpaths, springRoles } = options;
-  const environment = (options['environment'] ?? process.env) as EngineEnvironment;
-  const basedir = textOf(fieldOf(module, 'basedir'));
+  const environment = environmentOf(options['environment']);
+  const basedir = textOf(fieldOf(module, BASEDIR));
   const plan = {
     output,
-    main: existing([textOf(fieldOf(module, 'outputDirectory'))]),
-    unitTests: existing([textOf(fieldOf(module, 'testOutputDirectory'))]),
+    main: existing([textOf(fieldOf(module, OUTPUT_DIRECTORY))]),
+    unitTests: existing([textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY))]),
     otherTests: [],
     classpath: [...new Set(projectPathOf(module, classpaths))],
     roles: springRoles === undefined ? undefined : path.resolve(basedir, textOf(springRoles)),
     javaHome: jdkHome(environment),
     timeoutMs: typeof options['timeoutMs'] === 'number' ? options['timeoutMs'] : undefined,
   };
-  return springArchOnEngine(plan, environment, { log: process.stderr });
+  return springArchOnEngine(plan, environment);
 }
 
 function runRules({
@@ -67,8 +70,8 @@ function runRules({
   springRoles,
   ...run
 }: RuleRun): void {
-  const outputDirectory = textOf(fieldOf(module, 'outputDirectory'));
-  const testOutputDirectory = textOf(fieldOf(module, 'testOutputDirectory'));
+  const outputDirectory = textOf(fieldOf(module, OUTPUT_DIRECTORY));
+  const testOutputDirectory = textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY));
   callUntyped(runJava, {
     tool: TOOL,
     classpath: [
@@ -77,7 +80,7 @@ function runRules({
     jvmArgs: springRoles === undefined ? [] : [`-D${ROLES_PROPERTY}=${textOf(springRoles)}`],
     mainClass: 'ArchRules',
     args: [locations.output, outputDirectory, testOutputDirectory],
-    cwd: fieldOf(module, 'basedir'),
+    cwd: fieldOf(module, BASEDIR),
     ...run,
     accept: accepted,
   });
@@ -105,7 +108,7 @@ export function runSpringArch(options: ArchOptions): void {
       }),
       version: `${textOf(fieldOf(pinned, ARCHUNIT))}|${textOf(fieldOf(pinned, 'asm'))}`,
       libraries,
-      cwd: fieldOf(module, 'basedir'),
+      cwd: fieldOf(module, BASEDIR),
       spawn,
       timeoutMs,
       environment: options['environment'],

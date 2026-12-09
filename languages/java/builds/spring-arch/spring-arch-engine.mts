@@ -72,7 +72,7 @@ export function springArchOnEngine(
   if (!engineReadsJdk(plan.javaHome)) {
     return leftToArchUnit(plan, `no jmods or lib/modules under ${plan.javaHome}`, log);
   }
-  const ran = runInScratch(plan, binary, environment, run);
+  const ran = runInScratch(plan, environment, { binary, run });
   const { status, stderr } = ran;
   if (status !== 0 || !existsSync(plan.output)) {
     return leftToArchUnit(plan, stderr.trim() || `exit status ${String(status)}`, log);
@@ -83,9 +83,8 @@ export function springArchOnEngine(
 
 function runInScratch(
   plan: SpringArchEnginePlan,
-  binary: string,
   environment: EngineEnvironment,
-  run: NonNullable<EngineHooks['run']>,
+  { binary, run }: { readonly binary: string; readonly run: NonNullable<EngineHooks['run']> },
 ): ReturnType<NonNullable<EngineHooks['run']>> {
   const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-spring-arch-'));
   const classpath = path.join(scratch, 'classpath.txt');
