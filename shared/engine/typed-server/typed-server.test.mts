@@ -1,5 +1,6 @@
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 
 const servers: TypedServer[] = [];
@@ -16,7 +17,7 @@ const FAKE_ENGINE = [
   '  busy = true;',
   '  setTimeout(() => {',
   '    busy = false;',
-  "    const stderr = `${args[0]} pid ${process.pid}${overlapping ? ' overlapping' : ''}`;",
+  "    const stderr = args[0] + ' pid ' + process.pid + (overlapping ? ' overlapping' : '');",
   "    process.stdout.write(JSON.stringify({ status: 0, stderr }) + '\\n');",
   '  }, 20);',
   '});',
@@ -39,6 +40,10 @@ type Answer = { readonly status: number; readonly stderr: string };
 
 const NO_ANSWER: Answer = { status: -1, stderr: 'no answer' };
 
+function answerOf(value: unknown): Answer {
+  return { status: Number(fieldOf(value, 'status')), stderr: textOf(fieldOf(value, 'stderr')) };
+}
+
 function call(address: string, first: string): Promise<Answer> {
   return new Promise((resolve) => {
     const socket = connect(address);
@@ -48,7 +53,7 @@ function call(address: string, first: string): Promise<Answer> {
       text += chunk;
     });
     socket.on('close', () => {
-      resolve(text === '' ? NO_ANSWER : (JSON.parse(text) as Answer));
+      resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
     });
     socket.on('error', () => undefined);
     socket.write(`${JSON.stringify({ args: [first] })}\n`);
@@ -64,7 +69,11 @@ function pidOf(answer: Answer): string {
 }
 
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()));
+  const closed = await Promise.allSettled(servers.splice(0).map((server) => server.close()));
+  const failure = closed.find((result) => result.status === 'rejected');
+  if (failure !== undefined) {
+    throw new Error('A typed server did not close', { cause: failure.reason });
+  }
 });
 
 describe('typed server', () => {
