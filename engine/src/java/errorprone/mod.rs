@@ -346,6 +346,12 @@ mod null_check_annotations;
 mod null_check_gate;
 mod null_check_places;
 mod redundant_null_check;
+mod unsafe_wildcard;
+mod unsafe_wildcard_params;
+mod unsafe_wildcard_rule;
+mod unsafe_wildcard_targets;
+mod unsafe_wildcard_taint;
+mod unsafe_wildcard_world;
 pub(super) mod deep;
 mod restricted;
 mod reach;
@@ -1157,6 +1163,7 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["MustBeClosedChecker", "MustBeClosed"], must_be_closed::must_be_closed),
     (&["GuardedBy"], guarded_by::guarded_by),
     (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
+    (&["UnsafeWildcard"], unsafe_wildcard::unsafe_wildcard),
     (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
     (&["ReferenceEquality"], operators::reference_equality_file),
 ];

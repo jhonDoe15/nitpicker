@@ -566,6 +566,7 @@
   "UnsafeFinalization",
   "UnsafeLocaleUsage",
   "UnsafeReflectiveConstructionCast",
+  "UnsafeWildcard",
   "UnsynchronizedOverridesSynchronized",
   "UnusedAnonymousClass",
   "UnusedCollectionModifiedInPlace",

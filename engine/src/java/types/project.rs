@@ -256,6 +256,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     );
     index.settle();
     index.source_super_wildcards = super::super_wildcards::sources_unsafe(files, &scopes, &index);
+    index.source_wildcard_names = super::wildcard_names::collect(files, &scopes, &index);
     let literals = class_literals(files, &scopes, &index);
     let volatiles = fields_where(files, &scopes, |_, field, _| field.kind() == "field_declaration" && crate::java::helpers::has_modifier(field, "volatile"));
     let null_finals = fields_where(files, &scopes, |_, field, declarator| {

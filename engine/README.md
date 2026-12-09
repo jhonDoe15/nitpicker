@@ -265,6 +265,16 @@ shows the type annotations the way javac prints them.
   file, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
   JSpecify's, or overloads the resolver cannot tell apart. `Objects.requireNonNull` is flagged only with the check's
   `CheckRequireNonNull` option, which keeps the check on Error Prone for the project.
+- `UnsafeWildcard` reports the `? super` wildcards Error Prone flags whose lower bound does not fit inside the type
+  variable's bound (`src/java/errorprone/unsafe_wildcard*.rs`): written supertypes, uninitialised non-final fields,
+  explicit type arguments, `new` expressions, and `null` (bare, parenthesised or in a `?:`) flowing to a variable,
+  field, return, lambda result, cast or same-file parameter of such a type. The project index first names the members
+  and classes through which an unsafe wildcard can reach other files (`src/java/types/wildcard_names.rs`). A file goes
+  back to Error Prone (a `_HandBack` row) when a wildcard type is inferred there (a diamond, a generic call, a
+  switch of nulls) from code that mentions one of those names, when a reported type carries a type-use annotation,
+  for a parse error, for Lombok code that writes `super`, or when a unicode escape outside a string, character or
+  comment decodes to a `? super` wildcard or to one of those names (in a declaration that other files read, the whole
+  run goes back).
 - `NullArgumentForNonNullParameter` reports the definitely-null arguments Error Prone flags (`src/java/errorprone/null_argument.rs`):
   `null`, a `?:`, switch expression, cast, parenthesised or assigned form of it, `Optional.orNull()`,
   `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or

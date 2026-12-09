@@ -1,0 +1,1 @@
+package w; import java.util.*; public class Api<U> { public Box<? super U> f; public Box<? super U> get() { return null; } public void set(Box<? super U> b) {} public static <V> void take(Box<? super V> b) {} public static <V> List<Box<? super V>> list() { return null; } public U plain() { return null; } }
