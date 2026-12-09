@@ -12,9 +12,9 @@ pub fn has_comment_in(context: &Context, start: u32, end: u32) -> bool {
     context.file.program.comments.iter().any(|comment| comment.span.start < end && start < comment.span.end)
 }
 
-/// `isDeclared`: the name resolves, from `node`, to a variable some declaration defines.
+/// `isDeclared`: the name resolves, from `getScope(node)`, to a variable some declaration defines.
 pub fn is_declared(scopes: &Scopes, node: Node, name: &str) -> bool {
-    scopes.variable_by_name(name, node.start()).is_some_and(|symbol| !scopes.defs(symbol).is_empty())
+    scopes.find_by_name(name, node).is_some_and(|symbol| !scopes.defs(symbol).is_empty())
 }
 
 /// The text of a node.

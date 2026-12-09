@@ -1,11 +1,11 @@
 //! `spreadCopyFix` (`fixes/collections/spread-copy-fix.mts`) and `fallbackSpreadFix` (`fallback-spread-fix.mts`)
 //! without types: a spread of an array that is already new is dropped, and in a JavaScript file the `|| {}` fallback of
 //! an object spread is dropped.
-use super::is_global_name;
+use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::unwrapped;
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of, token_char_after};
+use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
 use crate::typescript::rules::support::view::Node;
 
 const STATIC_RESULTS: &[(&str, &[&str])] = &[("Array", &["from", "of"]), ("Object", &["entries", "keys", "values"])];
@@ -117,6 +117,6 @@ pub fn fallback_spread_fix(context: &Context, spread: Node, logical: Node) -> Op
     if !plain || !script {
         return None;
     }
-    let (first, _) = token_char_after(context, spread.start() + 3)?;
+    let first = token_after(context, spread.start() + 3)?;
     Some(vec![Edit::replace(first, spread.end(), text_of(context, left))])
 }

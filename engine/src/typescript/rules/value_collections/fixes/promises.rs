@@ -1,8 +1,8 @@
 //! `promise-fixes.mts`: drop the `await` of a promise in `Promise.all([...])`, and await a single promise itself.
-use super::is_global_name;
+use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of, token_char_after};
+use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
 use crate::typescript::rules::support::view::Node;
 
 const UNARY_LEVEL: &[&str] = &["Identifier", "CallExpression", "MemberExpression", "ChainExpression", "NewExpression", "ThisExpression"];
@@ -40,7 +40,7 @@ pub fn may_run_together(context: &Context, call: Node) -> bool {
 
 /// `dropAwaitFix`: removes the `await` keyword and the space after it.
 pub fn drop_await_fix(context: &Context, element: Node) -> Option<Vec<Edit>> {
-    let (next, _) = token_char_after(context, element.start() + "await".len() as u32)?;
+    let next = token_after(context, element.start() + "await".len() as u32)?;
     (!has_comment_in(context, element.start(), next)).then(|| vec![Edit::remove(element.start(), next)])
 }
 
