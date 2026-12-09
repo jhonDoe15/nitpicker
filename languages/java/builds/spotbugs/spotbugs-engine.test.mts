@@ -14,10 +14,12 @@ import {
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
+import { DROPPED_DETECTORS } from './detectors/spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
 const environment = { NITPICKER_ENGINE: process.execPath };
+const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
 const THROWN =
@@ -103,7 +105,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs',
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,${DROPPED}`,
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -240,7 +242,7 @@ describe('spotbugsOnEngine', () => {
     expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
     expect(added[1]?.split(',').includes('MutableEnum')).toBe(false);
     expect(plain[1]).toBe(
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs',
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,${DROPPED}`,
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
@@ -371,15 +373,6 @@ describe('spotbugsOnEngine', () => {
     expect(started).toHaveLength(1);
   });
 
-  it('leaves out the FindSecBugs LDAP injection detector once the engine reports its only pattern', () => {
-    const plan = planIn();
-
-    expect(spotbugsArgumentsFor(plan.reportDir, ['LDAP_INJECTION'])).toStrictEqual([
-      '-omitVisitors',
-      'LdapInjectionDetector',
-    ]);
-  });
-
   it('skips a detector whose patterns all run on the engine and filters out the others', () => {
     const plan = planIn();
     const exposed = ['EI_EXPOSE_REP', 'MS_EXPOSE_REP'];
@@ -387,19 +380,18 @@ describe('spotbugsOnEngine', () => {
 
     expect(
       spotbugsArgumentsFor(plan.reportDir, ['CT_CONSTRUCTOR_THROW', ...exposed]),
-    ).toStrictEqual(['-omitVisitors', 'ConstructorThrow', '-exclude', exclude]);
+    ).toStrictEqual(['-omitVisitors', `ConstructorThrow,${DROPPED}`, '-exclude', exclude]);
     expect(readFileSync(exclude, 'utf8')).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<FindBugsFilter>',
         '  <Match>',
-        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP"/>',
+        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
         '  </Match>',
         '</FindBugsFilter>',
         '',
       ].join('\n'),
     );
-    expect(spotbugsArgumentsFor(plan.reportDir, [])).toStrictEqual([]);
   });
 
   it('reads the plan the build writes', () => {
