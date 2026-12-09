@@ -11,14 +11,8 @@ mod rejected;
 
 const STRING: &str = "java.lang.String";
 
-pub fn unwrap(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match crate::engine::source::named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment")) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    crate::engine::source::unparenthesized(node)
 }
 
 fn boxed(name: &str) -> Option<&'static str> {

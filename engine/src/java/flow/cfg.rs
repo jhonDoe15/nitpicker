@@ -86,14 +86,8 @@ const TYPE_PARTS: &[&str] = &[
 const NESTED: &[&str] =
     &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
 
-pub fn unwrap(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment")) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    crate::engine::source::unparenthesized(node)
 }
 
 /// The graph of a method, constructor or initializer body, a lambda body, or a field's initial value.

@@ -60,10 +60,18 @@ impl<'v> Tree<'v> {
     pub fn of(context: &Context<'_, 'v>) -> Option<Tree<'v>> {
         let (view, _) = context.estree?;
         let mut parens: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::new();
-        for node in context.semantic.nodes().iter() {
-            let AstKind::ParenthesizedExpression(found) = node.kind() else { continue };
-            let (outer, inner) = (found.span, found.expression.without_parentheses().span());
-            parens.entry(inner_span(inner)).or_default().push((outer.start, outer.end));
+        let nodes = context.semantic.nodes();
+        for node in nodes.iter() {
+            let AstKind::ParenthesizedExpression(outermost) = node.kind() else { continue };
+            if matches!(nodes.parent_kind(node.id()), AstKind::ParenthesizedExpression(_)) {
+                continue;
+            }
+            let inner = inner_span(outermost.expression.without_parentheses().span());
+            let mut wrapper = Some(outermost);
+            while let Some(found) = wrapper {
+                parens.entry(inner).or_default().push((found.span.start, found.span.end));
+                wrapper = if let oxc_ast::ast::Expression::ParenthesizedExpression(next) = &found.expression { Some(next) } else { None };
+            }
         }
         for spans in parens.values_mut() {
             spans.sort_by_key(|(start, end)| (std::cmp::Reverse(*start), *end));
