@@ -1,10 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { type Server, type Socket, createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { messageLines } from './message-lines.mts';
+import { listening, localSocket } from '../../../../shared/processes/sockets/local-socket.mts';
 
 export const MEMORY_BROKER_VARIABLE = 'NITPICKER_MEMORY_BROKER';
 
@@ -90,26 +89,11 @@ function serve(socket: Socket, ledger: Ledger): void {
 }
 
 async function brokerAddress(): Promise<Address> {
-  if (process.platform === 'win32') {
-    const name = `nitpicker-memory-${String(process.pid)}-${String(Date.now())}`;
-    return { address: path.join('\\\\?\\pipe', name) };
-  }
   try {
-    const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-mb-'));
-    return { address: path.join(folder, 's'), folder };
+    return await localSocket('memory', 'mb');
   } catch (error) {
     return { failed: String(error) };
   }
-}
-
-function listening(server: Server, address: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(address, () => {
-      server.off('error', reject);
-      resolve();
-    });
-  });
 }
 
 async function removeFolder(folder: string | undefined): Promise<void> {
