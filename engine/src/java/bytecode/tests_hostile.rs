@@ -1,6 +1,6 @@
 //! Class files no compiler writes: what the reader does with them, and that small ones stay cheap.
 use super::class::{ClassFile, Options};
-use super::code::{NOT_IN_LIST, Operand};
+use super::code::{Node, NOT_IN_LIST, Operand};
 use super::pool::{Const, Malformed};
 use std::sync::Arc;
 
@@ -81,4 +81,15 @@ fn versions_are_signed_as_in_asm() {
     data[6] = 0;
     data[7] = 71;
     assert_eq!(ClassFile::read(&data, Options::default()).err(), Some(Malformed("unsupported class file version")));
+}
+
+#[test]
+fn line_number_zero_is_skipped_until_a_label_has_a_line_as_in_asm() {
+    let lines = attribute(12, None, &[0, 5, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0]);
+    let data = class(&[utf8("LineNumberTable")], &attribute(5, None, &code(0, &[0, 0xb1], &[lines])), &[]);
+    let class = ClassFile::read(&data, Options::default()).expect("readable");
+    let nodes = &class.methods[0].code.as_ref().expect("code").nodes;
+    let lines: Vec<(u16, u32)> = nodes.iter().filter_map(|node| if let Node::Line { line, start } = node { Some((*line, *start)) } else { None }).collect();
+    assert_eq!(lines, [(7, 0), (0, 0), (9, 0)]);
+    assert!(matches!(nodes[..], [Node::Label, _, _, _, Node::Insn(_), Node::Label, Node::Insn(_)]));
 }
