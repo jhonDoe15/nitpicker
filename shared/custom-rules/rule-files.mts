@@ -16,7 +16,7 @@ export type CustomRulesFact = {
 };
 
 /** The rule languages each preset that runs custom rules takes. */
-export const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
+const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
   typescript: ['typescript', 'javascript'],
   javascript: ['typescript', 'javascript'],
   java: ['java'],
