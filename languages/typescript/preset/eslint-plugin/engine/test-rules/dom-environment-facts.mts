@@ -7,7 +7,7 @@ import {
   projectSetupUsesDom,
   type EnvironmentOptions,
 } from '../../rules/test-runtime/environment/no-unused-dom-environment.mts';
-import type { FileFacts } from '../typed/rule-facts.mts';
+import type { FactProject } from '../typed/rule-facts.mts';
 
 const layout = readLayout();
 
@@ -36,7 +36,11 @@ function setupFact(config: EnvironmentOptions, root: string): string {
   return pending ? JSON.stringify({ ...config, cwd: root }) : '';
 }
 
-export const domEnvironmentFacts: FileFacts = (filename, options, project) => {
+export function domEnvironmentFacts(
+  filename: string,
+  options: readonly unknown[],
+  project: FactProject,
+): Record<string, string> {
   const config = optionsOf(options);
   if (!layout.isRunnableTestFile(projectRelative(filename, project.root))) {
     return { runnable: 'false' };
@@ -49,7 +53,7 @@ export const domEnvironmentFacts: FileFacts = (filename, options, project) => {
     aliases: JSON.stringify(config.aliases ?? []),
     setup: setupFact(config, project.root),
   };
-};
+}
 
 export const domEnvironmentConditions = {
   'closure-without-dom': (value: string, filename: string): boolean => {
