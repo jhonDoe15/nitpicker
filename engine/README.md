@@ -977,7 +977,8 @@ When every detector a default SpotBugs run enables (the 283 of the observed exec
 
 Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
 instead of rebuilding them. `DROPPED_DETECTORS` (`languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`)
-lists them and they are always omitted: Android (`AndroidSqlInjectionDetector`, `BroadcastDetector`,
+lists them and they are omitted whenever the engine runs (a module the engine does not run on, or an
+engine failure, still runs them, as for every omission): Android (`AndroidSqlInjectionDetector`, `BroadcastDetector`,
 `ExternalFileAccessDetector`, `GeolocationDetector`, `WebViewJavascriptEnabledDetector`,
 `WebViewJavascriptInterfaceDetector`, `WorldWritableDetector`), legacy or niche frameworks and the security manager
 (`AwsQueryInjectionDetector`, `BadlyOverriddenAdapter`, `DangerousPermissionCombination`,

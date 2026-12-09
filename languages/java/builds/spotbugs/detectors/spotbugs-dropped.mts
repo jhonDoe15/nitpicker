@@ -49,8 +49,8 @@ const STYLE_AND_DECLARATIONS: readonly string[] = [
 
 /**
  * Detectors a default run no longer starts on SpotBugs, by the maintainers' decision in #3024:
- * Android, legacy or niche frameworks, naming, serialization declarations and style checks are
- * dropped, not ported. An entry with no patterns is always omitted.
+ * Android, legacy or niche frameworks, serialization declarations and style checks are dropped,
+ * not ported. An entry with no patterns is omitted whenever the engine runs.
  */
 export const DROPPED_DETECTORS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...ANDROID, ...LEGACY_AND_NICHE, ...STYLE_AND_DECLARATIONS].map((name) => [name, []]),
