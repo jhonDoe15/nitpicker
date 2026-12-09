@@ -9,9 +9,11 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,fake-timers-require-restore,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-raised-test-timeout,no-test-retry,preserve-error-cause,require-http-timeout,require-test-process-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
+const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,fake-timers-require-restore,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-raised-test-timeout,no-test-retry,no-unused-dom-environment,preserve-error-cause,require-http-timeout,require-test-process-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
 const SETTINGS: &str = "no-comments.validation=zod\tno-raised-test-timeout.test-ceiling=10000\tno-raised-test-timeout.hook-ceiling=10000\trequire-test-process-timeout.timeout=10000";
 const STUB_SETTINGS: &str = "fake-timers-require-restore.globals=true\tfake-timers-require-restore.envs=true";
+/// The facts for the files of `no-unused-dom-environment`: a runnable test file of a project with no DOM default.
+const DOM_SETTINGS: &str = "no-unused-dom-environment.runnable=true\tno-unused-dom-environment.runner=vitest\tno-unused-dom-environment.environment=\tno-unused-dom-environment.aliases=[]";
 const TYPED_RULES: &str = "no-accumulator-concat";
 
 fn compiler() -> Option<PathBuf> {
@@ -53,7 +55,8 @@ fn listed(dir: &Path, prefix: &str, lines: &mut Vec<String>) {
         if path.is_dir() {
             listed(&path, &format!("{name}/"), lines);
         } else {
-            lines.push(format!("{}\t{name}\t{SETTINGS}\t{STUB_SETTINGS}", path.display()));
+            let dom = if name.starts_with("no-unused-dom-environment/") { format!("\t{DOM_SETTINGS}") } else { String::new() };
+            lines.push(format!("{}\t{name}\t{SETTINGS}\t{STUB_SETTINGS}{dom}", path.display()));
         }
     }
 }

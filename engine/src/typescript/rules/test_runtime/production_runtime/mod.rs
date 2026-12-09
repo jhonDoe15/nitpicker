@@ -43,20 +43,21 @@ fn module_source(node: Node) -> Option<String> {
     }
 }
 
+/// `statementSources` of one statement.
+pub fn sources_of_statement(statement: Node) -> Vec<String> {
+    let mut inner = Vec::new();
+    if statement.is("ExpressionStatement") {
+        inner.extend(statement.node("expression"));
+    }
+    if statement.is("VariableDeclaration") {
+        inner.extend(statement.nodes("declarations").into_iter().filter_map(|declarator| declarator.node("init")));
+    }
+    std::iter::once(statement).chain(inner).filter_map(module_source).collect()
+}
+
 /// `statementSources` of every statement of the program.
 fn statement_sources(program: Node) -> Vec<String> {
-    let mut sources = Vec::new();
-    for statement in program.nodes("body") {
-        let mut inner = Vec::new();
-        if statement.is("ExpressionStatement") {
-            inner.extend(statement.node("expression"));
-        }
-        if statement.is("VariableDeclaration") {
-            inner.extend(statement.nodes("declarations").into_iter().filter_map(|declarator| declarator.node("init")));
-        }
-        sources.extend(std::iter::once(statement).chain(inner).filter_map(module_source));
-    }
-    sources
+    program.nodes("body").into_iter().flat_map(sources_of_statement).collect()
 }
 
 fn runtime_sources(context: &Context) -> Vec<String> {

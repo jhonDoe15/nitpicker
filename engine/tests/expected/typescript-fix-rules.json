@@ -5100,36 +5100,6 @@
  [
   "test-tsconfig-pins-lib-and-types/01.ts",
   "nitpicker/test-tsconfig-pins-lib-and-types",
-  5,
-  15,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  5,
-  48,
-  null,
-  [
-   188,
-   188,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  5,
-  15,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  5,
-  48,
-  null,
-  [
-   188,
-   188,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
   6,
   37,
   "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
@@ -5245,6 +5215,116 @@
    43,
    43,
    ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/block.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares happy-dom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  36,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   23,
+   32,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/crlf.ts",
+  "nitpicker/no-unused-dom-environment",
+  2,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  2,
+  29,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   50,
+   55,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/directive.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  29,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"./pure\"],\"aliases\":[]}"
+   ]
+  ],
+  [
+   23,
+   28,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/jest.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@jest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  30,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   21,
+   26,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/registered.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file registers jsdom by importing `global-jsdom/register` but never uses the DOM. Remove the import. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  32,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"global-jsdom/register\"],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/string.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  5,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
   ]
  ]
 ]

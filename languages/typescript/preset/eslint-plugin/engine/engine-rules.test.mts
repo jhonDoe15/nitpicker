@@ -122,6 +122,7 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.network=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
+      'no-unused-dom-environment.runnable=false',
       'no-worker-state-in-concurrent-tests.concurrent=false',
       'no-raised-test-timeout.test-ceiling=10000',
       'no-raised-test-timeout.hook-ceiling=10000',

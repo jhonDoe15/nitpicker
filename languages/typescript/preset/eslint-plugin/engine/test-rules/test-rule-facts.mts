@@ -7,6 +7,7 @@ import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-voc
 import { kebab } from '../fact-builders.mts';
 import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
+import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
 
 const layout = readLayout();
 
@@ -119,6 +120,10 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['no-uninjectable-delay', {}],
   ['no-unpinned-assertion', {}],
+  [
+    'no-unused-dom-environment',
+    { facts: domEnvironmentFacts, conditions: domEnvironmentConditions },
+  ],
   ['no-wall-clock-bound-in-tests', {}],
   ['no-weak-assertion', {}],
   [
