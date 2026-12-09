@@ -129,11 +129,11 @@ fn string_pieces<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) -> bool {
 }
 
 fn literal_chain(context: &Context, node: Node) {
-    let mut pieces = Vec::new();
-    if node.kind() != "binary_expression" || !string_pieces(node, &mut pieces) {
+    if node.kind() != "binary_expression" || parent(node).is_some_and(|holder| holder.kind() == "binary_expression" && holder.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")) {
         return;
     }
-    if parent(node).is_some_and(|holder| holder.kind() == "binary_expression" && holder.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")) {
+    let mut pieces = Vec::new();
+    if !string_pieces(node, &mut pieces) {
         return;
     }
     let Some(strings) = pieces.iter().map(|piece| literal_text(context.file, *piece)).collect::<Option<Vec<String>>>() else { return };

@@ -68,18 +68,33 @@ fn kept(value: Value, name: &str) -> Value {
 }
 
 /// Where javac puts a node's code: in source order, after its operands, with a `for` update after the body.
-fn order(node: Node) -> (usize, usize) {
+/// Where a comparison runs: a `for` loop's update runs after its body. What each node climbed through found is kept
+/// in `loops`, so the nodes of a long expression do not each climb to the root.
+fn order(node: Node, loops: &mut HashMap<usize, Option<usize>>) -> (usize, usize) {
+    let mut climbed = Vec::new();
     let mut inner = node;
-    let mut current = parent(node);
-    while let Some(at) = current {
+    let mut found = None;
+    loop {
+        if let Some(known) = loops.get(&inner.id()) {
+            found = *known;
+            break;
+        }
+        let Some(at) = parent(inner) else { break };
+        climbed.push(inner.id());
         let update = at.kind() == "for_statement" && at.children_by_field_name("update", &mut at.walk()).any(|step| step.id() == inner.id());
         if let Some(body) = at.child_by_field_name("body").filter(|_| update) {
-            return (body.end_byte(), node.end_byte());
+            found = Some(body.end_byte());
+            break;
         }
         inner = at;
-        current = parent(at);
     }
-    (node.end_byte(), 0)
+    for id in climbed {
+        loops.insert(id, found);
+    }
+    match found {
+        Some(end) => (end, node.end_byte()),
+        None => (node.end_byte(), 0),
+    }
 }
 
 struct Walk<'c, 'a, 't> {
@@ -87,6 +102,7 @@ struct Walk<'c, 'a, 't> {
     locals: HashSet<String>,
     values: HashMap<usize, Value>,
     events: Vec<((usize, usize), Event<'t>, HashSet<Option<String>>)>,
+    loops: HashMap<usize, Option<usize>>,
 }
 
 impl<'t> Walk<'_, '_, 't> {
@@ -153,7 +169,7 @@ impl<'t> Walk<'_, '_, 't> {
                 Value::Other
             }
             "binary_expression" => {
-                self.events.push((order(node), node, homes(state)));
+                self.events.push((order(node, &mut self.loops), node, homes(state)));
                 folds::number(context, node).map_or(Value::Other, |value| Value::Number { value, fixed: true })
             }
             _ => folds::number(context, node).map_or(Value::Other, |value| Value::Number { value, fixed: true }),
@@ -212,7 +228,7 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Op
         }
     });
     let graph = cfg::build(context.file, body, &|_| false);
-    let mut run = Walk { context, locals, values: HashMap::new(), events: Vec::new() };
+    let mut run = Walk { context, locals, values: HashMap::new(), events: Vec::new(), loops: HashMap::new() };
     let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
     entries[0] = Some(State::new());
     let mut open = vec![0];
