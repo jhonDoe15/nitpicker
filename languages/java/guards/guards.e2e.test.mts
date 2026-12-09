@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../builds/java-build.mts';
+import { INIT_SCRIPT } from '../catalog/java-build.mts';
 import { runJavaDuplicates, readDuplicateFindings } from '../adapters/metrics/java-duplicates.mts';
 import {
   readReportModules,

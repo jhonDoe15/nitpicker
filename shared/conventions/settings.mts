@@ -2,6 +2,7 @@ import { configError, isPlainObject } from '../config.mts';
 import { textOf } from '../values/readers.mts';
 import { didYouMean } from '../messages/closest-match.mts';
 import type { Convention, DetectedEntry } from './convention-types.mts';
+import type { ConventionDefinition } from '../values/config-types.mts';
 
 export const FUNCTION_NAME: RegExp = /^[A-Za-z_]\w*$/;
 
@@ -122,4 +123,13 @@ export function ignoredChoiceNote(
   const allowed =
     definition.range ?? (definition.options ?? []).map((option) => `"${option}"`).join(', ');
   return `Ignoring the ${definition.label.toLowerCase()} of ${optionLabel(definition, choice)} from ${from}: it must be ${allowed}`;
+}
+
+export type Measures = Readonly<Record<string, Pick<Convention, 'measure' | 'choose'>>>;
+
+export function withMeasures(
+  definitions: readonly ConventionDefinition[],
+  measures: Measures,
+): Convention[] {
+  return definitions.map((definition) => ({ ...definition, ...measures[definition.id] }));
 }

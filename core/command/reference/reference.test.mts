@@ -7,6 +7,9 @@ import { useCliFixtures } from '../test-support/cli-harness.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 

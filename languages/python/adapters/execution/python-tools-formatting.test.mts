@@ -1,3 +1,4 @@
+import { RUFF_CONFIG } from '../../catalog/ruff-config-file.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -17,7 +18,6 @@ import {
   restoreTemporaryState,
 } from './test-support/python-tools-project.mts';
 import { fileURLToPath } from 'node:url';
-import { RUFF_CONFIG } from '../configuration/python-ruff-config.mts';
 
 afterEach(restoreTemporaryState);
 

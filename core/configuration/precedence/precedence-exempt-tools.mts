@@ -1,4 +1,4 @@
-import { GO_LINT_TOOLS } from '../../../languages/go/adapters/configuration/go-config.mts';
+import { GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
 
 type Exemption = { readonly presets: readonly string[]; readonly reason: string };
 

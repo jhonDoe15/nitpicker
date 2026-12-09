@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { runMaven, TEST_RERUNS_OFF } from '../../maven/maven-command.mts';
 import { type ReactorModule, lifecycleArgs, readReactor } from '../../maven/maven-project.mts';
 import {

@@ -20,7 +20,7 @@ import { withJavaColumns } from './reporting/columns/java-columns.mts';
 import { withoutSkippedTools } from './reporting/skips/skipped-tools.mts';
 import { sourceTextReader } from './reporting/function-locator.mts';
 import { withTestsFailures } from './red-base/tests-failed.mts';
-import { isJavaTouchedRule } from './touched-rules.mts';
+import { isJavaTouchedRule } from '../catalog/touched-rules.mts';
 import { withProjectSourceRules } from './regexes/regex-defects.mts';
 import { mutationPlanOf } from '../builds/change-scope/mutation-plan.mts';
 import {

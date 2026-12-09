@@ -27,6 +27,9 @@ import { createQualityChecks as untypedCreateQualityChecks } from '../../typescr
 import { isJavascriptPolicy } from './javascript-preset.mts';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 type Layout = ProjectLayout & {
   readonly unitTestGlobs: readonly string[];

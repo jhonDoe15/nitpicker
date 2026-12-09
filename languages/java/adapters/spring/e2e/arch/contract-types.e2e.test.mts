@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../../catalog/java-build.mts';
 import { SPRING_ARCH_REPORT } from '../../../spring-arch/spring-arch.mts';
 import {
   featureFaceMatcher,

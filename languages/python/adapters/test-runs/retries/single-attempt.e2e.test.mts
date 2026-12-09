@@ -8,6 +8,9 @@ import {
   useRepositories,
 } from '../../e2e/test-support/python-e2e-support.mts';
 import { PYTEST_SCRIPT } from '../../execution/python-test-runner.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { removeRepositories, repository } = useRepositories();
 

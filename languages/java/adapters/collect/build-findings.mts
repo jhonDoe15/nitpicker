@@ -8,7 +8,7 @@ import { readNotAffected } from '../gradle-reports/report-modules.mts';
 import { runMavenPreset } from '../../maven/maven-build.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/module/maven-module.mts';
-import { detectJavaBuild, INIT_SCRIPT } from '../../builds/java-build.mts';
+import { detectJavaBuild, INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { mergedRoots, readModuleReport } from '../../builds/java-modules.mts';
 import { resolveKotlinRun } from '../kotlin/kotlin-run.mts';
 import { runGradleStage } from '../red-base/gradle-stage.mts';

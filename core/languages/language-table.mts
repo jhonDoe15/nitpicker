@@ -1,0 +1,90 @@
+import type { LanguageEntry, LanguageModule } from './language-entry.mts';
+
+type Loader = () => Promise<LanguageModule>;
+
+const LOADERS: Readonly<Record<string, Loader>> = {
+  java: () => import('../../languages/java/entry.mts'),
+  python: () => import('../../languages/python/entry.mts'),
+  go: () => import('../../languages/go/entry.mts'),
+};
+
+const LANGUAGE_OF_PRESET: Readonly<Record<string, string>> = {
+  java: 'java',
+  kotlin: 'java',
+  python: 'python',
+  go: 'go',
+};
+
+const loaded = new Map<string, LanguageEntry>();
+
+function languageOfPreset(preset: string | undefined): string | undefined {
+  return preset !== undefined && Object.hasOwn(LANGUAGE_OF_PRESET, preset)
+    ? LANGUAGE_OF_PRESET[preset]
+    : undefined;
+}
+
+function missingLanguages(presets: readonly (string | undefined)[]): string[] {
+  const languages = presets.map(languageOfPreset).filter((name) => name !== undefined);
+  return [...new Set(languages)].filter((language) => !loaded.has(language));
+}
+
+/** Whether a preset can run now: core runs it, or its language is loaded. */
+export function presetReady(preset: string | undefined): boolean {
+  return missingLanguages([preset]).length === 0;
+}
+
+/** Loads the entries of the languages these presets need, once per process. */
+export async function loadLanguages(presets: readonly (string | undefined)[]): Promise<void> {
+  const missing = missingLanguages(presets);
+  for (const [language, loader] of Object.entries(LOADERS)) {
+    if (missing.includes(language)) {
+      loaded.set(language, (await loader()).entry);
+    }
+  }
+}
+
+/**
+ * The entry of a preset's language, or undefined for a preset that core runs itself. A language
+ * that was not loaded first (withLanguages, loadLanguages) throws, as its code is not imported.
+ */
+export function languageEntry(preset: string | undefined): LanguageEntry | undefined {
+  const language = languageOfPreset(preset);
+  if (language === undefined) {
+    return undefined;
+  }
+  const entry = loaded.get(language);
+  if (entry === undefined) {
+    const ran = String(preset);
+    throw new Error(`the ${language} language was not loaded before the ${ran} preset ran`);
+  }
+  return entry;
+}
+
+async function afterLoading<T>(
+  presets: readonly (string | undefined)[],
+  run: () => T,
+): Promise<Awaited<T>> {
+  await loadLanguages(presets);
+  return await run();
+}
+
+/** Runs `run` once the presets' languages are loaded: at once when they are, else after loading. */
+export function withLanguages<T>(
+  presets: readonly (string | undefined)[],
+  run: () => T,
+): T | Promise<Awaited<T>> {
+  return missingLanguages(presets).length === 0 ? run() : afterLoading(presets, run);
+}
+
+/** The entries of the loaded languages, in a fixed order. */
+export function loadedEntries(): LanguageEntry[] {
+  return Object.keys(LOADERS).flatMap((language) => {
+    const entry = loaded.get(language);
+    return entry === undefined ? [] : [entry];
+  });
+}
+
+/** Loads every language that core loads lazily, for tools and tests that run any preset. */
+export async function loadAllLanguages(): Promise<void> {
+  await loadLanguages(Object.keys(LOADERS));
+}

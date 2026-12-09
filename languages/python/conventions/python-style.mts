@@ -7,7 +7,7 @@ import {
   detectFormatter,
   detectFormatterFromSource,
   detectTargetVersion,
-} from '../adapters/execution/python-project.mts';
+} from '../catalog/python-project.mts';
 import { ignoredProjectToolNotices } from '../adapters/project-tools/ignored-notices.mts';
 import { formatterPlan } from '../adapters/formatting/format-command.mts';
 import { optionsOverNitpickerRules } from '../adapters/project-tools/ruff/ruff-lint-config.mts';
@@ -16,7 +16,11 @@ import type { Formatter, FormatterSettings, StyleInput } from './typed/style-typ
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { StyleParts } from '../../../core/conventions/typed/convention-types.mts';
 import { messageOf } from '../../../shared/values/readers.mts';
-import { PYTHON_INDENTATION, PYTHON_QUOTES, PYTHON_SETTING_IDS } from './python-conventions.mts';
+import {
+  PYTHON_INDENTATION,
+  PYTHON_QUOTES,
+  PYTHON_SETTING_IDS,
+} from '../catalog/python-conventions.mts';
 
 const readConfig: Record<string, (root: string) => FormatterSettings | undefined> = {
   black: readBlackConfig,

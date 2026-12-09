@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JAVA_TOOLS } from '../../../languages/java/adapters/gradle-presets.mts';
+import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { SHARED_EXCEPTION_RULES } from '../../../shared/policy.mts';
 import { JAVA_SIZE_RULES } from '../../../shared/project-rules/size-rules.mts';
 import { runCli as nitpickerCli } from '../../cli.mts';
@@ -7,6 +7,9 @@ import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { enforceableFindings, pickFields } from '../test-support/report-readers.mts';
 import { useGradleFixtures } from '../java/test-support/java-cli-harness.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const { gradleRepository, run } = useGradleFixtures(nitpickerCli);
 

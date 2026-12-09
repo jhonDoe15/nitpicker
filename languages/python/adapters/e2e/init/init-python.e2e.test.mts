@@ -6,6 +6,9 @@ import {
 } from '../../../../../core/init/test-support/init-then-all.mts';
 import { fixture, installPackages } from '../test-support/python-e2e-support.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 

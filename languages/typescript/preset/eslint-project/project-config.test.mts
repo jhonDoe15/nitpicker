@@ -8,6 +8,9 @@ import {
   eslintProjectFacts as untypedEslintProjectFacts,
 } from './project-config.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
+import { loadAllLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadAllLanguages();
 
 type Files = Record<string, string>;
 

@@ -21,6 +21,9 @@ import {
   resolveJscpdPolicy as untypedResolveJscpdPolicy,
 } from './config.mts';
 import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 type JscpdRun = {
   cwd: string;

@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { collectJavaReport } from './java-diff.mts';
 import { moduleImportsSection } from '../../../shared/history/co-change/dependencies/module-imports.mts';
-import { detectJavaBuild } from '../builds/java-build.mts';
+import { detectJavaBuild } from '../catalog/java-build.mts';
 import { parseJavaRunnerArguments } from './java-policy.mts';
 import { featureLayout } from '../../../shared/rules/features/feature-roles.mts';
 import { javaStyle } from './style/java-style.mts';

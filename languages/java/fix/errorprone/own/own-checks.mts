@@ -1,6 +1,6 @@
 import { REVIEW, SAFE } from '../../../../../core/fix/engine/safety.mts';
 import path from 'node:path';
-import { GRADLE_DIRECTORY as untypedGradleDirectory } from '../../../builds/java-build.mts';
+import { GRADLE_DIRECTORY as untypedGradleDirectory } from '../../../catalog/java-build.mts';
 import type { RuleRef } from '../../../../../core/fix/typed/fix-types.mts';
 
 type OwnCheck = { readonly check: string; readonly tool: string; readonly safety: string };

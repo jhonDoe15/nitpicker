@@ -13,13 +13,13 @@ import {
 } from '../adapters/style/java-style.mts';
 import { archunitTool, effectsTool, formatTool, resolveTools } from './maven-tools.mts';
 import { buildRunsArchRules } from './spring/arch-rules-gate.mts';
-import { writeSpringRoles } from '../adapters/spring-arch/spring-roles.mts';
+import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
-import { MAVEN_PRESETS } from '../adapters/gradle-presets.mts';
+import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { processorTool } from './errorprone/maven-errorprone.mts';
 import { compilerOf } from './compile-sets/compiler-types.mts';
 import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
-import { readPinnedTools } from '../builds/java-build.mts';
+import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';

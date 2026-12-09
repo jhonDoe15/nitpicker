@@ -16,7 +16,7 @@ import {
   detectTargetVersion,
   detectTypeCheckers,
   importRoots,
-} from './execution/python-project.mts';
+} from '../catalog/python-project.mts';
 import { formatCommand, ruffExclusions } from './formatting/format-command.mts';
 import { ruffLintConfig } from './project-tools/ruff/ruff-lint-config.mts';
 import { lintPreviewRules } from './project-tools/ruff/preview/ruff-preview.mts';

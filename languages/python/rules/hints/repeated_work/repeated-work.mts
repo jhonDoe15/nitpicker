@@ -1,4 +1,4 @@
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 function constantLookupDescribe(subject = 'lookup|value'): string {

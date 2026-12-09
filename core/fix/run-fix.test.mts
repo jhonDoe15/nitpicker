@@ -7,6 +7,9 @@ import { fakeGoFormat, fakeJvmTools, fakePythonTools } from './test-support/tool
 import { fieldAt } from '../../scripts/json/fields.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { FixInvocation } from './typed/fix-types.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 

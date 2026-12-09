@@ -6,6 +6,9 @@ import { packageVersion } from '../../help/package-version.mts';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import { init, useProjects } from '../test-support/projects.mts';
 import { skillSource } from './skill-source.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const createProject = useProjects();
 const INSTALLED = { 'node_modules/nitpicker/package.json': '{"version":"0.0.1"}' };

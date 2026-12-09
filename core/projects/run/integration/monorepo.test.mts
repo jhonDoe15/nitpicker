@@ -9,6 +9,9 @@ import {
   violation,
   type MonorepoRun,
 } from '../test-support/monorepo-harness.mts';
+import { loadLanguages } from '../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 function undeclaredNotice(declared: string, reports: string): string {
   return (

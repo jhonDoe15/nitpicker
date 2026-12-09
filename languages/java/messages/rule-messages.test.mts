@@ -5,10 +5,10 @@ import { configurationFiles } from '../adapters/java-analyzer.mts';
 import {
   CATALOG_TOOLS,
   applyRuleMessages,
-  checkstyleRuleName,
   readCatalog,
   withRuleMessage,
 } from './rule-messages.mts';
+import { checkstyleRuleName } from '../catalog/checkstyle-names.mts';
 
 const FILE = 'src/main/java/demo/Cli.java';
 

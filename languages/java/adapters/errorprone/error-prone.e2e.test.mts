@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
 import { JOBS, JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
 import { readErrorProneFindings } from './java-errorprone.mts';

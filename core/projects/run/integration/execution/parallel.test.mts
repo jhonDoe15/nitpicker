@@ -9,6 +9,9 @@ import {
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { statusList } from '../../test-support/status-list.mts';
+import { loadLanguages } from '../../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { repository, run, runAsync } = useMonorepoFixtures();
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;

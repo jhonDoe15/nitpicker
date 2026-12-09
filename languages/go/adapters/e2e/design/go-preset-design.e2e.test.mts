@@ -11,6 +11,9 @@ import {
 import type { GateResult } from '../test-support/go-e2e-support.mts';
 import { BASE_FILES } from './test-support/base-fixtures.mts';
 import { SCENARIOS } from './test-support/scenarios.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['go']);
 
 const goE2eEnabled = process.env['NITPICKER_GO_E2E'] === '1';
 

@@ -9,7 +9,7 @@ import {
   javaFormatterSettings,
   javaStyle,
 } from '../../adapters/style/java-style.mts';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { formatterJava } from '../../maven/errorprone/maven-jdk.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';

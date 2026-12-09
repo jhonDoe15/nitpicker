@@ -3,6 +3,7 @@ import { TEST_FILE, gateCandidatesOf, suiteFlag } from '../../test-shards/e2e-ga
 import { appendAll, addToGroup } from '../../../shared/lists/lists.mts';
 import {
   CODE_FILE,
+  type ComputedImportReview,
   type Graph,
   LOADED_GLOB,
   type Reader,
@@ -11,6 +12,8 @@ import {
 import {
   type Areas,
   type Language,
+  LANGUAGES,
+  type LanguageGate,
   type Options,
   byLanguage,
   loadAreas,
@@ -31,6 +34,8 @@ export type Model = {
   /** Per test: every node of its dependency closure, with the node that led to it. */
   readonly closures: ReadonlyMap<string, ReadonlyMap<string, string>>;
   readonly index: ReadonlyMap<string, readonly string[]>;
+  /** Like index, for the end-to-end tests, with the edges of other languages' gates left out. */
+  readonly suiteIndex: ReadonlyMap<string, readonly string[]>;
   readonly runAllFiles: ReadonlySet<string>;
   /** The nodes of the globs that reviewed loaders can load from. */
   readonly loadedGlobs: readonly string[];
@@ -58,11 +63,21 @@ export function ancestors(file: string): string[] {
   return found;
 }
 
-function reachable(graph: Graph, start: string): Map<string, string> {
+type Follows = (from: string, to: string) => boolean;
+
+const NO_IMPORTS: ReadonlySet<string> = new Set();
+
+function importsOf(graph: Graph, node: string): ReadonlySet<string> {
+  return graph.get(node) ?? NO_IMPORTS;
+}
+
+function reachable(graph: Graph, start: string, follows?: Follows): Map<string, string> {
   const parents = new Map<string, string>([[start, start]]);
   const pending = [start];
   for (const node of pending) {
-    const fresh = [...(graph.get(node) ?? [])].filter((target) => !parents.has(target));
+    const fresh = [...importsOf(graph, node)].filter(
+      (target) => !parents.has(target) && (follows?.(node, target) ?? true),
+    );
     for (const target of fresh) {
       parents.set(target, node);
     }
@@ -126,6 +141,75 @@ function testsByNode(
   return index;
 }
 
+function gatedEdgeKey(from: string, to: string): string {
+  return JSON.stringify([from, to]);
+}
+
+type GateContext = Pick<Model, 'graph' | 'suites' | 'closures'>;
+
+function closedEdges(
+  test: string,
+  gates: readonly LanguageGate[],
+  model: GateContext,
+): Set<string> {
+  const own = new Set(LANGUAGES.filter((language) => model.suites[language].has(test)));
+  const imports = [...importsOf(model.graph, test)];
+  return new Set(
+    gates
+      .filter(
+        (gate) =>
+          !(
+            gate.suites.some((suite) => own.has(suite)) ||
+            imports.some((file) => file.startsWith(gate.language))
+          ),
+      )
+      .flatMap((gate) => gate.edges.map(({ from, to }) => gatedEdgeKey(from, to))),
+  );
+}
+
+function suiteClosures(
+  model: GateContext,
+  gates: readonly LanguageGate[],
+): Map<string, ReadonlyMap<string, string>> {
+  const tests = new Set(LANGUAGES.flatMap((language) => [...model.suites[language]]));
+  return new Map(
+    [...model.closures]
+      .filter(([test]) => tests.has(test))
+      .map(([test, closure]) => {
+        const closed = closedEdges(test, gates, model);
+        return [
+          test,
+          closed.size === 0
+            ? closure
+            : reachable(model.graph, test, (from, to) => !closed.has(gatedEdgeKey(from, to))),
+        ];
+      }),
+  );
+}
+
+function validateGates(gates: readonly LanguageGate[]): void {
+  for (const gate of gates) {
+    const outside = gate.edges.find(({ to }) => !to.startsWith(gate.language));
+    if (gate.suites.length === 0 || gate.edges.length === 0 || outside !== undefined) {
+      throw new Error(
+        `the gate of ${gate.language} needs suites and edges whose imports are under it`,
+      );
+    }
+  }
+}
+
+function validatedAreas(areas: Areas): {
+  readonly reviews: readonly ComputedImportReview[];
+  readonly gates: readonly LanguageGate[];
+} {
+  validateRules(areas.rules);
+  const reviews = areas.computedImports ?? [];
+  validateReviews(reviews);
+  const gates = areas.languageGates ?? [];
+  validateGates(gates);
+  return { reviews, gates };
+}
+
 /**
  * Reads the checkout once: the dependency graph of its scanned files, with the setup files wired
  * into the suites that load them, and for every test the closure of what it depends on. A model
@@ -134,9 +218,7 @@ function testsByNode(
 export function createModel(repoFiles: readonly string[], options: Options): Model {
   const read = options.read ?? readFromDisk;
   const areas = options.areas ?? loadAreas();
-  validateRules(areas.rules);
-  const reviews = areas.computedImports ?? [];
-  validateReviews(reviews);
+  const { reviews, gates } = validatedAreas(areas);
   const files = new Set(repoFiles);
   const imports = buildGraph(repoFiles, repoFiles.filter(isScanned), { read, reviews });
   const tests = repoFiles.filter((file) => TEST_FILE.test(file)).toSorted();
@@ -144,6 +226,7 @@ export function createModel(repoFiles: readonly string[], options: Options): Mod
   const graph = withSetupFiles(imports, areas.setupFiles, suites);
   const closures = new Map(tests.map((test) => [test, reachable(graph, test)]));
   const index = testsByNode(closures);
+  const suiteIndex = testsByNode(suiteClosures({ graph, suites, closures }, gates));
   return {
     read,
     areas,
@@ -154,6 +237,7 @@ export function createModel(repoFiles: readonly string[], options: Options): Mod
     suites,
     closures,
     index,
+    suiteIndex,
     runAllFiles: runAllClosure(graph, areas),
     loadedGlobs: [...index.keys()].filter((node) => node.startsWith(LOADED_GLOB)),
   };

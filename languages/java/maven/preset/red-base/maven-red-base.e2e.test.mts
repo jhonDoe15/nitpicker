@@ -8,6 +8,9 @@ import { gateRedBase } from '../../../adapters/red-base/test-support/red-base-ca
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { testsFailOnBase } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const maven = process.env['NITPICKER_MAVEN'];
 const gradleFixture = path.join(import.meta.dirname, '../../../adapters/fixtures/gradle-project');

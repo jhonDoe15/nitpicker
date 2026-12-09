@@ -24,7 +24,9 @@ function analyzerNames(config: NitpickerConfig): string[] {
   return [...builtIn, ...(config.analyzers ?? []).map(({ name }) => name)];
 }
 
-export function projectAnalyzers(cli: InformationCli): ProjectAnalyzers {
+type ProjectConfig = { readonly config: NitpickerConfig } | { readonly error: string };
+
+function projectConfig(cli: InformationCli): ProjectConfig {
   try {
     const target = resolveRunTarget({
       ...cli,
@@ -32,8 +34,25 @@ export function projectAnalyzers(cli: InformationCli): ProjectAnalyzers {
       workingDirectory: cli.workingDirectory,
       missingPathHint,
     });
-    const config: NitpickerConfig = loadConfig(textOf(target.currentProjectRoot));
-    return { preset: config.preset ?? 'typescript', names: analyzerNames(config) };
+    return { config: loadConfig(textOf(target.currentProjectRoot)) };
+  } catch (error) {
+    return { error: textOf(describeError(error)) };
+  }
+}
+
+/** The preset of the project a command line names; undefined when its config cannot be read. */
+export function projectPreset(cli: InformationCli): string | undefined {
+  const read = projectConfig(cli);
+  return 'config' in read ? read.config.preset : undefined;
+}
+
+export function projectAnalyzers(cli: InformationCli): ProjectAnalyzers {
+  const read = projectConfig(cli);
+  if ('error' in read) {
+    return read;
+  }
+  try {
+    return { preset: read.config.preset ?? 'typescript', names: analyzerNames(read.config) };
   } catch (error) {
     return { error: textOf(describeError(error)) };
   }

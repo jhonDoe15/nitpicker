@@ -6,6 +6,9 @@ import {
   useHistoryRepositories,
 } from '../../diff/git/test-support/history-repository.mts';
 import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const { createGitRepository } = useGitFixtures();
 const { historyRepository } = useHistoryRepositories();

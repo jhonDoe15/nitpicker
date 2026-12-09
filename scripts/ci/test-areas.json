@@ -579,5 +579,37 @@
       ],
       "reason": "Prose in a rule description string, not a call."
     }
+  ],
+  "languageGates": [
+    {
+      "language": "languages/java/",
+      "suites": ["java", "kotlin"],
+      "edges": [
+        { "from": "core/languages/language-table.mts", "to": "languages/java/entry.mts" },
+        {
+          "from": "core/diff/execution/test-support/in-process-analyzers.mts",
+          "to": "languages/java/adapters/java-runner.mts"
+        }
+      ],
+      "reason": "Core loads the Java entry only when a java or kotlin project runs (core/languages/language-table.mts), and the in-process runner runs the Java runner only for a Java analyzer's task. A test of another suite that loads Java itself imports a file under languages/java/ and so keeps these edges."
+    },
+    {
+      "language": "languages/python/",
+      "suites": ["python"],
+      "edges": [
+        { "from": "core/languages/language-table.mts", "to": "languages/python/entry.mts" },
+        {
+          "from": "core/diff/execution/test-support/in-process-analyzers.mts",
+          "to": "languages/python/adapters/python-runner.mts"
+        }
+      ],
+      "reason": "Core loads the Python entry only when a python project runs (core/languages/language-table.mts), and the in-process runner runs the Python runner only for a Python analyzer's task."
+    },
+    {
+      "language": "languages/go/",
+      "suites": ["go"],
+      "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/go/entry.mts" }],
+      "reason": "Core loads the Go entry only when a go project runs (core/languages/language-table.mts)."
+    }
   ]
 }

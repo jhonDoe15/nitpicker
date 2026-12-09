@@ -17,6 +17,9 @@ import {
   toolsProperty,
   topic,
 } from './test-support/jvm-fix-harness.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const MAVEN = { 'pom.xml': '<project/>\n' };
 const MAVEN_TOOLS = /^.*\/maven-tools-[0-9a-f]{16}(?:\.staging-\w+)?\//u;

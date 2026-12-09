@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { javaStyleProperties } from '../style/java-style.mts';
 import { toolConfigChoices, toolConfigProperties } from '../tool-config/tool-config-choices.mts';
-import { writeSpringRoles } from '../spring-arch/spring-roles.mts';
+import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../spring/proxies/proxy-ruleset.mts';
 import { effectsProperties } from '../effects/effects-options.mts';
 import { pitHistoryProperties } from '../../builds/pit-history/pit-history.mts';

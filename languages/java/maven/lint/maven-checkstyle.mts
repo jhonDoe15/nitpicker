@@ -6,7 +6,7 @@ import {
   suppressionsFile,
   withGuardChecks,
 } from '../../builds/checkstyle/checkstyle-config.mts';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { layerCheckstyle } from '../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import { CHECKSTYLE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';

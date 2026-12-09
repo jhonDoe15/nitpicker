@@ -1,3 +1,4 @@
+import { GO_ANALYZER_COMMAND } from '../catalog/go-config.mts';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,7 +35,6 @@ type GoOptions = {
   part?: string;
 };
 
-export const GO_ANALYZER_COMMAND = 'go-analyzer';
 const GO_OPTIONS = ['--go-settings', '--part', '--baseline-moves-file'];
 const PARTS = [GO_ANALYZER_NAME, GO_MUTATION_ANALYZER_NAME];
 

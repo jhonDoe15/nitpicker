@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULES_TOOL } from '../hints/tool.mts';
+import { RULES_TOOL } from '../../catalog/rules/rules-tool.mts';
 import { withoutShadowedFindings } from './shadowed-findings.mts';
 
 function at(tool: string, rule: string, line: number, path = 'src/a.py') {

@@ -26,6 +26,9 @@ import {
 } from '../test-support/report-readers.mts';
 import { docsUrl as renderDocsUrl } from '../../../shared/messages/docs-url.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const docsUrl: (page: string, anchor?: string) => string | undefined = renderDocsUrl;
 
