@@ -4621,5 +4621,131 @@
   "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
   8,
   51
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  10,
+  61,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  10,
+  77
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  11,
+  54,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  11,
+  70,
+  null,
+  [
+   842,
+   860,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  12,
+  54,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  12,
+  70,
+  null,
+  [
+   944,
+   962,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  13,
+  52,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  13,
+  68
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  2,
+  32,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  2,
+  48
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  3,
+  27,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  3,
+  43,
+  null,
+  [
+   106,
+   124,
+   "Array.from(x)"
+  ]
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  4,
+  47,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  4,
+  63
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  5,
+  80,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  5,
+  96
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  6,
+  61,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  6,
+  77
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  7,
+  55,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  7,
+  71
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  8,
+  65,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  8,
+  81
+ ],
+ [
+  "fixes/catch-parameter-scope/0.ts",
+  "nitpicker/no-wasted-collection-step",
+  9,
+  67,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  9,
+  83
  ]
 ]
