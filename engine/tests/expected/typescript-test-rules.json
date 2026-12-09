@@ -81,6 +81,336 @@
   21
  ],
  [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { jest.useRealTimers(); });`.",
+  13,
+  25
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { mock.timers.reset(); });`, or enable them on the test context (`t.mock.timers.enable()`), which resets when the test ends.",
+  17,
+  49
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  21,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
+  21,
+  40
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  8,
+  23
+ ],
+ [
+  "fake-timers-require-restore/hooks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  27
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  13,
+  36,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  14,
+  5,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  14,
+  31,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  7,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  10,
+  27
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  7,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`. With user-event, create the user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` or its clicks wait forever.",
+  6,
+  49
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  10,
+  43
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  15,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  15,
+  35
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  16,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  16,
+  37
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "This cookie stays for the tests that follow, so they pass or fail depending on the order they run in. Expire it after each test (`afterEach(() => { document.cookie = 'session=; max-age=0'; })`), or save `document.cookie` and put it back in `afterEach` or `finally`.",
+  17,
+  34
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  18,
+  5,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  18,
+  26
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  5,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  29
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  7,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  7,
+  61
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  8,
+  25
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  9,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  9,
+  63
+ ],
+ [
+  "no-unowned-async-assertion/37.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   110,
+   110,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-unowned-async-assertion/38.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   80,
+   80,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  30,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  48
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  29,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  51
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  53,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  77
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  61,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  2,
+  82
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/03.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  50,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  2,
+  68
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/04.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  37
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  48,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  66
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  67,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  85
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/07.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  10,
+  23
+ ],
+ [
   "no-assertion-in-loop/01.ts",
   "nitpicker/no-assertion-in-loop",
   1,
@@ -2239,5 +2569,4259 @@
   "Concurrent tests interleave in one worker, so fake timers is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test.",
   10,
   23
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  10,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  34,
+  null,
+  [
+   450,
+   452,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  11,
+  44,
+  null,
+  [
+   495,
+   495,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  12,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  12,
+  53,
+  null,
+  [
+   547,
+   549,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  15,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  15,
+  48
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  16,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  16,
+  55,
+  null,
+  [
+   737,
+   737,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  17,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  17,
+  65,
+  null,
+  [
+   803,
+   803,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  18,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  18,
+  85,
+  null,
+  [
+   889,
+   889,
+   ", GIT_CONFIG_GLOBAL: '/dev/null'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  19,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  19,
+  59,
+  null,
+  [
+   949,
+   949,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  25,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  25,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  26,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  26,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  27,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  28,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  29,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  29,
+  36
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  82
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  50,
+  null,
+  [
+   1664,
+   1664,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  50,
+  null,
+  [
+   1715,
+   1715,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  33,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  33,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  35,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  35,
+  43,
+  null,
+  [
+   1857,
+   1859,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  48,
+  null,
+  [
+   1908,
+   1908,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  36,
+  null,
+  [
+   1945,
+   1945,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  29,
+  null,
+  [
+   2002,
+   2002,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  40,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  40,
+  35
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  41,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  41,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  42,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  42,
+  23
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  43,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  43,
+  37,
+  null,
+  [
+   2118,
+   2118,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  44,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  44,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  45,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  45,
+  29,
+  null,
+  [
+   2174,
+   2176,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  46,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  46,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  48,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  48,
+  26
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  49,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  49,
+  38,
+  null,
+  [
+   2269,
+   2269,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  50,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  50,
+  39,
+  null,
+  [
+   2319,
+   2319,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  52,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  52,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  53,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  53,
+  35,
+  null,
+  [
+   2461,
+   2461,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  54,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  54,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  55,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  55,
+  20
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  58,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  58,
+  94,
+  null,
+  [
+   2642,
+   2642,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  60,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  60,
+  28
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  62,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  62,
+  41,
+  null,
+  [
+   2767,
+   2767,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  63,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  63,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  64,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  64,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  66,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  66,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  68,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  68,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  72,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  72,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  74,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  74,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  76,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  76,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  77,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  77,
+  61
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  9,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  9,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  21,
+  34,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  21,
+  53
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  52,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  68
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  44,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  27,
+  66
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  42,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  81,
+  null,
+  [
+   178,
+   178,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  34,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  46
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  35,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  35,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  70,
+  null,
+  [
+   1462,
+   1462,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  55,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  4,
+  75
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  40,
+  30,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  40,
+  60,
+  null,
+  [
+   1673,
+   1675,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  65,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  5,
+  94
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  6,
+  27,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  6,
+  42
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  7,
+  27,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  7,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  8,
+  28,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  8,
+  121,
+  null,
+  [
+   568,
+   568,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  9,
+  19,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  9,
+  61,
+  null,
+  [
+   630,
+   632,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  16,
+  3,
+  null,
+  [
+   386,
+   386,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  17,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  17,
+  64,
+  null,
+  [
+   454,
+   454,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  18,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  18,
+  86,
+  null,
+  [
+   541,
+   541,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  19,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  19,
+  43,
+  null,
+  [
+   585,
+   585,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  20,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  20,
+  45,
+  null,
+  [
+   631,
+   631,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  21,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  21,
+  58,
+  null,
+  [
+   675,
+   675,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  22,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  22,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  39
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  51,
+  null,
+  [
+   827,
+   827,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  25,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  25,
+  28,
+  null,
+  [
+   858,
+   860,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  26,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  26,
+  37
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  3,
+  null,
+  [
+   925,
+   928,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  29,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  29,
+  41
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  78
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  45
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  31
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  35,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  35,
+  36,
+  null,
+  [
+   1150,
+   1152,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  50
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  38,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  38,
+  48
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  72,
+  null,
+  [
+   1377,
+   1377,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  3,
+  null,
+  [
+   315,
+   315,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  4,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  5,
+  45,
+  null,
+  [
+   212,
+   212,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  6,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  6,
+  46,
+  null,
+  [
+   257,
+   257,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  7,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  7,
+  23
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  10,
+  51,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  49,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  11,
+  65
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  12,
+  36,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  12,
+  53
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  13,
+  36,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  13,
+  60,
+  null,
+  [
+   620,
+   620,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  22,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  22,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  28,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  25
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  40,
+  null,
+  [
+   1088,
+   1088,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  20
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  13
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  38,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  38,
+  28
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  45,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  73
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  41,
+  55,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  41,
+  67
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  45,
+  9,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  45,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  48,
+  26,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  48,
+  36
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  10,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  10,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  11,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  11,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  12,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  12,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  13,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  13,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  14,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  14,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  15,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  15,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  16,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  16,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  17,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  17,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  18,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  18,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  19,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  19,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  20,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  20,
+  10
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  22,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  22,
+  10
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  24,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  24,
+  3
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  36,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  36,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  37,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  37,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  39,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  39,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  41,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  41,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  42,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  42,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  43,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  43,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  44,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  44,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  45,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  45,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  46,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  46,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  47,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  47,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  8,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  8,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-copy-pasted-tests",
+  9,
+  1,
+  "This test repeats the body of 26 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  9,
+  5
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  15,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  25,
+  null,
+  [
+   532,
+   546,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  17,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  25,
+  null,
+  [
+   611,
+   625,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  17,
+  38,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  39
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  19,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  32,
+  null,
+  [
+   709,
+   730,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  2,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  20,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  26,
+  null,
+  [
+   760,
+   770,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  21,
+  30,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  31,
+  null,
+  [
+   805,
+   815,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  22,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  26,
+  null,
+  [
+   845,
+   855,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  23,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  25,
+  null,
+  [
+   884,
+   894,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  24,
+  18,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  19,
+  null,
+  [
+   917,
+   927,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  25,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  24,
+  null,
+  [
+   955,
+   965,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  28,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  24,
+  null,
+  [
+   1032,
+   1042,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  28,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  36,
+  null,
+  [
+   1040,
+   1052,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  32,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  33,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  34,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  34,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  35,
+  28,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  35,
+  29
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  38,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  38,
+  37,
+  null,
+  [
+   1378,
+   1388,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  39,
+  13,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  39,
+  18,
+  null,
+  [
+   1403,
+   1410,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  4,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  41,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  41,
+  25,
+  null,
+  [
+   1452,
+   1466,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  42,
+  22,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  42,
+  27,
+  null,
+  [
+   1492,
+   1508,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  44,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  44,
+  23,
+  null,
+  [
+   1571,
+   1582,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  45,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  45,
+  24,
+  null,
+  [
+   1608,
+   1620,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  47,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  47,
+  22,
+  null,
+  [
+   1684,
+   1694,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  5,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  46
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  6,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  21,
+  null,
+  [
+   216,
+   226,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  10,
+  44,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  10,
+  45,
+  null,
+  [
+   386,
+   398,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  12,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  12,
+  40,
+  null,
+  [
+   471,
+   483,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  13,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  40,
+  null,
+  [
+   515,
+   527,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  14,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  14,
+  37,
+  null,
+  [
+   556,
+   568,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  17,
+  26,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  27,
+  null,
+  [
+   635,
+   645,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  18,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  18,
+  25,
+  null,
+  [
+   664,
+   674,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  19,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  26,
+  null,
+  [
+   694,
+   704,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  20,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  26,
+  null,
+  [
+   724,
+   734,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  22,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  18,
+  null,
+  [
+   771,
+   791,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  24,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  25,
+  19,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  20,
+  null,
+  [
+   865,
+   883,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  26,
+  27,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  28
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  27,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  22
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  28,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  29,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  29,
+  25,
+  null,
+  [
+   971,
+   990,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  3,
+  22,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  23,
+  null,
+  [
+   98,
+   108,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  30,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  30,
+  27,
+  null,
+  [
+   991,
+   1020,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  31,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  31,
+  24,
+  null,
+  [
+   1020,
+   1046,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  32,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  22,
+  null,
+  [
+   1046,
+   1070,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  33,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  34,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  34,
+  18,
+  null,
+  [
+   1098,
+   1117,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  5,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  18,
+  null,
+  [
+   151,
+   161,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  6,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  24,
+  null,
+  [
+   189,
+   199,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  7,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  37,
+  null,
+  [
+   228,
+   240,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  8,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  8,
+  44,
+  null,
+  [
+   276,
+   288,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  9,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  9,
+  46,
+  null,
+  [
+   327,
+   339,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  10,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  10,
+  11,
+  null,
+  [
+   196,
+   205,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  13,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  24,
+  null,
+  [
+   239,
+   249,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  14,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  14,
+  36,
+  null,
+  [
+   289,
+   299,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  15,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  36,
+  null,
+  [
+   331,
+   341,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  18,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  18,
+  11,
+  null,
+  [
+   372,
+   384,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  20,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  24
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  21,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  24,
+  null,
+  [
+   440,
+   450,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  23,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  24
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  24,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  40,
+  null,
+  [
+   521,
+   547,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  25,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  26,
+  null,
+  [
+   565,
+   577,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  26,
+  27,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  28
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  27,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  26,
+  null,
+  [
+   627,
+   639,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  28,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  26,
+  null,
+  [
+   657,
+   669,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  3,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  18,
+  null,
+  [
+   67,
+   87,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  30,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  30,
+  18,
+  null,
+  [
+   708,
+   728,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  4,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  37,
+  null,
+  [
+   106,
+   124,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  13,
+  60,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  61,
+  null,
+  [
+   580,
+   595,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  15,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  36,
+  null,
+  [
+   660,
+   676,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  16,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  16,
+  40,
+  null,
+  [
+   706,
+   722,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  19,
+  37,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  38,
+  null,
+  [
+   829,
+   845,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  20,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  46,
+  null,
+  [
+   878,
+   897,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  22,
+  42,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  46,
+  null,
+  [
+   978,
+   997,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  23,
+  44,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  45
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  24,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  36,
+  null,
+  [
+   1074,
+   1090,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  25,
+  41,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  42,
+  null,
+  [
+   1122,
+   1138,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  26,
+  46,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  47,
+  null,
+  [
+   1175,
+   1191,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  27,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  40,
+  null,
+  [
+   1221,
+   1237,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  28,
+  41,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  42,
+  null,
+  [
+   1269,
+   1285,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  29,
+  47,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  29,
+  48,
+  null,
+  [
+   1323,
+   1339,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  32,
+  48,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  49,
+  null,
+  [
+   1450,
+   1466,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  33,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  44,
+  null,
+  [
+   1500,
+   1516,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  5,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  24,
+  null,
+  [
+   165,
+   175,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  6,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  18,
+  null,
+  [
+   187,
+   197,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  7,
+  33,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  34,
+  null,
+  [
+   233,
+   245,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  8,
+  42,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  8,
+  43,
+  null,
+  [
+   277,
+   293,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  9,
+  64,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  9,
+  65,
+  null,
+  [
+   348,
+   364,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  10,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  10,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  12,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  12,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  14,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  14,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  16,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  16,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  18,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  18,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  20,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  20,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  22,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  22,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  24,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  24,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  27,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  27,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  29,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  29,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  31,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  31,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  33,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  33,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  35,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  35,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  37,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  37,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  39,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  39,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  41,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  41,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  43,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  43,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  45,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  45,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  47,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  47,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-copy-pasted-tests",
+  54,
+  1,
+  "This test repeats the body of 21 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  54,
+  5
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-shared-test-state",
+  9,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
+  9,
+  21
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  17,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  36
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  19,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  27
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  21,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  38
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  23,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  28
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  28,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  28
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  3,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  21
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  36,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  36,
+  25
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  42,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  42,
+  22
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  44,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  44,
+  23
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  46,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  46,
+  32
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  48,
+  30,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  48,
+  31,
+  null,
+  [
+   1290,
+   1302,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  49,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  49,
+  24
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  52,
+  34,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  52,
+  35,
+  null,
+  [
+   1473,
+   1485,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  56,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  56,
+  22,
+  null,
+  [
+   1623,
+   1633,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  2,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  24,
+  null,
+  [
+   50,
+   60,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  4,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  11,
+  null,
+  [
+   80,
+   89,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  7,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  18,
+  null,
+  [
+   121,
+   142,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  10,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  10,
+  69,
+  null,
+  [
+   538,
+   538,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  14,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  14,
+  80
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  16,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  16,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  17,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  17,
+  76
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  20,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  20,
+  58
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  28,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  28,
+  62,
+  null,
+  [
+   1784,
+   1784,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  29,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  29,
+  64,
+  null,
+  [
+   1894,
+   1894,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  30,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  30,
+  63,
+  null,
+  [
+   1961,
+   1961,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  31,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  31,
+  64,
+  null,
+  [
+   2031,
+   2031,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  32,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  32,
+  79
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  33,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  33,
+  64
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  34,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  34,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  35,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  35,
+  70,
+  null,
+  [
+   2321,
+   2321,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  36,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  36,
+  74
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  37,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  37,
+  71
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  38,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  38,
+  67
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  39,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  39,
+  62,
+  null,
+  [
+   2623,
+   2623,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  41,
+  19,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  41,
+  38,
+  null,
+  [
+   2718,
+   2720,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  42,
+  20,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  42,
+  39,
+  null,
+  [
+   2761,
+   2763,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  46,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  46,
+  52,
+  null,
+  [
+   2885,
+   2885,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  6,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  6,
+  70,
+  null,
+  [
+   261,
+   261,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  60,
+  2,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  62,
+  3,
+  null,
+  [
+   3557,
+   3557,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  7,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  7,
+  56,
+  null,
+  [
+   322,
+   324,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  8,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  8,
+  67,
+  null,
+  [
+   394,
+   394,
+   ", lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  9,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  9,
+  65,
+  null,
+  [
+   464,
+   464,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  3,
+  2,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  4,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  4,
+  37,
+  null,
+  [
+   87,
+   89,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/03.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  1,
+  46,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  19,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  64
+ ],
+ [
+  "no-git-repository-per-test/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  29,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  83,
+  null,
+  [
+   157,
+   157,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  28,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  4,
+  74,
+  null,
+  [
+   261,
+   261,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  19,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  54
+ ],
+ [
+  "no-git-repository-per-test/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  41,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  11,
+  105,
+  null,
+  [
+   623,
+   623,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/07.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  28,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  112,
+  null,
+  [
+   222,
+   222,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/08.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  31,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  141,
+  null,
+  [
+   215,
+   215,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/09.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  48,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  108,
+  null,
+  [
+   182,
+   182,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "no-git-repository-per-test/10.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  21,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  49
+ ],
+ [
+  "no-git-repository-per-test/11.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  36,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  86
+ ],
+ [
+  "no-git-repository-per-test/12.ts",
+  "nitpicker/hermetic-git-in-tests",
+  2,
+  23,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  2,
+  52
+ ],
+ [
+  "no-git-repository-per-test/12.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  29,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  60
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  37,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  43,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     34,
+     42,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  26,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  2,
+  27,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     68,
+     71,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  3,
+  27,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  3,
+  40,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     98,
+     113,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  4,
+  21,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  4,
+  23,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     134,
+     138,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  5,
+  30,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  5,
+  36,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     160,
+     177,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  6,
+  39,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  6,
+  45,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     227,
+     235,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-copy-pasted-tests",
+  6,
+  1,
+  "This test repeats the body of 3 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  6,
+  3
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-copy-pasted-tests",
+  7,
+  1,
+  "This test repeats the body of 3 others and differs only in its literals. Put the cases in one table and give each case its own test with it.each.",
+  7,
+  3
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  28,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  2,
+  34
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-raised-test-timeout",
+  4,
+  32,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  4,
+  50,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     113,
+     133,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-raised-test-timeout",
+  6,
+  33,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  6,
+  65
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-raised-test-timeout",
+  7,
+  42,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  7,
+  48,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     275,
+     292,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-raised-test-timeout",
+  8,
+  33,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  8,
+  39,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     337,
+     354,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/03.e2e.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  26,
+  "Keep the test timeout between 1 and 180000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  33,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     23,
+     32,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/03.e2e.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  21,
+  "Keep the hook timeout between 1 and 300000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  2,
+  28,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     53,
+     62,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  29,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  35,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     15,
+     36,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  50,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  56,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     36,
+     57,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  75,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  81,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     57,
+     82,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  12,
+  36,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  12,
+  42
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  29,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  2,
+  34
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  3,
+  17,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  3,
+  23
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  4,
+  17,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  4,
+  22
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  7,
+  16,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  7,
+  22
+ ],
+ [
+  "no-raised-test-timeout/04.ts",
+  "nitpicker/no-raised-test-timeout",
+  9,
+  18,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  9,
+  24
+ ],
+ [
+  "no-raised-test-timeout/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  3,
+  38,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  3,
+  44,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     104,
+     112,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  18,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     89,
+     89,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     120,
+     120,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     163,
+     163,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  6,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  17,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     183,
+     183,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  7,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  7,
+  31,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     213,
+     213,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  8,
+  49
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  6,
+  42,
+  "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  6,
+  48
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  44
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  40
+ ],
+ [
+  "require-test-process-timeout/03.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  40
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-test-retry",
+  2,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  44
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-test-retry",
+  7,
+  57,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  58,
+  null,
+  [
+   290,
+   300,
+   ""
+  ]
+ ],
+ [
+  "no-raised-test-timeout/05.ts",
+  "nitpicker/no-test-retry",
+  2,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  25,
+  null,
+  [
+   45,
+   55,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
  ]
 ]

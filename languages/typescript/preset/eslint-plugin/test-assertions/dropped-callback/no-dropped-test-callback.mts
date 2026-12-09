@@ -7,9 +7,9 @@ import {
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { ts } from '../../rules/typed/typescript-views.mts';
-import { readLayout } from '../../rules/typed/policy-views.mts';
 import { hasTypeInformation } from '../../rules/time/time-views.mts';
 import { unwrapped } from '../../rules/typed/syntax-views.mts';
+import { isOutsideTests } from './declaration-paths.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };
 type InlineFunction = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
@@ -19,9 +19,6 @@ const MESSAGE =
 const REGISTRATIONS =
   /^(sub|subscribe|on|once|add|addListener|addEventListener|listen|watch|observe|register|on[A-Z].*)$/;
 const CLEANUP_TYPES = /^(Unsubscribe|Unsubscriber|Dispose|Disposer|Cleanup|Teardown)$/;
-const TEST_HELPER_PATH =
-  /(?:^|\/)(?:test-support|testing|__tests__|tests?|specs?|fixtures|test-?utils)(?:\/|$)|\.(?:test|spec)\.[^/]+$/iu;
-const layout = readLayout();
 
 export function calleeName(callee: TSESTree.Node): string {
   if (callee.type === AST_NODE_TYPES.Identifier) {
@@ -98,16 +95,7 @@ function declaredOutsideTests(
   const config = services.program.getCompilerOptions()['configFilePath'];
   const root =
     typeof config === 'string' ? path.dirname(config) : services.program.getCurrentDirectory();
-  const relative = path.relative(root, declaration.getSourceFile().fileName).replaceAll('\\', '/');
-  return (
-    relative.startsWith('..') ||
-    !(
-      TEST_HELPER_PATH.test(relative) ||
-      layout.isTestFile(relative) ||
-      layout.isTestPath(relative) ||
-      layout.isFixturePath(relative)
-    )
-  );
+  return isOutsideTests(path.relative(root, declaration.getSourceFile().fileName));
 }
 
 function isPlainFunction(type: TypeScript.Type): boolean {

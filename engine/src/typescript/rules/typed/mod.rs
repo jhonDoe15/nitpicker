@@ -2,6 +2,7 @@
 //! compiler's API server, opened for the project's tsconfig; a file outside that program is left to the
 //! ESLint-plugin rule, which the caller learns from a `!types` row.
 pub mod caller_objects;
+pub mod callbacks;
 pub mod contracts;
 pub mod effects;
 pub mod lookups;
@@ -46,6 +47,7 @@ use super::saved_rows;
 use super::signatures;
 use super::spreads;
 use super::stale_retries;
+use super::test_assertions;
 use super::time_zones;
 use super::rendering;
 use super::truthiness;
@@ -64,6 +66,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
     ("no-chunkwise-stream-text", chunks::no_chunkwise_stream_text::check),
     ("no-dropped-delegate-result", delegation::no_dropped_delegate_result::check),
+    ("no-dropped-test-callback", test_assertions::dropped_callback::check),
     ("no-empty-every-signal", empty_lists::no_empty_every_signal::check),
     ("no-expanding-replacement-string", patterns::replacements::no_expanding_replacement_string::check),
     ("no-falsy-default", defaults::no_falsy_default::check),

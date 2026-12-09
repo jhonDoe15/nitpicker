@@ -17,7 +17,7 @@ mod handles;
 mod heavy_steps;
 mod lifecycles;
 mod lifetimes;
-mod processes;
+pub(crate) mod processes;
 mod registrations;
 mod races;
 mod registry;

@@ -111,6 +111,156 @@
   ]
  ],
  [
+  "fake-timers-require-restore/accents.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  23,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  41,
+  null,
+  [
+   92,
+   92,
+   "\n\n                      afterEach(() => {\n                        vi.useRealTimers();\n                      });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/accents.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  5,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  5,
+  26,
+  null,
+  [
+   146,
+   146,
+   "\n\n    afterEach(() => {\n      vi.unstubAllGlobals();\n    });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/crlf.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  4,
+  23,
+  null,
+  [
+   102,
+   102,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  11,
+  21
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  15,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  15,
+  21
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  21,
+  null,
+  [
+   147,
+   147,
+   "\n\n  afterEach(() => {\n    vi.useRealTimers();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  12,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  12,
+  23
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  19,
+  null,
+  [
+   74,
+   74,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  29
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  7,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  7,
+  29,
+  null,
+  [
+   161,
+   161,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  8,
+  27
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  9,
+  3,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  9,
+  34,
+  null,
+  [
+   224,
+   224,
+   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
   "bounded-container-teardown/declared.test.ts",
   "nitpicker/no-comments",
   16,
@@ -886,6 +1036,183 @@
   80
  ],
  [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  35,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  41,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     32,
+     40,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  29,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  10,
+  35,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     511,
+     532,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  11,
+  17,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  11,
+  23
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  12,
+  25,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  12,
+  49
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  32,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  2,
+  38,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     64,
+     81,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  3,
+  38,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  3,
+  44,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     123,
+     140,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  4,
+  47,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  4,
+  53,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     198,
+     215,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  5,
+  35,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  5,
+  41
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  6,
+  58,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  6,
+  64
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  7,
+  28,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  7,
+  34
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  9,
+  36,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  9,
+  42,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     472,
+     493,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
   "preserve-error-cause/causes.ts",
   "nitpicker/no-comments",
   29,
@@ -1285,6 +1612,240 @@
   24
  ],
  [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  12,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  12,
+  17,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     403,
+     403,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  13,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  13,
+  31,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     433,
+     433,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  14,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  14,
+  43
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  16,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  16,
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     557,
+     557,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  18,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     89,
+     89,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     120,
+     120,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     163,
+     163,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  6,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  34,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     198,
+     200,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  7,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  7,
+  47
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  8,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  8,
+  43,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     290,
+     290,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/calls.test.ts",
+  "nitpicker/require-test-process-timeout",
+  9,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  9,
+  32,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     323,
+     323,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
   "structured-catch-logging/logging.ts",
   "nitpicker/no-comments",
   15,
@@ -1432,6 +1993,5621 @@
    234,
    254,
    "{ err: error }, `work failed`"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  10,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  34,
+  null,
+  [
+   450,
+   452,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  11,
+  44,
+  null,
+  [
+   495,
+   495,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  12,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  12,
+  53,
+  null,
+  [
+   547,
+   549,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  15,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  15,
+  48
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  16,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  16,
+  55,
+  null,
+  [
+   737,
+   737,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  17,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  17,
+  65,
+  null,
+  [
+   803,
+   803,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  18,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  18,
+  85,
+  null,
+  [
+   889,
+   889,
+   ", GIT_CONFIG_GLOBAL: '/dev/null'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  19,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  19,
+  59,
+  null,
+  [
+   949,
+   949,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  25,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  25,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  26,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  26,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  27,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  28,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  29,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  29,
+  36
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  82
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  50,
+  null,
+  [
+   1664,
+   1664,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  50,
+  null,
+  [
+   1715,
+   1715,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  33,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  33,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  35,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  35,
+  43,
+  null,
+  [
+   1857,
+   1859,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  48,
+  null,
+  [
+   1908,
+   1908,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  36,
+  null,
+  [
+   1945,
+   1945,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  29,
+  null,
+  [
+   2002,
+   2002,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  40,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  40,
+  35
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  41,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  41,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  42,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  42,
+  23
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  43,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  43,
+  37,
+  null,
+  [
+   2118,
+   2118,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  44,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  44,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  45,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  45,
+  29,
+  null,
+  [
+   2174,
+   2176,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  46,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  46,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  48,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  48,
+  26
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  49,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  49,
+  38,
+  null,
+  [
+   2269,
+   2269,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  50,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  50,
+  39,
+  null,
+  [
+   2319,
+   2319,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  52,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  52,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  53,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  53,
+  35,
+  null,
+  [
+   2461,
+   2461,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  54,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  54,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  55,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  55,
+  20
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  58,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  58,
+  94,
+  null,
+  [
+   2642,
+   2642,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  60,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  60,
+  28
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  62,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  62,
+  41,
+  null,
+  [
+   2767,
+   2767,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  63,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  63,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  64,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  64,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  66,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  66,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  68,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  68,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  72,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  72,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  74,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  74,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  76,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  76,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  77,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  77,
+  61
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/hermetic-git-in-tests",
+  9,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  9,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/no-comments",
+  33,
+  33,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  33,
+  40,
+  null,
+  [
+   1755,
+   1763,
+   ""
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/no-comments",
+  34,
+  40,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  34,
+  47,
+  null,
+  [
+   1806,
+   1814,
+   ""
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  21,
+  34,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  21,
+  53
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  52,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  68
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  44,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  27,
+  66
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  42,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  81,
+  null,
+  [
+   178,
+   178,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  34,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  46
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  35,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  52
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  35,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  70,
+  null,
+  [
+   1462,
+   1462,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  55,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  4,
+  75
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  40,
+  30,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  40,
+  60,
+  null,
+  [
+   1673,
+   1675,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  65,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  5,
+  94
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  6,
+  27,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  6,
+  42
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  7,
+  27,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  7,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  8,
+  28,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  8,
+  121,
+  null,
+  [
+   568,
+   568,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/hermetic-git-in-tests",
+  9,
+  19,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  9,
+  61,
+  null,
+  [
+   630,
+   632,
+   "{ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  16,
+  3,
+  null,
+  [
+   386,
+   386,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  17,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  17,
+  64,
+  null,
+  [
+   454,
+   454,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  18,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  18,
+  86,
+  null,
+  [
+   541,
+   541,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  19,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  19,
+  43,
+  null,
+  [
+   585,
+   585,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  20,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  20,
+  45,
+  null,
+  [
+   631,
+   631,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  21,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  21,
+  58,
+  null,
+  [
+   675,
+   675,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  22,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  22,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  39
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  51,
+  null,
+  [
+   827,
+   827,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  25,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  25,
+  28,
+  null,
+  [
+   858,
+   860,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  26,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  26,
+  37
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  27,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  3,
+  null,
+  [
+   925,
+   928,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  29,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  29,
+  41
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  3,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  3,
+  78
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  45
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  31
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  35,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  35,
+  36,
+  null,
+  [
+   1150,
+   1152,
+   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  50
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  38,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  38,
+  48
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  72,
+  null,
+  [
+   1377,
+   1377,
+   ", GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  3,
+  null,
+  [
+   315,
+   315,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/no-comments",
+  24,
+  34,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  24,
+  41,
+  null,
+  [
+   815,
+   823,
+   ""
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/no-comments",
+  26,
+  27,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  26,
+  34,
+  null,
+  [
+   889,
+   897,
+   ""
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/no-comments",
+  35,
+  28,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  35,
+  35,
+  null,
+  [
+   1153,
+   1160,
+   ""
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  4,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  5,
+  45,
+  null,
+  [
+   212,
+   212,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  6,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  6,
+  46,
+  null,
+  [
+   257,
+   257,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/hermetic-git-in-tests",
+  7,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  7,
+  23
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  10,
+  51,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  10,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  49,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  11,
+  65
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  12,
+  36,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  12,
+  53
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  13,
+  36,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  13,
+  60,
+  null,
+  [
+   620,
+   620,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  22,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  22,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  23,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  23,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  24,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  24,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  28,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  28,
+  25
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  30,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  30,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  31,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  31,
+  40,
+  null,
+  [
+   1088,
+   1088,
+   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  32,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  32,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  34,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  34,
+  21
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  36,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  36,
+  20
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  37,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  37,
+  13
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  38,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  38,
+  28
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  39,
+  45,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  39,
+  73
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  41,
+  55,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  41,
+  67
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  45,
+  9,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  45,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/hermetic-git-in-tests",
+  48,
+  26,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  48,
+  36
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  15,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  25,
+  null,
+  [
+   532,
+   546,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  17,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  25,
+  null,
+  [
+   611,
+   625,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  17,
+  38,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  39
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  19,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  32,
+  null,
+  [
+   709,
+   730,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  2,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  20,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  26,
+  null,
+  [
+   760,
+   770,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  21,
+  30,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  31,
+  null,
+  [
+   805,
+   815,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  22,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  26,
+  null,
+  [
+   845,
+   855,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  23,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  25,
+  null,
+  [
+   884,
+   894,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  24,
+  18,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  19,
+  null,
+  [
+   917,
+   927,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  25,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  24,
+  null,
+  [
+   955,
+   965,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  28,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  24,
+  null,
+  [
+   1032,
+   1042,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  28,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  36,
+  null,
+  [
+   1040,
+   1052,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  32,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  33,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  34,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  34,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  35,
+  28,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  35,
+  29
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  38,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  38,
+  37,
+  null,
+  [
+   1378,
+   1388,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  39,
+  13,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  39,
+  18,
+  null,
+  [
+   1403,
+   1410,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  4,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  24
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  41,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  41,
+  25,
+  null,
+  [
+   1452,
+   1466,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  42,
+  22,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  42,
+  27,
+  null,
+  [
+   1492,
+   1508,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  44,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  44,
+  23,
+  null,
+  [
+   1571,
+   1582,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  45,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  45,
+  24,
+  null,
+  [
+   1608,
+   1620,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  47,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  47,
+  22,
+  null,
+  [
+   1684,
+   1694,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  5,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  46
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-test-retry",
+  6,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  21,
+  null,
+  [
+   216,
+   226,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-comments",
+  33,
+  19,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  33,
+  26,
+  null,
+  [
+   1088,
+   1095,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-comments",
+  34,
+  21,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  34,
+  32,
+  null,
+  [
+   1117,
+   1129,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  10,
+  44,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  10,
+  45,
+  null,
+  [
+   386,
+   398,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  12,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  12,
+  40,
+  null,
+  [
+   471,
+   483,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  13,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  40,
+  null,
+  [
+   515,
+   527,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  14,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  14,
+  37,
+  null,
+  [
+   556,
+   568,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  17,
+  26,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  27,
+  null,
+  [
+   635,
+   645,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  18,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  18,
+  25,
+  null,
+  [
+   664,
+   674,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  19,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  26,
+  null,
+  [
+   694,
+   704,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  20,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  26,
+  null,
+  [
+   724,
+   734,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  22,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  18,
+  null,
+  [
+   771,
+   791,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  24,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  25,
+  19,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  20,
+  null,
+  [
+   865,
+   883,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  26,
+  27,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  28
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  27,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  22
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  28,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  29,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  29,
+  25,
+  null,
+  [
+   971,
+   990,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  3,
+  22,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  23,
+  null,
+  [
+   98,
+   108,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  30,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  30,
+  27,
+  null,
+  [
+   991,
+   1020,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  31,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  31,
+  24,
+  null,
+  [
+   1020,
+   1046,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  32,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  22,
+  null,
+  [
+   1046,
+   1070,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  33,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  18
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  34,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  34,
+  18,
+  null,
+  [
+   1098,
+   1117,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  5,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  18,
+  null,
+  [
+   151,
+   161,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  6,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  24,
+  null,
+  [
+   189,
+   199,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  7,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  37,
+  null,
+  [
+   228,
+   240,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  8,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  8,
+  44,
+  null,
+  [
+   276,
+   288,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/02.ts",
+  "nitpicker/no-test-retry",
+  9,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  9,
+  46,
+  null,
+  [
+   327,
+   339,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-comments",
+  20,
+  25,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  20,
+  32,
+  null,
+  [
+   413,
+   421,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-comments",
+  21,
+  26,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  21,
+  30,
+  null,
+  [
+   449,
+   454,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-comments",
+  7,
+  3,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  7,
+  13,
+  null,
+  [
+   153,
+   164,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  10,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  10,
+  11,
+  null,
+  [
+   196,
+   205,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  13,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  24,
+  null,
+  [
+   239,
+   249,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  14,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  14,
+  36,
+  null,
+  [
+   289,
+   299,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  15,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  36,
+  null,
+  [
+   331,
+   341,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  18,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  18,
+  11,
+  null,
+  [
+   372,
+   384,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  20,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  24
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  21,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  24,
+  null,
+  [
+   440,
+   450,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  23,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  24
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  24,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  40,
+  null,
+  [
+   521,
+   547,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  25,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  26,
+  null,
+  [
+   565,
+   577,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  26,
+  27,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  28
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  27,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  26,
+  null,
+  [
+   627,
+   639,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  28,
+  25,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  26,
+  null,
+  [
+   657,
+   669,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  3,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  18,
+  null,
+  [
+   67,
+   87,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  30,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  30,
+  18,
+  null,
+  [
+   708,
+   728,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/03.ts",
+  "nitpicker/no-test-retry",
+  4,
+  36,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  37,
+  null,
+  [
+   106,
+   124,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  13,
+  60,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  13,
+  61,
+  null,
+  [
+   580,
+   595,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  15,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  15,
+  36,
+  null,
+  [
+   660,
+   676,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  16,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  16,
+  40,
+  null,
+  [
+   706,
+   722,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  19,
+  37,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  38,
+  null,
+  [
+   829,
+   845,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  20,
+  45,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  20,
+  46,
+  null,
+  [
+   878,
+   897,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  22,
+  42,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  22,
+  46,
+  null,
+  [
+   978,
+   997,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  23,
+  44,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  45
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  24,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  24,
+  36,
+  null,
+  [
+   1074,
+   1090,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  25,
+  41,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  25,
+  42,
+  null,
+  [
+   1122,
+   1138,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  26,
+  46,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  26,
+  47,
+  null,
+  [
+   1175,
+   1191,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  27,
+  39,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  27,
+  40,
+  null,
+  [
+   1221,
+   1237,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  28,
+  41,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  42,
+  null,
+  [
+   1269,
+   1285,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  29,
+  47,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  29,
+  48,
+  null,
+  [
+   1323,
+   1339,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  32,
+  48,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  32,
+  49,
+  null,
+  [
+   1450,
+   1466,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  33,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  33,
+  44,
+  null,
+  [
+   1500,
+   1516,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  5,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  5,
+  24,
+  null,
+  [
+   165,
+   175,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  6,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  6,
+  18,
+  null,
+  [
+   187,
+   197,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  7,
+  33,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  34,
+  null,
+  [
+   233,
+   245,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  8,
+  42,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  8,
+  43,
+  null,
+  [
+   277,
+   293,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/04.js",
+  "nitpicker/no-test-retry",
+  9,
+  64,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  9,
+  65,
+  null,
+  [
+   348,
+   364,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  17,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  17,
+  36
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  19,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  19,
+  27
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  21,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  21,
+  38
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  23,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  23,
+  28
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  28,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  28,
+  28
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  3,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  21
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  36,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  36,
+  25
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  42,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  42,
+  22
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  44,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  44,
+  23
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  46,
+  20,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  46,
+  32
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  48,
+  30,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  48,
+  31,
+  null,
+  [
+   1290,
+   1302,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  49,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  49,
+  24
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  52,
+  34,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  52,
+  35,
+  null,
+  [
+   1473,
+   1485,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-test-retry",
+  56,
+  21,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  56,
+  22,
+  null,
+  [
+   1623,
+   1633,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  2,
+  23,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  24,
+  null,
+  [
+   50,
+   60,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  4,
+  10,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  11,
+  null,
+  [
+   80,
+   89,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/06.ts",
+  "nitpicker/no-test-retry",
+  7,
+  17,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  18,
+  null,
+  [
+   121,
+   142,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/no-comments",
+  34,
+  56,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  34,
+  63,
+  null,
+  [
+   2247,
+   2255,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/no-comments",
+  35,
+  61,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  35,
+  68,
+  null,
+  [
+   2322,
+   2330,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  10,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  10,
+  69,
+  null,
+  [
+   538,
+   538,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  14,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  14,
+  80
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  16,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  16,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  17,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  17,
+  76
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  20,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  20,
+  58
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  28,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  28,
+  62,
+  null,
+  [
+   1784,
+   1784,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  29,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  29,
+  64,
+  null,
+  [
+   1894,
+   1894,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  30,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  30,
+  63,
+  null,
+  [
+   1961,
+   1961,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  31,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  31,
+  64,
+  null,
+  [
+   2031,
+   2031,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  32,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  32,
+  79
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  33,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  33,
+  64
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  34,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  34,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  35,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  35,
+  70,
+  null,
+  [
+   2321,
+   2321,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  36,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  36,
+  74
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  37,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  37,
+  71
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  38,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  38,
+  67
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  39,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  39,
+  62,
+  null,
+  [
+   2623,
+   2623,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  41,
+  19,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  41,
+  38,
+  null,
+  [
+   2718,
+   2720,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  42,
+  20,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  42,
+  39,
+  null,
+  [
+   2761,
+   2763,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  46,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  46,
+  52,
+  null,
+  [
+   2885,
+   2885,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  6,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  6,
+  70,
+  null,
+  [
+   261,
+   261,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  60,
+  2,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  62,
+  3,
+  null,
+  [
+   3557,
+   3557,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  7,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  7,
+  56,
+  null,
+  [
+   322,
+   324,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  8,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  8,
+  67,
+  null,
+  [
+   394,
+   394,
+   ", lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  9,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  9,
+  65,
+  null,
+  [
+   464,
+   464,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  3,
+  2,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  4,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  4,
+  37,
+  null,
+  [
+   87,
+   89,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/03.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  1,
+  46,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/block.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares happy-dom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  36,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   23,
+   32,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/crlf.ts",
+  "nitpicker/no-unused-dom-environment",
+  2,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  2,
+  29,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   50,
+   55,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/directive.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  29,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"./pure\"],\"aliases\":[]}"
+   ]
+  ],
+  [
+   23,
+   28,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/jest.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@jest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  30,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ],
+  [
+   21,
+   26,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/registered.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file registers jsdom by importing `global-jsdom/register` but never uses the DOM. Remove the import. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  32,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"global-jsdom/register\"],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/string.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@vitest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  5,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  10,
+  34,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     450,
+     452,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  11,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     495,
+     495,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  12,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  12,
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     549,
+     549,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  13,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  13,
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     589,
+     589,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  14,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  14,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     634,
+     634,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  15,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  15,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     683,
+     683,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  16,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  16,
+  55,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     739,
+     739,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  17,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  17,
+  65,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     805,
+     805,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  18,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  18,
+  85,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     891,
+     891,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  19,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  19,
+  59,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     951,
+     951,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  20,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  20,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1004,
+     1004,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  95,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1100,
+     1100,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  97,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1198,
+     1198,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1251,
+     1251,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  49,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1301,
+     1301,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1346,
+     1346,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  82,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1616,
+     1616,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  31,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  31,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1667,
+     1667,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  32,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  32,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1717,
+     1717,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  33,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  33,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1815,
+     1815,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  35,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  35,
+  43,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1859,
+     1859,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1908,
+     1908,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  37,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  37,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1945,
+     1945,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  26,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1972,
+     1972,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  39,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  39,
+  29,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2002,
+     2002,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  40,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  40,
+  35
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  41,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  41,
+  17,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2058,
+     2058,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  42,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  42,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2082,
+     2082,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  43,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  43,
+  37,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2118,
+     2118,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  44,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  44,
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2148,
+     2148,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  45,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  45,
+  29,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2176,
+     2176,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  46,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  46,
+  21,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2200,
+     2200,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  47,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  47,
+  14,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2215,
+     2215,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  54,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  54,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2494,
+     2494,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  60,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  60,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2707,
+     2707,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  62,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  62,
+  41,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2767,
+     2767,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  63,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  63,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  64,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  64,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  66,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  66,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  68,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  68,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  70,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  70,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  75,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  75,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  76,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  76,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  77,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  77,
+  61
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  9,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  9,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     417,
+     417,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     866,
+     866,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  52,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  68,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     949,
+     949,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  42,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  81,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     178,
+     178,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  46,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1243,
+     1243,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  32,
+  32,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  32,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1302,
+     1302,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  35,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1378,
+     1378,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  35,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  70,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1462,
+     1462,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  118,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1597,
+     1597,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  40,
+  30,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  40,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1673,
+     1675,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  65,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  94,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     353,
+     353,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  6,
+  27,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  42,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     400,
+     400,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  8,
+  28,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  8,
+  121,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     570,
+     570,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  9,
+  19,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  9,
+  61,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     632,
+     632,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  16,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     390,
+     390,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  17,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  17,
+  64,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     456,
+     456,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  18,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  18,
+  86,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     543,
+     543,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  19,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  19,
+  43,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     587,
+     587,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  20,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  20,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     633,
+     633,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  58,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     692,
+     692,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     737,
+     737,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     777,
+     777,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  51,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     829,
+     829,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     858,
+     860,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  37
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  27,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  28,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     925,
+     928,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  29,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  29,
+  41,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     970,
+     970,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  78,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     161,
+     161,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1016,
+     1016,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  31,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  31,
+  31,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1048,
+     1048,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  21,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1122,
+     1122,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  35,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  35,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1150,
+     1152,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1209,
+     1209,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  37,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  37,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1270,
+     1270,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1319,
+     1319,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  39,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  39,
+  72,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1392,
+     1392,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  88,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     249,
+     249,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  10,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     320,
+     320,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     168,
+     168,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     212,
+     212,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  6,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  46,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     259,
+     259,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  13,
+  36,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  13,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     620,
+     620,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  22
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  26
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  27,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  27,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  28,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  28,
+  25,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     992,
+     992,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  29,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  29,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1021,
+     1021,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1049,
+     1049,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  43,
+  42,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  43,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1597,
+     1597,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  45,
+  9,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  45,
+  19,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1641,
+     1641,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  46,
+  62,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  46,
+  68,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1711,
+     1711,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  48,
+  26,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  48,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1769,
+     1769,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  49,
+  17,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  49,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1796,
+     1796,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-test-retry",
+  3,
+  53,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  54,
+  null,
+  [
+   138,
+   148,
+   ""
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-test-retry",
+  4,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  36,
+  null,
+  [
+   190,
+   200,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  10,
+  15
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  10,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  14,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  14,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  16,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  16,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  18,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  18,
+  12
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
   ]
  ]
 ]
