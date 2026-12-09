@@ -2,13 +2,18 @@
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
 pub mod effects;
 pub mod forms;
+mod i18n;
 mod ids;
 mod jsx;
+mod memo_props;
+pub mod module_values;
 pub mod mutations;
 pub mod names;
 mod purity;
 mod render;
 pub mod state;
+pub mod stores;
+pub mod variable_scope;
 
 use super::Rule;
 
@@ -25,6 +30,7 @@ const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
 pub const RULES: &[(&str, Rule)] = &[
+    ("react-i18next-escape-value", i18n::escape_value::check),
     ("react-no-direct-dom", render::dom::check),
     ("react-no-eager-initial-value", render::eager_initial::check),
     ("react-no-literal-id-in-list-component", ids::literal_id::check),
@@ -32,6 +38,9 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-no-render-side-effect", render::side_effect::check),
     ("react-no-stale-state-update", state::stale_update::check),
     ("react-no-uncached-use-promise", purity::uncached_promise::check),
+    ("react-no-unstable-memo-props", memo_props::unstable_props::check),
+    ("react-no-unstable-selector-result", stores::selector_result::check),
+    ("react-no-unstable-store-subscribe", stores::store_subscribe::check),
     ("react-pure-state-updater", state::pure_updater::check),
 ];
 

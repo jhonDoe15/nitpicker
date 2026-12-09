@@ -25,7 +25,7 @@ const reservedOptions = new Set([
   'defaultValue_one',
   'defaultValue_other',
 ]);
-const unescapedSetting = /escapeValue\s*:\s*false/u;
+export const UNESCAPED_SETTING = /escapeValue\s*:\s*false/u;
 const safeMethods = new Set([
   'toLocaleString',
   'toLocaleDateString',
@@ -214,7 +214,7 @@ export const rule: TSESLint.RuleModule<'doubleEscaped'> = {
     function active(): boolean {
       applies ??=
         packageDependsOn(context.filename, ['react-i18next']) &&
-        !projectSourceMatches(context.filename, unescapedSetting);
+        !projectSourceMatches(context.filename, UNESCAPED_SETTING);
       return applies;
     }
 
