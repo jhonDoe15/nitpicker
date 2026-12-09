@@ -1,4 +1,10 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
+import { untestedPairs } from '../../rules/round-trips/tested-names.mts';
+
+function isUntestedPair(value: string): boolean {
+  const [root, earlier, later] = JSON.parse(value) as [string, string, string];
+  return untestedPairs(root, [{ earlier: { name: earlier }, later: { name: later } }]).length > 0;
+}
 
 function withoutJsdoc(options: readonly unknown[]): boolean {
   const [first] = options;
@@ -48,4 +54,11 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-prefix-without-boundary', {}],
   ['no-unanchored-affix-replace', {}],
   ['no-inconsistent-comparator', {}],
+  [
+    'untested-round-trip',
+    {
+      facts: (_filename, _options, { root }) => ({ root }),
+      conditions: { 'untested-pair': isUntestedPair },
+    },
+  ],
 ];

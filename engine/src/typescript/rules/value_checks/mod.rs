@@ -22,4 +22,5 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-prefix-without-boundary", patterns::no_prefix_without_boundary),
     ("no-unanchored-affix-replace", patterns::no_unanchored_affix_replace),
     ("no-inconsistent-comparator", patterns::no_inconsistent_comparator),
+    ("untested-round-trip", patterns::untested_round_trip),
 ];
