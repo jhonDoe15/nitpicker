@@ -1,0 +1,102 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { errorPronePlanNotes } from './plan-notes.mts';
+
+const roots: string[] = [];
+
+function reportRoot(records: unknown): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-plan-notes-'));
+  roots.push(root);
+  writeFileSync(path.join(root, 'errorprone-plan.json'), JSON.stringify(records));
+  return root;
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+describe('errorPronePlanNotes', () => {
+  it('says per source set whether Error Prone started and why', () => {
+    const root = reportRoot([
+      {
+        set: 'main',
+        plan: 'none',
+        reason: 'the engine ran every check that can report there',
+        files: 0,
+        of: 12,
+        checks: [],
+      },
+      {
+        set: 'test',
+        plan: 'narrowed',
+        reason: 'FormatString, MissingFail',
+        files: 3,
+        of: 40,
+        checks: ['FormatString', 'MissingFail'],
+      },
+      { set: 'it', plan: 'whole', reason: 'no engine.', files: 5, of: 5, checks: ['*'] },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: 'app', reportRoot: root }])).toEqual([
+      {
+        tool: 'errorprone',
+        message:
+          'Error Prone did not start for main of module app: the engine ran every check that can report there.',
+      },
+      {
+        tool: 'errorprone',
+        message:
+          'Error Prone compiled 3 of 40 files of test of module app for 2 checks the engine does not run: ' +
+          'FormatString, MissingFail.',
+      },
+      {
+        tool: 'errorprone',
+        message: 'Error Prone compiled all 5 files of it of module app: no engine.',
+      },
+    ]);
+  });
+
+  it('names the project, shortens long check lists and skips empty sets and odd records', () => {
+    const checks = Array.from({ length: 12 }, (_, index) => `Check${String(index)}`);
+    const root = reportRoot([
+      { set: 'main', plan: 'narrowed', reason: '', files: 1, of: 2, checks },
+      { set: 'test', plan: 'none', reason: 'nothing', files: 0, of: 0, checks: [] },
+      { set: 'it', plan: 'whole', reason: 'no engine', files: 0, of: 0, checks: ['*'] },
+      { plan: 'none', reason: 'no set', files: 0, of: 3, checks: [] },
+      { set: 'odd', plan: 'narrowed', reason: '', files: 1, of: 3, checks: [] },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: '', reportRoot: root }])).toEqual([
+      {
+        tool: 'errorprone',
+        message:
+          'Error Prone compiled 1 of 2 files of main of the project for 12 checks the engine does not run: ' +
+          'Check0, Check1, Check2, Check3, Check4, Check5, Check6, Check7, Check8, Check9 and 2 more.',
+      },
+    ]);
+  });
+
+  it('says so when a plan file cannot be read', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-plan-notes-'));
+    roots.push(root);
+    writeFileSync(path.join(root, 'errorprone-plan.json'), '[{"set":');
+
+    const notes = errorPronePlanNotes([{ dir: 'app', reportRoot: root }]);
+
+    expect(notes.map(({ tool }) => tool)).toEqual(['errorprone']);
+    expect(notes.map(({ message }) => message).join('\n')).toMatch(
+      /^The Error Prone plan of module app could not be read: .+\.$/u,
+    );
+  });
+
+  it('gives no note for a module without a plan file', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-plan-notes-'));
+    roots.push(root);
+
+    expect(errorPronePlanNotes([{ dir: 'app', reportRoot: root }])).toEqual([]);
+  });
+});

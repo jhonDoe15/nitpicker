@@ -32,6 +32,7 @@ import {
 import { checkedModules } from './checked-modules.mts';
 import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
+import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
 type PresetRun = JavaRunOptions & {
@@ -208,6 +209,7 @@ function gradleFindings(
     imports: fieldOf(read, 'imports'),
     testsFailures: withRootSourceRoots(testsFailures, report.modules),
     notAffected: readNotAffected(reportBase),
+    runNotes: errorPronePlanNotes(report.modules),
   };
 }
 
@@ -258,6 +260,12 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     imports: read.imports,
     testsFailures: run.testsFailures,
     notAffected: run.notAffected,
+    runNotes: errorPronePlanNotes(
+      moduleDirs.map((moduleDir) => ({
+        dir: path.relative(projectRoot, moduleDir),
+        reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
+      })),
+    ),
   };
 }
 

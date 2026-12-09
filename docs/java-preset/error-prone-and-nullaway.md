@@ -406,10 +406,12 @@ one of three plans:
 
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
 folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
-ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. Nothing else shows the plan yet: the
-step's log lines (`nitpicker: Error Prone compiles 73 of 267 files of main for 5 checks the engine does not run: ...`)
-are kept only when the step fails on Gradle and are not written on Maven, and a normal run keeps the module reports
-in a work folder it removes (#3313). The engine's findings go
+ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. The Java analyzer turns each record
+into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
+Maven alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks
+the engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
+report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get
+no note, and notes never fail the run. The engine's findings go
 to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
 
 Measured on 2026-12-09 with `nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the

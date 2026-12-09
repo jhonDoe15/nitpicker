@@ -250,7 +250,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
- * starts can be read after the run. Nothing reads the plan file yet.
+ * starts can be read after the run. The Java report turns the plan file into one run note per source set.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
@@ -264,6 +264,7 @@ export function errorProneOnEngine(
   if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
     const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
     const unrun = plan.argumentFiles.map((file) => wholeRecordOfFile(file, reason));
+    log?.write(`nitpicker: Error Prone compiles every source set whole: ${reason}\n`);
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
   }
