@@ -114,7 +114,7 @@ describe('custom rule files of a project', () => {
 
   it('counts the plugins rule files name in the digest and the snapshot check', () => {
     const files = {
-      '.nitpicker/rules/a.yaml': "id: a\nplugin: './checks/a.wasm' # comment\n",
+      '.nitpicker/rules/a.yaml': "id: a\n'plugin' : './checks/a.wasm' # comment\n",
       '.nitpicker/rules/b.json': '{ "id": "b", "plugin": "../plugins\\/b.wasm" }',
       '.nitpicker/rules/checks/a.wasm': 'a',
       '.nitpicker/plugins/b.wasm': 'b',

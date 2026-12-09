@@ -62,7 +62,8 @@ fn text(caller: &mut Call, at: i32, len: i32) -> Result<String, Error> {
         return Err(trap(format!("a string of {len} bytes, longer than {LONGEST_ARGUMENT}")));
     }
     charge(caller, len)?;
-    let bytes = memory(caller)?.data(caller).get(at..at + len).ok_or_else(|| trap("a pointer outside the plugin's memory".into()))?;
+    let end = at.checked_add(len).ok_or_else(|| trap("a pointer outside the plugin's memory".into()))?;
+    let bytes = memory(caller)?.data(caller).get(at..end).ok_or_else(|| trap("a pointer outside the plugin's memory".into()))?;
     std::str::from_utf8(bytes).map(str::to_string).map_err(|_| trap("a string that is not UTF-8".into()))
 }
 
@@ -172,17 +173,21 @@ fn tree(linker: &mut Linker<Host>, tree: &str) -> Result<(), Error> {
         enter(&mut caller)?;
         let field = name_text(&caller, field)?;
         let found = node(offered(&caller)?.tree.field(at as u32, &field), at)?;
+        charge(&mut caller, found.len())?;
         ret_option(&mut caller, out, found.first().copied().filter(|_| found.len() == 1))
     })?;
     linker.func_wrap(tree, "field", |mut caller: Call, at: i32, field: i32, out: i32| -> Result<(), Error> {
         enter(&mut caller)?;
         let field = name_text(&caller, field)?;
         let found = node(offered(&caller)?.tree.field(at as u32, &field), at)?;
+        charge(&mut caller, found.len())?;
         ret_list(&mut caller, out, &found)
     })?;
     linker.func_wrap(tree, "fields", |mut caller: Call, at: i32, out: i32| -> Result<(), Error> {
         enter(&mut caller)?;
-        let fields = node(offered(&caller)?.tree.fields(at as u32), at)?;
+        let tree = offered(&caller)?.tree;
+        let (fields, children) = (node(tree.fields(at as u32), at)?, node(tree.children(at as u32), at)?);
+        charge(&mut caller, children.len())?;
         let ids = fields.iter().map(|field| name_id(&mut caller, field)).collect::<Result<Vec<u32>, Error>>()?;
         ret_list(&mut caller, out, &ids)
     })?;

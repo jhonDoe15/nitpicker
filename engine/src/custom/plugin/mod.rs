@@ -15,7 +15,8 @@ use wasmi::{Config, EnforcedLimits, Engine, Linker, Memory, Module, Store, Store
 
 pub const VERSION: (u32, u32) = (1, 0);
 const RULE: &str = "nitpicker:rule/rule@";
-/// The most reports one call may return, and the most capture text they may carry.
+/// The most reports one call may return, and the most capture text they may carry, each capture counting 16 bytes
+/// more for its two lengths and places.
 const MOST_REPORTS: u32 = 10_000;
 const MOST_CAPTURE_BYTES: usize = 1 << 20;
 /// The most linear memory one instance may grow to, and the most table entries it may hold.
@@ -27,8 +28,8 @@ pub const FUEL_PER_CALL: u64 = 100_000_000;
 pub const FUEL_PER_FILE: u64 = 1_000_000_000;
 
 pub struct Plugin {
-    /// Tells this plugin's instances apart from those of other plugins in a thread's pool.
-    id: usize,
+    /// How many files the plugin stopped on in this run, of every rule that names it.
+    stops: std::sync::atomic::AtomicUsize,
     engine: Engine,
     module: Module,
     linker: Linker<Host>,
@@ -118,7 +119,6 @@ fn out_of_fuel(error: &wasmi::Error) -> bool {
 impl Plugin {
     /// Reads, compiles and checks a plugin.
     pub fn load(bytes: &[u8]) -> Result<Plugin, String> {
-        static IDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let mut config = Config::default();
         config.consume_fuel(true).enforced_limits(EnforcedLimits::strict());
         let engine = Engine::new(&config);
@@ -129,8 +129,7 @@ impl Plugin {
         versions.sort();
         versions.dedup();
         let linker = abi::linker(&engine, &versions).map_err(|error| error.to_string())?;
-        let id = IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Ok(Plugin { id, engine, module, linker, check })
+        Ok(Plugin { stops: Default::default(), engine, module, linker, check })
     }
 
     /// A fresh instance for one thread, its memory and tables capped; its start function, if any, runs on one
@@ -149,11 +148,14 @@ impl Plugin {
         let memory = instance.get_memory(&store, "memory").ok_or("the plugin exports no memory")?;
         let realloc = instance.get_typed_func::<(i32, i32, i32, i32), i32>(&store, "cabi_realloc").map_err(|error| error.to_string())?;
         (store.data_mut().memory, store.data_mut().realloc) = (Some(memory), Some(realloc));
-        Ok(Instance { store, check, post, memory })
+        let started = FUEL_PER_CALL - store.get_fuel().unwrap_or(0).min(FUEL_PER_CALL);
+        Ok(Instance { store, check, post, memory, started })
     }
 }
 
 pub struct Instance {
+    /// The fuel its start function burned.
+    pub started: u64,
     store: Store<Host>,
     check: TypedFunc<i32, i32>,
     post: Option<TypedFunc<i32, ()>>,
@@ -235,7 +237,7 @@ fn read_result(bytes: &[u8], at: u32) -> Result<Vec<Report>, String> {
         let pairs = slice(word(record, 4), pairs.checked_mul(16).ok_or("too many captures")?)?;
         let mut captures = Vec::new();
         for pair in pairs.chunks(16) {
-            copied += word(pair, 4) as usize + word(pair, 12) as usize;
+            copied += 16 + word(pair, 4) as usize + word(pair, 12) as usize;
             if copied > MOST_CAPTURE_BYTES {
                 return Err(format!("more than {MOST_CAPTURE_BYTES} bytes of captures from one call"));
             }

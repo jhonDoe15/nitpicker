@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'yaml';
 import { appendAll } from '../lists/lists.mts';
+import { fieldOf } from '../values/readers.mts';
 import { containedPath } from '../paths/contained-path.mts';
 
 export const RULES_FOLDER = '.nitpicker/rules';
@@ -88,8 +90,15 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
-const YAML_PLUGIN = /^plugin:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#][^#\n]*?))[ \t]*(?:#.*)?$/mu;
-const JSON_PLUGIN = /"plugin"\s*:\s*("(?:[^"\\\n]|\\.)*")/u;
+/** The text of a rule file's top-level `plugin` key, read as the engine reads it; none when it has none. */
+function writtenPlugin(text: string): string {
+  try {
+    const plugin: unknown = fieldOf(parse(text), 'plugin');
+    return typeof plugin === 'string' ? plugin.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 /** The plugin a rule file names with its top-level `plugin:` key, as a project path, if it names one. */
 function pluginOf(projectRoot: string, ruleFile: string): string | undefined {
@@ -97,24 +106,11 @@ function pluginOf(projectRoot: string, ruleFile: string): string | undefined {
   if (!existsSync(absolute)) {
     return undefined;
   }
-  const text = readFileSync(absolute, 'utf8');
-  const json = path.extname(ruleFile).toLowerCase() === '.json';
-  const found = json ? JSON_PLUGIN.exec(text) : YAML_PLUGIN.exec(text);
-  const written = json ? jsonText(found?.[1]) : (found?.[1] ?? found?.[2] ?? found?.[3] ?? '');
-  if (written === '') {
+  const written = writtenPlugin(readFileSync(absolute, 'utf8'));
+  if (written === '' || path.isAbsolute(written)) {
     return undefined;
   }
-  return path.isAbsolute(written)
-    ? written
-    : slashed(path.posix.join(path.posix.dirname(ruleFile), slashed(written)));
-}
-
-function jsonText(quoted: string | undefined): string {
-  try {
-    return String(JSON.parse(quoted ?? '""'));
-  } catch {
-    return '';
-  }
+  return slashed(path.posix.join(path.posix.dirname(ruleFile), slashed(written)));
 }
 
 /** The rule files and the plugins they name: every file a run of the rules reads, sorted. */

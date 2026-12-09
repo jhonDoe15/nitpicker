@@ -1,15 +1,14 @@
-//! Plugin rules in the file passes: each thread keeps one instance of each plugin and lends it to one rule on one
-//! file at a time. An instance that stops is dropped, and the next file of that thread gets a fresh one.
+//! Plugin rules in the file passes: each rule gets a fresh instance of its plugin for each file it runs on, so no
+//! state of one file reaches another and findings do not depend on which thread ran which file. A plugin that has
+//! stopped on `MOST_STOPS` files in a run is not started again; each later file gets a row that says so.
 use super::host::{Lines, Tree};
-use super::{Instance, Plugin, Report, FUEL_PER_FILE};
-use std::cell::RefCell;
-use std::collections::HashMap;
+use super::{FUEL_PER_FILE, Instance, Plugin, Report};
+use std::sync::atomic::Ordering;
 
-thread_local! {
-    static INSTANCES: RefCell<HashMap<usize, Instance>> = RefCell::new(HashMap::new());
-}
+/// How many files a plugin may stop on in one run before it is no longer started.
+pub const MOST_STOPS: usize = 5;
 
-/// One rule's plugin on one file: the instance it borrowed, the fuel left, and why it stopped, if it did.
+/// One rule's plugin on one file: its instance, the fuel left, and why it stopped, if it did.
 pub struct Session<'p> {
     plugin: &'p Plugin,
     instance: Option<Instance>,
@@ -22,17 +21,29 @@ impl<'p> Session<'p> {
         Session { plugin, instance: None, fuel: FUEL_PER_FILE, stopped: None }
     }
 
+    fn stop(&mut self, why: String) {
+        self.plugin.stops.fetch_add(1, Ordering::Relaxed);
+        self.instance = None;
+        self.stopped = Some(why);
+    }
+
     /// The plugin's reports on a node its rule's match accepted, none once it has stopped on this file.
     pub fn check(&mut self, tree: &dyn Tree, lines: &Lines, captures: &[(String, Vec<u32>)], node: u32) -> Option<Vec<Report>> {
         if self.stopped.is_some() {
             return None;
         }
         if self.instance.is_none() {
-            let pooled = INSTANCES.with(|pool| pool.borrow_mut().remove(&self.plugin.id));
-            match pooled.map_or_else(|| self.plugin.instance(), Ok) {
-                Ok(instance) => self.instance = Some(instance),
+            if self.plugin.stops.load(Ordering::Relaxed) >= MOST_STOPS {
+                self.stopped = Some(format!("the plugin was not run: it stopped on {MOST_STOPS} other files of this run"));
+                return None;
+            }
+            match self.plugin.instance() {
+                Ok(instance) => {
+                    self.fuel -= instance.started.min(self.fuel);
+                    self.instance = Some(instance);
+                }
                 Err(problem) => {
-                    self.stopped = Some(format!("the plugin did not start: {problem}"));
+                    self.stop(format!("the plugin did not start: {problem}"));
                     return None;
                 }
             }
@@ -41,23 +52,9 @@ impl<'p> Session<'p> {
         match instance.check((tree, lines, captures), node, &mut self.fuel) {
             Ok(reports) => Some(reports),
             Err(problem) => {
-                self.instance = None;
-                self.stopped = Some(format!("the plugin stopped: {problem}"));
+                self.stop(format!("the plugin stopped: {problem}"));
                 None
             }
         }
     }
-}
-
-impl Drop for Session<'_> {
-    fn drop(&mut self) {
-        if let Some(instance) = self.instance.take() {
-            let _ = INSTANCES.try_with(|pool| pool.borrow_mut().insert(self.plugin.id, instance));
-        }
-    }
-}
-
-/// The text a report's captures give `$NAME` in a message, else the text of the match's capture.
-pub fn captured<'r>(report: &'r Report, name: &str) -> Option<&'r str> {
-    report.captures.iter().find(|(seen, _)| seen == name).map(|(_, value)| value.as_str())
 }

@@ -203,3 +203,52 @@ fn a_plugin_rule_needs_kinds_and_no_report() {
     let report = problems("report", &format!("{HEAD}match:\n  pattern: \"f($A)\"\nreport: $A\nplugin: p.wasm\n"), Some(&reporting("", "")));
     assert_eq!(report, "rules/rule.yaml:6:9: a plugin rule reports the nodes its plugin names, so it has no `report`\n");
 }
+
+#[test]
+fn a_plugin_that_keeps_stopping_is_no_longer_started() {
+    let rule = rule("always", "typescript", "IfStatement", "found");
+    let mut files: Vec<(String, Vec<u8>)> = vec![("rules/always.yaml".into(), rule.into_bytes()), ("plugins/always.wasm".into(), reporting("", "unreachable"))];
+    let names: Vec<String> = (0..12).map(|index| format!("src/f{index:02}.ts")).collect();
+    files.extend(names.iter().map(|name| (name.clone(), b"if (a) {}\n".to_vec())));
+    let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(path, bytes)| (path.as_str(), bytes.as_slice())).collect();
+    let root = project("always", &borrowed);
+    let found = rows(&lint(&root, &names.iter().map(String::as_str).collect::<Vec<_>>(), &["always"]), "");
+    assert_eq!(found.len(), 12, "{found:?}");
+    assert!(found.iter().all(|row| row.contains(" !custom/always the plugin ")), "{found:?}");
+    let skipped = found.iter().filter(|row| row.ends_with("the plugin was not run: it stopped on 5 other files of this run")).count();
+    assert!(skipped >= 1 && skipped <= 7, "{found:?}");
+}
+
+#[test]
+fn state_does_not_carry_from_one_file_to_the_next() {
+    let counter = "(global $calls (mut i32) (i32.const 0))";
+    let second = "(global.set $calls (i32.add (global.get $calls) (i32.const 1))) (if (i32.ne (global.get $calls) (i32.const 1)) (then unreachable))";
+    let rule = rule("once", "typescript", "IfStatement", "found");
+    let root = project("once", &[("rules/once.yaml", rule.as_bytes()), ("plugins/once.wasm", &reporting(counter, second)), ("src/a.ts", b"if (a) {}\n"), ("src/b.ts", b"if (b) {}\n"), ("src/c.ts", b"if (c) {}\n")]);
+    let found = rows(&lint(&root, &["src/a.ts", "src/b.ts", "src/c.ts"], &["once"]), "");
+    assert_eq!(found, vec!["src/a.ts:1:1 custom/once found", "src/b.ts:1:1 custom/once found", "src/c.ts:1:1 custom/once found"]);
+}
+
+#[test]
+fn empty_captures_still_count_against_the_capture_limit() {
+    let empty_pairs = wasm(r#"(module
+  (memory (export "memory") 32)
+  (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) (i32.const 1024))
+  (func (export "nitpicker:rule/rule@1.0.0#check") (param $node i32) (result i32)
+    (i32.store (i32.const 4) (i32.const 16))
+    (i32.store (i32.const 8) (i32.const 1))
+    (i32.store (i32.const 16) (local.get $node))
+    (i32.store (i32.const 20) (i32.const 4096))
+    (i32.store (i32.const 24) (i32.const 70000))
+    (i32.const 0)))"#);
+    let rule = rule("pairs", "typescript", "IfStatement", "found");
+    let root = project("pairs", &[("rules/pairs.yaml", rule.as_bytes()), ("plugins/pairs.wasm", &empty_pairs), ("src/a.ts", b"if (a) {}\n")]);
+    let found = rows(&lint(&root, &["src/a.ts"], &["pairs"]), "");
+    assert_eq!(found, vec!["src/a.ts:0:1 !custom/pairs the plugin stopped: more than 1048576 bytes of captures from one call"]);
+}
+
+#[test]
+fn an_absolute_plugin_path_is_a_problem() {
+    let problem = problems("absolute", &format!("{HEAD}match:\n  kind: IfStatement\nplugin: /tmp/p.wasm\n"), None);
+    assert_eq!(problem, "rules/rule.yaml:6:9: the plugin path `/tmp/p.wasm` is absolute; write it relative to the rule file\n");
+}

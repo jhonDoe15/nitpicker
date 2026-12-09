@@ -66,6 +66,9 @@ const LARGEST_PLUGIN: u64 = 32 << 20;
 /// Reads the plugin a rule names, relative to its rule file, compiled once however many rules name it.
 fn plugin_of(rule_file: &Path, written: &str, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<std::sync::Arc<plugin::Plugin>, String> {
     use std::io::Read;
+    if Path::new(written).has_root() || Path::new(written).is_absolute() {
+        return Err(format!("the plugin path `{written}` is absolute; write it relative to the rule file"));
+    }
     let path = rule_file.parent().unwrap_or(Path::new(".")).join(written);
     let shown = path.display();
     let real = path.canonicalize().map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
