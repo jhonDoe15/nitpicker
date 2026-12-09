@@ -227,8 +227,12 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     for (file, scope) in files.iter().zip(&scopes) {
         let declaration = crate::engine::source::children(file.tree.root_node()).into_iter().find(|part| part.kind() == "package_declaration");
         if let Some(declaration) = declaration.filter(|_| file.path.ends_with("package-info.java")) {
-            let flags = Resolver::new(&index, file, scope).marks(declaration);
-            index.put(ClassInfo { flags, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
+            let resolver = Resolver::new(&index, file, scope);
+            let flags = resolver.marks(declaration);
+            let written = crate::engine::source::children(declaration).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
+            let names = written.filter_map(|annotation| annotation.child_by_field_name("name")).map(|name| file.text_of(name));
+            let class_annotations = names.map(|name| resolver.class_name(declaration, name).unwrap_or_else(|| name.to_string())).collect();
+            index.put(ClassInfo { flags, class_annotations, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
         }
     }
     // A `module-info.java` marks its module the way a `package-info.java` marks its package.

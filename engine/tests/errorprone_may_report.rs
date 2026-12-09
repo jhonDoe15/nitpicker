@@ -143,19 +143,7 @@ fn redundant_null_expected(name: &str) -> Vec<(String, u64, u64)> {
 }
 
 /// Files the engine hands back to Error Prone, each for a case it does not model.
-const HANDED: &[(&str, &str)] = &[
-    ("app/Binding.java", "a pattern binding: its flow scope is not worked out"),
-    ("app/OtherNullMarkedClass.java", "a `NullMarked` that is not JSpecify's: Error Prone does not read it"),
-    ("app/OtherSourceFileDeclNonNullMethod.java", "the method is declared in another source file"),
-    ("app/OtherSourceFileMethod.java", "the method is declared in another source file"),
-    ("app/RecordCompact.java", "a name in a compact constructor that is no local is a record component"),
-    ("app/RecordCompactNonNull.java", "a name in a compact constructor that is no local is a record component"),
-    ("app/UnicodeEscape.java", "a unicode escape can spell any name"),
-    ("appm/Binding.java", "a pattern binding: its flow scope is not worked out"),
-    ("appm/NullableOnArrayParam.java", "a nullable annotation inside an array type"),
-    ("appm/ParameterOfOuterMethodInAnonymousClass.java", "a name of an enclosing method, read inside a class body"),
-    ("appm/TwoOverloads.java", "two overloads of one arity that the resolver does not tell apart, and that disagree on nullness"),
-];
+const HANDED: &[(&str, &str)] = &[("app/UnicodeEscape.java", "a unicode escape can spell any name")];
 
 #[test]
 fn redundant_null_check_reports_what_error_prone_reports_and_hands_back_what_it_does_not_model() {
@@ -171,6 +159,22 @@ fn redundant_null_check_reports_what_error_prone_reports_and_hands_back_what_it_
     kept.sort();
     assert_eq!(kept, reported_elsewhere);
     assert!(rows.iter().all(|row| !handed.contains(&row.0)), "reported and handed back: {rows:?}");
+}
+
+/// Annotations on arrays, varargs and qualified types, by `@Target`; record components read as field, accessor and
+/// compact constructor parameter; pattern bindings; names of an enclosing method; overloads; and members of other
+/// source files, in null-marked and plain packages: the engine answers each one as Error Prone 2.50.0 does, and hands
+/// back the few shapes it does not prove.
+#[test]
+fn redundant_null_check_answers_declarations_beyond_plain_members() {
+    let classes = redundant_null_classes("places");
+    let source = redundant_null_fixture("errorprone-redundant-null").join("places");
+    let (rows, handed) = redundant_null_run(&source, &classes, false);
+    let _ = std::fs::remove_dir_all(&classes);
+    // A pattern binding read through a class body, a `for` initializer next to a binding, a local interface's field.
+    assert_eq!(handed, ["p/Z1.java", "p/Z2.java", "p/Z6.java", "q/Z22.java", "q/Z23.java", "q/Z27.java"]);
+    let expected: Vec<(String, u64, u64)> = redundant_null_expected("errorprone-redundant-null-places.json").into_iter().filter(|row| !handed.contains(&row.0)).collect();
+    assert_eq!(rows, expected);
 }
 
 /// A call to `Objects.requireNonNull` is flagged only with the check's `CheckRequireNonNull` option, which sends the
