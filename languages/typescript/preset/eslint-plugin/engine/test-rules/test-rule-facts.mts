@@ -32,6 +32,7 @@ function containerFixtureFact(filename: string): Record<string, string> {
 export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['bounded-container-teardown', { facts: containerFixtureFact }],
   ['container-pause-requires-finally-unpause', { facts: containerFixtureFact }],
+  ['hermetic-git-in-tests', {}],
   [
     'integration-test-uses-approved-harness',
     {

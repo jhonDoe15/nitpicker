@@ -2,7 +2,7 @@
 //! the local functions it reaches, each reported once. The rules that use it are in `rules.rs`.
 pub mod rules;
 pub mod subprocess;
-mod wrapper;
+pub mod wrapper;
 
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::scope::Scopes;

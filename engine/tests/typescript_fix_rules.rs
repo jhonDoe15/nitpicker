@@ -9,7 +9,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,no-comments,no-disabled-tls-verification,no-test-retry,preserve-error-cause,require-http-timeout,structured-catch-logging";
+const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-test-retry,preserve-error-cause,require-http-timeout,structured-catch-logging";
 const SETTINGS: &str = "no-comments.validation=zod";
 const TYPED_RULES: &str = "no-accumulator-concat";
 
