@@ -146,10 +146,44 @@ describe('the code a removed test imported', () => {
     expect(targets(['tests/expected/a.json'], texts, '')).toEqual(new Set());
   });
 
-  it('knows no targets when a removed test is in another language', () => {
-    const texts = new Map([['src/test/java/a/ATest.java', 'import a.A;']]);
+  it('counts every file of the language as a target of a removed test in another language', () => {
+    const texts = new Map([
+      ['app/src/test/java/a/ATest.java', 'import a.A;'],
+      ['app/src/main/java/a/A.java', 'class A {}'],
+      ['app/src/main/kotlin/a/B.kt', 'class B'],
+      ['app/engine/tests/a.rs', 'use a::A;'],
+      ['app/engine/src/a.rs', 'pub struct A;'],
+      ['app/web/a.ts', 'export const a = 1;'],
+      ['lib/C.java', 'class C {}'],
+    ]);
 
-    expect(targets(['src/test/java/a/ATest.java'], texts, '')).toBeUndefined();
+    expect(targets(['app/src/test/java/a/ATest.java'], texts, 'app')).toEqual(
+      new Set(['src/test/java/a/ATest.java', 'src/main/java/a/A.java', 'src/main/kotlin/a/B.kt']),
+    );
+    expect(targets(['app/engine/tests/a.rs'], texts, 'app')).toEqual(
+      new Set(['engine/tests/a.rs', 'engine/src/a.rs']),
+    );
+  });
+
+  it('knows no targets when a removed test is in a language it cannot place', () => {
+    const texts = new Map([['tests/a.sh', 'source ./a.sh']]);
+
+    expect(targets(['tests/a.sh'], texts, '')).toBeUndefined();
+  });
+
+  it('does not read import words in text as imports', () => {
+    const texts = new Map([
+      [
+        'a.test.ts',
+        [
+          "import { a } from './a.ts';",
+          'const note = "Kotlin `require`/`check` and their import (`Objects.requireNonNull`)";',
+        ].join('\n'),
+      ],
+      ['a.ts', 'export const a = 1;'],
+    ]);
+
+    expect(targets(['a.test.ts'], texts, '')).toEqual(new Set(['a.ts']));
   });
 
   it.each([
