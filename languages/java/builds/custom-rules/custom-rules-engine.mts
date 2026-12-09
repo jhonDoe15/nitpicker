@@ -35,7 +35,7 @@ export type CustomRulesPlan = {
   readonly javaHome: string;
 };
 
-export function javaCustomRulesOf(file: string): JavaCustomRules {
+function javaCustomRulesOf(file: string): JavaCustomRules {
   const value = parseJson(readFileSync(file, 'utf8'));
   return {
     root: textOf(fieldOf(value, 'root')),

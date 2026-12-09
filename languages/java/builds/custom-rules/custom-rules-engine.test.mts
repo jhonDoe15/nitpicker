@@ -59,7 +59,7 @@ describe('the java custom rules in the lint step', () => {
       ],
     ]);
     expect(JSON.parse(readFileSync(path.join(directory, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
-      rules: [RULE],
+      rules: [{ ...RULE, types: false }],
     });
   });
 
@@ -72,7 +72,7 @@ describe('the java custom rules in the lint step', () => {
     }));
 
     expect(JSON.parse(readFileSync(path.join(directory, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
-      rules: [RULE],
+      rules: [{ ...RULE, types: false }],
       failure: 'bad classpath',
     });
   });
