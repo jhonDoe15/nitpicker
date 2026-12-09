@@ -26,11 +26,12 @@ impl Edit {
     }
 }
 
-/// A suggestion by its message id, with the values its message interpolates (no `data` at all when empty).
+/// A suggestion by its message id, with the values its message interpolates: `None` when the rule passes no
+/// `data`, an empty list when it passes `{}`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Suggestion {
     pub message_id: String,
-    pub data: Vec<(String, Datum)>,
+    pub data: Option<Vec<(String, Datum)>>,
     pub edits: Vec<Edit>,
 }
 
@@ -55,7 +56,7 @@ impl Fixes {
 
     /// One suggestion without `data`, as the plugin's `suggestible` helper offers it; nothing without an edit.
     pub fn suggestion(message_id: &str, edit: Option<Edit>) -> Fixes {
-        let suggest = edit.map(|edit| Suggestion { message_id: message_id.into(), data: Vec::new(), edits: vec![edit] });
+        let suggest = edit.map(|edit| Suggestion { message_id: message_id.into(), data: None, edits: vec![edit] });
         Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
     }
 
@@ -107,7 +108,7 @@ pub fn resolve(text: &str, edits: &[Edit]) -> Option<Resolved> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Offered {
     pub fix: Option<Resolved>,
-    /// Each suggestion's message id, its `data` as JSON object text (empty when none), and its edit.
+    /// Each suggestion's message id, its `data` as JSON object text (empty when it has none), and its edit.
     pub suggest: Vec<(String, String, Resolved)>,
 }
 
@@ -125,9 +126,10 @@ pub fn offer(text: &str, fixes: &Fixes) -> Offered {
         .suggest
         .iter()
         .filter_map(|suggestion| {
-            let data: serde_json::Map<String, serde_json::Value> =
-                suggestion.data.iter().map(|(key, value)| (key.clone(), datum(value))).collect();
-            let data = if data.is_empty() { String::new() } else { serde_json::Value::Object(data).to_string() };
+            let data = suggestion.data.as_ref().map_or_else(String::new, |data| {
+                let data: serde_json::Map<String, serde_json::Value> = data.iter().map(|(key, value)| (key.clone(), datum(value))).collect();
+                serde_json::Value::Object(data).to_string()
+            });
             let edit = resolve(text, &suggestion.edits)?;
             Some((suggestion.message_id.clone(), data, edit))
         })
@@ -182,13 +184,14 @@ mod tests {
         let fixes = Fixes {
             fix: Vec::new(),
             suggest: vec![
-                Suggestion { message_id: "rename".into(), data: vec![("name".into(), Datum::Text("b".into())), ("count".into(), Datum::Integer(2))], edits: vec![Edit::replace(0, 1, "b")] },
-                Suggestion { message_id: "drop".into(), data: Vec::new(), edits: vec![Edit::remove(0, 1)] },
-                Suggestion { message_id: "refused".into(), data: Vec::new(), edits: vec![Edit::remove(0, 1), Edit::remove(0, 1)] },
+                Suggestion { message_id: "rename".into(), data: Some(vec![("name".into(), Datum::Text("b".into())), ("count".into(), Datum::Integer(2))]), edits: vec![Edit::replace(0, 1, "b")] },
+                Suggestion { message_id: "drop".into(), data: None, edits: vec![Edit::remove(0, 1)] },
+                Suggestion { message_id: "plain".into(), data: Some(Vec::new()), edits: vec![Edit::remove(0, 1)] },
+                Suggestion { message_id: "refused".into(), data: None, edits: vec![Edit::remove(0, 1), Edit::remove(0, 1)] },
             ],
         };
         let [fix, suggest] = cells(&offer("a", &fixes));
         assert_eq!(fix, serde_json::Value::Null);
-        assert_eq!(suggest, serde_json::json!([["rename", [0, 1, "b"], {"count": 2, "name": "b"}], ["drop", [0, 1, ""], null]]));
+        assert_eq!(suggest, serde_json::json!([["rename", [0, 1, "b"], {"count": 2, "name": "b"}], ["drop", [0, 1, ""], null], ["plain", [0, 1, ""], {}]]));
     }
 }

@@ -114,7 +114,7 @@ fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
     }
     let symbol = node.node("left").filter(|_| node.is("AssignmentExpression")).and_then(|left| fixing.scopes.variable_named(left));
     let edits = symbol.and_then(|symbol| fixing.loop_concat_fix(symbol));
-    let suggest = edits.map(|edits| Suggestion { message_id: "pushOntoArray".into(), data: Vec::new(), edits });
+    let suggest = edits.map(|edits| Suggestion { message_id: "pushOntoArray".into(), data: None, edits });
     Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
 }
 

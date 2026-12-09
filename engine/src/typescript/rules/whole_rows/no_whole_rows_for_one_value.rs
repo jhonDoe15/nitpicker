@@ -1,6 +1,7 @@
 //! `no-whole-rows-for-one-value`: loading whole rows only to read one column of them, or only to test whether a
 //! row exists.
 use super::column_uses::{ColumnUse, Uses};
+use super::fixes::existence_fix;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::query_rows::calls::query_scope;
@@ -23,11 +24,19 @@ pub fn check(context: &mut Context) {
             return;
         }
     }
+    let mut offered = Vec::new();
     for each in found {
+        let fixes = each.existence.map(|existence| existence_fix(context, types, existence, each.node)).unwrap_or_default();
+        if types.borrow().refused.is_some() {
+            return;
+        }
         let message = match &each.field {
             Some(field) => interpolate(COLUMN, &[("field", field)]),
             None => EXISTENCE.to_string(),
         };
-        context.report_range(RULE, each.node.start(), Some(each.node.end()), message);
+        offered.push((each.node.start(), each.node.end(), message, fixes));
+    }
+    for (start, end, message, fixes) in offered {
+        context.report_fixing(RULE, (start, Some(end)), message, &fixes);
     }
 }

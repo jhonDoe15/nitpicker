@@ -115,7 +115,7 @@ pub fn check(context: &mut Context) {
         .nodes()
         .filter(|node| is_reported(scopes, *node))
         .map(|node| {
-            let suggest = tls_option_fix(context, node).map(|edit| Suggestion { message_id: "dropOption".into(), data: Vec::new(), edits: vec![edit] });
+            let suggest = tls_option_fix(context, node).map(|edit| Suggestion { message_id: "dropOption".into(), data: None, edits: vec![edit] });
             (node, Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() })
         })
         .collect();
