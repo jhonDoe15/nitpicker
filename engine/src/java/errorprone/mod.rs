@@ -341,7 +341,6 @@ mod rect_intersect;
 mod is_loggable;
 mod may_report;
 mod inliner;
-mod immutable_gate;
 mod null_argument;
 mod null_check_annotations;
 mod null_check_gate;
@@ -696,6 +695,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["FutureReturnValueIgnored"], futures::future_return_value_ignored),
     (&["ImmutableEnumChecker"], immutable::immutable_enum_checker),
     (&["ImmutableAnnotationChecker"], immutable::entry::immutable_annotation_checker),
+    (&["Immutable"], immutable::checker::immutable_checker),
     (&["TypeParameterNaming"], names::type_parameter_naming),
     (&["WildcardImport"], names::wildcard_import),
     (&["SameNameButDifferent"], names::same_name_but_different),

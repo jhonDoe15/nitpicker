@@ -1,0 +1,5 @@
+class Test {
+  public static <T> GenericWithImmutableParam<T> method() {
+    return null;
+  }
+}

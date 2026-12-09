@@ -1,0 +1,7 @@
+import com.google.errorprone.annotations.ImmutableTypeParameter;
+
+class Test<T> {
+  public GenericWithImmutableParam<T> method() {
+    return null;
+  }
+}
