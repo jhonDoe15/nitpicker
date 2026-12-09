@@ -96,6 +96,14 @@ fn record_component_with_unresolved_type_before_a_dot_is_a_variable() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn lowercase_class_after_a_package_is_a_type() {
+    let source = "package threads;\n\npublic class FQNTest {\n    public static void main(String[] args) {\n        int i = threads.length.foo;\n    }\n}\n\nclass length {\n    static int foo;\n}\n";
+    let found = coded(&[("threads/FQNTest.java", source)], &["UnnecessaryFullyQualifiedName"]);
+    let message = "Unnecessary qualifier 'threads': 'length' is already in scope because it is declared in the same package";
+    assert_eq!(found, vec![row("threads/FQNTest.java", "UnnecessaryFullyQualifiedName", 5, message)]);
+}
+
 fn nodes(files: &[(&str, &str)], xpath: &str) -> Vec<Row> {
     let dir = temp_dir();
     write(&dir.join("src"), files);
@@ -110,4 +118,11 @@ fn untyped_field_wins_over_a_class_of_the_same_name() {
     let source = "package p;\nclass B {\n    Unk Math;\n    Unk java;\n    int m() { return Math.max; }\n    Object n() { return java.lang.String.CASE_INSENSITIVE_ORDER; }\n}\n";
     let found = nodes(&[("p/B.java", source)], "//VariableAccess | //TypeExpression");
     assert_eq!(found, vec![row("p/B.java", "Nodes", 5, "Math"), row("p/B.java", "Nodes", 6, "java")]);
+}
+
+#[test]
+fn fields_after_a_lowercase_class_after_a_package() {
+    let source = "package threads;\nclass T {\n    int c = threads.length.y.z;\n}\nclass length {\n    static Q y;\n}\nclass Q { int z; }\n";
+    let found = nodes(&[("threads/T.java", source)], "//FieldAccess/TypeExpression/ClassType | //AmbiguousName");
+    assert_eq!(found, vec![row("threads/T.java", "Nodes", 3, "length")]);
 }

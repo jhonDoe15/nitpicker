@@ -1730,6 +1730,7 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 let untyped = !bound && !denied && untyped_field(node, first, self.file);
                 let variable = bound || untyped;
+                let class_prefix = || (2..=written.split('.').count()).rev().find(|end| self.resolver.index.has(&written.split('.').take(*end).collect::<Vec<_>>().join(".")));
                 match receiver {
                     _ if untyped => self.expr(parent, node),
                     Some(Receiver::Static(_)) => self.type_expression(parent, node),
@@ -1740,6 +1741,9 @@ impl<'a, 't> Builder<'a, 't> {
                         && (written.contains('.') || self.resolver.class_name(node, first).is_some()) =>
                     {
                         self.type_expression(parent, node)
+                    }
+                    None if plain && written.contains('.') && self.resolver.class_name(node, first).is_none() && class_prefix().is_some() => {
+                        if class_prefix() == Some(written.split('.').count()) { self.type_expression(parent, node) } else { self.expr(parent, node) }
                     }
                     None if plain && self.resolver.class_name(node, first).is_none() => self.ambiguous(parent, node, &written),
                     None => self.expr(parent, node),
