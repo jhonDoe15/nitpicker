@@ -2,6 +2,7 @@
 pub mod examples;
 pub mod language;
 pub mod matcher;
+pub mod plugin;
 pub mod printer;
 pub mod rule;
 mod tree;
