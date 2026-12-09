@@ -6,6 +6,7 @@ import { captureOutput } from '../../../../../../core/diff/reporting/test-suppor
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
 import { fixtureGit } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { useCliFixtures } from '../../../../../../core/command/test-support/cli-harness.mts';
+import { nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
@@ -39,6 +40,21 @@ const JAVA_RULE = [
   'match: { pattern: Thread.sleep($MS), inside: { kind: WhileStatement } }',
   'examples:',
   '  invalid: ["while (true) { Thread.sleep(1); }"]',
+  '',
+].join('\n');
+
+const PROMISE_RULE = [
+  'id: promise-variable',
+  'language: typescript',
+  'message: "$NAME holds a promise"',
+  'match:',
+  '  kind: Identifier',
+  '  pattern: $NAME',
+  '  type: Promise',
+  '  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }',
+  'examples:',
+  '  invalid: ["const /*^*/held = Promise.resolve(1);"]',
+  '  valid: ["const held = 1;"]',
   '',
 ].join('\n');
 
@@ -187,6 +203,31 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
       ['src/broken.ts', 'descriptive'],
     ]);
   });
+
+  it.skipIf(nativeCompilerPath() === undefined)(
+    'runs rules that ask for types with the compiler',
+    async () => {
+      const repository = createRepository({
+        'nitpicker.config.json': `${JSON.stringify({ preset: 'typescript' })}\n`,
+        'tsconfig.json': `${JSON.stringify({ compilerOptions: { strict: true }, include: ['src'] })}\n`,
+        '.nitpicker/rules/promise.yaml': PROMISE_RULE,
+        'src/load.ts': 'export async function load(): Promise<number> {\n  return 1;\n}\n',
+      });
+      writeFiles(repository.root, {
+        'src/use.ts':
+          "import { load } from './load';\nexport const pending = load();\nexport const count = 1;\n",
+      });
+      const { findings, output } = await analyze(repository, [
+        '--analyzer',
+        'custom-rules',
+        '--no-cache',
+      ]);
+      expect(output.stdoutText).not.toContain('tool error');
+      expect(
+        findings.map((finding) => [fieldOf(finding, 'rule'), fieldOf(finding, 'message')]),
+      ).toEqual([['custom/promise-variable', 'pending holds a promise']]);
+    },
+  );
 
   it('leaves java rules on the Java preset to the Java analyzer, which has the build classpath', async () => {
     const repository = createRepository({

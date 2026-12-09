@@ -21,7 +21,11 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const ENGINE_REPORT = { schemaVersion: 1, engine: { name: 'nitpicker-engine', version: '0' }, command: 'java' };
+const ENGINE_REPORT = {
+  schemaVersion: 1,
+  engine: { name: 'nitpicker-engine', version: '0' },
+  command: 'java',
+};
 
 const RULE = { file: 'r/a.yaml', id: 'no-run', language: 'java', severity: 'warning', labels: [] };
 
@@ -38,7 +42,14 @@ function read() {
 
 describe('the java custom rule findings of a module', () => {
   it('turns the rows into project findings and drops rows outside the project', () => {
-    const row = { rule: 'custom/no-run', line: 2, column: 14, endLine: 2, endColumn: 19, message: 'm' };
+    const row = {
+      rule: 'custom/no-run',
+      line: 2,
+      column: 14,
+      endLine: 2,
+      endColumn: 19,
+      message: 'm',
+    };
     ran(
       { rules: [RULE] },
       {
@@ -77,7 +88,9 @@ describe('the java custom rule findings of a module', () => {
     ran({ rules: [RULE] });
     writeFileSync(path.join(reports, CUSTOM_RULES_REPORT), '{"findings": [');
 
-    expect(read().map(({ rule, classification, message }) => [rule, classification, message])).toEqual([
+    expect(
+      read().map(({ rule, classification, message }) => [rule, classification, message]),
+    ).toEqual([
       [CUSTOM_RULES_FAILED_RULE, 'tool-error', expect.stringContaining('unreadable Java report: ')],
     ]);
   });

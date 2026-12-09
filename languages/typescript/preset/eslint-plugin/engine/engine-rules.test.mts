@@ -153,6 +153,7 @@ describe('facts the engine rules get from the project', () => {
       'no-placeholder-implementation.production=true',
       expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
       'no-ui-framework-in-domain.through-shared={}',
+      'no-sequential-independent-reads.orms=[]',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
       'react-single-styling-approach.approach=',

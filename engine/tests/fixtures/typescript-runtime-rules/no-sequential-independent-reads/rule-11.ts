@@ -1,0 +1,1 @@
+async function f(page) { const a = await page.locator("x").count(); const b = await page.locator("y").count(); }

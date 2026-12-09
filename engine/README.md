@@ -223,7 +223,7 @@ the extension when `--language` is left out. `docs/custom-rules.md` is the rule 
 
 ### Examples: `test-rules`
 
-`nitpicker-engine test-rules <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
+`nitpicker-engine test-rules [--compiler <tsc of TypeScript 7>] <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
 `invalid` snippet must give a finding of the rule, at each `/*^*/` marker when it has any (the marker stands just
 before the code the finding starts at), and every `valid` snippet none. Each snippet becomes a file of the rule's
 language (`.ts`, or `.tsx` when it needs JSX; `.js`; `.java`) run through the same pass as a project's files, with
@@ -231,22 +231,44 @@ the rule's `files` globs left out. A Java snippet is read as a whole file when i
 class members, else as a method body. It prints one line per failing example, `<rule file>: <id>: invalid example
 2: gives no finding` (examples count from 1), and exits 1 when there is one; a rule file with a problem prints the
 problems as `check-rules` does and exits 2. nitpicker's `custom-rules` analyzer runs it after `check-rules`, so a
-rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`.
+rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`. The examples of a TypeScript rule that asks for types run against the compiler
+given with `--compiler`, in a project of their own (each example a module); without it they are not run, and a
+`warning:` line on stderr names the rule.
 
 ### Semantic matchers
 
 `imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or
 a call, `new` or tagged template of one, that the file's scopes resolve to an import of `module`: a default import
 is `name: default`, a namespace import or `import x = require(...)` is `name: *`, and `name` left out takes any.
-Renamed imports, namespace members and `const` aliases (up to four in a row) are followed; a parameter, a local or
+`require('m')` of the global `require` is `name: default` of `m`. Renamed imports, namespace members, destructuring
+of a namespace or default import (`const { create } = axios`) and aliases (up to four in a row: a `const`, or a
+`let` or `var` declared once and never assigned again) are followed; a parameter, a local or
 a global with the same name does not match, and neither does the name in the import itself or a shorthand
 property's key. The module is compared as written, so `./db` and `./db.ts` differ. `src/custom/typescript/imports.rs`.
 
 `type: <class>`, `subtypeOf: <class>` and `annotated: <annotation>` (Java) use the type resolver the XPath rules
 use: `type` is PMD's `typeIsExactly`, `subtypeOf` is `typeIs` (the class, or one that extends or implements it),
 and `annotated` is `hasAnnotation`, all by fully qualified name (`java.util.Map$Entry` and `java.util.Map.Entry`
-both work). A class neither on the classpath nor in the sources resolves by its import. TypeScript and JavaScript
-rules refuse `type` and `subtypeOf`: custom rules run in the untyped pass, without the compiler's types.
+both work). A class neither on the classpath nor in the sources resolves by its import.
+
+`type: <name>` and `subtypeOf: <name>` of a TypeScript rule (`src/custom/typescript/types.rs`) take the type's own
+name: a class or interface by its symbol's name, or a primitive (`string`, `number`, `bigint`, `boolean`, `symbol`,
+`any`, `unknown`, `never`, `void`, `null`, `undefined`, `object`). The node's type comes from the compiler's
+`getTypeAtLocation`, with `null` and `undefined` left out unless the name is one of them. A union matches when each
+member does, an intersection when one does; `subtypeOf` also walks base classes and interfaces (from the generic
+target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
+with either runs in the typed pass (`--compiler`, `--project`), one file after another against one compiler
+session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
+alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
+`types`. JavaScript rules refuse both.
+
+Each TypeScript rule is also given the identifier names (three letters or more) every match must contain: the
+plain identifiers of its patterns, through `all`, `ref` and relations, and only the names common to every `any`
+branch (`src/custom/typescript/words.rs`). One Aho-Corasick scan of the file's text turns off the rules whose words
+are not all there, and a file with no rule left skips the ESTree view. A file with a `\u` escape keeps every rule.
+
+With only custom rules selected, a file no custom rule of the typed pass covers is not read by that pass, so it
+gives no `!types` row.
 
 ## What runs on the engine, per tool
 
@@ -3184,6 +3206,50 @@ Three whole detectors (#2533): ComparatorIdiom (`src/java/spotbugs/comparators/m
 
 On the six comparison code bases, SARIF results for the four patterns are exact: Guava 2, MyBatis 1,
 javaparser 1, Nacos 1, commons-lang and jackson 0.
+
+### equals without hashCode
+
+Three of the patterns of FindHEmismatch (#3003, `src/java/spotbugs/equality/hashcode/`); the detector still runs
+in SpotBugs for its other patterns. Labs in `tests/fixtures/spotbugs/hashcode_equals`, `hashcode_bridges` and
+`hashcode_folds`, and the class path view case `spotbugs-visible/hash_lib`. Each looks at a class (also nested, inner, local or anonymous)
+that is not an interface, enum or record, does not declare `hashCode()` (abstract counts), gets no bridge
+`hashCode()` from javac and has no `equals` or `hashCode` that Lombok wrote. `hashCode()` comes from the nearest
+superclass that declares it; a superclass SpotBugs cannot load ends the search and counts as declaring it, and a
+superclass chain that loops (code mid-edit) is skipped.
+
+- Which `equals` a class defines: a non-abstract `equals(Object)`, or the bridge javac writes into a class the
+  source declares `public` (a protected member class gets none) whose `equals(Object)` comes from a superclass
+  that is not public, through classes that are not public either, and declares it public or protected and not
+  `final` (placed on the first line of the class declaration); else a public `equals(Self)`. A public class with
+  such a bridge counts as declaring `equals(Object)` (or `hashCode()`) for its subclasses. `equals` of another
+  type, with two parameters, static or private does not count.
+- Trivial `equals(Object)`: the only statement returns `this` compared with the argument by reference (`==` or
+  `!=`, either order, through parentheses, `!`, a cast to `Object`, or a `?:` of two literals), or an `if` on
+  such a test that returns two literals; or `return arg instanceof T` (also `(Object) arg`) without a pattern
+  variable; or a body that always returns false as javac lays it out: no conditional jump or `goto` before the
+  first `return`, which returns a value javac folds to `false` (also through a `(boolean)` cast, a `?:` on a
+  constant, a one-arm `switch` or a `final` local), and every later `return` (a `switch` case, a `catch`) ends
+  with `false` or a test javac turns into a value. javac drops tests it folds and the dead code they leave, loops
+  it never tests that return or break out, labels and `goto`s to the next instruction; a `switch` and a `catch` are
+  not jumps, but a `break` out of a `switch` case, a `try` block that goes on past its handlers and a `finally`
+  with code are. Lambdas and classes inside do not count.
+- HE_EQUALS_USE_HASHCODE: the class defines `equals` and gets `hashCode()` from `Object`. With `equals(Object)`:
+  priority 1, plus one when the class is abstract, plus one when its class file is not public (public or
+  protected member classes are; local and anonymous ones are not), plus two when the method is trivial. With only
+  `equals(Self)`: priority 2, 3 when the class file is not public. Priority 1 is level `warning`, 2 `note`; 3 is
+  hidden. On the first instruction line of the method, the method as place.
+- HE_EQUALS_NO_HASHCODE: the class defines a non-trivial `equals(Object)` (`equals(Self)` alone is not reported),
+  gets `hashCode()` from a superclass other than `Object`, is not abstract and declares an instance field that is
+  not `transient` (final counts; static fields and the outer instance do not). Not reported when that `hashCode()`
+  is `final` or its class's name starts with `java.util.Abstract` (`AbstractList`, `AbstractMap`, `AbstractSet`,
+  `AbstractMap$SimpleEntry`, ...). Priority 2, level `note`, on the first instruction line of `equals(Object)`.
+- HE_INHERITS_EQUALS_USE_HASHCODE: a concrete class that defines no `equals`, whose nearest superclass declaring
+  `equals(Object)` is abstract and below every `hashCode()` but `Object`'s. A trivial `equals` there still counts.
+  Priority 2, level `note`, on the class's first line (the line of `{` for an anonymous class), the class as place.
+
+On seven code bases built from their release jars and source jars (commons-lang 3.17.0, MyBatis 3.5.16,
+jackson-databind 2.18.2, Guava 33.3.1, commons-collections 4.4, javaparser-core 3.26.2, joda-time 2.13.0), the
+three patterns are exact: Guava 7, jackson-databind 5, the others 0.
 
 ## Names the compiler makes up
 

@@ -20,8 +20,8 @@ pub struct Shape<'t> {
 }
 
 pub fn class_shape(context: &Context, class: Node) {
-    let [equals, casts, incompatible] = super::equality::PATTERNS;
-    let wanted = [singletons::PATTERNS, clones::PATTERNS, equals, casts, incompatible, super::serial::PATTERNS, super::comparators::PATTERNS];
+    let [equals, casts, incompatible, hashes] = super::equality::PATTERNS;
+    let wanted = [singletons::PATTERNS, clones::PATTERNS, equals, casts, incompatible, hashes, super::serial::PATTERNS, super::comparators::PATTERNS];
     if !wanted.iter().any(|patterns| context.wants(patterns)) {
         return;
     }

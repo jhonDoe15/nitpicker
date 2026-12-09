@@ -1,6 +1,7 @@
 //! `no-lazy-relation-in-loop`: a lazy TypeORM relation awaited for each item a query loaded, directly
 //! (`await order.customer`, `order.customer.then(...)`, a destructured relation) or through a helper the loop
 //! passes each item to, when the query does not fetch the relation.
+use super::fix::add_relation;
 use super::queries::{QueryOrigin, is_fetched, origin_query};
 use super::relations::{helper_relation, lazy_binding, lazy_relation};
 use super::schema::{Relation, Schemas};
@@ -28,12 +29,19 @@ struct LoopItem<'v> {
     lp: Node<'v>,
 }
 
+struct Finding<'v> {
+    message: String,
+    origin: QueryOrigin<'v>,
+    relation: Relation,
+    data: Vec<(&'static str, String)>,
+}
+
 struct Check<'c, 'a, 'v> {
     types: &'c RefCell<Types>,
     schemas: Schemas,
     scopes: &'c Scopes<'a, 'v>,
     source: &'c str,
-    found: Vec<(u32, u32, String)>,
+    found: Vec<(u32, u32, Finding<'v>)>,
 }
 
 fn name_of(node: Option<Node>) -> Option<String> {
@@ -58,6 +66,10 @@ fn loop_item(site: Site) -> Option<LoopItem> {
             Some(LoopItem { declared: callback.list("params").first().copied().flatten(), iterable: callee.node("object")?, lp: callback })
         }
     }
+}
+
+fn borrowed<'d>(data: &'d [(&'static str, String)]) -> Vec<(&'static str, &'d str)> {
+    data.iter().map(|(key, value)| (*key, value.as_str())).collect()
 }
 
 fn is_iteration_call(call: Node) -> bool {
@@ -122,25 +134,38 @@ impl<'v> Check<'_, '_, 'v> {
         if member.is("Identifier") { self.destructured_relation(member) } else { None }
     }
 
-    fn relation_finding(&mut self, member: Node<'v>) -> Option<String> {
+    fn relation_finding(&mut self, member: Node<'v>) -> Option<Finding<'v>> {
         let (item, relation) = self.accessed_relation(member)?;
         let origin = self.origin(item)?;
-        let unfetched = !is_fetched(&origin, &relation.relation);
-        unfetched.then(|| interpolate(LAZY, &[("entity", &relation.entity), ("relation", &relation.relation), ("origin", &origin.label)]))
+        if is_fetched(&origin, &relation.relation) {
+            return None;
+        }
+        let data = vec![("entity", relation.entity.clone()), ("relation", relation.relation.clone()), ("origin", origin.label.clone())];
+        Some(Finding { message: interpolate(LAZY, &borrowed(&data)), origin, relation, data })
     }
 
-    fn helper_finding(&mut self, call: Node<'v>) -> Option<String> {
+    fn helper_finding(&mut self, call: Node<'v>) -> Option<Finding<'v>> {
         let (item, reference, index) = self.passed_item(call)?;
         let origin = self.origin(item)?;
         let found = helper_relation(&mut self.types.borrow_mut(), &mut self.schemas, reference, index)?;
-        let helper = &self.source[reference.start() as usize..reference.end() as usize];
-        let data = [("helper", helper), ("origin", &origin.label), ("access", &found.access), ("entity", &found.relation.entity), ("relation", &found.relation.relation)];
-        (!is_fetched(&origin, &found.relation.relation)).then(|| interpolate(LAZY_HELPER, &data))
+        if is_fetched(&origin, &found.relation.relation) {
+            return None;
+        }
+        let helper = self.source[reference.start() as usize..reference.end() as usize].to_string();
+        let relation = found.relation;
+        let data = vec![
+            ("entity", relation.entity.clone()),
+            ("relation", relation.relation.clone()),
+            ("access", found.access),
+            ("origin", origin.label.clone()),
+            ("helper", helper),
+        ];
+        Some(Finding { message: interpolate(LAZY_HELPER, &borrowed(&data)), origin, relation, data })
     }
 
-    fn report(&mut self, node: Node, message: Option<String>) {
-        if let Some(message) = message.filter(|_| !self.refused()) {
-            self.found.push((node.start(), node.end(), message));
+    fn report(&mut self, node: Node, finding: Option<Finding<'v>>) {
+        if let Some(finding) = finding.filter(|_| !self.refused()) {
+            self.found.push((node.start(), node.end(), finding));
         }
     }
 
@@ -184,7 +209,8 @@ pub fn no_lazy_relation_in_loop(context: &mut Context) {
     if refused {
         return;
     }
-    for (start, end, text) in found {
-        context.report_range(RULE, start, Some(end), text);
+    let offered: Vec<_> = found.into_iter().map(|(start, end, finding)| (start, end, add_relation(context, &finding.origin, &finding.relation, &borrowed(&finding.data)), finding.message)).collect();
+    for (start, end, fixes, message) in offered {
+        context.report_fixing(RULE, (start, Some(end)), message, &fixes);
     }
 }

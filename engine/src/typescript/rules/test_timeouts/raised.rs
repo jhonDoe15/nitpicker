@@ -143,7 +143,7 @@ pub fn check(context: &mut Context) {
                 None => found.push((node, message(true, kind, limit), Fixes::default())),
                 Some(value) if value <= 0.0 || value > limit as f64 => {
                     let edits = raised_timeout_fix(context, node).into_iter().collect::<Vec<_>>();
-                    let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "dropTimeout".into(), data: Vec::new(), edits }] };
+                    let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "dropTimeout".into(), data: None, edits }] };
                     found.push((node, message(false, kind, limit), Fixes { fix: Vec::new(), suggest }));
                 }
                 Some(_) => {}

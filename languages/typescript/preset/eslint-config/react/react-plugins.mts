@@ -14,16 +14,16 @@ import { accessibilityHints, accessibilityOptionOverrides } from './rules/access
 import {
   reactDomHints,
   reactWebApiHints,
-  reactMajorFrom,
   reactXHints,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
-import { outsideRecords } from './rules/filters/list-records.mts';
+import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
 
 type Node = MemberExpression['object'];

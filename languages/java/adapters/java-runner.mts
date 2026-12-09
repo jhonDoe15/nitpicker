@@ -109,6 +109,17 @@ export function withPitDeadline<T extends { readonly analyzerTimeoutMs: number }
   return { ...budget, pitDeadlineMs: now + analyzerMs - PIT_RESERVE_MS };
 }
 
+function snapshotOf(
+  { findings, imports, runNotes = [] }: ReturnType<typeof collectJavaReport>,
+  history: unknown,
+): JavaSnapshot {
+  return {
+    findings,
+    ...moduleImportsSection(imports, history),
+    ...(runNotes.length === 0 ? {} : { runNotes }),
+  };
+}
+
 export function analyzeJavaSnapshot(
   projectRoot: string,
   {
@@ -121,7 +132,7 @@ export function analyzeJavaSnapshot(
   }: JavaSnapshotOptions = {},
 ): JavaSnapshot {
   try {
-    const { findings, imports } = withJavaCustomRules(
+    const report = withJavaCustomRules(
       {
         headPolicy: readHeadPolicyFile(environment),
         projectRoot,
@@ -139,7 +150,7 @@ export function analyzeJavaSnapshot(
           budget: withPitDeadline(javaExecutionBudget(), environment),
         }),
     );
-    return { findings, ...moduleImportsSection(imports, policy?.history) };
+    return snapshotOf(report, policy?.history);
   } catch (error) {
     const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);
     if (compileErrors.length > 0) {

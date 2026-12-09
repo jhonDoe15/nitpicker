@@ -2,6 +2,7 @@ import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
 import {
+  engineFallbacks,
   engineSarifs,
   PROJECT_ROWS,
   projectRows,
@@ -23,6 +24,7 @@ const variants: readonly [Variant, boolean][] = [
   ['rejected', false],
   ['unparsed', true],
 ];
+const FALLBACK = /^nitpicker: the engine did not run the PMD rules, PMD runs them: \S.*\n$/;
 const builds: readonly Build[] = ['gradle', 'maven'];
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'] ?? 'mvn';
@@ -51,6 +53,7 @@ describe.skipIf(!enabled).each(builds)('a %s module with a project PMD ruleset',
 
       expect(projectRows(off.run.rows)).toEqual(PROJECT_ROWS[variant]);
       expect(engineSarifs(off.run.reports)).toEqual([]);
+      expect(engineFallbacks(off.run.reports)).toEqual([]);
     }, 180_000);
 
     it('reports the same rows with the engine on, by the route the ruleset allows', (context) => {
@@ -60,6 +63,9 @@ describe.skipIf(!enabled).each(builds)('a %s module with a project PMD ruleset',
       expect(on.rows).toEqual(off.run?.rows);
       expect(projectRows(on.rows)).toEqual(PROJECT_ROWS[variant]);
       expect(engineSarifs(on.reports)).toHaveLength(routedThroughEngine ? 1 : 0);
+      const fallbacks = engineFallbacks(on.reports);
+      expect(fallbacks).toHaveLength(routedThroughEngine ? 0 : 1);
+      expect(fallbacks.every((line) => FALLBACK.test(line))).toBe(true);
     }, 180_000);
   });
 });

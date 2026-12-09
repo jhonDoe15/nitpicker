@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { reactMajorFrom } from '../third-party-rules.mts';
+import { reactMajorFrom } from '../../../../dependency-versions/upgrade-note.mts';
 import { carriesUpgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
 import { reactProject, reactProjectReports, removeReactProject } from './react-project-lint.mts';
 

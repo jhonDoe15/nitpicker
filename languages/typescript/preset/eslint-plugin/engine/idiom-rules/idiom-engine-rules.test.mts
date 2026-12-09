@@ -15,7 +15,10 @@ function effectFact(validation: readonly string[]): Record<string, string> | und
   writeFileSync(filename, '');
   writeFileSync(policy, JSON.stringify({ libraries: { validation, logger: [] } }));
   const rule = new Map(IDIOM_ENGINE_RULES).get('effect-prefer-match');
-  return rule?.facts?.(filename, [], { root: directory, environment: { [HEAD_POLICY_ENV]: policy } });
+  return rule?.facts?.(filename, [], {
+    root: directory,
+    environment: { [HEAD_POLICY_ENV]: policy },
+  });
 }
 
 describe('facts of the idiom rules on the engine', () => {

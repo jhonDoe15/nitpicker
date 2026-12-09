@@ -2753,5 +2753,176 @@
   "The handle returned by history.listen(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => history.listen(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
   46,
   31
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  10,
+  5,
+  "this.conn caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); this.conn = attempt; try { return await attempt; } catch (error) { if (this.conn === attempt) { this.conn = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  10,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  25,
+  7,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  25,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  61,
+  5,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  61,
+  26
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  66,
+  3,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  66,
+  23
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  70,
+  34,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  70,
+  54
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  74,
+  5,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  74,
+  23
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  32,
+  1,
+  "The handle returned by subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  32,
+  20
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  38,
+  1,
+  "The handle returned by store.watchers(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  38,
+  18
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  41,
+  1,
+  "The handle returned by onReady(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  41,
+  10
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  42,
+  1,
+  "The handle returned by watchAll(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  42,
+  11
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  16,
+  1,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  16,
+  27
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  17,
+  1,
+  "The handle returned by emitter.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  17,
+  25
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  27,
+  5,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  27,
+  31
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  28,
+  5,
+  "The handle returned by emitter.subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  28,
+  32
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  30,
+  5,
+  "The handle returned by this.other.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  30,
+  34
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  45,
+  5,
+  "The handle returned by emitter?.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  45,
+  30
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  14,
+  3,
+  "`await reportJob` waits here for work started earlier, but its result is first used after independent work that starts at `const names = await listNames();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  14,
+  34
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  22,
+  3,
+  "`await job` waits here for work started earlier, but its result is first used after independent work that starts at `cleanup();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  22,
+  28
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  32,
+  5,
+  "`await this.job` waits here for work started earlier, but its result is first used after independent work that starts at `const names = await listNames();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  32,
+  35
  ]
 ]

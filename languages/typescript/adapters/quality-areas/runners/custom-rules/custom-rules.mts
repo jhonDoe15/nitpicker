@@ -9,9 +9,14 @@ import {
   customRuleFiles,
   missingFromSnapshot,
 } from '../../../../../../shared/custom-rules/rule-files.mts';
+import { isFile } from '../../../../../../shared/filesystem.mts';
+import { nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { customFindings, type Finding as RuleFinding } from '../../../../../../shared/custom-rules/findings.mts';
+import {
+  customFindings,
+  type Finding as RuleFinding,
+} from '../../../../../../shared/custom-rules/findings.mts';
 import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 import { listRules } from './rule-list.mts';
 import { typescriptRows } from './engine-passes.mts';
@@ -45,7 +50,11 @@ function requiredEngine(options: QualityAreaOptions, sources: readonly string[])
 /** The rule that notes `java` rules the run leaves out because the project disables the Java analyzer. */
 export const JAVA_RULES_NOT_RUN_RULE = 'custom-rules/java-rules-not-run';
 
-function javaNotes(analyzerName: string, rules: readonly RuleHeader[], facts: unknown): RuleFinding[] {
+function javaNotes(
+  analyzerName: string,
+  rules: readonly RuleHeader[],
+  facts: unknown,
+): RuleFinding[] {
   const java = rules.filter(({ language }) => language === JAVA);
   if (java.length === 0 || fieldOf(facts, 'javaAnalyzer') === true) {
     return [];
@@ -80,12 +89,16 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
   const rulesRoot = options.projectPolicyRoot;
   const binary = requiredEngine(options, sources);
   checkSnapshot(options, sources);
+  const compiler = nativeCompilerPath();
   const rules = listRules({
     binary,
     root: rulesRoot,
     sources,
     languages: languages.length === 0 ? TYPESCRIPT_LANGUAGES : languages,
+    ...(compiler === undefined ? {} : { compiler }),
   });
+  const project = path.join(options.projectRoot, 'tsconfig.json');
+  const types = compiler === undefined || !isFile(project) ? undefined : { compiler, project };
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
   try {
     const pass = {
@@ -94,6 +107,7 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
       directory,
       ruleSources: sources.map((source) => path.join(rulesRoot, source)),
       rules: rules.filter(({ language }) => language !== JAVA),
+      ...(types === undefined ? {} : { types }),
     };
     const rows = typescriptRows(pass, () => readLayout().projectCodeFiles(options.projectRoot));
     return [

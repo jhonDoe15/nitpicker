@@ -35,7 +35,7 @@ import {
   findingsOf,
   trackedFindingsOf,
 } from './typed/java-values.mts';
-import type { JavaRunOptions } from './typed/java-run-options.mts';
+import type { JavaReport, JavaRunOptions } from './typed/java-run-options.mts';
 import type { TrackedFinding } from '../../../core/diff/comparison/model/finding-types.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
 
@@ -81,7 +81,11 @@ export function collectJavaFindings(
 export function collectJavaReport(
   root: string,
   options: JavaRunOptions = {},
-): { readonly findings: readonly TrackedFinding[]; readonly imports: unknown } {
+): {
+  readonly findings: readonly TrackedFinding[];
+  readonly imports: unknown;
+  readonly runNotes?: JavaReport['runNotes'];
+} {
   const projectRoot = path.resolve(root);
   const plan = mutationPlanOf(projectRoot, withChangedFiles(options, projectRoot));
   const built = buildFindings(projectRoot, plan.options);
@@ -121,6 +125,7 @@ export function collectJavaReport(
       snapshot,
     }),
     imports,
+    runNotes: built.runNotes,
   };
 }
 

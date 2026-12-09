@@ -4,7 +4,8 @@ use super::Edit;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::comments::api_node::token_after;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::syntax::js_number;
 use crate::typescript::strings::is_space;
 
 /// `hasCommentIn`: a comment overlaps `start..end`.
@@ -84,7 +85,18 @@ pub fn appending_argument(context: &Context, call: Node, text: &str) -> Option<E
     Some(Edit::insert(closing, text))
 }
 
-/// `keyName`: a non-computed property's key as a string.
+fn bigint_text(digits: &str) -> String {
+    let digits = digits.replace('_', "");
+    let radix = match digits.get(..2).map(str::to_ascii_lowercase).as_deref() {
+        Some("0x") => 16,
+        Some("0o") => 8,
+        Some("0b") => 2,
+        _ => return digits,
+    };
+    u128::from_str_radix(&digits[2..], radix).map_or(digits, |value| value.to_string())
+}
+
+/// `keyName`: a non-computed property's key as `String(key.value)` gives it.
 pub fn key_name(property: Node) -> Option<String> {
     if !property.is("Property") || property.flag("computed") {
         return None;
@@ -93,7 +105,13 @@ pub fn key_name(property: Node) -> Option<String> {
     if key.is("Identifier") {
         return key.name().map(|name| name.into_owned());
     }
-    key.text("value").map(|value| value.into_owned()).or_else(|| key.text("raw").map(|raw| raw.into_owned()))
+    if let Some(bigint) = key.text("bigint") {
+        return Some(bigint_text(&bigint));
+    }
+    match key.get("value") {
+        Value::Number(number) => Some(js_number(number)),
+        _ => key.text("value").map(|value| value.into_owned()).or_else(|| key.text("raw").map(|raw| raw.into_owned())),
+    }
 }
 
 /// `isPlainObject` without spreads: an object literal of plain `key: value` and method entries.

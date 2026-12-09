@@ -42,6 +42,6 @@ fn http_timeout_fix(context: &Context, call: Node, found: &Found) -> Option<Edit
 /// The `addTimeout` suggestion, when the call takes one.
 pub fn timeout_suggestion(context: &Context, call: Node, found: &Found) -> Fixes {
     let edit = http_timeout_fix(context, call, found);
-    let suggest = edit.map(|edit| Suggestion { message_id: "addTimeout".into(), data: vec![("ms".into(), Datum::Text(TIMEOUT_MS.into()))], edits: vec![edit] });
+    let suggest = edit.map(|edit| Suggestion { message_id: "addTimeout".into(), data: Some(vec![("ms".into(), Datum::Text(TIMEOUT_MS.into()))]), edits: vec![edit] });
     Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
 }

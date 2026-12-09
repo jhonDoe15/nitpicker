@@ -230,3 +230,27 @@ fn cycle(define: &[(String, Matcher)]) -> Option<Vec<String>> {
     let mut done = Vec::new();
     define.iter().find_map(|(name, _)| visit(name, define, &mut Vec::new(), &mut done))
 }
+
+impl Rule {
+    /// Whether a matcher of the rule asks for the node's type, so that a TypeScript rule runs in the typed pass.
+    pub fn needs_types(&self) -> bool {
+        let defined = self.define.iter().chain(&self.constraints).map(|(_, matcher)| matcher);
+        std::iter::once(&self.matcher).chain(defined).any(asks_types)
+    }
+}
+
+fn asks_types(matcher: &Matcher) -> bool {
+    match matcher {
+        Matcher::Type { .. } => true,
+        Matcher::All(list) | Matcher::Any(list) => list.iter().any(asks_types),
+        Matcher::Not(inner) => asks_types(inner),
+        Matcher::Relation(_, related) => {
+            let stop = match &related.stop {
+                super::matcher::Stop::At(inner) => asks_types(inner),
+                _ => false,
+            };
+            stop || related.matcher.as_ref().is_some_and(asks_types)
+        }
+        _ => false,
+    }
+}
