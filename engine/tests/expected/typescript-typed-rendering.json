@@ -104,44 +104,89 @@
    "react-x/no-leaked-conditional-rendering",
    49,
    8,
-   "Potential leaked value flag && count that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value NAN_TEXT that might cause unintentionally rendered values or rendering crashes.",
    49,
-   21
+   16
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
    50,
-   15,
-   "Potential leaked value count that might cause unintentionally rendered values or rendering crashes.",
-   50,
-   20
-  ],
-  [
-   "src/rendering.tsx",
-   "react-x/no-leaked-conditional-rendering",
-   51,
    9,
-   "Potential leaked value count as number that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value 'Na' + 'N' that might cause unintentionally rendered values or rendering crashes.",
+   50,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
    51,
-   24
+   8,
+   "Potential leaked value `N${'a'}N` that might cause unintentionally rendered values or rendering crashes.",
+   51,
+   18
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
    52,
    8,
-   "Potential leaked value count! that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value String(NaN) that might cause unintentionally rendered values or rendering crashes.",
    52,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   54,
+   9,
+   "Potential leaked value 0 / 0 + '' that might cause unintentionally rendered values or rendering crashes.",
+   54,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   55,
+   8,
+   "Potential leaked value flag && count that might cause unintentionally rendered values or rendering crashes.",
+   55,
+   21
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   56,
+   15,
+   "Potential leaked value count that might cause unintentionally rendered values or rendering crashes.",
+   56,
+   20
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   57,
+   9,
+   "Potential leaked value count as number that might cause unintentionally rendered values or rendering crashes.",
+   57,
+   24
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   58,
+   8,
+   "Potential leaked value count! that might cause unintentionally rendered values or rendering crashes.",
+   58,
    14
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
-   61,
+   67,
    14,
    "Potential leaked value value that might cause unintentionally rendered values or rendering crashes.",
-   61,
+   67,
    19
   ]
  ],
@@ -277,44 +322,98 @@
    "react-x/no-leaked-conditional-rendering",
    49,
    8,
-   "Potential leaked value flag && count that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value NAN_TEXT that might cause unintentionally rendered values or rendering crashes.",
    49,
-   21
+   16
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
    50,
-   15,
-   "Potential leaked value count that might cause unintentionally rendered values or rendering crashes.",
-   50,
-   20
-  ],
-  [
-   "src/rendering.tsx",
-   "react-x/no-leaked-conditional-rendering",
-   51,
    9,
-   "Potential leaked value count as number that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value 'Na' + 'N' that might cause unintentionally rendered values or rendering crashes.",
+   50,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
    51,
-   24
+   8,
+   "Potential leaked value `N${'a'}N` that might cause unintentionally rendered values or rendering crashes.",
+   51,
+   18
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
    52,
    8,
-   "Potential leaked value count! that might cause unintentionally rendered values or rendering crashes.",
+   "Potential leaked value String(NaN) that might cause unintentionally rendered values or rendering crashes.",
    52,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   53,
+   8,
+   "Potential leaked value nanLater that might cause unintentionally rendered values or rendering crashes.",
+   53,
+   16
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   54,
+   9,
+   "Potential leaked value 0 / 0 + '' that might cause unintentionally rendered values or rendering crashes.",
+   54,
+   19
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   55,
+   8,
+   "Potential leaked value flag && count that might cause unintentionally rendered values or rendering crashes.",
+   55,
+   21
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   56,
+   15,
+   "Potential leaked value count that might cause unintentionally rendered values or rendering crashes.",
+   56,
+   20
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   57,
+   9,
+   "Potential leaked value count as number that might cause unintentionally rendered values or rendering crashes.",
+   57,
+   24
+  ],
+  [
+   "src/rendering.tsx",
+   "react-x/no-leaked-conditional-rendering",
+   58,
+   8,
+   "Potential leaked value count! that might cause unintentionally rendered values or rendering crashes.",
+   58,
    14
   ],
   [
    "src/rendering.tsx",
    "react-x/no-leaked-conditional-rendering",
-   61,
+   67,
    14,
    "Potential leaked value value that might cause unintentionally rendered values or rendering crashes.",
-   61,
+   67,
    19
   ]
  ]
