@@ -1,0 +1,174 @@
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
+import { analyzeRustSnapshot, runRustCli } from './rust-runner.mts';
+import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
+import type { ProcessResult, Spawn } from './rust-types.mts';
+
+const temporaryRoot = temporaryRootMaker('rust-runner-');
+
+function project(): string {
+  const root = temporaryRoot();
+  writeFiles(root, { 'src/lib.rs': 'pub fn a() -> i32 {\n    b().unwrap()\n}\n' });
+  return root;
+}
+
+function result(stdout: string, status = 0, stderr = ''): ProcessResult {
+  return { stdout, stderr, status };
+}
+
+function fakeCargo(root: string, outputs: Readonly<Record<string, ProcessResult>>) {
+  const calls: { args: readonly string[]; env: unknown }[] = [];
+  const spawn: Spawn = (_program, args, options) => {
+    calls.push({ args, env: options.env });
+    return outputs[args[0] ?? ''] ?? result('');
+  };
+  return { spawn, calls, environment: { XDG_CACHE_HOME: path.join(root, '.cache') } };
+}
+
+describe('analyzeRustSnapshot', () => {
+  it('turns the format check and the clippy build into findings', () => {
+    const root = project();
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      fmt: result(`${root}/src/lib.rs\n`, 1),
+      clippy: result(
+        compilerMessage({
+          level: 'warning',
+          code: 'clippy::unwrap_used',
+          text: 'used `unwrap()` on a `Result` value',
+          spans: [{ file: 'src/lib.rs', line: 2 }],
+        }),
+      ),
+    });
+
+    const { findings } = analyzeRustSnapshot({ projectRoot: root, ...cargo });
+
+    expect(findings.map(({ tool, rule, path: file }) => `${tool}/${rule} ${file}`)).toEqual([
+      'rustfmt/format src/lib.rs',
+      'clippy/unwrap_used src/lib.rs',
+    ]);
+    expect(cargo.calls.map(({ args }) => args.slice(0, 3).join(' '))).toEqual([
+      'metadata --no-deps --format-version',
+      'fmt --all --check',
+      'clippy --workspace --all-targets',
+    ]);
+    expect(JSON.stringify(cargo.calls[2]?.env)).toContain(path.join(root, '.cache', 'nitpicker'));
+  });
+
+  it('builds where the project points CARGO_TARGET_DIR', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: cargo.spawn,
+      environment: { CARGO_TARGET_DIR: 'build/cargo' },
+    });
+
+    expect(JSON.stringify(cargo.calls[0]?.env)).toContain(
+      path.join(root, 'build/cargo/nitpicker/head'),
+    );
+  });
+
+  it('applies the exceptions of the config to the lint findings', () => {
+    const root = project();
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      clippy: result(
+        compilerMessage({
+          level: 'warning',
+          code: 'clippy::unwrap_used',
+          text: 'used `unwrap()`',
+          spans: [{ file: 'src/lib.rs', line: 2 }],
+        }),
+      ),
+    });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      policy: {
+        exceptions: [{ rule: 'clippy/unwrap_used', paths: ['src/lib.rs'] }],
+      },
+    });
+
+    expect(findings).toEqual([]);
+  });
+
+  it('reports a failed step as a tool error with the command to fix it', () => {
+    const root = project();
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      clippy: result('', 1, 'error: no such command: `clippy`\n'),
+    });
+
+    const { findings } = analyzeRustSnapshot({ projectRoot: root, ...cargo });
+
+    expect(findings.map(({ tool, rule, classification }) => [tool, rule, classification])).toEqual([
+      ['rust', 'cargo-clippy-failed', 'tool-error'],
+    ]);
+    expect(findings[0]?.message).toMatch(
+      /^cargo clippy is not installed .*`rustup component add clippy`$/u,
+    );
+  });
+
+  it('fails a format check that rustup refused and a build that failed outside the project', () => {
+    const root = project();
+    const warning = compilerMessage({
+      level: 'warning',
+      code: 'clippy::unwrap_used',
+      text: 'used `unwrap()`',
+      spans: [{ file: 'src/lib.rs', line: 2 }],
+    });
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      fmt: result('', 1, "error: 'cargo-fmt' is not installed for the toolchain 'stable'\n"),
+      clippy: result(warning, 101),
+    });
+
+    const { findings } = analyzeRustSnapshot({ projectRoot: root, ...cargo });
+
+    expect(findings.map(({ rule }) => rule).toSorted()).toEqual([
+      'cargo-clippy-failed',
+      'cargo-fmt-failed',
+    ]);
+  });
+
+  it('names a missing cargo', () => {
+    const root = project();
+    const missing: Spawn = () => ({
+      stdout: '',
+      stderr: '',
+      status: null,
+      error: Object.assign(new Error('spawn cargo ENOENT'), { code: 'ENOENT' }),
+    });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: missing,
+      environment: {},
+    });
+
+    expect(findings.map(({ rule, message }) => `${rule}: ${message.slice(0, 31)}`)).toEqual([
+      'cargo-metadata-failed: cargo was not found on the PATH',
+    ]);
+  });
+});
+
+describe('runRustCli', () => {
+  it('needs a project root', () => {
+    const errors: string[] = [];
+    const code = runRustCli({
+      commandArguments: [],
+      stdout: { write: () => true },
+      stderr: { write: (text) => errors.push(text) },
+      environment: {},
+    });
+
+    expect(code).toBe(2);
+    const usage =
+      'Rust analyzer failed: Usage: nitpicker rust-analysis --project-root <directory> ';
+    expect(errors.join('').startsWith(usage)).toBe(true);
+  });
+});

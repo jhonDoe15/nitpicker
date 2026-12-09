@@ -76,6 +76,7 @@ const LANGUAGE_SOURCES: Readonly<Record<string, readonly string[]>> = {
   java: ['languages/java'],
   kotlin: ['languages/java'],
   go: ['languages/go'],
+  rust: ['languages/rust'],
 };
 const EVERY_LANGUAGE_SOURCES: readonly string[] = ['shared/hygiene', 'shared/history'];
 const FACT_EVALUATOR = 'shared/rules/facts/evaluate.mts';

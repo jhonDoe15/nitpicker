@@ -25,8 +25,8 @@ describe('parseAreas', () => {
   });
 
   it('refuses a suite that is no language and a review of an unknown kind', () => {
-    expect(() => parseAreas({ ...EMPTY, setupFiles: { 'scripts/setup.mts': ['rust'] } })).toThrow(
-      new Error('scripts/ci/test-areas.json: rust is not a language'),
+    expect(() => parseAreas({ ...EMPTY, setupFiles: { 'scripts/setup.mts': ['swift'] } })).toThrow(
+      new Error('scripts/ci/test-areas.json: swift is not a language'),
     );
     expect(() =>
       parseAreas({

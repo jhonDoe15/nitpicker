@@ -13,6 +13,7 @@ import {
   exceptionDefinitions,
   exceptionList,
   goRestriction,
+  rustRestriction,
   javaRestriction,
   kotlinRestriction,
   pathProblemRestriction,
@@ -51,7 +52,7 @@ const TOP_LEVEL: SchemaTable = {
     not: { enum: HEAD_NAMES },
   },
   preset: enumeration(
-    'The preset; typescript when absent. Java, Kotlin, Python and Go are never detected.',
+    'The preset; typescript when absent. Java, Kotlin, Python, Go and Rust are never detected.',
     SUPPORTED_PRESETS,
   ),
   disable: stringArray(
@@ -172,6 +173,7 @@ const RULE_RESTRICTIONS: SchemaTable = {
   java: javaRestriction,
   kotlin: kotlinRestriction,
   go: goRestriction,
+  rust: rustRestriction,
 };
 
 function exceptionsFor(preset: string): JsonSchema {

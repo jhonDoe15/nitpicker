@@ -1,0 +1,91 @@
+---
+name: nitpicker-rust
+description: Use before writing or changing Rust code in a project that runs nitpicker with the rust preset, so the code follows nitpicker's one allowed style and passes `npx nitpicker` on the first run.
+---
+
+# nitpicker for Rust
+
+Written for nitpicker 0.1.0-rc.4. If `npx nitpicker --version` prints another version, reinstall
+this skill with the command `npx nitpicker init` prints.
+
+nitpicker allows one way to write each construct. Write it that way from the start; the gate is a
+backstop. It fails only on findings your change adds, so leave code the task doesn't need alone.
+
+If your change edits a function, type, file or module that existed before it, read
+[editing-existing-code.md](editing-existing-code.md) before you edit.
+
+## Check one file or folder
+
+To look at one file or folder, for example before you change it, pass its path: `npx nitpicker --all
+src/orders` lists every finding in it, and `npx nitpicker src/orders/order.rs` gates only your
+change to that file. Paths are read from the current folder. The analysis still covers the whole
+project, so it takes as long as a full run; finish with the plain run below.
+
+## Finish with the gate
+
+`--analyzer <name>` runs one analyzer only, which is faster still. A run narrowed with `--quick` or
+`--analyzer` is never a pass: finish with the full run below, without them. To focus on one kind of
+finding, add `--label <label>` (repeatable; `performance`, `bug`, `simplification`,
+`maintainability` and more, `npx nitpicker --help` lists them): it runs only the checks that can
+report it and lists only those findings. A focused run is never a pass either: the summary says
+`Only findings labeled ...`; finish without `--label`.
+
+1. Run the project's tests: `cargo test --workspace`. The gate does not run them yet.
+2. When the change is complete, run `npx nitpicker --fix` as a background command you wait on,
+   without a pipe: you need its exit code. Wait for it: do not start a second run or kill it. It
+   first formats the changed `.rs` files with rustfmt and the project's `rustfmt.toml`, and lists
+   the rewritten ones under "Fixed files:". Then it runs `cargo fmt --check`, one `cargo clippy`
+   build with the preset's lint set and its own file limits on the merge base and on head with the
+   toolchain on the `PATH`. It takes minutes and prints a progress line for each slow analyzer.
+3. Act on the exit code:
+   - 0: done, unless you narrowed the run with `--analyzer` or `--label`: the summary then says
+     `Ran only: ...`, `Only findings labeled ...` or names the skipped checks, and you run the gate
+     again without them before you finish.
+   - 1: fix the failing tests the summary leads with, every new finding (printed as
+     `<tool>/<rule> <path>:<line>`) and any tool error listed below them. Re-read the files `--fix`
+     changed before editing them. Then rerun.
+   - 2: no new findings, but a tool failed. Fix the cause it names (usually `cargo metadata` failing
+     on a broken `Cargo.toml`, or clippy or rustfmt missing (`rustup component add clippy rustfmt`))
+     and rerun. Exit 2 is never a pass. If it says another run is in progress, wait for that run;
+     never kill it. When the message links to
+     [troubleshooting](https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md),
+     the fix is there.
+
+   If the console output is cut off, read `reports/quality/diff/report.txt`, then
+   `new-findings.json` and `tool-errors.json` in the same folder.
+
+   A note such as `Note: 1 existing lint finding in edited code (not failing, no more than before)`
+   or a "Touched, still over limit" list names held findings in code you edited. It never fails the
+   run: leave that code alone.
+
+4. Never suppress: no `#[allow(...)]` added to get past a finding (one that is right needs
+   `reason = "..."` and a human's yes), `#![allow]` on a crate or module, `#[cfg(test)]` around
+   production code, config `exclude`/`exceptions`, legacy entries, or weakened tests (`#[ignore]`
+   added to get past a failure). If a finding seems wrong, stop and ask.
+5. Code that is right despite a rule: a finding message may end with the `exceptions` entry that
+   would accept it (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`).
+   That entry is for a human reviewer. Never add one, and never fill in its `reason`, to get past
+   the gate: stop and ask a human, and quote the finding with its entry.
+
+Before you change code other crates use, or fix a bug, read
+[beyond-the-gate.md](beyond-the-gate.md).
+
+To learn why a rule is on and what form it allows before you write or change code, run
+`npx nitpicker explain <tool/rule>` with the name a finding prints, or read the
+[rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md).
+`npx nitpicker rules` lists the rules of this project's preset.
+
+## Write it this way
+
+- The gate runs clippy with `clippy::all` and `clippy::pedantic` (minus the formatting-only lints)
+  on the command line, over the project's own `[lints]` table. Write code that is clean under both.
+- Outside tests, no `.unwrap()` or `.expect(...)`: return a `Result` and use `?`, or handle the
+  `None`/`Err` case. Inside `#[cfg(test)]` modules, `#[test]` functions and `tests/` they are fine.
+- No `println!`, `eprintln!` or `print!` outside the root file of a binary, an example or
+  `build.rs`: return the text, or write to a `Write` the caller passes in.
+- No `dbg!`, `todo!`, `std::mem::forget`, and no `let _ = f();` on a `#[must_use]` value.
+- An `#[allow(...)]` needs `reason = "..."`, and only a human may add one.
+- Files: at most 300 production lines (tests in the same file count separately, 500 in total), 120
+  characters a line, 6 `.rs` files directly in a folder. Split a long file into a module folder.
+- A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
+  build.

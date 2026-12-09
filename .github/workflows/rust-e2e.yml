@@ -1,0 +1,149 @@
+name: rust-e2e
+
+on:
+  push:
+    branches: [main, integration]
+    paths:
+      - 'core/**'
+      - 'shared/**'
+      - 'languages/rust/**'
+      - 'languages/java/adapters/**'
+      - 'languages/go/adapters/e2e/test-support/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vitest.config.mts'
+      - 'scripts/test-shards/**'
+      - 'evals/**/*.test.mjs'
+      - 'evals/**/*.test.mts'
+      - 'scripts/ci/**'
+      - '.github/workflows/rust-e2e.yml'
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+# A newer run on the same pull request cancels the older one. On main a started
+# run finishes, and a newer push replaces a run that is still waiting.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref_name || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/integration' }}
+
+jobs:
+  # On a pull request, the jobs below run only the test files of this suite that the change can
+  # affect (scripts/ci/affected-tests.mts, CONTRIBUTING.md), and only the shards that hold one. A
+  # pull request that affects none skips them. Other runs, a `run-all-ci` label and changes that
+  # cannot be listed or selected check everything.
+  changes:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      files: ${{ steps.select.outputs.files }}
+      shards: ${{ steps.select.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        uses: actions/github-script@v8.0.0
+        with:
+          script: |
+            const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
+            await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/rust-e2e.yml', suite: 'rust', shards: 1 });
+
+  rust-shard:
+    name: rust shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    env:
+      # A shard that holds none of the selected files still runs, so the job names stay the same,
+      # but its steps are skipped.
+      SHARD_RUNS: ${{ contains(fromJSON(needs.changes.outputs.shards), matrix.shard) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        if: env.SHARD_RUNS == 'true'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+        if: env.SHARD_RUNS == 'true'
+      # The suite runs cargo, clippy and rustfmt from the PATH.
+      - name: Install the Rust toolchain with clippy and rustfmt
+        if: env.SHARD_RUNS == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - name: Write the test selection
+        if: env.SHARD_RUNS == 'true'
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
+          fi
+      - run: npm run test:rust -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/rust-e2e/shard-${{ matrix.shard }}.json
+        if: env.SHARD_RUNS == 'true'
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.SHARD_RUNS == 'true'
+        with:
+          name: rust-e2e-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: reports/rust-e2e/
+          if-no-files-found: warn
+
+  # Lists the suite without running Rust: test:rust must select every case its E2E flag enables, and the
+  # timing profile and the matrix above must split those files with none missing or repeated.
+  rust-shard-plan:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Verify the shard plan of the selection
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+          SHARDS: ${{ needs.changes.outputs.shards }}
+        run: |
+          if [ -n "$FILES" ]; then
+            printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
+            node scripts/test-shards/verify-e2e-shards.mts rust --selection "$RUNNER_TEMP/selection.json"
+          else
+            node scripts/test-shards/verify-e2e-shards.mts rust
+          fi
+
+  rust-e2e:
+    if: ${{ always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
+    needs: [changes, rust-shard-plan, rust-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every Rust end-to-end shard and the shard plan passed, or the selection skipped them
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.run }}
+          PLAN: ${{ needs.rust-shard-plan.result }}
+          RESULT: ${{ needs.rust-shard.result }}
+        run: |
+          test "$CHANGES" = success
+          if [ "$RUN" = false ]; then exit 0; fi
+          test "$PLAN" = success && test "$RESULT" = success

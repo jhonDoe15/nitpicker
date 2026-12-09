@@ -42,6 +42,7 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
       python: true,
       kotlin: true,
       go: GO_DESIGN_RULES.has(rule),
+      rust: false,
     },
   ]),
 );

@@ -1,5 +1,6 @@
 import { containedPath as untypedContainedPath } from '../../tool-steps/paths/contained-path.mts';
 import {
+  attemptFixStep as untypedAttemptFixStep,
   fixerError as untypedFixerError,
   fixSpawn as untypedFixSpawn,
   runFixCommand as untypedRunFixCommand,
@@ -63,6 +64,10 @@ type PlannedText = {
 export type { Bytes, FixCommandResult, FixSpawn, FormatOutcome };
 
 export const containedPath: (root: string, name: string) => string = untypedContainedPath;
+export const attemptFixStep: (
+  tool: string,
+  step: () => string[],
+) => { toolErrors: unknown[]; notes: string[] } = untypedAttemptFixStep;
 export const fixerError: (
   tool: string,
   error: unknown,
