@@ -4250,5 +4250,440 @@
    142,
    ""
   ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/no-comments",
+  34,
+  56,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  34,
+  63,
+  null,
+  [
+   2247,
+   2255,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/no-comments",
+  35,
+  61,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  35,
+  68,
+  null,
+  [
+   2322,
+   2330,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  10,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  10,
+  69,
+  null,
+  [
+   538,
+   538,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  14,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  14,
+  80
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  16,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  16,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  17,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  17,
+  76
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  20,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  20,
+  58
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  28,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  28,
+  62,
+  null,
+  [
+   1784,
+   1784,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  29,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  29,
+  64,
+  null,
+  [
+   1894,
+   1894,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  30,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  30,
+  63,
+  null,
+  [
+   1961,
+   1961,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  31,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  31,
+  64,
+  null,
+  [
+   2031,
+   2031,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  32,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  32,
+  79
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  33,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  33,
+  64
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  34,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  34,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  35,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  35,
+  70,
+  null,
+  [
+   2321,
+   2321,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  36,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  36,
+  74
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  37,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  37,
+  71
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  38,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  38,
+  67
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  39,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  39,
+  62,
+  null,
+  [
+   2623,
+   2623,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  41,
+  19,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  41,
+  38,
+  null,
+  [
+   2718,
+   2720,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  42,
+  20,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  42,
+  39,
+  null,
+  [
+   2761,
+   2763,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  46,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  46,
+  52,
+  null,
+  [
+   2885,
+   2885,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  6,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  6,
+  70,
+  null,
+  [
+   261,
+   261,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  60,
+  2,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  62,
+  3,
+  null,
+  [
+   3557,
+   3557,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  7,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  7,
+  56,
+  null,
+  [
+   322,
+   324,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  8,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  8,
+  67,
+  null,
+  [
+   394,
+   394,
+   ", lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  9,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  9,
+  65,
+  null,
+  [
+   464,
+   464,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  3,
+  2,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  4,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  4,
+  37,
+  null,
+  [
+   87,
+   89,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/03.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  1,
+  46,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
  ]
 ]

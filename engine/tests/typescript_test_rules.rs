@@ -8,7 +8,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 27] = [
+const RULES: [&str; 28] = [
     "bounded-container-teardown",
     "container-pause-requires-finally-unpause",
     "hermetic-git-in-tests",
@@ -36,6 +36,7 @@ const RULES: [&str; 27] = [
     "no-unpinned-assertion",
     "no-weak-assertion",
     "no-worker-state-in-concurrent-tests",
+    "test-tsconfig-pins-lib-and-types",
 ];
 /// Its files are named as the rule would see them relative to the project: the caller gives that path as a setting.
 const PATH_RULE: &str = "no-test-helpers-in-source";

@@ -119,4 +119,5 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       }),
     },
   ],
+  ['test-tsconfig-pins-lib-and-types', {}],
 ];
