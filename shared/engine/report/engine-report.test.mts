@@ -48,6 +48,24 @@ describe('the findings report of typescript-lint', () => {
     ]);
   });
 
+  it('names the reason of a hand-back that has no detail, and the rules of one not answered', () => {
+    const handBacks = [
+      { file: 'd.ts', rules: ['*'], reason: 'no-types' },
+      { file: 'e.ts', rules: ['a', 'b'], reason: 'not-answered' },
+    ];
+
+    expect(lintRows({ ...report, findings: [], handBacks })).toStrictEqual([
+      ['d.ts', '!types', 1, 1, 'no-types'],
+      ['e.ts', '_HandBack', 1, 1, 'a,b'],
+    ]);
+  });
+
+  it('refuses a report of another schema version', () => {
+    expect(() => isEngineReport({ schemaVersion: 2 })).toThrow(
+      new TypeError('nitpicker-engine wrote a report of schemaVersion 2, not 1'),
+    );
+  });
+
   it('leaves the rows of --format legacy as they are', () => {
     const rows = [['a.ts', 'no-var', 1, 1, 'var']];
 

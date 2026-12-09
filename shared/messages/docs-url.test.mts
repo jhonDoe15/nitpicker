@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, textOf } from '../values/readers.mts';
-import { docsRef, docsRootUrl, docsUrl } from './docs-url.mts';
+import { docsRef, docsRootUrl, docsUrl, docsUrlAt } from './docs-url.mts';
 
 function repositoryUrl(): string {
   try {
@@ -79,6 +79,10 @@ describe('docsUrl', () => {
 
   it('adds no fragment for an empty anchor', () => {
     expect(docsUrl('docs/usage.md', '')).toBe(docsUrl('docs/usage.md'));
+  });
+
+  it('gives no link when the repository has no known root', () => {
+    expect(docsUrlAt(undefined, 'docs/usage.md')).toBeUndefined();
   });
 
   it('builds the link on a root that the caller computed once', () => {

@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
+import { neutralGit } from './git-command.mts';
+import { listFolder } from './repository-listing.mts';
 import { projectFilePaths } from './project-files.mts';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
 import {
@@ -9,7 +11,7 @@ import {
   useProjectFixtures,
 } from '../../core/diff/git/test-support/projects/project-fixtures.mts';
 
-const { temporaryRoot, gitProject, tracedGit } = useProjectFixtures();
+const { temporaryRoot, gitProject, outsideGit, tracedGit } = useProjectFixtures();
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -235,5 +237,41 @@ describe('the listing of a repository', () => {
       'src/deep/b.mjs',
       'src/new.mjs',
     ]);
+  });
+});
+
+describe('neutralGit', () => {
+  it('names the signal when git is killed instead of exiting', () => {
+    const directory = temporaryRoot();
+
+    expect(() => neutralGit(directory, ['-c', 'alias.die=!kill -KILL $PPID', 'die'])).toThrow(
+      `git -c failed in ${directory} (SIGKILL):`,
+    );
+  });
+});
+
+describe('the listing of a repository in an unusual state', () => {
+  it('lists a file with unresolved merge stages once', () => {
+    const root = gitProject({ 'f.txt': 'base\n' });
+    const blob = fixtureGit(root, ['hash-object', '-w', 'f.txt']).trim();
+    const input = ['1', '2', '3'].map((stage) => `100644 ${blob} ${stage}\tf.txt\n`).join('');
+    fixtureGit(root, ['update-index', '--index-info'], { input });
+
+    expect(projectFilePaths(root)).toEqual(['f.txt']);
+  });
+
+  it('lists nothing of a folder outside a repository', () => {
+    expect(listFolder(outsideGit({ 'a/b.txt': '' }), 'a')).toBeUndefined();
+  });
+
+  it('skips a registered submodule whose checkout is not a repository', () => {
+    const root = gitProject({
+      'a.txt': '',
+      '.gitmodules': '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n',
+      'sub/.git': 'gitdir: /nonexistent\n',
+      'sub/x.txt': '',
+    });
+
+    expect(projectFilePaths(root)).toEqual(['.gitmodules', 'a.txt']);
   });
 });

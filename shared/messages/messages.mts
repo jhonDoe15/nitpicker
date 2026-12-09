@@ -19,8 +19,8 @@ const ALLOWED_SPAN = /\u27E6([^\u27E7]*)\u27E7/gu;
 
 export function listNames(names: readonly string[]): string {
   return names.length > 1
-    ? `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
-    : (names[0] ?? '');
+    ? `${names.slice(0, -1).join(', ')} and ${names.slice(-1).join('')}`
+    : names.join('');
 }
 
 export function allowedForm(text: string): string {

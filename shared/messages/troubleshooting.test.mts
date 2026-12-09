@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../values/readers.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
@@ -239,5 +239,21 @@ describe('the message helpers', () => {
     );
     expect(helpers.troubleshootingSentence('tests-fail')).toBeUndefined();
     expect(helpers.toolErrorHelpLine(['Build failed'])).toBeUndefined();
+  });
+});
+
+describe('the message helpers when the repository has no documentation root', () => {
+  it('print the messages without a link', async () => {
+    vi.resetModules();
+    vi.doMock('./docs-url.mts', () => ({ docsUrl: () => undefined }));
+    try {
+      const helpers = await import('./troubleshooting.mts');
+
+      expect(helpers.troubleshootingSentence('tests-fail')).toBeUndefined();
+      expect(helpers.withTroubleshooting('Tests fail', 'tests-fail')).toBe('Tests fail');
+    } finally {
+      vi.doUnmock('./docs-url.mts');
+      vi.resetModules();
+    }
   });
 });

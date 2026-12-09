@@ -4,12 +4,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { engineCandidates, engineReadsJdk, findEngine } from './engine-binary.mts';
 import {
+  engineFindingOf,
   engineFindings,
   engineTrace,
   fallbackLines,
   parsedFiles,
   readEngineLines,
   readEngineLinesSync,
+  traceArguments,
   traceLines,
 } from './engine-rows.mts';
 import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
@@ -99,6 +101,27 @@ describe('running the engine', () => {
     expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
   });
 
+  it('reports no engine when there is no binary to run', async () => {
+    const notAvailable = {
+      status: undefined,
+      stdout: '',
+      stderr: 'nitpicker-engine is not available for this platform',
+    };
+
+    expect(runEngineSync([], { binary: undefined })).toEqual(notAvailable);
+    expect(await runEngine([], { binary: undefined })).toEqual(notAvailable);
+  });
+
+  it('reports a run killed by a signal as one without status', () => {
+    const script = 'process.kill(process.pid, "SIGKILL")';
+
+    expect(runEngineSync(['-e', script], { binary: node })).toEqual({
+      status: undefined,
+      stdout: '',
+      stderr: '',
+    });
+  });
+
   it('reports a binary that cannot start as a run without status', async () => {
     const missing = path.join(tmpdir(), 'no-such-nitpicker-engine');
     expect(
@@ -128,6 +151,23 @@ describe('reading what the engine wrote', () => {
     expect(() => engineFindings([row])).toThrow(
       `nitpicker-engine wrote a row that is not a finding: ${JSON.stringify(row)}`,
     );
+  });
+
+  it('reads a row of an engine finding from an object, and blanks anything else', () => {
+    expect(engineFindingOf({ file: 'a.ts', rule: 'r', line: 2, column: 3, message: 'm' })).toEqual({
+      file: 'a.ts',
+      rule: 'r',
+      line: 2,
+      column: 3,
+      message: 'm',
+    });
+    expect(engineFindingOf(undefined)).toEqual({
+      file: 'undefined',
+      rule: 'undefined',
+      line: Number.NaN,
+      column: Number.NaN,
+      message: 'undefined',
+    });
   });
 
   it('reads the end and the conditions of a row', () => {
@@ -181,6 +221,15 @@ describe('reading what the engine wrote', () => {
     rmSync(directory, { recursive: true });
     expect(values).toEqual([{ file: 'a.ts' }, { text: long }, { file: 'b.ts' }]);
   });
+
+  it('reads JSON lines of a file that ends with a line break', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-lines-'));
+    const file = path.join(directory, 'facts.jsonl');
+    writeFileSync(file, '{"file":"a.ts"}\n');
+    const values = [...readEngineLinesSync(file, parsedLine)];
+    rmSync(directory, { recursive: true });
+    expect(values).toEqual([{ file: 'a.ts' }]);
+  });
 });
 
 describe('tracing the files that fall back to ESLint', () => {
@@ -209,6 +258,13 @@ describe('tracing the files that fall back to ESLint', () => {
     expect([engineTrace({ NITPICKER_ENGINE_TRACE: '1' }, write), engineTrace({}, write)]).toEqual([
       write,
       undefined,
+    ]);
+  });
+
+  it('asks the engine to trace its passes only when the trace variable is set', () => {
+    expect([traceArguments({ NITPICKER_ENGINE_TRACE: '1' }), traceArguments({})]).toEqual([
+      ['--debug', 'trace'],
+      [],
     ]);
   });
 

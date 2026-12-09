@@ -1,6 +1,6 @@
 import { StringDecoder } from 'node:string_decoder';
 import { byteChunks } from '../../engine/engine-rows.mts';
-import { messageOf, objectOf } from '../../values/readers.mts';
+import { messageOf, objectOf, textOf } from '../../values/readers.mts';
 
 const EXCERPT_CHARACTERS = 80;
 
@@ -61,27 +61,35 @@ function shared(strings: Map<string, string>, root: unknown): unknown {
   return sharedString(strings, root);
 }
 
-function attach(state: LineState, value: unknown, key: string | undefined): void {
-  const parent = state.stack.at(-1);
-  if (parent !== undefined && parent.members > 0 && !parent.comma) {
-    throw new SyntaxError('Expected a comma between JSON values');
+function attachToRoot(state: LineState, value: unknown): void {
+  if (state.root !== undefined) {
+    throw new SyntaxError('Unexpected data after the end of the JSON value');
   }
-  if (parent !== undefined) {
-    parent.members += 1;
-    parent.comma = false;
-  }
-  if (parent === undefined) {
-    if (state.root !== undefined) {
-      throw new SyntaxError('Unexpected data after the end of the JSON value');
-    }
-    state.root = { value };
-  } else if (Array.isArray(parent.value)) {
+  state.root = { value };
+}
+
+function attachToParent(parent: Frame, value: unknown, key: string | undefined): void {
+  if (Array.isArray(parent.value)) {
     parent.value.push(value);
   } else if (key === undefined) {
     throw new SyntaxError('Expected a property name before the value');
   } else {
     setMember(parent.value, key, value);
   }
+}
+
+function attach(state: LineState, value: unknown, key: string | undefined): void {
+  const parent = state.stack.at(-1);
+  if (parent === undefined) {
+    attachToRoot(state, value);
+    return;
+  }
+  if (parent.members > 0 && !parent.comma) {
+    throw new SyntaxError('Expected a comma between JSON values');
+  }
+  parent.members += 1;
+  parent.comma = false;
+  attachToParent(parent, value, key);
 }
 
 function takeKey(state: LineState): string | undefined {
@@ -120,7 +128,7 @@ function member(state: LineState, frame: Frame, line: string): void {
     return;
   }
   const parsed = parseJson(`{${line}}`);
-  for (const [key, value] of Object.entries(parsed ?? {})) {
+  for (const [key, value] of Object.entries(Object(parsed))) {
     attach(state, shared(state.strings, value), key);
     frame.comma = true;
   }
@@ -171,7 +179,7 @@ function eachLine(descriptor: number, accept: (line: string) => void): void {
   let partial: string[] = [];
   for (const chunk of byteChunks(descriptor)) {
     const lines = decoder.write(chunk).split('\n');
-    const rest = lines.pop() ?? '';
+    const rest = textOf(lines.pop());
     for (const [index, line] of lines.entries()) {
       accept(index === 0 ? partial.join('') + line : line);
     }
