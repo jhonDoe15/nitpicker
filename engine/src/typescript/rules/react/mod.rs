@@ -3,6 +3,7 @@
 mod colors;
 pub mod effects;
 pub mod forms;
+mod hydration;
 mod i18n;
 mod ids;
 mod jsx;
@@ -10,6 +11,7 @@ mod memo_props;
 pub mod module_values;
 pub mod mutations;
 pub mod names;
+mod props;
 mod purity;
 mod render;
 pub mod state;
@@ -32,10 +34,12 @@ const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-runtime-exclusive-props-check", props::exclusive_check::check),
     ("react-i18next-escape-value", i18n::escape_value::check),
     ("react-no-direct-dom", render::dom::check),
     ("react-no-hardcoded-colors", colors::check),
     ("react-no-eager-initial-value", render::eager_initial::check),
+    ("react-no-hydration-mismatch", hydration::mismatch::check),
     ("react-no-literal-id-in-list-component", ids::literal_id::check),
     ("react-no-random-key", render::random_key::check),
     ("react-no-render-side-effect", render::side_effect::check),

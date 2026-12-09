@@ -1,0 +1,1 @@
+function Panel({ icon: Icon, image = undefined }) { if (Icon && image) { throw new Error("x"); } return <div />; }

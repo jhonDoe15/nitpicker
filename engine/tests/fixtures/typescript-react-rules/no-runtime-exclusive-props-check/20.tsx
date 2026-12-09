@@ -1,0 +1,1 @@
+function Panel(props) { if (props.a && other.b) { throw new Error("x"); } return <div />; }

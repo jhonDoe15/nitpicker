@@ -1,5 +1,113 @@
 [
  [
+  "no-runtime-exclusive-props-check/30.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  65
+ ],
+ [
+  "no-runtime-exclusive-props-check/31.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  89
+ ],
+ [
+  "no-runtime-exclusive-props-check/32.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  67
+ ],
+ [
+  "no-runtime-exclusive-props-check/33.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  105
+ ],
+ [
+  "no-runtime-exclusive-props-check/34.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  62
+ ],
+ [
+  "no-runtime-exclusive-props-check/35.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  25,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  74
+ ],
+ [
+  "no-runtime-exclusive-props-check/36.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  81
+ ],
+ [
+  "no-runtime-exclusive-props-check/37.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  83
+ ],
+ [
+  "no-runtime-exclusive-props-check/38.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  31,
+  "Props `a`, `b`, `c` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  73
+ ],
+ [
+  "no-runtime-exclusive-props-check/39.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  53,
+  "Props `icon`, `image` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  97
+ ],
+ [
+  "no-runtime-exclusive-props-check/40.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  31,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  68
+ ],
+ [
+  "no-runtime-exclusive-props-check/41.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  36,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  71
+ ],
+ [
   "react-controlled-input/01-panel.tsx",
   "nitpicker/react-field-has-label",
   1,
