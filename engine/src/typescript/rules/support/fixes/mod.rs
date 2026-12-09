@@ -53,6 +53,12 @@ impl Fixes {
         Fixes { fix: edits, suggest: Vec::new() }
     }
 
+    /// One suggestion without `data`, as the plugin's `suggestible` helper offers it; nothing without an edit.
+    pub fn suggestion(message_id: &str, edit: Option<Edit>) -> Fixes {
+        let suggest = edit.map(|edit| Suggestion { message_id: message_id.into(), data: Vec::new(), edits: vec![edit] });
+        Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.fix.is_empty() && self.suggest.iter().all(|suggestion| suggestion.edits.is_empty())
     }

@@ -9,7 +9,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,fake-timers-require-restore,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-raised-test-timeout,no-test-retry,no-unused-dom-environment,preserve-error-cause,require-http-timeout,require-test-process-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
+const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,fake-timers-require-restore,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-orm-query-logging,no-raised-test-timeout,no-test-retry,no-unused-dom-environment,preserve-error-cause,require-http-timeout,require-test-process-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
 const SETTINGS: &str = "no-comments.validation=zod\tno-raised-test-timeout.test-ceiling=10000\tno-raised-test-timeout.hook-ceiling=10000\trequire-test-process-timeout.timeout=10000";
 const STUB_SETTINGS: &str = "fake-timers-require-restore.globals=true\tfake-timers-require-restore.envs=true";
 /// The facts for the files of `no-unused-dom-environment`: a runnable test file of a project with no DOM default.

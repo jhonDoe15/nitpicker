@@ -173,44 +173,54 @@ impl<'a, 's> Scopes<'a, 's> {
         })
     }
 
-    /// `getScope(node)` as ESLint scopes a catch clause: the scope a node starts in, and, for a node in a catch
-    /// parameter, the catch scope with the span of its body, whose declarations the parameter does not see (oxc
-    /// scopes the parameter and the body as one scope held by the body).
-    pub fn node_scope(&self, node: Node) -> (ScopeId, Option<(ScopeId, u32, u32)>) {
-        let found = self.scope_at(node.start());
-        let clause = node.ancestors().find(|ancestor| ancestor.is("CatchClause") && ancestor.node("param").is_some_and(|param| param.contains(node)));
-        let Some(body) = clause.and_then(|clause| clause.node("body")) else { return (found, None) };
-        let catch = self.scope_at(body.start());
-        let inner = self.semantic.scoping().scope_ancestors(found).any(|scope| scope == catch);
-        (if inner { found } else { catch }, Some((catch, body.start(), body.end())))
+    /// The scopes from `getScope(node)` outwards as ESLint scopes catch clauses, with the catch scopes whose body the
+    /// node is not in, each with the span of its body, whose declarations the parameter does not see. oxc scopes a
+    /// parameter and its body as one scope held by the body, inside an empty scope of the clause, so a walk up from
+    /// a node in the parameter (or in a function there) meets the clause's scope without passing the body's.
+    fn node_scopes(&self, node: Node) -> (Vec<ScopeId>, Vec<(ScopeId, u32, u32)>) {
+        let scoping = self.semantic.scoping();
+        let mut chain = Vec::new();
+        let mut hidden = Vec::new();
+        for scope in scoping.scope_ancestors(self.scope_at(node.start())) {
+            if let AstKind::CatchClause(clause) = self.semantic.nodes().kind(scoping.get_node_id(scope)) {
+                let span = clause.body.span;
+                let body = self.scope_at(span.start);
+                if body != scope && chain.last() != Some(&body) {
+                    chain.push(body);
+                    hidden.push((body, span.start, span.end));
+                }
+            }
+            chain.push(scope);
+        }
+        (chain, hidden)
     }
 
-    /// The variables of each scope from `getScope(node)` outwards, the root scope left out, as `node_scope` sees them.
+    /// The variables of each scope from `getScope(node)` outwards, the root scope left out, as `node_scopes` sees them.
     pub fn visible_variables(&self, node: Node) -> Vec<Vec<SymbolId>> {
         let scoping = self.semantic.scoping();
-        let (start, catch) = self.node_scope(node);
+        let (chain, catch) = self.node_scopes(node);
         let root = scoping.root_scope_id();
-        scoping
-            .scope_ancestors(start)
+        chain
+            .into_iter()
             .take_while(|scope| *scope != root)
             .map(|scope| {
                 let symbols = scoping.get_bindings(scope).values().copied().filter(|symbol| !self.only_dotted_namespace_head(*symbol));
-                symbols.filter(|symbol| !Self::in_body(scoping.symbol_span(*symbol).start, scope, catch)).collect()
+                symbols.filter(|symbol| !Self::in_body(scoping.symbol_span(*symbol).start, scope, &catch)).collect()
             })
             .collect()
     }
 
-    fn in_body(offset: u32, scope: ScopeId, catch: Option<(ScopeId, u32, u32)>) -> bool {
-        catch.is_some_and(|(held, start, end)| held == scope && start <= offset && offset < end)
+    fn in_body(offset: u32, scope: ScopeId, hidden: &[(ScopeId, u32, u32)]) -> bool {
+        hidden.iter().any(|(held, start, end)| *held == scope && *start <= offset && offset < *end)
     }
 
     /// `findVariable(context, node, name)`: the name looked up along the scopes from `getScope(node)`.
     pub fn find_by_name(&self, name: &str, node: Node) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
-        let (start, catch) = self.node_scope(node);
-        scoping.scope_ancestors(start).find_map(|scope| {
+        let (chain, catch) = self.node_scopes(node);
+        chain.into_iter().find_map(|scope| {
             let symbol = scoping.get_binding(scope, name.into())?;
-            (!self.only_dotted_namespace_head(symbol) && !Self::in_body(scoping.symbol_span(symbol).start, scope, catch)).then_some(symbol)
+            (!self.only_dotted_namespace_head(symbol) && !Self::in_body(scoping.symbol_span(symbol).start, scope, &catch)).then_some(symbol)
         })
     }
 
@@ -441,6 +451,22 @@ mod tests {
             let parameter = view.nodes().find(|node| node.is("Identifier") && node.name().as_deref() == Some("e")).expect("identifier");
             let (kind, block) = scopes.scope_of(scopes.variable_named(parameter).expect("variable")).expect("scope");
             assert_eq!((kind, block.kind()), (ScopeKind::Block, "CatchClause"));
+        });
+    }
+
+    #[test]
+    fn a_function_in_a_catch_parameter_default_sees_its_own_scope_first() {
+        let text = "try {} catch ({a = (Array) => Array.from(z)}) { let z; }";
+        crate::typescript::with_parsed("a.ts", text, |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let used = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some("Array")).last().expect("identifier");
+            let found = scopes.find_by_name("Array", used).expect("parameter");
+            assert_eq!(scopes.scope_of(found).map(|(kind, _)| kind), Some(ScopeKind::Function));
+            assert!(scopes.find_by_name("a", used).is_some());
+            assert!(scopes.find_by_name("z", used).is_none());
+            assert_eq!(scopes.visible_variables(used).iter().map(Vec::len).collect::<Vec<_>>(), vec![1, 1, 0]);
         });
     }
 
