@@ -310,6 +310,13 @@ the way javac prints them.
 
 - `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `--errorprone-only` or `--rules` names it, which the
   Error Prone step does for a project that raises it to a warning; it reads `@NullMarked` on a source `module-info.java` too.
+- `JSpecifyUnrecognizedAnnotationLocation` (NullAway's, also silent at its default suggestion level) runs the same
+  way: it reports a JSpecify `@Nullable` or `@NonNull` where JSpecify gives it no meaning, reading the grammar's tree
+  the way javac builds it (an annotation before a type lands on the element of an array or the outermost qualifier of
+  a name; one in a declaration's modifiers stays with the declaration, read once per variable of `T a, b[];` with
+  that variable's brackets). A file goes back to Error Prone where the grammar does not show javac's tree: such an
+  annotation in brackets after a name (`String x @Nullable [];`), on a for-each `var`, or on a qualified variable
+  arity type with annotations before `...`. Its option `CheckLocalVariableRootType` keeps it on Error Prone.
 - Source sets that run annotation processors keep their checks on the engine when the processors only add files
   (below, "Error Prone next to annotation processors that only add files") or run a compared Lombok version (below,
   "Error Prone on code Lombok rewrote"); otherwise they stay whole on Error Prone, with the reason in the plan.

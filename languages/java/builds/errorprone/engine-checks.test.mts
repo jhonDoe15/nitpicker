@@ -25,8 +25,10 @@ const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
 const IMMUTABLE = 'Immutable';
 const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 const REQUIRE_MARKING = 'RequireExplicitNullMarking';
+const ANNOTATION_LOCATION = 'JSpecifyUnrecognizedAnnotationLocation';
+const QUIET = [REQUIRE_MARKING, ANNOTATION_LOCATION];
 const IN_REACH = ENGINE_CHECKS.filter(
-  (check) => !IMMUTABLE_NAMED.includes(check) && check !== REQUIRE_MARKING,
+  (check) => !IMMUTABLE_NAMED.includes(check) && !QUIET.includes(check),
 );
 const WITHOUT_NULL_AWAY = IN_REACH.filter((check) => check !== NULL_AWAY);
 const projectWith = useTempProjects('nitpicker-errorprone-checks-');
@@ -96,6 +98,22 @@ describe('engineChecksFor', () => {
     expect(remainingChecks(setOf(headWith(own)), checksWith())).not.toContain(REQUIRE_MARKING);
   });
 
+  it('runs JSpecifyUnrecognizedAnnotationLocation on the engine at warning level, not with its option', () => {
+    const own = classesIn('demo');
+    const checksWith = (...flags: readonly string[]): readonly string[] =>
+      engineChecksFor(setOf(headWith(own, ...flags.map((flag) => `--errorprone-flag=${flag}`))))
+        .checks;
+    const option = `-XepOpt:${ANNOTATION_LOCATION}:CheckLocalVariableRootType=false`;
+
+    expect(checksWith(`-Xep:${ANNOTATION_LOCATION}:WARN`)).toContain(ANNOTATION_LOCATION);
+    expect(checksWith('-XepAllSuggestionsAsWarnings')).toContain(ANNOTATION_LOCATION);
+    expect(checksWith(`-Xep:${ANNOTATION_LOCATION}:ERROR`)).not.toContain(ANNOTATION_LOCATION);
+    expect(checksWith()).not.toContain(ANNOTATION_LOCATION);
+    expect(checksWith(`-Xep:${ANNOTATION_LOCATION}:WARN`, option)).toStrictEqual(
+      checksWith(`-Xep:${ANNOTATION_LOCATION}:OFF`),
+    );
+  });
+
   it('leaves the checks the project turns off or raises to errors off the engine, the last level winning', () => {
     const head = headWith(
       classesIn('demo'),
@@ -112,7 +130,7 @@ describe('engineChecksFor', () => {
         `-Xep:${IMMUTABLE}:WARN`,
       ],
     ).map((line) => (line.startsWith('-Xep') ? `--errorprone-flag=${line}` : line));
-    const leftOut = ['SystemOut', 'EmptyCatch', NULL_AWAY, REQUIRE_MARKING];
+    const leftOut = ['SystemOut', 'EmptyCatch', NULL_AWAY, ...QUIET];
 
     expect(engineChecksFor(setOf(head))).toStrictEqual({
       checks: ENGINE_CHECKS.filter((check) => !leftOut.includes(check)),

@@ -845,6 +845,9 @@
       "OutlineNone",
       "SuperCallToObjectMethod"
     ],
+    "JSpecifyUnrecognizedAnnotationLocation:CheckLocalVariableRootType": [
+      "JSpecifyUnrecognizedAnnotationLocation"
+    ],
     "Java8ApiChecker:checkBuffer": ["Java8ApiChecker"],
     "Java8ApiChecker:checkChecksum": ["Java8ApiChecker"],
     "Javadoc:customBlockTags": ["InvalidBlockTag", "InvalidInlineTag"],
