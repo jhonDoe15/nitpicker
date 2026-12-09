@@ -9,6 +9,7 @@ import {
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
 import { SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { ON_ENGINE } from '../spotbugs-patterns.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
@@ -101,5 +102,16 @@ describe('the SpotBugs plan', () => {
     expect(added).toStrictEqual([]);
     expect(started).toStrictEqual([]);
     expect(existsSync(reportOf(plan))).toBe(false);
+  });
+});
+
+describe('the patterns the engine reports', () => {
+  it('include every pattern nitpicker hands it, so --spotbugs-only names no unknown pattern', () => {
+    const listed = readFileSync(
+      new URL('../../../../../engine/src/java/spotbugs/patterns.txt', import.meta.url),
+      'utf8',
+    ).split('\n');
+
+    expect(ON_ENGINE.filter((pattern) => !listed.includes(pattern))).toStrictEqual([]);
   });
 });

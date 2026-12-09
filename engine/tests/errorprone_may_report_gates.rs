@@ -33,7 +33,7 @@ fn library() -> PathBuf {
 fn gate(dir: &Path, classes: Option<&Path>, checks: &str) -> Vec<(String, String)> {
     let out = unique("report").with_extension("json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_MAY_REPORT", checks);
+    command.arg(dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-may-report").arg(checks);
     if let Some(classes) = classes {
         command.arg("--classpath").arg(classes);
     }

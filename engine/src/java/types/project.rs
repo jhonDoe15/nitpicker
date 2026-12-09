@@ -38,7 +38,7 @@ pub struct JavaProject {
 }
 
 fn jdk_home() -> PathBuf {
-    PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).unwrap_or_default())
+    PathBuf::from(crate::engine::settings::text("--jdk").map(String::from).or_else(|| std::env::var("JAVA_HOME").ok()).unwrap_or_default())
 }
 
 /// The major version of the JDK, from its `release` file; zero when it is unknown.

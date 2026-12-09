@@ -70,7 +70,7 @@ fn module_rules_report_what_the_eslint_rules_report() {
     for (variant, lines) in variants {
         let list = std::env::temp_dir().join(format!("nitpicker-engine-module-rules-{variant}-{}.tsv", std::process::id()));
         std::fs::write(&list, lines.join("\n")).expect("list");
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
         let _ = std::fs::remove_file(&list);
         assert!(output.status.success());
         let found: Vec<Row> = serde_json::from_slice::<Vec<Row>>(&output.stdout).expect("json").into_iter().map(trimmed).collect();

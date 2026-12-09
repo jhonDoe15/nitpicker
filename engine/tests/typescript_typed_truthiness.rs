@@ -38,7 +38,7 @@ fn lint(compiler: &Path, (name, project): (&str, &str), files: &[&str], options:
     let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}{setting}", fixture.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "strict-boolean-expressions", "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", "strict-boolean-expressions", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -99,7 +99,7 @@ fn rendering(compiler: &Path, strings_allowed: bool) -> Vec<Row> {
     let line = format!("{}\tsrc/rendering.tsx\treact-x/no-leaked-conditional-rendering.strings-allowed={strings_allowed}", file.display());
     std::fs::write(&list, line).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "react-x/no-leaked-conditional-rendering", "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", "react-x/no-leaked-conditional-rendering", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)

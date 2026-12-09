@@ -34,7 +34,7 @@ fn view_follows_typescript_estree() {
     }
     let list = dir.join("list.tsv");
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(output.status.success());
     let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");

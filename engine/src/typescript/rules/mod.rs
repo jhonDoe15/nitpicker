@@ -409,7 +409,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("time-unit-mismatch", time::units::check),
 ];
 
-fn known() -> impl Iterator<Item = (&'static str, Rule)> {
+pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
     ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
 }
 
@@ -446,6 +446,9 @@ impl Selection {
 
     pub fn has_typed(&self) -> bool {
         !self.typed.is_empty()
+    }
+    pub fn names(&self) -> &[&'static str] {
+        &self.names
     }
 }
 
@@ -539,7 +542,7 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
                     }
                 }
             }
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
             }
         }

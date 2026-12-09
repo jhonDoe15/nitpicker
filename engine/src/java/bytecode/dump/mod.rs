@@ -140,6 +140,7 @@ pub fn run(args: &[String]) {
                 index += 1;
                 only = Some(args[index].clone());
             }
+            flag if flag.starts_with("--") => fail(&format!("unknown argument {flag}")),
             input => classes(input, &mut found),
         }
         index += 1;

@@ -17,7 +17,7 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 fn engine_rows(lines: &[String], name: &str) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-logic-{name}-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     sorted(serde_json::from_slice(&output.stdout).expect("json"))

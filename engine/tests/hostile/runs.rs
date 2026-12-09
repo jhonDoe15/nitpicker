@@ -74,12 +74,12 @@ impl Workspace {
     }
 
     /// Runs `subcommand` over the hostile file and the ordinary one, with `environment` added.
-    pub fn run(&self, subcommand: &Subcommand, hostile: &[u8], environment: &[(&str, &str)]) -> Ran {
+    pub fn run(&self, subcommand: &Subcommand, hostile: &[u8], settings: &[&str]) -> Ran {
         let input = self.write(subcommand.language, hostile);
         let out = self.root.join("out");
         let _ = std::fs::remove_file(&out);
         let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-        command.envs(environment.iter().copied());
+        command.args(settings);
         match subcommand.name {
             "java" => command.arg(&input).args(["--rules", JAVA_PASSES, "--out"]).arg(&out),
             "java-structure" => command.args(["java-structure", "--structure"]).arg(&out).arg("--classes").arg(self.root.join("classes")).arg("--project").arg(&self.root).arg("src"),
@@ -125,7 +125,7 @@ pub fn problem(subcommand: &Subcommand, ran: &Ran) -> Option<String> {
 pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !ran.output.contains("\"file\":\"ok.ts\",\"reason\""),
-        "typescript-lint" => !ran.output.contains("[\"ok.ts\",\"!parse\""),
+        "typescript-lint" => !handed_back_file(ran, "ok.ts"),
         "typescript-reuse" | "typescript-import-extract" | "typescript-imports" => {
             ran.output.lines().any(|line| (line.contains("\"ok.ts\"")) && !line.contains("unparsed") && !line.contains("unread"))
         }
@@ -139,7 +139,7 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
 /// beyond a panic and only has to list the file.
 pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
-        "typescript-lint" => ran.output.contains("[\"d.ts\",\"!parse\""),
+        "typescript-lint" => handed_back_file(ran, "d.ts"),
         "typescript-structure" => ran.output.contains("{\"file\":\"d.ts\",\"reason\""),
         "typescript-reuse" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unparsed\"")),
         "typescript-import-extract" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unread\"")),
@@ -151,6 +151,13 @@ pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
 }
 
 fn unparsed_java(ran: &Ran, name: &str) -> bool {
+    handed_back_file(ran, name)
+}
+
+/// Whether the report hands the file back as one the engine could not read.
+fn handed_back_file(ran: &Ran, name: &str) -> bool {
     let report: serde_json::Value = serde_json::from_str(&ran.output).unwrap_or_default();
-    report["syntaxErrorFiles"].as_array().is_some_and(|files| files.iter().any(|file| file.as_str().is_some_and(|file| file.ends_with(name))))
+    report["handBacks"].as_array().is_some_and(|hand_backs| {
+        hand_backs.iter().any(|hand_back| hand_back["reason"] == "unparsed" && hand_back["file"].as_str().is_some_and(|file| file.ends_with(name)))
+    })
 }

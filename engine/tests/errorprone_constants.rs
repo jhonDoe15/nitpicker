@@ -16,7 +16,8 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
     }
     let out = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}.json"));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    cmd.arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", only);
+    cmd.args(["--format", "legacy"]);
+    cmd.arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg(only);
     if let Some(cp) = classpath {
         cmd.arg("--classpath").arg(cp);
     }

@@ -36,6 +36,7 @@ fn redundant_null_run(source: &Path, classes: &Path, lombok: bool) -> (Vec<(Stri
     // One report file per class folder: the tests run in parallel in one process.
     let out = classes.with_extension("json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(source).args(["--rules", "_ErrorProne", "--classpath"]).arg(classes);
     if lombok {
         command.arg("--lombok");

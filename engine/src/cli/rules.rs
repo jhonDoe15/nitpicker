@@ -1,0 +1,148 @@
+//! `list-rules [--language java|typescript] [--json] [--custom-rules <path>]...`: every rule `--rules` can name, with
+//! its language, the group it runs in and what it needs besides the source text.
+use super::args::{self, Args};
+use crate::{custom, java, typescript};
+use serde_json::json;
+use std::path::PathBuf;
+
+struct Entry {
+    id: String,
+    language: &'static str,
+    group: &'static str,
+    needs: Vec<&'static str>,
+    description: Option<String>,
+}
+
+const GROUPS: &[(&str, &str)] = &[
+    ("_ErrorProne", "every Error Prone check below; name a check to run only it"),
+    ("_SpotBugs", "every SpotBugs and Find Security Bugs pattern below; name a pattern to run only it"),
+    ("_XPath", "the rules of the --xpath-rules file; name a rule to run only it"),
+];
+
+const DEVELOPMENT: &[(&str, &str)] = &[
+    ("_CallAudit", "compares the calls the engine resolves with the class files of --audit-calls"),
+    ("_JavacNames", "the names javac makes up for lambdas, anonymous and local classes"),
+    ("_JavacLint", "javac -Xlint:rawtypes warnings"),
+    ("_PmdTree", "writes PMD's tree of each file (--debug tree-out=<folder>)"),
+    ("_ReceiverTypes", "counts the receiver types the engine resolves"),
+    ("_Calls", "the method each call resolves to"),
+    ("_Types", "the type of each expression"),
+];
+
+fn entry(id: impl Into<String>, language: &'static str, group: &'static str, needs: Vec<&'static str>, description: Option<String>) -> Entry {
+    Entry { id: id.into(), language, group, needs, description }
+}
+
+fn java_entries() -> Vec<Entry> {
+    let mut entries = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for rule in java::Java::built_in().iter().filter(|rule| seen.insert(rule.id())) {
+        let id = rule.id();
+        let needs = if rule.needs_project() { vec!["classpath"] } else { Vec::new() };
+        let (group, description) = match (GROUPS.iter().find(|(name, _)| *name == id), DEVELOPMENT.iter().find(|(name, _)| *name == id)) {
+            (Some((_, text)), _) => ("group", Some(text.to_string())),
+            (_, Some((_, text))) => ("development", Some(text.to_string())),
+            _ => ("engine", None),
+        };
+        entries.push(entry(id, "java", group, needs, description));
+    }
+    entries.push(entry(java::XPATH_RULES, "java", "group", Vec::new(), Some(GROUPS[2].1.to_string())));
+    let mut checks: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
+    for names in java::errorprone::checks() {
+        match checks.iter_mut().find(|(main, _)| *main == names[0]) {
+            Some((_, also)) => {
+                for name in &names[1..] {
+                    if !also.contains(name) {
+                        also.push(name);
+                    }
+                }
+            }
+            None => checks.push((names[0], names[1..].to_vec())),
+        }
+    }
+    for (main, also) in checks {
+        let shadowed = seen.contains(main).then(|| format!("--rules {main} runs the engine rule; --errorprone-only {main} runs this check"));
+        let also = (!also.is_empty()).then(|| format!("also reported as {}", also.join(", ")));
+        let description = [also, shadowed].into_iter().flatten().collect::<Vec<_>>().join("; ");
+        entries.push(entry(main, "java", "_ErrorProne", vec!["classpath"], (!description.is_empty()).then_some(description)));
+    }
+    entries.extend(java::spotbugs::patterns().map(|pattern| entry(pattern, "java", "_SpotBugs", vec!["classpath"], None)));
+    entries.extend(java::pmd::rules::listed().into_iter().map(|(name, message)| entry(name, "java", "_XPath", Vec::new(), Some(message))));
+    entries
+}
+
+fn typescript_entries() -> Vec<Entry> {
+    let mut entries: Vec<Entry> = typescript::rules::known()
+        .map(|(name, _)| name)
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .map(|name| {
+            let needs = if typescript::rules::typed::is_typed(name) { vec!["types"] } else { Vec::new() };
+            entry(name, "typescript", "typescript-lint", needs, None)
+        })
+        .collect();
+    entries.extend(typescript::typed::CHECKS.iter().map(|name| entry(*name, "typescript", "typescript-typed", vec!["types"], None)));
+    entries
+}
+
+fn custom_entries(paths: &[PathBuf]) -> Vec<Entry> {
+    let loaded = custom::load(paths);
+    if let Some(problem) = loaded.problems.first() {
+        args::fail(&format!("list-rules: {problem}"));
+    }
+    loaded
+        .rules
+        .into_iter()
+        .map(|(_, rule)| {
+            let language = if rule.language == custom::language::Language::Java { "java" } else { "typescript" };
+            entry(format!("custom/{}", rule.id), language, "custom", Vec::new(), Some(rule.message))
+        })
+        .collect()
+}
+
+pub fn list(rest: &[String]) {
+    let mut arguments = Args::new("list-rules", rest);
+    let mut language: Option<String> = None;
+    let mut as_json = false;
+    let mut custom_paths = Vec::new();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--language" => language = Some(arguments.value("--language")),
+            "--json" => as_json = true,
+            "--custom-rules" => custom_paths.push(PathBuf::from(arguments.value("--custom-rules"))),
+            _ => arguments.unknown(&argument),
+        }
+    }
+    let mut entries = custom_entries(&custom_paths);
+    match language.as_deref() {
+        None => {
+            entries.extend(java_entries());
+            entries.extend(typescript_entries());
+        }
+        Some("java") => entries.extend(java_entries()),
+        Some("typescript" | "javascript") => entries.extend(typescript_entries()),
+        Some(other) => args::fail(&format!("list-rules: --language is java or typescript, not {other:?}")),
+    }
+    let wanted = language.as_deref().map(|name| if name == "javascript" { "typescript" } else { name });
+    entries.retain(|entry| wanted.is_none_or(|name| entry.language == name));
+    let mut text = String::new();
+    if as_json {
+        let listed: Vec<serde_json::Value> = entries
+            .iter()
+            .map(|entry| {
+                let mut value = json!({ "id": entry.id, "language": entry.language, "group": entry.group, "needs": entry.needs });
+                if let Some(description) = &entry.description {
+                    value["description"] = json!(description);
+                }
+                value
+            })
+            .collect();
+        text = format!("{}\n", serde_json::Value::Array(listed));
+    } else {
+        for entry in &entries {
+            let description = entry.description.as_deref().unwrap_or("");
+            text.push_str(&format!("{}\t{}\t{}\t{}\t{description}\n", entry.id, entry.language, entry.group, entry.needs.join(",")));
+        }
+    }
+    let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), text.as_bytes());
+}

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
@@ -60,7 +61,7 @@ function inputArguments(folder: string, inputs: Readonly<Record<string, unknown>
 
 function engineOutcome(
   { engine, compiler }: Tools,
-  { project, checks, inputs = {} }: TypedChecksRequest,
+  { project, checks, inputs = {}, environment }: TypedChecksRequest,
   folder: string,
 ): TypedChecksOutcome {
   const out = path.join(folder, 'report.json');
@@ -75,6 +76,7 @@ function engineOutcome(
       '--checks',
       checks.join(','),
       ...inputArguments(folder, inputs),
+      ...traceArguments(environment),
       '--out',
       out,
     ],

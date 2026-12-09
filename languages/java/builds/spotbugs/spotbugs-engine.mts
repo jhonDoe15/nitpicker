@@ -20,11 +20,11 @@ import {
   type ProcessorPlan,
   spotbugsWholeReason,
 } from './processors/spotbugs-processors.mts';
-import { processorEnvironment, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
+import { processorArguments, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
 import { levelArguments, levelOf } from './processors/spotbugs-level.mts';
 import { entriesRunProcessors } from './processors/processor-entries.mts';
 import {
-  contextEnvironment,
+  contextArguments,
   contextRootsOf,
   listedSources,
   reportedSources,
@@ -33,6 +33,7 @@ import {
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -53,6 +54,8 @@ const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
+const RUN_FILE = 'spotbugs-engine-run.json';
+const RUN_SETTINGS = JSON.stringify({ 'spotbugs-only': ON_ENGINE.join(',') });
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
   const auxiliary = fieldOf(plan, 'auxiliary');
@@ -106,7 +109,7 @@ function collected(wait: EngineHandle, report: string): unknown {
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  const parsed = parseJson(readFileSync(report, 'utf8'));
+  const parsed = javaReport(parseJson(readFileSync(report, 'utf8')));
   const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
   if (unparsed !== undefined) {
     throw new Error(`it could not read ${unparsed}`);
@@ -129,20 +132,20 @@ function startReport(
 ): () => unknown {
   const report = path.join(plan.reportDir, REPORT_FILE);
   rmSync(report, { force: true });
-  const wait = launch([...inputArguments(plan, lombok), '--out', report], {
+  const settings = [
+    ...contextArguments(plan),
+    ...processorArguments('spotbugs', {
+      runs: plan.runsProcessors,
+      lombok,
+      ownClasses: plan.classes ?? [],
+      contextRoots: contextRootsOf(plan),
+    }),
+    ...['--jdk', plan.javaHome],
+    ...['--run', writtenFile(path.join(plan.reportDir, RUN_FILE), RUN_SETTINGS)],
+  ];
+  const wait = launch([...inputArguments(plan, lombok), ...settings, '--out', report], {
     binary,
-    environment: {
-      ...environment,
-      ...contextEnvironment(plan),
-      ...processorEnvironment('NP_SB', {
-        runs: plan.runsProcessors,
-        lombok,
-        ownClasses: plan.classes ?? [],
-        contextRoots: contextRootsOf(plan),
-      }),
-      NP_SB_ONLY: ON_ENGINE.join(','),
-      NITPICKER_JDK: plan.javaHome,
-    },
+    environment,
   });
   return () => collected(wait, report);
 }

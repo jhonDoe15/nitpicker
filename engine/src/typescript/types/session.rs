@@ -117,7 +117,7 @@ impl Session {
             None => table.find_outer(start, end),
         };
         if found.is_none() {
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("no compiler node for {path} {kind:?} {start}-{end}");
             }
             self.counts.places_not_found += 1;

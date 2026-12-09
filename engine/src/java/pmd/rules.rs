@@ -99,18 +99,28 @@ thread_local! {
     static COMPILED: RefCell<Option<Rc<Vec<Compiled>>>> = const { RefCell::new(None) };
 }
 
+/// The rules of the `--xpath-rules` file, none without one.
+fn written() -> Option<(&'static str, Vec<Written>)> {
+    let path = crate::engine::settings::text("--xpath-rules")?;
+    let text = std::fs::read_to_string(path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
+    Some((path, serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")))))
+}
+
+/// The name and message of each rule of the `--xpath-rules` file.
+pub fn listed() -> Vec<(String, String)> {
+    written().map(|(_, written)| written.into_iter().map(|rule| (rule.name, rule.message)).collect()).unwrap_or_default()
+}
+
 impl XPathRules {
-    /// The rules named by `NP_XPATH_RULES` (a JSON list of name, xpath and message), narrowed by `NP_XPATH_ONLY`.
+    /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
+    /// rule names `--rules` gives.
     pub fn from_env() -> Option<XPathRules> {
-        let path = std::env::var("NP_XPATH_RULES").ok()?;
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
-        let mut written: Vec<Written> = serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")));
-        if let Ok(only) = std::env::var("NP_XPATH_ONLY") {
-            let only: Vec<&str> = only.split(',').collect();
+        let (path, mut written) = written()?;
+        if let Some(only) = crate::java::selection::of("_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
-                refuse(&format!("NP_XPATH_ONLY names {unknown}, which {path} does not list"));
+                refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
             }
-            written.retain(|rule| only.contains(&rule.name.as_str()));
+            written.retain(|rule| only.contains(&rule.name));
         }
         for rule in written.iter().filter(|rule| !rule.port.is_empty()) {
             if super::coded::port(&rule.port).is_none() {
@@ -150,7 +160,7 @@ impl XPathRules {
             recorded.merge(facts);
             held.push(reason.filter(|_| rule.vouch));
         }
-        let recording = std::env::var("NP_XPATH_VOUCHED_OUT").ok().map(|path| (path, Mutex::new(recorded)));
+        let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
         Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()), named: Default::default() })
     }
 
@@ -208,7 +218,7 @@ impl Drop for XPathRules {
         if let Some((path, facts)) = &self.recording {
             let _ = std::fs::write(path, facts.lock().map(|facts| facts.text()).unwrap_or_default());
         }
-        let Ok(path) = std::env::var("NP_XPATH_STATS") else { return };
+        let Some(path) = crate::engine::settings::debug_value("xpath-stats") else { return };
         eprintln!("types and calls for rules: {} ms (all threads)", super::xpath::library::TYPE_NANOS.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000);
         let totals = self.totals.lock().map(|totals| totals.clone()).unwrap_or_default();
         let rows: Vec<serde_json::Value> = totals
@@ -359,7 +369,7 @@ impl FileRule for XPathRules {
             let found = super::coded::suppressions::report(&ctx, &quiet, &rule.name, out);
             local[at] = (1, started.elapsed().as_nanos(), found, None);
         }
-        if let Some(limit) = std::env::var("NP_SLOW").ok().and_then(|limit| limit.parse::<u128>().ok()) {
+        if let Some(limit) = crate::engine::settings::debug_value("slow-xpath").and_then(|limit| limit.parse::<u128>().ok()) {
             let spent: u128 = local.iter().map(|(_, nanos, _, _)| nanos / 1_000_000).sum();
             if spent > limit {
                 let worst = rules.iter().zip(&local).max_by_key(|(_, (_, nanos, _, _))| *nanos).map(|(rule, _)| rule.name.as_str()).unwrap_or_default();

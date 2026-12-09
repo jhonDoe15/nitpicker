@@ -64,7 +64,7 @@ fn fixes_are_the_fixes_eslint_prints() {
     listed(&root.join("fixtures").join("typescript-fix-rules"), "", &mut lines);
     let list = std::env::temp_dir().join(format!("nitpicker-engine-fix-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
@@ -87,7 +87,7 @@ fn typed_fixes_are_the_fixes_eslint_prints() {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-typed-fix-rules-{}.json", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", TYPED_RULES, "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", TYPED_RULES, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)

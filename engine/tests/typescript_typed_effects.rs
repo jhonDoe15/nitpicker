@@ -88,7 +88,7 @@ fn lint(rules: &[&str], root: &Path, files: &[String], compiler: &Path) -> Vec<R
     let lines: Vec<String> = linted.map(|file| format!("{}\t{file}\t{}", root.join(file).display(), settings.join("\t"))).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -169,7 +169,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
     let linted: Vec<String> = files.iter().filter(|file| file.contains("/case-")).map(|file| format!("{}\t{file}\t{settings}", root.join(file).display())).collect();
     std::fs::write(&list, linted.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "no-remote-call-in-transaction", "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", "no-remote-call-in-transaction", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(root.join("rows.json"))
@@ -177,7 +177,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
         .arg(&compiler)
         .arg("--project")
         .arg(root.join("tsconfig.json"))
-        .env("NITPICKER_ENGINE_TRACE", "1")
+        .args(["--debug", "trace"])
         .current_dir(&root)
         .output()
         .expect("engine runs");

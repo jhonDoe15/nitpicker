@@ -141,5 +141,5 @@ Rules are compiled once per run, indexed by the node kinds their outer matcher c
 file's nodes are walked once for all of them. On 3,000 TypeScript files, the shared tree the custom
 rules read costs about 1.1 CPU seconds once, and each rule adds about 18 ms of CPU time; fifty rules
 took 0.7 s of wall time. On Guava's 3,254 Java files, a `kind` rule costs 1 to 25 ms and a rule
-moved from a PMD ruleset as `xpath` costs what the built-in rule costs. `NP_CUSTOM_STATS=<file>` on
+moved from a PMD ruleset as `xpath` costs what the built-in rule costs. `--debug custom-stats=<file>` on
 an engine run writes the time and findings of each rule.

@@ -45,7 +45,7 @@ import {
   rowsOf,
   withoutCrashed,
 } from './skip/plan-rows.mts';
-import { auditEnvironment, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
+import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
   planRecord,
   wholeRecord,
@@ -59,6 +59,7 @@ import {
   sourceSetPlan,
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -106,25 +107,27 @@ function engineReport(
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
+  const runFile = `${file}.engine-run.json`;
+  writeFileSync(
+    runFile,
+    JSON.stringify({ 'errorprone-only': checks.join(','), 'errorprone-may-report': remaining.join(',') }),
+  );
+  const settings = [
+    ...['--run', runFile],
+    ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
+    ...(quiet === undefined ? [] : ['--errorprone-quiet-generated', quiet]),
+    ...auditArguments(head, sources),
+    ...['--jdk', javaHome],
+  ];
+  const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
   const { status, stderr } = run(
-    engineArguments({ head, lombok }, { ...inputs, classes }, report),
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_EP_ONLY: checks.join(','),
-        NP_EP_MAY_REPORT: remaining.join(','),
-        ...(checks.includes(NULL_AWAY) ? { NP_NULLAWAY_PACKAGES: packages.join(',') } : {}),
-        ...(quiet === undefined ? {} : { NP_EP_QUIET_GENERATED: quiet }),
-        ...auditEnvironment(head, sources),
-        NITPICKER_JDK: javaHome,
-      },
-    },
+    [...listed.slice(0, -2), ...settings, ...listed.slice(-2)],
+    { binary, environment },
   );
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  return parseJson(readFileSync(report, 'utf8'));
+  return javaReport(parseJson(readFileSync(report, 'utf8')));
 }
 
 type Planned = {

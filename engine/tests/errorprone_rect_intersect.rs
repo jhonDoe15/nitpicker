@@ -13,7 +13,7 @@ fn reports(options: &[&str]) -> Vec<(u64, u64)> {
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
         .args(options)
-        .env("NP_EP_ONLY", "RectIntersectReturnValueIgnored")
+        .arg("--errorprone-only").arg("RectIntersectReturnValueIgnored")
         .status()
         .expect("engine runs");
     assert!(status.success());

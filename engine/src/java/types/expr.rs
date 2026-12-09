@@ -2295,7 +2295,7 @@ impl<'a> Resolver<'a> {
         if self.work.get() > WORK_LIMIT {
             if self.depth.get() == 0 {
                 GIVEN_UP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if std::env::var("NP_DBG").is_ok() {
+                if crate::engine::settings::debugging("resolver") {
                     eprintln!("gave up: {}:{}", self.file.path, expression.start_position().row + 1);
                 }
                 // The same question would use up the same work again: the answer stays unknown.

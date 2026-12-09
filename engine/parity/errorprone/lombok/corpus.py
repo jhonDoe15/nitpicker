@@ -91,7 +91,8 @@ def compare(work, checks):
         if os.path.exists(os.path.join(folder, 'crashed.txt')):
             status['Error Prone crashed (check switched off, run again)'] += 1
         engine = json.load(open(engine_path)) if os.path.exists(engine_path) else None
-        if engine is None or engine.get('syntaxErrorFiles'):
+        unparsed = engine and any(hand_back['reason'] == 'unparsed' for hand_back in engine.get('handBacks', []))
+        if engine is None or unparsed or engine.get('syntaxErrorFiles'):
             status['engine could not parse'] += 1
             continue
         rewrites = collections.Counter(f['message'] for f in engine['findings'] if f['rule'] == '_LombokRewrite')

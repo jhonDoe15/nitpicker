@@ -38,10 +38,11 @@ fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row,
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
     std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg("--files").arg(&list).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
-    command.env("NP_EP_AUDIT_CLASSES", fixtures().join(classes));
+    command.arg("--errorprone-audit-classes").arg(fixtures().join(classes));
     if let Some(context) = context {
-        command.env("NP_EP_CONTEXT_ROOTS", fixtures().join(context));
+        command.arg("--errorprone-context-roots").arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
@@ -103,7 +104,8 @@ fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> 
     let source = fixtures().join(fixture);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-audit-{}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_AUDIT_CLASSES", fixtures().join(classes));
+    command.args(["--format", "legacy"]);
+    command.arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-audit-classes").arg(fixtures().join(classes));
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);

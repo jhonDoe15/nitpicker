@@ -39,15 +39,16 @@ fn rows_with(case: &str, rule: &str, rules: &str, only: Option<&str>, options: &
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{}-{}-{}-{run}.json", case.replace('/', "-"), only.unwrap_or("all"), std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     if let Some(names) = only {
-        command.env("NP_EP_ONLY", names);
+        command.arg("--errorprone-only").arg(names);
     }
     let status = command
         .arg(&source)
         .args(["--rules", rule, "--out"])
         .arg(&out)
         .args(options)
-        .env("NP_XPATH_RULES", root.join("rules").join(format!("{rules}.json")))
+        .arg("--xpath-rules").arg(root.join("rules").join(format!("{rules}.json")))
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -180,7 +181,7 @@ fn error_prone_cli_selects_only_the_requested_checks() {
             .filter(|(row, _)| only.contains(&row.1.as_str()))
             .map(|(row, count)| (row.clone(), *count))
             .collect();
-        assert_eq!(selected, wanted, "NP_EP_ONLY={value}");
+        assert_eq!(selected, wanted, "--errorprone-only {value}");
     }
 }
 
@@ -193,11 +194,11 @@ fn error_prone_checks_read_sources_in_the_encoding_of_the_compile() {
     }
     let report = std::env::temp_dir().join(format!("nitpicker-engine-latin1-{}.json", std::process::id()));
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/encodings/latin1");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--encoding", "latin1", "--out"])
         .arg(&report)
-        .env("NP_EP_ONLY", "ReferenceEquality")
+        .arg("--errorprone-only").arg("ReferenceEquality")
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -219,7 +220,7 @@ fn error_prone_checks_see_the_library_of_an_older_release() {
 
 #[test]
 fn an_encoding_the_engine_cannot_decode_as_the_jdk_does_stops_the_run() {
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/encodings/latin1"))
         .args(["--rules", "_ErrorProne", "--encoding", "GB18030"])
         .output()
@@ -269,11 +270,11 @@ fn a_nul_character_breaks_a_file_only_in_code() {
         std::fs::write(folder.join(format!("{name}.java")), format!("class {name} {{\n{body}\n}}\n")).expect("source");
     }
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&folder)
         .args(["--rules", "_XPath"])
-        .env("NP_XPATH_RULES", rules)
-        .env("NP_XPATH_ONLY", "Field")
+        .arg("--xpath-rules").arg(rules)
+        .arg("--xpath-only").arg("Field")
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
@@ -297,11 +298,11 @@ fn one_deeply_nested_file_is_analysed() {
     let terms = vec!["\"a\""; 10_000].join(" + ");
     std::fs::write(folder.join("Deep.java"), format!("class Deep {{ String s = {terms}; }}\n")).expect("source");
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&folder)
         .args(["--rules", "_XPath"])
-        .env("NP_XPATH_RULES", rules)
-        .env("NP_XPATH_ONLY", "Field")
+        .arg("--xpath-rules").arg(rules)
+        .arg("--xpath-only").arg("Field")
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
@@ -328,7 +329,7 @@ fn unresolved_names_and_scoped_patterns_are_classified_like_pmd() {
 fn override_lines(release: &str) -> Vec<u64> {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("release");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-release-{release}-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--release", release, "--out"])
         .arg(&out)
@@ -355,7 +356,8 @@ type Told = (String, u64, u64, String);
 fn null_away_differences(source: &Path, base: &Path, packages: &str, lookup: Option<(&str, &Path)>, expected: &str) -> (Vec<Told>, Vec<Told>, usize) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-nullaway-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", "NullAway").env("NP_NULLAWAY_PACKAGES", packages);
+    command.args(["--format", "legacy"]);
+    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg("NullAway").arg("--nullaway-packages").arg(packages);
     if let Some((option, entries)) = lookup {
         command.arg(option).arg(entries);
     }
@@ -387,7 +389,7 @@ fn null_away_differences_for(case: &str, check: &str, expected: &str) -> (Vec<To
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join(case);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{case}-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", check).status();
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg(check).status();
     assert!(status.expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
@@ -485,7 +487,7 @@ fn require_explicit_null_marking_reports_what_error_prone_reports() {
     }
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nullaway-marking");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-marking-{}.json", std::process::id()));
-    assert!(Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs").success());
+    assert!(Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs").success());
     let report = std::fs::read_to_string(&out).expect("report");
     let _ = std::fs::remove_file(&out);
     assert!(!report.contains("RequireExplicitNullMarking"), "reported without being selected");
@@ -518,11 +520,11 @@ fn ported_rules_report_what_pmd_reports_with_its_messages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join("coded");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-coded-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", root.join("rules").join("coded.json"))
+        .arg("--xpath-rules").arg(root.join("rules").join("coded.json"))
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -571,12 +573,12 @@ fn ported_rules_report_what_pmd_reports_with_its_messages() {
 fn a_batch_whose_helper_rethrows_a_per_input_failure_is_reported() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-batches-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(root.join("fixtures").join("batches"))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", root.join("rules").join("all.json"))
-        .env("NP_XPATH_ONLY", "AllOrNothingBatch")
+        .arg("--xpath-rules").arg(root.join("rules").join("all.json"))
+        .arg("--xpath-only").arg("AllOrNothingBatch")
         .status()
         .expect("engine runs");
     assert!(status.success());

@@ -123,7 +123,7 @@ pub fn activate(rules: Vec<Rule>) -> usize {
             None => anywhere.push(index),
         }
     }
-    let stats = std::env::var_os("NP_CUSTOM_STATS").map(|_| rules.iter().map(|_| Default::default()).collect());
+    let stats = crate::engine::settings::debug_value("custom-stats").map(|_| rules.iter().map(|_| Default::default()).collect());
     let count = rules.len();
     let _ = ACTIVE.set(Rules { rules, by_kind, anywhere, stats });
     count
@@ -178,7 +178,7 @@ pub fn run(context: &mut Context) {
 
 /// Writes time and findings per rule to the file `NP_CUSTOM_STATS` names, one tab-separated line per rule.
 pub fn write_stats() {
-    let (Some(active), Some(path)) = (ACTIVE.get(), std::env::var_os("NP_CUSTOM_STATS")) else { return };
+    let (Some(active), Some(path)) = (ACTIVE.get(), crate::engine::settings::debug_value("custom-stats")) else { return };
     let Some(stats) = &active.stats else { return };
     let lines: String = active
         .rules

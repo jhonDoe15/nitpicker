@@ -34,6 +34,7 @@ import {
   type LoadCheck,
 } from './pmd-fallback.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
+import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
 
 export type PmdEnginePlan = {
   readonly reportDir: string;
@@ -122,7 +123,7 @@ function engineRun(
     logFallback(log, [stderr]);
     return undefined;
   }
-  return parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'));
+  return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
 }
 
 function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {
@@ -130,17 +131,11 @@ function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCa
     [
       ...plan.sources,
       ...['--rules', XPATH_RULE_KIND, '--classpath', plan.auxClasspath],
+      ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
+      ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
       ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],
     ],
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_XPATH_RULES: path.join(plan.reportDir, ENGINE_RULES),
-        NP_SUPPRESS_MARKER: plan.suppressMarker,
-        NITPICKER_JDK: plan.javaHome,
-      },
-    },
+    { binary, environment },
   );
 }
 

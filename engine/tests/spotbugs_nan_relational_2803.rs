@@ -9,7 +9,7 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
     std::fs::create_dir_all(dir.join("p")).expect("create temp dir");
     std::fs::write(dir.join("p/Case.java"), source).expect("write java file");
     let out = dir.with_extension("json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)

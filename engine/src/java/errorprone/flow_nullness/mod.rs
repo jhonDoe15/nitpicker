@@ -176,7 +176,7 @@ pub fn nullness(context: &Context, expression: Node) -> Answer {
 /// With `NP_EP_NULLNESS` naming a file, appends the engine's answer for every expression of the file, in the shape the
 /// parity probe writes Error Prone's: path, line, start byte, end byte, node kind, answer.
 pub fn dump(context: &Context, root: Node) {
-    let Ok(out) = std::env::var("NP_EP_NULLNESS") else { return };
+    let Some(out) = crate::engine::settings::debug_value("nullness") else { return };
     let mut lines = String::new();
     crate::engine::source::walk(root, |node| {
         if !node.is_named() || node.kind().ends_with("comment") || unit(node).is_none() {

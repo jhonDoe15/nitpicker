@@ -14,18 +14,20 @@ struct Header {
 }
 
 fn arguments(args: &[String]) -> (String, String) {
-    let mut input = None;
-    let mut out = None;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--in" => input = args.get(index + 1).cloned(),
-            "--out" => out = args.get(index + 1).cloned(),
-            other => panic!("unknown argument {other}"),
+    let mut arguments = crate::cli::Args::new("near-duplicate-search", args);
+    let (mut input, mut out) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--in" => input = Some(arguments.value("--in")),
+            "--out" => out = Some(arguments.value("--out")),
+            other => arguments.unknown(other),
         }
-        index += 2;
     }
-    (input.expect("--in"), out.expect("--out"))
+    (arguments.required(input, "--in"), arguments.required(out, "--out"))
+}
+
+fn input_problem(problem: impl std::fmt::Display) -> ! {
+    crate::cli::fail(&format!("near-duplicate input: {problem}"))
 }
 
 fn write_prepared(sink: &mut impl Write, prepared: &search::Prepared) -> std::io::Result<()> {
@@ -39,18 +41,15 @@ fn write_prepared(sink: &mut impl Write, prepared: &search::Prepared) -> std::io
 
 pub fn near_duplicate_search(args: &[String]) {
     let (input, out) = arguments(args);
-    let text = std::fs::read_to_string(&input).expect("read the near-duplicate input");
+    let text = crate::cli::args::read(&input);
     let mut lines = text.lines();
-    let header: Header = serde_json::from_str(lines.next().expect("header")).expect("near-duplicate header");
+    let header: Header = serde_json::from_str(lines.next().unwrap_or_else(|| input_problem("no header line"))).unwrap_or_else(|problem| input_problem(problem));
     let trees: Vec<&str> = lines.collect();
     let prepared: Result<Vec<search::Prepared>, serde_json::Error> =
         trees.par_iter().map(|line| search::parse_tree(line).map(search::prepare)).collect();
-    let mut prepared = prepared.unwrap_or_else(|problem| {
-        eprintln!("near-duplicate input: {problem}");
-        std::process::exit(1);
-    });
+    let mut prepared = prepared.unwrap_or_else(|problem| input_problem(problem));
     let units = search::searchables(&mut prepared);
-    let mut sink = std::io::BufWriter::new(std::fs::File::create(out).expect("create"));
+    let mut sink = crate::cli::args::sink(Some(&out));
     for unit in &prepared {
         write_prepared(&mut sink, unit).expect("write");
     }

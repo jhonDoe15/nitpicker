@@ -34,13 +34,13 @@ fn library(case: &str, options: &[&str]) -> PathBuf {
 /// The engine's findings for the check, and the files it hands back, on `dir` with the class folder.
 fn run(dir: &Path, classes: &Path, case: &str) -> (Vec<Row>, Vec<String>) {
     let out = unique(case).with_extension("json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(dir)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
         .arg("--classpath")
         .arg(classes)
-        .env("NP_EP_ONLY", "InlineMeInliner")
+        .arg("--errorprone-only").arg("InlineMeInliner")
         .status();
     assert!(status.expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");

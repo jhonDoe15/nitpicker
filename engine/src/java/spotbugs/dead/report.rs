@@ -293,7 +293,7 @@ fn emit(method: &Method, found: Vec<Found>) {
             }
         }
     }
-    let low = std::env::var("NP_SB_LOW").is_ok();
+    let low = crate::engine::settings::on("--spotbugs-low-priority");
     for key in order {
         let finding = groups[&key];
         if finding.priority > if low { 3 } else { 2 } {

@@ -377,7 +377,7 @@ mod lombok_nonnull;
 mod lombok_rewrites;
 mod generated;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -581,6 +581,16 @@ pub const DECLARATIONS: &[&str] = &[
 ];
 
 type Check = fn(&Context, Node);
+
+/// Every name a check of the engine reports under, the main name of each check first.
+pub fn check_names() -> impl Iterator<Item = &'static str> {
+    CHECKS.iter().chain(FILE_CHECKS).flat_map(|(names, _)| names.iter().copied())
+}
+
+/// The names of each check, its main name first.
+pub fn checks() -> impl Iterator<Item = &'static [&'static str]> {
+    CHECKS.iter().chain(FILE_CHECKS).map(|(names, _)| *names)
+}
 
 /// Each check with the names it reports under: a run that selects checks skips the others.
 const CHECKS: &[(&[&str], Check)] = &[
@@ -1176,7 +1186,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
-/// the engine runs them only when `NP_EP_ONLY` names them.
+/// the engine runs them only when `--errorprone-only` or `--rules` names them.
 const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
@@ -1238,23 +1248,23 @@ impl FileRule for ErrorProne {
     }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
-        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_ErrorProne");
         Self::check_selected(file, project, selected.as_deref(), out);
     }
 }
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
-        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+        Self::check_timed(file, project, selected, out, crate::engine::settings::debugging("errorprone-profile"));
     }
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if under_any(&file.path, &paths_of("NP_EP_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--errorprone-context-roots")) {
             return;
         }
         let scope = &FileScope::of(file);
-        let audited = paths_of("NP_EP_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--errorprone-audit-classes");
         if !audited.is_empty() {
             out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -1299,7 +1309,7 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
-        let may_report_answer = std::env::var("NP_EP_MAY_REPORT").ok().map(|asked| {
+        let may_report_answer = crate::engine::settings::text("--errorprone-may-report").map(|asked| {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
             may_report::may_report(&asked, &context)
         });

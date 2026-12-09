@@ -26,7 +26,7 @@ fn reported(fixtures: &Path, rule: &str) -> Vec<Row> {
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{rule}/{name}", folder.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-environment-rules-{}-{rule}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rule, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rule, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     serde_json::from_slice(&output.stdout).expect("json")

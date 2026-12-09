@@ -1,0 +1,267 @@
+//! The TypeScript subcommands' arguments and output.
+use super::args::{self, Args};
+use crate::engine::report::{self, Reason};
+use crate::typescript;
+use std::io::Write;
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// Reads `--files <list> [--out <file>]`: each line of the list is the path to read, a tab, the path to report.
+pub fn listed_files(command: &'static str, rest: &[String]) -> (Vec<(String, String)>, Option<String>) {
+    let mut arguments = Args::new(command, rest);
+    let (mut list, mut out) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--files" => list = Some(arguments.value("--files")),
+            "--out" => out = Some(arguments.value("--out")),
+            other => arguments.unknown(other),
+        }
+    }
+    let files = args::lines(&arguments.required(list, "--files"))
+        .into_iter()
+        .map(|line| match line.split_once('\t') {
+            Some((path, display)) => (path.to_string(), display.to_string()),
+            None => (line.clone(), line),
+        })
+        .collect();
+    (files, out)
+}
+
+/// `typescript-estree <file>`: the ESTree JSON of one file.
+pub fn estree(rest: &[String]) {
+    let [path] = rest else { args::fail("typescript-estree: needs one file") };
+    let text = args::read(path);
+    typescript::with_parsed(path, &text, |file| println!("{}", file.program.to_estree_json(true, true)));
+}
+
+/// `typescript-reuse --files <list> [--out <file>]`: one JSON line per file with its definitions, imports and exports.
+pub fn reuse(rest: &[String]) {
+    let started = Instant::now();
+    let (files, out) = listed_files("typescript-reuse", rest);
+    let mut sink = args::sink(out.as_deref());
+    typescript::structure::reuse::write_facts(&files, &mut sink).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    drop(sink);
+    eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
+}
+
+/// `typescript-imports --files <list> [--out <file>]`: one JSON line per file with every module it names and the
+/// project file each one resolves to, if any.
+pub fn imports(rest: &[String]) {
+    let (files, out) = listed_files("typescript-imports", rest);
+    let modules = typescript::resolve::Modules::shared();
+    let mut sink = args::sink(out.as_deref());
+    for (path, display) in &files {
+        let file = std::path::Path::new(path);
+        let imports = || -> Vec<_> {
+            modules.sources(file).iter().map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) })).collect()
+        };
+        let line = match crate::engine::guard::file("typescript-imports", display, imports) {
+            Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),
+            Err(reason) => serde_json::json!({ "file": display, "unread": reason }),
+        };
+        writeln!(sink, "{line}").unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    }
+}
+
+/// `typescript-structure --files <list> [--out <file>]`: function and class metrics of the listed files.
+pub fn structure(rest: &[String]) {
+    let started = Instant::now();
+    let (files, out) = listed_files("typescript-structure", rest);
+    let analysis = typescript::structure::analyze_files(&files);
+    args::emit(out.as_deref(), &serde_json::to_string(&analysis).expect("json"));
+    eprintln!(
+        "{} files, {} lines, {} functions, {} classes, {} unparsed; {:.0} ms",
+        analysis.summary.files, analysis.summary.lines, analysis.summary.functions, analysis.summary.classes,
+        analysis.unparsed.len(), started.elapsed().as_secs_f64() * 1e3
+    );
+}
+
+/// `typescript-lint --files <list> [--rules <a,b>] [--out <file>] [--testing-library-utils-module <suffix>]
+/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json>]`: each line of
+/// the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
+/// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. The
+/// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for
+/// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
+/// `testing-library/fallback-utils-module=<suffix>` is the module for a file under `--testing-library-scope` that
+/// reaches no helper through its imports (empty for none); the scope check stays on.
+/// A row of the output is file, rule, line, column and message, then the end line and column of a reported range (null
+/// for a point), then, when the finding holds only if the caller agrees, the `[kind, value]` questions to ask.
+/// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
+/// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
+/// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
+/// file gets a `!types` row, and so does every file when the compiler's types are not available.
+pub fn lint(rest: &[String]) {
+    let mut arguments = Args::new("typescript-lint", rest);
+    let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
+    let (mut compiler, mut project) = (None, None);
+    let mut custom_paths = Vec::new();
+    let format = report::Format::given();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--files" => list = Some(arguments.value("--files")),
+            "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
+            "--project" => project = Some(arguments.value("--project")),
+            "--out" => out = Some(arguments.value("--out")),
+            "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
+            "--testing-library-utils-module" => {
+                let module = arguments.value("--testing-library-utils-module");
+                typescript::rules::testing_library::set_utils_module(Some(module).filter(|module| !module.is_empty()));
+            }
+            "--testing-library-scope" => typescript::rules::testing_library::set_scope_from_imports(),
+            "--end-to-end-root" => typescript::rules::testing_library::scope::set_end_to_end_root(arguments.value("--end-to-end-root")),
+            "--testing-library-upstream" => typescript::rules::testing_library::set_upstream_only(),
+            "--custom-rules" => custom_paths.push(PathBuf::from(arguments.value("--custom-rules"))),
+            other => arguments.unknown(other),
+        }
+    }
+    let started = Instant::now();
+    let files: Vec<typescript::rules::Listed> = args::lines(&arguments.required(list, "--files"))
+        .into_iter()
+        .map(|line| {
+            let mut columns = line.split('\t').map(String::from);
+            let path = columns.next().unwrap_or_default();
+            let display = columns.next().unwrap_or_else(|| path.clone());
+            typescript::rules::Listed { path, display, settings: columns.collect() }
+        })
+        .collect();
+    if only.as_ref().is_some_and(Vec::is_empty) {
+        args::fail("typescript-lint: --rules names no rule");
+    }
+    let unknown = only.as_deref().map(typescript::rules::unknown).unwrap_or_default();
+    if !unknown.is_empty() {
+        args::fail(&format!("unknown rules: {}", unknown.join(", ")));
+    }
+    if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
+        crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| language != crate::custom::language::Language::Java));
+    }
+    let rules = typescript::rules::selected(only.as_deref());
+    let types = match (compiler, project) {
+        (Some(compiler), Some(project)) if rules.has_typed() => typescript::rules::typed::types::Types::open(&compiler, &project)
+            .map_err(|reason| eprintln!("types unavailable: {reason}"))
+            .ok(),
+        _ => None,
+    };
+    let findings = typescript::rules::lint_files(&files, &rules, types);
+    let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
+    let written = match format {
+        report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
+        format => lint_report(&findings, &typed, format),
+    };
+    args::emit(out.as_deref(), &serde_json::to_string(&written).expect("json"));
+    crate::custom::typescript::write_stats();
+    eprintln!("{} files, {} rules, {} findings; {:.0} ms", files.len(), rules.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
+}
+
+fn types_unavailable(error: impl std::fmt::Display) -> ! {
+    eprintln!("types unavailable: {error}");
+    std::process::exit(args::HANDED_BACK);
+}
+
+/// `typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name> [--all-reads] [--out <file>]`:
+/// the checks that need types, all against one session of the compiler's API server.
+pub fn typed(rest: &[String]) {
+    let started = Instant::now();
+    let mut arguments = Args::new("typescript-typed", rest);
+    let (mut compiler, mut project, mut out) = (None, None, None);
+    let mut checks: Vec<String> = Vec::new();
+    let mut options = typescript::typed::Options::default();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
+            "--project" => project = Some(arguments.value("--project")),
+            "--checks" => checks = arguments.value("--checks").split(',').filter(|name| !name.is_empty()).map(String::from).collect(),
+            "--out" => out = Some(arguments.value("--out")),
+            "--all-reads" => options.all_reads = true,
+            "--input" => {
+                let input = arguments.value("--input");
+                let (check, file) = input.split_once('=').unwrap_or_else(|| args::fail("typescript-typed: --input takes <check>=<file>"));
+                options.inputs.insert(check.to_string(), file.to_string());
+            }
+            other => arguments.unknown(other),
+        }
+    }
+    let compiler = arguments.required(compiler, "--compiler");
+    let project = arguments.required(project, "--project");
+    if checks.iter().any(|name| name == "dump-trees") {
+        let out = arguments.required(out, "--out");
+        let text = typescript::typed::dump_trees(&compiler, &project).unwrap_or_else(|error| types_unavailable(error));
+        args::write(&out, &text);
+        return;
+    }
+    if let Some(unknown) = checks.iter().find(|name| !typescript::typed::CHECKS.contains(&name.as_str())) {
+        args::fail(&format!("unknown check {unknown}; known: {}", typescript::typed::CHECKS.join(", ")));
+    }
+    let report = typescript::typed::run(&compiler, &project, &checks, &options).unwrap_or_else(|error| types_unavailable(error));
+    args::emit(out.as_deref(), &serde_json::to_string(&report).expect("json"));
+    eprintln!("{} checks; {:.0} ms; {}", checks.len(), started.elapsed().as_secs_f64() * 1e3, report["session"]);
+}
+
+/// `typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]`:
+/// asks the compiler the recorded questions and counts the answers that match the recorded ones.
+pub fn type_replay(rest: &[String]) {
+    let mut arguments = Args::new("typescript-type-replay", rest);
+    let mut named = std::collections::HashMap::new();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--compiler" | "--project" | "--questions" | "--kinds" | "--out" => {
+                let value = arguments.value(&argument);
+                named.insert(argument, value);
+            }
+            other => arguments.unknown(other),
+        }
+    }
+    let mut take = |flag: &str| arguments.required(named.remove(flag), flag);
+    let (compiler, project, questions, kinds) = (take("--compiler"), take("--project"), take("--questions"), take("--kinds"));
+    let out = named.remove("--out");
+    let tallies = typescript::typed::replay::run(std::path::Path::new(&compiler), &project, &questions, &kinds, out.as_deref()).unwrap_or_else(|error| args::fail(&error.to_string()));
+    println!("{}", serde_json::to_string_pretty(&tallies).expect("json"));
+}
+
+fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {
+    let found = &reported.finding;
+    let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
+    let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
+    let conditions = match reported.conditions.is_empty() {
+        true => serde_json::Value::Null,
+        false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
+    };
+    row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
+    while row.last().is_some_and(serde_json::Value::is_null) {
+        row.pop();
+    }
+    serde_json::Value::Array(row)
+}
+
+/// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it.
+fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], format: report::Format) -> serde_json::Value {
+    let mut hand_backs = report::HandBacks::default();
+    let mut listed = Vec::new();
+    for reported in findings {
+        let found = &reported.finding;
+        match found.rule.as_str() {
+            "!parse" => hand_backs.add(&found.file, [report::EVERY_RULE.to_string()], Reason::Unparsed, Some(found.message.clone())),
+            "!types" => {
+                let rules = if typed.is_empty() { vec![report::EVERY_RULE.to_string()] } else { typed.to_vec() };
+                hand_backs.add(&found.file, rules, Reason::NoTypes, Some(found.message.clone()));
+            }
+            _ => {
+                let mut data = serde_json::Map::new();
+                if !reported.conditions.is_empty() {
+                    data.insert("conditions".into(), serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()));
+                }
+                let [fix, suggestions] = typescript::rules::support::fixes::cells(&reported.offered);
+                if !fix.is_null() {
+                    data.insert("fix".into(), fix);
+                }
+                if !suggestions.is_null() {
+                    data.insert("suggestions".into(), suggestions);
+                }
+                listed.push(report::finding(&found.file, &found.rule, (found.line, found.column), reported.end, &found.message, data));
+            }
+        }
+    }
+    match format {
+        report::Format::Sarif => report::sarif(&listed, hand_backs.list()),
+        _ => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
+    }
+}

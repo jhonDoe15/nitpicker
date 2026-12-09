@@ -152,7 +152,7 @@ fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
 /// Compiles the Java rules of `rules` for every file this run checks.
 pub fn activate(rules: Vec<Rule>) -> usize {
     let rules: Vec<Rule> = rules.into_iter().filter(|rule| rule.language == Language::Java).collect();
-    let stats = std::env::var_os("NP_CUSTOM_STATS").map(|_| rules.iter().map(|_| Default::default()).collect());
+    let stats = crate::engine::settings::debug_value("custom-stats").map(|_| rules.iter().map(|_| Default::default()).collect());
     let count = rules.len();
     let _ = ACTIVE.set(Active { rules, stats });
     count
@@ -225,7 +225,7 @@ pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
 
 /// Writes time and findings per rule to the file `NP_CUSTOM_STATS` names, one tab-separated line per rule.
 pub fn write_stats() {
-    let (Some(active), Some(path)) = (ACTIVE.get(), std::env::var_os("NP_CUSTOM_STATS")) else { return };
+    let (Some(active), Some(path)) = (ACTIVE.get(), crate::engine::settings::debug_value("custom-stats")) else { return };
     let Some(stats) = &active.stats else { return };
     let lines: String = active
         .rules

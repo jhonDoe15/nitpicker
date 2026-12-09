@@ -26,9 +26,9 @@ use std::time::Instant;
 pub fn run(args: &[String]) {
     let started = Instant::now();
     let (options, args) = split_options(args);
-    let (files, out) = crate::listed_files(&args);
+    let (files, out) = crate::cli::typescript::listed_files("typescript-import-extract", &args);
     let resolver = options.extensions.map(|extensions| {
-        let mapping = options.paths.map(|file| resolve::mappings(&std::fs::read_to_string(file).expect("--paths")));
+        let mapping = options.paths.map(|file| resolve::mappings(&crate::cli::args::read(&file)));
         resolve::Resolver::new(extensions, mapping)
     });
     let transpile = &options.transpile;
@@ -36,10 +36,7 @@ pub fn run(args: &[String]) {
         .par_iter()
         .map(|(path, display)| line(path, display, transpile, resolver.as_ref()).to_string())
         .collect();
-    let mut sink: Box<dyn Write> = match out {
-        Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path).expect("create"))),
-        None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
-    };
+    let mut sink = crate::cli::args::sink(out.as_deref());
     for text in &lines {
         writeln!(sink, "{text}").expect("write");
     }
@@ -64,18 +61,18 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
         match args[index].as_str() {
             "--extensions" => {
                 index += 1;
-                let list = args.get(index).expect("--extensions value");
+                let list = args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --extensions needs a value"));
                 let extensions = list.split(',').filter(|part| !part.is_empty()).map(str::to_string);
                 options.extensions = Some(extensions.collect());
             }
             "--paths" => {
                 index += 1;
-                options.paths = Some(args.get(index).expect("--paths value").clone());
+                options.paths = Some(args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --paths needs a value")).clone());
             }
             "--transpile" => {
                 index += 1;
-                let spec = args.get(index).expect("--transpile value");
-                options.transpile = transpile::Transpile::parse(spec).unwrap_or_else(|error| panic!("{error}"));
+                let spec = args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --transpile needs a value"));
+                options.transpile = transpile::Transpile::parse(spec).unwrap_or_else(|error| crate::cli::fail(&format!("typescript-import-extract: --transpile: {error}")));
             }
             _ => rest.push(args[index].clone()),
         }

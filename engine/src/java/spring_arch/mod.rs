@@ -136,34 +136,22 @@ fn directories(joined: &str) -> Vec<PathBuf> {
     joined.split(':').filter(|entry| !entry.is_empty()).map(PathBuf::from).filter(|path| path.is_dir()).collect()
 }
 
-fn usage() -> ! {
-    eprintln!("usage: spring-arch <output.json> <main-class-dirs> <unit-test-class-dirs> [<other-test-class-dirs>] [--classpath <file>] [--roles <file>]");
-    std::process::exit(2)
-}
-
 pub fn run(args: &[String]) {
+    let mut arguments = crate::cli::Args::new("spring-arch", args);
     let (mut positional, mut classpath, mut roles) = (Vec::new(), Vec::new(), None);
-    let mut at = 0;
-    while at < args.len() {
-        if args[at] == "--roles" {
-            at += 1;
-            roles = Some(args.get(at).unwrap_or_else(|| usage()).clone());
-        } else if args[at] == "--classpath" {
-            at += 1;
-            let listed = args.get(at).unwrap_or_else(|| usage());
-            let listed = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.clone());
-            classpath.extend(listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim())));
-        } else {
-            positional.push(args[at].as_str());
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--roles" => roles = Some(arguments.value("--roles")),
+            "--classpath" => classpath.extend(arguments.paths("--classpath")),
+            _ => positional.push(arguments.positional(argument)),
         }
-        at += 1;
     }
     if !(3..=4).contains(&positional.len()) {
-        usage();
+        crate::cli::fail("spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]");
     }
-    let main_dirs = directories(positional[1]);
-    let unit_dirs = directories(positional[2]);
-    let other_dirs = directories(positional.get(3).copied().unwrap_or(""));
+    let main_dirs = directories(&positional[1]);
+    let unit_dirs = directories(&positional[2]);
+    let other_dirs = directories(positional.get(3).map_or("", String::as_str));
     let mut index = TypeIndex::default();
     let entries: Vec<PathBuf> = main_dirs.iter().chain(&unit_dirs).chain(&other_dirs).cloned().chain(classpath).collect();
     index.load_binaries(&entries);
@@ -191,8 +179,5 @@ pub fn run(args: &[String]) {
     let rows: Vec<String> = found.iter().map(Found::json).collect();
     let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
     let json = format!("{{\"root\":{root},\"violations\":[{}]}}\n", rows.join(","));
-    if let Err(problem) = std::fs::write(positional[0], json) {
-        eprintln!("nitpicker-engine spring-arch: cannot write {}: {problem}", positional[0]);
-        std::process::exit(1);
-    }
+    crate::cli::args::write(&positional[0], &json);
 }
