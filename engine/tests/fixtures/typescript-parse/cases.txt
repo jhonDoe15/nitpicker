@@ -808,3 +808,7 @@ var x: any, a: any; for (l\u{65}t.a of x);
 var x: any, a: any; for (l\u0065t.a in x);
 === escaped-let-head-4.ts
 var x: any, a: any; for (let;;);
+=== linted-coalesce-after-and.ts
+declare const a: string | undefined, x: string; export const b = a && x ?? "y";
+=== linted-or-before-coalesce.ts
+declare const a: string, b: string; export const c = a || b ?? 'x';

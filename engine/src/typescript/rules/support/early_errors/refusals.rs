@@ -1,6 +1,7 @@
 //! More syntax oxc accepts that the TypeScript parser refuses: a private name in an optional chain, a `for` head that
-//! starts with the word `let` but is no declaration, which TypeScript always reads as one, source phase imports, and
-//! a class member named `constructor` with escapes in the name.
+//! starts with the word `let` but is no declaration, which TypeScript always reads as one, source phase imports,
+//! a class member named `constructor` with escapes in the name, and `||` written after `??` without parentheses,
+//! where TypeScript groups `(a ?? b) || c` and oxc recovers with `a ?? (b || c)`.
 use oxc_ast::ast::*;
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -72,6 +73,11 @@ impl<'a> Visit<'a> for Refusals<'_> {
     fn visit_private_field_expression(&mut self, it: &PrivateFieldExpression<'a>) {
         self.refused |= it.optional || optional_before(&it.object);
         walk::walk_private_field_expression(self, it);
+    }
+
+    fn visit_logical_expression(&mut self, it: &LogicalExpression<'a>) {
+        self.refused |= it.operator == LogicalOperator::Coalesce && matches!(&it.right, Expression::LogicalExpression(right) if right.operator == LogicalOperator::Or);
+        walk::walk_logical_expression(self, it);
     }
 
     fn visit_for_statement(&mut self, it: &ForStatement<'a>) {
