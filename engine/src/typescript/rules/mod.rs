@@ -250,7 +250,7 @@ impl<'a> Context<'a, '_> {
         let (line, column) = self.place(start);
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
         let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
-        let offered = support::fixes::offer(self.file.text, fixes);
+        let offered = support::fixes::offer(self.file.text, &self.file.lines, fixes);
         self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
     }
 }

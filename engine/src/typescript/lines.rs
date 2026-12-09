@@ -40,10 +40,14 @@ impl LineTable {
     /// 0-based column in UTF-16 units, as ESLint and the compiler report it.
     pub fn column_utf16(&self, text: &str, offset: u32) -> u32 {
         let start = self.starts[self.line(offset) as usize - 1];
+        self.utf16_index(text, offset) - self.utf16_index(text, start)
+    }
+
+    /// The UTF-16 index of a byte offset of `text`, the text the table was made of.
+    pub fn utf16_index(&self, text: &str, offset: u32) -> u32 {
         assert!(text.is_char_boundary(offset as usize), "offset {offset} is not at a character");
         let wide = self.wide.get_or_init(|| wide_characters(text));
-        let surplus = |at: u32| wide.partition_point(|(end, _)| *end <= at).checked_sub(1).map_or(0, |found| wide[found].1);
-        offset - start - (surplus(offset) - surplus(start))
+        offset - wide.partition_point(|(end, _)| *end <= offset).checked_sub(1).map_or(0, |found| wide[found].1)
     }
 }
 
