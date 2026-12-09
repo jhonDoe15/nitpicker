@@ -3,7 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { ENGINE_REPORT, positionIn, withEngineDiagnostics } from './engine-diagnostics.mts';
+import {
+  diagnosticsOf,
+  ENGINE_REPORT,
+  positionIn,
+  withEngineDiagnostics,
+} from './engine-diagnostics.mts';
 import {
   argumentFilesToCompile,
   errorPronePlanOf,
@@ -458,6 +463,23 @@ describe('engine diagnostics', () => {
     expect(positionIn('ab\n\t\tx = 1;\n', 2, 17)).toBe(5);
     expect(positionIn('ab\n\t\tx = 1;\n', 1, 2)).toBe(1);
     expect(positionIn('ab\n a\tb', 2, 9)).toBe(6);
+  });
+
+  it('gives a row without a line no position, as javac gives a tree it made up', () => {
+    const row = { file: '/missing/A.java', rule: 'DeeplyNested', line: 0, column: 0, message: 'm' };
+
+    expect(diagnosticsOf([row])).toStrictEqual([
+      {
+        file: '/missing/A.java',
+        line: -1,
+        endLine: -1,
+        column: -1,
+        position: -1,
+        kind: 'WARNING',
+        message: 'm',
+        classAnnotations: [],
+      },
+    ]);
   });
 
   it('adds the engine findings to the Error Prone report unless Error Prone was skipped', () => {

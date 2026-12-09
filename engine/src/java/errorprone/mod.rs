@@ -456,6 +456,17 @@ impl Context<'_> {
                 .filter(|names| !names.is_empty()),
         });
     }
+    /// Reports without a position, as Error Prone does for a tree javac made up: line and column 0 stand for none.
+    pub fn report_unplaced(&self, check: &'static str, message: &str) {
+        if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) || self.skipped(check) {
+            return;
+        }
+        if self.quiet_in_generated(check) && generated::whole_file(self) {
+            return;
+        }
+        let message = format!("[{check}] {message}");
+        self.out.borrow_mut().push(Finding { file: self.file.path.clone(), line: 0, column: 0, rule: check.to_string(), message, symbol: None, priority: None, arguments: None });
+    }
     /// The annotations of the classes around an offset, innermost class first, each followed by the annotations on its
     /// own declaration, the way Error Prone's runner lists them: full names, without `java.lang.annotation`.
     fn class_annotations(&self, offset: usize) -> Vec<String> {
