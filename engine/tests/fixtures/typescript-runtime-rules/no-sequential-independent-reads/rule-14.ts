@@ -1,0 +1,1 @@
+async function f(a, b) { const one = await load(a); const two = await load(b); }

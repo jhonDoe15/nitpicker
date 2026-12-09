@@ -1,0 +1,1 @@
+async function f(id) { const a = await prisma.user.findMany(); }

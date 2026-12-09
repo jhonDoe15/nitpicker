@@ -15,7 +15,8 @@ mod executors;
 mod function_values;
 mod handles;
 mod heavy_steps;
-mod lifecycles;
+pub(crate) mod lifecycles;
+pub(crate) mod memo;
 mod lifetimes;
 pub(crate) mod processes;
 mod registrations;
@@ -23,10 +24,12 @@ mod races;
 mod registry;
 mod release;
 mod stream_rows;
+pub(crate) mod subscriptions;
 mod sync_apis;
 mod time;
 mod timers;
 mod unique_names;
+pub(crate) mod waterfalls;
 mod walk;
 mod wall_clock;
 
@@ -61,6 +64,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-collected-stream-rows", fresh!(stream_rows::no_collected_stream_rows::check)),
     ("no-sync-node-api-in-async", fresh!(sync_apis::no_sync_node_api_in_async::check)),
     ("no-task-outliving-resource", fresh!(lifetimes::no_task_outliving_resource::check)),
+    ("no-sequential-independent-reads", fresh!(waterfalls::reads::no_sequential_independent_reads::check)),
     ("no-time-only-unique-name", fresh!(unique_names::no_time_only_unique_name)),
     ("no-unbatched-heavy-run", fresh!(heavy_steps::no_unbatched_heavy_run::check)),
     ("no-uncleared-timeout", fresh!(timers::uncleared_timeout::check)),
