@@ -556,11 +556,16 @@ npx vitest --merge-reports --coverage --coverage.reporter=json \
 NITPICKER_TEST_RESULTS=test-results npx nitpicker --analyzer coverage --analyzer crap
 ```
 
-- The results describe the head only. The base tests are not run, so the base is judged the way a
-  red base is: a coverage, CRAP or slow-test finding is new when its file is added by the change or
-  it sits on a line the change adds or edits (see "A base whose tests fail"), and the run carries a
-  `tests-not-run-on-base` note instead of a tool error.
-- A change that removes tests widens the check only to the code they import: a coverage, CRAP,
+- Set `NITPICKER_BASE_TEST_RESULTS` to a folder of the same two files recorded on the merge base,
+  for example by the CI run of the target branch, recorded in the same checkout path. The base is
+  then compared like a base whose tests ran, so a coverage, CRAP or slow-test finding is new only
+  when the base did not have it, a removed test included: a branch only that test covered shows
+  as new. The base results must describe the merge base commit; nitpicker does not check that.
+- Without `NITPICKER_BASE_TEST_RESULTS` the results describe the head only. The base tests are not
+  run, so the base is judged the way a red base is: a coverage, CRAP or slow-test finding is new
+  when its file is added by the change or it sits on a line the change adds or edits (see "A base
+  whose tests fail"), and the run carries a `tests-not-run-on-base` note instead of a tool error.
+- Without base results, a change that removes tests widens the check only to the code they import: a coverage, CRAP,
   mutation, slow-test or test-console finding is also new when its file is one that a removed or
   shrunk test file imports with a relative path (`./`, `../`), directly or through the files it
   imports, read at the base. When one of those test files has no relative import, when a file on

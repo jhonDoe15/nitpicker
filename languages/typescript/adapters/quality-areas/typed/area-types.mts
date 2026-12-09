@@ -17,6 +17,7 @@ export type QualityAreaOptions = {
   readonly mutationScope: readonly string[] | undefined;
   readonly keepCoverageReport?: string | undefined;
   readonly preparedTestResults?: string | undefined;
+  readonly preparedBaseTestResults?: string | undefined;
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 
