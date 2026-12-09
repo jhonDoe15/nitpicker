@@ -100,7 +100,7 @@ fn receiver(node: Node) -> Result<Option<Node>, ()> {
 
 /// A type the engine prints as javac does: no type variables or wildcards, and type arguments only outside generic
 /// declarations, where the engine reads a type variable as its bound.
-fn printable(kind: &Type, at: Node) -> bool {
+pub(in crate::java::errorprone) fn printable(kind: &Type, at: Node) -> bool {
     fn plain(kind: &Type) -> bool {
         match kind {
             Type::Class(name, arguments) => !name.contains('&') && arguments.iter().all(plain),
@@ -166,7 +166,7 @@ fn camel(name: &str) -> String {
 /// `SuggestedFixes.prettyType` with `qualifyType` in the scope of the compilation unit: from the class out, each
 /// enclosing class is added until a name the file sees stands for it; a top-level class whose name the file sees
 /// as another class keeps its package (otherwise Error Prone imports it).
-fn pretty(context: &Context, kind: &Type) -> String {
+pub(in crate::java::errorprone) fn pretty(context: &Context, kind: &Type) -> String {
     match kind {
         Type::Class(name, arguments) => {
             let index = &context.resolver.index;
@@ -197,7 +197,7 @@ fn pretty(context: &Context, kind: &Type) -> String {
 }
 
 /// A class declared in a block: Error Prone prints it by its simple name, which the engine's types do not tell.
-fn local_classes(context: &Context) -> bool {
+pub(in crate::java::errorprone) fn local_classes(context: &Context) -> bool {
     let mut found = false;
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
         let kinds = ["class_declaration", "record_declaration", "interface_declaration", "enum_declaration"];

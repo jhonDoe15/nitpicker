@@ -2,7 +2,7 @@
 //! unit at depth 0, and reports the tree whose child slot (a tree or an empty slot) sits deeper than `MaxDepth`. The
 //! scan keeps the last such tree. The engine builds the slots of javac's tree from the parse (see `tree`), with the
 //! trees javac adds: default constructors, `super()` calls, the inferred types of `var` and lambda parameters.
-mod builder;
+pub(super) mod builder;
 mod exprs;
 mod tree;
 mod types;
