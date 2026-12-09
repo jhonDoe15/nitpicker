@@ -8,10 +8,10 @@ mod module;
 mod report;
 
 use crate::engine::finding::Finding;
-use crate::typescript::resolve::Modules;
+use crate::typescript::resolve::{Modules, note_unread};
 use crate::typescript::rules::Context;
 use graph::{Load, Outcome, leaves};
-use module::{Key, reachable_keys};
+use module::{Key, closure, reachable_keys};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +51,11 @@ pub fn check(context: &mut Context) {
         })
         .collect();
     if loads.is_empty() {
+        return;
+    }
+    let unread = loads.iter().flat_map(|load| closure(&load.target).iter().filter(|(_, module)| module.unparsed).map(|(file, _)| file.clone()).collect::<Vec<_>>()).next();
+    if let Some(file) = unread {
+        note_unread(&file);
         return;
     }
     let reachable: Vec<HashSet<Key>> = loads.iter().map(|load| reachable_keys(&load.target)).collect();

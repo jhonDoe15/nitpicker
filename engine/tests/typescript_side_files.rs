@@ -42,3 +42,30 @@ fn a_helper_that_does_not_parse_hands_the_importing_file_back() {
     let plain: Vec<Row> = reported.into_iter().map(|row| row[..7].to_vec()).collect();
     assert_eq!(plain, kept);
 }
+
+/// `no-copied-constant` reads its helpers by the same rule: a helper whose only errors are left to the checker and a
+/// JavaScript helper holding TypeScript syntax are read, as the ESLint rule reads them (it reports both copies when
+/// the helpers are production code); a helper that does not parse hands the test back.
+#[test]
+fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-side-files").join("copied");
+    let lines: Vec<String> = ["a.test.ts", "b.test.ts"].iter().map(|name| format!("{}\t{name}", project.join(name).display())).collect();
+    let list = std::env::temp_dir().join(format!("nitpicker-engine-side-files-copied-{}.tsv", std::process::id()));
+    std::fs::write(&list, lines.join("\n")).expect("list");
+    let arguments = ["typescript-lint", "--format", "legacy", "--rules", "no-copied-constant", "--files"];
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
+    let _ = std::fs::remove_file(&list);
+    assert!(output.status.success());
+    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let places: Vec<(String, String, u64, u64)> = found
+        .iter()
+        .map(|row| (row[0].as_str().unwrap().to_string(), row[1].as_str().unwrap().to_string(), row[2].as_u64().unwrap(), row[3].as_u64().unwrap()))
+        .collect();
+    let copied = "nitpicker/no-copied-constant".to_string();
+    let expected = vec![
+        ("a.test.ts".to_string(), copied.clone(), 4, 20),
+        ("a.test.ts".to_string(), copied, 5, 20),
+        ("b.test.ts".to_string(), "!parse".to_string(), 1, 1),
+    ];
+    assert_eq!(places, expected);
+}
