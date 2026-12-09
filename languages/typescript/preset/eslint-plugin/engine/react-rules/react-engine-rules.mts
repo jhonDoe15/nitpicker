@@ -30,6 +30,7 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     },
   ],
   ['react-no-direct-dom', {}],
+  ['react-no-dropped-effect-handle', { needs: 'types' }],
   ['react-no-hardcoded-colors', {}],
   ['react-no-eager-initial-value', {}],
   [

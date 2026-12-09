@@ -3,6 +3,7 @@
 mod colors;
 pub mod effects;
 pub mod forms;
+pub mod handles;
 mod hydration;
 mod i18n;
 mod ids;
