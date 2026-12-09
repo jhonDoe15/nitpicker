@@ -13,6 +13,7 @@ type RuntimeVersions = Readonly<Record<string, string | undefined>>;
 const MIB = 1024 ** 2;
 const TOOL_MEMORY_PERCENT = 75;
 const ADMISSION_MEMORY_PERCENT = 90;
+const SHARED_COMPILER_SHARE = 6;
 const OTHER_ANALYZER_RESERVE = 1536 * MIB;
 const HEAP_FLAG = /--max[-_]old[-_]space[-_]size[=\s](?<megabytes>\d+)/u;
 const SEMI_SPACE_FLAG = /--max[-_]semi[-_]space[-_]size\b/u;
@@ -94,3 +95,8 @@ export function heapDescription(nodeOptions: string | undefined): string {
 export const MEMORY_ADVICE =
   'Lower NITPICKER_MAX_PARALLEL so it gets a larger share of the machine, or give it more heap ' +
   'with NODE_OPTIONS=--max-old-space-size=<MB>, and rerun.';
+
+/** The soft heap limit of a compiler process that stays up for a whole run: a sixth of the machine's memory. */
+export function sharedCompilerLimitMegabytes(memory: number = machineMemory()): number {
+  return Math.floor(memory / SHARED_COMPILER_SHARE / MIB);
+}

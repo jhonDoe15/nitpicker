@@ -12,6 +12,11 @@ const FAKE_ENGINE = [
   '  const { args } = JSON.parse(line);',
   "  if (args[0] === 'crash') process.exit(9);",
   "  if (args[0] === 'hang') return;",
+  "  if (args[0] === 'limit') {",
+  '    const stderr = String(process.env.GOMEMLIMIT);',
+  "    process.stdout.write(JSON.stringify({ status: 0, stderr }) + '\\n');",
+  '    return;',
+  '  }',
   "  if (args[0] === 'noise') { process.stdout.write('noise\\n'); return; }",
   '  const overlapping = busy;',
   '  busy = true;',
@@ -23,11 +28,18 @@ const FAKE_ENGINE = [
   '});',
 ].join('\n');
 
-async function started(options: { readonly limitMs?: number } = {}): Promise<string> {
-  const server = await startTypedServer(
-    {},
-    { binary: process.execPath, arguments: ['-e', FAKE_ENGINE], ...options },
-  );
+type Started = {
+  readonly limitMs?: number;
+  readonly memoryMegabytes?: number;
+  readonly environment?: Record<string, string>;
+};
+
+async function started({ environment = {}, ...options }: Started = {}): Promise<string> {
+  const server = await startTypedServer(environment, {
+    binary: process.execPath,
+    arguments: ['-e', FAKE_ENGINE],
+    ...options,
+  });
   servers.push(server);
   const address = server.environment[TYPED_SERVER_VARIABLE];
   if (address === undefined) {
@@ -84,6 +96,13 @@ describe('typed server', () => {
     expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['a', 'b', 'c']);
     expect(answers.some(({ stderr }) => stderr.includes('overlapping'))).toBe(false);
     expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('gives the compiler a soft memory limit unless one is set', async () => {
+    const limited = await started({ memoryMegabytes: 2560 });
+    expect((await call(limited, 'limit')).stderr).toBe('2560MiB');
+    const chosen = await started({ memoryMegabytes: 2560, environment: { GOMEMLIMIT: '4GiB' } });
+    expect((await call(chosen, 'limit')).stderr).toBe('4GiB');
   });
 
   it('leaves a call unanswered when the engine stops, so it runs alone, and starts a new engine', async () => {
