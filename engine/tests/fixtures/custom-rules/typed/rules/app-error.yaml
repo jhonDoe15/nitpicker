@@ -1,0 +1,13 @@
+id: app-error
+language: typescript
+message: "an application error"
+files: { include: ["src/**"] }
+match:
+  kind: Identifier
+  subtypeOf: AppError
+  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }
+examples:
+  invalid:
+    - "class AppError extends Error {}\nclass Late extends AppError {}\nconst /*^*/late = new Late();"
+  valid:
+    - "const plain = new Error();"

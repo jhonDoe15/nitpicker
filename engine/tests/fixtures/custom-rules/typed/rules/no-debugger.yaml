@@ -1,0 +1,5 @@
+id: no-debugger
+language: typescript
+message: "debugger"
+match:
+  kind: DebuggerStatement

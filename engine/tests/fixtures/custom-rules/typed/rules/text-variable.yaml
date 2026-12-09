@@ -1,0 +1,8 @@
+id: text-variable
+language: typescript
+message: "text"
+files: { include: ["src/**"] }
+match:
+  kind: Identifier
+  subtypeOf: string
+  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }

@@ -478,8 +478,16 @@ impl Selection {
         self.names.len()
     }
 
+    /// Whether the typed pass has a rule to run: a typed rule of the engine, or a custom rule that asks for types.
     pub fn has_typed(&self) -> bool {
-        !self.typed.is_empty()
+        !self.typed.is_empty() || crate::custom::typescript::needs_types()
+    }
+
+    /// Whether the pass runs on the file: always with a rule of the engine in it, else only when a custom rule of
+    /// the pass would, so that a file no rule targets gives no row.
+    fn runs_on(&self, file: &Listed, typed: bool) -> bool {
+        let engine = if typed { !self.typed.is_empty() } else { !self.rules.is_empty() };
+        engine || crate::custom::typescript::targets(&file.path, &file.display, typed)
     }
     pub fn names(&self) -> &[&'static str] {
         &self.names
@@ -523,7 +531,7 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     }
     let semantic = built.semantic;
     crate::typescript::resolve::take_unread();
-    let custom = types.is_none() && crate::custom::typescript::wanted(file.path, display);
+    let custom = crate::custom::typescript::targets(file.path, display, types.is_some());
     let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
@@ -571,7 +579,7 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
         Some(types) if rules.has_typed() => {
             let types = std::cell::RefCell::new(types);
             let mut failed: Option<String> = None;
-            for file in files {
+            for file in files.iter().filter(|file| rules.runs_on(file, true)) {
                 if let Some(reason) = &failed {
                     findings.extend(unparsed(&file.display, "!types", reason));
                     continue;
@@ -589,7 +597,7 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
                 eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
             }
         }
-        _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
+        _ if rules.has_typed() => findings.extend(files.iter().filter(|file| rules.runs_on(file, true)).flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
         _ => {}
     }
     findings.sort_by(|left, right| {

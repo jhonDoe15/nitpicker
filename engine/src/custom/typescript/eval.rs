@@ -10,6 +10,7 @@ pub struct Eval<'r, 't> {
     pub text: &'t str,
     pub siblings: &'t Siblings,
     pub scopes: &'t Scopes<'t, 't>,
+    pub types: Option<&'t std::cell::RefCell<crate::typescript::rules::typed::types::Types>>,
 }
 
 /// The children of each parent asked about, in source order, kept for the file.
@@ -91,6 +92,7 @@ impl<'r> Eval<'r, '_> {
                 !found
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
+            M::Type(name, exact) => self.types.is_some_and(|types| super::types::matches(types, node, name, *exact)),
             M::Imports(module, name) => super::imports::matches(self.scopes, node, module, name.as_deref()),
             M::Relation(relation, inner, stop, field) => self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env),
         };

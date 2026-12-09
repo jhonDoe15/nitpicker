@@ -3,7 +3,7 @@ language: typescript
 message: "m"
 match:
   any:
-    - type: Date
+    - type: "Promise<string>"
     - annotated: Decorator
     - imports: { name: create }
     - imports: { module: axios, nam: create }

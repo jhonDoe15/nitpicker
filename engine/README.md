@@ -203,7 +203,7 @@ the extension when `--language` is left out. `docs/custom-rules.md` is the rule 
 
 ### Examples: `test-rules`
 
-`nitpicker-engine test-rules <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
+`nitpicker-engine test-rules [--compiler <tsc of TypeScript 7>] <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
 `invalid` snippet must give a finding of the rule, at each `/*^*/` marker when it has any (the marker stands just
 before the code the finding starts at), and every `valid` snippet none. Each snippet becomes a file of the rule's
 language (`.ts`, or `.tsx` when it needs JSX; `.js`; `.java`) run through the same pass as a project's files, with
@@ -211,7 +211,9 @@ the rule's `files` globs left out. A Java snippet is read as a whole file when i
 class members, else as a method body. It prints one line per failing example, `<rule file>: <id>: invalid example
 2: gives no finding` (examples count from 1), and exits 1 when there is one; a rule file with a problem prints the
 problems as `check-rules` does and exits 2. nitpicker's `custom-rules` analyzer runs it after `check-rules`, so a
-rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`.
+rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`. The examples of a TypeScript rule that asks for types run against the compiler
+given with `--compiler`, in a project of their own (each example a module); without it they are not run, and a
+`warning:` line on stderr names the rule.
 
 ### Semantic matchers
 
@@ -227,8 +229,26 @@ property's key. The module is compared as written, so `./db` and `./db.ts` diffe
 `type: <class>`, `subtypeOf: <class>` and `annotated: <annotation>` (Java) use the type resolver the XPath rules
 use: `type` is PMD's `typeIsExactly`, `subtypeOf` is `typeIs` (the class, or one that extends or implements it),
 and `annotated` is `hasAnnotation`, all by fully qualified name (`java.util.Map$Entry` and `java.util.Map.Entry`
-both work). A class neither on the classpath nor in the sources resolves by its import. TypeScript and JavaScript
-rules refuse `type` and `subtypeOf`: custom rules run in the untyped pass, without the compiler's types.
+both work). A class neither on the classpath nor in the sources resolves by its import.
+
+`type: <name>` and `subtypeOf: <name>` of a TypeScript rule (`src/custom/typescript/types.rs`) take the type's own
+name: a class or interface by its symbol's name, or a primitive (`string`, `number`, `bigint`, `boolean`, `symbol`,
+`any`, `unknown`, `never`, `void`, `null`, `undefined`, `object`). The node's type comes from the compiler's
+`getTypeAtLocation`, with `null` and `undefined` left out unless the name is one of them. A union matches when each
+member does, an intersection when one does; `subtypeOf` also walks base classes and interfaces (from the generic
+target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
+with either runs in the typed pass (`--compiler`, `--project`), one file after another against one compiler
+session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
+alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
+`types`. JavaScript rules refuse both.
+
+Each TypeScript rule is also given the identifier names (three letters or more) every match must contain: the
+plain identifiers of its patterns, through `all`, `ref` and relations, and only the names common to every `any`
+branch (`src/custom/typescript/words.rs`). One Aho-Corasick scan of the file's text turns off the rules whose words
+are not all there, and a file with no rule left skips the ESTree view. A file with a `\u` escape keeps every rule.
+
+With only custom rules selected, a file no custom rule of the typed pass covers is not read by that pass, so it
+gives no `!types` row.
 
 ## What runs on the engine, per tool
 

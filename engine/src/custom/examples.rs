@@ -107,11 +107,24 @@ fn markers(text: &str) -> Vec<(usize, usize)> {
     found
 }
 
-fn rows_of_typescript(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+/// The compiler's project for the typed examples: every TypeScript example, each a module of its own.
+const EXAMPLES_PROJECT: &str = r#"{"compilerOptions":{"strict":true,"target":"es2022","module":"esnext","moduleDetection":"force","lib":["es2022","dom"],"noEmit":true,"skipLibCheck":true},"include":["**/*.ts","**/*.tsx"]}"#;
+
+fn rows_of_typescript(examples: &[&Example], rules: Vec<Rule>, compiler: Option<&Path>, scratch: &Path) -> Result<Vec<Row>, Vec<String>> {
     if examples.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
+    let typed = rules.iter().any(Rule::needs_types);
     super::typescript::activate(rules);
+    let types = match compiler.filter(|_| typed) {
+        Some(compiler) => {
+            let project = scratch.join("tsconfig.json");
+            std::fs::write(&project, EXAMPLES_PROJECT).map_err(|error| vec![format!("{}: {error}", project.display())])?;
+            let opened = crate::typescript::rules::typed::types::Types::open(compiler, &project.display().to_string());
+            Some(opened.map_err(|reason| vec![format!("the TypeScript 7 compiler did not open the examples: {reason}")])?)
+        }
+        None => None,
+    };
     let listed: Vec<_> = examples
         .iter()
         .map(|example| {
@@ -120,8 +133,8 @@ fn rows_of_typescript(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
         })
         .collect();
     let selection = crate::typescript::rules::selected(Some(&[]));
-    let found = crate::typescript::rules::lint_files(&listed, &selection, None);
-    found.into_iter().map(|reported| (reported.finding.file, reported.finding.rule, reported.finding.line, reported.finding.column, reported.finding.message)).collect()
+    let found = crate::typescript::rules::lint_files(&listed, &selection, types);
+    Ok(found.into_iter().map(|reported| (reported.finding.file, reported.finding.rule, reported.finding.line, reported.finding.column, reported.finding.message)).collect())
 }
 
 fn rows_of_java(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
@@ -140,7 +153,8 @@ fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
     let path = example.path.display().to_string();
     let mine: Vec<&Row> = rows.iter().filter(|(file, _, _, _, _)| *file == path).collect();
     let broken: Vec<&&Row> = mine.iter().filter(|(_, rule, _, _, _)| rule.starts_with('!') && (rule == "!parse" || rule[1..] == *id)).collect();
-    if let Some((_, rule, _, _, message)) = broken.first() {
+    let unread = mine.iter().find(|(_, rule, _, _, _)| rule == "!types");
+    if let Some((_, rule, _, _, message)) = broken.first().map(|row| **row).or(unread.copied()) {
         return Some(format!("{} ({rule}): {message}", if rule == "!parse" { "does not parse" } else { "the rule cannot run on it" }));
     }
     let found: Vec<(usize, usize, &str)> = mine.iter().filter(|(_, rule, _, _, _)| rule == id).map(|(_, _, line, column, message)| (*line, *column, message.as_str())).collect();
@@ -160,9 +174,17 @@ fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
     Some(format!("gives no finding at the marker at {} (found at {})", missed.join(", "), seen.join(", ")))
 }
 
-/// Runs the examples of the rules the paths hold; returns the problems, one line per failing example, and how many
-/// examples ran.
-pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Vec<String>> {
+/// What running the examples gave: a line per failing example, how many examples ran, and a warning per rule whose
+/// examples prove nothing or did not run.
+pub struct Outcome {
+    pub failures: Vec<String>,
+    pub count: usize,
+    pub warnings: Vec<String>,
+}
+
+/// Runs the examples of the rules the paths hold. The examples of a rule that asks for types run only with the
+/// TypeScript 7 `compiler`.
+pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result<Outcome, Vec<String>> {
     let load = || {
         let loaded = super::load(paths);
         match loaded.problems.is_empty() {
@@ -171,8 +193,15 @@ pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Ve
         }
     };
     let rules = load()?;
+    let untested = |rule: &Rule| rule.language == Language::TypeScript && rule.needs_types() && compiler.is_none();
+    let mut warnings = Vec::new();
+    for (file, rule) in &rules {
+        if untested(rule) {
+            warnings.push(format!("{file}: {}: the examples ask for types and did not run; give --compiler", rule.id));
+        }
+    }
     let mut examples = Vec::new();
-    for (number, (_, rule)) in rules.iter().enumerate() {
+    for (number, (_, rule)) in rules.iter().enumerate().filter(|(_, (_, rule))| !untested(rule)) {
         let folder = scratch.join(format!("{number}-{}", rule.id));
         std::fs::create_dir_all(&folder).map_err(|error| vec![format!("{}: {error}", folder.display())])?;
         let cases = rule.invalid.iter().map(|text| (false, text)).chain(rule.valid.iter().map(|text| (true, text)));
@@ -188,7 +217,7 @@ pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Ve
         }
     }
     let unfiltered = |rules: Vec<(String, Rule)>, java: bool| {
-        let keep = |rule: &Rule| (rule.language == Language::Java) == java;
+        let keep = |rule: &Rule| (rule.language == Language::Java) == java && !untested(rule);
         rules.into_iter().map(|(_, mut rule)| {
             rule.include.clear();
             rule.exclude.clear();
@@ -197,7 +226,7 @@ pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Ve
     };
     let java = |example: &&Example| rules[example.rule].1.language == Language::Java;
     let (on_java, on_typescript): (Vec<&Example>, Vec<&Example>) = examples.iter().partition(java);
-    let mut rows = rows_of_typescript(&on_typescript, unfiltered(load()?, false));
+    let mut rows = rows_of_typescript(&on_typescript, unfiltered(load()?, false), compiler, scratch)?;
     rows.extend(rows_of_java(&on_java, unfiltered(load()?, true)));
     let failures = examples
         .iter()
@@ -208,12 +237,17 @@ pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Ve
             Some(format!("{file}: {}: {kind} example {}: {problem}", rule.id, example.index))
         })
         .collect();
-    Ok((failures, examples.len()))
+    Ok(Outcome { failures, count: examples.len(), warnings })
 }
 
-/// `test-rules <file or folder>...`: prints a line per failing example and exits 1 when there is one; a rule file
-/// with a problem prints the problems and exits 2.
+/// `test-rules [--compiler <tsc of TypeScript 7>] <file or folder>...`: prints a line per failing example and exits
+/// 1 when there is one; a rule file with a problem prints the problems and exits 2. A rule without an invalid
+/// example, or whose examples ask for types when no compiler is given, gets a `warning:` line on stderr.
 pub fn test_rules(args: &[String]) {
+    let (compiler, args) = match args {
+        [flag, compiler, rest @ ..] if flag == "--compiler" => (Some(PathBuf::from(compiler)), rest),
+        _ => (None, args),
+    };
     let arguments = crate::cli::Args::new("test-rules", args);
     if args.is_empty() {
         crate::cli::fail("test-rules: needs a rule file or folder");
@@ -222,14 +256,15 @@ pub fn test_rules(args: &[String]) {
     let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_nanos()).unwrap_or(0);
     let scratch = std::env::temp_dir().join(format!("nitpicker-rule-examples-{}-{started}", std::process::id()));
     let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
-    let outcome = run(&paths, &scratch);
+    let outcome = run(&paths, &scratch, compiler.as_deref());
     let _ = std::fs::remove_dir_all(&scratch);
     match outcome {
         Err(problems) => {
             problems.iter().for_each(|problem| println!("{problem}"));
             std::process::exit(crate::cli::args::USAGE);
         }
-        Ok((failures, count)) => {
+        Ok(Outcome { failures, count, warnings }) => {
+            warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
             failures.iter().for_each(|failure| println!("{failure}"));
             eprintln!("{count} examples, {} failed", failures.len());
             if !failures.is_empty() {

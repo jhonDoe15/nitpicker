@@ -26,8 +26,13 @@ export function problemOf(rule: RuleHeader, languages: readonly string[]): strin
     : `${rule.file}: label "${unknown}" of rule ${rule.id} is none of ${LABELS.join(', ')}`;
 }
 
-function checkExamples(binary: string, root: string, sources: readonly string[]): void {
-  const run = runEngineSync(['test-rules', ...sources], { binary, cwd: root });
+function checkExamples(
+  binary: string,
+  root: string,
+  { sources, compiler }: { readonly sources: readonly string[]; readonly compiler?: string },
+): void {
+  const types = compiler === undefined ? [] : ['--compiler', compiler];
+  const run = runEngineSync(['test-rules', ...types, ...sources], { binary, cwd: root });
   if (run.status !== 0) {
     const problems = run.status === 1 ? run.stdout.trim() : `${run.stdout}${run.stderr}`.trim();
     throw new Error(`the custom rule examples do not hold:\n${problems}`);
@@ -43,11 +48,14 @@ export function listRules({
   root,
   sources,
   languages,
+  compiler,
 }: {
   readonly binary: string;
   readonly root: string;
   readonly sources: readonly string[];
   readonly languages: readonly string[];
+  /** The TypeScript 7 compiler, which the examples of rules that ask for types need. */
+  readonly compiler?: string;
 }): RuleHeader[] {
   const rules = ruleHeaders({ binary, root, sources });
   const problems = rules
@@ -56,6 +64,6 @@ export function listRules({
   if (problems.length > 0) {
     throw new Error(`the custom rule files have problems:\n${problems.join('\n')}`);
   }
-  checkExamples(binary, root, sources);
+  checkExamples(binary, root, compiler === undefined ? { sources } : { sources, compiler });
   return rules;
 }
