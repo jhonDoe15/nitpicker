@@ -54,9 +54,11 @@ enum State {
     TextBlock,
 }
 
-/// The rewrites: the byte span and what it becomes, as many bytes long.
-fn rewrites(units: &[Unit]) -> Vec<(usize, usize, Vec<u8>)> {
+/// The rewrites: the byte span and what it becomes, as many bytes long; and whether an escaped line break ends a
+/// `//` comment, which the grammar cannot see (the code after it reads as part of the comment).
+fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
     let mut out = Vec::new();
+    let mut cut = false;
     let mut state = State::Code;
     let mut at = 0;
     let pair = |first: &Unit, second: &Unit, plain: &[u8; 2], last: bool| {
@@ -93,7 +95,10 @@ fn rewrites(units: &[Unit]) -> Vec<(usize, usize, Vec<u8>)> {
                     out.push((here.start, here.end, bytes));
                 }
             }
-            State::Line if is(Some(here), b'\n') || is(Some(here), b'\r') => state = State::Code,
+            State::Line if is(Some(here), b'\n') || is(Some(here), b'\r') => {
+                cut |= here.escaped;
+                state = State::Code;
+            }
             State::Block if is(Some(here), b'*') && is(next, b'/') => {
                 if escaped_pair {
                     out.push(pair(here, &units[at + 1], b"*/", true));
@@ -114,11 +119,16 @@ fn rewrites(units: &[Unit]) -> Vec<(usize, usize, Vec<u8>)> {
         }
         at += 1;
     }
-    out
+    (out, cut)
+}
+
+/// Whether a `//` comment of the file ends at an escaped line break (`\u000a`, `\u000d`).
+pub(crate) fn cut_line_comment(text: &str) -> bool {
+    text.contains("\\u") && rewrites(&units(text)).1
 }
 
 pub(super) fn mask_escaped_delimiters(text: &str, bytes: &mut Option<Vec<u8>>) {
-    for (start, end, replacement) in rewrites(&units(text)) {
+    for (start, end, replacement) in rewrites(&units(text)).0 {
         bytes.get_or_insert_with(|| text.as_bytes().to_vec())[start..end].copy_from_slice(&replacement);
     }
 }

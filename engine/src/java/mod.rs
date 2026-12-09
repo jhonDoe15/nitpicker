@@ -61,7 +61,7 @@ impl Language for Java {
     fn grammar_text(&self, text: &str) -> Option<String> { grammar::masked(text) }
     fn names(&self, text: &str, tree: &tree_sitter::Tree) -> crate::engine::source::Names { grammar::names::escaped(text, tree) }
     fn broken(&self, file: &SourceFile) -> bool {
-        file.tree.root_node().has_error() || grammar::literals::has_invalid_literal(file)
+        file.tree.root_node().has_error() || grammar::literals::has_invalid_literal(file) || grammar::escapes::cut_line_comment(&file.text)
     }
     fn rules(&self) -> Vec<Box<dyn FileRule>> {
         let mut rules = Java::built_in();

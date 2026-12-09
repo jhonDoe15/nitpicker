@@ -193,6 +193,18 @@ fn pattern_the_engine_cannot_match_as_java_leaves_the_run_to_pmd() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn escaped_line_break_in_line_comment_hands_the_file_back() {
+    let dir = temp_dir();
+    let escape = format!("{}u000a", '\\');
+    write(&dir.join("src"), &[("A.java", &format!("class A {{ void f(){{ // c {escape} g(); }} }}\n")), ("B.java", "class B { void f() { g(); } }\n")]);
+    let rules = serde_json::json!([{ "name": "Calls", "xpath": "//MethodCall", "message": "call" }]);
+    let report = run(&dir, &dir.join("src"), &rules).expect("engine run");
+    let handed: Vec<&str> = report["handBacks"].as_array().expect("hand backs").iter().filter_map(|back| back["file"].as_str()).collect();
+    assert_eq!(handed, vec![dir.join("src/A.java").display().to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[cfg(unix)]
 #[test]
 fn linked_source_folder_is_walked() {
