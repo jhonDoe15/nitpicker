@@ -7862,7 +7862,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-31
+31,
+null,
+[
+0,
+31,
+""
+]
 ],
 [
 "file-name-casing/useThing.ts",
@@ -7880,7 +7886,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 1,
-24
+24,
+null,
+[
+0,
+24,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7889,7 +7901,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-22
+22,
+null,
+[
+24,
+46,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7898,7 +7916,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 3,
-39
+39,
+null,
+[
+46,
+85,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7907,7 +7931,13 @@ null
 1,
 "Fix the violation; inline ESLint disables are not allowed.",
 4,
-20
+20,
+null,
+[
+85,
+105,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7916,7 +7946,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 5,
-14
+14,
+null,
+[
+105,
+119,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7925,7 +7961,13 @@ null
 1,
 "Fix the type error or narrow the value; TypeScript suppression comments (@ts-expect-error) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
 6,
-27
+27,
+null,
+[
+119,
+146,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7934,7 +7976,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (istanbul ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 7,
-29
+29,
+null,
+[
+146,
+175,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7943,7 +7991,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
 8,
-19
+19,
+null,
+[
+175,
+194,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7952,7 +8006,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (Stryker disable) hide untested code. An exception fits only when it truly cannot be tested.",
 9,
-26
+26,
+null,
+[
+194,
+220,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7961,7 +8021,13 @@ null
 1,
 "Test this code instead; coverage and mutation ignore comments (v8 IGNORE) hide untested code. An exception fits only when it truly cannot be tested.",
 10,
-18
+18,
+null,
+[
+220,
+238,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7970,7 +8036,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 16,
-33
+33,
+null,
+[
+332,
+365,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7979,7 +8051,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 18,
-29
+29,
+null,
+[
+382,
+411,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7988,7 +8066,13 @@ null
 1,
 "This doc comment only restates total. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 22,
-26
+26,
+null,
+[
+457,
+483,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -7997,7 +8081,13 @@ null
 1,
 "This doc comment only restates userName. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 38,
-4
+4,
+null,
+[
+821,
+865,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -8015,7 +8105,13 @@ null
 3,
 "This doc comment only restates width. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 65,
-20
+20,
+null,
+[
+1138,
+1158,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -8024,7 +8120,13 @@ null
 3,
 "This doc comment only restates area. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 69,
-15
+15,
+null,
+[
+1236,
+1251,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -8033,7 +8135,13 @@ null
 3,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 73,
-19
+19,
+null,
+[
+1295,
+1314,
+""
+]
 ],
 [
 "no-comments/01.ts",
@@ -8042,7 +8150,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 80,
-16
+16,
+null,
+[
+1445,
+1461,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8051,7 +8165,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 1,
-22
+22,
+null,
+[
+0,
+22,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8060,7 +8180,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 3,
-21
+21,
+null,
+[
+39,
+60,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8069,7 +8195,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 4,
-22
+22,
+null,
+[
+69,
+91,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8087,7 +8219,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 21,
-45
+45,
+null,
+[
+420,
+465,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8096,7 +8234,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 22,
-22
+22,
+null,
+[
+465,
+487,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8105,7 +8249,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 23,
-39
+39,
+null,
+[
+487,
+526,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8114,7 +8264,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 24,
-35
+35,
+null,
+[
+526,
+561,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8123,7 +8279,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 25,
-25
+25,
+null,
+[
+561,
+586,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8132,7 +8294,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 26,
-17
+17,
+null,
+[
+586,
+603,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8141,7 +8309,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 27,
-26
+26,
+null,
+[
+603,
+629,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8150,7 +8324,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 28,
-52
+52,
+null,
+[
+629,
+681,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8159,7 +8339,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 29,
-18
+18,
+null,
+[
+681,
+699,
+""
+]
 ],
 [
 "no-comments/02.js",
@@ -8168,7 +8354,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 30,
-13
+13,
+null,
+[
+699,
+712,
+""
+]
 ],
 [
 "no-comments/03.tsx",
@@ -8186,7 +8378,13 @@ null
 1,
 "This doc comment only restates Card. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
 2,
-13
+13,
+null,
+[
+51,
+64,
+""
+]
 ],
 [
 "no-comments/03.tsx",
@@ -8222,7 +8420,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 10,
-30
+30,
+null,
+[
+176,
+206,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -8231,7 +8435,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 11,
-20
+20,
+null,
+[
+206,
+226,
+""
+]
 ],
 [
 "no-compatibility-shim/01.ts",
@@ -8357,7 +8567,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 8,
-4
+4,
+null,
+[
+62,
+110,
+""
+]
 ],
 [
 "no-compatibility-shim/02.js",
@@ -8465,7 +8681,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-8
+8,
+null,
+[
+20,
+28,
+""
+]
 ],
 [
 "no-dev-dependency-in-production/broken/src/cli.ts",
@@ -9149,7 +9371,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 4,
-4
+4,
+null,
+[
+0,
+62,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -9158,7 +9386,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 6,
-32
+32,
+null,
+[
+102,
+134,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -9167,7 +9401,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 8,
-37
+37,
+null,
+[
+159,
+196,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -9176,7 +9416,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 10,
-24
+24,
+null,
+[
+222,
+246,
+""
+]
 ],
 [
 "no-handwritten-boundary-guard/02.js",
@@ -10337,7 +10583,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 44,
-31
+31,
+null,
+[
+1676,
+1707,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -10346,7 +10598,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 48,
-4
+4,
+null,
+[
+1736,
+1785,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -10355,7 +10613,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 50,
-24
+24,
+null,
+[
+1809,
+1833,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -10364,7 +10628,13 @@ null
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
 53,
-29
+29,
+null,
+[
+1844,
+1900,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -10373,7 +10643,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 58,
-30
+30,
+null,
+[
+2036,
+2066,
+""
+]
 ],
 [
 "no-tri-state-boolean/01.ts",
@@ -10643,7 +10919,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/App.tsx",
@@ -10670,7 +10952,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/components/x.tsx",
@@ -10697,7 +10985,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -10706,7 +11000,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/b.ts",
@@ -10733,7 +11033,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/domain/d.ts",
@@ -10751,7 +11057,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/index.ts",
@@ -10769,7 +11081,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/a/ui/c.tsx",
@@ -10796,7 +11114,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/f/index.tsx",
@@ -10814,7 +11138,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/q/web/a.ts",
@@ -10841,7 +11171,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/features/z.ts",
@@ -10859,7 +11195,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/lib/a.ts",
@@ -10886,7 +11228,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -10895,7 +11243,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/shared/a.ts",
@@ -10913,7 +11267,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/ui/y.ts",
@@ -10940,7 +11300,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/src/main/x.ts",
@@ -10967,7 +11333,13 @@ null
 1,
 "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
 2,
-5
+5,
+null,
+[
+20,
+25,
+""
+]
 ],
 [
 "no-unknown-main-folder/web/src/main/features/f/ui/a.tsx",
