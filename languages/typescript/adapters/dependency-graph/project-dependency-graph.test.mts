@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { analyzeCoupling } from '../../preset/coupling/analyze.mts';
@@ -108,9 +108,9 @@ function cruiseTogether(requests: readonly ReturnType<typeof requestFor>[]): Pro
           const worker = new Worker(CRUISE_IN_WORKER, { eval: true, workerData });
           worker.once('message', resolve);
           worker.once('error', reject);
-          worker.once('exit', (code) =>
-            reject(new Error(`cruise worker exited with ${String(code)}`)),
-          );
+          worker.once('exit', (code) => {
+            reject(new Error(`cruise worker exited with ${String(code)}`));
+          });
         }),
     ),
   );
@@ -137,19 +137,22 @@ describe('loadDependencyGraph', () => {
     expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
   });
 
-  it('lets two cruises of one root in the same process run at once', async () => {
-    const root = project();
+  describe('with two cruises of one root in the same process', () => {
+    let root = '';
+    let graphs: unknown[] = [];
 
-    const graphs = await cruiseTogether([
-      requestFor(root),
-      requestFor(root, { patterns: ['src'] }),
-    ]);
+    beforeAll(async () => {
+      root = project();
+      graphs = await cruiseTogether([requestFor(root), requestFor(root, { patterns: ['src'] })]);
+    });
 
-    expect(graphs).toEqual([
-      ALL_SOURCES,
-      ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/fixture.ts'],
-    ]);
-    expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
+    it('runs them at once', () => {
+      expect(graphs).toEqual([
+        ALL_SOURCES,
+        ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/fixture.ts'],
+      ]);
+      expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
+    });
   });
 
   it('cruises once per side and serves every later request from the shared directory', () => {

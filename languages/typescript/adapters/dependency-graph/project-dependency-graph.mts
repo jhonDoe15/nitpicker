@@ -82,6 +82,7 @@ const TOOL = 'dependency-cruiser';
 const buildOnce: (key: string, build: () => string) => string = untypedBuildOnce;
 const revivedExpression: (value: unknown) => string = untypedRevivedExpression;
 
+const SUFFIX_BYTES = 6;
 const TSCONFIG_NAME = 'tsconfig.quality.json';
 const LAYERS_MODULE = checkoutModuleUrl(
   pathToFileURL(path.join(import.meta.dirname, 'project-config', 'dependency-cruiser-layers.mjs')),
@@ -212,7 +213,7 @@ function entryRequest(cruise: Cruise, wrapperConfig: string): GraphEntryRequest 
 }
 
 function installWrapperConfig(cruise: Cruise): { readonly path: string; remove(): void } {
-  const suffix = `${String(process.pid)}-${randomBytes(6).toString('hex')}`;
+  const suffix = `${String(process.pid)}-${randomBytes(SUFFIX_BYTES).toString('hex')}`;
   const wrapperPath = path.join(
     cruise.projectRoot,
     `.nitpicker-diff-dependency-cruiser-${suffix}.config.mjs`,

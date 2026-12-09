@@ -123,9 +123,9 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
-  const covered = [...patterns, ...DROPPED_PATTERNS];
+  const covered = new Set([...patterns, ...DROPPED_PATTERNS]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
-    reported.every((pattern) => covered.includes(pattern)),
+    reported.every((pattern) => covered.has(pattern)),
   );
 }
 
