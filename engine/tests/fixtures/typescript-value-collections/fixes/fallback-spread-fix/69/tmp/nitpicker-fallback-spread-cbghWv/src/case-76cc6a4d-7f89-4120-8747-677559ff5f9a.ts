@@ -1,0 +1,1 @@
+export {}; enum Mode { A, B } interface Opts { a?: number } class Box { v = 1; } declare function load(): Promise<{ meta?: Opts } | undefined>; export const r = { ...((await load())?.meta ?? {}) };

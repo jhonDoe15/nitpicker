@@ -1,6 +1,10 @@
 //! `uselessSpread` and `fallbackSpread` of `spreads.mts`.
+use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::fixes::copies::{fallback_spread_fix, spread_copy_fix};
+use crate::typescript::rules::value_collections::fixes::fixing;
 
 const ARRAY_RESULTS: &[(&str, &[&str])] = &[("Array", &["from", "of"]), ("Object", &["entries", "keys", "values"])];
 const PROMISE_ARRAYS: &[(&str, &[&str])] = &[("Promise", &["all", "allSettled"])];
@@ -37,7 +41,7 @@ fn takes_iterable(array: Node) -> bool {
     parent.is("CallExpression") && arguments.len() == 1 && arguments[0] == array && static_call(parent, ITERABLE_ARGUMENT)
 }
 
-pub fn useless_spread<'v>(array: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn useless_spread<'v>(context: &Context, array: Node<'v>) -> Option<(Node<'v>, String, Fixes)> {
     let elements = array.list("elements");
     let [Some(only)] = elements.as_slice() else { return None };
     if !only.is("SpreadElement") {
@@ -50,10 +54,11 @@ pub fn useless_spread<'v>(array: Node<'v>) -> Option<(Node<'v>, String)> {
     } else {
         return None;
     };
-    Some((*only, format!("This spread copies {what} into a new array. Drop the spread and use the value itself.")))
+    let fixes = fixing(spread_copy_fix(context, array, *only));
+    Some((*only, format!("This spread copies {what} into a new array. Drop the spread and use the value itself."), fixes))
 }
 
-pub fn fallback_spread<'v>(spread: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn fallback_spread<'v>(context: &Context, spread: Node<'v>) -> Option<(Node<'v>, String, Fixes)> {
     let value = unwrapped(spread.node("argument")?);
     if !value.is("LogicalExpression") {
         return None;
@@ -61,6 +66,9 @@ pub fn fallback_spread<'v>(spread: Node<'v>) -> Option<(Node<'v>, String)> {
     let operator = value.text("operator")?;
     let fallback = unwrapped(value.node("right")?);
     let empty = fallback.is("ObjectExpression") && fallback.list("properties").is_empty();
-    (matches!(operator.as_ref(), "||" | "??") && empty)
-        .then(|| (spread, format!("Spreading `undefined` or `null` adds nothing, so the `{operator} {{}}` fallback is not needed: spread the value itself.")))
+    if !matches!(operator.as_ref(), "||" | "??") || !empty {
+        return None;
+    }
+    let message = format!("Spreading `undefined` or `null` adds nothing, so the `{operator} {{}}` fallback is not needed: spread the value itself.");
+    Some((spread, message, fixing(fallback_spread_fix(context, spread, value))))
 }

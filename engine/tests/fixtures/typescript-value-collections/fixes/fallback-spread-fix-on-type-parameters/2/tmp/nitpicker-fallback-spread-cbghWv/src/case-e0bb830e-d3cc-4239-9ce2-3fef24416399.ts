@@ -1,0 +1,1 @@
+export {}; export function f<T extends string>(x: T | undefined) { return { ...(x ?? {}) }; }
