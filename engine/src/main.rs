@@ -32,6 +32,10 @@ fn run(args: Vec<String>) {
         custom::check_rules(&args[1..]);
         return;
     }
+    if args.first().map(String::as_str) == Some("tree") {
+        custom::printer::print_tree(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) == Some("test-rules") {
         custom::examples::test_rules(&args[1..]);
         return;

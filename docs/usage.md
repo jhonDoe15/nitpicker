@@ -2153,7 +2153,8 @@ With the `typescript` and `javascript` presets, a project can write its own chec
 one rule per YAML or JSON file, without writing an analyzer: every `.yaml`, `.yml` and `.json` file
 under `.nitpicker/rules/`, and the files and folders that `customRules` lists, are rules. The
 format (patterns with `$NAME` and `$$$NAME`, `kind`, `regex`, `has`, `inside`, `where`, ...) is
-described in the engine README under "Custom rules", with the schema in `spec/custom-rule.schema.json`.
+described in [Writing custom rules](custom-rules.md), with the schema in `spec/custom-rule.schema.json` and a
+[cookbook](custom-rules/cookbook/) of rules to copy.
 
 ```yaml
 id: no-axios-without-timeout
@@ -2171,8 +2172,9 @@ from [labels](#labels)), and `severity: warning` makes it report-only. An `excep
 `"rule": "custom/<id>"` lifts it for some paths, like any other rule. The rule files come from the
 head checkout and measure the base as well, so a new rule reports only what the change adds. Their
 content is part of the policy hash. A rule file with a problem, a `java` rule, or a platform without
-the engine binary is a tool error of `custom-rules` that names the files; `nitpicker-engine
-check-rules <folder>` prints the problems of rule files.
+the engine binary is a tool error of `custom-rules` that names the files, and so is a rule whose
+`examples` no longer hold; `nitpicker-engine check-rules <folder>` prints the problems of rule files and
+`nitpicker-engine test-rules <folder>` the examples that fail.
 
 ### Analyzer timeouts
 
