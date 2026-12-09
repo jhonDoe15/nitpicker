@@ -1324,6 +1324,12 @@ impl<'a> Resolver<'a> {
         true
     }
 
+    /// javac's choice among `candidates` for arguments of the given types, as for a method reference.
+    pub fn select_typed(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], taken: &[Type]) -> Option<Call> {
+        let shapes: Vec<Shape> = taken.iter().cloned().map(Shape::Typed).collect();
+        self.select(owner, candidates, &shapes)
+    }
+
     fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         let visible: Vec<(&ClassInfo, &Method)> = candidates
             .iter()

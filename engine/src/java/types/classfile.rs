@@ -1,6 +1,6 @@
 //! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
 use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
-use super::model::{ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
+use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
 struct Reader<'a> {
@@ -966,6 +966,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     };
     let mut hidden: Vec<Hidden> = Vec::new();
     let mut fields = Vec::new();
+    let mut bounded_members = Vec::new();
     let mut field_marks = Vec::new();
     let mut method_marks = Vec::new();
     let mut enum_constants = 0;
@@ -993,6 +994,10 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             });
             let kind = Signature { text: descriptor, at: 0, written_bounds: Vec::new(), bounded: false }.kind()?;
             let generic = signature.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: false }.kind()).unwrap_or_else(|| kind.clone());
+            let field_bounded = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-')));
+            if let Some(kept) = field_bounded.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: true }.kind()).filter(kind_has_bounded) {
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(field_name).into_owned(), parameters: None, kind: kept });
+            }
             field_marks.push((fields.len(), marks, descriptor));
             let mut annotations: Vec<String> = found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect();
             if found.optional.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
@@ -1035,6 +1040,13 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     Some(read)
                 })
                 .filter(|(_, generic, _)| generic.len() == parameters.len());
+            let kept = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-'))).and_then(|text| {
+                let mut reader = Signature { text, at: 0, written_bounds: Vec::new(), bounded: true };
+                reader.method().filter(|(_, listed, _)| listed.len() == parameters.len()).map(|(_, _, kept)| kept)
+            });
+            if let Some(kind) = kept.filter(|kind| kind_has_bounded(kind)) {
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(method_name).into_owned(), parameters: Some(parameters.clone()), kind });
+            }
             let (type_parameters, generic_parameters, generic_returns) =
                 generic.unwrap_or_else(|| (Vec::new(), parameters.clone(), returns.clone()));
             let parameters_count = parameters.len();
@@ -1181,8 +1193,18 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         class_annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
         outer_instance: Some(own_inner),
         hidden,
+        bounded_members,
         do_not_mock: found.do_not_mock.map(|text| text.and_then(utf8).map_or_else(|| "Create a real instance instead".to_string(), |text| String::from_utf8_lossy(text).into_owned())),
     })
+}
+
+fn kind_has_bounded(kind: &Type) -> bool {
+    match kind {
+        Type::Bounded(..) => true,
+        Type::Class(_, given) => given.iter().any(kind_has_bounded),
+        Type::Array(element) => kind_has_bounded(element),
+        _ => false,
+    }
 }
 
 /// The erased type a field descriptor stands for.

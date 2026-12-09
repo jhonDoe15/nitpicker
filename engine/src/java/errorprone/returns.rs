@@ -1,7 +1,7 @@
 //! CheckReturnValue: a call, constructor call or method reference drops a result that must be used.
 use super::Context;
 use super::fixes::Fix;
-use super::ignored_fix::{call_site_fixes, declaration_fix};
+use super::ignored_fix::{declaration_fix, report_dropped};
 use super::hierarchy::{sub_signature, super_methods};
 use super::unused::{dropped, exception_testing, function_returns_void, mocking, statements, throwing_type};
 use crate::engine::source::children;
@@ -79,8 +79,12 @@ fn expected(index: &TypeIndex, declaring: &ClassInfo, method: &Method) -> bool {
     false
 }
 
+fn message(short: &str) -> String {
+    format!("The result of `{short}` must be used")
+}
+
 fn report(context: &Context, node: Node, at: usize, short: &str, fixes: &[Fix]) {
-    context.report_fixed(NAME, node, at, &format!("The result of `{short}` must be used"), fixes);
+    context.report_fixed(NAME, node, at, &message(short), fixes);
 }
 
 fn parens(empty: bool) -> &'static str {
@@ -110,14 +114,12 @@ fn call(context: &Context, node: Node) {
         let start = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |word| word.start_byte());
         let created = node.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
         let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
-        let mut fixes = if anonymous { vec![Fix::new()] } else { vec![declaration_fix(context, &resolved.declaring, method)] };
-        fixes.extend(call_site_fixes(context, node));
-        report(context, node, start, &format!("new {created}{}", parens(empty)), &fixes);
+        let fixes = if anonymous { vec![Fix::new()] } else { vec![declaration_fix(context, &resolved.declaring, method)] };
+        report_dropped(context, NAME, node, start, &message(&format!("new {created}{}", parens(empty))), fixes);
     } else {
         let at = node.child_by_field_name("arguments").map_or(node.start_byte(), |list| list.start_byte());
-        let mut fixes = vec![declaration_fix(context, &resolved.declaring, method)];
-        fixes.extend(call_site_fixes(context, node));
-        report(context, node, at, &format!("{}{}", method.name, parens(empty)), &fixes);
+        let fixes = vec![declaration_fix(context, &resolved.declaring, method)];
+        report_dropped(context, NAME, node, at, &message(&format!("{}{}", method.name, parens(empty))), fixes);
     }
 }
 
@@ -164,6 +166,14 @@ fn reference(context: &Context, node: Node) {
     }
     let constructor = last.kind() == "new";
     let name = if constructor { "<init>" } else { context.text(last) };
+    let map = index.member_map(&target, &functional.name);
+    let taken: Vec<Type> = function.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect();
+    if let Some(call) = super::reference_choice::chosen(context, node, &taken) {
+        if let Some(declaring) = index.get(&call.declaring) {
+            chosen_reference(context, node, qualifier, constructor, (declaring, &call.method));
+        }
+        return;
+    }
     let mut candidates = referenced(context, qualifier, name, function.parameters.len());
     let all = candidates.clone();
     candidates.retain(|(above, other)| {
@@ -190,13 +200,28 @@ fn reference(context: &Context, node: Node) {
         }
     }
     let short = if constructor { format!("new {}", context.text(qualifier)) } else { name.to_string() };
-    let map = index.member_map(&target, &functional.name);
-    let taken: Vec<Type> = function.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect();
     let chosen = context.resolver.reference_method(node, &taken).and_then(|(_, class, method, _)| {
         candidates.iter().find(|(own, other)| own.name == class.name && other.name == method.name && other.parameters == method.parameters)
     });
     let fixes: Vec<Fix> = chosen.or(candidates.first()).map(|(class, method)| declaration_fix(context, &class.name, method)).into_iter().collect();
     report(context, node, node.start_byte(), &format!("{short}{}", parens(first.1)), &fixes);
+}
+
+fn chosen_reference(context: &Context, node: Node, qualifier: Node, constructor: bool, (class, method): (&ClassInfo, &Method)) {
+    let index = context.resolver.index;
+    let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void");
+    if nothing || !expected(index, class, method) {
+        return;
+    }
+    if !constructor && method.generic_returns.mentions_variable() {
+        let owner = context.resolver.type_of(qualifier);
+        if owner.is_some_and(|owner| method.generic_returns.substitute(&index.member_map(&owner, &class.name)).name() == "java.lang.Void") {
+            return;
+        }
+    }
+    let short = if constructor { format!("new {}", context.text(qualifier)) } else { method.name.clone() };
+    let fixes = [declaration_fix(context, &class.name, method)];
+    report(context, node, node.start_byte(), &format!("{short}{}", parens(method.parameters.is_empty())), &fixes);
 }
 
 /// Both annotations on one declaration, or one of them on a method that gives nothing back.
