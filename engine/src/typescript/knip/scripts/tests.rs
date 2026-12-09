@@ -316,13 +316,13 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
 }
 
 #[test]
-fn reads_redirections_and_here_documents_like_knip() {
+fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
     let script = concat!(
         "tsc -p a.json 2>&1 | tee log >&2 && vite build &>/dev/null\n",
         "eslint . >| report.txt 2>/dev/null; jest <<< \"$(rimraf x)\"\n",
         "node <<-'EOF' > out\n\tnode inside.js\n\tEOF\n",
         "cat <<EOF 3<in | prettier --check\n$(tsx gen.ts)\nEOF\n",
-        "mocha a.js",
+        "mocha 'a\n b.js' \"c\td.js\"",
     );
     let answer = scripts(json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
@@ -338,7 +338,8 @@ fn reads_redirections_and_here_documents_like_knip() {
             "binary:\"cat\"",
             "binary:\"prettier\"",
             "binary:\"mocha\"",
-            "entry:\"a.js\"",
+            "entry:\"a\\n b.js\"",
+            "entry:\"c\\td.js\"",
         ]
     );
     for refused in [
