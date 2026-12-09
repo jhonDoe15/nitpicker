@@ -7,6 +7,7 @@ import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import { type Finished, type Launch, launchProject, type ProjectJob } from './launch.mts';
@@ -173,12 +174,17 @@ async function runRowsInParallel(
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(admissionMemoryMegabytes());
+  const typedServer = await startTypedServer(context.cli.environment);
   const pool: Pool = {
     context,
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
-    environment: { ...colorEnvironment(context.cli), ...broker.environment },
+    environment: {
+      ...colorEnvironment(context.cli),
+      ...broker.environment,
+      ...typedServer.environment,
+    },
   };
   try {
     const settled = await Promise.allSettled(rows.map((row, index) => runInPool(row, index, pool)));
@@ -188,6 +194,7 @@ async function runRowsInParallel(
     }
     return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   } finally {
+    await typedServer.close();
     await broker.close();
     await rm(resultsRoot, { recursive: true, force: true });
   }

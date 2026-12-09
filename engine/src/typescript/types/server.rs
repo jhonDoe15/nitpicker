@@ -4,6 +4,7 @@ use super::channel::Channel;
 use super::nodes::NodeTable;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -70,13 +71,27 @@ pub struct Project {
 pub struct Server {
     pub channel: Channel,
     snapshot: u64,
+    /// The tsconfig of the project loaded last, closed when the next one is loaded.
+    opened: Option<String>,
+    /// Files the server has read, with what they looked like then: a file changed since is read again.
+    read: HashMap<String, Option<Stamp>>,
+    /// When the last project began to load: a file written after that may have been read before the write.
+    loading_since: std::time::SystemTime,
+}
+
+/// When a file was last written and its length.
+type Stamp = (std::time::SystemTime, u64);
+
+fn stamp(path: &str) -> Option<Stamp> {
+    let metadata = std::fs::metadata(path).ok()?;
+    Some((metadata.modified().ok()?, metadata.len()))
 }
 
 impl Server {
     pub fn start(executable: &Path, directory: &Path) -> Result<Server, String> {
         let mut channel = Channel::start(executable, directory).map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
         channel.request("initialize", b"null")?;
-        Ok(Server { channel, snapshot: 0 })
+        Ok(Server { channel, snapshot: 0, opened: None, read: HashMap::new(), loading_since: std::time::SystemTime::now() })
     }
 
     fn ask(&mut self, method: &str, parameters: Value) -> Result<Value, String> {
@@ -92,10 +107,39 @@ impl Server {
         serde_json::from_slice(if body.is_empty() { b"null" } else { &body }).map_err(|error| format!("{method}: {error}"))
     }
 
+    /// A new snapshot of the server's projects. The one before is released: the server keeps a snapshot's
+    /// programs and types until then.
+    fn update(&mut self, parameters: Value) -> Result<Value, String> {
+        let answer = self.ask("updateSnapshot", parameters)?;
+        let snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        if self.snapshot != 0 {
+            self.ask("release", json!({ "snapshot": self.snapshot }))?;
+        }
+        self.snapshot = snapshot;
+        Ok(answer)
+    }
+
     /// Loads the project of one tsconfig. The program is built here; types are computed when first asked.
+    /// The project loaded before is closed in the same step, so the files both programs hold are parsed once.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
-        let answer = self.ask("updateSnapshot", json!({ "openProjects": [tsconfig] }))?;
-        self.snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        let opened = self.load(tsconfig);
+        if opened.is_err() {
+            self.channel.mark_broken();
+        }
+        opened
+    }
+
+    fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
+        self.loading_since = std::time::SystemTime::now();
+        if self.opened.as_deref() == Some(tsconfig) {
+            self.update(json!({ "closeProjects": [tsconfig] }))?;
+            self.opened = None;
+        }
+        let closed: Vec<String> = self.opened.take().into_iter().collect();
+        let (changed, deleted) = self.changed_files();
+        let changes = json!({ "changed": changed, "deleted": deleted });
+        let answer = self.update(json!({ "openProjects": [tsconfig], "closeProjects": closed, "fileChanges": changes }))?;
+        self.opened = Some(tsconfig.to_string());
         let project = answer["projects"]
             .as_array()
             .and_then(|projects| projects.iter().find(|project| project["configFileName"] == tsconfig))
@@ -107,8 +151,34 @@ impl Server {
         })
     }
 
-    pub fn source_file_names(&mut self, project: &Project) -> Result<Vec<String>, String> {
-        self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))
+    /// The files of the program. They and the tsconfig are remembered as read, so that a later project
+    /// on this server sees a file that changed in between.
+    pub fn source_file_names(&mut self, project: &Project, tsconfig: &str) -> Result<Vec<String>, String> {
+        let files: Vec<String> = self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))?;
+        for path in files.iter().map(String::as_str).chain([tsconfig]) {
+            if !self.read.contains_key(path) {
+                let seen = stamp(path).map(|(written, length)| if written >= self.loading_since { (std::time::UNIX_EPOCH, u64::MAX) } else { (written, length) });
+                self.read.insert(path.to_string(), seen);
+            }
+        }
+        Ok(files)
+    }
+
+    /// Files read before that changed or went away since, each forgotten until a program reads it again.
+    fn changed_files(&mut self) -> (Vec<String>, Vec<String>) {
+        let mut changed = Vec::new();
+        let mut deleted = Vec::new();
+        self.read.retain(|path, then| {
+            let now = stamp(path);
+            if now == *then {
+                return true;
+            }
+            if now.is_some() { changed.push(path.clone()) } else { deleted.push(path.clone()) }
+            false
+        });
+        changed.sort();
+        deleted.sort();
+        (changed, deleted)
     }
 
     pub fn node_table(&mut self, project: &Project, file: &str) -> Result<NodeTable, String> {

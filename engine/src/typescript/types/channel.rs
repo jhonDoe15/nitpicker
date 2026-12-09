@@ -34,6 +34,8 @@ pub struct Channel {
     pub received: u64,
     pub waited: Duration,
     pub by_method: HashMap<String, MethodTotals>,
+    /// Whether an exchange failed part way, so questions and answers may no longer pair up.
+    broken: bool,
 }
 
 impl Channel {
@@ -52,16 +54,29 @@ impl Channel {
             .spawn()?;
         let input = BufWriter::with_capacity(1 << 16, child.stdin.take().expect("stdin"));
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
-        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new() })
+        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false })
     }
 
     pub fn process_id(&self) -> u32 {
         self.child.id()
     }
 
+    /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
+    pub fn mark_broken(&mut self) {
+        self.broken = true;
+    }
+
+    /// Whether the server still runs and every question so far got its answer, so it can take more.
+    pub fn is_usable(&mut self) -> bool {
+        !self.broken && matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
         let started = Instant::now();
-        let answer = self.exchange(method, payload).map_err(|error| format!("{method}: {error}"))?;
+        let answer = self.exchange(method, payload).map_err(|error| {
+            self.broken = true;
+            format!("{method}: {error}")
+        })?;
         self.requests += 1;
         self.round_trips += 1;
         self.sent += payload.len() as u64;
@@ -97,7 +112,10 @@ impl Channel {
             let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
             written.and(answers)
         })
-        .map_err(|error| format!("{method}: {error}"))?;
+        .map_err(|error| {
+            self.broken = true;
+            format!("{method}: {error}")
+        })?;
         self.requests += payloads.len() as u64;
         self.round_trips += 1;
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();

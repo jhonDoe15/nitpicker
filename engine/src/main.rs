@@ -33,6 +33,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-imports" => cli::typescript::imports(rest),
         "typescript-import-extract" => typescript::imports::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),
+        "typescript-typed-serve" => cli::typescript::typed_serve(rest),
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "effects" => java::effects::run(rest),

@@ -157,43 +157,41 @@ fn types_unavailable(error: impl std::fmt::Display) -> ! {
     std::process::exit(args::HANDED_BACK);
 }
 
-/// `typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name> [--all-reads] [--out <file>]`:
-/// the checks that need types, all against one session of the compiler's API server.
+/// `typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name> [--all-reads] [--out <file>] [--server <address>]`:
+/// the checks that need types, all against one session of the compiler's API server. With `--server`, the
+/// run's shared server answers, when one listens there.
 pub fn typed(rest: &[String]) {
-    let started = Instant::now();
-    let mut arguments = Args::new("typescript-typed", rest);
-    let (mut compiler, mut project, mut out) = (None, None, None);
-    let mut checks: Vec<String> = Vec::new();
-    let mut options = typescript::typed::Options::default();
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
-            "--project" => project = Some(arguments.value("--project")),
-            "--checks" => checks = arguments.value("--checks").split(',').filter(|name| !name.is_empty()).map(String::from).collect(),
-            "--out" => out = Some(arguments.value("--out")),
-            "--all-reads" => options.all_reads = true,
-            "--input" => {
-                let input = arguments.value("--input");
-                let (check, file) = input.split_once('=').unwrap_or_else(|| args::fail("typescript-typed: --input takes <check>=<file>"));
-                options.inputs.insert(check.to_string(), file.to_string());
-            }
-            other => arguments.unknown(other),
-        }
-    }
-    let compiler = arguments.required(compiler, "--compiler");
-    let project = arguments.required(project, "--project");
-    if checks.iter().any(|name| name == "dump-trees") {
-        let out = arguments.required(out, "--out");
+    use typescript::typed::serve;
+    let request = serve::parse(rest).unwrap_or_else(|error| args::fail(&format!("typescript-typed: {error}")));
+    let compiler = request.compiler.clone().unwrap_or_else(|| args::fail("typescript-typed: --compiler is required"));
+    let project = request.project.clone().unwrap_or_else(|| args::fail("typescript-typed: --project is required"));
+    if request.checks.iter().any(|name| name == "dump-trees") {
+        let out = request.out.clone().unwrap_or_else(|| args::fail("typescript-typed: --out is required"));
         let text = typescript::typed::dump_trees(&compiler, &project).unwrap_or_else(|error| types_unavailable(error));
         args::write(&out, &text);
         return;
     }
-    if let Some(unknown) = checks.iter().find(|name| !typescript::typed::CHECKS.contains(&name.as_str())) {
+    if let Some(unknown) = request.checks.iter().find(|name| !typescript::typed::CHECKS.contains(&name.as_str())) {
         args::fail(&format!("unknown check {unknown}; known: {}", typescript::typed::CHECKS.join(", ")));
     }
-    let report = typescript::typed::run(&compiler, &project, &checks, &options).unwrap_or_else(|error| types_unavailable(error));
-    args::emit(out.as_deref(), &serde_json::to_string(&report).expect("json"));
-    eprintln!("{} checks; {:.0} ms; {}", checks.len(), started.elapsed().as_secs_f64() * 1e3, report["session"]);
+    let served = request.server.as_deref().filter(|_| request.out.is_some()).and_then(|address| serve::forward(address, &request).ok());
+    let answer = served.unwrap_or_else(|| serve::answer(&request, &mut None));
+    if let Some(report) = &answer.report {
+        println!("{report}");
+    }
+    eprintln!("{}", answer.stderr);
+    if answer.status != 0 {
+        std::process::exit(answer.status);
+    }
+}
+
+/// `typescript-typed-serve`: answers `typescript-typed` calls, one JSON line each on standard input, on one
+/// compiler server until the input ends.
+pub fn typed_serve(rest: &[String]) {
+    if let Some(argument) = rest.first() {
+        Args::new("typescript-typed-serve", rest).unknown(argument);
+    }
+    typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout().lock()).expect("typed server pipe");
 }
 
 /// `typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]`:

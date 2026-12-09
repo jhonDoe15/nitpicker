@@ -1,11 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
+import {
+  TYPED_CALL_LIMIT_MS,
+  TYPED_SERVER_VARIABLE,
+} from '../../../../shared/engine/typed-server/typed-server.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { nativeCompilerPath } from './compiler-binary.mts';
 
@@ -32,7 +36,8 @@ export type TypedChecksOutcome =
 
 const TYPES_UNAVAILABLE = 3;
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
-const TIME_LIMIT_MS = 20 * 60 * 1000;
+const NO_SERVER = new Set(['', 'off']);
+const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism() + 1);
 
 type Tools = { readonly engine: string; readonly compiler: string };
 
@@ -59,11 +64,17 @@ function inputArguments(folder: string, inputs: Readonly<Record<string, unknown>
   });
 }
 
+function sharedServer(environment: Environment): string | undefined {
+  const address = environment[TYPED_SERVER_VARIABLE];
+  return address === undefined || NO_SERVER.has(address) ? undefined : address;
+}
+
 function engineOutcome(
   { engine, compiler }: Tools,
   { project, checks, inputs = {}, environment }: TypedChecksRequest,
   folder: string,
 ): TypedChecksOutcome {
+  const server = sharedServer(environment);
   const out = path.join(folder, 'report.json');
   const configPath = typeof project === 'string' ? project : project(folder);
   const { status, stderr } = runEngineSync(
@@ -79,8 +90,12 @@ function engineOutcome(
       ...traceArguments(environment),
       '--out',
       out,
+      ...(server === undefined ? [] : ['--server', server]),
     ],
-    { binary: engine, timeoutMs: TIME_LIMIT_MS },
+    {
+      binary: engine,
+      timeoutMs: server === undefined ? TYPED_CALL_LIMIT_MS : QUEUED_CALL_LIMIT_MS,
+    },
   );
   if (status === TYPES_UNAVAILABLE) {
     return { unavailable: stderr.trim().split('\n').at(-1) ?? 'types unavailable' };

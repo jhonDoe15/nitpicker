@@ -64,7 +64,7 @@ nitpicker-engine typescript-imports --files <list> [--out <file>]"),
 nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
-  --all-reads  --input <check>=<file>  --out <file>"),
+  --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
     public("cpd", "PMD CPD's Java duplicates, as CPD's XML report", "\
 nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
     public("java-structure", "Java structure facts", "\
@@ -83,6 +83,8 @@ nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
 nitpicker-engine typescript-knip-load < paths"),
+    internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
+nitpicker-engine typescript-typed-serve < calls"),
     internal("typescript-type-replay", "ask the compiler recorded type questions again", "\
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
