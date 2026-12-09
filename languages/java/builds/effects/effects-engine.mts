@@ -76,9 +76,9 @@ function analysed(
   try {
     const request = path.join(work, 'request.json');
     writeFileSync(request, effectsRequest(modules));
-    const { status, stderr } = run(['effects', request], {
+    const { status, stderr } = run(['effects', request, '--jdk', javaHome], {
       binary,
-      environment: { ...environment, NITPICKER_JDK: javaHome },
+      environment,
     });
     if (status !== 0) {
       throw new Error(stderr.trim() || `exit status ${String(status)}`);
