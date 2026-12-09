@@ -1,6 +1,7 @@
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
+import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 
 const servers: TypedServer[] = [];
@@ -103,6 +104,11 @@ describe('typed server', () => {
     expect((await call(limited, 'limit')).stderr).toBe('2560MiB');
     const chosen = await started({ memoryMegabytes: 2560, environment: { GOMEMLIMIT: '4GiB' } });
     expect((await call(chosen, 'limit')).stderr).toBe('4GiB');
+  });
+
+  it('sizes the compiler limit from machine memory, 2 GiB at least', () => {
+    expect(sharedCompilerLimitMegabytes(15 * 1024 ** 3)).toBe(2560);
+    expect(sharedCompilerLimitMegabytes(8 * 1024 ** 3)).toBe(2048);
   });
 
   it('leaves a call unanswered when the engine stops, so it runs alone, and starts a new engine', async () => {
