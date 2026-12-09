@@ -987,6 +987,7 @@
 ["refactorswitch/AssignDeclared.java", 214, 5],
 ["refactorswitch/HoistedLocals.java", 258, 5],
 ["refactorswitch/NullCases.java", 138, 5],
+["refactorswitch/ReviewCases.java", 149, 5],
 ["rx/Completable.java", 9, 5],
 ["rx/Observable.java", 9, 5],
 ["rx/Single.java", 9, 5],
@@ -1352,6 +1353,7 @@
 ["refactorswitch/NearTargets.java", 46, 24],
 ["refactorswitch/Patterns.java", 29, 42],
 ["refactorswitch/ReturnArrows.java", 32, 14],
+["refactorswitch/ReviewCases.java", 138, 20],
 ["refeq/Receivers.java", 81, 15]
 ]},
 "14": {
@@ -1380,6 +1382,7 @@
 ["e/S26GuardedByGaps.java", 141, 45],
 ["e/S40RevP.java", 31, 89],
 ["e/S9Binary.java", 64, 34],
-["nullflow/EqualsNull.java", 129, 19]
+["nullflow/EqualsNull.java", 129, 19],
+["refactorswitch/ReviewCases.java", 33, 34]
 ]}
 }

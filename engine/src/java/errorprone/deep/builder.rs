@@ -167,17 +167,21 @@ fn camel(name: &str) -> String {
 /// enclosing class is added until a name the file sees stands for it; a top-level class whose name the file sees
 /// as another class keeps its package (otherwise Error Prone imports it).
 pub(in crate::java::errorprone) fn pretty(context: &Context, kind: &Type) -> String {
+    pretty_at(context, kind, context.file.tree.root_node())
+}
+
+/// `pretty` with the names that `scope` sees.
+pub(in crate::java::errorprone) fn pretty_at(context: &Context, kind: &Type, scope: Node) -> String {
     match kind {
         Type::Class(name, arguments) => {
             let index = &context.resolver.index;
-            let root = context.file.tree.root_node();
             let parts: Vec<&str> = name.split('.').collect();
             let top = (1..=parts.len()).find(|end| index.has(&parts[..*end].join("."))).unwrap_or(parts.len());
             let mut shown = String::new();
             for end in (top..=parts.len()).rev() {
                 shown = if shown.is_empty() { parts[end - 1].to_string() } else { format!("{}.{shown}", parts[end - 1]) };
                 let full = parts[..end].join(".");
-                let found = context.resolver.class_name(root, parts[end - 1]);
+                let found = context.resolver.class_name(scope, parts[end - 1]);
                 if found.as_ref() == Some(&full) {
                     break;
                 }
@@ -188,10 +192,10 @@ pub(in crate::java::errorprone) fn pretty(context: &Context, kind: &Type) -> Str
             if arguments.is_empty() {
                 return shown;
             }
-            let inner: Vec<String> = arguments.iter().map(|argument| pretty(context, argument)).collect();
+            let inner: Vec<String> = arguments.iter().map(|argument| pretty_at(context, argument, scope)).collect();
             format!("{shown}<{}>", inner.join(", "))
         }
-        Type::Array(element) => format!("{}[]", pretty(context, element)),
+        Type::Array(element) => format!("{}[]", pretty_at(context, element, scope)),
         other => other.name(),
     }
 }

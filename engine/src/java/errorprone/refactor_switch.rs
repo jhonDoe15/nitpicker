@@ -10,9 +10,9 @@ use super::reach::{can_complete_normally, cases, continues_out_of, is_default, i
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
 use super::fixes::Fix;
 use super::refactor_switch_fix::with_cases;
-use super::switch_fixes::{assignment_of, combinable, rendered_declaration, same_symbol, value_of, written_type, Answer};
+use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
 use super::Context;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 const CHECK: &str = "RefactorSwitch";
@@ -57,6 +57,7 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
     if statement.kind() == "throw_statement" {
         return;
     }
+    state.unsure |= parenthesized_target(context, *statement);
     let Some((target, operator)) = assignment_of(context, *statement) else {
         state.qualify = Qualify::Some;
         return;
@@ -149,13 +150,26 @@ pub fn refactor_switch(context: &Context, node: Node) {
     }
 }
 
-/// A return switch written on one line with a statement after it on that line: the fix also deletes what becomes
-/// unreachable, which the engine does not work out.
+/// A return switch written on one line with statements after it in an enclosing block: the fix also deletes what
+/// becomes unreachable, up to the end of the block, which the engine does not work out.
 fn code_after_one_line(context: &Context, node: Node, returning: Answer) -> bool {
-    let text = &context.file.text;
-    let (start, end) = (node.start_byte(), node.end_byte());
-    let line_end = text[end..].find('\n').map_or(text.len(), |at| end + at);
-    returning == Answer::Yes && !text[start..end].contains('\n') && !text[end..line_end].chars().all(|c| c == '}' || c.is_whitespace())
+    if returning != Answer::Yes || context.text(node).contains(['\n', '\r']) {
+        return false;
+    }
+    let mut inner = node;
+    let mut above = parent(node);
+    while let Some(at) = above {
+        if matches!(at.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+            return false;
+        }
+        let statement = |part: &Node| part.is_named() && !matches!(part.kind(), "line_comment" | "block_comment");
+        if matches!(at.kind(), "block" | "constructor_body") && children(at).iter().any(|part| part.start_byte() >= inner.end_byte() && (statement(part) || part.kind() == ";")) {
+            return true;
+        }
+        inner = at;
+        above = parent(at);
+    }
+    false
 }
 
 /// The fixes `convertToReturnSwitch` and `convertToAssignmentSwitch` make.

@@ -1,9 +1,10 @@
 //! What `StatementSwitchToExpressionSwitch` and `RefactorSwitch` both need to print their fixes: the symbol an assignment
 //! writes, the variable declared just before the switch that the fix folds into it, and how a declaration renders.
+use super::switch_scope::uses_original;
 use super::Context;
 use super::flogger::{compile_time_constant, declaration_of};
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::types::expr::{Binding, Receiver, unwrap};
+use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -25,6 +26,8 @@ impl Answer {
 #[derive(PartialEq)]
 enum Symbol {
     Local(usize),
+    /// A local the engine finds no declaration for (a catch, loop, lambda or pattern variable): by its name.
+    Named(String),
     Field(String, String),
     /// An array element, or another expression with no symbol.
     Nothing,
@@ -37,15 +40,14 @@ fn field_of(owner: Option<Type>, name: &str, context: &Context) -> Option<Symbol
 }
 
 fn symbol(context: &Context, target: Node) -> Option<Symbol> {
-    let target = unwrap(target);
     match target.kind() {
         "identifier" => {
-            if let Some((declaration, _)) = declaration_of(context, target) {
-                return Some(Symbol::Local(declaration.id()));
+            if let Some((declaration, declarator)) = declaration_of(context, target) {
+                return Some(Symbol::Local(declarator.unwrap_or(declaration).id()));
             }
             match context.resolver.binding(target, context.text(target))? {
                 Binding::Field(_, info, field) => Some(Symbol::Field(info.name.clone(), field.name.clone())),
-                Binding::Local(_) => None,
+                Binding::Local(_) => Some(Symbol::Named(context.text(target).to_string())),
             }
         }
         "field_access" => {
@@ -56,7 +58,7 @@ fn symbol(context: &Context, target: Node) -> Option<Symbol> {
             };
             field_of(owner, context.text(field), context)
         }
-        "array_access" => Some(Symbol::Nothing),
+        "array_access" | "parenthesized_expression" => Some(Symbol::Nothing),
         _ => None,
     }
 }
@@ -76,7 +78,8 @@ fn preceding(switch: Node) -> Vec<Node> {
     if !matches!(holder.kind(), "block" | "constructor_body") {
         return Vec::new();
     }
-    named_children(holder).into_iter().take_while(|part| part.id() != switch.id()).filter(|part| !matches!(part.kind(), "line_comment" | "block_comment")).collect()
+    let statements = children(holder).into_iter().filter(|part| (part.is_named() || part.kind() == ";") && !matches!(part.kind(), "line_comment" | "block_comment"));
+    statements.take_while(|part| part.id() != switch.id()).collect()
 }
 
 fn declarators(declaration: Node) -> Vec<Node> {
@@ -100,11 +103,15 @@ pub(super) fn is_variable_use(identifier: Node) -> bool {
     }
 }
 
+fn enum_type(context: &Context, kind: &Type) -> bool {
+    matches!(kind, Type::Class(class, _) if context.resolver.index.get(class).is_some_and(|info| info.enum_constants.is_some()))
+}
+
 /// `SwitchUtils.noReadsOfVariable`: no use of the name inside the switch except as the whole target of a plain `=`.
 fn no_reads(context: &Context, switch: Node, name: &str) -> bool {
     let mut read = false;
     walk(switch, |node| {
-        if node.kind() != "identifier" || context.text(node) != name || !is_variable_use(node) {
+        if node.kind() != "identifier" || context.text(node) != name || !is_variable_use(node) || !uses_original(context, node, switch, name) {
             return;
         }
         let written = parent(node).is_some_and(|holder| {
@@ -127,15 +134,13 @@ pub(super) fn combinable<'t>(context: &Context, switch: Node<'t>, target: Node, 
     }
     let [declarator] = declarators(last)[..] else { return Ok(None) };
     let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name)) else { return Err(()) };
-    if declarator.child_by_field_name("dimensions").is_some() {
-        return Err(());
-    }
     if let Some(value) = declarator.child_by_field_name("value") {
         if !compile_time_constant(context, value) {
             if !enum_values || value.kind() == "array_initializer" {
                 return Ok(None);
             }
-            let enum_valued = match context.resolver.type_of(value) {
+            let declared = last.child_by_field_name("type").filter(|written| context.text(*written) != "var" && declarator.child_by_field_name("dimensions").is_none());
+            let enum_valued = match context.resolver.type_of(value).or_else(|| declared.and_then(|written| context.resolver.type_node(written)).filter(|kind| enum_type(context, kind))) {
                 Some(Type::Class(class, _)) => context.resolver.index.get(&class).map(|info| info.enum_constants.is_some()).ok_or(())?,
                 Some(_) => false,
                 None => return Err(()),
@@ -148,7 +153,6 @@ pub(super) fn combinable<'t>(context: &Context, switch: Node<'t>, target: Node, 
     if !no_reads(context, switch, name) {
         return Ok(None);
     }
-    let target = unwrap(target);
     Ok((target.kind() == "identifier" && context.text(target) == name).then_some((last, declarator)))
 }
 
@@ -194,4 +198,13 @@ pub(super) fn value_of(statement: Node) -> Option<Node> {
 pub(super) fn assignment_of<'t>(context: &'t Context, statement: Node<'t>) -> Option<(Node<'t>, &'t str)> {
     let expression = value_of(statement).filter(|expression| statement.kind() == "expression_statement" && expression.kind() == "assignment_expression")?;
     Some((expression.child_by_field_name("left")?, context.text(expression.child_by_field_name("operator")?).trim()))
+}
+
+/// Whether a statement assigns through a target in parentheses, which the grammar does not read as a target: Error
+/// Prone gives such a target no symbol.
+pub(super) fn parenthesized_target(context: &Context, statement: Node) -> bool {
+    let text = &context.file.text;
+    let Some(expression) = value_of(statement).filter(|expression| expression.kind() == "assignment_expression") else { return statement.has_error() };
+    let Some(left) = expression.child_by_field_name("left") else { return true };
+    statement.has_error() || text[..left.start_byte()].trim_end().ends_with('(')
 }

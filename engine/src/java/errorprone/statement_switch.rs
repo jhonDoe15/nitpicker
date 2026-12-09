@@ -4,7 +4,7 @@
 use super::fixes::Fix;
 use super::reach::{can_complete_normally, cases, is_default, is_rule};
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
-use super::switch_fixes::{assignment_of, combinable, rendered_declaration, same_symbol, value_of, written_type, Answer};
+use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
 use super::switch_hoist::{blocks_direct, hoisting, rendered, Hoisting};
 use super::switches::is_statement;
 use super::Context;
@@ -71,6 +71,7 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
     if first.kind() == "throw_statement" {
         return;
     }
+    state.unsure |= parenthesized_target(context, *first);
     let found = assignment_of(context, *first);
     let operator_ok = found.is_some_and(|(_, operator)| state.operator.is_none_or(|known| known == operator));
     let reference = match (state.target, found) {

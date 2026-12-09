@@ -180,6 +180,7 @@ mod refactor_switch;
 mod refactor_switch_fix;
 mod switch_fixes;
 mod switch_hoist;
+mod switch_scope;
 mod returns_null_collection;
 mod switches;
 mod capital;
