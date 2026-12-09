@@ -37,6 +37,7 @@ use super::handlers;
 use super::io_loops;
 use super::jobs;
 use super::lazy_relations;
+use super::collection_joins;
 use super::lookup_keys;
 use super::lookups as lookup_rules;
 use super::held_scopes;
@@ -78,6 +79,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),
     ("no-lookup-as-presence", presence_rules::no_lookup_as_presence::check),
+    ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),

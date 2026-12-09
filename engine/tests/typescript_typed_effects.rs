@@ -14,6 +14,7 @@ const ROWS: [&str; 2] = ["no-whole-rows-for-one-value", "no-loaded-rows-saved-ba
 /// Exchanges for the fixture project: 566 with one question per alias and per file, 505 batched.
 const LIMIT: u64 = 540;
 const LOOKUPS: [&str; 1] = ["no-lookup-per-element"];
+const JOINS: [&str; 1] = ["no-multiple-collection-joins"];
 const KEYS: [&str; 1] = ["no-ambiguous-lookup-key"];
 
 fn compiler() -> Option<PathBuf> {
@@ -151,6 +152,11 @@ fn query_row_rules_match_the_plugin_on_the_fixture_project() {
 #[test]
 fn lookup_rules_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-lookups", &LOOKUPS);
+}
+
+#[test]
+fn collection_join_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-joins", &JOINS);
 }
 
 #[test]

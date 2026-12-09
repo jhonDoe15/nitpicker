@@ -62,9 +62,9 @@ describe('facts the engine rules get from the project', () => {
       'no-git-repository-per-test.shared-setup-hook=beforeAll',
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
       'no-interval-polling-in-tests.fixture=false',
+      ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
+      'no-multiple-collection-joins.joins-by-default=true',
       ...[
-        'no-io-in-loop',
-        'no-lookup-per-element',
         'no-remote-call-in-transaction',
         'no-remote-call-under-lock',
         'no-retry-without-idempotency',

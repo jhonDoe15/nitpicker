@@ -18,6 +18,7 @@ import { readLayout } from '../rules/typed/policy-views.mts';
 import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { testSourcesFact } from './test-sources-fact.mts';
+import { joinsFact } from './joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
 import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
@@ -132,6 +133,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-lookup-as-presence', TYPED],
   ['no-lookup-per-element', EFFECTS],
   ['no-many-to-many-cascade-remove', {}],
+  ['no-multiple-collection-joins', { ...TYPED, facts: joinsFact }],
   ['no-mutating-method-in-domain', TYPED],
   ['no-node-process-per-test', {}],
   ['no-non-latin1-header-value', {}],
