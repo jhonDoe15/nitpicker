@@ -1,3 +1,4 @@
+import { TRI_STATE_BOOLEAN } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { parenDepths, splitArguments } from '../kotlin-source.mts';
 import {
   enclosingOpens,
@@ -20,48 +21,56 @@ const HEADER = new RegExp(
 );
 const TRI_STATE_PARAMETER = /^\s*(?:(?:val|var)\s+)?([A-Za-z_]\w*)\s*:\s*Boolean\?\s*(?:=|$)/;
 const OVERRIDE_PARAMETER = /\boverride\b/;
-const RETURN_TYPE = /^\s*:\s*(Boolean\?)(?![\w?])/;
+const NULLABLE_BOOLEAN = 'Boolean?';
+const RETURN_TYPE = /^\s*:\s*Boolean\?(?![\w?])/;
 const PROPERTY = /(?<![\w.])(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*(Boolean\?)(?![\w?])/g;
 
 const TRI_STATE_MESSAGES = {
-  TriStateBoolean:
+  [TRI_STATE_BOOLEAN]:
     'Use an `enum class` that names each state (`Mode.ON`, `Mode.OFF`, `Mode.AUTO`): a `Boolean?` is true, false or null, so this has three states that the type does not name. A plain `Boolean` is fine only when it is not a flag that switches the function between two behaviors.',
 };
 
-function triStateParameter(text: string): RegExpExecArray | undefined {
+function triStateParameter(text: string): string | undefined {
   return OVERRIDE_PARAMETER.test(text) || isMappedText(text)
     ? undefined
-    : (TRI_STATE_PARAMETER.exec(text) ?? undefined);
+    : TRI_STATE_PARAMETER.exec(text)?.[1];
+}
+
+function partFindings(
+  code: string,
+  part: { readonly start: number; readonly end: number },
+  name: string,
+): Subjected[] {
+  const text = code.slice(part.start, part.end);
+  const parameter = triStateParameter(text);
+  if (parameter === undefined) {
+    return [];
+  }
+  return [
+    {
+      rule: TRI_STATE_BOOLEAN,
+      offset: part.start + text.indexOf(parameter),
+      subject: `${name}(${parameter})`,
+    },
+  ];
 }
 
 function parameterFindings(code: string, header: RegExpExecArray, open: number): Subjected[] {
   const { parts, close } = splitArguments(code, open);
   const name = header[2] ?? header[4] ?? header[5] ?? '';
   const mapped = header[3] === 'class' && isMappedClass(code, header.index);
-  const parameters = mapped
+  const parameters = mapped ? [] : parts.flatMap((part) => partFindings(code, part, name));
+  return header[1] === 'fun' ? [...parameters, ...returnFindings(code, close, name)] : parameters;
+}
+
+function returnFindings(code: string, close: number, name: string): Subjected[] {
+  const returned = RETURN_TYPE.exec(code.slice(close + 1));
+  return returned === null
     ? []
-    : parts.flatMap((part) => {
-        const text = code.slice(part.start, part.end);
-        const found = triStateParameter(text);
-        return found === undefined
-          ? []
-          : [
-              {
-                rule: 'TriStateBoolean',
-                offset: part.start + text.indexOf(found[1] ?? ''),
-                subject: `${name}(${found[1] ?? ''})`,
-              },
-            ];
-      });
-  const returned =
-    header[1] === 'fun' ? (RETURN_TYPE.exec(code.slice(close + 1)) ?? undefined) : undefined;
-  return returned === undefined
-    ? parameters
     : [
-        ...parameters,
         {
-          rule: 'TriStateBoolean',
-          offset: close + 1 + returned[0].lastIndexOf(returned[1] ?? ''),
+          rule: TRI_STATE_BOOLEAN,
+          offset: close + 1 + returned[0].lastIndexOf(NULLABLE_BOOLEAN),
           subject: `${name}()`,
         },
       ];
@@ -84,7 +93,7 @@ function propertyFindings(code: string): Subjected[] {
         !isMappedProperty(code, enclosing, index),
     )
     .map((match) => ({
-      rule: 'TriStateBoolean',
+      rule: TRI_STATE_BOOLEAN,
       offset: match.index + match[0].lastIndexOf(match[2] ?? ''),
       subject: match[1] ?? '',
     }));

@@ -1,19 +1,16 @@
+import { TEST_ASSERTION_RULE } from '../../../catalog/kotlin/rules/kotlin-rule-names.mts';
+import { CATCH_LOG_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readInside as untypedReadInside } from '../../../../../shared/conventions/read-inside.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
 import { optionalText } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import {
-  CATCH_LOG_MESSAGE,
-  CATCH_LOG_RULE,
-  catchLogViolations,
-} from '../../../source/catch-logging.mts';
+import { CATCH_LOG_MESSAGE, catchLogViolations } from '../../../source/catch-logging.mts';
 import { hasAssertion } from '../../../source/assertions.mts';
 import { testMethods } from '../../../source/test-methods.mts';
 import { swallowedCatchBlocks } from '../scan/rules/catches.mts';
 import { maskKotlinSource } from './kotlin-literals.mts';
-import { TEST_ASSERTION_RULE } from './kotlin-rules.mts';
 import { kotlinFiles } from './kotlin-suppressions.mts';
 
 export const TEST_ASSERTION_MESSAGE =

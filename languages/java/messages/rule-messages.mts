@@ -1,3 +1,4 @@
+import { SOURCE_RULE_IDS } from '../catalog/kotlin/rules/kotlin-rule-names.mts';
 import { checkstyleRuleName } from '../catalog/checkstyle-names.mts';
 import { readFileSync } from 'node:fs';
 import { hasExceptionRoute } from '../../../shared/messages/exception-sentence.mts';
@@ -5,7 +6,6 @@ import { definedField } from '../../../shared/messages/messages.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../adapters/style/java-style.mts';
 import { lazy } from '../../../shared/rules/finding-parts.mts';
-import { SOURCE_RULE_IDS } from '../adapters/kotlin/rules/kotlin-rules.mts';
 
 export type CatalogEntry = {
   readonly mayBeIntended: boolean;

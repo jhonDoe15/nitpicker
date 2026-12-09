@@ -2,9 +2,7 @@ import { RUFF_CONFIG } from '../ruff-config-file.mts';
 import { readFileSync } from 'node:fs';
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { distance } from '../../../../shared/reference/store.mts';
-import RULE_IDS from './python-rule-ids.json' with { type: 'json' };
-
-const PYTHON_RULES_IDS: readonly string[] = RULE_IDS;
+import { PYTHON_RULE_IDS } from './ids/python-rule-list.mts';
 
 export const RUFF_SELECTOR = /^[A-Z]+\d*$/;
 const PYRIGHT_RULE = /^report[A-Z]\w*$/;
@@ -51,12 +49,16 @@ function isRuffRule(rule: string): boolean {
   );
 }
 
+function isKnownRule(rule: string, projectRuff: boolean): boolean {
+  const ruffRule = projectRuff ? RUFF_SELECTOR.test(rule) : isRuffRule(rule);
+  return PYTHON_RULE_IDS.includes(rule) || PYRIGHT_RULE.test(rule) || ruffRule;
+}
+
 export function ruleIdProblem(
   rule: string,
   { projectRuff }: { projectRuff: boolean } = { projectRuff: false },
 ): string | undefined {
-  const ruffRule = projectRuff ? RUFF_SELECTOR.test(rule) : isRuffRule(rule);
-  if (PYTHON_RULES_IDS.includes(rule) || PYRIGHT_RULE.test(rule) || ruffRule) {
+  if (isKnownRule(rule, projectRuff)) {
     return undefined;
   }
   if (Object.hasOwn(SHARED_REPLACEMENTS, rule)) {
@@ -65,7 +67,7 @@ export function ruleIdProblem(
   if (Object.hasOwn(REPLACED_RULES, rule)) {
     return `ruff ${rule} was replaced by "${String(REPLACED_RULES[rule])}": rename the entry to "${String(REPLACED_RULES[rule])}"`;
   }
-  const misspelled = PYTHON_RULES_IDS.find((id) => distance(id, rule) <= NEAR_MISS_DISTANCE);
+  const misspelled = PYTHON_RULE_IDS.find((id) => distance(id, rule) <= NEAR_MISS_DISTANCE);
   if (misspelled !== undefined) {
     return `did you mean "${misspelled}"?`;
   }

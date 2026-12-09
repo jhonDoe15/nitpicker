@@ -194,7 +194,6 @@ describe('the enforcedBy column of every catalogued rule', () => {
       'languages/java/adapters/kotlin/review-rules/main/unused-options/unused-option-units.mts',
       'languages/java/adapters/kotlin/review-rules/main/unused-options/unused-options.mts',
       'languages/java/adapters/kotlin/review-rules/review-findings.mts',
-      'languages/java/adapters/kotlin/review-rules/review-rules.mts',
       'languages/java/adapters/kotlin/review-rules/typed/kotlin-fact-types.mts',
       'languages/java/adapters/kotlin/review-rules/typed/review-context-types.mts',
     ]);

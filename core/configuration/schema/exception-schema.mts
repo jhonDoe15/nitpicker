@@ -1,3 +1,4 @@
+import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
 import {
   COMPILER_DIAGNOSTIC,
   EXCEPTION_KEYS,
@@ -16,7 +17,6 @@ import { PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../../languages/python/cata
 import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-config.mts';
 import { KOTLIN_DEPRECATED_RULES } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
-import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
 import { DETEKT_RULE } from '../../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
 import { GO_EXCEPTION_RULES, GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
 import { i18nRuleIds } from '../../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';

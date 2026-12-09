@@ -1,3 +1,4 @@
+import { DATABASE_ALIAS_NOT_PASSED } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
@@ -5,7 +6,7 @@ import type { RuleHint } from '../hint-types.mts';
 export const DATABASE_ALIAS_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['database-alias-not-passed'],
+    rules: [DATABASE_ALIAS_NOT_PASSED],
     describe: (subject) => {
       const { path, fields } = parseEffect(subject);
       const [name = '<function>'] = path;

@@ -1,3 +1,4 @@
+import { FIXED_SLEEP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { sourceTextReader } from '../function-locator.mts';
 import { dropEntityAssociations, dropInheritedVersions } from '../../jpa/jpa-source-filters.mts';
@@ -5,7 +6,7 @@ import {
   ingestSarif as untypedIngestSarif,
   prepareSarif as untypedPrepareSarif,
 } from '../../../../../shared/ingest/sarif.mts';
-import { FIXED_SLEEP_RULE, withWaitAdvice } from '../../../messages/wait-advice.mts';
+import { withWaitAdvice } from '../../../messages/wait-advice.mts';
 import { dropSleepsInFakes } from '../../../messages/latency-fakes.mts';
 import { withFanOutDetails } from '../../../messages/fan-out/fan-out-details.mts';
 import { withLoadEffectSubjects } from '../../../messages/load-effects.mts';

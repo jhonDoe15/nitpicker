@@ -1,3 +1,7 @@
+import {
+  HTTP_VALUE_CASE,
+  HAND_SPLIT_HTTP_HEADER,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, literalAt } from '../kotlin-source.mts';
 import { afterKept, httpSources, isStructuredHeader, isValueHeader } from './http-sources.mts';
 import type { HttpSource } from './http-sources.mts';
@@ -10,13 +14,13 @@ const PARSERS = [
   'HttpCookie.parse(value)',
 ];
 const HTTP_VALUE_MESSAGES = {
-  HttpValueCase: [
+  [HTTP_VALUE_CASE]: [
     'Media types, charsets, encodings, URI schemes and hosts, cookie name prefixes and file extensions',
     'are case-insensitive, so this exact comparison misses `Application/JSON` or `photo.PNG`.',
     'Lowercase first (`value.lowercase()`), pass `ignoreCase = true`, or parse it',
     `(${PARSERS.map((parser) => `\`${parser}\``).join(', ')}).`,
   ].join(' '),
-  HandSplitHttpHeader: [
+  [HAND_SPLIT_HTTP_HEADER]: [
     'A structured header split by hand breaks on quoted values, whitespace and quality weights.',
     `Parse it with ${PARSERS.map((parser) => `\`${parser}\``).join(', ')}.`,
     'A library that is itself the parser takes an exceptions entry.',
@@ -110,14 +114,14 @@ function splitsByHand(scanned: Scanned, position: number, header: string | undef
 function useOf(scanned: Scanned, source: HttpSource): string | undefined {
   const position = afterKept(scanned.code, source.to);
   if (splitsByHand(scanned, position, source.header)) {
-    return isStructuredHeader(source.header) ? 'HandSplitHttpHeader' : undefined;
+    return isStructuredHeader(source.header) ? HAND_SPLIT_HTTP_HEADER : undefined;
   }
   const cased = source.kind === 'uri' || isValueHeader(source.header);
   const compared =
     comparesText(scanned, source, position) ||
     switchesOn(scanned, source, position) ||
     usedAsKey(scanned, source, position);
-  return cased && compared ? 'HttpValueCase' : undefined;
+  return cased && compared ? HTTP_VALUE_CASE : undefined;
 }
 
 export function httpValues(scanned: Scanned): { rule: string; offset: number }[] {

@@ -1,12 +1,12 @@
+import { TIMER_NOT_STOPPED_ON_CLOSE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../../typed/typed-scan.mts';
 import { type ClassScope, closeHandles, scopesOf } from '../scopes/class-scopes.mts';
 import type { Member, Property } from '../scopes/kotlin-scopes.mts';
 import type { Ruled, Scanned } from '../../typed/scan-shapes.mts';
 
-const RULE = 'TimerNotStoppedOnClose';
 const ANNOTATION_LOOKBEHIND = 200;
 const MESSAGES = {
-  [RULE]:
+  [TIMER_NOT_STOPPED_ON_CLOSE]:
     'This scheduler or timer is created by a class that has a close function, but close never shuts it down, so its scheduled tasks keep running and its thread keeps the JVM alive after close. Call `shutdown()` (then `awaitTermination`) on the executor, or `cancel()` on the Timer, in close. An exception fits only when the scheduler is shared and owned elsewhere.',
 };
 const TIMER_CREATION =
@@ -44,7 +44,7 @@ export function timerNotStoppedOnClose(scanned: Scanned): Ruled[] {
           (property) =>
             createsTimer(code, scope, property) && !closeHandles(scope, property.name, RELEASING),
         )
-        .map((property) => ({ rule: RULE, offset: property.offset })),
+        .map((property) => ({ rule: TIMER_NOT_STOPPED_ON_CLOSE, offset: property.offset })),
     );
 }
 

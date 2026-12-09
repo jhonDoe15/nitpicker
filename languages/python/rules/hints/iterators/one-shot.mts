@@ -1,3 +1,4 @@
+import { ITERATOR_READ_TWICE } from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -12,7 +13,7 @@ function oneShotDescription(subject = ''): string {
 export const ONE_SHOT_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['iterator-read-twice'],
+    rules: [ITERATOR_READ_TWICE],
     describe: oneShotDescription,
     allowed:
       'Materialize it once (`items = list(items)`, `tuple(...)`), or split it with `itertools.tee`; take a `Collection` or `Sequence` and convert at the boundary. In a Django `save` override, write `update_fields = kwargs["update_fields"] = list(update_fields)` before the first test.',

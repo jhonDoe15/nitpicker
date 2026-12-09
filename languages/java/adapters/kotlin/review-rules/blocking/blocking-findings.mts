@@ -1,14 +1,11 @@
+import { BLOCKING_RULE, SOURCE_TOOL } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { BlockingProject } from '../typed/kotlin-flow-types.mts';
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
 import { classifyBlocking } from './classify.mts';
 import { projectIndex } from './project-index.mts';
-import { SOURCE_TOOL } from '../finding/review-finding.mts';
-import { TIMEOUT_RULE, callKey, scopeName, timeoutFindings } from './timeouts.mts';
+import { callKey, scopeName, timeoutFindings } from './timeouts.mts';
 import { resolverFor } from './type-names.mts';
-
-export const BLOCKING_RULE = 'BlockingCallInCoroutine';
-export const BLOCKING_RULES = [BLOCKING_RULE, TIMEOUT_RULE];
 
 export function blockingMessage(subject: string, basis: string, scope: string): string {
   return `\`${subject}\` blocks the thread inside the coroutine code of \`${scope}\` (${basis}), so the other coroutines on that thread wait and cancellation cannot interrupt it. Run it in \`withContext(ioDispatcher) { ... }\` (\`runInterruptible(ioDispatcher) { ... }\` for an interruptible wait such as \`Future.get()\`) with an injected \`CoroutineDispatcher\`, or call a suspending API instead.`;

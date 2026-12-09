@@ -1,3 +1,7 @@
+import {
+  HTTP_WITHOUT_TIMEOUT,
+  UNSAFE_DESERIALIZATION,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, inImport } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
@@ -43,9 +47,9 @@ const UNSAFE_READERS = [
 type BuilderPattern = { start: RegExp; allowed: string[] };
 
 const CLIENT_MESSAGES = {
-  HttpWithoutTimeout:
+  [HTTP_WITHOUT_TIMEOUT]:
     'Give the call a deadline: `HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))` (java.net.http), `connectTimeout` and `readTimeout` on an `HttpURLConnection`, a client with timeouts (OkHttp, which sets them by default, or Ktor with `install(HttpTimeout) { requestTimeoutMillis = 10_000 }`), `RestTemplateBuilder().connectTimeout(...).readTimeout(...)` for Spring, `setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(...).build())` on the Apache client builder, or `connectTimeout` and `readTimeout` on a JAX-RS `ClientBuilder`. This HTTP call has no timeout, so a server that never answers hangs it for good.',
-  UnsafeDeserialization:
+  [UNSAFE_DESERIALIZATION]:
     'Read the data as JSON into a concrete type: `Json.decodeFromString<Order>(text)` with kotlinx.serialization or `mapper.readValue<Order>(text)` with Jackson, with polymorphism by a logical name (a `sealed` class with kotlinx.serialization, or `@JsonTypeInfo(use = JsonTypeInfo.Id.NAME)` with `@JsonSubTypes`). This reads class names or objects from the data, so a crafted payload builds any class on the classpath and runs code.',
 };
 
@@ -163,7 +167,7 @@ export function httpWithoutTimeout(scanned: Scanned): Ruled[] {
   return [...new Set(offsets)]
     .toSorted((left, right) => left - right)
     .map((offset) => ({
-      rule: 'HttpWithoutTimeout',
+      rule: HTTP_WITHOUT_TIMEOUT,
       offset: offset + code.slice(offset).search(/\S/),
     }));
 }
@@ -175,7 +179,7 @@ export function unsafeDeserialization(scanned: Scanned): Ruled[] {
       .filter((index) => !inImport(scanned.code, index)),
   )
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: 'UnsafeDeserialization', offset }));
+    .map((offset) => ({ rule: UNSAFE_DESERIALIZATION, offset }));
 }
 
 export const kotlinSourceRules = {

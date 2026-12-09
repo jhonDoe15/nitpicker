@@ -1,3 +1,4 @@
+import { STALE_RETRY } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -15,7 +16,7 @@ function describe(subject: string): string {
 export const STALE_RETRY_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['stale-retry'],
+    rules: [STALE_RETRY],
     describe,
     allowed:
       'Read the row again inside each attempt and apply the change again: `order = session.get(Order, order_id)`, `order.status = "done"`, then `session.commit()`, with `session.rollback()` in the `except StaleDataError` handler. Take the id, not the loaded object, in the retried function; `session.refresh(order)` reloads the version when the change is re-applied after it. An exception fits only when the retry must resend the same object on purpose.',

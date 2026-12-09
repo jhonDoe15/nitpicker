@@ -1,3 +1,9 @@
+import {
+  GENERATED_ON_HAND_WRITTEN_CODE,
+  JVM_SYNTHETIC_ON_HAND_WRITTEN_CODE,
+  MUTATION_IGNORE_MARKER,
+  COMMENTED_OUT_CODE,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { hasGeneratorHeader } from '../../../../../../shared/conventions/generated/generator-marker.mts';
 import { afterGroup } from '../kotlin-source.mts';
 import type { Comment, Scanned } from '../typed/scan-shapes.mts';
@@ -45,12 +51,12 @@ const MUTATION_MARKERS = new Set(['DoNotMutate', 'CoverageIgnore']);
 const GENERATED_HEADER = /@generated\b|\bgenerated\b[\s\S]+\bdo not (?:edit|modify)\b/i;
 
 const MARKER_MESSAGES = {
-  GeneratedOnHandWrittenCode: `Remove the annotation from hand-written code: JaCoCo skips code carrying an annotation whose name contains Generated, and PIT skips @Generated, so this is not measured. Put the JPA @GeneratedValue on the field.`,
-  JvmSyntheticOnHandWrittenCode:
+  [GENERATED_ON_HAND_WRITTEN_CODE]: `Remove the annotation from hand-written code: JaCoCo skips code carrying an annotation whose name contains Generated, and PIT skips @Generated, so this is not measured. Put the JPA @GeneratedValue on the field.`,
+  [JVM_SYNTHETIC_ON_HAND_WRITTEN_CODE]:
     'Remove @JvmSynthetic: JaCoCo skips synthetic functions, so this is not measured. An exception fits only a library function that must stay hidden from Java callers.',
-  MutationIgnoreMarker:
+  [MUTATION_IGNORE_MARKER]:
     'Remove the annotation and kill the mutants with a test: PIT does not mutate code annotated @DoNotMutate or @CoverageIgnore.',
-  CommentedOutCode: 'Delete the commented-out code; version control keeps it.',
+  [COMMENTED_OUT_CODE]: 'Delete the commented-out code; version control keeps it.',
 };
 
 const DECLARATION = '(?:val|var|const\\s+val)\\s+[a-z_]\\w*(?:\\s*:[\\w<>?,. ]+|\\s*)=\\s*\\S.*';
@@ -126,9 +132,9 @@ function annotatesDeclaration(code: string, start: number): boolean {
 
 function hidesFromCoverage(name: string): string | undefined {
   if (name === 'JvmSynthetic') {
-    return 'JvmSyntheticOnHandWrittenCode';
+    return JVM_SYNTHETIC_ON_HAND_WRITTEN_CODE;
   }
-  return name.includes('Generated') ? 'GeneratedOnHandWrittenCode' : undefined;
+  return name.includes('Generated') ? GENERATED_ON_HAND_WRITTEN_CODE : undefined;
 }
 
 function coverageMarker(code: string, match: RegExpExecArray): string | undefined {
@@ -160,7 +166,7 @@ export function annotationMarkers(scanned: Scanned): Marker[] {
     return MUTATION_MARKERS.has(name)
       ? [
           {
-            rule: 'MutationIgnoreMarker',
+            rule: MUTATION_IGNORE_MARKER,
             offset: index,
             subject: name,
             end: skipArguments(scanned.code, index + match[0].length),
@@ -276,7 +282,7 @@ export function commentedOutCode(scanned: Scanned): CodeMarker[] {
       ? []
       : [
           {
-            rule: 'CommentedOutCode',
+            rule: COMMENTED_OUT_CODE,
             offset: head.start,
             subject: lines[index] ?? '',
             end: tail.end,

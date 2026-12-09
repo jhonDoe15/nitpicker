@@ -7,10 +7,8 @@ import {
 } from '../../test-support/pmd/pmd-probe.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
 import { appendSentence, exceptionRoute } from '../../test-support/views/java-e2e-views.mts';
-import {
-  REUSABLE_OBJECT_MESSAGE as REUSABLE_OBJECT_MESSAGE_UNTYPED,
-  REUSABLE_OBJECT_RULE as REUSABLE_OBJECT_RULE_UNTYPED,
-} from '../../../../messages/reuse/reusable-objects.mts';
+import { REUSABLE_OBJECT_MESSAGE as REUSABLE_OBJECT_MESSAGE_UNTYPED } from '../../../../messages/reuse/reusable-objects.mts';
+import { REUSABLE_OBJECT_RULE as REUSABLE_OBJECT_RULE_UNTYPED } from '../../../../catalog/rules/review-rule-names.mts';
 
 const REUSABLE_OBJECT_MESSAGE: string = REUSABLE_OBJECT_MESSAGE_UNTYPED;
 const REUSABLE_OBJECT_RULE: string = REUSABLE_OBJECT_RULE_UNTYPED;

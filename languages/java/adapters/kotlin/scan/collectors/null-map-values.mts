@@ -1,11 +1,10 @@
+import { NULL_MAP_VALUE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, splitArguments } from '../kotlin-brackets.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 
-const RULE = 'NullMapValue';
-
 const NULL_MAP_MESSAGES = {
-  [RULE]: [
+  [NULL_MAP_VALUE]: [
     'This `java.util.stream.Collectors` map collector throws `NullPointerException` when the value function',
     'of `toMap`, `toUnmodifiableMap` or `toConcurrentMap`, or the classifier of `groupingBy`, returns `null`,',
     'which `Map.Entry::value` over `Any?`, star or nullable values, a `?.` call, `orNull`, `null` and',
@@ -120,7 +119,7 @@ function nullMapValues(scanned: Scanned): Ruled[] {
       const text = valueText(code, call);
       return text !== undefined && resultMayBeNull(code, call, text);
     })
-    .map((call) => ({ rule: RULE, offset: call.index }))
+    .map((call) => ({ rule: NULL_MAP_VALUE, offset: call.index }))
     .toSorted((left, right) => left.offset - right.offset);
 }
 

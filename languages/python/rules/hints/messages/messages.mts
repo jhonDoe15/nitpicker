@@ -1,3 +1,7 @@
+import {
+  UNFORMATTED_MESSAGE_PLACEHOLDER,
+  EXCEPTION_FORMAT_ARGUMENTS,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -13,14 +17,14 @@ function argumentsDescribe(subject: string): string {
 export const MESSAGE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unformatted-message-placeholder'],
+    rules: [UNFORMATTED_MESSAGE_PLACEHOLDER],
     describe: unformattedDescribe,
     allowed:
       'Make the string an f-string (`f"Path {url.path} is not supported"`), or format it: `"Path {} bad".format(path)`, `"Path %s bad" % path`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['exception-format-arguments'],
+    rules: [EXCEPTION_FORMAT_ARGUMENTS],
     describe: argumentsDescribe,
     allowed:
       'Format the text before building the exception: `raise ValueError(f"path {path} not found")`, or `"path %s not found" % path`, or `.format(path)`.',

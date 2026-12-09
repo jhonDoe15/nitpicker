@@ -1,6 +1,6 @@
+import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
 import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-config.mts';
-import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
 import { joinedWords } from '../../../shared/reference/entry.mts';
 
 const wordsJoined: (words: readonly string[]) => string = joinedWords;

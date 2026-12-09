@@ -1,3 +1,4 @@
+import { SHARED_STATE_MUTATION } from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -16,7 +17,7 @@ function sharedStateDescription(subject = ''): string {
 export const SHARED_STATE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['shared-state-mutation'],
+    rules: [SHARED_STATE_MUTATION],
     describe: sharedStateDescription,
     allowed:
       'Hand over a copy (`copy.deepcopy(DEFAULTS)`, or `dict(DEFAULTS)` when the values are not nested) and keep shared defaults read-only (`MappingProxyType`, a tuple or a `frozenset`). A cached function returns a tuple, a `frozenset` or a `MappingProxyType`, or the caller copies the result before changing it.',

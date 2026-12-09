@@ -1,11 +1,15 @@
+import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../../../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { routed, type RuleFinding } from '../test-support/facts.mts';
-import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../review-rules.mts';
 import { findingFactory, fixtureFacts, springFindings, type Loose } from './spring-test-facts.mts';
 import { ALLOWED_FORM_FIRST } from '../../../spring/test-support/allowed-form.mts';
-import { SPRING_RULES, springMessage as untypedSpringMessage } from './spring-messages.mts';
+import { springMessage as untypedSpringMessage } from './spring-messages.mts';
+import {
+  SPRING_DATA_ROW_WRITE_IN_LOOP,
+  SPRING_RULES,
+} from '../../../../catalog/kotlin/rules/spring-review-names.mts';
 import { EXPECTED } from '../test-support/spring-expected.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../fixtures');
@@ -181,7 +185,7 @@ describe('Kotlin Spring rules on the recorded fixture facts', () => {
 describe('Kotlin Spring Data loop rules on grouped and partitioned locals', () => {
   const rowWrites = (owner: string) =>
     summary(findingsWith({ spring: true, kotlinAllOpen: BUILD_PLUGIN })).filter(
-      (line) => line.includes('SpringDataRowWriteInLoop') && line.includes(` ${owner}.`),
+      (line) => line.includes(SPRING_DATA_ROW_WRITE_IN_LOOP) && line.includes(` ${owner}.`),
     );
 
   it('reads groupBy values and both sides of partition as collections, so passing them is set-based', () => {

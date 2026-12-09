@@ -1,3 +1,4 @@
+import { SHARED_STATE_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { ProjectFlags, Report, SharedHolder, SiteRange } from '../typed/report-types.mts';
 import type { Span, Suite, TestScanned } from '../typed/discovery-types.mts';
 import { classesOf, enclosingClasses } from '../discovery/declarations.mts';
@@ -6,7 +7,6 @@ import { testBodies } from '../discovery/test-units.mts';
 import { sharedHolders } from './shared-holders.mts';
 import { hitsIn, isReset, writeSites } from './shared-writes.mts';
 
-export const SHARED_STATE_RULE = 'SharedTestState';
 const SHARED_STATE_MESSAGE =
   'All tests of this class share this property, and this test changes it, so a test passes or fails depending on the tests that ran before it. Create the state in the test, assign it (or clear() it) in @BeforeEach or beforeTest { } so every test starts from the same value, or set isolationMode = IsolationMode.InstancePerTest (or InstancePerLeaf) on the spec. State built once in @BeforeAll or beforeSpec that the tests only read is fine.';
 

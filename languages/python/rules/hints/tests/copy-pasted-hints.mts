@@ -1,10 +1,11 @@
+import { COPY_PASTED_TESTS } from '../../../catalog/rules/ids/test-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const COPY_PASTED_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['copy-pasted-tests'],
+    rules: [COPY_PASTED_TESTS],
     describe: (subject: string): string => {
       const [name, count] = subject.split(':');
       return `Test \`${String(name)}\` repeats the body of ${String(count)} others and differs only in its literals`;

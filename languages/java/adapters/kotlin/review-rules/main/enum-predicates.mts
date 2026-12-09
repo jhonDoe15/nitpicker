@@ -1,10 +1,8 @@
+import { ENUM_PREDICATE_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { PredicateComparison, PredicateFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
-import {
-  ENUM_PREDICATE_RULE,
-  readEnums as untypedReadEnums,
-} from '../../../review-rules/enum-predicates.mts';
+import { readEnums as untypedReadEnums } from '../../../review-rules/enum-predicates.mts';
 
 type EnumDeclaration = { packageName: string; constants: string[] };
 type EnumIndex = Map<string, EnumDeclaration[]>;

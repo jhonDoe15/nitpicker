@@ -1,7 +1,7 @@
-import RULE_IDS from './python-rule-ids.json' with { type: 'json' };
+import { PYTHON_RULE_IDS } from './ids/python-rule-list.mts';
 import { RULES_TOOL } from './rules-tool.mts';
 
-const SCRIPT_RULES = new Set<string>(RULE_IDS);
+const SCRIPT_RULES = new Set<string>(PYTHON_RULE_IDS);
 const RUFF_RULES = new Set([
   'BLE001',
   'ERA001',

@@ -1,3 +1,9 @@
+import {
+  DJANGO_TYPES_MISSING,
+  EMPTY_FILTER_CONDITION,
+  NON_UNIQUE_LOOKUP,
+  NULLABLE_DEREFERENCE,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -65,7 +71,7 @@ const emptyFilterDescribe = reasonedDescribe(
 export const DJANGO_MODEL_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['django-types-missing'],
+    rules: [DJANGO_TYPES_MISSING],
     describe: () =>
       'Django is a dependency but no Django type plugin is configured, so mypy and pyright see `null=True` fields, `.first()` and `dict.get` as non-optional and the strict checks miss the `None` uses',
     allowed:
@@ -73,21 +79,21 @@ export const DJANGO_MODEL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['empty-filter-condition'],
+    rules: [EMPTY_FILTER_CONDITION],
     describe: emptyFilterDescribe,
     allowed:
       'Handle the empty case on its own: `queryset.none()`, `pk__in=ids` (an empty list matches nothing) instead of a `Q` built from the members, or an explicit `if not ids:` check before the query; in SQLAlchemy check the list before `or_(*items)` or `and_(*items)`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['non-unique-lookup'],
+    rules: [NON_UNIQUE_LOOKUP],
     describe: lookupDescribe,
     allowed:
       'Look up by the primary key, a `unique=True` field, a `OneToOneField` or every field of a `UniqueConstraint` or `unique_together`; when several rows are possible use `filter(...).first()` (and `.filter(a).first() or .filter(b).first()` instead of an `|` of `Q` objects); keep changing JSON, array and text fields in `defaults={...}` instead of the lookup.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['nullable-dereference'],
+    rules: [NULLABLE_DEREFERENCE],
     describe: nullableDescribe,
     allowed:
       'Check first: `if value is None: return ...`, `if value is not None:`, `value or default`, `getattr(value, "attr", None)`, or a queryset narrowed with `filter(field__isnull=False)`. For `request.user`, require a signed-in user with `@login_required` or test `request.user.is_authenticated`. Add `django-stubs` (mypy plugin) or `django-types` (pyright) so the type checker sees `null=True` fields and `.first()` as Optional.',

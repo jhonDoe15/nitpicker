@@ -40,7 +40,7 @@ const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
   /^shared\/unused-api\/unused-api-policy\.mts$/u,
-  /^languages\/[a-z]+\/catalog\/.*\.json$/u,
+  /^languages\/[a-z]+\/catalog\//u,
 ];
 const ID_TABLES: readonly Readonly<Record<string, string>>[] = [
   RULE_IDS,

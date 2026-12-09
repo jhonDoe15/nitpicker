@@ -1,3 +1,7 @@
+import {
+  BRANCH_IN_COMPOSITION_ROOT,
+  MANAGED_RESOURCE_OUTSIDE_COMPOSITION_ROOT,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -16,14 +20,14 @@ const RESOURCE_ADVICE =
 export const COMPOSITION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['branch-in-composition-root'],
+    rules: [BRANCH_IN_COMPOSITION_ROOT],
     describe: (subject: string) =>
       `The composition root contains ${BRANCH_FORMS[subject] ?? subject}, but it should only wire features together`,
     allowed: BRANCH_ADVICE,
   },
   {
     tool: RULES_TOOL,
-    rules: ['managed-resource-outside-composition-root'],
+    rules: [MANAGED_RESOURCE_OUTSIDE_COMPOSITION_ROOT],
     describe: (subject: string) =>
       `\`${subject}\` builds a managed resource (a connection pool, client, engine or app) outside the composition root`,
     allowed: RESOURCE_ADVICE,

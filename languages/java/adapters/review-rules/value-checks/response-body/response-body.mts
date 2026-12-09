@@ -1,8 +1,7 @@
+import { RESPONSE_BODY_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { callBefore, declarations, eachFrame, ownUses, textsOf } from '../scan.mts';
 import type { Declaration, ValueCheck, ValueFound } from '../scan.mts';
 import type { Frame, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
-
-const RESPONSE_BODY_RULE = 'UncheckedResponseBody';
 
 const JSON_PARSERS = new Set([
   'readValue',

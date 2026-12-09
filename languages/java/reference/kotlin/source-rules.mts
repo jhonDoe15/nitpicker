@@ -1,25 +1,22 @@
+import {
+  BLOCKING_RULE,
+  BLOCKING_TIMEOUT_RULE,
+} from '../../catalog/kotlin/rules/review-rule-names.mts';
+import { TEST_ASSERTION_RULE } from '../../catalog/kotlin/rules/kotlin-rule-names.mts';
+import { CATCH_LOG_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { adviceOf, asSentence, entriesFrom, guideCell, ruleEntry } from '../typed/entry-views.mts';
 import type { EntryRow, RuleEntry } from '../typed/entry-views.mts';
-import { CATCH_LOG_MESSAGE, CATCH_LOG_RULE } from '../../source/catch-logging.mts';
+import { CATCH_LOG_MESSAGE } from '../../source/catch-logging.mts';
 import { KOTLIN_SOURCE_MESSAGES } from '../../adapters/kotlin/scan/kotlin-scan.mts';
-import {
-  SUPPRESSION_RULE,
-  TEST_ASSERTION_RULE,
-} from '../../adapters/kotlin/rules/kotlin-rules.mts';
+import { SUPPRESSION_RULE } from '../../adapters/kotlin/rules/kotlin-rules.mts';
 import { TEST_ASSERTION_MESSAGE } from '../../adapters/kotlin/rules/kotlin-source-rules.mts';
 import { KOTLINC_ADVICE, lintNotRun } from '../../adapters/kotlin/rules/kotlin-compiler.mts';
 import { inlineSuppressionMessage } from '../../adapters/kotlin/rules/kotlin-suppressions.mts';
 import { kotlinFormatAdvice } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
 import { ktfmtMessage, ktlintAdvice } from '../../adapters/reporting/kotlin-reports.mts';
 import { JVM_BUILDS } from '../catalog-rules.mts';
-import {
-  BLOCKING_RULE,
-  blockingMessage,
-} from '../../adapters/kotlin/review-rules/blocking/blocking-findings.mts';
-import {
-  TIMEOUT_RULE,
-  timeoutMessage,
-} from '../../adapters/kotlin/review-rules/blocking/timeouts.mts';
+import { blockingMessage } from '../../adapters/kotlin/review-rules/blocking/blocking-findings.mts';
+import { timeoutMessage } from '../../adapters/kotlin/review-rules/blocking/timeouts.mts';
 
 const kotlinSourceMessages: Record<string, string> = KOTLIN_SOURCE_MESSAGES;
 const kotlincAdvice: Record<string, string> = KOTLINC_ADVICE;
@@ -88,7 +85,7 @@ function sourceEntries(): RuleEntry[] {
     [
       ...Object.entries(kotlinSourceMessages),
       [BLOCKING_RULE, blockingMessage('<call>', '<what blocks>', '<function>')],
-      [TIMEOUT_RULE, timeoutMessage('withTimeout', '<call>')],
+      [BLOCKING_TIMEOUT_RULE, timeoutMessage('withTimeout', '<call>')],
     ].map(([rule = '', allowed]): EntryRow => [
       rule,
       asSentence(guideCell(GUIDE, rule, 'flags')),

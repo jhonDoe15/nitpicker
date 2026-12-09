@@ -1,11 +1,11 @@
+import {
+  MUTATING_METHOD_RULE,
+  MUTATING_METHOD_EXCEPTION_RULE,
+} from '../../catalog/rules/review-rule-names.mts';
 import { counterpartsOf, ruleEntry } from '../typed/entry-views.mts';
 import type { RuleEntry } from '../typed/entry-views.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
-import {
-  MUTATING_METHOD_ALLOWED,
-  MUTATING_METHOD_EXCEPTION_RULE,
-  MUTATING_METHOD_RULE,
-} from '../../adapters/review-rules/mutating-methods/mutating-methods.mts';
+import { MUTATING_METHOD_ALLOWED } from '../../adapters/review-rules/mutating-methods/mutating-methods.mts';
 
 export function mutatingMethodEntry(): RuleEntry {
   return ruleEntry({

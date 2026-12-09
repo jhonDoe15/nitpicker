@@ -1,3 +1,4 @@
+import { FLOAT_EQUALITY_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { Span, Suite, TestScanned } from '../typed/discovery-types.mts';
 import type { Report } from '../typed/report-types.mts';
 import { groupOf } from '../typed/indexing.mts';
@@ -10,7 +11,6 @@ import { HOLDER, isFractional, NUMBER } from './fractional-literal.mts';
 import { usesComparator } from './call-chain.mts';
 import { truthHits } from './truth-assertions.mts';
 
-export const FLOAT_EQUALITY_RULE = 'FloatEqualityInTest';
 const FLOAT_EQUALITY_MESSAGE =
   'Do not assert exact equality with a fractional floating-point literal: a computed 0.1 + 0.2 differs from 0.3 in the last bits, so the test fails on rounding noise or passes by luck. The same holds for assertTrue(x == 0.1) and for a != check. Give the comparison a tolerance: assertEquals(expected, actual, absoluteTolerance = 1e-9) in kotlin.test, the delta overload in JUnit, `actual shouldBe (expected plusOrMinus 1e-9)` in Kotest, or assertThat(actual).isCloseTo(expected, within(1e-9)) in AssertJ. An integral literal such as 1.0 is exact and allowed.';
 

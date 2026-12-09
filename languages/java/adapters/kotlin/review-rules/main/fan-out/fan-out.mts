@@ -1,3 +1,4 @@
+import { UNBOUNDED_FAN_OUT } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { SpringView } from '../../spring/typed/spring-shapes.mts';
 import type {
   FanOutInput,
@@ -19,7 +20,6 @@ import { projectIndex, remoteWork } from './reach.mts';
 import { collectionLabel, isFixed, siteOf, starterOf, waitsInside } from './sites.mts';
 import { target, workText } from './work-text.mts';
 
-const RULE = 'UnboundedFanOut';
 const ALLOWED = [
   'Hold one `Semaphore(8)` created outside the loop and run each call in `permits.withPermit { ... }`,',
   'await fixed-size chunks (`items.chunked(20)`), or make one batch call when the API has one.',
@@ -30,7 +30,7 @@ const CONSEQUENCE = 'so a large collection exhausts the';
 type FanOutText = { starter: string; collection: string; work: MessageWork };
 
 export const FAN_OUT_MESSAGES = {
-  [RULE]: [
+  [UNBOUNDED_FAN_OUT]: [
     'A task started for every element of a collection makes a remote or message call,',
     `${CONSEQUENCE} connections or rate limit of the remote service. ${ALLOWED}`,
   ].join(' '),
@@ -76,7 +76,7 @@ function findingsOf(project: ProjectIndex, view: SpringView): FanOutReport[] {
       const owner = view.chain(site.id).find(({ k }) => k === 'fun')?.name ?? '';
       const subject = `${owner} ${collection} ${first.starter} ${first.work.helper ?? first.work.call}`;
       return fanOutReport(view, {
-        rule: RULE,
+        rule: UNBOUNDED_FAN_OUT,
         subject,
         nextOccurrence,
         message: fanOutMessage({ starter: first.starter, collection, work: first.work }),

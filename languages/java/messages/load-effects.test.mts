@@ -1,3 +1,4 @@
+import { LOAD_EFFECT_RULE } from '../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,7 +9,7 @@ import {
   sourceProjectMaker,
 } from './__tests__/sarif-fixtures.mts';
 import type { Ingested, SarifResult } from './__tests__/sarif-fixtures.mts';
-import { LOAD_EFFECT_RULE, shortCall, withLoadEffectSubjects } from './load-effects.mts';
+import { shortCall, withLoadEffectSubjects } from './load-effects.mts';
 
 const RULESET = path.resolve(import.meta.dirname, '../gradle/pmd-main-ruleset.xml');
 const FILE = 'src/main/java/shop/Db.java';

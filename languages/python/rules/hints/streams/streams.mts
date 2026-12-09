@@ -1,10 +1,11 @@
+import { STREAMED_ROWS_COLLECTED } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const STREAM_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['streamed-rows-collected'],
+    rules: [STREAMED_ROWS_COLLECTED],
     describe: (subject) =>
       `\`${subject}\` holds every row of a streamed query or server-side cursor at once, which is what streaming avoids and what runs out of memory on a large table`,
     allowed:

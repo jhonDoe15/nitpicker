@@ -1,3 +1,4 @@
+import { CHECK_THEN_WRITE_WITHOUT_LOCK } from '../../../catalog/rules/effects-rule-names.mts';
 import { code } from './text.mts';
 import type { CheckThenWriteFact } from './message-facts.mts';
 
@@ -11,5 +12,5 @@ function checkThenWrite({ method, read, write }: CheckThenWriteFact): string {
 }
 
 export const RACE_MESSAGES = {
-  CheckThenWriteWithoutLock: checkThenWrite,
+  [CHECK_THEN_WRITE_WITHOUT_LOCK]: checkThenWrite,
 };

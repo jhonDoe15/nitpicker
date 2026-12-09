@@ -1,6 +1,6 @@
+import { CONFIGURATION_READ_RULE } from '../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 
-export const CONFIGURATION_READ_RULE = 'ConfigurationReadOutsideCompositionRoot';
 const SPRING_RULE = 'SpringTypedConfiguration';
 
 function spot({ path, location }: JavaFinding): string {
