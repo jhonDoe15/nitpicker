@@ -4,11 +4,12 @@ use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_scripts};
 use serde_json::{Value, json};
 
 mod data;
+mod github;
 
 const PORTED: [&str; 6] = ["biome", "changesets", "lint-staged", "nest", "prettier", "typescript"];
 
 pub fn is_ported(plugin: &str) -> bool {
-    PORTED.contains(&plugin) || data::PORTED.contains(&plugin)
+    PORTED.contains(&plugin) || data::PORTED.contains(&plugin) || github::PORTED.contains(&plugin)
 }
 
 pub struct Options<'a> {
@@ -16,6 +17,8 @@ pub struct Options<'a> {
     pub is_manifest: bool,
     pub origin: ScriptsOrigin<'a>,
     pub entry: &'a [String],
+    pub config_file: &'a str,
+    pub production: bool,
 }
 
 pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option<Vec<Value>> {
@@ -29,6 +32,7 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         "biome" => biome(config),
         "lint-staged" => lint_staged(config, options),
         "prettier" => prettier(config, options),
+        "github-action" | "github-actions" => github::resolve_config(plugin, config, options),
         _ => data::resolve_config(plugin, config, options),
     }
 }
@@ -234,3 +238,6 @@ fn prettier(config: &Value, options: &Options) -> Option<Vec<Value>> {
     }
     Some(inputs)
 }
+
+#[cfg(test)]
+mod tests;

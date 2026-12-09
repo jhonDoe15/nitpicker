@@ -55,8 +55,16 @@ fn resolve(
     }
     let cwd = absolute(workspace.dir);
     let config_file = text_join(&cwd, file);
-    let origin = ScriptsOrigin { dir: workspace.dir, manifest: workspace.manifest, containing_file: config_file };
-    let options = plugins::Options { cwd: &cwd, is_manifest: manifest, origin, entry: &plugin.entry };
+    let origin =
+        ScriptsOrigin { dir: workspace.dir, manifest: workspace.manifest, containing_file: config_file.clone() };
+    let options = plugins::Options {
+        cwd: &cwd,
+        is_manifest: manifest,
+        origin,
+        entry: &plugin.entry,
+        config_file: &config_file,
+        production,
+    };
     let mut found = Found::default();
     for mut input in plugins::resolve_config(&plugin.name, config, &options)? {
         input["containingFile"] = json!(file);

@@ -77,8 +77,14 @@ pub fn dependencies_from_script(script: &str, context: &Context) -> Option<Input
         return Some(Vec::new());
     }
     let mut inputs = Vec::new();
+    let mut expansions = Vec::new();
     for command in parse(script)? {
+        let words = command.name.iter().chain(command.prefix.iter().map(|assignment| &assignment.value));
+        expansions.extend(words.chain(&command.suffix).flat_map(|word| word.scripts.iter().cloned()));
         inputs.extend(process_command(&command, context)?);
+    }
+    for inner in expansions {
+        inputs.extend(dependencies_from_script(&inner, context)?);
     }
     Some(inputs)
 }
@@ -249,7 +255,9 @@ pub fn extract_binary(command: &str) -> String {
     let node_modules = NODE_MODULES.get_or_init(|| Regex::new(r"(?:\.{0,2}/)*node_modules/").expect("pattern"));
     let stripped = node_modules.replacen(command, 1, "");
     let stripped = stripped.strip_prefix(".bin/").unwrap_or(&stripped);
-    strip_version(stripped)
+    static NPM_BIN: OnceLock<Regex> = OnceLock::new();
+    let npm_bin = NPM_BIN.get_or_init(|| Regex::new(r"\$\(npm bin\)/([A-Za-z0-9_]+)").expect("pattern"));
+    strip_version(&npm_bin.replacen(stripped, 1, "$1"))
 }
 
 /// `isInternal` of knip for a specifier.

@@ -103,8 +103,18 @@ pub struct ScriptsOrigin<'a> {
 
 /// `getInputsFromScripts` of a plugin's `resolveConfig` options, for scripts read from a config file.
 pub fn inputs_from_scripts(scripts: &[Value], origin: &ScriptsOrigin) -> Option<Inputs> {
+    origin_inputs(scripts, origin, false)
+}
+
+/// The same with `knownBinsOnly`: commands that are no plugin binary and no relative path add nothing.
+pub fn inputs_from_known_bins(scripts: &[Value], origin: &ScriptsOrigin) -> Option<Inputs> {
+    origin_inputs(scripts, origin, true)
+}
+
+fn origin_inputs(scripts: &[Value], origin: &ScriptsOrigin, known_bins_only: bool) -> Option<Inputs> {
     let mut context = context(origin.dir, origin.manifest);
     context.containing_file = origin.containing_file.clone();
+    context.known_bins_only = known_bins_only;
     let lists: Option<Vec<Inputs>> = scripts.iter().map(|script| script_inputs(script, &context)).collect();
     lists.map(|lists| lists.concat())
 }
@@ -132,13 +142,15 @@ fn kept(input: &Value) -> bool {
     }
 }
 
-/// `typescript-knip-script-inputs`: one JSON object per stdin line, `{"dir", "manifest", "scripts": [text]}`, answered
+/// `typescript-knip-script-inputs`: one JSON object per stdin line, `{"dir", "manifest", "scripts": [text]}` (and
+/// `"knownBinsOnly": true` to read them as knip reads workflow steps), answered
 /// by one line with the filtered inputs of the scripts together, or `null` when one is left to knip.
 pub fn run_lines() {
     for line in std::io::stdin().lock().lines() {
         let request: Value = serde_json::from_str(&line.expect("stdin line")).expect("request JSON");
         let dir = Path::new(request["dir"].as_str().expect("dir"));
-        let context = context(dir, &request["manifest"]);
+        let mut context = context(dir, &request["manifest"]);
+        context.known_bins_only = request["knownBinsOnly"] == true;
         let scripts = request["scripts"].as_array().cloned().unwrap_or_default();
         let answer: Option<Vec<Inputs>> = scripts.iter().map(|script| script_inputs(script, &context)).collect();
         println!("{}", answer.map_or(Value::Null, |lists| json!(lists.concat())));
