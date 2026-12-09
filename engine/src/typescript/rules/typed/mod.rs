@@ -47,6 +47,7 @@ use super::patterns;
 use super::presence as presence_rules;
 use super::promises;
 use super::react;
+use super::runtime;
 use super::saved_rows;
 use super::signatures;
 use super::spreads;
@@ -72,6 +73,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
     ("no-chunkwise-stream-text", chunks::no_chunkwise_stream_text::check),
+    ("no-cached-rejection", runtime::memo::no_cached_rejection::check),
     ("no-dropped-delegate-result", delegation::no_dropped_delegate_result::check),
     ("no-dropped-test-callback", test_assertions::dropped_callback::check),
     ("no-empty-every-signal", empty_lists::no_empty_every_signal::check),

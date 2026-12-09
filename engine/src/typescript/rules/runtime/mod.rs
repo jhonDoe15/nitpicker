@@ -16,6 +16,7 @@ mod function_values;
 mod handles;
 mod heavy_steps;
 mod lifecycles;
+pub(crate) mod memo;
 mod lifetimes;
 pub(crate) mod processes;
 mod registrations;

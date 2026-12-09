@@ -4,6 +4,7 @@ import type { EngineRule } from './typed/rule-facts.mts';
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-all-or-nothing-batch', {}],
   ['no-buffered-growing-output', {}],
+  ['no-cached-rejection', { needs: 'types' }],
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
   ['no-cleanup-skipped-on-failure', {}],

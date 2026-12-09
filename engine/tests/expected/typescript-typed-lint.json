@@ -2753,5 +2753,59 @@
   "The handle returned by history.listen(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => history.listen(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
   46,
   31
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  10,
+  5,
+  "this.conn caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); this.conn = attempt; try { return await attempt; } catch (error) { if (this.conn === attempt) { this.conn = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  10,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  25,
+  7,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  25,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  61,
+  5,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  61,
+  26
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  66,
+  3,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  66,
+  23
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  70,
+  34,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  70,
+  54
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  74,
+  5,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  74,
+  23
  ]
 ]
