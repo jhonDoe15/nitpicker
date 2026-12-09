@@ -4032,6 +4032,15 @@
   95
  ],
  [
+  "no-wall-clock-elapsed/38.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  34,
+  "`s` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  48
+ ],
+ [
   "no-wrapper-only-timeout/05.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -4876,6 +4885,15 @@
   "This callback resolves the promise without checking its error argument `parseError`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (parseError) { reject(parseError); return; }`, or use `util.promisify`, which rejects on the error by itself.",
   1,
   144
+ ],
+ [
+  "require-promise-reject/46.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  14,
+  "This promise settles only from the callback passed to `fs.readFile`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  21
  ],
  [
   "timeout-abandons-operation/38.ts",

@@ -2,7 +2,7 @@
 //! after the loop. Ported from `no-collected-stream-rows.mts`.
 use super::sources::{is_array_literal, is_stream_source, unwrapped};
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::runtime::catch_names::{defs_of, variable_references};
 use crate::typescript::rules::runtime::walk::{name_of, walk};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference};
@@ -105,8 +105,8 @@ fn collects<'v>(env: Env<'_, '_, 'v>, lp: Node<'v>, identifier: Node<'v>, symbol
     if lp.contains(definition.node) || !is_array_literal(definition.node.node("init")) {
         return false;
     }
-    let initial: Vec<Node> = env.scopes.defs(symbol).into_iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name).collect();
-    let references: Vec<Reference> = symbol_references(env, lp, symbol)
+    let initial: Vec<Node> = defs_of(env.scopes, symbol).into_iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name).collect();
+    let references: Vec<Reference> = variable_references(env, lp, symbol)
         .into_iter()
         .filter(|reference| !(reference.write && initial.contains(&reference.identifier)))
         .collect();

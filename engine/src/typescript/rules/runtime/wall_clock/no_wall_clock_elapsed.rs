@@ -2,7 +2,7 @@
 //! corrections. Ported from `no-wall-clock-elapsed.mts`.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::forget_references;
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, variable_references};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
@@ -37,7 +37,7 @@ fn is_wall_read(node: Node) -> bool {
 }
 
 fn initializer<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
-    let mut definitions = scopes.defs(scopes.variable_named(node)?);
+    let mut definitions = defs_of(scopes, scopes.variable_named(node)?);
     definitions.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     let first = definitions.first().filter(|definition| definition.kind == DefKind::Variable)?;
     first.node.node("init")
@@ -78,12 +78,12 @@ fn used_as_limit(node: Node) -> bool {
 }
 
 fn declared_variable<'s>(scopes: &Scopes<'_, 's>, declarator: Node<'s>) -> Option<oxc_semantic::SymbolId> {
-    scopes.variable_named(declarator.node("id").filter(|id| id.is("Identifier"))?)
+    declared_symbol(scopes, declarator.node("id").filter(|id| id.is("Identifier"))?)
 }
 
 fn reads_of<'s>(env: Env<'_, '_, 's>, declarator: Node<'s>) -> Vec<Node<'s>> {
     let Some(symbol) = declared_variable(env.scopes, declarator) else { return Vec::new() };
-    let references = symbol_references(env, declarator, symbol);
+    let references = variable_references(env, declarator, symbol);
     references.into_iter().filter(|reference| reference.read || reference.as_type).map(|reference| reference.identifier).collect()
 }
 

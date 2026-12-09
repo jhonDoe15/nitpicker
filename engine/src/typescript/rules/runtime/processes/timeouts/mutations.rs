@@ -1,7 +1,7 @@
 //! `process-options-mutations.mts`: whether the options object a call is given may have been changed before it.
 use super::keys::variable_scope;
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::runtime::catch_names::{defs_of, variable_references};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -59,19 +59,19 @@ fn can_mutate(identifier: Node) -> bool {
 }
 
 fn initializer_aliases<'v>(env: Env<'_, '_, 'v>, symbol: SymbolId) -> Vec<Node<'v>> {
-    let definitions = env.scopes.defs(symbol);
+    let definitions = defs_of(env.scopes, symbol);
     let Some(definition) = definitions.first().filter(|definition| definition.kind == DefKind::Variable) else { return Vec::new() };
     definition.node.node("init").map(unwrapped).filter(|init| init.is("Identifier")).into_iter().collect()
 }
 
 fn is_initialization(env: Env<'_, '_, '_>, symbol: SymbolId, identifier: Node) -> bool {
-    env.scopes.defs(symbol).iter().any(|definition| definition.kind == DefKind::Variable && definition.name == identifier)
+    defs_of(env.scopes, symbol).iter().any(|definition| definition.kind == DefKind::Variable && definition.name == identifier)
 }
 
 fn inspect_references<'v>(env: Env<'_, '_, 'v>, symbol: SymbolId, call: Node<'v>) -> (bool, Vec<Node<'v>>) {
     let mut aliases = initializer_aliases(env, symbol);
     let call_scope = variable_scope(call);
-    for reference in symbol_references(env, call, symbol) {
+    for reference in variable_references(env, call, symbol) {
         let name = reference.identifier;
         let after_call = variable_scope(name) == call_scope && name.start() >= call.start();
         if is_initialization(env, symbol, name) || after_call {

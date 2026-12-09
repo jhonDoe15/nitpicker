@@ -3,6 +3,7 @@
 mod backoff;
 mod batches;
 mod cancellation;
+mod catch_names;
 mod child_heaps;
 mod concurrency;
 mod cleanup;

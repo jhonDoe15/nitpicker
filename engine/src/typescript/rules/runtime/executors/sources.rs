@@ -1,7 +1,7 @@
 //! `executor-sources.mts`: the event sources, pipes and callbacks a `new Promise` executor settles from.
 use super::nodes::{any_inside, is_function_expression, is_promise_construction, nodes_inside};
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::runtime::catch_names::variable_references;
 use crate::typescript::rules::security_values::{resolve_constant, string_value};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
@@ -164,7 +164,7 @@ fn settler<'v>(env: Env<'_, '_, 'v>, executor: Node<'v>, parameter: Option<Node<
     let Some(symbol) = env.scopes.variable_named(parameter) else {
         return (name == "this").then_some(Settler { name, references: Vec::new() });
     };
-    let references = symbol_references(env, parameter, symbol).into_iter().map(|reference| reference.identifier).collect();
+    let references = variable_references(env, parameter, symbol).into_iter().map(|reference| reference.identifier).collect();
     Some(Settler { name, references })
 }
 

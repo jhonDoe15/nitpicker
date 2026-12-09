@@ -1,7 +1,7 @@
 //! `process-completion.mts`: whether the code around a call waits for the child it starts to end.
 use super::keys::member_name;
 use crate::typescript::rules::fan_out::resolve::{is_function_node, string_value, Env};
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, variable_references};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{imported_callee_name, ModuleBindings};
@@ -65,10 +65,10 @@ fn escapes<'v>(env: Env<'_, '_, 'v>, used: Node<'v>, events: &ModuleBindings) ->
 fn held_child<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Option<Vec<Node<'v>>> {
     let declarator = call.parent().filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("init") == Some(call))?;
     let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
-    let symbol = env.scopes.variable_by_name(&id.name()?, id.start())?;
+    let symbol = declared_symbol(env.scopes, id)?;
     let initializations: Vec<Node> =
-        env.scopes.defs(symbol).into_iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name).collect();
-    let references = symbol_references(env, call, symbol);
+        defs_of(env.scopes, symbol).into_iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name).collect();
+    let references = variable_references(env, call, symbol);
     Some(references.into_iter().map(|reference| reference.identifier).filter(|identifier| !initializations.contains(identifier)).collect())
 }
 
