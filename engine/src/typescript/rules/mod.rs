@@ -220,7 +220,7 @@ impl<'a> Context<'a, '_> {
     /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
     pub fn report_before_first_line(&mut self, rule: &str, message: String) {
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
-        let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None };
+        let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None };
         self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
 
@@ -249,7 +249,7 @@ impl<'a> Context<'a, '_> {
     fn report_offering(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, conditions: Vec<(String, String)>, fixes: &support::fixes::Fixes) {
         let (line, column) = self.place(start);
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
-        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None };
+        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
         let offered = support::fixes::offer(self.file.text, fixes);
         self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
     }
@@ -488,7 +488,7 @@ impl Selection {
 
 /// The marker row that leaves a file to ESLint; its message says why, for counting fallbacks per project.
 fn unparsed(display: &str, rule: &str, reason: &str) -> Vec<Reported> {
-    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: reason.to_string(), symbol: None, priority: None, arguments: None }.into()]
+    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: reason.to_string(), symbol: None, priority: None, arguments: None, end: None }.into()]
 }
 
 const MODULE_REFUSED: &str = "await read as a name at the top level of a module";

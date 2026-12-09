@@ -30,10 +30,10 @@ const NO_DEBUGGER: RuleHeader = {
 };
 const RULES: readonly RuleHeader[] = [NO_EVAL, NO_DEBUGGER];
 
-function findingsOf(text: string, rows: Parameters<typeof customFindings>[1]['rows']) {
+function findingsOf(text: string, rows: Parameters<typeof customFindings>[1]['rows'], file = 'a.ts') {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-findings-'));
   roots.push(root);
-  writeFileSync(path.join(root, 'a.ts'), text);
+  writeFileSync(path.join(root, file), text);
   return customFindings('custom-rules', { root, rows, rules: RULES });
 }
 
@@ -153,7 +153,39 @@ describe('custom rule findings', () => {
     ]);
   });
 
-  it('gives a row with no end, as the Java pass writes, the identity of the rest of its line', () => {
+  it('keeps the identity of a Java row with an end when only the rest of its line changes', () => {
+    const row = {
+      file: 'A.java',
+      rule: 'custom/no-eval',
+      line: 1,
+      column: 3,
+      message: 'm',
+      end: { line: 1, column: 10 },
+    };
+    const [first] = findingsOf('  eval(a);\n', [row], 'A.java');
+    const [commented] = findingsOf('  eval(a); // later\n', [row], 'A.java');
+
+    expect(commented?.identity).toBe(first?.identity);
+  });
+
+  it('keeps the identity of a Java row spanning lines when the lines after its first change', () => {
+    const row = {
+      file: 'A.java',
+      rule: 'custom/no-eval',
+      line: 1,
+      column: 1,
+      message: 'm',
+      end: { line: 3, column: 2 },
+    };
+    const [first] = findingsOf('class A {\n  a = 1;\n}\n', [row], 'A.java');
+    const [edited] = findingsOf('class A {\n  b = 2;\n}\n', [row], 'A.java');
+    const [renamed] = findingsOf('class B {\n  a = 1;\n}\n', [row], 'A.java');
+
+    expect(edited?.identity).toBe(first?.identity);
+    expect(renamed?.identity).not.toBe(first?.identity);
+  });
+
+  it('gives a row with no end the identity of the rest of its line', () => {
     const row = (line: number) => ({
       file: 'a.ts',
       rule: 'custom/no-eval',

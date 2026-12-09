@@ -93,7 +93,7 @@ impl FileRule for CallAudit {
             message,
             symbol: None,
             priority: None,
-            arguments: None,
+            arguments: None, end: None,
         };
         let scope = FileScope::of(file);
         let mut by_line: HashMap<usize, Vec<Call>> = HashMap::new();

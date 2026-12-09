@@ -34,7 +34,7 @@ impl FileRule for JavacLint {
             // javac reports the components of a record twice: once for the field and once for the accessor.
             let times = if is_record_component(node) { 2 } else { 1 };
             for _ in 0..times {
-                out.push(Finding { file: file.path.clone(), line, column: 0, rule: "rawtypes".into(), message: format!("found raw type: {name}"), symbol: None, priority: None, arguments: None });
+                out.push(Finding { file: file.path.clone(), line, column: 0, rule: "rawtypes".into(), message: format!("found raw type: {name}"), symbol: None, priority: None, arguments: None, end: None });
             }
         });
     }

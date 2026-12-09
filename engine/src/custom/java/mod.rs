@@ -7,7 +7,8 @@ use super::language::Language;
 use super::matcher::{self, Matcher, Relation};
 use super::rule::Rule;
 use crate::engine::finding::Finding;
-use crate::java::pmd::tree::Value;
+use crate::java::pmd::tree::{PmdTree, Value, ROOT};
+use crate::engine::source::SourceFile;
 use crate::java::pmd::xpath::eval::Machine;
 use crate::java::pmd::xpath::parse::{Expr, Parser};
 use pattern::Pat;
@@ -184,6 +185,16 @@ fn applies(rule: &Compiled, path: &str) -> bool {
     (rule.include.is_empty() || rule.include.iter().any(|pattern| pattern.is_match(path))) && !rule.exclude.iter().any(|pattern| pattern.is_match(path))
 }
 
+/// Where the whole node ends, after its last character: a declaration is reported at its keyword, but its code runs on.
+fn node_end(tree: &PmdTree, file: &SourceFile, id: u32) -> (usize, usize) {
+    let node = &tree.nodes[id as usize];
+    if node.parent == ROOT && node.end > 0 {
+        let (line, column) = tree.place(file, node.end - 1);
+        return (line, column + 1);
+    }
+    tree.place(file, node.end)
+}
+
 /// Runs every Java custom rule that applies to the file on its PMD-shaped tree.
 pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
     let Some(active) = ACTIVE.get().filter(|active| !active.rules.is_empty()) else { return };
@@ -210,11 +221,12 @@ pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
                 Some(Value::Whole(whole)) => whole as usize,
                 _ => 0,
             };
-            out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None });
+            let end = Some(node_end(tree, file, at));
+            out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
         }
         if let Some(trouble) = eval.trouble.take() {
             out.truncate(before);
-            out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.id), message: trouble, symbol: None, priority: None, arguments: None });
+            out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.id), message: trouble, symbol: None, priority: None, arguments: None, end: None });
         }
         if let (Some(stats), Some(started)) = (&active.stats, started) {
             stats[index].0.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);

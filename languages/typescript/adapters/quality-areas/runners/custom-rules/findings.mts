@@ -13,7 +13,7 @@ const LINE_BREAKS = /\r\n|\r|\n/u;
 export const FILE_NOT_READ_RULE = 'custom-rules/file-not-read';
 const UNREAD_RULES = new Set(['!parse', '!types']);
 
-function reportedText(lines: readonly string[], row: EngineFinding): string {
+function spannedText(lines: readonly string[], row: EngineFinding): string {
   const end = row.end ?? { line: row.line, column: (lines[row.line - 1] ?? '').length + 1 };
   if (end.line === row.line) {
     return (lines[row.line - 1] ?? '').slice(row.column - 1, end.column - 1);
@@ -22,6 +22,18 @@ function reportedText(lines: readonly string[], row: EngineFinding): string {
   const middle = lines.slice(row.line, end.line - 1);
   const last = (lines[end.line - 1] ?? '').slice(0, end.column - 1);
   return [first, ...middle, last].join('\n');
+}
+
+/**
+ * The code a row reports. A Java row counts only up to the end of its first line: the engine reports a declaration
+ * at its keyword and ends it with its body, so a class keeps its identity when the lines inside change.
+ */
+function reportedText(lines: readonly string[], row: EngineFinding): string {
+  if (!row.file.endsWith('.java')) {
+    return spannedText(lines, row);
+  }
+  const end = row.end?.line === row.line ? row.end : { line: row.line, column: Number.POSITIVE_INFINITY };
+  return spannedText(lines, { ...row, end: { line: row.line, column: Math.max(end.column, row.column) } });
 }
 
 function identityOf(lines: readonly string[], row: EngineFinding): string {

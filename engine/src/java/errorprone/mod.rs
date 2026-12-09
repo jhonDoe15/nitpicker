@@ -492,6 +492,7 @@ impl Context<'_> {
                 .contains(&check)
                 .then(|| self.class_annotations(offset))
                 .filter(|names| !names.is_empty()),
+            end: None,
         });
     }
     /// Reports without a position, as Error Prone does for a tree javac made up: line and column 0 stand for none.
@@ -503,7 +504,7 @@ impl Context<'_> {
             return;
         }
         let message = format!("[{check}] {message}");
-        self.out.borrow_mut().push(Finding { file: self.file.path.clone(), line: 0, column: 0, rule: check.to_string(), message, symbol: None, priority: None, arguments: None });
+        self.out.borrow_mut().push(Finding { file: self.file.path.clone(), line: 0, column: 0, rule: check.to_string(), message, symbol: None, priority: None, arguments: None, end: None });
     }
     /// The annotations of the classes around an offset, innermost class first, each followed by the annotations on its
     /// own declaration, the way Error Prone's runner lists them: full names, without `java.lang.annotation`.
@@ -1373,7 +1374,7 @@ impl ErrorProne {
                 message: rewrite.feature.to_string(),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
         if twice_analyzed(file) {
@@ -1389,11 +1390,11 @@ impl ErrorProne {
                 message: handed.join(","),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
         if !crashed.is_empty() {
-            out.push(Finding { file: file.path.clone(), line: 1, column: 1, rule: CRASH.to_string(), message: crashed.join(","), symbol: None, priority: None, arguments: None });
+            out.push(Finding { file: file.path.clone(), line: 1, column: 1, rule: CRASH.to_string(), message: crashed.join(","), symbol: None, priority: None, arguments: None, end: None });
         }
         if let Some(found) = may_report_answer {
             out.push(Finding {
@@ -1404,7 +1405,7 @@ impl ErrorProne {
                 message: found.join(","),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
     }
