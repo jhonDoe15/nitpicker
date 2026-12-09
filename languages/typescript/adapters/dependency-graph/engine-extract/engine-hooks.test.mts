@@ -133,6 +133,22 @@ describe('gathering sources for the engine', () => {
     expect(requests({ ...READ_OPTIONS, detectJSDocImports: true }, TRANSPILE)).toEqual([]);
   });
 
+  it('hands the engine no path mapping when the tsconfig does not load', () => {
+    const options = {
+      ...READ_OPTIONS,
+      tsConfig: { fileName: path.parse(import.meta.dirname).root },
+    };
+
+    expect(requests(options, TRANSPILE)).toEqual([
+      {
+        baseDirectory: '/project',
+        files: ['a.ts', 'c.mjs'],
+        extensions: scannableExtensions,
+        transpile: '',
+      },
+    ]);
+  });
+
   it('extracts once, with the profile of the transpile options the first file is read with', () => {
     gathered(READ_OPTIONS);
     const fields = { tsConfig: { options: { module: 99, target: 9 } } };

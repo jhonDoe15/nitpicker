@@ -1,16 +1,18 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
-import { STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
+import { SKIPPED_FILE_MARKER, STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
 import {
   type CruiserExtract,
   type CruiserParts,
+  type EngineHooks,
   assemblesLikeEngine,
+  withEngine,
   withEngineModules,
 } from './module-walk.mts';
 
@@ -281,5 +283,153 @@ describe('module assembly on the engine', () => {
         SWITCHED_ON,
       ),
     ).toBe(false);
+  });
+});
+
+const STUB_OPTIONS = {
+  baseDir: '/x',
+  moduleSystems: ['es6', 'cjs', 'tsd', 'amd'],
+  tsPreCompilationDeps: 'specify',
+};
+
+const link = (resolved: string, extra: Record<string, unknown> = {}) => ({
+  module: resolved,
+  resolved,
+  followable: true,
+  matchesDoNotFollow: false,
+  ...extra,
+});
+
+const CORE = link('fs', { followable: false, coreModule: true, dynamic: true });
+
+const TABLE: Record<string, unknown[]> = {
+  'a.ts': [link('b.ts'), CORE, 'junk', link('c.ts', { matchesDoNotFollow: true })],
+  'b.ts': [link('a.ts'), CORE],
+};
+
+const stubEngine = {
+  file: vi.fn<EngineHooks['file']>(),
+  answer: vi.fn<EngineHooks['answer']>(),
+  extract: vi.fn<EngineHooks['extract']>(),
+  sources: vi.fn<EngineHooks['sources']>(),
+};
+
+const stubParts = (plugAndPlay = false): CruiserParts => ({
+  gather: (sources) => listOf(sources).slice(),
+  getDependencies: (file) => {
+    if (file === 'bad.ts') {
+      throw new Error('boom');
+    }
+
+    return TABLE[file] ?? [];
+  },
+  resolve: () => ({ resolved: 'b.ts', followable: true }),
+  clearCaches: vi.fn(),
+  environment: {},
+  plugAndPlay,
+});
+
+function stubWalk(sources: string[], options: Record<string, unknown>, fileSystem: unknown = {}) {
+  const written = vi.spyOn(STDERR_OUTPUT, 'write').mockImplementation(() => true);
+  const run = withEngine(() => ['fallback'], stubParts(), stubEngine);
+  const modules = run(sources, { ...STUB_OPTIONS, ...options }, { fileSystem }, {});
+  const writes = written.mock.calls.map(([text]) => text);
+  written.mockRestore();
+
+  return { modules, writes };
+}
+
+const sourcesOf = (modules: readonly unknown[]) => modules.map((item) => fieldOf(item, 'source'));
+
+describe('module walk with stubbed dependency-cruiser parts', () => {
+  beforeEach(() => {
+    stubEngine.file.mockReset();
+    stubEngine.extract.mockReset();
+    stubEngine.file.mockReturnValue(undefined);
+    stubEngine.extract.mockReturnValue(undefined);
+    stubEngine.sources.mockReturnValue(undefined);
+  });
+
+  it('walks followed dependencies, adds the ones left out and reports unreadable files', () => {
+    const purge = vi.fn();
+    const { modules, writes } = stubWalk(
+      ['a.ts', 'bad.ts'],
+      { exclude: { dynamic: true } },
+      { purge },
+    );
+
+    expect(purge).toHaveBeenCalledTimes(1);
+    expect(modules).toEqual([
+      { source: 'a.ts', dependencies: [TABLE['a.ts']?.[0], TABLE['a.ts']?.[3]] },
+      {
+        source: 'fs',
+        followable: false,
+        coreModule: true,
+        matchesDoNotFollow: false,
+        dependencies: [],
+      },
+      { source: 'b.ts', dependencies: [TABLE['b.ts']?.[0]] },
+      { source: 'bad.ts', dependencies: [] },
+    ]);
+    expect(stubEngine.extract.mock.calls.map(([batch]) => batch.sources)).toEqual([
+      ['a.ts', 'bad.ts'],
+      ['b.ts'],
+    ]);
+    expect(writes).toEqual([`${SKIPPED_FILE_MARKER}{"file":"bad.ts","reason":"boom"}\n`]);
+  });
+
+  it('keeps every dependency unless exclude names the dynamic ones', () => {
+    const plain = stubWalk(['a.ts'], {}, { purge: 1 }).modules;
+    const other = stubWalk(['a.ts'], { exclude: { path: 'x' } }, undefined).modules;
+
+    expect(fieldOf(plain[0], 'dependencies')).toEqual(
+      TABLE['a.ts']?.filter((item) => item !== 'junk'),
+    );
+    expect(other).toEqual(plain);
+  });
+
+  it('takes dependencies from the engine and falls back when it fails or has nothing', () => {
+    const extraction = {
+      dependencies: [
+        {
+          dynamic: false,
+          module: './b',
+          moduleSystem: 'es6',
+          exoticallyRequired: false as const,
+          dependencyTypes: [],
+        },
+      ],
+      kept: [{ module: './b', dynamic: false }],
+      resolved: new Map<string, string>(),
+      missing: new Set<string>(),
+    };
+
+    stubEngine.file.mockImplementation((_options, file) => {
+      if (file === 'throws.ts') {
+        throw new Error('engine failed');
+      }
+
+      return file === 'good.ts' ? extraction : undefined;
+    });
+    stubEngine.sources.mockReturnValue(['good.ts', 'throws.ts']);
+    const { modules } = stubWalk(['ignored.ts'], { moduleSystems: ['es6', 'cjs', 'tsd', 'amd'] });
+
+    expect(sourcesOf(modules)).toEqual(['good.ts', 'b.ts', 'fs', 'a.ts', 'throws.ts']);
+    expect(fieldOf(modules[0], 'dependencies')).toEqual([
+      {
+        ...extraction.dependencies[0],
+        preCompilationOnly: false,
+        resolved: 'b.ts',
+        followable: true,
+        matchesDoNotFollow: false,
+      },
+    ]);
+  });
+
+  it('leaves the walk to dependency-cruiser when it runs under plug and play', () => {
+    const extract = vi.fn<CruiserExtract>(() => ['fallback']);
+    const run = withEngine(extract, stubParts(true), stubEngine);
+
+    expect(run(['a.ts'], STUB_OPTIONS, {}, {})).toEqual(['fallback']);
   });
 });

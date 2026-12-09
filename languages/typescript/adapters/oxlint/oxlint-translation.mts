@@ -124,13 +124,16 @@ function oxlintSetting(name: string, setting: unknown): unknown {
   return options.length === 0 ? level : [level, ...options];
 }
 
+function needsProgram(ruleId: string, translated: TranslatedRule, context: GroupContext): boolean {
+  return translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
+}
+
 function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGroup {
   const rules: Record<string, unknown> = {};
   const residualRules: string[] = [];
   for (const [ruleId, setting] of Object.entries(group.rules)) {
     const translated = translateRule(ruleId, context);
-    const needsProgram = translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
-    if (needsProgram || (group.programRules ?? []).includes(ruleId)) {
+    if (needsProgram(ruleId, translated, context) || (group.programRules ?? []).includes(ruleId)) {
       residualRules.push(ruleId);
       continue;
     }
