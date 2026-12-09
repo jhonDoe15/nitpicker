@@ -44,8 +44,8 @@ pub fn reuse(rest: &[String]) {
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-/// `typescript-imports --files <list> [--out <file>]`: one JSON line per file with every module it names and the
-/// project file each one resolves to, if any.
+/// `typescript-imports --files <list> [--out <file>]`: one JSON line per file with every module it names, the file
+/// or workspace package source each one leads to (`path`), and the project file it resolves to (`file`), if any.
 pub fn imports(rest: &[String]) {
     let (files, out) = listed_files("typescript-imports", rest);
     let modules = typescript::resolve::Modules::shared();
@@ -53,7 +53,11 @@ pub fn imports(rest: &[String]) {
     for (path, display) in &files {
         let file = std::path::Path::new(path);
         let imports = || -> Vec<_> {
-            modules.sources(file).iter().map(|source| serde_json::json!({ "source": source, "path": modules.followed(source, file) })).collect()
+            let entry = |source: &String| {
+                let (path, project) = (modules.followed(source, file), modules.project_file(source, file));
+                serde_json::json!({ "source": source, "path": path, "file": project })
+            };
+            modules.sources(file).iter().map(entry).collect()
         };
         let line = match crate::engine::guard::file("typescript-imports", display, imports) {
             Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),

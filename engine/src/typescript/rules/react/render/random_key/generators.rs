@@ -2,7 +2,7 @@
 //! imported file return one.
 use crate::typescript::rules::react::string_of;
 use crate::typescript::rules::support::view::{Node, View};
-use crate::typescript::with_parsed;
+use crate::typescript::resolve::{note_unread, with_side_parsed};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -31,7 +31,7 @@ pub struct Binding {
 }
 
 type Stamped = (Option<SystemTime>, u64);
-type Exports = Arc<HashSet<String>>;
+type Exports = Option<Arc<HashSet<String>>>;
 
 static CACHE: LazyLock<Mutex<HashMap<PathBuf, (Stamped, Exports)>>> = LazyLock::new(Default::default);
 
@@ -210,9 +210,10 @@ fn generates_in(expression: Node, bindings: &HashMap<String, Binding>, text: &st
     false
 }
 
-fn generating_exports(file: &Path) -> Option<HashSet<String>> {
+/// The names, `Some(None)` when the file does not parse cleanly, `None` when it cannot be read.
+fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
     let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
-    let found = with_parsed(&file.to_string_lossy(), &text, |parsed| {
+    let found = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
         let view = View::of(parsed.program.to_estree_json(true, true), parsed.halves);
         let statements = view.program().nodes("body");
         let mut bindings = HashMap::new();
@@ -242,9 +243,12 @@ pub fn export_generates(file: &Path, name: &str) -> bool {
     let Some(stamp) = stamp_of(file) else { return false };
     let cached = CACHE.lock().expect("lock").get(file).filter(|(known, _)| *known == stamp).map(|(_, found)| found.clone());
     let exports = cached.unwrap_or_else(|| {
-        let found = Arc::new(generating_exports(file).unwrap_or_default());
+        let found = generating_exports(file).unwrap_or_else(|| Some(HashSet::new())).map(Arc::new);
         CACHE.lock().expect("lock").insert(file.to_path_buf(), (stamp, found.clone()));
         found
     });
-    exports.contains(name)
+    if exports.is_none() {
+        note_unread(file);
+    }
+    exports.is_some_and(|exports| exports.contains(name))
 }
