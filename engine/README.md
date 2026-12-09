@@ -710,8 +710,15 @@ known differences, which the engine never reports: nobody can fix them, and chec
 file get past the `@SuppressWarnings("all")` Lombok puts on what it writes (the maintainers decided this in #2585).
 A finding is inside generated code when only trees a plain parse of the file does not give sit at its position
 (`parity/errorprone/ErrorProneRun.java` marks it `generated`; `shared` when a written tree has its preferred
-position there too, which the comparison keeps). Lombok places what it writes at the annotation that asks for
-it, so a finding on a written Lombok annotation itself (none in the corpus) counts as generated. The kinds; the
+position there too, which the comparison keeps). Lombok places what it writes at the annotation or field that asks
+for it, so while Error Prone checks a file, the runner gives each member Lombok added and marked
+(`@lombok.Generated` or `@SuppressWarnings("all")`) a position of its own, a whitespace offset, and puts the member's
+own position back afterwards: a finding on such a member is inside generated code even where it shares a position
+with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
+stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
+member marked `@SuppressWarnings("all")` do not count. Both runners share this code
+(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:
 

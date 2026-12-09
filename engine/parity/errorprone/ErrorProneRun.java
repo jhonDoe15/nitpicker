@@ -63,8 +63,14 @@ public class ErrorProneRun {
     StringBuilder out = new StringBuilder("{\"findings\":[\n");
     int[] n = {0, 0};
     Pattern name = Pattern.compile("^\\[(\\w+)\\] ");
-    Map<String, Map<Long, Boolean>> generated = new java.util.concurrent.ConcurrentHashMap<>();
-    DiagnosticListener<JavaFileObject> l = d -> {
+    List<Map<String, ErrorProneReport.Added>> generated = new ArrayList<>(List.of(Map.of()));
+    DiagnosticListener<JavaFileObject> l = found -> {
+      Diagnostic<? extends JavaFileObject> d = found;
+      ErrorProneReport.Added added = d.getSource() == null ? null : generated.get(0).get(ErrorProneReport.sourcePath(d.getSource()));
+      Long own = added == null ? null : added.moved().get(d.getPosition());
+      boolean inside = own != null || (added != null && added.places().get(d.getPosition()) == Boolean.FALSE);
+      boolean shared = own == null && added != null && added.places().get(d.getPosition()) == Boolean.TRUE;
+      if (own != null && d.getMessage(Locale.ROOT).startsWith("[NullAway]")) d = ErrorProneReport.movedTo(d, own);
       String msg = d.getMessage(Locale.ROOT);
       Matcher m = name.matcher(msg);
       if (d.getKind() == Diagnostic.Kind.ERROR) { n[1]++; if (n[1] <= 30) { System.err.println(d); try { Files.writeString(Path.of(a[1] + ".error" + n[1]), d.toString()); } catch (Exception e) { } } }
@@ -79,19 +85,14 @@ public class ErrorProneRun {
             .append(",\"pos\":").append(d.getPosition()).append(",\"end\":").append(d.getEndPosition())
             .append(",\"check\":").append(q(check)).append(",\"message\":").append(q(first))
             .append(",\"suggest\":").append(q(suggest))
-            .append(",\"generated\":").append(generated.getOrDefault(d.getSource().getName(), Map.of()).get(d.getPosition()) == Boolean.FALSE)
-            .append(",\"shared\":").append(generated.getOrDefault(d.getSource().getName(), Map.of()).get(d.getPosition()) == Boolean.TRUE)
+            .append(",\"generated\":").append(inside)
+            .append(",\"shared\":").append(shared)
             .append("}");
       }
     };
     long t0 = System.nanoTime();
     JavacTask task = (JavacTask) c.getTask(null, fm, l, opts, null, fm.getJavaFileObjectsFromStrings(sources));
-    task.addTaskListener(new TaskListener() {
-      @Override public void started(TaskEvent e) {
-        if (e.getKind() == TaskEvent.Kind.ANALYZE)
-          generated.computeIfAbsent(e.getCompilationUnit().getSourceFile().getName(), n -> generatedPositions(e.getCompilationUnit(), opts.get(opts.indexOf("-encoding") + 1)));
-      }
-    });
+    generated.set(0, ErrorProneReport.recordGenerated(task, List.of("-proc:none", "-encoding", opts.get(opts.indexOf("-encoding") + 1))));
     com.sun.tools.javac.util.Context ctx = ((BasicJavacTask) task).getContext();
     boolean ok = task.call();
     long wall = (System.nanoTime() - t0) / 1_000_000;
@@ -105,35 +106,6 @@ public class ErrorProneRun {
         .append(",\"files\":").append(sources.size()).append("}\n");
     Files.writeString(Path.of(a[1]), out);
     System.err.println("ok=" + ok + " errors=" + n[1] + " findings=" + n[0] + " wall=" + wall + "ms");
-  }
-  /** Positions of trees an annotation processor added (trees a plain parse of the file does not give): false where
-   * only added trees sit, true where a written tree has its position too. */
-  static Map<Long, Boolean> generatedPositions(CompilationUnitTree unit, String encoding) {
-    JavacTask raw = (JavacTask) ToolProvider.getSystemJavaCompiler().getTask(null, null, d -> { }, List.of("-proc:none", "-encoding", encoding),
-        null, List.of(unit.getSourceFile()));
-    Set<String> written = new HashSet<>();
-    try {
-      for (CompilationUnitTree parsed : raw.parse()) new TreeScanner<Void, Void>() {
-        @Override public Void scan(Tree t, Void v) { if (t != null) written.add(key(t)); return super.scan(t, v); }
-      }.scan(parsed, null);
-    } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-    Set<Long> added = new HashSet<>(), hand = new HashSet<>();
-    new TreeScanner<Void, Void>() {
-      @Override public Void scan(Tree t, Void v) {
-        if (t == null) return null;
-        JCTree n = (JCTree) t;
-        if (!written.contains(key(t))) { if (n.getStartPosition() >= 0) added.add((long) n.getStartPosition()); if (n.getPreferredPosition() >= 0) added.add((long) n.getPreferredPosition()); }
-        else if (t.getKind() != Tree.Kind.MODIFIERS && t.getKind() != Tree.Kind.ANNOTATION) hand.add((long) n.getPreferredPosition());
-        return super.scan(t, v);
-      }
-    }.scan(unit, null);
-    Map<Long, Boolean> places = new HashMap<>();
-    for (Long at : added) places.put(at, hand.contains(at));
-    return places;
-  }
-  static String key(Tree t) {
-    JCTree n = (JCTree) t;
-    return t.getKind() + ":" + n.getStartPosition() + ":" + n.getPreferredPosition();
   }
   static List<String> names(String checks, String key) {
     Matcher list = Pattern.compile("\"" + key + "\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(checks);
