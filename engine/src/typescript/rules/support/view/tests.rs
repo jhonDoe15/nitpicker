@@ -95,3 +95,17 @@ fn the_built_view_keeps_the_values_typescript_estree_computes() {
     let attribute = values.iter().find(|node| node.is("JSXAttribute")).unwrap().node("value").unwrap();
     assert_eq!(attribute.text("value").as_deref(), Some("&A"));
 }
+
+#[test]
+fn memo_makes_each_fact_once_per_view() {
+    let json = r#"{"type":"Program","start":0,"end":0,"body":[]}"#;
+    let view = View::of_json(json.to_string(), Halves::of(""));
+    let made = std::cell::Cell::new(0);
+    let count = |view: &View| view.memo(|_| {
+        made.set(made.get() + 1);
+        made.get()
+    });
+    assert_eq!((*count(&view), *count(&view)), (1, 1));
+    assert_eq!(*view.memo(|_| "other"), "other");
+    assert_eq!(made.get(), 1);
+}

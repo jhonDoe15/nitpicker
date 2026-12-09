@@ -11,7 +11,9 @@ mod tests;
 use crate::engine::settings;
 use crate::typescript::strings::Halves;
 use oxc_ast::ast::Program;
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
+use std::sync::{Arc, Mutex};
 use table::{Field, NONE, NodeData, Table};
 use text::{lossy_unescape, unescape_utf16};
 
@@ -28,6 +30,8 @@ pub enum Value {
 
 pub struct View {
     table: Table,
+    /// Facts the rules work out once per file and share, one of each type.
+    memos: Mutex<Vec<(TypeId, Arc<dyn Any + Send + Sync>)>>,
 }
 
 impl View {
@@ -53,7 +57,19 @@ impl View {
 
     fn finished(mut table: Table, halves: Halves) -> View {
         table.finish(halves);
-        View { table }
+        View { table, memos: Mutex::new(Vec::new()) }
+    }
+
+    /// The fact of type `T` for this file: made by `make` the first time a rule asks, kept for the next ones.
+    pub fn memo<T: Any + Send + Sync>(&self, make: impl FnOnce(&View) -> T) -> Arc<T> {
+        let wanted = TypeId::of::<T>();
+        let known = self.memos.lock().expect("lock").iter().find(|(id, _)| *id == wanted).map(|(_, fact)| fact.clone());
+        let fact = known.unwrap_or_else(|| {
+            let made: Arc<dyn Any + Send + Sync> = Arc::new(make(self));
+            self.memos.lock().expect("lock").push((wanted, made.clone()));
+            made
+        });
+        fact.downcast::<T>().expect("memo type")
     }
 
     pub fn program(&self) -> Node<'_> {
