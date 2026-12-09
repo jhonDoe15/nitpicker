@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fieldOf, textOf } from './values/readers.mts';
 import type { NitpickerConfig } from './values/config-types.mts';
 
 export const HEAD_POLICY_ENV = 'NITPICKER_POLICY';
@@ -31,9 +30,11 @@ const KEPT_SETTINGS = [
   'history',
 ] as const;
 
-function keptSettings(config: NitpickerConfig): Partial<Pick<NitpickerConfig, KeptKey>> {
+function keptSettings(config: NitpickerConfig): Readonly<Record<string, unknown>> {
   return Object.fromEntries(
-    KEPT_SETTINGS.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
+    Object.entries(config).filter(
+      ([key, value]) => KEPT_SETTINGS.some((kept) => kept === key) && value !== undefined,
+    ),
   );
 }
 
@@ -84,7 +85,7 @@ function parsePolicy(policyFile: string, text: string): Readonly<Record<string, 
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `${HEAD_POLICY_ENV} file ${policyFile} is not valid JSON: ${textOf(fieldOf(error, 'message'))}`,
+      `${HEAD_POLICY_ENV} file ${policyFile} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }

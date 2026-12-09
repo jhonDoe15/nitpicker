@@ -1,6 +1,6 @@
 import { StringDecoder } from 'node:string_decoder';
 import { byteChunks } from '../../engine/engine-rows.mts';
-import { messageOf, objectOf, textOf } from '../../values/readers.mts';
+import { fieldsOf, messageOf, objectOf, textOf } from '../../values/readers.mts';
 
 const EXCERPT_CHARACTERS = 80;
 
@@ -128,7 +128,7 @@ function member(state: LineState, frame: Frame, line: string): void {
     return;
   }
   const parsed = parseJson(`{${line}}`);
-  for (const [key, value] of Object.entries(Object(parsed))) {
+  for (const [key, value] of Object.entries(fieldsOf(parsed))) {
     attach(state, shared(state.strings, value), key);
     frame.comma = true;
   }

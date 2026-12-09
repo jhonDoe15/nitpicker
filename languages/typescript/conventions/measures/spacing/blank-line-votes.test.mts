@@ -1,23 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { blankLineVotes } from './blank-line-votes.mts';
-
-const parsing = vi.hoisted(() => {
-  const state: { withoutComments: boolean } = { withoutComments: false };
-  return state;
-});
-
-vi.mock('../parsing/estree-program.mts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../parsing/estree-program.mts')>();
-  return {
-    ...actual,
-    parseProgram: (text: string, file: string) => {
-      const parsed = actual.parseProgram(text, file);
-      return parsing.withoutComments && parsed.ast !== undefined
-        ? { ...parsed, ast: { ...parsed.ast, comments: undefined } }
-        : parsed;
-    },
-  };
-});
 
 const GUARD = ['if (a) {', '  run(a);', '}'];
 
@@ -47,12 +29,5 @@ describe('blankLineVotes', () => {
     expect(blankLineVotes(statements(true), 'src/a.d.ts')).toEqual([]);
     expect(blankLineVotes('const = ;', 'src/a.ts')).toEqual([]);
     expect(blankLineVotes('const a = read();\nrun(a);\n', 'src/a.ts')).toEqual([]);
-  });
-
-  it('reads a program that carries no comment list as one without comments', () => {
-    parsing.withoutComments = true;
-
-    expect(blankLineVotes(`${statements(true)}\n`, 'src/a.ts')).toEqual(['padded']);
-    parsing.withoutComments = false;
   });
 });

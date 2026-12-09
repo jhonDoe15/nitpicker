@@ -1,37 +1,51 @@
-import { describe, expect, it, vi } from 'vitest';
-import { runModuleChecks } from '../parallel/module-tasks.mts';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { runModuleEffects } from '../parallel/module-tasks.mts';
 
-const calls = vi.hoisted(() => ({
-  guards: 0,
-  effects: [] as unknown[],
-  architecture: [] as unknown[],
-}));
+const projectWith = useTempProjects('nitpicker-module-checks-');
 
-vi.mock('../guards/maven-guards.mts', () => ({
-  runGuards: () => {
-    calls.guards += 1;
-  },
-}));
-vi.mock('./maven-effects.mts', () => ({
-  runEffects: (options: unknown) => calls.effects.push(options),
-}));
-vi.mock('../spring/maven-spring-arch.mts', () => ({
-  runSpringArch: (options: unknown) => calls.architecture.push(options),
-}));
-vi.mock('../quick/maven-test-phase.mts', () => ({ runCoverageTools: () => undefined }));
+const UNAVAILABLE =
+  'The effects engine needs JDK 17 or newer to run, and java is JDK 8. nitpicker found no JDK 17 or newer in ' +
+  'JAVA_HOME, the JAVA_HOME_<N>_X64 variables, ~/.m2/toolchains.xml, SDKMAN, /usr/lib/jvm or ' +
+  '/Library/Java/JavaVirtualMachines. Install one there; the project keeps compiling for its own release; ' +
+  'its rules did not run';
 
-describe('runModuleChecks', () => {
-  it('runs the effects rules of a module with the effects options unless the engine ran them', () => {
-    const options = { effectsOptions: ['a=1'], coverageModule: 'm', project: {} };
+const oldJava: JavaSpawn = () => spawnResult({ status: 0, stderr: 'openjdk version "8.0.1"' });
 
-    runModuleChecks({ ...options, effectsOnEngine: true });
-    expect([calls.guards, calls.effects, calls.architecture.length]).toEqual([1, [], 1]);
+function moduleIn(root: string) {
+  const reportDir = path.join(root, 'target', 'nitpicker');
+  mkdirSync(reportDir, { recursive: true });
+  return {
+    module: { basedir: root, outputDirectory: path.join(root, 'target', 'classes') },
+    reportDir,
+    tools: { effects: [] },
+    pinned: { asm: '9.9' },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
+    environment: {},
+    spawn: oldJava,
+    effectsOptions: ['a=1'],
+  };
+}
 
-    runModuleChecks({ ...options, effectsOnEngine: false });
-    expect([calls.guards, calls.effects, calls.architecture.length]).toEqual([
-      2,
-      [{ ...options, effectsOnEngine: false, options: ['a=1'] }],
-      2,
-    ]);
+describe('runModuleEffects', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('runs the effects rules of a module unless the engine ran them', () => {
+    const root = projectWith({});
+    const options = moduleIn(root);
+    const report = path.join(options.reportDir, 'effects.json');
+    vi.stubEnv('JAVA_HOME', '');
+
+    runModuleEffects({ ...options, effectsOnEngine: true });
+    expect(existsSync(report)).toBe(false);
+
+    runModuleEffects({ ...options, effectsOnEngine: false });
+    expect(readFileSync(report, 'utf8')).toBe(`${JSON.stringify({ unavailable: UNAVAILABLE })}\n`);
   });
 });

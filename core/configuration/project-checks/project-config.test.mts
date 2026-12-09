@@ -85,9 +85,9 @@ describe('config checks that need the project', () => {
 
 describe('threshold and fact setting validation', () => {
   it('rejects thresholds that are not an object', () => {
-    expect(() => validateThresholds(3)).toThrow(
-      new Error('nitpicker.config.json: "thresholds" must be an object'),
-    );
+    expect(() => {
+      validateThresholds(3);
+    }).toThrow(new Error('nitpicker.config.json: "thresholds" must be an object'));
   });
 
   it.each([
@@ -95,17 +95,21 @@ describe('threshold and fact setting validation', () => {
     [{ fileLines: 'many' }, '"thresholds.fileLines" must be a positive number'],
     [{ lineLength: 80.5 }, '"thresholds.lineLength" must be a whole number'],
   ])('rejects the invalid threshold value %j', (thresholds, message) => {
-    expect(() => validateThresholds(thresholds)).toThrow(
-      new Error(`nitpicker.config.json: ${message}`),
-    );
+    expect(() => {
+      validateThresholds(thresholds);
+    }).toThrow(new Error(`nitpicker.config.json: ${message}`));
   });
 
   it('accepts a fractional value for a threshold that is not a whole number', () => {
-    expect(validateThresholds({ unitTestSeconds: 1.5 })).toBeUndefined();
+    expect(() => {
+      validateThresholds({ unitTestSeconds: 1.5 });
+    }).not.toThrow();
   });
 
   it('rejects an unknown threshold name', () => {
-    expect(() => validateThresholds({ zzzzzz: 1 })).toThrow(
+    expect(() => {
+      validateThresholds({ zzzzzz: 1 });
+    }).toThrow(
       new Error(
         'nitpicker.config.json: unknown threshold "zzzzzz". Allowed thresholds: ' +
           THRESHOLD_KEYS.join(', '),
@@ -114,7 +118,9 @@ describe('threshold and fact setting validation', () => {
   });
 
   it('rejects a threshold the preset does not support', () => {
-    expect(() => validateThresholds({ inheritanceDepth: 2 }, 'go')).toThrow(
+    expect(() => {
+      validateThresholds({ inheritanceDepth: 2 }, 'go');
+    }).toThrow(
       new Error(
         'nitpicker.config.json: "thresholds.inheritanceDepth" is only supported with "preset": ' +
           '"typescript", "javascript", "java", "kotlin", "python"',
@@ -123,7 +129,9 @@ describe('threshold and fact setting validation', () => {
   });
 
   it('rejects a fact setting the preset does not run', () => {
-    expect(() => validateFactRuleSettings({ preset: 'cobol', testConsole: {} })).toThrow(
+    expect(() => {
+      validateFactRuleSettings({ preset: 'cobol', testConsole: {} });
+    }).toThrow(
       new Error(
         'nitpicker.config.json: "testConsole" is not supported with "preset": "cobol": ' +
           'it configures test-console-output, which the cobol preset does not run yet. Remove it',

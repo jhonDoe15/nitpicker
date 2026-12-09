@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluginTable } from './plugin-table.mts';
 import { scriptTable } from './script-table.mts';
 
@@ -14,7 +14,7 @@ const knip = vi.hoisted(() => {
 
 vi.mock('node:module', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:module')>();
-  return { ...actual, createRequire: () => ({ resolve: () => knip.main }) };
+  return Object.assign({}, actual, { createRequire: () => ({ resolve: () => knip.main }) });
 });
 
 const PLUGINS = `
@@ -52,7 +52,10 @@ export const pluginArgsMap = new Map([
 `;
 
 const roots: string[] = [];
-let template = '';
+const template = path.join(
+  path.dirname(path.dirname(import.meta.dirname)),
+  'node_modules/knip/dist',
+);
 
 function digestOf(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -68,10 +71,6 @@ function distWith(files: Readonly<Record<string, string>>): string {
   knip.main = path.join(dist, 'index.js');
   return dist;
 }
-
-beforeAll(() => {
-  template = path.join(path.dirname(path.dirname(import.meta.dirname)), 'node_modules/knip/dist');
-});
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -144,6 +143,15 @@ describe('the script table of a knip', () => {
       fromArgs: `fn:${digestOf('() => 2')}`,
       resolveInputs: null,
     });
+  });
+
+  it('reports a knip folder that is not normalised, whose files could lie outside the package', async () => {
+    const dist = distWith({ 'plugins.js': ARGS });
+    knip.main = `${dist}/../dist/index.js`;
+
+    await expect(scriptTable()).rejects.toThrow(
+      'binaries/resolvers/pnpm.js is outside the knip package',
+    );
   });
 
   it('reports a knip without a script args map', async () => {

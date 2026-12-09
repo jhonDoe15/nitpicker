@@ -149,7 +149,9 @@ describe('effectsOnEngine', () => {
     const idle = (): EngineRun => ({ status: 0, stdout: '', stderr: '' });
 
     expect(effectsOnEngine(modules, context, { run: idle, log })).toBe(false);
-    expect(log.lines).toEqual([`${FALLBACK_NOTE}it wrote no report to ${modules[0]?.output}\n`]);
+    expect(log.lines).toEqual([
+      `${FALLBACK_NOTE}it wrote no report to ${modules[0]?.output ?? ''}\n`,
+    ]);
   });
 
   it('removes what a failed engine run wrote and says why the ASM pass runs', () => {

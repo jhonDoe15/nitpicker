@@ -152,7 +152,7 @@ describe('signal handlers', () => {
     ['SIGHUP', 129],
   ])('exits with the signal code on %s when no other listener is left', async (signal, code) => {
     const handlers = await installedHandlers();
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(vi.fn<() => never>());
     vi.spyOn(process, 'listenerCount').mockReturnValue(1);
 
     handlers.get(signal)?.();
@@ -163,7 +163,7 @@ describe('signal handlers', () => {
 
   it('leaves the exit to another listener of the signal', async () => {
     const handlers = await installedHandlers();
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(vi.fn<() => never>());
     vi.spyOn(process, 'listenerCount').mockReturnValue(2);
 
     handlers.get('SIGTERM')?.();
@@ -219,15 +219,15 @@ describe('policy links', () => {
     const link = path.join(root, 'link.json');
     symlinkSync(source, link, 'file');
 
-    expect(() => removeOwnedLink(link, path.join(root, 'other.json'), 'policy')).toThrow(
-      `Refusing to remove replaced policy link: ${link}`,
-    );
-    expect(() => removeOwnedLink(source, source, 'policy')).toThrow(
-      `Refusing to remove replaced policy link: ${source}`,
-    );
-    expect(() => removeOwnedLink(path.join(root, 'gone'), source, 'policy')).toThrow(
-      `Refusing to remove replaced policy link: ${path.join(root, 'gone')}`,
-    );
+    expect(() => {
+      removeOwnedLink(link, path.join(root, 'other.json'), 'policy');
+    }).toThrow(`Refusing to remove replaced policy link: ${link}`);
+    expect(() => {
+      removeOwnedLink(source, source, 'policy');
+    }).toThrow(`Refusing to remove replaced policy link: ${source}`);
+    expect(() => {
+      removeOwnedLink(path.join(root, 'gone'), source, 'policy');
+    }).toThrow(`Refusing to remove replaced policy link: ${path.join(root, 'gone')}`);
     removeOwnedLink(link, source, 'policy');
     expect(existsSync(link)).toBe(false);
   });

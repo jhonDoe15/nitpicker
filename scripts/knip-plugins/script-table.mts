@@ -143,8 +143,16 @@ function rowOf(plugin: string, args: KnipArgs): PluginArgsRow {
   };
 }
 
+function knipFile(distDir: string, relative: string): string {
+  const full = path.resolve(distDir, relative);
+  if (!full.startsWith(distDir + path.sep)) {
+    throw new Error(`${relative} is outside the knip package`);
+  }
+  return full;
+}
+
 function managerCommands(distDir: string, manager: string): string[] {
-  const source = readFileSync(path.join(distDir, 'binaries/resolvers', `${manager}.js`), 'utf8');
+  const source = readFileSync(knipFile(distDir, `binaries/resolvers/${manager}.js`), 'utf8');
   const list = /const commands = (?:new Set\()?\[([^\]]*)\]/.exec(source)?.[1] ?? '';
   return [...list.matchAll(/'([^']*)'/g)].map((match) => textOf(match[1]));
 }
@@ -167,7 +175,10 @@ function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
 async function sourceDigests(distDir: string): Promise<Record<string, string>> {
   return Object.fromEntries(
     await Promise.all(
-      SOURCES.map(async (file) => [file, digest(await readFile(path.join(distDir, file), 'utf8'))]),
+      SOURCES.map(async (file): Promise<[string, string]> => [
+        file,
+        digest(await readFile(knipFile(distDir, file), 'utf8')),
+      ]),
     ),
   );
 }

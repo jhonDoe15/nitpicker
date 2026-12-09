@@ -56,7 +56,7 @@ describe('the findings report of typescript-lint', () => {
 
     expect(lintRows({ ...report, findings: [], handBacks })).toStrictEqual([
       ['d.ts', '!types', 1, 1, 'no-types'],
-      ['e.ts', '_HandBack', 1, 1, 'a,b'],
+      ['e.ts', HAND_BACK_RULE, 1, 1, 'a,b'],
     ]);
   });
 

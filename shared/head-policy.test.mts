@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HEAD_POLICY_ENV,
   headPolicyEnvironment,
@@ -13,6 +13,7 @@ import {
 const directories: string[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -99,6 +100,18 @@ describe('reading the head policy file', () => {
 
     expect(() => readHeadPolicyFile(headPolicyEnvironment(file))).toThrow(
       `${HEAD_POLICY_ENV} file ${file} is not valid JSON: ${parseMessage('{')}`,
+    );
+  });
+
+  it('names a thrown value that is not an error', () => {
+    const file = policyFileWith('{}');
+    const thrown: unknown = 'unreadable';
+    vi.spyOn(JSON, 'parse').mockImplementation(() => {
+      throw thrown;
+    });
+
+    expect(() => readHeadPolicyFile(headPolicyEnvironment(file))).toThrow(
+      `${HEAD_POLICY_ENV} file ${file} is not valid JSON: unreadable`,
     );
   });
 

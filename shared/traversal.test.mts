@@ -9,6 +9,7 @@ import {
   preOrder,
   whileHolds,
 } from './traversal.mts';
+import { parseJson } from './values/readers.mts';
 
 type Named = { name: string; children?: Named[] };
 type Link = { parent: Link | undefined; value: number };
@@ -104,14 +105,14 @@ describe('objectChildren', () => {
         parent,
         name: 'x',
         count: 1,
-        nothing: JSON.parse('null'),
+        nothing: parseJson('null'),
         one: first,
         many: [second, 2, third],
       }),
     ).toEqual([first, second, third]);
   });
 
-  it.each([undefined, JSON.parse('null'), 'text', 3])(
+  it.each([undefined, parseJson('null'), 'text', 3])(
     'lists nothing for the non-object %j',
     (node) => {
       expect(objectChildren(node)).toEqual([]);

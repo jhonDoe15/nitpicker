@@ -16,18 +16,54 @@ const OPENING_BRACE = new Set(['{']);
 const PARENTHESES = new Set(['(', '[']);
 const CLOSING_PARENTHESES = new Set([')', ']']);
 
+type KindRule = (token: Token, rules: StatementRules) => boolean;
+
+function wordEnds(token: Token, rules: StatementRules): boolean {
+  return !(rules.statementWords.has(token.text) || rules.restricted.has(token.text));
+}
+
+function opEnds(token: Token, rules: StatementRules): boolean {
+  return rules.operandEnds.has(token.text) && token.headerClose !== true;
+}
+
+function alwaysEnds(): boolean {
+  return true;
+}
+
+function neverEnds(): boolean {
+  return false;
+}
+
+const EXPRESSION_ENDS: Record<Token['kind'], KindRule> = {
+  word: wordEnds,
+  op: opEnds,
+  continuation: neverEnds,
+  string: alwaysEnds,
+  piece: alwaysEnds,
+  number: alwaysEnds,
+  regex: alwaysEnds,
+  comment: alwaysEnds,
+  layout: alwaysEnds,
+};
+
+const CARRIES_TEXT: Record<Token['kind'], boolean> = {
+  op: true,
+  word: true,
+  string: false,
+  piece: false,
+  number: false,
+  regex: false,
+  comment: false,
+  continuation: false,
+  layout: false,
+};
+
 function isExpressionEnd(token: Token, rules: StatementRules): boolean {
-  if (token.kind === 'word') {
-    return !(rules.statementWords.has(token.text) || rules.restricted.has(token.text));
-  }
-  if (token.kind === 'op') {
-    return rules.operandEnds.has(token.text) && token.headerClose !== true;
-  }
-  return token.kind !== 'continuation';
+  return EXPRESSION_ENDS[token.kind](token, rules);
 }
 
 function carriesText({ kind }: Token): boolean {
-  return kind === 'op' || kind === 'word';
+  return CARRIES_TEXT[kind];
 }
 
 function continues(token: Token, rules: StatementRules): boolean {

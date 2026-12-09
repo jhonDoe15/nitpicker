@@ -6,15 +6,17 @@ const MIN_SITES = 3;
 const PADDED_SHARE = 0.9;
 
 function statementsOf(node: TSESTree.Node): readonly TSESTree.Node[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.SwitchCase:
-      return node.consequent;
-    case AST_NODE_TYPES.BlockStatement:
-    case AST_NODE_TYPES.StaticBlock:
-      return node.body;
-    default:
-      return [];
+  if (node.type === AST_NODE_TYPES.SwitchCase) {
+    return node.consequent;
   }
+  if (node.type === AST_NODE_TYPES.BlockStatement || node.type === AST_NODE_TYPES.StaticBlock) {
+    return node.body;
+  }
+  return [];
+}
+
+function commentsOf({ comments }: TSESTree.Program): readonly TSESTree.Comment[] {
+  return Object.assign<TSESTree.Comment[], TSESTree.Comment[] | undefined>([], comments);
 }
 
 export function blankLineVotes(text: string, file: string): string[] {
@@ -22,7 +24,7 @@ export function blankLineVotes(text: string, file: string): string[] {
   if (parsed?.ast === undefined) {
     return [];
   }
-  const source = { lines: text.split(/\r?\n/u), comments: parsed.ast.comments ?? [] };
+  const source = { lines: text.split(/\r?\n/u), comments: commentsOf(parsed.ast) };
   const sites = [
     ...spacingSites(source, parsed.ast.body, true),
     ...withParents(parsed).flatMap((node) => spacingSites(source, statementsOf(node), false)),

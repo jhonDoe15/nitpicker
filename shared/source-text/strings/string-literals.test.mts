@@ -37,11 +37,11 @@ describe('the end of a string literal', () => {
 
   it('stops at a line end inside an interpolation unless the string spans lines', () => {
     expect(delimitedEnd('a{x\ny}"', 0, FORMATTED)).toBe(3);
-    expect(delimitedEnd('a${x\ny}`', 1, TEMPLATE)).toBe(8);
+    expect(delimitedEnd(`a\${x\ny}\``, 1, TEMPLATE)).toBe(8);
   });
 
   it('reads a template inside a template interpolation', () => {
-    const text = '${`in ${y} "q"`} z`rest';
+    const text = `\${\`in \${y} "q"\`} z\`rest`;
 
     expect(delimitedEnd(text, 0, TEMPLATE)).toBe(text.indexOf('rest'));
   });

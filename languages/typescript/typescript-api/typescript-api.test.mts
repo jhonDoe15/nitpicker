@@ -43,11 +43,10 @@ const probe = vi.hoisted(() => {
 
 vi.mock('node:module', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:module')>();
-  return {
-    ...actual,
+  return Object.assign({}, actual, {
     findPackageJSON: (...args: Parameters<typeof actual.findPackageJSON>) =>
       probe.override === undefined ? actual.findPackageJSON(...args) : probe.override(),
-  };
+  });
 });
 
 afterEach(() => {
