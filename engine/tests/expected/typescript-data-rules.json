@@ -1572,7 +1572,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  105
+  105,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     104,
+     "['error', 'warn']"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/025.ts",
@@ -1581,7 +1594,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  106
+  106,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     105,
+     "['log', 'info', 'warn', 'error', 'schema', 'migration']"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/026.ts",
@@ -1590,7 +1616,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     118,
+     "[\"error\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/027.ts",
@@ -1608,7 +1647,20 @@
   79,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  99
+  99,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     87,
+     98,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/029.ts",
@@ -1626,7 +1678,20 @@
   95,
   "`logQueryParameters` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     114,
+     118,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/031.ts",
@@ -1635,7 +1700,20 @@
   58,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     95,
+     95,
+     ", { logging: false }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/032.ts",
@@ -1644,7 +1722,20 @@
   58,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  96
+  96,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     94,
+     94,
+     ", { logging: false }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/033.ts",
@@ -1653,7 +1744,20 @@
   58,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     115,
+     115,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/034.ts",
@@ -1662,7 +1766,20 @@
   71,
   "`SequelizeModule.forRoot(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  135
+  135,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     131,
+     131,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/035.ts",
@@ -1671,7 +1788,20 @@
   100,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  111
+  111,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     106,
+     110,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/036.ts",
@@ -1680,7 +1810,20 @@
   100,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  132
+  132,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     106,
+     131,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/037.ts",
@@ -1698,7 +1841,20 @@
   89,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  112
+  112,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     93,
+     111,
+     "[\"error\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/039.ts",
@@ -1707,7 +1863,20 @@
   89,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  130
+  130,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     93,
+     129,
+     "[]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/040.ts",
@@ -1725,7 +1894,20 @@
   88,
   "`logger` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  100
+  100,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     95,
+     99,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/042.ts",
@@ -1734,7 +1916,20 @@
   104,
   "`logger` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  131
+  131,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     111,
+     130,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/043.ts",
@@ -1743,7 +1938,20 @@
   79,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  113
+  113,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     87,
+     112,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/044.ts",
@@ -1752,7 +1960,20 @@
   70,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     95,
+     95,
+     ", { logging: false }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/045.ts",
@@ -1761,7 +1982,20 @@
   121,
   "`SequelizeModule.forRootAsync(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  167
+  167,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     164,
+     164,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/046.ts",
@@ -1770,7 +2004,20 @@
   89,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  114
+  114,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     93,
+     113,
+     "[]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/047.ts",
@@ -1788,7 +2035,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     128,
+     "[\"error\", \"schema\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/049.ts",
@@ -1797,7 +2057,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  110
+  110,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     109,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/050.ts",
@@ -1806,7 +2079,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     116,
+     "['log', 'info', 'warn', 'error', 'schema', 'migration']"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/051.ts",
@@ -1815,7 +2101,20 @@
   92,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  131
+  131,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     100,
+     130,
+     "[\"warn\", \"migration\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/052.ts",
@@ -1824,7 +2123,20 @@
   108,
   "`logQueryParameters` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  132
+  132,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     127,
+     131,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/053.ts",
@@ -1833,7 +2145,20 @@
   99,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  112
+  112,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     107,
+     111,
+     "['error', 'warn']"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/054.ts",
@@ -1842,7 +2167,20 @@
   109,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  122
+  122,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     117,
+     121,
+     "['error', 'warn']"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/055.ts",
@@ -1851,7 +2189,20 @@
   79,
   "`logging` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  118
+  118,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     87,
+     117,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/056.ts",
@@ -1860,7 +2211,20 @@
   58,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  92
+  92,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     90,
+     90,
+     ", { logging: false }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/057.ts",
@@ -1869,7 +2233,20 @@
   58,
   "`new Sequelize(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  96
+  96,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     92,
+     92,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/058.ts",
@@ -1878,7 +2255,20 @@
   135,
   "`SequelizeModule.forRootAsync(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  158
+  158,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     155,
+     155,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/059.ts",
@@ -1887,7 +2277,20 @@
   110,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  121
+  121,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     116,
+     120,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/060.ts",
@@ -1896,7 +2299,20 @@
   110,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  142
+  142,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     116,
+     141,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/061.ts",
@@ -1905,7 +2321,20 @@
   110,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  139
+  139,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     116,
+     138,
+     "[\"discovery\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/062.ts",
@@ -1914,7 +2343,20 @@
   115,
   "`debug` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  146
+  146,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     121,
+     145,
+     "[\"info\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/063.ts",
@@ -1923,7 +2365,20 @@
   89,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  138
+  138,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     93,
+     137,
+     "[\"warn\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/064.ts",
@@ -1932,7 +2387,20 @@
   89,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  146
+  146,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     93,
+     145,
+     "[{ emit: \"event\", level: \"query\" }, \"warn\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/065.ts",
@@ -1941,7 +2409,20 @@
   111,
   "`log` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  133
+  133,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     115,
+     132,
+     "[\"info\"]"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/066.ts",
@@ -1950,7 +2431,20 @@
   103,
   "`logger` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  130
+  130,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     110,
+     129,
+     "false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-query-logging/067.ts",
@@ -2175,7 +2669,20 @@
   71,
   "`SequelizeModule.forRoot(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  161
+  161,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     157,
+     157,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-schema-sync/10.ts",
@@ -2184,7 +2691,20 @@
   71,
   "`SequelizeModule.forRoot(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  135
+  135,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     131,
+     131,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-schema-sync/23.ts",
@@ -2355,7 +2875,20 @@
   71,
   "`SequelizeModule.forRoot(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     137,
+     137,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-schema-sync/40.ts",
@@ -2373,7 +2906,20 @@
   71,
   "`SequelizeModule.forRoot(...)` without `logging: false` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
   1,
-  160
+  160,
+  null,
+  null,
+  [
+   [
+    "quiet",
+    [
+     156,
+     156,
+     ", logging: false"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-orm-schema-sync/41.ts",
