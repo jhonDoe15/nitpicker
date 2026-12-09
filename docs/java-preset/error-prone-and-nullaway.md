@@ -414,6 +414,11 @@ report there.` or `Error Prone compiled all 40 files of main of module app: no e
 no note, and notes never fail the run. The engine's findings go
 to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
 
+`languages/java/adapters/java-e2e/errorprone-start/` keeps this honest: a default run of the in-repo Spring fixture
+(Gradle) and of the legacy parser fixture (Maven) must plan `none` for every source set, leave `errorprone.json`
+empty, and report the same Error Prone rows as a run with `NITPICKER_ENGINE=off`. A new check or hand-back that
+brings Error Prone back on those fixtures fails it.
+
 Measured on 2026-12-09 with `nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the
 module's other Java tools (engine built from the same commit):
 
