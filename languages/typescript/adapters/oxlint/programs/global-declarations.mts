@@ -5,7 +5,6 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { spawnCollected } from '../oxlint-process.mts';
 
 const MAX_LISTING_BYTES = 256 * 1024 * 1024;
@@ -18,14 +17,15 @@ export type ProgramListing = {
 
 export async function listProgramFiles({
   stage,
+  compiler,
   environment,
   timeoutMs,
 }: {
   readonly stage: string;
+  readonly compiler: string | undefined;
   readonly environment: Environment;
   readonly timeoutMs: number | undefined;
 }): Promise<ProgramListing | undefined> {
-  const compiler = nativeCompilerPath();
   if (compiler === undefined) {
     return undefined;
   }

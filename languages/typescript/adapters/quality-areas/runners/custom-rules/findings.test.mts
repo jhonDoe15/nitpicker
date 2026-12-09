@@ -169,6 +169,35 @@ describe('custom rule findings', () => {
     expect(other?.identity).not.toBe(first?.identity);
   });
 
+  it('reads rows pointing past the end of the file as empty text', () => {
+    const row = {
+      file: 'a.ts',
+      rule: 'custom/no-eval',
+      line: 5,
+      column: 1,
+      message: 'm',
+    };
+    const found = findingsOf('eval(x);\n', [
+      row,
+      { ...row, line: 6, end: { line: 6, column: 3 } },
+      { ...row, line: 7, end: { line: 9, column: 3 } },
+    ]);
+
+    expect(found.map(({ identity }) => identity)).toEqual([
+      'code:e3b0c44298fc1c14',
+      'code:e3b0c44298fc1c14#1',
+      'code:e3b0c44298fc1c14#2',
+    ]);
+  });
+
+  it('refuses rows of files outside the project', () => {
+    expect(() =>
+      findingsOf('eval(x);\n', [
+        { file: '../a.ts', rule: 'custom/no-eval', line: 1, column: 1, message: 'm' },
+      ]),
+    ).toThrow(/^the engine reported \.\.\/a\.ts, which is outside the project /u);
+  });
+
   it('lists Java sources in build-named packages but not build output above src', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-java-'));
     roots.push(root);

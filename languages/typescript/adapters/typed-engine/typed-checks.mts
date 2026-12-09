@@ -10,14 +10,15 @@ import {
   TYPED_CALL_LIMIT_MS,
   TYPED_SERVER_VARIABLE,
 } from '../../../../shared/engine/typed-server/typed-server.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
-import { nativeCompilerPath } from './compiler-binary.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
 
 export type TypedChecksRequest = {
   readonly project: string | ((folder: string) => string);
   readonly checks: readonly string[];
   readonly inputs?: Readonly<Record<string, unknown>>;
   readonly environment: Environment;
+  readonly compilerRoots?: CompilerRoots;
 };
 
 export type TypedChecksOutcome =
@@ -69,54 +70,68 @@ function sharedServer(environment: Environment): string | undefined {
   return address === undefined || NO_SERVER.has(address) ? undefined : address;
 }
 
+type CallPlan = {
+  readonly folder: string;
+  readonly out: string;
+  readonly server: string | undefined;
+};
+
+function engineArguments(
+  compiler: string,
+  { project, checks, inputs = {}, environment }: TypedChecksRequest,
+  { folder, out, server }: CallPlan,
+): string[] {
+  return [
+    'typescript-typed',
+    '--compiler',
+    compiler,
+    '--project',
+    typeof project === 'string' ? project : project(folder),
+    '--checks',
+    checks.join(','),
+    ...inputArguments(folder, inputs),
+    ...traceArguments(environment),
+    '--out',
+    out,
+    ...(server === undefined ? [] : ['--server', server]),
+  ];
+}
+
+function failureText(status: number | undefined, stderr: string): string {
+  return status === 0
+    ? 'the engine wrote no results'
+    : `the engine ended with status ${String(status)}: ${stderr.trim()}`;
+}
+
 function engineOutcome(
   { engine, compiler }: Tools,
-  { project, checks, inputs = {}, environment }: TypedChecksRequest,
+  request: TypedChecksRequest,
   folder: string,
 ): TypedChecksOutcome {
-  const server = sharedServer(environment);
+  const server = sharedServer(request.environment);
   const out = path.join(folder, 'report.json');
-  const configPath = typeof project === 'string' ? project : project(folder);
   const { status, stderr } = runEngineSync(
-    [
-      'typescript-typed',
-      '--compiler',
-      compiler,
-      '--project',
-      configPath,
-      '--checks',
-      checks.join(','),
-      ...inputArguments(folder, inputs),
-      ...traceArguments(environment),
-      '--out',
-      out,
-      ...(server === undefined ? [] : ['--server', server]),
-    ],
+    engineArguments(compiler, request, { folder, out, server }),
     {
       binary: engine,
       timeoutMs: server === undefined ? TYPED_CALL_LIMIT_MS : QUEUED_CALL_LIMIT_MS,
     },
   );
   if (status === TYPES_UNAVAILABLE) {
-    return { unavailable: stderr.trim().split('\n').at(-1) ?? 'types unavailable' };
+    return { unavailable: textOf(stderr.trim().split('\n').at(-1)) };
   }
   const report = status === 0 ? writtenReport(out) : undefined;
   const results = fieldOf(report, 'checks');
   if (typeof results === 'object' && results !== null) {
     return { checks: { ...results }, report };
   }
-  return {
-    failed: true,
-    unavailable:
-      status === 0
-        ? 'the engine wrote no results'
-        : `the engine ended with status ${String(status)}: ${stderr.trim()}`,
-  };
+  return { failed: true, unavailable: failureText(status, stderr) };
 }
 
-function toolsIn(environment: Environment): Tools | { readonly unavailable: string } {
+function toolsIn(request: TypedChecksRequest): Tools | { readonly unavailable: string } {
+  const { environment } = request;
   const engine = findEngine(environment);
-  const compiler = engine === undefined ? undefined : nativeCompilerPath();
+  const compiler = engine === undefined ? undefined : nativeCompilerPath(request.compilerRoots);
   if (engine !== undefined && compiler !== undefined) {
     return { engine, compiler };
   }
@@ -132,7 +147,7 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
   if (environment[SWITCH] === 'off') {
     return { unavailable: `${SWITCH}=off` };
   }
-  const tools = toolsIn(environment);
+  const tools = toolsIn(request);
   if ('unavailable' in tools) {
     return tools;
   }

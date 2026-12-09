@@ -14,7 +14,9 @@ import {
   skippedFiles,
 } from '../shared-graph/cruiser-process.mts';
 import { failureReason, isolatedExtract } from './extract-dependencies.mts';
+import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
+import { resolve } from './register.mts';
 import { inputFileName, withInputFileName } from './typescript-wrap.mts';
 
 const CRUISER = path.join(
@@ -229,6 +231,10 @@ describe('one file dependency-cruiser cannot read', () => {
     expect(failureReason('plain')).toBe('plain');
   });
 
+  it('ignores marked lines that do not name a file and a reason', () => {
+    expect(skippedFiles(`${SKIPPED_FILE_MARKER}{"file":"src/a.ts","reason":7}`)).toEqual([]);
+  });
+
   it('lists the first skipped files and counts the rest', () => {
     const warnings: string[] = [];
     const stderr = Array.from(
@@ -248,5 +254,62 @@ describe('one file dependency-cruiser cannot read', () => {
     expect(() => {
       reportSkippedFiles(stderr, () => 3, { write: () => true });
     }).toThrow('could not read 2 of 3 files; the first, src/a.ts: bad config');
+  });
+});
+
+describe('the resolve hook', () => {
+  const SOURCE = 'file:///project/node_modules/dependency-cruiser/src/';
+  const passThrough = (specifier: string) => ({ url: `next:${specifier}` });
+  const contextOf = (parentURL: string | undefined) => ({
+    conditions: [],
+    importAttributes: {},
+    parentURL,
+  });
+
+  it('passes through imports that do not come from dependency-cruiser', () => {
+    expect(resolve('./a.mjs', contextOf(undefined), passThrough)).toEqual({
+      url: 'next:./a.mjs',
+    });
+    expect(resolve('./a.mjs', contextOf('file:///project/src/b.mjs'), passThrough)).toEqual({
+      url: 'next:./a.mjs',
+    });
+  });
+
+  it('passes through imports of dependency-cruiser that have no replacement', () => {
+    const context = contextOf(`${SOURCE}extract/index.mjs`);
+
+    expect(resolve('./other.mjs', context, passThrough)).toEqual({ url: 'next:./other.mjs' });
+  });
+
+  it('replaces a relative import with a shim', () => {
+    const context = contextOf(`${SOURCE}extract/index.mjs`);
+    const result = resolve('./extract-dependencies.mjs', context, passThrough);
+
+    expect(result).toEqual({
+      url: shimUrl('extract-dependencies', `${SOURCE}extract/extract-dependencies.mjs`),
+      shortCircuit: true,
+    });
+  });
+
+  it('replaces a package-internal import with a shim', () => {
+    const context = contextOf(`${SOURCE}main/cruise.mjs`);
+    const result = resolve('#extract/index.mjs', context, passThrough);
+
+    expect(result).toEqual({
+      url: shimUrl('extract-index', `${SOURCE}extract/index.mjs`),
+      shortCircuit: true,
+    });
+  });
+});
+
+describe('the hook shims', () => {
+  it('has no shim for an unknown name', () => {
+    expect(shimUrl('nothing', 'file:///a.mjs')).toBeUndefined();
+  });
+
+  it('refuses to place a sibling next to an original that is not a URL', () => {
+    expect(() => shimUrl('extract-index', 'not a url')).toThrow(
+      'Cannot place ./gather-initial-sources.mjs next to not a url',
+    );
   });
 });

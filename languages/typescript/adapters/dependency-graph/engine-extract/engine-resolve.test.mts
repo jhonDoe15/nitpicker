@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, isPlainObject } from '../../../../../shared/values/readers.mts';
 import { ENGINE_SWITCH, engineExtraction } from './engine-dependencies.mts';
-import { bareLookupLikeEngine, bareNamesFor } from './bare-names.mts';
+import { bareLookupLikeEngine, bareNamesFor, resolvesPlainFiles } from './bare-names.mts';
 
 const hasEngine = findEngine(process.env) !== undefined;
 const POLICY_TSCONFIG = path.resolve(
@@ -49,6 +49,7 @@ const FILES: Readonly<Record<string, string>> = {
   'local.ts': '',
   'src/mapped/one.tsx': '',
   'src/mapped/two/index.ts': '',
+  'tsconfig.plain.json': '{"compilerOptions":{}}',
   'tsconfig.paths.json': JSON.stringify({
     compilerOptions: {
       baseUrl: '.',
@@ -181,5 +182,123 @@ describe('bare name resolution on the engine', () => {
 
     expect(bareLookupLikeEngine({ ...options, modules: ['node_modules'] }, bare)).toBe(false);
     expect(bareLookupLikeEngine(options, bare && { ...bare, baseUrl: '/elsewhere' })).toBe(false);
+  });
+});
+
+class TsconfigPathsPlugin {
+  absoluteBaseUrl = '/base';
+  extensions = ['.ts'];
+  referenceMatchMap = {};
+}
+
+const LIKE_ENGINE = {
+  modules: ['node_modules', 'node_modules/@types'],
+  exportsFields: [],
+  tsconfig: false,
+  extensions: ['.ts'],
+  plugins: [new TsconfigPathsPlugin()],
+  tsConfig: 'tsconfig.json',
+};
+const NAMES_OF_BASE = { configFile: 'tsconfig.json', baseUrl: '/base', entries: [] };
+
+describe('the tsconfig path mapping', () => {
+  it('maps nothing when the engine got no tsconfig', () => {
+    expect(bareNamesFor({})).toEqual({ configFile: undefined, baseUrl: undefined, entries: [] });
+  });
+
+  it('is unknown when the tsconfig does not load', () => {
+    expect(bareNamesFor({ tsConfig: { fileName: folder } })).toBeUndefined();
+  });
+
+  it('reports a tsconfig-paths module that lacks the function it needs', async () => {
+    vi.resetModules();
+    vi.doMock('node:module', async (original) => ({
+      ...(await original<Record<string, unknown>>()),
+      createRequire: () => Object.assign(() => ({}), { resolve: () => '/none' }),
+    }));
+    const mocked = await import('./bare-names.mts');
+    vi.doUnmock('node:module');
+
+    expect(() => mocked.bareNamesFor({ tsConfig: { fileName: 'tsconfig.json' } })).toThrow(
+      'tsconfig-paths has no loadConfig function',
+    );
+  });
+
+  it('reads the tsconfig of the rule set when the options have none', () => {
+    const names = bareNamesFor({
+      ruleSet: { options: { tsConfig: { fileName: POLICY_TSCONFIG } } },
+    });
+
+    expect(names?.configFile).toBe(POLICY_TSCONFIG);
+  });
+
+  it('falls back to the working folder for a tsconfig without a base or paths', () => {
+    const configFile = path.join(folder, 'tsconfig.plain.json');
+
+    expect(bareNamesFor({ tsConfig: { fileName: configFile } })).toEqual({
+      configFile,
+      baseUrl: path.resolve('./'),
+      entries: [{ pattern: '*', paths: [path.resolve('./', '*')] }],
+    });
+  });
+});
+
+describe('a resolver that looks bare names up like the engine', () => {
+  it('accepts a resolver with no unusual options', () => {
+    expect(bareLookupLikeEngine(LIKE_ENGINE, NAMES_OF_BASE)).toBe(true);
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, tsconfig: undefined }, NAMES_OF_BASE)).toBe(true);
+  });
+
+  it('refuses when the engine has no names or the options differ', () => {
+    expect(bareLookupLikeEngine(LIKE_ENGINE, undefined)).toBe(false);
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, tsconfig: 'x' }, NAMES_OF_BASE)).toBe(false);
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, preferRelative: true }, NAMES_OF_BASE)).toBe(
+      false,
+    );
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, roots: ['/r'] }, NAMES_OF_BASE)).toBe(false);
+  });
+
+  it('refuses a plugin that differs from the one the engine mirrors', () => {
+    const plugin = new TsconfigPathsPlugin();
+    const plugins = (changed: Partial<TsconfigPathsPlugin>) => [Object.assign(plugin, changed)];
+
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, plugins: [{}] }, NAMES_OF_BASE)).toBe(false);
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, extensions: ['.js'] }, NAMES_OF_BASE)).toBe(
+      false,
+    );
+    expect(
+      bareLookupLikeEngine(
+        { ...LIKE_ENGINE, plugins: plugins({ referenceMatchMap: { a: 1 } }) },
+        NAMES_OF_BASE,
+      ),
+    ).toBe(false);
+  });
+
+  it('expects no plugin when the engine had no tsconfig', () => {
+    const names = { configFile: undefined, baseUrl: undefined, entries: [] };
+
+    expect(bareLookupLikeEngine({ ...LIKE_ENGINE, plugins: [] }, names)).toBe(true);
+    expect(bareLookupLikeEngine(LIKE_ENGINE, names)).toBe(false);
+  });
+});
+
+describe('a resolver that finds plain files', () => {
+  it('accepts default options and only the tsconfig paths plugin', () => {
+    expect(resolvesPlainFiles({})).toBe(true);
+    expect(
+      resolvesPlainFiles({
+        mainFiles: ['index'],
+        tsconfig: false,
+        plugins: [new TsconfigPathsPlugin()],
+      }),
+    ).toBe(true);
+  });
+
+  it('refuses extra resolution features', () => {
+    expect(resolvesPlainFiles({ alias: { a: 'b' } })).toBe(false);
+    expect(resolvesPlainFiles({ mainFiles: ['main'] })).toBe(false);
+    expect(resolvesPlainFiles({ tsconfig: true })).toBe(false);
+    expect(resolvesPlainFiles({ fullySpecified: true })).toBe(false);
+    expect(resolvesPlainFiles({ plugins: [{}] })).toBe(false);
   });
 });

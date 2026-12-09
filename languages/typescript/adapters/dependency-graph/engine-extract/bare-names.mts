@@ -66,13 +66,7 @@ export function bareNamesFor(options: CruiseOptions): BareNames | undefined {
       ? loadedBase
       : path.resolve('./');
   const entries = listOf(
-    call(
-      mappingEntries,
-      'getAbsoluteMappingEntries',
-      baseUrl,
-      fieldOf(loaded, 'paths') ?? {},
-      true,
-    ),
+    call(mappingEntries, 'getAbsoluteMappingEntries', baseUrl, fieldOf(loaded, 'paths'), true),
   );
   return { configFile, baseUrl, entries };
 }
@@ -89,22 +83,35 @@ function hasNoKeys(value: unknown): boolean {
   return Object.keys(fieldsOf(value)).length === 0;
 }
 
-function lookupLikeEngine(options: CruiseOptions): boolean {
+function noTsconfig(options: CruiseOptions): boolean {
+  return options['tsconfig'] === undefined || options['tsconfig'] === false;
+}
+
+function lookupFolders(options: CruiseOptions): boolean {
   return (
     isDeepStrictEqual(options['modules'], MODULE_FOLDERS) &&
     isDeepStrictEqual(options['exportsFields'], []) &&
     options['mainFields'] === undefined &&
     options['descriptionFiles'] === undefined &&
     isEmpty(options['roots']) &&
-    isEmpty(options['fallback']) &&
+    isEmpty(options['fallback'])
+  );
+}
+
+function lookupSwitches(options: CruiseOptions): boolean {
+  return (
     options['preferRelative'] !== true &&
     options['preferAbsolute'] !== true &&
     options['resolveToContext'] !== true &&
-    (options['tsconfig'] === undefined || options['tsconfig'] === false) &&
+    noTsconfig(options) &&
     options['byDependency'] === undefined &&
     options['pnpApi'] === undefined &&
     process.versions['pnp'] === undefined
   );
+}
+
+function lookupLikeEngine(options: CruiseOptions): boolean {
+  return lookupFolders(options) && lookupSwitches(options);
 }
 
 function pluginLikeEngine(plugin: unknown, options: CruiseOptions, names: BareNames): boolean {
@@ -121,15 +128,23 @@ function isTsconfigPathsPlugin(plugin: unknown): boolean {
   return plugin instanceof Object && plugin.constructor.name === RESOLVE_PLUGIN;
 }
 
-function plainFileOptions(options: CruiseOptions): boolean {
-  const mainFiles = listOf(options['mainFiles']);
+function noExtraResolution(options: CruiseOptions): boolean {
+  return ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
+    (name) => Object.keys(fieldsOf(options[name])).length === 0,
+  );
+}
 
+function indexMainFiles(options: CruiseOptions): boolean {
   return (
-    ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
-      (name) => Object.keys(fieldsOf(options[name])).length === 0,
-    ) &&
-    (options['mainFiles'] === undefined || isDeepStrictEqual(mainFiles, ['index'])) &&
-    (options['tsconfig'] === undefined || options['tsconfig'] === false) &&
+    options['mainFiles'] === undefined || isDeepStrictEqual(listOf(options['mainFiles']), ['index'])
+  );
+}
+
+function plainFileOptions(options: CruiseOptions): boolean {
+  return (
+    noExtraResolution(options) &&
+    indexMainFiles(options) &&
+    noTsconfig(options) &&
     options['byDependency'] === undefined &&
     options['mainFields'] === undefined &&
     options['descriptionFiles'] === undefined &&

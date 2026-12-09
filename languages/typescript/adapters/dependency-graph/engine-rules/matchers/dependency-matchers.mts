@@ -34,6 +34,8 @@ const EQUAL_PROPERTIES = [
   'exoticallyRequired',
 ];
 
+type Target = { readonly text: unknown; readonly groups: readonly string[] };
+
 type Pair = { readonly from: unknown; readonly to: unknown };
 
 type ViaTest = {
@@ -193,6 +195,21 @@ function dependencyTypesMatch({ to, dependency }: Match): boolean {
   );
 }
 
+function sourcePathsMatch(patterns: Patterns, from: Restriction, source: unknown): boolean {
+  return matchesPath(patterns, from, source) && matchesPathNot(patterns, from, source);
+}
+
+function targetPathsMatch(patterns: Patterns, rule: Rule, target: Target): boolean {
+  return matchesToPath(patterns, rule, target) && matchesToPathNot(patterns, rule, target);
+}
+
+function propertiesMatch(match: Match): boolean {
+  return (
+    EQUAL_PROPERTIES.every((property) => propertyEquals(match.to, match.dependency, property)) &&
+    PROPERTY_TESTS.every((test) => propertyMatches(match, test))
+  );
+}
+
 export function matchesDependencyRule(patterns: Patterns, rule: Rule, pair: Pair): boolean {
   const from = restrictionOf(rule, 'from');
   const source = fieldOf(pair.from, SOURCE);
@@ -207,14 +224,11 @@ export function matchesDependencyRule(patterns: Patterns, rule: Rule, pair: Pair
   };
 
   return (
-    matchesPath(patterns, from, source) &&
-    matchesPathNot(patterns, from, source) &&
-    matchesToPath(patterns, rule, target) &&
-    matchesToPathNot(patterns, rule, target) &&
+    sourcePathsMatch(patterns, from, source) &&
+    targetPathsMatch(patterns, rule, target) &&
     dependencyTypesMatch(match) &&
     typeCountMatches(match) &&
-    EQUAL_PROPERTIES.every((property) => propertyEquals(match.to, pair.to, property)) &&
-    PROPERTY_TESTS.every((test) => propertyMatches(match, test)) &&
+    propertiesMatch(match) &&
     viasMatch(match) &&
     moreUnstableMatches(match) &&
     ancestorMatches(match)
