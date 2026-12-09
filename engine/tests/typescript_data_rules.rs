@@ -22,7 +22,11 @@ const RULES: [&str; 11] = [
     "no-unpaged-listing",
 ];
 
-fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
+/// The finding and its range; the fix and suggestion cells are compared in `typescript_fix_rules`.
+const FINDING_CELLS: usize = 7;
+
+fn sorted(rows: Vec<Row>) -> Vec<Row> {
+    let mut rows: Vec<Row> = rows.into_iter().map(|row| row.into_iter().take(FINDING_CELLS).collect()).collect();
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }

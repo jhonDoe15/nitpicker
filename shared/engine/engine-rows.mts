@@ -86,6 +86,7 @@ export function engineFindingOf(finding: unknown): EngineFinding {
     line: Number(fields.get('line')),
     column: Number(fields.get('column')),
     message: String(fields.get('message')),
+    ...endOf(fields.get('endLine'), fields.get('endColumn')),
   };
 }
 

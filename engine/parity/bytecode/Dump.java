@@ -19,7 +19,6 @@ import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ConstantDynamic;
 import org.objectweb.asm.Handle;
-import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
@@ -59,14 +58,10 @@ import org.objectweb.asm.tree.analysis.Value;
 /**
  * Prints what ASM's tree API and frame analysis give for every class of the inputs, in the text format of the
  * engine's {@code bytecode-dump} (engine/src/java/bytecode/dump). Same arguments as that command.
- *
- * <p>The engine does not analyse methods with jsr or ret; this program prints {@code unanalyzable} for them too and
- * lists them on stderr, so that the two outputs are equal and the refused methods are known.
  */
 public final class Dump {
   private final String interpreter;
   private final int flags;
-  private final List<String> refused = new ArrayList<>();
 
   private Dump(String interpreter, int flags) {
     this.interpreter = interpreter;
@@ -97,9 +92,6 @@ public final class Dump {
       Dump dump = new Dump(interpreter, flags);
       String text = dump.text(entry.getValue());
       String name = escaped(entry.getKey());
-      for (String method : dump.refused) {
-        System.err.println(name + " refused " + escaped(method));
-      }
       if (digest) {
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
         StringBuilder hex = new StringBuilder();
@@ -332,13 +324,6 @@ public final class Dump {
 
   private <V extends Value> void frames(StringBuilder out, ClassNode owner, MethodNode method, Interpreter<V> values,
       Function<V, String> show) {
-    for (AbstractInsnNode insn : method.instructions) {
-      if (insn.getOpcode() == Opcodes.JSR || insn.getOpcode() == Opcodes.RET) {
-        refused.add(method.name + method.desc);
-        out.append(" unanalyzable\n");
-        return;
-      }
-    }
     Frame<V>[] frames;
     try {
       frames = new Analyzer<>(values).analyze(owner.name, method);

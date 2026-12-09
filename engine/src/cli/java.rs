@@ -148,7 +148,7 @@ fn java_report(result: &engine::runner::RunResult, call_audit: Option<serde_json
         if let Some(arguments) = &found.arguments {
             data.insert("arguments".into(), arguments.clone().into());
         }
-        findings.push(report::finding(&found.file, &found.rule, (found.line, found.column), None, &found.message, data));
+        findings.push(report::finding(&found.file, &found.rule, (found.line, found.column), found.end, &found.message, data));
     }
     if format == report::Format::Sarif {
         return report::sarif(&findings, hand_backs.list());

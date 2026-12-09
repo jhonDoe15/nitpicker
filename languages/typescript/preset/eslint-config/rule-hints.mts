@@ -50,7 +50,7 @@ export function withHint(rule: Rule.RuleModule, hint: string): Rule.RuleModule {
 const closingPunctuation = /[.!?:;]$/u;
 const leadingPunctuation = /^[.!?:;]/u;
 
-function withHintText(text: string, hint: string): string {
+export function withHintText(text: string, hint: string): string {
   if (leadingPunctuation.test(hint)) {
     return `${text}${hint}`;
   }

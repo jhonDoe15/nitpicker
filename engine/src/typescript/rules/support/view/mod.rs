@@ -78,6 +78,11 @@ impl View {
         Node { view: self, index: 0 }
     }
 
+    /// How many nodes the table holds, typed or not: every index below it is a node.
+    pub fn size(&self) -> u32 {
+        self.table.nodes.len() as u32
+    }
+
     pub fn at(&self, index: u32) -> Node<'_> {
         Node { view: self, index }
     }
@@ -168,6 +173,18 @@ impl<'v> Node<'v> {
             .iter()
             .find(|field| field.key == key)
             .map_or(Value::Null, |field| field.value)
+    }
+
+    /// `node.value === null` on a typescript-estree `Literal`: the `null` literal, or a regular expression literal
+    /// that `new RegExp` rejects, whose value typescript-estree leaves null. oxc gives every regular expression a null
+    /// value and leaves a bigint's to its `bigint` text.
+    pub fn is_null_value(&self) -> bool {
+        if !self.is("Literal") || self.get("value") != Value::Null || self.has("bigint") {
+            return false;
+        }
+        let Value::Node(at) = self.get("regex") else { return true };
+        let regex = self.view.at(at);
+        !crate::typescript::js_regex::is_valid(&regex.text("pattern").unwrap_or_default(), &regex.text("flags").unwrap_or_default())
     }
 
     pub fn has(&self, key: &str) -> bool {

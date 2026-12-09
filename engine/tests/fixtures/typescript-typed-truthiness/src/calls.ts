@@ -24,6 +24,10 @@ export function predicates(values: number[], tuple: [number, string], set: Set<n
   const sets = [...set].findIndex((value) => value % 2);
   const computed = values[FILTER]((value) => value);
   const literal = values['some']((value) => value);
+  const joined = values['fil' + 'ter']((value) => value);
+  const templated = values[`${FILTER}`]((value) => value);
+  const wrapped = values[[FILTER] as never]((value: number) => value);
+  const chosen = values[readonly.length > 99 ? 'map' : 'every']((value) => value);
   const named = readonly.findLast(Boolean);
   const bits = values.filter((value) => value & 1);
   const optional = values?.filter((value) => value);

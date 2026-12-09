@@ -1,15 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
-import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
-import { pathToFileURL } from 'node:url';
 import { codeExtensions } from '../layout.mts';
-import { readJsonc } from '../modules/tsconfig-files.mts';
 import { projectConfigFile } from '../test-environment/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
+import { detectedMajor } from '../dependency-versions/detected-version.mts';
 
 const REACT_PACKAGE = 'react';
 type Scope = 'react' | 'i18n' | 'icons';
@@ -218,22 +216,8 @@ export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
   return scopePackage(projectRoot, scope) !== undefined;
 }
 
-function installedManifest(projectRoot: string, name: string): unknown {
-  try {
-    const file = findPackageJSON(name, pathToFileURL(path.join(projectRoot, 'package.json')).href);
-    return file === undefined ? undefined : readJsonc(file);
-  } catch (error) {
-    return { version: undefined, error };
-  }
-}
-
 export function packageMajorOf(projectRoot: string, name: string): number | undefined {
-  const installed = fieldOf(installedManifest(projectRoot, name), 'version');
-  const manifest = readManifest(projectRoot);
-  const declared =
-    fieldsOf(manifest['dependencies'])[name] ?? fieldsOf(manifest['devDependencies'])[name];
-  const major = /\d+/u.exec(typeof installed === 'string' ? installed : textOf(declared ?? ''));
-  return major === null ? undefined : Number(major[0]);
+  return detectedMajor(projectRoot, name);
 }
 
 export function reactMajorOf(projectRoot: string): number | undefined {

@@ -2,7 +2,7 @@
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::index::TypeIndex;
-use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::model::{BoundedMember, ClassInfo, Field, Method, OBJECT, Type};
 use std::cell::{Cell, RefCell};
 use crate::engine::source::{SourceFile, children, named_children};
 use std::collections::HashMap;
@@ -882,6 +882,7 @@ impl<'a> Resolver<'a> {
             do_not_mock,
             outer_instance: None,
             hidden: Vec::new(),
+            bounded_members: Vec::new(),
         }
     }
 
@@ -1205,6 +1206,11 @@ impl<'a> Resolver<'a> {
                     for declarator in super::super::helpers::declarators(member) {
                         let Some(name) = declarator.field("name") else { continue };
                         let Some(kind) = self.declared(member, Some(declarator), false) else { continue };
+                        if member.field("type").is_some_and(|written| self.file.text_of(written).contains('?')) {
+                            if let Some(kept) = self.wildcards().declared(member, Some(declarator), true) {
+                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept });
+                            }
+                        }
                         info.fields.push(Field {
                             name: self.file.text_of(name).to_string(),
                             kind: kind.erased(),
@@ -1267,6 +1273,13 @@ impl<'a> Resolver<'a> {
                         self.with_dimensions(member, kind.unwrap_or(unknown.clone()))
                     };
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
+                    if let Some(written) = member.field("type").filter(|written| self.file.text_of(*written).contains('?')) {
+                        let wild = self.wildcards();
+                        if let Some(kept) = wild.written(written, true) {
+                            let kind = wild.with_dimensions(member, kept);
+                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind });
+                        }
+                    }
                     info.methods.push(Method {
                         name: self.file.text_of(name).to_string(),
                         parameters,
@@ -1364,6 +1377,12 @@ impl<'a> Resolver<'a> {
                 };
                 let name = self.file.text_of(name).to_string();
                 let generic = element(true).unwrap_or(kind.clone());
+                if !spread && self.file.text_of(component).contains('?') {
+                    if let Some(kept) = self.wildcards().declared(component, None, true) {
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone() });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept });
+                    }
+                }
                 info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, type_marks: Vec::new(), flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
                 info.record_components.get_or_insert_with(Vec::new).push(generic.clone());
                 let accessor = plain(&name, Vec::new(), kind.erased());

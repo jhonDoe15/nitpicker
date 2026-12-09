@@ -85,10 +85,13 @@ give the rule a `kind`, such as `CallExpression`, to report each use once.
 `subtypeOf: java.util.Collection` one whose type is that class or extends or implements it, and
 `annotated: org.springframework.transaction.annotation.Transactional` a declaration with that
 annotation. All three take fully qualified names (`Date` alone is refused) and use the engine's type resolver, so a local
-class called `Date` or another `Transactional` does not match. nitpicker runs Java rules with the
-JDK's classes and the project's sources but without the build's classpath, so `subtypeOf` does not
-see what a library class extends. Custom TypeScript rules run without the compiler's types, so they
-have no `type`.
+class called `Date` or another `Transactional` does not match. With the `java` preset, the Java
+analyzer runs Java rules in each module's lint step, on the module's hand-written sources and with
+its compile classpath, so `subtypeOf` sees what a library class extends or implements. Their
+findings then go through the same filters as the other Java analyzers': the policy's `exclude`
+globs and the skipping of generated sources. A project that disables the `java` analyzer gets a
+note that its Java rules did not run. Custom TypeScript rules run without the compiler's
+types, so they have no `type`.
 
 ## Kinds and fields
 
@@ -130,6 +133,9 @@ matching its own example stops the run with that line rather than going quiet.
 ## Living with findings
 
 A finding of a custom rule is a finding like any other: rule `custom/<id>`, tool `custom-rules`.
+Its identity is the code it reports, whatever the whitespace, so a comment added after the code keeps
+the finding the same. A Java finding counts its code only up to the end of the first line, so an
+edit inside a class or method that a Java rule reports keeps the finding the same too.
 Lift it for some paths with an `exceptions` entry in `nitpicker.config.json`, such as
 `{ "rule": "custom/axios-without-timeout", "paths": ["src/legacy/**"], "reason": "..." }`; there
 is no inline suppression comment. The rule files are part of the policy, and nitpicker reads them

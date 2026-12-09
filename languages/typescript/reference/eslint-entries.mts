@@ -81,11 +81,15 @@ function whyOf(id: string, sets: readonly RuleSet[]): string | undefined {
     : WHY_OF_SET.get(own.id);
 }
 
+const OLDER_REACT =
+  'on an older React (installed, then lockfile, then the declared range) ' +
+  'its findings are descriptive and say they apply when you upgrade.';
+
 function reactScopeOf(id: string): string {
   const from = reactMajorFrom[id];
   return from === undefined
     ? REACT_SCOPE
-    : `${REACT_SCOPE} Only from React ${String(from)}: off when the installed \`react\` (or, when none is installed, the declared range) is older.`;
+    : `${REACT_SCOPE} Only from React ${String(from)}: ${OLDER_REACT}`;
 }
 
 function scopeOf(id: string, presets: readonly string[]): string | undefined {

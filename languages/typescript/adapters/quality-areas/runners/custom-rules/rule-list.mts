@@ -1,30 +1,15 @@
 import { LABELS } from '../../../../../../core/labels/taxonomy.mts';
 import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
-
-export type RuleHeader = {
-  readonly file: string;
-  readonly id: string;
-  readonly language: string;
-  readonly severity: string;
-  readonly labels: readonly string[];
-};
+import {
+  ruleHeaders,
+  type RuleHeader,
+} from '../../../../../../shared/custom-rules/rule-headers.mts';
 
 const PRESET_NAMES: Readonly<Record<string, string>> = {
   typescript: 'TypeScript',
   javascript: 'JavaScript',
   java: 'Java',
 };
-
-function headerOf(entry: unknown): RuleHeader {
-  return {
-    file: textOf(fieldOf(entry, 'file')),
-    id: textOf(fieldOf(entry, 'id')),
-    language: textOf(fieldOf(entry, 'language')),
-    severity: textOf(fieldOf(entry, 'severity')),
-    labels: textsOf(fieldOf(entry, 'labels')),
-  };
-}
 
 /** What is wrong with a rule for a project whose preset runs rules of `languages`, if anything. */
 export function problemOf(rule: RuleHeader, languages: readonly string[]): string | undefined {
@@ -64,13 +49,7 @@ export function listRules({
   readonly sources: readonly string[];
   readonly languages: readonly string[];
 }): RuleHeader[] {
-  const run = runEngineSync(['check-rules', '--json', ...sources], { binary, cwd: root });
-  if (run.status !== 0) {
-    const problems = `${run.stdout}${run.stderr}`.trim();
-    throw new Error(`the custom rule files have problems:\n${problems}`);
-  }
-  const lines = run.stdout.trim().split('\n');
-  const rules = listOf(JSON.parse(textOf(lines.at(-1)))).map(headerOf);
+  const rules = ruleHeaders({ binary, root, sources });
   const problems = rules
     .map((rule) => problemOf(rule, languages))
     .filter((problem) => problem !== undefined);

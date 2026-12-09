@@ -1,11 +1,14 @@
 //! The parse and semantic errors that make a file `!parse`: those typescript-estree also refuses. The TypeScript
-//! parser leaves `await` and `yield` placement, redeclarations, class members declared twice, private names outside
-//! a class and `??` mixed with `&&` or `||` to the type checker, so a file with only those errors is linted, as long as ESLint's scope manager would see the same variables as oxc.
+//! parser leaves `await` and `yield` placement, redeclarations, class members declared twice and private names
+//! outside a class to the type checker, so a file with only those errors is linted, as long as ESLint's scope manager
+//! would see the same variables as oxc. That includes `??` mixed with `&&` or `||`, as long as oxc's recovery builds
+//! the tree TypeScript builds.
 //! It leaves the early errors the semantic checker finds (`super` and `break` placement, a `delete` of a name in
 //! strict code, abstract members outside an abstract class and the like) to its own checker too; oxc builds the same
 //! tree and bindings for those, so they are allowed as well.
 mod divergences;
 mod redeclarations;
+mod refusals;
 mod syntax;
 mod type_templates;
 
@@ -61,6 +64,9 @@ pub fn parsed(file: &ParsedFile) -> Verdict {
     let allowed = |error: &&String| PLACEMENTS.contains(&error.as_str()) || error.as_str() == type_templates::BAD_ESCAPE && type_templates();
     if let Some(error) = file.errors.iter().find(|error| !allowed(error)) {
         return Verdict::Refused(error.clone());
+    }
+    if refusals::refused(file.program, file.text) {
+        return Verdict::Refused("syntax typescript-estree refuses".to_string());
     }
     syntax::verdict(file.program, file.text, file.path)
 }

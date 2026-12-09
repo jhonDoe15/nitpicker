@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{callback_role, is_function, some_node, Role};
 use crate::typescript::rules::repeated_work::{reads_memo, reads_name, text_of};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::Halves;
 
 const RULE: &str = "no-subtree-search-per-ancestor";
 const LOOPS: &[&str] = &["ForStatement", "WhileStatement", "DoWhileStatement"];
@@ -44,13 +45,13 @@ fn in_nested_function(search: Node, lp: Node) -> bool {
 }
 
 /// The first line of the text, cut to `MAX_SHOWN` UTF-16 units the way the JS rule cuts it.
-fn shown(text: &str) -> String {
+fn shown(text: &str, halves: Halves) -> String {
     let line = text.split('\n').next().unwrap_or_default();
     let units: Vec<u16> = line.encode_utf16().collect();
     if units.len() <= MAX_SHOWN {
         return line.to_string();
     }
-    format!("{}...", String::from_utf16_lossy(&units[..KEPT_SHOWN]))
+    format!("{}...", halves.from_units(units[..KEPT_SHOWN].iter().copied()))
 }
 
 pub fn check(context: &mut Context) {
@@ -64,7 +65,7 @@ pub fn check(context: &mut Context) {
         }
         let search = subtree_searches(body, &name).into_iter().find(|node| !(is_narrowed(lp, body, *node, &name) || in_nested_function(*node, lp)));
         if let Some(search) = search {
-            let shown = shown(text_of(text, search_shown(search)));
+            let shown = shown(text_of(text, search_shown(search)), context.file.halves);
             found.push((search, format!(
                 "This loop climbs from `{name}` towards the root and runs `{shown}` at every level, so one lookup costs depth times \
                  width, and near the root that is the whole document or file. Check the kind of the level first and search only the \

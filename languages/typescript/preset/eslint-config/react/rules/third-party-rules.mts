@@ -45,11 +45,6 @@ export const reactMajorFrom: Readonly<Record<string, number>> = {
   'react-x/no-context-provider': 19,
 };
 
-export function appliesToReact(id: string, major: number | undefined): boolean {
-  const from = reactMajorFrom[id];
-  return major === undefined || from === undefined || major >= from;
-}
-
 function ids(prefix: string, hints: Readonly<Record<string, string>>): string[] {
   return Object.keys(hints).map((name) => `${prefix}/${name}`);
 }

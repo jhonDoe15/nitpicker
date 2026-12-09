@@ -71,6 +71,10 @@ pub fn read(path: &str) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|problem| fail(&format!("cannot read {path}: {problem}")))
 }
 
+pub fn read_bytes(path: &str) -> Vec<u8> {
+    std::fs::read(path).unwrap_or_else(|problem| fail(&format!("cannot read {path}: {problem}")))
+}
+
 /// The non-empty lines of a list file.
 pub fn lines(path: &str) -> Vec<String> {
     read(path).lines().filter(|line| !line.is_empty()).map(String::from).collect()

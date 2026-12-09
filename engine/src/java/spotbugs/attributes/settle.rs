@@ -71,7 +71,7 @@ fn finding(rule: &str, message: String, at: Result<&Write, &String>, place: Stri
         Ok(write) => (write.file.clone(), write.line, place),
         Err(declared) => (declared.clone(), 0, place),
     };
-    Finding { file, line, column: 1, rule: rule.to_string(), message, symbol: Some(place), priority: Some(priority), arguments: Some(vec![argument]) }
+    Finding { file, line, column: 1, rule: rule.to_string(), message, symbol: Some(place), priority: Some(priority), arguments: Some(vec![argument]), end: None }
 }
 
 impl Attributes {

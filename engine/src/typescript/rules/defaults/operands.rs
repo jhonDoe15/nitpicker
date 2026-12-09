@@ -58,7 +58,7 @@ pub fn is_identifier_named(node: Node, name: &str) -> bool {
 }
 
 pub fn is_null_literal(node: Node) -> bool {
-    node.is("Literal") && node.get("value") == Value::Null && node.text("raw").as_deref() == Some("null")
+    node.is_null_value()
 }
 
 pub fn is_absent_value(node: Node) -> bool {

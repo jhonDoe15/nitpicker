@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { collectJavaReport } from './java-diff.mts';
+import { withJavaCustomRules } from './custom-rules/java-custom-rules.mts';
 import { moduleImportsSection } from '../../../shared/history/co-change/dependencies/module-imports.mts';
 import { detectJavaBuild } from '../catalog/java-build.mts';
 import { parseJavaRunnerArguments } from './java-policy.mts';
@@ -120,15 +121,24 @@ export function analyzeJavaSnapshot(
   }: JavaSnapshotOptions = {},
 ): JavaSnapshot {
   try {
-    const { findings, imports } = collectJavaReport(projectRoot, {
-      gradle: gradle || undefined,
-      maven: maven || undefined,
-      environment,
-      policy,
-      spawn,
-      warn,
-      budget: withPitDeadline(javaExecutionBudget(), environment),
-    });
+    const { findings, imports } = withJavaCustomRules(
+      {
+        headPolicy: readHeadPolicyFile(environment),
+        projectRoot,
+        rulesRoot: policy?.policyRoot ?? projectRoot,
+        environment,
+      },
+      (withRules) =>
+        collectJavaReport(projectRoot, {
+          gradle: gradle || undefined,
+          maven: maven || undefined,
+          environment: withRules,
+          policy,
+          spawn,
+          warn,
+          budget: withPitDeadline(javaExecutionBudget(), environment),
+        }),
+    );
     return { findings, ...moduleImportsSection(imports, policy?.history) };
   } catch (error) {
     const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);

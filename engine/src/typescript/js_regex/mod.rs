@@ -25,7 +25,7 @@ pub enum Set {
     Space(bool),
     Word(bool),
     Dot,
-    Property { pattern: Option<regex::Regex>, spec: String, negative: bool },
+    Property { property: crate::typescript::unicode::Property, spec: String, negative: bool },
     Class { negative: bool, kind: ClassKind, items: Vec<Set> },
 }
 
@@ -91,6 +91,11 @@ pub fn is_word(code: u32) -> bool {
 
 /// Whether the pattern and flags parse as a regular expression.
 pub fn is_valid(pattern: &str, flags: &str) -> bool {
+    let known = flags.chars().all(|flag| "dgimsuvy".contains(flag));
+    let repeated = flags.chars().enumerate().any(|(at, flag)| flags[..at].contains(flag));
+    if !known || repeated || (flags.contains('u') && flags.contains('v')) {
+        return false;
+    }
     let allocator = Allocator::default();
     LiteralParser::new(&allocator, pattern, Some(flags), Options::default()).parse().is_ok()
 }

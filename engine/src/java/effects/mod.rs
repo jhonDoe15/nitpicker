@@ -16,8 +16,6 @@
 //!   `JAVA_HOME`), where the Java pass asks the JVM it runs on, which also has the pass and ASM on its class path;
 //! - a library class ASM can read the header of but not the members of is unreadable here;
 //! - an SMAP with a number that does not fit an `int` is read without that row, where the Java pass stops;
-//! - a method with `jsr` or `ret` (class files older than Java 6) gets no frames, as `java::bytecode` refuses
-//!   subroutines, so it gives no rows; ASM analyses it;
 //! - a `.jar` that is no zip archive holds no classes here; the Java pass stops without a report;
 //! - an accumulator's name is cut at its first `$`; the Java pass keeps what follows a line break after it.
 //! - a `return` of an object that no path reaches (no frame) gives no producers to `AsyncMethodDoesBlockingWork` and

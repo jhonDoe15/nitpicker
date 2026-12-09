@@ -3,6 +3,8 @@
 mod parser;
 mod skip;
 mod scan;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Json {
@@ -66,16 +68,19 @@ pub fn insert(entries: &mut Vec<(String, Json)>, key: String, value: Json) {
     }
 }
 
-/// What the compiler's lenient read gives, and whether it met a syntax error on the way.
+/// What the compiler's lenient read gives, whether it met a syntax error on the way, and whether the read may differ
+/// from the compiler's: past a value or member that is not JSON, the compiler's expression parser decides what is
+/// kept, and this reader only skips it.
 pub struct Read {
     pub value: Json,
     pub broken: bool,
+    pub unsure: bool,
 }
 
 pub fn read(text: &str) -> Read {
     let mut parser = parser::Parser::new(text);
     let value = parser.root();
-    Read { value, broken: parser.broken }
+    Read { value, broken: parser.broken, unsure: parser.skipped }
 }
 
 /// A `package.json` as the compiler reads it: strict JSON, else the lenient read when it has no syntax error.

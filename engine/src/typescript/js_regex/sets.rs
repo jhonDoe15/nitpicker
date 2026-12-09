@@ -2,6 +2,7 @@
 //! under `i` with `v`, where sets are folded before a complement is taken.
 use super::characters::{is_digit, is_line_terminator, is_space, is_word, variants};
 use super::{ClassKind, Flags, Set};
+use crate::typescript::unicode::Property;
 
 /// The properties a lone surrogate has, which the `regex` crate cannot be asked about.
 const SURROGATE_PROPERTIES: [&str; 22] = [
@@ -15,9 +16,9 @@ pub struct Sets {
     pub unicode_sets: bool,
 }
 
-fn property(pattern: Option<&regex::Regex>, spec: &str, code: u32) -> bool {
+fn property(property: &Property, spec: &str, code: u32) -> bool {
     match char::from_u32(code) {
-        Some(character) => pattern.is_some_and(|pattern| pattern.is_match(character.encode_utf8(&mut [0; 4]))),
+        Some(character) => property.contains(character),
         None => SURROGATE_PROPERTIES.contains(&spec),
     }
 }
@@ -33,7 +34,7 @@ impl Sets {
             Set::Space(negative) => (is_space(code), *negative),
             Set::Word(negative) => (is_word(code, unicode_case), *negative),
             Set::Dot => (flags.dot_all || !is_line_terminator(code), false),
-            Set::Property { pattern, spec, negative } => (property(pattern.as_ref(), spec, code), *negative),
+            Set::Property { property: found, spec, negative } => (property(found, spec, code), *negative),
             Set::Class { .. } => (false, false),
         }
     }

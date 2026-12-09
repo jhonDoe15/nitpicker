@@ -143,8 +143,7 @@ fn is_empty_match(call: Node, matcher: &str) -> bool {
     let Some(value) = call.nodes("arguments").first().copied().filter(|value| value.is("Literal")) else {
         return false;
     };
-    let plain = value.get("regex") == Value::Null && value.get("bigint") == Value::Null;
-    let empty = value.get("value") == Value::Number(0.0) || (plain && value.get("value") == Value::Null);
+    let empty = value.get("value") == Value::Number(0.0) || value.is_null_value();
     VALUE_MATCHERS.contains(&matcher) && empty
 }
 

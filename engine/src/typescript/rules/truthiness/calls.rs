@@ -2,8 +2,9 @@
 //! (`findTruthinessAssertedArgument`), and whether it is an array method that takes a predicate
 //! (`isArrayMethodCallWithPredicate`).
 use super::variants::{constituents, intersection_constituents};
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::static_value::static_string;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::kind;
@@ -50,49 +51,13 @@ pub fn asserted_argument<'v>(types: &mut Types, call: Node<'v>) -> Option<Node<'
     usize::try_from(at).ok().and_then(|at| arguments.get(at).copied())
 }
 
-fn literal_text(node: Node) -> Option<String> {
-    if node.is("Literal") {
-        return match node.get("value") {
-            Value::Text(..) => node.text("value").map(|text| text.into_owned()),
-            Value::Number(number) => Some(number_text(number)),
-            Value::Bool(flag) => Some(flag.to_string()),
-            Value::Null if node.text("raw").as_deref() == Some("null") => Some("null".to_string()),
-            _ => None,
-        };
-    }
-    let quasis = node.nodes("quasis");
-    if node.is("TemplateLiteral") && quasis.len() == 1 && node.nodes("expressions").is_empty() {
-        return quasis[0].node("value").and_then(|value| value.text("cooked")).map(|text| text.into_owned());
-    }
-    None
-}
-
-fn number_text(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 1e21 { format!("{}", number as i64) } else { number.to_string() }
-}
-
-fn constant_text(scopes: &Scopes, identifier: Node) -> Option<String> {
-    let symbol = scopes.variable_named(identifier)?;
-    let definitions = scopes.defs(symbol);
-    let [definition] = definitions.as_slice() else { return None };
-    let declaration = definition.node.parent()?;
-    let constant = definition.kind == DefKind::Variable && declaration.text("kind").as_deref() == Some("const");
-    if !constant || definition.node.node("id") != Some(definition.name) {
-        return None;
-    }
-    literal_text(definition.node.node("init")?)
-}
-
 /// `getStaticMemberAccessValue` for the property forms a call to an array method takes.
 fn member_name(scopes: &Scopes, member: Node) -> Option<String> {
     let property = member.node("property")?;
     if !member.flag("computed") && (property.is("Identifier") || property.is("PrivateIdentifier")) {
         return property.name().map(|name| name.into_owned());
     }
-    if property.is("Identifier") {
-        return constant_text(scopes, property);
-    }
-    literal_text(property)
+    static_string(scopes, property)
 }
 
 fn constrained_type(types: &mut Types, node: Node) -> Option<Type> {

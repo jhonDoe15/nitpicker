@@ -64,7 +64,11 @@ pub fn imports(rest: &[String]) {
             modules.sources(file).iter().map(entry).collect()
         };
         let readable = || std::fs::metadata(file).map(|_| ()).map_err(|problem| problem.to_string());
+        typescript::resolve::take_unread();
         let line = match readable().and_then(|()| crate::engine::guard::file("typescript-imports", display, imports)) {
+            Ok(_) if let Some(unread) = typescript::resolve::take_unread() => {
+                report::fact_hand_back_line(display, Reason::Unparsed, Some(&format!("cannot read {unread}")))
+            }
             Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),
             Err(reason) => report::fact_hand_back_line(display, Reason::Unparsed, Some(&reason)),
         };

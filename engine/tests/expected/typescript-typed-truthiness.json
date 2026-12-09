@@ -18,114 +18,6 @@
   12
  ],
  [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  17,
-  33,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  17,
-  49
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  18,
-  28,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  18,
-  52
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  19,
-  30,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  21,
-  4
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  22,
-  31,
-  "Predicate function should not be 'async'; expected a boolean return type.",
-  22,
-  57
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  23,
-  32,
-  "Unexpected value in conditional. A boolean expression is required. Compare the value instead: `value !== undefined`, `count > 0`, `name !== ''`. An exception fits only when every falsy member must take the same path.",
-  23,
-  46
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  24,
-  35,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  24,
-  55
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  25,
-  35,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  25,
-  51
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  26,
-  34,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  26,
-  50
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  29,
-  35,
-  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  29,
-  51
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  35,
-  24,
-  "Unexpected nullable number value in array predicate return type: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
-  35,
-  40
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  8,
-  10,
-  "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
-  8,
-  15
- ],
- [
-  "src/calls.ts",
-  "nitpicker/strict-boolean-expressions",
-  9,
-  10,
-  "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
-  9,
-  15
- ],
- [
   "src/conditions.ts",
   "nitpicker/strict-boolean-expressions",
   101,
@@ -340,5 +232,131 @@
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   2,
   15
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  8,
+  10,
+  "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  8,
+  15
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  9,
+  10,
+  "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
+  9,
+  15
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  17,
+  33,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  17,
+  49
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  18,
+  28,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  18,
+  52
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  19,
+  30,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  21,
+  4
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  22,
+  31,
+  "Predicate function should not be 'async'; expected a boolean return type.",
+  22,
+  57
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  23,
+  32,
+  "Unexpected value in conditional. A boolean expression is required. Compare the value instead: `value !== undefined`, `count > 0`, `name !== ''`. An exception fits only when every falsy member must take the same path.",
+  23,
+  46
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  24,
+  35,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  24,
+  55
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  25,
+  35,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  25,
+  51
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  26,
+  34,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  26,
+  50
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  28,
+  41,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  28,
+  57
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  29,
+  45,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  29,
+  69
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  33,
+  35,
+  "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+  33,
+  51
+ ],
+ [
+  "src/calls.ts",
+  "nitpicker/strict-boolean-expressions",
+  39,
+  24,
+  "Unexpected nullable number value in array predicate return type: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
+  39,
+  40
  ]
 ]

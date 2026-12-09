@@ -5,4 +5,5 @@ pub mod estree;
 pub mod fixes;
 pub mod globals;
 pub mod scope;
+pub mod static_value;
 pub mod view;

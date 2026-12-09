@@ -301,7 +301,7 @@ impl FileRule for XPathRules {
                     }
                     let pattern = hit.message.as_deref().unwrap_or(&rule.message);
                     let message = super::coded::expanded(&ctx, super::coded::formatted(pattern, &hit.args), hit.node);
-                    out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.name.clone(), message, symbol: None, priority: None, arguments: None });
+                    out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.name.clone(), message, symbol: None, priority: None, arguments: None, end: None });
                     found += 1;
                 }
                 crash_row(file, &rule.name, &suppress_trouble, out);
@@ -318,7 +318,7 @@ impl FileRule for XPathRules {
                     trouble = machine.trouble.borrow_mut().take();
                     if let Some(trouble) = &trouble {
                         // PMD reports no findings of a rule for a file on which the query fails.
-                        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.name), message: trouble.clone(), symbol: None, priority: None, arguments: None });
+                        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.name), message: trouble.clone(), symbol: None, priority: None, arguments: None, end: None });
                     }
                     for item in result.items().iter().filter(|_| trouble.is_none()) {
                         let Item::Node(id) = item else { continue };
@@ -344,7 +344,7 @@ impl FileRule for XPathRules {
                             rule: rule.name.clone(),
                             message: formatted(&rule.message, tree.image(*id).as_deref()),
                             symbol: None,
-                            priority: None, arguments: None,
+                            priority: None, arguments: None, end: None,
                         });
                         found += 1;
                     }
@@ -413,13 +413,13 @@ fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Opt
 
 /// The row that tells the orchestrator a vouched rule is not answered here: PMD runs it on this file.
 fn hand_back(file: &SourceFile, rule: &str, out: &mut Vec<Finding>) {
-    out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: "_HandBack".to_string(), message: rule.to_string(), symbol: None, priority: None, arguments: None });
+    out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: "_HandBack".to_string(), message: rule.to_string(), symbol: None, priority: None, arguments: None, end: None });
 }
 
 /// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
 fn crash_row(file: &SourceFile, rule: &str, trouble: &Option<String>, out: &mut Vec<Finding>) {
     if let Some(trouble) = trouble {
-        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{rule}"), message: trouble.clone(), symbol: None, priority: None, arguments: None });
+        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{rule}"), message: trouble.clone(), symbol: None, priority: None, arguments: None, end: None });
     }
 }
 

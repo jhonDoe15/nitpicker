@@ -152,7 +152,12 @@ impl<'a, 's> Scopes<'a, 's> {
                 })
             }
         };
-        found.filter(|symbol| !self.only_dotted_namespace_head(*symbol))
+        let referenced = matches!(self.uses.get(&identifier.start()), Some(Use::Reference(_)));
+        match found {
+            Some(symbol) if self.only_dotted_namespace_head(symbol) && referenced => self.variable_by_name(&identifier.name()?, identifier.start()),
+            Some(symbol) if self.only_dotted_namespace_head(symbol) => None,
+            found => found,
+        }
     }
 
     /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
@@ -315,7 +320,9 @@ impl<'a, 's> Scopes<'a, 's> {
             .get_resolved_references(symbol)
             .filter_map(|reference| {
                 let identifier = self.identifier_at(nodes.kind(reference.node_id()).span().start)?;
-                Some(Reference { identifier, read: reference.is_read(), write: reference.is_write(), as_type: reference.flags().is_type() })
+                let unwritten = reference.is_write() && !writes_through_wrappers(identifier);
+                let (read, write) = (reference.is_read() || unwritten, reference.is_write() && !unwritten);
+                Some(Reference { identifier, read, write, as_type: reference.flags().is_type() })
             })
             .collect();
         let written = self.defs(symbol).into_iter().filter(Self::initialized);
@@ -421,6 +428,12 @@ mod tests {
         assert_eq!(answers("a.ts", "export type load = { cached: boolean };\nexport const run = () => load(1);", "load"), (false, true));
     }
 
+    /// typescript-eslint binds no name of a dotted namespace, so a use of a name its tail repeats is the outer name.
+    #[test]
+    fn a_use_inside_a_dotted_namespace_sees_past_its_tail_name() {
+        assert_eq!(answers("a.ts", "import { z } from 'zod';\nnamespace N.z { z.object({}); }", "z"), (true, true));
+    }
+
     #[test]
     fn a_name_nothing_declares_is_not_declared() {
         assert_eq!(answers("a.ts", "declare const xs: number[];\nMath.max(...xs);", "Math"), (false, false));
@@ -497,4 +510,24 @@ mod tests {
             .expect("scopes");
         assert!(spent < std::time::Duration::from_secs(4), "scopes of {depth} nested blocks took {spent:?}");
     }
+}
+
+/// typescript-eslint unwraps one `as`, `<T>` or `!` around a direct `x = v`, `x += v` or `x++` target; behind
+/// `satisfies` or two wrappers the name is only read.
+fn writes_through_wrappers(identifier: Node) -> bool {
+    let mut outer = identifier;
+    let (mut wrappers, mut satisfies) = (0, false);
+    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
+        match parent.kind() {
+            "TSSatisfiesExpression" => satisfies = true,
+            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
+            _ => break,
+        }
+        wrappers += 1;
+        outer = parent;
+    }
+    let target = outer.parent().is_some_and(|parent| {
+        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
+    });
+    !(target && (satisfies || wrappers > 1))
 }

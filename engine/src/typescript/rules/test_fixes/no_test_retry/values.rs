@@ -9,12 +9,7 @@ const RETRY_KEYS: [&str; 2] = ["retry", "retries"];
 
 fn is_off<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let value = resolve_constant(scopes, Some(node));
-    let literal = value.is_some_and(|value| {
-        value.is("Literal")
-            && !value.has("regex")
-            && !value.has("bigint")
-            && matches!(value.get("value"), Value::Bool(false) | Value::Null)
-    });
+    let literal = value.is_some_and(|value| value.is_null_value() || (value.is("Literal") && value.get("value") == Value::Bool(false)));
     let undefined = value.is_some_and(|value| value.is("Identifier") && value.name().as_deref() == Some("undefined"));
     constant_number(scopes, Some(node)) == Some(0.0) || literal || undefined
 }

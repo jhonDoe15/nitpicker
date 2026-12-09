@@ -1,6 +1,7 @@
 //! `kinds/Kinds.java`: the kind of I/O a call does by itself, from the owner type and the method name.
 pub mod summaries;
 pub mod table;
+mod targets;
 
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor;

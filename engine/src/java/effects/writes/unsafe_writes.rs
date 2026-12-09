@@ -56,19 +56,19 @@ fn one(kind: &str, label: String) -> Sum {
 /// `Unsafe.direct`, the classifier.
 pub fn direct(program: &Program, _summaries: &Summaries, call: &Call) -> Option<Sum> {
     let target = &call.target;
-    let label = summaries::label(&target.owner, &target.name, &target.desc);
+    let label = || summaries::label(&target.owner, &target.name, &target.desc);
     let kind = program.kinds.direct(&target.owner, &target.name, &target.desc);
     let payment = &*target.name == "create"
         && (target.owner.starts_with("com/stripe/model/") || target.owner.starts_with("com/stripe/service/"));
     if payment {
-        return Some(if passes(program, call, IDEMPOTENCY_KEYS) { Sum::default() } else { one(PAYMENT, label) });
+        return Some(if passes(program, call, IDEMPOTENCY_KEYS) { Sum::default() } else { one(PAYMENT, label()) });
     }
     if kind == Some(MESSAGE_KIND) {
-        return Some(if passes(program, call, DEDUPLICATION_IDS) { Sum::default() } else { one(MESSAGE, label) });
+        return Some(if passes(program, call, DEDUPLICATION_IDS) { Sum::default() } else { one(MESSAGE, label()) });
     }
     let sql = kind == Some(DATABASE) || program.index.is_subtype_of_any(&target.owner, SQL_OWNERS);
     if sql && plain_insert(call) {
-        return Some(one(INSERT, label));
+        return Some(one(INSERT, label()));
     }
     kind.map(|_| Sum::default())
 }

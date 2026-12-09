@@ -1,7 +1,8 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
 //! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, redirections with their target (which knip ignores: file and
 //! descriptor redirections with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body
-//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `(`, `)` and line breaks, with
+//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)` and
+//! line breaks, with
 //! comments and line continuations; and simple commands of those words with leading `NAME=value` assignments.
 //! Everything else (arithmetic, process substitutions, `{name}` descriptors, background jobs) is refused, so the
 //! caller leaves the script to knip.
@@ -120,9 +121,15 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 tokens.push(Token::Operator("|"));
                 index += 1;
             }
-            ';' if next != Some(';') && next != Some('&') => {
-                tokens.push(Token::Operator(";"));
-                index += 1;
+            ';' => {
+                let (operator, length) = match (next, chars.get(index + 2)) {
+                    (Some(';'), Some('&')) => (";;&", 3),
+                    (Some(';'), _) => (";;", 2),
+                    (Some('&'), _) => (";&", 2),
+                    _ => (";", 1),
+                };
+                tokens.push(Token::Operator(operator));
+                index += length;
             }
             '<' if next == Some('<') && chars.get(index + 2) != Some(&'<') => {
                 let strip = chars.get(index + 2) == Some(&'-');
@@ -141,7 +148,7 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 index = redirect_target(&chars, index + length)?;
                 tokens.push(Token::Redirect);
             }
-            '&' | '|' | ';' => return None,
+            '&' | '|' => return None,
             '(' if next == Some('(') => return None,
             '(' | ')' => {
                 tokens.push(Token::Operator(if c == '(' { "(" } else { ")" }));

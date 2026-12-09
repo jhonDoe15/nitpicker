@@ -70,7 +70,7 @@ pub(crate) fn rewritten_findings(file: &SourceFile, scope: &FileScope, audited: 
             message: found.message,
             symbol: None,
             priority: None,
-            arguments: None,
+            arguments: None, end: None,
         })
         .collect()
 }

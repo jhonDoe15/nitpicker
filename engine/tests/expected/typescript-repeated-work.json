@@ -198,6 +198,42 @@
   117
  ],
  [
+  "no-pattern-compiled-in-loop/r-satisfies-target.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  3,
+  52,
+  "`picomatch` compiles the pattern `g` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  3,
+  64
+ ],
+ [
+  "no-pattern-compiled-in-loop/r-satisfies-target.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  4,
+  53,
+  "`picomatch` compiles the pattern `g` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  4,
+  65
+ ],
+ [
+  "no-pattern-compiled-in-loop/r-satisfies-target.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  5,
+  53,
+  "`picomatch` compiles the pattern `g` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  5,
+  65
+ ],
+ [
+  "no-pattern-compiled-in-loop/r-satisfies-target.ts",
+  "nitpicker/no-pattern-compiled-in-loop",
+  7,
+  53,
+  "`picomatch` compiles the pattern `g` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements.",
+  7,
+  65
+ ],
+ [
   "no-read-all-before-pass/12.ts",
   "nitpicker/no-read-all-before-pass",
   3,
@@ -493,6 +529,24 @@
   "This loop climbs from `at` towards the root and runs `ts.forEachChild(at, (child) => { console.log(child.kind); })` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
   2,
   159
+ ],
+ [
+  "no-subtree-search-per-ancestor/r-cut-surrogate.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  45,
+  "This loop climbs from `node` towards the root and runs `node.children.find((c: any) => c.name === \"aaaaaaaaaaaaaa...` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  144
+ ],
+ [
+  "no-subtree-search-per-ancestor/r-private-use-literal.ts",
+  "nitpicker/no-subtree-search-per-ancestor",
+  1,
+  45,
+  "This loop climbs from `node` towards the root and runs `node.children.find((c: any) => c.name === \"aaaaa􀀀😀😀😀\")` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level.",
+  1,
+  103
  ],
  [
   "no-work-before-early-exit/29.ts",

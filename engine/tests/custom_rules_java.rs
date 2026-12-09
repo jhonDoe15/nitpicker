@@ -84,3 +84,22 @@ fn rules_of_another_language_are_unknown_to_a_java_run() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(String::from_utf8_lossy(&output.stderr), "nitpicker-engine: unknown rules: custom/no-axios-without-timeout\n");
 }
+
+#[test]
+fn java_rows_end_where_the_reported_node_ends() {
+    let output = engine(&["src", "--custom-rules", "rules", "--rules", "custom/kind-synchronized"], None);
+    rows(&output);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("report");
+    let found = &report["findings"][0];
+    assert_eq!((found["endLine"].as_u64(), found["endColumn"].as_u64()), (Some(55), Some(10)));
+}
+
+#[test]
+fn a_declaration_row_ends_where_the_declaration_ends_not_at_its_name() {
+    let output = engine(&["src", "--custom-rules", "rules", "--rules", "custom/transactional-private"], None);
+    rows(&output);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("report");
+    let found = &report["findings"][0];
+    assert_eq!((found["line"].as_u64(), found["column"].as_u64()), (Some(22), Some(18)));
+    assert_eq!((found["endLine"].as_u64(), found["endColumn"].as_u64()), (Some(22), Some(28)));
+}

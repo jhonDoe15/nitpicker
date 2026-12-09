@@ -19,6 +19,7 @@ import {
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
 import { jdkHome } from './programs/jdk-home.mts';
+import { customRulesOnEngine } from '../builds/custom-rules/custom-rules-engine.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runSpotbugs } from './security/spotbugs-run.mts';
@@ -152,6 +153,12 @@ export function runPmd(options: PmdOptions): void {
     return;
   }
   const aux = writeAuxClasspath({ module, reportDir, classpaths });
+  if (options.environment !== undefined) {
+    customRulesOnEngine(
+      { reportDir, sources: linted, auxClasspath: aux, javaHome: jdkHome(options.environment) },
+      options.environment,
+    );
+  }
   const rulesets = rulesetsToRun(options, { aux, dirs: linted });
   if (rulesets.length === 0) {
     writeFileSync(report, EMPTY_SARIF);

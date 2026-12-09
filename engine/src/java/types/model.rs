@@ -371,6 +371,23 @@ pub struct ClassInfo {
     pub outer_instance: Option<bool>,
     /// For a class read from a class file: its private members, which a `@GuardedBy` string may still name.
     pub hidden: Vec<Hidden>,
+    /// The declared types of the fields and the results of the methods that hold a bounded wildcard, with it kept.
+    pub bounded_members: Vec<BoundedMember>,
+}
+
+/// A field (no parameters) or method (its erased parameters) whose declared type holds a bounded wildcard, kept.
+#[derive(Clone, Debug)]
+pub struct BoundedMember {
+    pub name: String,
+    pub parameters: Option<Vec<Type>>,
+    pub kind: Type,
+}
+
+impl ClassInfo {
+    /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
+    pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
+        self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+    }
 }
 
 /// A private field or method of a class file.

@@ -8,6 +8,7 @@
 ["e/B4bIgnored.java", "Immutable"],
 ["e/B6Names.java", "UnsafeWildcard"],
 ["e/Enums.java", "UnsafeWildcard"],
+["e/F30CaptureHandedBack.java", "CheckReturnValue"],
 ["e/F44Ip2.java", "RedundantNullCheck"],
 ["e/F45Gm5.java", "MutableGuiceModule"],
 ["e/F46Am5.java", "AssertThrowsMinimizer"],

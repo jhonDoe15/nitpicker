@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; const r = spawnSync('tool', []); if (r.status === /(?<a>.)(?<a>.)/) throw new Error('killed'); throw new Error(`exit ${r.status}`);

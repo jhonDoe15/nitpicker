@@ -170,6 +170,27 @@ describe('reading what the engine wrote', () => {
     });
   });
 
+  it('keeps the end of a finding object when it has one', () => {
+    expect(
+      engineFindingOf({
+        file: 'A.java',
+        rule: 'custom/r',
+        line: 2,
+        column: 3,
+        endLine: 4,
+        endColumn: 6,
+        message: 'm',
+      }),
+    ).toEqual({
+      file: 'A.java',
+      rule: 'custom/r',
+      line: 2,
+      column: 3,
+      message: 'm',
+      end: { line: 4, column: 6 },
+    });
+  });
+
   it('reads the end and the conditions of a row', () => {
     expect(
       engineFindings([

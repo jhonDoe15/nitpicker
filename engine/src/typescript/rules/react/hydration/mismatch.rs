@@ -3,8 +3,7 @@ use super::browser_hooks::Hooks;
 use super::browser_tests::Browser;
 use super::initial_state::{browser_initial_value, in_component_render, suppressed};
 use crate::typescript::rules::react::{name_of, own_nodes};
-use crate::typescript::rules::escaping::is_valid_regex;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 
 const RULE: &str = "react-no-hydration-mismatch";
@@ -36,16 +35,9 @@ fn branch_test(node: Node) -> Option<(Node, Vec<Node>)> {
     if and { Some((node.node("left")?, vec![node.node("right")?])) } else { None }
 }
 
-/// A regular expression literal whose value typescript-estree leaves `null` because it cannot be built.
-fn unbuildable_regex(literal: Node) -> bool {
-    let Value::Node(at) = literal.get("regex") else { return false };
-    let regex = literal.view.at(at);
-    !is_valid_regex(&regex.text("pattern").unwrap_or_default(), &regex.text("flags").unwrap_or_default())
-}
-
 fn renders_nothing(branches: &[Node]) -> bool {
     branches.iter().all(|branch| match branch.kind() {
-        "Literal" => matches!(branch.text("raw").as_deref(), Some("null" | "false")) || unbuildable_regex(*branch),
+        "Literal" => branch.is_null_value() || branch.text("raw").as_deref() == Some("false"),
         "Identifier" => name_of(Some(*branch)).as_deref() == Some("undefined"),
         _ => false,
     })

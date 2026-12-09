@@ -134,7 +134,7 @@ impl LazyRelation<'_> {
 
     /// What the method a call resolves to reads on its parameters, in the order the Java pass's map iterates.
     fn touched(&self, owner: &str, name: &str, desc: &str) -> Touches {
-        if !self.program.index.is_project(owner) {
+        if self.touches.is_empty() || !self.program.index.is_project(owner) {
             return Vec::new();
         }
         let Some((declaring, method)) = self.program.declaration(owner, name, desc) else { return Vec::new() };
