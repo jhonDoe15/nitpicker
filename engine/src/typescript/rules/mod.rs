@@ -3,6 +3,7 @@ mod api_shape;
 mod arguments;
 mod boundaries;
 mod btoa_text;
+mod halves;
 mod chunks;
 mod collections;
 mod comments;
@@ -166,11 +167,13 @@ pub struct Reported {
     pub conditions: Vec<(String, String)>,
     /// The fix and suggestions, in ESLint's units.
     pub offered: support::fixes::Offered,
+    /// The file's lone surrogate halves, when a text of the finding quotes one.
+    pub halves: Option<crate::typescript::strings::Halves>,
 }
 
 impl From<Finding> for Reported {
     fn from(finding: Finding) -> Reported {
-        Reported { finding, end: None, conditions: Vec::new(), offered: Default::default() }
+        Reported { finding, end: None, conditions: Vec::new(), offered: Default::default(), halves: None }
     }
 }
 
@@ -218,7 +221,7 @@ impl<'a> Context<'a, '_> {
     pub fn report_before_first_line(&mut self, rule: &str, message: String) {
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
         let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None };
-        self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default() });
+        self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
 
     /// Reports only if the caller answers yes to every condition, a question of policy the engine leaves to it.
@@ -248,7 +251,7 @@ impl<'a> Context<'a, '_> {
         let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
         let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None };
         let offered = support::fixes::offer(self.file.text, fixes);
-        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered });
+        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
     }
 }
 
@@ -537,8 +540,13 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
         return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));
     }
+    for reported in &mut context.findings {
+        reported.halves = halves::held(reported, file.halves);
+    }
     Some(context.findings)
 }
+
+pub use halves::written;
 
 /// A file to lint: the path to read, the path to report, and settings for this file alone.
 pub struct Listed {

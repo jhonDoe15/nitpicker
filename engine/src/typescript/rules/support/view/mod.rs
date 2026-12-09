@@ -15,7 +15,7 @@ use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 use table::{Field, NONE, NodeData, Table};
-use text::{lossy_unescape, unescape_utf16};
+use text::{kept_unescape, unescape_utf16};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Value {
@@ -30,6 +30,8 @@ pub enum Value {
 
 pub struct View {
     table: Table,
+    /// Where the file keeps a lone surrogate half that a string holds.
+    pub halves: Halves,
     /// Facts the rules work out once per file and share, one of each type.
     memos: Mutex<Vec<(TypeId, Arc<dyn Any + Send + Sync>)>>,
 }
@@ -57,7 +59,7 @@ impl View {
 
     fn finished(mut table: Table, halves: Halves) -> View {
         table.finish(halves);
-        View { table, memos: Mutex::new(Vec::new()) }
+        View { table, halves, memos: Mutex::new(Vec::new()) }
     }
 
     /// The fact of type `T` for this file: made by `make` the first time a rule asks, kept for the next ones.
@@ -96,14 +98,14 @@ impl View {
                 let raw = self.slice(start, end);
                 serde_json::from_str::<String>(&self.table.text[start as usize - 1..end as usize + 1])
                     .ok()
-                    .or_else(|| lossy_unescape(raw))
+                    .or_else(|| kept_unescape(raw, self.halves))
                     .map(Cow::Owned)
             }
             _ => None,
         }
     }
 
-    /// A string as UTF-16 code units, which keeps the lone surrogates `text` can only hold lossily.
+    /// A string as UTF-16 code units; `text` holds a lone surrogate as the file's stand-in character for it.
     pub fn utf16(&self, value: Value) -> Option<Vec<u16>> {
         let Value::Text(start, end, _) = value else { return None };
         unescape_utf16(self.slice(start, end))

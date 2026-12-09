@@ -7,6 +7,7 @@
 mod divergences;
 mod redeclarations;
 mod syntax;
+mod type_templates;
 
 use crate::typescript::ParsedFile;
 use oxc_semantic::SemanticBuilderReturn;
@@ -56,7 +57,9 @@ pub fn parsed(file: &ParsedFile) -> Verdict {
         let too_deep = file.errors.first().filter(|error| *error == crate::engine::guard::TOO_DEEP);
         return Verdict::Refused(too_deep.cloned().unwrap_or_else(|| "the parser gave up".to_string()));
     }
-    if let Some(error) = file.errors.iter().find(|error| !PLACEMENTS.contains(&error.as_str())) {
+    let type_templates = || type_templates::only_in_literal_types(file.program);
+    let allowed = |error: &&String| PLACEMENTS.contains(&error.as_str()) || error.as_str() == type_templates::BAD_ESCAPE && type_templates();
+    if let Some(error) = file.errors.iter().find(|error| !allowed(error)) {
         return Verdict::Refused(error.clone());
     }
     syntax::verdict(file.program, file.text, file.path)
