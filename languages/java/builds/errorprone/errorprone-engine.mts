@@ -110,7 +110,10 @@ function engineReport(
   const runFile = `${file}.engine-run.json`;
   writeFileSync(
     runFile,
-    JSON.stringify({ 'errorprone-only': checks.join(','), 'errorprone-may-report': remaining.join(',') }),
+    JSON.stringify({
+      'errorprone-only': checks.join(','),
+      'errorprone-may-report': remaining.join(','),
+    }),
   );
   const settings = [
     ...['--run', runFile],
@@ -120,10 +123,10 @@ function engineReport(
     ...['--jdk', javaHome],
   ];
   const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
-  const { status, stderr } = run(
-    [...listed.slice(0, -2), ...settings, ...listed.slice(-2)],
-    { binary, environment },
-  );
+  const { status, stderr } = run([...listed.slice(0, -2), ...settings, ...listed.slice(-2)], {
+    binary,
+    environment,
+  });
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
@@ -229,8 +232,11 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     excluded: excludedFile(set.head),
   };
   const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
-  const reported = rowsOf(report, selected.checks, unreportedRoots(set));
-  const found = withoutCrashed(reported, crashes, passes.unsuppressed);
+  const found = withoutCrashed(
+    rowsOf(report, selected.checks, unreportedRoots(set)),
+    crashes,
+    passes.unsuppressed,
+  );
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
@@ -238,14 +244,10 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
       joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
     ),
   });
-  const rows = keptRows(found, {
-    set,
-    plan,
-    lombokOff: passes.lombokOff,
-    excluded: passes.excluded,
-  });
   announcePlan(file, { set, plan, levels, name }, setting);
-  return engineDiagnostics(rows);
+  return engineDiagnostics(
+    keptRows(found, { set, plan, lombokOff: passes.lombokOff, excluded: passes.excluded }),
+  );
 }
 
 /**

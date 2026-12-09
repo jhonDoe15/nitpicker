@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   engineFindingOf,
@@ -7,6 +7,7 @@ import {
 } from '../../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
 import { parsedJsonc } from '../../../../../../shared/jsonc/jsonc.mts';
+import { writeLines } from '../../../../../../shared/filesystem.mts';
 import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
 import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { CUSTOM_PREFIX } from './findings.mts';
@@ -34,21 +35,6 @@ function idsOf(rules: readonly RuleHeader[]): string {
 
 function ruleArguments(ruleSources: readonly string[]): string[] {
   return ruleSources.flatMap((source) => ['--custom-rules', source]);
-}
-
-function writeLines(
-  list: string,
-  files: readonly string[],
-  lineOf: (file: string) => string,
-): void {
-  const descriptor = openSync(list, 'w');
-  try {
-    for (const file of files) {
-      writeSync(descriptor, `${lineOf(file)}\n`);
-    }
-  } finally {
-    closeSync(descriptor);
-  }
 }
 
 function failed(stderr: string): Error {
@@ -121,6 +107,10 @@ export function javaRows(pass: Pass): EngineFinding[] {
   if (run.status !== 0) {
     throw failed(run.stderr);
   }
+  return javaReportRows(out);
+}
+
+function javaReportRows(out: string): EngineFinding[] {
   const parsed = parsedJsonc(readFileSync(out, 'utf8'));
   if (parsed.kind !== 'json') {
     throw failed(`unreadable Java report: ${parsed.reason}`);

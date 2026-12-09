@@ -73,20 +73,26 @@ export function crashesOf(
   return new Map(crashes.filter(([, checks]) => checks.length > 0));
 }
 
+function crashedIn(
+  crashes: ReadonlyMap<string, readonly string[]>,
+  unsuppressed: ReadonlySet<string>,
+  quiet: boolean,
+): Set<string> {
+  return new Set(
+    [...crashes]
+      .filter(([file]) => unsuppressed.has(file) === quiet)
+      .flatMap(([, checks]) => checks),
+  );
+}
+
 /** The rows without those of a check Error Prone crashes on somewhere in the same compile pass. */
 export function withoutCrashed<Row extends { readonly rule: string; readonly file: string }>(
   rows: readonly Row[],
   crashes: ReadonlyMap<string, readonly string[]>,
   unsuppressed: ReadonlySet<string>,
 ): Row[] {
-  const crashedIn = (quiet: boolean) =>
-    new Set(
-      [...crashes]
-        .filter(([file]) => unsuppressed.has(file) === quiet)
-        .flatMap(([, checks]) => checks),
-    );
-  const main = crashedIn(false);
-  const quiet = crashedIn(true);
+  const main = crashedIn(crashes, unsuppressed, false);
+  const quiet = crashedIn(crashes, unsuppressed, true);
   return rows.filter(({ rule, file }) => !(unsuppressed.has(file) ? quiet : main).has(rule));
 }
 

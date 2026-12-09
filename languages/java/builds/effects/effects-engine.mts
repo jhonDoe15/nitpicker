@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
@@ -26,31 +26,34 @@ type EngineModule = {
   readonly output: string;
 };
 
-const LISTS = new Set(['main', 'classpath', 'dependency', 'resources']);
+const LIST_NAMES = ['main', 'classpath', 'dependency', 'resources'] as const;
+
+function optionOf(value: string): [string, string] {
+  const equals = value.indexOf('=');
+  return equals < 0 ? [value, ''] : [value.slice(0, equals), value.slice(equals + 1)];
+}
 
 function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
-  const module: EngineModule = {
-    id,
-    main: [],
-    classpath: [],
-    dependency: [],
-    resources: [],
-    options: Object.create(null) as Record<string, string>,
-    output,
-  };
+  const lists = new Map<string, string[]>(LIST_NAMES.map((name) => [name, []]));
+  const options: [string, string][] = [];
   for (const line of lines) {
     const space = line.indexOf(' ');
     const word = space < 0 ? '' : line.slice(0, space);
     const value = line.slice(space + 1);
-    if (LISTS.has(word)) {
-      module[word as 'main' | 'classpath' | 'dependency' | 'resources'].push(value);
-    } else if (word === 'option') {
-      const equals = value.indexOf('=');
-      const key = equals < 0 ? value : value.slice(0, equals);
-      module.options[key] = equals < 0 ? '' : value.slice(equals + 1);
+    lists.get(word)?.push(value);
+    if (word === 'option') {
+      options.push(optionOf(value));
     }
   }
-  return module;
+  return {
+    id,
+    main: lists.get('main') ?? [],
+    classpath: lists.get('classpath') ?? [],
+    dependency: lists.get('dependency') ?? [],
+    resources: lists.get('resources') ?? [],
+    options: Object.fromEntries(options),
+    output,
+  };
 }
 
 export function effectsRequest(modules: readonly EffectsModuleRun[]): string {
@@ -59,7 +62,7 @@ export function effectsRequest(modules: readonly EffectsModuleRun[]): string {
 
 function requireReports(modules: readonly EffectsModuleRun[]): void {
   for (const { output } of modules) {
-    if (!existsSync(output)) {
+    if (statSync(output, { throwIfNoEntry: false })?.isFile() !== true) {
       throw new Error(`it wrote no report to ${output}`);
     }
     parseJson(readFileSync(output, 'utf8'));

@@ -9,7 +9,13 @@ import {
 } from '../../rules/syntax/no-ui-framework-in-domain.mts';
 
 function withoutParentheses(node: TypeScript.Node): TypeScript.Node {
-  return ts.isParenthesizedExpression(node) ? withoutParentheses(node.expression) : node;
+  const pending = [node];
+  for (const current of pending) {
+    if (ts.isParenthesizedExpression(current)) {
+      pending.push(current.expression);
+    }
+  }
+  return pending.at(-1) ?? node;
 }
 
 function textOf(node: TypeScript.Node | undefined): string | undefined {

@@ -105,7 +105,8 @@ describe('finishGradleEffects', () => {
   it('runs the ASM pass for each module of a failed engine run, as the Gradle task would', () => {
     const { root, roots, environment } = setup();
     const passes: AsmPassRun[] = [];
-    const log = { lines: [] as string[], write: (text: string) => log.lines.push(text) };
+    const lines: string[] = [];
+    const log = { write: (text: string) => lines.push(text) };
 
     finishGradleEffects(roots.slice(0, 2), {
       environment,
@@ -136,7 +137,7 @@ describe('finishGradleEffects', () => {
         cwd: path.join(root, name),
       })),
     );
-    expect(log.lines).toEqual([
+    expect(lines).toEqual([
       'nitpicker: the engine did not run the effects rules, the ASM pass runs them: failed\n',
     ]);
     expect(readFileSync(path.join(roots[1] ?? '', 'effects.json'), 'utf8')).toBe('{"asm":true}\n');
@@ -164,7 +165,8 @@ describe('finishGradleEffects', () => {
   it('reports a module whose engine request cannot be read as unavailable and goes on', () => {
     const { roots, environment } = setup();
     const started: Started[] = [];
-    rmSync(path.join(roots[0] ?? '', 'effects-engine-input.txt'));
+    const missing = path.join(roots[0] ?? '', 'effects-engine-input.txt');
+    rmSync(missing);
 
     finishGradleEffects(roots.slice(0, 2), { environment, run: engine(started) });
 
@@ -176,7 +178,7 @@ describe('finishGradleEffects', () => {
           'unavailable',
         ),
       ),
-    ).toMatch(/ENOENT.*its rules did not run$/u);
+    ).toBe(`ENOENT: no such file or directory, open '${missing}'; its rules did not run`);
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
   });
 });

@@ -264,7 +264,7 @@ function presetInWork(
       ...engine,
       effectsDone: mavenEffectsOnEngine({
         ...engine,
-        environment: options.environment ?? process.env,
+        environment: options.environment ?? {},
         log: options.warn,
       }),
       testsSkipped: timedOut.length > 0,

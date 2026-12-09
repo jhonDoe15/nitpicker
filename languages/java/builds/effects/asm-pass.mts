@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { runJava } from '../../maven/programs/java-command.mts';
 import { compiledProgram, programSources } from '../../maven/programs/helper-programs.mts';
@@ -55,7 +56,7 @@ export function runAsmPass(run: AsmPassRun): void {
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-'));
   try {
     const input = path.join(work, 'effects-input.txt');
-    writeFileSync(input, run.lines.map((line) => `${line}\n`).join(''));
+    writeLines(input, run.lines, (line) => line);
     runJava({
       tool: EFFECTS_TOOL,
       classpath: [classes, ...run.libraries],

@@ -92,7 +92,7 @@ describe('effectsOnEngine', () => {
     expect(effectsOnEngine(modules, context, { run: writing(calls) })).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.argumentList[0]).toBe('effects');
-    expect(calls[0]?.environment).toMatchObject({ NITPICKER_JDK: context.javaHome });
+    expect(fieldOf(calls[0]?.environment, 'NITPICKER_JDK')).toBe(context.javaHome);
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
     expect(existsSync(calls[0]?.argumentList[1] ?? '')).toBe(false);
   });
