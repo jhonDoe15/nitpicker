@@ -1,0 +1,1 @@
+const Title = styled.h1`margin: 0 ${gap}px; color: ${theme.text}; border-color: #abc;`;

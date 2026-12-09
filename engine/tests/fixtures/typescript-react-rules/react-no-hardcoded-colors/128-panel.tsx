@@ -1,0 +1,1 @@
+const text = 'background-image: linear-gradient(#fff, #000)';

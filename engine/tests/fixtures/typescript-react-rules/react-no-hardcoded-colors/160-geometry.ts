@@ -1,0 +1,1 @@
+export const note = 'margin: 0; color: #fff';

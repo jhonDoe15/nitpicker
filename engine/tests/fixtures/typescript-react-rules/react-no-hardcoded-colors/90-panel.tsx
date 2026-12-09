@@ -1,0 +1,1 @@
+const color = 'lch(50% 80 30)';

@@ -155,6 +155,7 @@ describe('facts the engine rules get from the project', () => {
       'no-ui-framework-in-domain.through-shared={}',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
+      'react-single-styling-approach.approach=',
     ]);
   });
 

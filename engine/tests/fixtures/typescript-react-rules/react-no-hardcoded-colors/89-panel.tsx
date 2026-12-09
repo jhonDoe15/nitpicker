@@ -1,0 +1,1 @@
+const color = 'lab(50% 40 59.5)';

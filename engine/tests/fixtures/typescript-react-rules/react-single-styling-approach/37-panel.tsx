@@ -1,0 +1,1 @@
+export function Panel() { return <div style={{ margin: -1, inset: [0, `0`], border: { width: 1 } }} />; }

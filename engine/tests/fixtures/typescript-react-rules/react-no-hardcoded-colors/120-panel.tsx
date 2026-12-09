@@ -1,0 +1,1 @@
+const style = { color: 'red' } as React.CSSProperties;

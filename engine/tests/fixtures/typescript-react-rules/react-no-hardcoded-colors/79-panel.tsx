@@ -1,0 +1,1 @@
+const brand = { accent: '#336699cc' };

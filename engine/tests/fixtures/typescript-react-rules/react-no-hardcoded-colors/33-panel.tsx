@@ -1,0 +1,1 @@
+const text = 'see color #ff';

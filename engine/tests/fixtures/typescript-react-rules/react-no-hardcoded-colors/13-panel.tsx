@@ -1,0 +1,1 @@
+const hash = '#add'; const year = '#2024'; const id = '#bed';

@@ -1872,6 +1872,1266 @@
   124
  ],
  [
+  "react-no-hardcoded-colors/100-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal white. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  39
+ ],
+ [
+  "react-no-hardcoded-colors/100-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  42
+ ],
+ [
+  "react-no-hardcoded-colors/101-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  42,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal gray. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/101-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/102-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal grey. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/102-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/103-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  38,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal black. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/103-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/104-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rebeccapurple. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/104-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  57
+ ],
+ [
+  "react-no-hardcoded-colors/105-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  46,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/105-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/106-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal green. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  44
+ ],
+ [
+  "react-no-hardcoded-colors/106-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  47
+ ],
+ [
+  "react-no-hardcoded-colors/107-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  45,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/107-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/108-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/108-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/109-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/109-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  49,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/110-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  43,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/111-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  45,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/111-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/112-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/112-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  61
+ ],
+ [
+  "react-no-hardcoded-colors/113-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  49,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/114-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/115-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/116-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/117-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  44
+ ],
+ [
+  "react-no-hardcoded-colors/118-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  46,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  62
+ ],
+ [
+  "react-no-hardcoded-colors/119-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/120-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/121-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/122-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  26,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal gray. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/123-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  36,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  41
+ ],
+ [
+  "react-no-hardcoded-colors/123-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  44,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/124-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  27
+ ],
+ [
+  "react-no-hardcoded-colors/125-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/126-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/127-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/128-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  61
+ ],
+ [
+  "react-no-hardcoded-colors/129-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  27
+ ],
+ [
+  "react-no-hardcoded-colors/130-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  39
+ ],
+ [
+  "react-no-hardcoded-colors/131-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0 0 0 / 10%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/132-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/133-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/134-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/135-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0,0,0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/136-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #FFF. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/137-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #AbCdEf80. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/138-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal RGB(0,0,0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/139-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0,0,0,.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/140-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/141-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  19,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/142-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/143-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/144-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/145-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  51,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #12345678. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  74
+ ],
+ [
+  "react-no-hardcoded-colors/146-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(1, 2, 3). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/147-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  64,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #abc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  87
+ ],
+ [
+  "react-no-hardcoded-colors/148-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/149-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  59
+ ],
+ [
+  "react-no-hardcoded-colors/150-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #101010. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  64
+ ],
+ [
+  "react-no-hardcoded-colors/151-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  43,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  51
+ ],
+ [
+  "react-no-hardcoded-colors/152-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/153-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  58
+ ],
+ [
+  "react-no-hardcoded-colors/154-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/155-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal white. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  72
+ ],
+ [
+  "react-no-hardcoded-colors/156-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal navy. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/157-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal teal. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/158-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/159-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/160-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/161-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/162-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/163-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/164-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/165-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/166-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/167-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/168-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/169-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/170-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/171-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/172-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/173-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/174-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/175-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/176-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/177-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/178-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/179-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/180-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/181-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/190-theme.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  44,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  68,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0 0 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  80
+ ],
+ [
+  "react-no-hardcoded-colors/192-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/23-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/24-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  15,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  70
+ ],
+ [
+  "react-no-hardcoded-colors/24-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  70
+ ],
+ [
+  "react-no-hardcoded-colors/49-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  20,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/70-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/71-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #FFF. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/72-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ffff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/73-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/74-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #2024. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/75-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/76-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/77-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699cc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/78-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  24
+ ],
+ [
+  "react-no-hardcoded-colors/79-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  25,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699cc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/80-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #333. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/81-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #333. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/82-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  26,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #2024. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  15,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/84-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(255, 0, 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/85-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0,0,0,.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/86-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hsl(210 50% 40%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/87-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hsla(210, 50%, 40%, 0.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  41
+ ],
+ [
+  "react-no-hardcoded-colors/88-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hwb(210 10% 20%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/89-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal lab(50% 40 59.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/90-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal lch(50% 80 30). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/91-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal oklab(0.6 0.1 0.1). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/92-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal oklch(60% 0.2 30). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/93-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal color(display-p3 1 0 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/94-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/94-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/95-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  36,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  64
+ ],
+ [
+  "react-no-hardcoded-colors/95-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  67
+ ],
+ [
+  "react-no-hardcoded-colors/96-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  34,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/96-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/97-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  31,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/98-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  30,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/99-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/99-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  40
+ ],
+ [
   "react-no-leaked-effect-resource/33-panel.tsx",
   "nitpicker/react-no-leaked-effect-resource",
   5,
@@ -2707,5 +3967,284 @@
   "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
   4,
   26
+ ],
+ [
+  "react-single-styling-approach/04-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  78,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  83
+ ],
+ [
+  "react-single-styling-approach/09-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  72,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  77
+ ],
+ [
+  "react-single-styling-approach/36-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  55,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  60
+ ],
+ [
+  "react-single-styling-approach/36-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  63
+ ],
+ [
+  "react-single-styling-approach/37-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  100
+ ],
+ [
+  "react-single-styling-approach/38-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  72,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  86
+ ],
+ [
+  "react-single-styling-approach/39-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-single-styling-approach/39-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  87,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  101
+ ],
+ [
+  "react-single-styling-approach/40-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  93,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  107
+ ],
+ [
+  "react-single-styling-approach/41-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  85
+ ],
+ [
+  "react-single-styling-approach/42-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  82
+ ],
+ [
+  "react-single-styling-approach/43-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  71
+ ],
+ [
+  "react-single-styling-approach/44-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  73
+ ],
+ [
+  "react-single-styling-approach/45-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  83
+ ],
+ [
+  "react-single-styling-approach/46-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  68
+ ],
+ [
+  "react-single-styling-approach/47-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  74,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  105
+ ],
+ [
+  "react-single-styling-approach/48-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  78,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  92
+ ],
+ [
+  "react-single-styling-approach/49-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  77,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  95
+ ],
+ [
+  "react-single-styling-approach/50-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  77,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  98
+ ],
+ [
+  "react-single-styling-approach/51-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  79,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  97
+ ],
+ [
+  "react-single-styling-approach/52-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  86,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  104
+ ],
+ [
+  "react-single-styling-approach/53-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  83,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  118
+ ],
+ [
+  "react-single-styling-approach/54-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  99,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  116
+ ],
+ [
+  "react-single-styling-approach/55-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  87,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  105
+ ],
+ [
+  "react-single-styling-approach/56-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  57
+ ],
+ [
+  "react-single-styling-approach/57-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  41
+ ],
+ [
+  "react-single-styling-approach/58-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  39
+ ],
+ [
+  "react-single-styling-approach/59-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  38
+ ],
+ [
+  "react-single-styling-approach/60-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  39
+ ],
+ [
+  "react-single-styling-approach/61-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  30
+ ],
+ [
+  "react-single-styling-approach/62-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  37
  ]
 ]

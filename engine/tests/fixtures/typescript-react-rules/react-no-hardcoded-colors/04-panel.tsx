@@ -1,0 +1,1 @@
+const style = { color: theme.colors.text, backgroundColor: palette['surface'] };

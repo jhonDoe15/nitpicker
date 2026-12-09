@@ -1,0 +1,1 @@
+const Box = styled.div({ color: 'red', margin: 0 });

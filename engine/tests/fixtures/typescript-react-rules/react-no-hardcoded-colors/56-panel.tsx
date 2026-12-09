@@ -1,0 +1,1 @@
+const Title = styled.h1`#add:hover & { margin: 0 }`;

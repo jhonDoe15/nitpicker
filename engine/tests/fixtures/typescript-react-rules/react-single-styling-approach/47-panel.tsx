@@ -1,0 +1,1 @@
+const shared = { width: 1 }; export function Panel({ on }) { return <div style={on ? shared : undefined} />; }

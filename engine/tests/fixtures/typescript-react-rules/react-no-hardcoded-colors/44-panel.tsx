@@ -1,0 +1,1 @@
+const style = { color: 'color-mix(in srgb, var(--a), var(--b))' };
