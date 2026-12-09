@@ -1,9 +1,10 @@
 //! `type` and `subtypeOf` for TypeScript rules: the compiler's type of the node, by the name of the type, in the
 //! typed pass. A union matches when each of its members does, an intersection when one of them does, and `null`
 //! and `undefined` are left out of the type unless the rule names them.
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
+use crate::typescript::types::tables::object_flags as objects;
 use crate::typescript::types::tables::type_flags as flags;
 
 /// The primitive names, the flag of the type, and the flags of the literal types that are subtypes of it.
@@ -27,9 +28,20 @@ const DEPTH: usize = 16;
 
 pub fn matches(types: &std::cell::RefCell<Types>, node: Node, name: &str, exact: bool) -> bool {
     let mut types = types.borrow_mut();
-    let Some(found) = types.type_at(node.start(), node.end()) else { return false };
-    let found = if matches!(name, "null" | "undefined") { found } else { types.non_nullable(&found).unwrap_or(found) };
+    let Some(found) = types.type_at(node.start(), named_end(node)) else { return false };
+    let kept = matches!(name, "null" | "undefined") || found.flags & flags::ANY_OR_UNKNOWN != 0;
+    let found = if kept { found } else { types.non_nullable(&found).unwrap_or(found) };
     Wanted { name, exact }.whole(&mut types, &found, 0)
+}
+
+/// Where the node ends for the compiler: a declared name's ESTree range takes in its `?` and type annotation, which
+/// the compiler's identifier does not.
+fn named_end(node: Node) -> u32 {
+    let annotated = !matches!(node.get("typeAnnotation"), Value::Null) || node.flag("optional");
+    match node.name() {
+        Some(name) if node.is("Identifier") && annotated => node.start() + name.len() as u32,
+        _ => node.end(),
+    }
 }
 
 struct Wanted<'n> {
@@ -63,7 +75,8 @@ impl Wanted<'_> {
     }
 
     fn object(&self, types: &mut Types, kind: &Type, depth: usize) -> bool {
-        if kind.flags & flags::OBJECT == 0 || kind.symbol.is_none() {
+        let declared = objects::CLASS | objects::INTERFACE | objects::REFERENCE;
+        if kind.flags & flags::OBJECT == 0 || kind.object_flags & declared == 0 || kind.symbol.is_none() {
             return false;
         }
         if types.symbol(kind).is_some_and(|symbol| symbol.name == self.name) {

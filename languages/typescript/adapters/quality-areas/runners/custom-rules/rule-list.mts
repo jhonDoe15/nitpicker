@@ -64,6 +64,7 @@ export function listRules({
   if (problems.length > 0) {
     throw new Error(`the custom rule files have problems:\n${problems.join('\n')}`);
   }
-  checkExamples(binary, root, compiler === undefined ? { sources } : { sources, compiler });
+  const typed = compiler !== undefined && rules.some((rule) => rule.types);
+  checkExamples(binary, root, typed ? { sources, compiler } : { sources });
   return rules;
 }

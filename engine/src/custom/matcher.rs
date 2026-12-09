@@ -282,11 +282,12 @@ impl Reader<'_> {
     }
 }
 
-/// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.
+/// A TypeScript type's own name: one identifier, like `Promise` or `string`.
 fn plain(name: &str) -> bool {
     name.starts_with(|first: char| first.is_alphabetic() || first == '_' || first == '$') && name.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
 }
 
+/// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.
 fn qualified(name: &str) -> bool {
     let part = |part: &str| part.starts_with(|first: char| first.is_alphabetic() || first == '_') && part.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$');
     const PRIMITIVES: &[&str] = &["boolean", "byte", "char", "short", "int", "long", "float", "double", "void"];

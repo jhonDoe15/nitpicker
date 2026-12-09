@@ -99,8 +99,10 @@ rule runs in the typed pass on the files of the project's `tsconfig.json`, and n
 installed (`@typescript/native`); without it, each file the rule targets gets a note that the rules
 that ask for types did not run. `null` and `undefined` are left out of the node's type unless the
 rule names them, a union matches when each of its members does, and `subtypeOf: string` also takes
-string literal types. Rules without these matchers stay in the untyped pass, so they cost what they
-did. A `javascript` rule has no types.
+string literal types. Types are matched by name only, so two types of the same name in different
+modules both match, an alias of an object type does not, and a class used as a value (`const k =
+AppError`) is not an `AppError`. Rules without these matchers stay in the untyped pass, so they cost
+what they did. A `javascript` rule has no types.
 
 ## Kinds and fields
 

@@ -96,7 +96,8 @@ function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefin
     rule !== undefined
       ? `${rule} did not run on this file`
       : row.rule === '!types'
-        ? 'The custom rules that ask for types did not run on this file'
+        ? 'The custom rules that ask for types did not run on this file, which needs the ' +
+          "TypeScript 7 compiler and a tsconfig.json at the project's root that includes the file"
         : 'The custom rules did not run on this file';
   return {
     tool: analyzerName,

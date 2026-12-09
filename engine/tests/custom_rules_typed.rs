@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const RULES: &str = "custom/promise-variable,custom/app-error,custom/plain-error,custom/text-variable,custom/no-debugger";
+const RULES: &str = "custom/promise-variable,custom/app-error,custom/plain-error,custom/text-variable,custom/unknown-value,custom/no-debugger";
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -67,6 +67,8 @@ fn typed_rules_match_through_the_compiler() {
         r#"["src/values.ts","custom/plain-error",13,17,"a plain Error",13,28]"#,
         r#"["src/values.ts","custom/text-variable",14,9,"text",14,13]"#,
         r#"["src/values.ts","custom/app-error",15,9,"an application error",15,15]"#,
+        r#"["src/values.ts","custom/text-variable",20,9,"text",20,26]"#,
+        r#"["src/values.ts","custom/unknown-value",21,9,"unknown",21,24]"#,
     ];
     assert_eq!(lint(Some(&compiler)), expected);
 }

@@ -15,3 +15,10 @@ export async function run<T extends AppError>(given: T) {
   const passed = given;
   return [pending, later, mixed, failure, plain, word, passed];
 }
+
+export function more(open: unknown, loose: any) {
+  const annotated: string = "x";
+  const opened: unknown = open;
+  const klass = AppError;
+  return [annotated, opened, klass, loose];
+}

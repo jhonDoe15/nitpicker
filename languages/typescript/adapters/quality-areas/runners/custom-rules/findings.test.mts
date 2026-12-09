@@ -158,7 +158,8 @@ describe('custom rule findings', () => {
         FILE_NOT_READ_RULE,
         'c.ts',
         'descriptive',
-        'The custom rules that ask for types did not run on this file (no compiler); ' +
+        'The custom rules that ask for types did not run on this file, which needs the TypeScript 7 ' +
+          "compiler and a tsconfig.json at the project's root that includes the file (no compiler); " +
           'the other files were checked.',
       ],
     ]);

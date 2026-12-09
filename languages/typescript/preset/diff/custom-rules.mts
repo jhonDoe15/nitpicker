@@ -13,15 +13,18 @@ const RUNNER_FILES = [
   'languages/typescript/adapters/quality-areas/runners/custom-rules/engine-passes.mjs',
   'languages/typescript/adapters/quality-areas/runners/custom-rules/rule-list.mjs',
   'shared/custom-rules/findings.mjs',
+  'languages/typescript/adapters/typed-engine/compiler-binary.mjs',
+  'languages/typescript/adapters/typecheck/removed-options/typescript7-config.mjs',
   'shared/custom-rules/rule-files.mjs',
   'shared/custom-rules/rule-headers.mjs',
   'shared/engine/engine-binary.mjs',
+  'shared/head-policy.mjs',
 ];
 
 const CUSTOM_RULES_CHECK: QualityCheck = {
   name: CUSTOM_RULES_ANALYZER,
   kind: CUSTOM_RULES_ANALYZER,
-  version: '1',
+  version: '2',
   exclusions: [],
   shardWeight: 2,
   configurationFiles: RUNNER_FILES,

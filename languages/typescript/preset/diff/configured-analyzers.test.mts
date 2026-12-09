@@ -130,6 +130,6 @@ describe('custom rules analyzer', () => {
     expect(names(added)).toEqual([...names(base), 'custom-rules']);
     expect(applied(policy, added)).toBe(added);
     expect(added.at(-1)?.['requiresDependencies']).toBe(false);
-    expect(added.at(-1)?.resolveVersion?.(packageRoot)).toBe('1');
+    expect(added.at(-1)?.resolveVersion?.(packageRoot)).toBe('2');
   });
 });
