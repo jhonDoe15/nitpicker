@@ -1,4 +1,5 @@
 //! Ports of PMD's naming convention rules written in Java.
+mod java_regex;
 mod members;
 mod types;
 
@@ -40,50 +41,60 @@ thread_local! {
 
 fn whole(written: &str) -> Option<Rc<Regex>> {
     WHOLE.with(|cache| {
-        let built = || Regex::new(&format!("^(?:{})$", java_classes(written))).ok().map(Rc::new);
+        let built = || java_regex::translated(written).and_then(|rust| Regex::new(&format!("^(?:{rust})$")).ok()).map(Rc::new);
         cache.borrow_mut().entry(written.to_string()).or_insert_with(built).clone()
     })
 }
 
-/// Java's shorthand and POSIX classes are ASCII only, where the Rust engine's are Unicode.
-const CLASSES: &[(&str, &str)] = &[
-    ("w", "[0-9A-Za-z_]"),
-    ("W", "[^0-9A-Za-z_]"),
-    ("d", "[0-9]"),
-    ("D", "[^0-9]"),
-    ("s", "[ \\t\\n\\x0B\\f\\r]"),
-    ("S", "[^ \\t\\n\\x0B\\f\\r]"),
-    ("p{Lower}", "[a-z]"),
-    ("p{Upper}", "[A-Z]"),
-    ("p{Alpha}", "[a-zA-Z]"),
-    ("p{Digit}", "[0-9]"),
-    ("p{Alnum}", "[a-zA-Z0-9]"),
-    ("p{javaLowerCase}", "\\p{Ll}"),
-    ("p{javaUpperCase}", "\\p{Lu}"),
-];
-
-fn java_classes(written: &str) -> String {
-    let mut out = String::with_capacity(written.len());
-    let mut rest = written;
-    while let Some(at) = rest.find('\\') {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 1..];
-        if let Some((java, rust)) = CLASSES.iter().find(|(java, _)| after.starts_with(java)) {
-            out.push_str(rust);
-            rest = &after[java.len()..];
-        } else {
-            let next = after.chars().next().map_or(0, char::len_utf8);
-            out.push_str(&rest[at..at + 1 + next]);
-            rest = &after[next..];
-        }
-    }
-    out.push_str(rest);
-    out
+/// Why a naming rule cannot run on the engine with these properties: a pattern this port cannot match as Java does.
+pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
+    port(class)?;
+    properties
+        .filter(|(name, _)| name.ends_with("Pattern"))
+        .find(|(_, value)| whole(value).is_none())
+        .map(|(name, value)| format!("property {name} has a pattern the engine cannot match as Java does: {value}"))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::whole;
+    use super::{java_regex, whole};
+
+    fn unescaped(written: &str) -> String {
+        let mut out = String::new();
+        let mut rest = written;
+        while let Some(at) = rest.find('%') {
+            out.push_str(&rest[..at]);
+            let code = u32::from_str_radix(&rest[at + 1..at + 5], 16).expect("hex");
+            out.push(char::from_u32(code).expect("char"));
+            rest = &rest[at + 5..];
+        }
+        out + rest
+    }
+
+    /// `java.util.regex` answers for patterns and names (`Pattern.matches` on JDK 21): a pattern the port translates
+    /// must answer the same, and one it cannot translate is left to PMD.
+    #[test]
+    fn translated_patterns_match_as_java_does() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/expected/naming-regex-cases.tsv");
+        let (mut checked, mut refused, mut wrong) = (0, std::collections::BTreeSet::new(), Vec::new());
+        for line in std::fs::read_to_string(path).expect("cases").lines() {
+            let parts: Vec<String> = line.split('\t').map(unescaped).collect();
+            let [pattern, name, java] = parts.as_slice() else { panic!("bad line {line}") };
+            let Some(regex) = whole(pattern) else {
+                refused.insert(pattern.clone());
+                continue;
+            };
+            checked += 1;
+            if regex.is_match(name).expect("match") != (java == "1") {
+                wrong.push(format!("{pattern} {name:?} java={java} rust={:?}", java_regex::translated(pattern)));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        assert!(checked > 4000, "{checked}");
+        let expected = ["\\p{InGreek}+", "\\p{IsLatin}+", "\\h+", "\\v+", "\\bab\\b", "(?u)(?i)é", "(?x)a b", "(a)\\1", "(?<n>a)b", "\\cA", "\\R", "\\x{41}b", "\\0101", "[&&a]", "[\\x{41}]", "[]a]", "[a&&&&b]", "[a&&]"];
+        let unexpected: Vec<&String> = refused.iter().filter(|pattern| !expected.contains(&pattern.as_str())).collect();
+        assert!(unexpected.is_empty(), "{unexpected:?}");
+    }
 
     #[test]
     fn java_classes_are_ascii_only() {

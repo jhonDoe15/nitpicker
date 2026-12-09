@@ -149,3 +149,46 @@ class Local {
     let found = coded(&[("p/Local.java", source)], &["CloseResource"]);
     assert_eq!(found, vec![row("p/Local.java", "CloseResource", 13, "Ensure that resources like this CustomReader object are closed after use")]);
 }
+
+fn naming(pattern: &str) -> serde_json::Value {
+    let mut rules = coded_rules(&["LocalVariableNamingConventions"]);
+    rules[0]["properties"] = serde_json::json!({ "localVarPattern": { "type": "Regex", "value": pattern } });
+    rules
+}
+
+const NAMES: &str = "class N {\n    void f() {\n        int \u{e9} = 1;\n        int abc = 2;\n        int ABC = 3;\n        int \u{212a} = 4;\n        int a_b = 5;\n        int x9 = 6;\n        int _ = 7;\n    }\n}\n";
+
+fn named(pattern: &str) -> Vec<(u64, String)> {
+    let dir = temp_dir();
+    write(&dir.join("src"), &[("N.java", NAMES)]);
+    let report = run(&dir, &dir.join("src"), &naming(pattern)).expect("engine run");
+    let _ = std::fs::remove_dir_all(&dir);
+    rows(&report, &dir.join("src")).into_iter().map(|(_, _, line, message)| (line, message)).collect()
+}
+
+fn reported(pattern: &str, lines: &[(u64, &str)]) -> Vec<(u64, String)> {
+    lines.iter().map(|(line, name)| (*line, format!("The local variable name '{name}' doesn't match '{pattern}'"))).collect()
+}
+
+#[test]
+fn case_insensitive_pattern_folds_ascii_only() {
+    let pattern = "(?i)[a-z]+";
+    assert_eq!(named(pattern), reported(pattern, &[(3, "\u{e9}"), (6, "\u{212a}"), (7, "a_b"), (8, "x9")]));
+}
+
+#[test]
+fn java_only_classes_are_translated() {
+    let pattern = "[\\p{Punct}\\p{Lower}]+";
+    assert_eq!(named(pattern), reported(pattern, &[(3, "\u{e9}"), (5, "ABC"), (6, "\u{212a}"), (8, "x9")]));
+    let pattern = "\\p{IsAlphabetic}+";
+    assert_eq!(named(pattern), reported(pattern, &[(7, "a_b"), (8, "x9")]));
+}
+
+#[test]
+fn pattern_the_engine_cannot_match_as_java_leaves_the_run_to_pmd() {
+    let dir = temp_dir();
+    write(&dir.join("src"), &[("N.java", NAMES)]);
+    let status = run(&dir, &dir.join("src"), &naming("\\p{InGreek}+")).expect_err("engine refuses");
+    assert_eq!(status.code(), Some(2));
+    let _ = std::fs::remove_dir_all(&dir);
+}
