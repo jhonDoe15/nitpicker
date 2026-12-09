@@ -63,6 +63,12 @@ describe('withGuardChecks', () => {
     });
   });
 
+  it('lets Checkstyle report a file it cannot parse and go on with the rest', () => {
+    expect(withGuardChecks(config, [])).toContain(
+      '<module name="Checker">\n  <property name="haltOnException" value="false"/>',
+    );
+  });
+
   it('fails when the bundled checks have no TreeWalker', () => {
     expect(() => withGuardChecks('<module name="Checker"/>', ['checkstyle-all.xml'])).toThrow(
       new Error('nitpicker could not find TreeWalker in google_checks.xml'),

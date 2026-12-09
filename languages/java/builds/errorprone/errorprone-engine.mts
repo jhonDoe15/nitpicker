@@ -143,12 +143,18 @@ function announcePlan(file: string, planned: Planned & { name: string }, setting
   setting.log?.write(planLine(name, set, plan));
 }
 
-function everyFileRead(report: unknown): unknown {
-  const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  if (unparsed.length > 0) {
-    throw new Error(`it could not read ${unparsed[0] ?? ''}`);
-  }
-  return report;
+function unreadHandBacks(
+  report: unknown,
+  checks: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => [file, checks]));
+}
+
+function withoutFiles(
+  answers: ReadonlyMap<string, readonly string[]>,
+  files: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  return new Map([...answers].filter(([file]) => !files.has(file)));
 }
 
 type EngineSet = {
@@ -212,9 +218,8 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const { set, name, levels } = engineSet;
   const selected = engineChecksFor(set, levels);
   const remaining = remainingChecks(set, selected.checks, levels);
-  const report = everyFileRead(
-    engineReport({ file, ...set, ...selected, remaining, levels }, setting),
-  );
+  const report = engineReport({ file, ...set, ...selected, remaining, levels }, setting);
+  const unread = unreadHandBacks(report, selected.checks);
   if (changedClass(report, engineSet, setting)) {
     return [];
   }
@@ -230,9 +235,9 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     passes.unsuppressed,
   );
   const plan = sourceSetPlan(set, remaining, {
-    mayReport: mayReportOf(report),
+    mayReport: withoutFiles(mayReportOf(report), unread),
     handedBack: joinedHandBacks(
-      joinedHandBacks(handBackOf(report), recompiledHandBacks(set, found)),
+      joinedHandBacks(joinedHandBacks(handBackOf(report), unread), recompiledHandBacks(set, found)),
       joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
     ),
   });

@@ -147,6 +147,24 @@ describe('checkstyle', () => {
   it('rejects other documents', () => {
     expect(() => ingestCheckstyle('<report/>')).toThrow('<checkstyle>');
   });
+
+  it('turns an exception on a file into one descriptive processing error', () => {
+    const trace = [
+      'Got an exception - com.puppycrawl.tools.checkstyle.api.CheckstyleException: IllegalStateException',
+      ' occurred while parsing file /work/app/src/main/java/p/D.java.&#xA;&#x9;at a.B.c(B.java:1)&#xA;',
+      "Caused by: java.lang.IllegalStateException: 4:2: mismatched input '/' expecting '}'&#xA;",
+      '&#x9;at a.B.d(B.java:2)&#xA;Caused by: org.antlr.v4.runtime.InputMismatchException',
+    ].join('');
+    const xml = `<checkstyle><file name="/work/app/src/main/java/p/D.java"><error line="1" severity="error" message="${trace}" source="com.puppycrawl.tools.checkstyle.Checker"/></file></checkstyle>`;
+    const [finding] = ingestCheckstyle(xml, { root: '/work/app' }).findings;
+    expect(finding).toMatchObject({
+      rule: 'processing-error',
+      path: 'src/main/java/p/D.java',
+      classification: 'descriptive',
+      location: { line: 4, column: 3 },
+      message: `Checkstyle could not process this file, so it has no Checkstyle findings: 4:2: mismatched input '/' expecting '}'`,
+    });
+  });
 });
 
 describe('archunit', () => {

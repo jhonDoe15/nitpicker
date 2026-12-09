@@ -338,14 +338,44 @@ describe('errorProneOnEngine', () => {
     );
   });
 
-  it.each([
-    ['the engine fails', () => ({ status: 1, stdout: '', stderr: 'no types' }), 'no types'],
-    [
-      'the engine cannot read a file',
-      engineWriting({ findings: [], syntaxErrorFiles: ['/A.java'] }),
-      'it could not read /A.java',
-    ],
-  ])('leaves every check to Error Prone when %s', (_, run, reason) => {
+  it('hands only a file the engine cannot read back to Error Prone, with every check', () => {
+    const { plan, environment, source, generated, argumentFile } = setup();
+    const notes: string[] = [];
+    const findings = [
+      rowIn(source, 'SystemOut'),
+      rowIn(generated, 'SystemOut'),
+      mayReportIn(source),
+      mayReportIn(generated),
+    ];
+
+    errorProneOnEngine(plan, environment, {
+      run: engineWriting({ findings, syntaxErrorFiles: [source] }),
+      log: { write: (text: string) => notes.push(text) },
+    });
+
+    const lines = readFileSync(argumentFile, 'utf8').split('\n');
+    expect(lines.slice(lines.indexOf('--narrowed'))).toStrictEqual([
+      '--narrowed',
+      '--sources',
+      source,
+      '',
+    ]);
+    const record = listOf(planRecordsOf(plan))[0];
+    expect(fieldOf(record, 'plan')).toBe('narrowed');
+    expect(textsOf(fieldOf(record, 'checks'))).toStrictEqual(
+      [...new Set([...ON_ENGINE, ...LEFT])].toSorted(),
+    );
+    expect(notes[0]).toMatch(/^nitpicker: Error Prone compiles 1 of 2 files of main for /u);
+    expect(
+      listOf(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).map((row) =>
+        fieldOf(row, 'file'),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('leaves every check to Error Prone when the engine fails', () => {
+    const run = () => ({ status: 1, stdout: '', stderr: 'no types' });
+    const reason = 'no types';
     const { plan, environment, argumentFile } = setup();
     const before = readFileSync(argumentFile, 'utf8');
     const notes: string[] = [];

@@ -381,7 +381,9 @@ one of three plans:
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
   `the engine ran every check that can report there`.
 - **narrowed**: Error Prone compiles only the files where a remaining or handed-back check may report, with only those
-  checks on, against the build's own classes. If that compile reports an error, the runner compiles the whole source
+  checks on, against the build's own classes. A file the engine cannot read (a syntax error its parser does not
+  accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every check, and the
+  engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
   set with the same checks. Every file is compiled when the processor path brings an Error Prone check plugin other
   than NullAway. A check the project turns on under a name Error Prone does not know (a plugin may own it) stays with
   Error Prone and may report in every file.
@@ -399,8 +401,8 @@ one of three plans:
   - `it runs annotation processors and ...`: the project compiles with `-proc:none` or `-proc:only`, the build names
     no class folders to compare the classes with, or the folder the processors write sources to is missing.
   - `a class file does not match its source (<class>)`: a processor changed a class it did not only add.
-  - Any error of the engine on the source set, with its text, for example `it could not read <file>` for a file with
-    a syntax error, or the engine stopping on a source encoding it cannot decode as the JDK does.
+  - Any error of the engine on the source set, with its text, for example the engine stopping on a source encoding
+    it cannot decode as the JDK does.
 
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
 folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the

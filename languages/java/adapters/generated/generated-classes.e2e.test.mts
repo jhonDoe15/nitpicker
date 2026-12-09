@@ -13,7 +13,7 @@ describe.skipIf(!enabled)('GeneratedClasses, the class list SpotBugs analyzes', 
     rmSync(work, { recursive: true, force: true });
   });
 
-  function put(file: string, text = ''): void {
+  function put(file: string, text: string | Uint8Array = ''): void {
     mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
     writeFileSync(path.join(work, file), text);
   }
@@ -28,11 +28,15 @@ describe.skipIf(!enabled)('GeneratedClasses, the class list SpotBugs analyzes', 
       'package p\n\ndata class Fields(val a: Int)\nobject Registry\n',
     );
     put('target/generated-sources/gen/p/Mixed.java', 'package p;\npublic class Mixed {}\n');
+    put(
+      'target/generated-sources/gen/p/Latin.java',
+      Buffer.from('package p;\nclass Latin { String s = "caf\u00e9"; }\n', 'latin1'),
+    );
     put('src/main/java/p/Hand.java', 'package p;\npublic class Hand { class Inner {} }\n');
     put('src/main/java/p/Mixed$Part.java', 'package p;\nclass Mixed$Part {}\n');
     const classes = [
       ...['Api', 'Api$Inner', 'Api$Inner$1', 'Helper', 'Kind', 'Kind$1', 'Fields', 'FieldsKt'],
-      ...['Registry', 'Hand', 'Hand$Inner', 'Mixed', 'Mixed$Part', 'ApiClient'],
+      ...['Registry', 'Hand', 'Hand$Inner', 'Mixed', 'Mixed$Part', 'ApiClient', 'Latin'],
     ];
     for (const name of classes) {
       put(`target/classes/p/${name}.class`);

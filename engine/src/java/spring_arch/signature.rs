@@ -33,9 +33,19 @@ struct Reader<'a> {
     at: usize,
     /// Inside type arguments ArchUnit drops an inner class segment (`Outer<A>.Inner<B>` reads as `Outer<A, B>`).
     in_arguments: bool,
+    depth: usize,
+    nested: usize,
 }
 
-impl Reader<'_> {
+const MAX_DEPTH: usize = 64;
+const MAX_DIMENSIONS: usize = 255;
+const MAX_NESTED: usize = 320;
+
+impl<'a> Reader<'a> {
+    fn new(text: &'a str) -> Self {
+        Reader { text: text.as_bytes(), at: 0, in_arguments: false, depth: 0, nested: 0 }
+    }
+
     fn peek(&self) -> Option<u8> {
         self.text.get(self.at).copied()
     }
@@ -55,6 +65,20 @@ impl Reader<'_> {
     }
 
     fn kind(&mut self) -> Option<JType> {
+        let start = self.at;
+        while self.eat(b'[') {}
+        let dimensions = self.at - start;
+        if dimensions > MAX_DIMENSIONS || self.nested + dimensions > MAX_NESTED {
+            return None;
+        }
+        self.nested += dimensions;
+        let element = self.element();
+        self.nested -= dimensions;
+        let element = element?;
+        Some((0..dimensions).fold(element, |inner, _| JType::Array(Box::new(inner))))
+    }
+
+    fn element(&mut self) -> Option<JType> {
         let letter = self.peek()?;
         self.at += 1;
         Some(match letter {
@@ -63,7 +87,6 @@ impl Reader<'_> {
                 let name = self.until(b";");
                 self.eat(b';').then_some(JType::Variable(name))?
             }
-            b'[' => JType::Array(Box::new(self.kind()?)),
             b'B' | b'C' | b'D' | b'F' | b'I' | b'J' | b'S' | b'Z' | b'V' => JType::Primitive(char::from(letter)),
             _ => return None,
         })
@@ -90,6 +113,11 @@ impl Reader<'_> {
         if !self.eat(b'<') {
             return Some(arguments);
         }
+        if self.depth >= MAX_DEPTH || self.nested >= MAX_NESTED {
+            return None;
+        }
+        self.depth += 1;
+        self.nested += 1;
         let outer = std::mem::replace(&mut self.in_arguments, true);
         while !self.eat(b'>') {
             arguments.push(match self.peek()? {
@@ -109,6 +137,8 @@ impl Reader<'_> {
             });
         }
         self.in_arguments = outer;
+        self.depth -= 1;
+        self.nested -= 1;
         Some(arguments)
     }
 
@@ -135,11 +165,11 @@ impl Reader<'_> {
 }
 
 pub fn field(text: &str) -> Option<JType> {
-    Reader { text: text.as_bytes(), at: 0, in_arguments: false }.kind()
+    Reader::new(text).kind()
 }
 
 pub fn class(text: &str) -> Option<ClassSignature> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0, in_arguments: false };
+    let mut reader = Reader::new(text);
     let parameters = reader.parameters()?;
     let superclass = reader.kind()?;
     let mut interfaces = Vec::new();
@@ -151,7 +181,7 @@ pub fn class(text: &str) -> Option<ClassSignature> {
 
 /// A method descriptor or signature. A `throws` part after the return type is not read.
 pub fn method(text: &str) -> Option<MethodSignature> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0, in_arguments: false };
+    let mut reader = Reader::new(text);
     let parameters = reader.parameters()?;
     if !reader.eat(b'(') {
         return None;
@@ -192,6 +222,19 @@ mod tests {
         let method = method("<X:Ljava/lang/Object;>(TX;[J)V^Ljava/io/IOException;").expect("method");
         assert_eq!(method.arguments.len(), 2);
         assert_eq!(method.returns, JType::Primitive('V'));
+        assert!(field(&format!("{}I", "[".repeat(255))).is_some());
+        let deep = format!("{}Lp/A;{}", "Lp/B<".repeat(100_000), ">;".repeat(100_000));
+        let nested = std::thread::Builder::new().stack_size(1024 * 1024).spawn(move || field(&deep).is_none());
+        assert!(nested.expect("thread").join().expect("no overflow"));
+        assert!(field(&format!("{}I", "[".repeat(256))).is_none());
+        let nested = |levels: usize| format!("{}Lp/A;{}", "Lp/B<".repeat(levels), ">;".repeat(levels));
+        assert!(field(&nested(64)).is_some() && field(&nested(65)).is_none());
+        let arrays = format!("{}[I{}", "Lp/B<[".repeat(64), ">;".repeat(64));
+        assert!(field(&arrays).is_some());
+        let wide = format!("{}{}I{}", "Lp/B<".repeat(2), "[".repeat(255), ">;".repeat(2));
+        assert!(field(&wide).is_some());
+        let mixed = format!("{}I{}", format!("Lp/B<{}", "[".repeat(255)).repeat(2), ">;".repeat(2));
+        assert!(field(&mixed).is_none());
         assert!(class("<T").is_none() && class("<T:Lp/A;").is_none() && field("Lp/A<").is_none());
     }
 }
