@@ -1,9 +1,10 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
 //! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, redirections with their target (which knip ignores: file and
-//! descriptor redirections with an optional all-digit descriptor, `&>` and here-strings) and the operators `&&`,
-//! `||`, `|`, `;`, `(`, `)` and line breaks, with comments and line continuations; and simple commands of those words
-//! with leading `NAME=value` assignments. Everything else (arithmetic, process substitutions, `{name}` descriptors,
-//! here-documents, background jobs) is refused, so the caller leaves the script to knip.
+//! descriptor redirections with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body
+//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `(`, `)` and line breaks, with
+//! comments and line continuations; and simple commands of those words with leading `NAME=value` assignments.
+//! Everything else (arithmetic, process substitutions, `{name}` descriptors, background jobs) is refused, so the
+//! caller leaves the script to knip.
 use super::word;
 
 #[derive(Clone)]
@@ -82,6 +83,7 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
     }
     let chars: Vec<char> = script.chars().collect();
     let mut tokens = Vec::new();
+    let mut here_documents: Vec<(String, bool)> = Vec::new();
     let mut index = 0;
     while index < chars.len() {
         let c = chars[index];
@@ -91,6 +93,9 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
             '\n' => {
                 tokens.push(Token::Operator("\n"));
                 index += 1;
+                for (delimiter, strip) in here_documents.drain(..) {
+                    index = here_document_end(&chars, index, &delimiter, strip);
+                }
             }
             '\\' if next == Some('\n') => index += 2,
             '#' => {
@@ -119,7 +124,13 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 tokens.push(Token::Operator(";"));
                 index += 1;
             }
-            '<' if next == Some('<') && chars.get(index + 2) != Some(&'<') => return None,
+            '<' if next == Some('<') && chars.get(index + 2) != Some(&'<') => {
+                let strip = chars.get(index + 2) == Some(&'-');
+                let (delimiter, end) = here_delimiter(&chars, index + if strip { 3 } else { 2 })?;
+                here_documents.push((delimiter, strip));
+                tokens.push(Token::Redirect);
+                index = end;
+            }
             '>' | '<' => {
                 let length = match (c, next) {
                     ('<', Some('(')) | ('>', Some('(')) => return None,
@@ -191,4 +202,63 @@ fn blanks_end(chars: &[char], start: usize) -> usize {
             _ => return at,
         }
     }
+}
+
+/// The delimiter of a here-document whose `<<` or `<<-` ends before `start` and the index after it: plain characters,
+/// `\` escapes and quotes of plain characters (no `$`, backquotes or escapes inside double quotes); `None` for any
+/// other form, and when no delimiter follows.
+fn here_delimiter(chars: &[char], start: usize) -> Option<(String, usize)> {
+    let mut at = blanks_end(chars, start);
+    if chars.get(at) == Some(&'#') {
+        return None;
+    }
+    let mut delimiter = String::new();
+    let mut quoted = false;
+    while let Some(&c) = chars.get(at) {
+        match c {
+            ' ' | '\t' | '\n' | '|' | '&' | ';' | '(' | ')' | '<' | '>' => break,
+            '\'' | '"' => {
+                let close = chars[at + 1..].iter().position(|&other| other == c)? + at + 1;
+                let inner = &chars[at + 1..close];
+                if !inner.iter().all(|&c| word::plain(c) && (c == '\'' || !matches!(c, '\\' | '$' | '`'))) {
+                    return None;
+                }
+                delimiter.extend(inner);
+                quoted = true;
+                at = close + 1;
+            }
+            '\\' => {
+                let escaped = chars.get(at + 1).copied().filter(|&c| word::plain(c))?;
+                delimiter.push(escaped);
+                quoted = true;
+                at += 2;
+            }
+            '$' | '`' => return None,
+            _ if !word::plain(c) => return None,
+            _ => {
+                delimiter.push(c);
+                at += 1;
+            }
+        }
+    }
+    (quoted || !delimiter.is_empty()).then_some((delimiter, at))
+}
+
+/// The index after the body of a here-document starting at `start`: after the first line that is `delimiter` (once
+/// leading tabs are dropped when `strip`), else the end of the script.
+fn here_document_end(chars: &[char], start: usize, delimiter: &str, strip: bool) -> usize {
+    let delimiter: Vec<char> = delimiter.chars().collect();
+    let mut at = start;
+    while at < chars.len() {
+        let end = chars[at..].iter().position(|&c| c == '\n').map_or(chars.len(), |offset| at + offset);
+        let mut line = at;
+        if strip {
+            line += chars[at..end].iter().take_while(|&&c| c == '\t').count();
+        }
+        at = (end + 1).min(chars.len());
+        if chars[line..end] == delimiter[..] {
+            break;
+        }
+    }
+    at
 }

@@ -89,7 +89,7 @@ fn brace_end(chars: &[char], start: usize) -> Option<usize> {
     Some(start + 1)
 }
 
-fn plain(c: char) -> bool {
+pub(super) fn plain(c: char) -> bool {
     !c.is_control() && c != '\u{feff}'
 }
 

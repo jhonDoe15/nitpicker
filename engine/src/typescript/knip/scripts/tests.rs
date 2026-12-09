@@ -316,11 +316,13 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
 }
 
 #[test]
-fn reads_redirections_like_knip() {
+fn reads_redirections_and_here_documents_like_knip() {
     let script = concat!(
         "tsc -p a.json 2>&1 | tee log >&2 && vite build &>/dev/null\n",
         "eslint . >| report.txt 2>/dev/null; jest <<< \"$(rimraf x)\"\n",
-        "node 3<in > out && cat <&3 | prettier --check",
+        "node <<-'EOF' > out\n\tnode inside.js\n\tEOF\n",
+        "cat <<EOF 3<in | prettier --check\n$(tsx gen.ts)\nEOF\n",
+        "mocha a.js",
     );
     let answer = scripts(json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
@@ -335,6 +337,8 @@ fn reads_redirections_like_knip() {
             "binary:\"node\"",
             "binary:\"cat\"",
             "binary:\"prettier\"",
+            "binary:\"mocha\"",
+            "entry:\"a.js\"",
         ]
     );
     for refused in [
@@ -344,7 +348,12 @@ fn reads_redirections_like_knip() {
         "a >",
         "a 2> #x",
         "a |& b",
-        "cat <<EOF\nb\nEOF",
+        "cat <<",
+        "cat << #x",
+        "cat <<$X\nb\n$X",
+        "cat <<`x`\nb",
+        "cat <<\"E$F\"\nb",
+        "cat <<'E\nb",
     ] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
