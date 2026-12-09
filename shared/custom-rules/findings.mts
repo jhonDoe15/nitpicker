@@ -14,7 +14,11 @@ export type Finding = {
   readonly identity: string;
   readonly message: string;
   readonly classification: string;
-  readonly location?: { readonly line: number; readonly column?: number; readonly endLine?: number };
+  readonly location?: {
+    readonly line: number;
+    readonly column?: number;
+    readonly endLine?: number;
+  };
   readonly labels?: string[];
 };
 const IDENTITY_HASH_LENGTH = 16;
@@ -43,8 +47,12 @@ function reportedText(lines: readonly string[], row: EngineFinding): string {
   if (!row.file.endsWith('.java')) {
     return spannedText(lines, row);
   }
-  const end = row.end?.line === row.line ? row.end : { line: row.line, column: Number.POSITIVE_INFINITY };
-  return spannedText(lines, { ...row, end: { line: row.line, column: Math.max(end.column, row.column) } });
+  const end =
+    row.end?.line === row.line ? row.end : { line: row.line, column: Number.POSITIVE_INFINITY };
+  return spannedText(lines, {
+    ...row,
+    end: { line: row.line, column: Math.max(end.column, row.column) },
+  });
 }
 
 function identityOf(lines: readonly string[], row: EngineFinding): string {

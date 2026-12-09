@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
-import { customFindings, FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
+import {
+  customFindings,
+  FILE_NOT_READ_RULE,
+} from '../../../../../../shared/custom-rules/findings.mts';
 import { problemOf } from './rule-list.mts';
 import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 
@@ -33,7 +36,11 @@ const NO_DEBUGGER: RuleHeader = {
 };
 const RULES: readonly RuleHeader[] = [NO_EVAL, NO_DEBUGGER];
 
-function findingsOf(text: string, rows: Parameters<typeof customFindings>[1]['rows'], file = 'a.ts') {
+function findingsOf(
+  text: string,
+  rows: Parameters<typeof customFindings>[1]['rows'],
+  file = 'a.ts',
+) {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-findings-'));
   roots.push(root);
   writeFileSync(path.join(root, file), text);
@@ -241,5 +248,4 @@ describe('custom rule findings', () => {
       ]),
     ).toThrow(/^the engine reported \.\.\/a\.ts, which is outside the project /u);
   });
-
 });

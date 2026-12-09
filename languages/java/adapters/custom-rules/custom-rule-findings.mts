@@ -5,12 +5,7 @@ import { javaReportRows } from '../../../../shared/custom-rules/java-rows.mts';
 import { ruleHeaderOf } from '../../../../shared/custom-rules/rule-headers.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
 import type { EngineFinding } from '../../../../shared/engine/engine-rows.mts';
-import {
-  fieldOf,
-  listOf,
-  optionalText,
-  parseJson,
-} from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
 import {
   CUSTOM_RULES_REPORT,
   CUSTOM_RULES_RUN,
@@ -44,7 +39,11 @@ function failed(reason: string): Finding {
 }
 
 /** The findings of the project's `java` custom rules that the module's lint step ran, if it ran any. */
-export function readCustomRuleFindings({ reportRoot, projectRoot, roots }: ModuleReport): Finding[] {
+export function readCustomRuleFindings({
+  reportRoot,
+  projectRoot,
+  roots,
+}: ModuleReport): Finding[] {
   const ran = path.join(reportRoot, CUSTOM_RULES_RUN);
   if (!existsSync(ran)) {
     return [];

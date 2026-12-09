@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { useProjects } from '../../../../core/init/test-support/projects.mts';
+import { useProjects } from '../../../../../core/init/test-support/projects.mts';
 import { dependencyVersionNotices } from './version-notices.mts';
 
 const project = useProjects();
