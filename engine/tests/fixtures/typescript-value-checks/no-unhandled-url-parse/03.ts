@@ -1,0 +1,1 @@
+export function round(text: string) { return decodeURIComponent(encodeURIComponent(text)); }

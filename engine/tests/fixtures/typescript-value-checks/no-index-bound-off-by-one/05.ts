@@ -1,0 +1,1 @@
+function sub(text, end) { if (end > text.length) { return ""; } return text.slice(0, end); }

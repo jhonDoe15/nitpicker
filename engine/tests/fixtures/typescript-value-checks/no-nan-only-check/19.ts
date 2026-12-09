@@ -1,0 +1,1 @@
+const n = Number(text); if (isNaN(n)) { throw new Error("bad"); }

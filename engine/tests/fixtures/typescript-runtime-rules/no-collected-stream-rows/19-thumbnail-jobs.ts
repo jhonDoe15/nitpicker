@@ -1,0 +1,1 @@
+async function f(walk) { const files: string[] = []; for await (const entry of walk(root)) { if (entry.isFile()) { files.push(entry.path); } } return files.length; }

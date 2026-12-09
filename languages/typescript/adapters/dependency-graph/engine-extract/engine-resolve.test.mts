@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, isPlainObject } from '../../../../../shared/values/readers.mts';
 import { ENGINE_SWITCH, engineExtraction } from './engine-dependencies.mts';
 import { bareLookupLikeEngine, bareNamesFor } from './bare-names.mts';
 
@@ -50,7 +50,12 @@ const FILES: Readonly<Record<string, string>> = {
   'src/mapped/one.tsx': '',
   'src/mapped/two/index.ts': '',
   'tsconfig.paths.json': JSON.stringify({
-    compilerOptions: { baseUrl: '.', paths: { 'mapped/*': ['src/mapped/*'] } },
+    compilerOptions: {
+      baseUrl: '.',
+      paths: { 'mapped/*': ['src/mapped/*'] },
+      types: [],
+      lib: ['ES2022'],
+    },
   }),
   'node_modules/pkg/package.json': '{"main":"dist/entry"}',
   'node_modules/pkg/dist/entry.js': '',
@@ -100,7 +105,7 @@ async function resolveOptions(
     await import(new URL('main/resolve-options/normalize.mjs', CRUISER).href),
     'default',
   );
-  const options = await normalize(
+  const options: unknown = await normalize(
     {},
     {
       preserveSymlinks: true,
@@ -109,7 +114,7 @@ async function resolveOptions(
     },
     baseUrl === undefined ? {} : { options: { baseUrl } },
   );
-  return { ...Object(options) };
+  return isPlainObject(options) ? { ...options } : {};
 }
 
 async function cruiserResolve(options: Record<string, unknown>, name: string): Promise<string> {
@@ -133,15 +138,10 @@ describe('relative name resolution on the engine', () => {
 
       expect([...(answers?.resolved.keys() ?? [])].sort()).toEqual([...ANSWERED].sort());
       expect([...(answers?.missing ?? [])].sort()).toEqual(['./e.js', './missing']);
-      const failures = await Promise.all(
-        ['./e.js', './missing'].map(async (name) =>
-          cruiserResolve(options, name).then(
-            () => 'resolved',
-            () => 'failed',
-          ),
-        ),
+      await expect(cruiserResolve(options, './e.js')).rejects.toThrow(/Can't resolve '\.\/e\.js'/u);
+      await expect(cruiserResolve(options, './missing')).rejects.toThrow(
+        /Can't resolve '\.\/missing'/u,
       );
-      expect(failures).toEqual(['failed', 'failed']);
       const matches = await Promise.all(
         ANSWERED.map(async (name) => [name, await cruiserResolve(options, name)] as const),
       );
@@ -166,7 +166,7 @@ describe('bare name resolution on the engine', () => {
       expect(bareLookupLikeEngine(options, bare)).toBe(true);
       expect([...(answers?.resolved.keys() ?? [])].sort()).toEqual([...BARE_ANSWERED].sort());
       expect([...(answers?.missing ?? [])]).toEqual(['absent']);
-      await expect(cruiserResolve(options, 'absent')).rejects.toThrow();
+      await expect(cruiserResolve(options, 'absent')).rejects.toThrow(/Can't resolve 'absent'/u);
       const matches = await Promise.all(
         BARE_ANSWERED.map(async (name) => [name, await cruiserResolve(options, name)] as const),
       );

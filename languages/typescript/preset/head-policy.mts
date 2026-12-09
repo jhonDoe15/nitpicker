@@ -23,6 +23,7 @@ import {
 } from './typed/head-policy-views.mts';
 import { resolveHeadPolicy as resolveSharedPolicy } from '../../../shared/head-policy.mts';
 import { hasField, isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
+import { omitted } from '../../../shared/config.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { projectConfigTools } from './project-tools/project-config-files.mts';
 import { headCapturedFacts, withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
@@ -36,7 +37,6 @@ import type {
   ToolSettingsMap,
 } from './typed/head-policy-types.mts';
 
-type Fields = Readonly<Record<string, unknown>>;
 type ToolRecord = Record<string, ToolSettings | undefined>;
 type FileMatcher = (file: string) => boolean;
 
@@ -162,10 +162,6 @@ const SCOPE_FACTS = [
   ['i18n', ['enabled']],
 ] as const;
 
-function withoutKeys(source: ToolSettings, keys: readonly string[]): Fields {
-  return Object.fromEntries(Object.entries(source).filter(([key]) => !keys.includes(key)));
-}
-
 const HEAD_TOOL_FACTS = [
   ['prettier', ['projectConfigDigest']],
   ['eslint', ['projectConfigFile', 'projectConfigDigest', 'projectConfigMissing']],
@@ -180,7 +176,7 @@ function headToolFacts(policy: HeadPolicyFile, headPolicy: HeadPolicyFile): Head
     const current = tools[tool];
     if (current !== undefined && usesProjectConfig(current.precedence ?? [])) {
       tools[tool] = {
-        ...withoutKeys(current, keys),
+        ...omitted(current, keys),
         ...picked(headPolicy.tools?.[tool] ?? {}, keys),
       };
     }

@@ -983,6 +983,11 @@
 ["redundantnull/Unmarked.java", 18, 5],
 ["redundantnull/package-info.java", 4, 11],
 ["redundantnull/plain/Plain.java", 16, 5],
+["refactorswitch/ArrowFixes.java", 123, 5],
+["refactorswitch/AssignDeclared.java", 214, 5],
+["refactorswitch/HoistedLocals.java", 258, 5],
+["refactorswitch/NullCases.java", 138, 5],
+["refactorswitch/ReviewCases.java", 149, 5],
 ["rx/Completable.java", 9, 5],
 ["rx/Observable.java", 9, 5],
 ["rx/Single.java", 9, 5],
@@ -1336,7 +1341,10 @@
 ["org/joda/time/S18InsideJoda.java", 13, 20],
 ["rapi/Lib.java", 122, 10],
 ["rapi/use/Calls.java", 207, 9],
+["refactorswitch/ArrowFixes.java", 123, 63],
 ["refactorswitch/AssignArrows.java", 25, 18],
+["refactorswitch/AssignDeclared.java", 184, 15],
+["refactorswitch/HoistedLocals.java", 238, 34],
 ["refactorswitch/Loops.java", 24, 20],
 ["refactorswitch/NearExpressions.java", 12, 11],
 ["refactorswitch/NearJumps.java", 40, 24],
@@ -1345,6 +1353,7 @@
 ["refactorswitch/NearTargets.java", 46, 24],
 ["refactorswitch/Patterns.java", 29, 42],
 ["refactorswitch/ReturnArrows.java", 32, 14],
+["refactorswitch/ReviewCases.java", 138, 20],
 ["refeq/Receivers.java", 81, 15]
 ]},
 "14": {
@@ -1373,6 +1382,7 @@
 ["e/S26GuardedByGaps.java", 141, 45],
 ["e/S40RevP.java", 31, 89],
 ["e/S9Binary.java", 64, 34],
-["nullflow/EqualsNull.java", 129, 19]
+["nullflow/EqualsNull.java", 129, 19],
+["refactorswitch/ReviewCases.java", 33, 34]
 ]}
 }

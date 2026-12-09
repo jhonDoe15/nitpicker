@@ -1,0 +1,1 @@
+const SIZE = 20; await Promise.all(urls.slice(i, i + SIZE).map((url) => fetch(url)));

@@ -1,0 +1,1 @@
+export function run(executor) { return new Promise(executor); }

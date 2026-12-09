@@ -1,0 +1,1 @@
+export const run = (ms) => globalThis.Promise.race([sendPayment(), new globalThis.Promise((_, reject) => window.setTimeout(reject, ms))]);

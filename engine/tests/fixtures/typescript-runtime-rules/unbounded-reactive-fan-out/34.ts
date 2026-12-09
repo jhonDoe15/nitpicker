@@ -1,0 +1,1 @@
+from(ids).pipe(mergeMap((id) => from(fetch(id))));

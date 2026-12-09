@@ -108,8 +108,8 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
         labels: undefined,
       },
     ]);
-    expect(textOf(fieldOf(findings[0], 'message'))).toContain(
-      "axios.create({ baseURL: '/b' }) has no timeout",
+    expect(textOf(fieldOf(findings[0], 'message'))).toBe(
+      "axios.create({ baseURL: '/b' }) has no timeout, so a request can hang forever.",
     );
   });
 

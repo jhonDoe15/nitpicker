@@ -1,0 +1,1 @@
+function f(target, targetType) { if (!target) throw new Error('targetType and target must be set'); }

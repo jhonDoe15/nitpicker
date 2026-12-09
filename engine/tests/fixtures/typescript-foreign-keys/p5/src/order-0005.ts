@@ -1,0 +1,2 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryColumn, Unique, ViewEntity } from 'typeorm';
+@Entity() class Line { @PrimaryColumn() orderId: number; @ManyToOne(() => Order) order: Order; }

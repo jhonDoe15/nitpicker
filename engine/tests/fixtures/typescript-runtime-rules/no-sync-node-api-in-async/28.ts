@@ -1,0 +1,1 @@
+import * as fs from "fs"; export const save = async (path, data) => { fs.writeFileSync("a.txt", data); };

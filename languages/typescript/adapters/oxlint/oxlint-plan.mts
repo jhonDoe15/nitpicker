@@ -10,6 +10,7 @@ import { parsedTsconfig } from '../../preset/modules/tsconfig-files.mts';
 import { isInvokedModule } from '../typed/static-checks.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
+import { omitted } from '../../../../shared/config.mts';
 import { configResolver } from './plan/configs/config-resolver.mts';
 import { hasDecoratorNode } from './plan/decorated-files.mts';
 
@@ -143,16 +144,12 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   addRuleMessages(plan.ruleMessages, config, rules);
   const derived: Derived = {
     plain: keyed(plain),
-    decorated: keyed({ ...plain, rules: withoutRules(rules, metadataRules) }),
+    decorated: keyed({ ...plain, rules: omitted(rules, metadataRules) }),
     metadataRules,
     noInlineConfig: fieldOf(fieldOf(config, 'linterOptions'), 'noInlineConfig') === true,
   };
   plan.derived.set(key, derived);
   return derived;
-}
-
-function withoutRules(rules: Settings, dropped: readonly string[]): Settings {
-  return Object.fromEntries(Object.entries(rules).filter(([ruleId]) => !dropped.includes(ruleId)));
 }
 
 function keyed(settings: GroupSettings): KeyedSettings {

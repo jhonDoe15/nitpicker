@@ -1,0 +1,1 @@
+import { existsSync } from "node:fs"; export async function has(p) { return existsSync(p); }

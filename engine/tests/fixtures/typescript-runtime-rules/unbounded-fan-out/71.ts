@@ -1,0 +1,1 @@
+const P = Promise; await P.all(urls.map((url) => fetch(url)));

@@ -1,0 +1,1 @@
+export async function drain(workers: number, next: () => string) { const pool = []; for (let i = 0; i < workers; i++) { pool.push(fetch(next())); } await Promise.all(pool); }

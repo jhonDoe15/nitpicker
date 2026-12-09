@@ -1,0 +1,1 @@
+export function settle(task) { return new Promise((resolve, reject) => { task.catch((error) => resolve(null)).finally(() => reject(new Error("x"))); }); }

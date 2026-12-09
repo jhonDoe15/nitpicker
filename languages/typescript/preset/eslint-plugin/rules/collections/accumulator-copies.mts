@@ -11,21 +11,22 @@ export type AccumulatorCopy = {
   readonly copy: string;
 };
 
+function constDeclarators(statement: TSESTree.Statement): readonly TSESTree.VariableDeclarator[] {
+  return statement.type === AST_NODE_TYPES.VariableDeclaration && statement.kind === 'const'
+    ? statement.declarations
+    : [];
+}
+
 function aliasesOf(reducer: FunctionNode, accumulator: string): ReadonlySet<string> {
   const names = new Set([accumulator]);
   const body = reducer.body.type === AST_NODE_TYPES.BlockStatement ? reducer.body.body : [];
-  for (const statement of body) {
-    if (statement.type !== AST_NODE_TYPES.VariableDeclaration || statement.kind !== 'const') {
-      continue;
-    }
-    for (const { id, init } of statement.declarations) {
-      if (
-        id.type === AST_NODE_TYPES.Identifier &&
-        init?.type === AST_NODE_TYPES.Identifier &&
-        names.has(init.name)
-      ) {
-        names.add(id.name);
-      }
+  for (const { id, init } of body.flatMap(constDeclarators)) {
+    if (
+      id.type === AST_NODE_TYPES.Identifier &&
+      init?.type === AST_NODE_TYPES.Identifier &&
+      names.has(init.name)
+    ) {
+      names.add(id.name);
     }
   }
   return names;

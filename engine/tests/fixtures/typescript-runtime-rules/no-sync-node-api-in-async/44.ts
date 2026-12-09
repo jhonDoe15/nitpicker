@@ -1,0 +1,1 @@
+import { readdirSync, statSync } from "node:fs"; export async function dirs(root) { return readdirSync(root).filter((name) => statSync(root + name).isDirectory()); }

@@ -1,0 +1,1 @@
+function run(task) { const start = Date.now(); task(); const elapsed = Date.now() - start; if (elapsed > 1000) { warn(); } }

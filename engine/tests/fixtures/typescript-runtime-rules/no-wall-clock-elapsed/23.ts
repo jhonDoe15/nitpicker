@@ -1,0 +1,1 @@
+function age(user) { return Date.now() - user.createdAt > 1000; }

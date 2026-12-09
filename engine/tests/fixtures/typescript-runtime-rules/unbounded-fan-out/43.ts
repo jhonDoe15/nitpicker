@@ -1,0 +1,1 @@
+import pLimit from "p-limit"; class Loader { limit = pLimit(4); all(urls) { return Promise.all(urls.map((url) => this.limit(() => fetch(url)))); } }

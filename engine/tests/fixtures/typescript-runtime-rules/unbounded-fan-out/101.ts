@@ -1,0 +1,1 @@
+await Promise.all(Object.keys(table).map((key) => fetch(key)));

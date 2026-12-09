@@ -1,0 +1,1 @@
+import Redis from "ioredis"; const redis = new Redis(); await Promise.all(keys.map((key) => redis.get(key)));

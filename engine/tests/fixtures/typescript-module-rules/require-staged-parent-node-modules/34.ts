@@ -1,0 +1,2 @@
+function run() { const stage = mkdtempSync(path.join(tmpdir(), 'stage-')); for (const entry of readdirSync(projectRoot)) {
+  symlinkSync(path.join(projectRoot, entry), path.join(stage, entry)); } spawnSync(tool, ['--tsconfig', path.join(stage, 'tsconfig.json')]); }

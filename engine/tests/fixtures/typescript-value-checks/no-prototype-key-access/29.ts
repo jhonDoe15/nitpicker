@@ -1,0 +1,1 @@
+for (const key of Object.keys(source)) { target[key] = merge(target[key], source[key]); }

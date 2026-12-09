@@ -1,0 +1,1 @@
+function f(source) { JSON.parse(x); return source.match(/\bcase\b/g); }

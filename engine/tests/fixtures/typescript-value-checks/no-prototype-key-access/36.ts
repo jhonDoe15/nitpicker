@@ -1,0 +1,1 @@
+const walk = (a: Rec, b: Rec) => { for (const key in b) { a[key] = walk(a[key], b[key]); } };

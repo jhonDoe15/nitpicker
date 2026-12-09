@@ -1,0 +1,1 @@
+function run() { const start = Date.now(); return start; }

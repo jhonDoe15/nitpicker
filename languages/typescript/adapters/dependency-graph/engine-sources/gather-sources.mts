@@ -12,11 +12,19 @@ type Root = { readonly path: string; readonly prefix: string };
 type Request = {
   readonly roots: readonly Root[];
   readonly skip: readonly string[];
-  readonly includeOnly: string | null;
+  readonly includeOnly?: string;
   readonly extensions: readonly string[];
 };
 
 export type SourceOptions = Readonly<Record<string, unknown>>;
+
+export type SourceInputs = {
+  readonly fileAndDirectoryArray: unknown;
+  readonly options: SourceOptions;
+  readonly extensions: readonly string[];
+};
+
+type PathKind = { readonly kind: 'directory' | 'file' | 'unreadable' };
 
 const TIME_LIMIT_MS = 10 * 60 * 1000;
 const GLOB_CHARACTERS = /[!()*+?@[\\\]{}]/u;
@@ -30,16 +38,27 @@ function patternOf(options: SourceOptions, name: string): string | undefined {
 function compiles(pattern: string): boolean {
   try {
     return new RegExp(pattern) instanceof RegExp;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
   }
 }
 
-function isDirectory(file: string): boolean | undefined {
+function pathKind(file: string): PathKind {
   try {
-    return statSync(file).isDirectory();
+    return { kind: statSync(file).isDirectory() ? 'directory' : 'file' };
   } catch {
-    return undefined;
+    return { kind: 'unreadable' };
+  }
+}
+
+function parsedAnswer(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return { fallback: `the engine answer is not JSON: ${String(error)}` };
   }
 }
 
@@ -59,13 +78,13 @@ function splitInputs(inputs: readonly string[], baseDirectory: string): Split | 
 
   for (const input of inputs.map((entry) => path.normalize(entry))) {
     const onDisk = path.join(baseDirectory, input);
-    const directory = isDirectory(onDisk);
+    const { kind } = pathKind(onDisk);
 
-    if (directory === undefined) {
+    if (kind === 'unreadable') {
       return undefined;
     }
 
-    if (directory) {
+    if (kind === 'directory') {
       split.roots.push({ path: path.resolve(onDisk), prefix: path.join(input, '-').slice(0, -1) });
     } else {
       split.files.push(input);
@@ -100,9 +119,19 @@ function walked(request: Request, binary: string): unknown {
       );
     }
 
-    return JSON.parse(readFileSync(out, 'utf8'));
+    return parsedAnswer(readFileSync(out, 'utf8'));
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function answerOf(request: Request, binary: string, environment: Environment): unknown {
+  try {
+    return walked(request, binary);
+  } catch (error) {
+    checkNotRequired(environment, String(error));
+
+    return { fallback: String(error) };
   }
 }
 
@@ -119,16 +148,7 @@ function walkedFiles(request: Request, environment: Environment): string[] | und
     return undefined;
   }
 
-  let answer: unknown;
-
-  try {
-    answer = walked(request, binary);
-  } catch (error) {
-    checkNotRequired(environment, String(error));
-
-    return undefined;
-  }
-
+  const answer = answerOf(request, binary, environment);
   const files = fieldOf(answer, 'files');
 
   if (!Array.isArray(files)) {
@@ -149,9 +169,7 @@ function walkedFiles(request: Request, environment: Environment): string[] | und
  * this Node.js does not compile), so dependency-cruiser gathers them.
  */
 export function engineSources(
-  fileAndDirectoryArray: unknown,
-  options: SourceOptions,
-  extensions: readonly string[],
+  { fileAndDirectoryArray, options, extensions }: SourceInputs,
   environment: Environment,
 ): string[] | undefined {
   const inputs = plainInputs(fileAndDirectoryArray);
@@ -180,12 +198,7 @@ export function engineSources(
   }
 
   const files = walkedFiles(
-    {
-      roots: split.roots,
-      skip,
-      includeOnly: includeOnly ?? null,
-      extensions,
-    },
+    { roots: split.roots, skip, ...(includeOnly === undefined ? {} : { includeOnly }), extensions },
     environment,
   );
 

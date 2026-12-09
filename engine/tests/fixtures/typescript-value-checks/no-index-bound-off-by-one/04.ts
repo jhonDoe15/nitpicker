@@ -1,0 +1,1 @@
+function insert(list, index, item) { if (index < 0 || index > list.length) { return; } list[index] = item; }

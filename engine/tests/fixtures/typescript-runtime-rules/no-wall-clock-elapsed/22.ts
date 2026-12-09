@@ -1,0 +1,1 @@
+function expired(token) { const now = Date.now(); return token.expiresAt - now < 0; }

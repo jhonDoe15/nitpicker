@@ -1,0 +1,1 @@
+await Promise.all(urls.map((url) => response.headers.get(url)));

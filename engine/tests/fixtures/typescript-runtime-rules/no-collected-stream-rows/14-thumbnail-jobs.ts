@@ -1,0 +1,1 @@
+async function f(repo) { const out = []; for (const a of repo.list()) { out.push(a); } return out; }

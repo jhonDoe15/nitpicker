@@ -85,11 +85,15 @@ function isTypeParameter(type: TypeScript.Type): boolean {
   return (type.flags & ts.TypeFlags.TypeParameter) !== 0;
 }
 
+type PartCheck = {
+  readonly split: (type: TypeScript.Type) => readonly TypeScript.Type[] | undefined;
+  readonly accepts: (type: TypeScript.Type) => boolean;
+};
+
 export function everyResolvedPart(
   checker: TypeScript.TypeChecker,
   type: TypeScript.Type,
-  split: (type: TypeScript.Type) => readonly TypeScript.Type[] | undefined,
-  accepts: (type: TypeScript.Type) => boolean,
+  { split, accepts }: PartCheck,
 ): boolean {
   const pending = [type];
   for (const part of pending) {

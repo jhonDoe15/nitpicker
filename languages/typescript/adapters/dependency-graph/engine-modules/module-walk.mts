@@ -247,8 +247,10 @@ function assembled(inputs: CruiserInputs, parts: CruiserParts): Module[] {
   parts.clearCaches();
   forgetEngineExtraction();
   const sources = (
-    engineSources(fileAndDirectoryArray, cruiseOptions, scannableExtensions, parts.environment) ??
-    parts.gather(fileAndDirectoryArray, cruiseOptions)
+    engineSources(
+      { fileAndDirectoryArray, options: cruiseOptions, extensions: scannableExtensions },
+      parts.environment,
+    ) ?? parts.gather(fileAndDirectoryArray, cruiseOptions)
   ).map(String);
 
   const lookups = {

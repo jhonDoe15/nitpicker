@@ -1,0 +1,1 @@
+import fs from "fs"; const { readFileSync } = fs; export async function load(path) { return readFileSync(path); }

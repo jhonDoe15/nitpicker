@@ -1,0 +1,1 @@
+export function send(urgent: boolean) { const inner = (flag: boolean) => { if (flag) { run(); } }; return inner; }

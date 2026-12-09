@@ -1,0 +1,1 @@
+export const sum = (items) => new Promise((resolve) => { resolve(items.map((item) => item * 2)); });

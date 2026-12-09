@@ -1,0 +1,1 @@
+export const run = (ms) => Promise.race([sendPayment(), new Promise((_, reject) => setTimeout(reject, ms))]);

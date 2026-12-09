@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function parse(source) { return ts.createSourceFile('repl.ts', source, target); }

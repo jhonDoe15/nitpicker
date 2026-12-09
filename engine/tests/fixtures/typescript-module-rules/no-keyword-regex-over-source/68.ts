@@ -1,0 +1,1 @@
+fs.readFileSync(path.join(dir, 'a.ts'), 'utf8').match(/\bcase\b/g);

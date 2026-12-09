@@ -4,29 +4,22 @@ import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { PlanGroup } from './oxlint-shapes.mts';
 
 const FALLBACK_VERSION = '19.3.0';
-const SEMVER =
-  /^[v^~<>=]*?(\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+))?(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?)?)?$/iu;
+const PRERELEASE = String.raw`(?:-([\da-z-]+(?:\.[\da-z-]+)*))?`;
+const BUILD = String.raw`(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?`;
+const SEMVER = new RegExp(
+  String.raw`^[v^~<>=]*(\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+)(?:\.([x*]|\d+))?${PRERELEASE}${BUILD})?)?$`,
+  'iu',
+);
+const REACT_18 = [18, 0, 0, 0];
 const WILDCARDS = new Set(['*', 'x', 'X']);
 const STRINGS_RENDER = 'react-x/no-leaked-conditional-rendering.strings-allowed';
 
-const detected = new Map<string, string>();
-
-function detectedVersion(projectRoot: string): string {
-  const known = detected.get(projectRoot);
-  if (known !== undefined) {
-    return known;
-  }
-  const version = requiredVersion(projectRoot);
-  detected.set(projectRoot, version);
-  return version;
-}
-
-function requiredVersion(projectRoot: string): string {
+function installedVersion(projectRoot: string): { readonly version: string } {
   try {
     const version = fieldOf(createRequire(`${projectRoot}${path.sep}`)('react'), 'version');
-    return typeof version === 'string' ? version : FALLBACK_VERSION;
+    return { version: typeof version === 'string' ? version : FALLBACK_VERSION };
   } catch {
-    return FALLBACK_VERSION;
+    return { version: FALLBACK_VERSION };
   }
 }
 
@@ -34,7 +27,7 @@ function reactVersion(group: PlanGroup, projectRoot: string): string {
   const version = fieldOf(fieldOf(group.settings, 'react-x'), 'version');
   return typeof version === 'string' && version !== '' && version !== 'detect'
     ? version
-    : detectedVersion(projectRoot);
+    : installedVersion(projectRoot).version;
 }
 
 function isBefore18(version: string): boolean {
@@ -42,8 +35,8 @@ function isBefore18(version: string): boolean {
   if (found === null) {
     return false;
   }
-  const segments = found.slice(1, 5);
-  for (const [index, target] of [18, 0, 0, 0].entries()) {
+  const segments = found.slice(1, 1 + REACT_18.length);
+  for (const [index, target] of REACT_18.entries()) {
     const segment = segments[index] ?? '0';
     if (!WILDCARDS.has(segment) && Number.parseInt(segment, 10) !== target) {
       return Number.parseInt(segment, 10) < target;

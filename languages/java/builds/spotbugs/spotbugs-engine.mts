@@ -148,11 +148,7 @@ function startReport(
 }
 
 function usable(plan: SpotbugsEnginePlan, binary: string | undefined): binary is string {
-  return (
-    binary !== undefined &&
-    reportedSources(plan).length > 0 &&
-    engineReadsJdk(plan.javaHome)
-  );
+  return binary !== undefined && reportedSources(plan).length > 0 && engineReadsJdk(plan.javaHome);
 }
 
 export function withoutSpotbugsEngineReport(reportDir: string): void {

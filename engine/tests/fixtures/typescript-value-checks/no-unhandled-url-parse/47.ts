@@ -1,0 +1,1 @@
+export const api = new URL("/api", process.env.API_BASE);

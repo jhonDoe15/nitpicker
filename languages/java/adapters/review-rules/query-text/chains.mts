@@ -30,7 +30,7 @@ const STOPS = new Set([
 ]);
 const TEMPLATE_PART = /\$\{[^}]*\}|\$[\p{L}_][\p{L}\p{N}_]*/gu;
 const TEXT_BLOCK = /^"""\r?\n?([\s\S]*)"""$/u;
-const ESCAPE = /\\(u+[\dA-Fa-f]{4}|[0-3]?[0-7]{1,2}|\r\n|[\s\S])/gu;
+const ESCAPE = /\\(u+[\dA-Fa-f]{4}|[0-3]?[0-7]{1,2}|\r\n|[^0-7])/gu;
 const KOTLIN_PART = new RegExp(`${ESCAPE.source}|${TEMPLATE_PART.source}`, 'gu');
 const ESCAPED: Readonly<Record<string, string>> = {
   b: '\b',
@@ -44,10 +44,11 @@ const ESCAPED: Readonly<Record<string, string>> = {
   '\r\n': '',
 };
 const OCTAL = /^[0-7]+$/u;
+const UNICODE_ESCAPE_DIGITS = 4;
 
 function decodedEscape(_match: string, escape: string): string {
   if (escape.startsWith('u')) {
-    return String.fromCodePoint(Number.parseInt(escape.slice(-4), 16));
+    return String.fromCodePoint(Number.parseInt(escape.slice(-UNICODE_ESCAPE_DIGITS), 16));
   }
   if (OCTAL.test(escape)) {
     return String.fromCodePoint(Number.parseInt(escape, 8));

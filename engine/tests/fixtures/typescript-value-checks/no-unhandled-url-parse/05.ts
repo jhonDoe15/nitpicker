@@ -1,0 +1,1 @@
+export function decode(text: string) { return text; }

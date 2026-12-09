@@ -140,7 +140,23 @@ describe('facts of the module and naming rules', () => {
       'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
       'no-handwritten-boundary-guard.call=schema.safeParse',
     ]);
-    expect(libraries).toEqual([expect.objectContaining({ id: 'zod', packages: ['zod'] })]);
+    const parsers = ['parse', 'safeParse', 'parseAsync', 'safeParseAsync'];
+    expect(libraries).toEqual([
+      {
+        id: 'zod',
+        packages: ['zod'],
+        phrase: 'a zod schema',
+        example: 'schema.parse or schema.safeParse',
+        call: 'schema.safeParse',
+        callable: false,
+        anyReceiver: parsers,
+        namespace: parsers,
+        derivedReceiver: [],
+        factories: [],
+        imported: [],
+        transform: [],
+      },
+    ]);
   });
 
   it('tells the state and environment rules whether the file is a composition root', () => {
@@ -165,7 +181,11 @@ describe('facts of the module and naming rules', () => {
     const rule = 'nitpicker/no-unknown-main-folder';
 
     expect(
-      settingsOf({ [rule]: ['error', { sourceRoots: ['app'], react: true }] }, root, 'app/main/x.ts'),
+      settingsOf(
+        { [rule]: ['error', { sourceRoots: ['app'], react: true }] },
+        root,
+        'app/main/x.ts',
+      ),
     ).toEqual(['no-unknown-main-folder.source-roots=["app"]', 'no-unknown-main-folder.react=true']);
     expect(settingsOf({ [rule]: 'error' }, root, 'app/main/x.ts')).toEqual([
       'no-unknown-main-folder.source-roots=null',

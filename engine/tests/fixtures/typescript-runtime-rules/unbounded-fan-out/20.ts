@@ -1,0 +1,1 @@
+for (let i = 0; i < urls.length; i += 20) { const chunk = urls.slice(i, i + 20); await Promise.all(chunk.map((url) => fetch(url))); }

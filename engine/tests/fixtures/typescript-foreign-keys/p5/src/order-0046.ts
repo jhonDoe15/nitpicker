@@ -1,0 +1,2 @@
+import { Entity, Index, ManyToOne, PrimaryKey, Property, Unique } from '@mikro-orm/core';
+@Entity() class Placement { @ManyToOne(() => Book, { primary: true }) book!: Book; @ManyToOne(() => Shelf, { primary: true }) shelf!: Shelf; }

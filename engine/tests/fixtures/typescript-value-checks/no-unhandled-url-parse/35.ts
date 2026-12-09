@@ -1,0 +1,1 @@
+export function path(pathname: string) { return decodeURI(pathname); }

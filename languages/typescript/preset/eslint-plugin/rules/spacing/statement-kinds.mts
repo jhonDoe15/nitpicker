@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { isImport } from '../typed/node-views.mts';
 
 export type Boundary =
   'afterBlock' | 'afterImports' | 'controlFlow' | 'declaration' | 'multilineBinding';
@@ -75,10 +76,6 @@ function isOverloadPair(previous: TSESTree.Node, next: TSESTree.Node): boolean {
     name !== undefined &&
     functionName(next) === name
   );
-}
-
-function isImport(statement: TSESTree.Node): boolean {
-  return statement.type === AST_NODE_TYPES.ImportDeclaration;
 }
 
 function isMultilineBinding(statement: TSESTree.Node): boolean {

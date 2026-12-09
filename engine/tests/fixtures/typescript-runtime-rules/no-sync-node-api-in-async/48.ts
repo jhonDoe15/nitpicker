@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; async function main() { readFileSync("a"); } export function start() { return main(); }

@@ -1,0 +1,1 @@
+export const run = (order) => Promise.race([paymentGateway.charge(order), new Promise((_, reject) => setTimeout(() => reject(new Error("t")), 5))]);

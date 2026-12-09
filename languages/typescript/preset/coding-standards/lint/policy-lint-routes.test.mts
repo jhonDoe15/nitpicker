@@ -79,7 +79,9 @@ describe('the route a coding-standards lint takes', () => {
     });
 
     expect(fromParser).toEqual(fromEslint);
-    expect(fromParser[0]?.messages[0]?.message).toMatch(/^Parsing error: /u);
+    expect(fromParser[0]?.messages[0]?.message).toBe(
+      'Parsing error: Variable declaration expected.',
+    );
   });
 
   it('lints a file with ESLint when the engine refused it but the parser accepts it', async () => {

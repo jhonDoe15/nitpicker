@@ -1,0 +1,1 @@
+function run() { const stage = mkdtempSync(path.join(tmpdir(), 'stage-')); symlinkSync(a, path.join(stage, 'a')); spawn(tool, [], { cwd: stage }); }

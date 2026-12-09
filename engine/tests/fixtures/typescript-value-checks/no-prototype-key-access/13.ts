@@ -1,0 +1,1 @@
+function other(target: Rec, source: Rec) { for (const key of Object.keys(source)) { target[other] = target[other] + 1; } }
