@@ -95,9 +95,7 @@ export function translateRule(
   const { namespace, rule } = splitRuleId(ruleId);
   const candidates = bridgedRules.has(ruleId)
     ? []
-    : [
-        ...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`),
-      ];
+    : [...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`)];
   const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {
