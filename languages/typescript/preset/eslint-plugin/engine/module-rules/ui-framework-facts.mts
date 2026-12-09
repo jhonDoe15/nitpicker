@@ -7,19 +7,10 @@ import {
   frameworkReachedThroughShared,
   UI_FRAMEWORK,
 } from '../../rules/syntax/no-ui-framework-in-domain.mts';
-
-function withoutParentheses(node: TypeScript.Node): TypeScript.Node {
-  const pending = [node];
-  for (const current of pending) {
-    if (ts.isParenthesizedExpression(current)) {
-      pending.push(current.expression);
-    }
-  }
-  return pending.at(-1) ?? node;
-}
+import { withoutParentheses } from '../../rules/typed/typescript-views.mts';
 
 function textOf(node: TypeScript.Node | undefined): string | undefined {
-  const plain = node === undefined ? undefined : withoutParentheses(node);
+  const plain = node !== undefined && ts.isExpression(node) ? withoutParentheses(node) : node;
   return plain !== undefined && ts.isStringLiteralLike(plain) ? plain.text : undefined;
 }
 

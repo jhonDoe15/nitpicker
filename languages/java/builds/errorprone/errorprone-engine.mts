@@ -14,6 +14,8 @@ import {
   generatedRoots,
   ownClasses,
   type ArgumentSet,
+  withSettings,
+  writeRunFile,
 } from './engine-arguments.mts';
 import {
   engineChecksFor,
@@ -107,14 +109,7 @@ function engineReport(
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
-  const runFile = `${file}.engine-run.json`;
-  writeFileSync(
-    runFile,
-    JSON.stringify({
-      'errorprone-only': checks.join(','),
-      'errorprone-may-report': remaining.join(','),
-    }),
-  );
+  const runFile = writeRunFile(file, checks, remaining);
   const settings = [
     ...['--run', runFile],
     ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
@@ -123,10 +118,7 @@ function engineReport(
     ...['--jdk', javaHome],
   ];
   const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
-  const { status, stderr } = run([...listed.slice(0, -2), ...settings, ...listed.slice(-2)], {
-    binary,
-    environment,
-  });
+  const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
   if (status !== 0) {
     throw new Error(stderr.trim());
   }

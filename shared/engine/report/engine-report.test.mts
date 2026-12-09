@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { engineFindings } from '../engine-rows.mts';
+import { engineFindings, HAND_BACK_RULE } from '../engine-rows.mts';
 import { isEngineReport, javaReport, lintRows } from './engine-report.mts';
 
 const ENGINE = { name: 'nitpicker-engine', version: '0.0.1' };
@@ -102,7 +102,7 @@ describe('the findings report of a Java run', () => {
           priority: 2,
           arguments: ['x'],
         },
-        { file: 'C.java', line: 1, column: 1, rule: '_HandBack', message: 'SystemOut,NullAway' },
+        { file: 'C.java', line: 1, column: 1, rule: HAND_BACK_RULE, message: 'SystemOut,NullAway' },
       ],
     });
   });
