@@ -66,6 +66,7 @@ function writeCheckpoint(checkpoint: TaskCheckpoint | undefined, source: unknown
     const report = {
       findings: listOf(fieldOf(source, 'findings')),
       moduleImports: fieldOf(source, 'moduleImports'),
+      runNotes: fieldOf(source, 'runNotes'),
     };
     writeAtomically(checkpoint.file, () => cacheEntryText(checkpoint.key, report));
   }

@@ -18,6 +18,19 @@
       "description": "Optional. Import edges from a production file to the folder of a production file it imports, published by language analyzers when history.coChange is on. Core joins them into co-change findings and drops them from the report.",
       "type": "array",
       "items": { "$ref": "#/$defs/moduleImport" }
+    },
+    "runNotes": {
+      "description": "Optional. Lines about how the analyzer's run went, such as whether Error Prone started for a source set and why. Core lists the head run's notes under Notes in report.txt and in the --json output; they never fail the gate.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tool", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "tool": { "$ref": "#/$defs/nonEmptyString" },
+          "message": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      }
     }
   },
   "$defs": {

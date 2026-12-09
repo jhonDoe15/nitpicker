@@ -731,7 +731,9 @@ A comparison run writes these files to `reports/quality/diff/`:
   example a file over a size limit that did not grow); they are allowed, and any increase fails.
 - `tool-errors.json`: the tool errors, whatever the exit code.
 - `notes.json`: informational notes the run reports but does not fail on, such as a base whose
-  tests fail (see "A base whose tests fail" below).
+  tests fail (see "A base whose tests fail" below), or whether Error Prone started for each Java
+  source set and why. `report.txt` lists them under `Notes:` and `--json` under `notes`, in
+  `--all` runs too.
 - `report.junit.xml`: JUnit XML for CI test reports.
 - `report.sarif`: SARIF 2.1.0 with the new findings only, the file to upload to code scanning.
 - `report-baseline.sarif`: SARIF 2.1.0 with the new and the held findings, each marked with its
