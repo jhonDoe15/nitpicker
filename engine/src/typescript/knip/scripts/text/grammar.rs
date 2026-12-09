@@ -1,8 +1,9 @@
 //! How unbash groups the words of `shell` into commands, and the order knip's `walkCommands` visits them in: lists
 //! joined by `&&`, `||`, `|`, `;` and line breaks, pipelines negated with `!`, `if`/`elif`/`else`, `for`, `while`
 //! and `until` blocks (condition, then body; a `for` word list is not walked) and `[[ … ]]` tests (no commands), each
-//! block with trailing file redirections, nested at most 64 deep. Every other compound command, function definition,
-//! empty block, or reserved word out of place is refused.
+//! block with trailing file redirections, nested at most 64 deep, and `( … )` subshells and `{ …; }` groups (body
+//! in order). Every other compound command, function definition, empty block, or reserved word out of place is
+//! refused.
 use super::shell::{Command, Token, is_name, simple_command, tokens};
 
 /// The commands of `script` in the order knip walks them, or `None` when the script is outside the supported syntax.
@@ -60,7 +61,7 @@ impl Parser<'_> {
         let mut count = 0;
         loop {
             self.skip_newlines();
-            if self.at == self.tokens.len() || self.peek_word().is_some_and(|word| terminators.contains(&word)) {
+            if self.at == self.tokens.len() || self.at_terminator(terminators) {
                 break;
             }
             self.and_or()?;
@@ -68,16 +69,23 @@ impl Parser<'_> {
             match self.peek_operator() {
                 Some(";") => {
                     self.at += 1;
-                    if self.peek_operator().is_some_and(|operator| operator != "\n") {
+                    if self.peek_operator().is_some_and(|operator| operator != "\n") && !self.at_terminator(terminators)
+                    {
                         return None;
                     }
                 }
                 Some("\n") => {}
+                Some(")") if terminators.contains(&")") => break,
                 None if self.at == self.tokens.len() => break,
                 _ => return None,
             }
         }
         (count > 0 || terminators.is_empty()).then_some(())
+    }
+
+    fn at_terminator(&self, terminators: &[&str]) -> bool {
+        let word = self.peek_word().is_some_and(|word| terminators.contains(&word));
+        word || self.peek_operator() == Some(")") && terminators.contains(&")")
     }
 
     fn and_or(&mut self) -> Option<()> {
@@ -106,7 +114,9 @@ impl Parser<'_> {
     }
 
     fn command(&mut self) -> Option<()> {
-        if matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "[[")) {
+        if matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "[[" | "{"))
+            || self.peek_operator() == Some("(")
+        {
             if self.depth == MAX_DEPTH {
                 return None;
             }
@@ -129,7 +139,9 @@ impl Parser<'_> {
             Some("if") => self.if_clause()?,
             Some("for") => self.for_clause()?,
             Some("while" | "until") => self.while_clause()?,
-            _ => self.test()?,
+            Some("{") => self.group("}")?,
+            Some("[[") => self.test()?,
+            _ => self.group(")")?,
         }
         while let Some(Token::Redirect) = self.tokens.get(self.at) {
             let Some(Token::Word(_)) = self.tokens.get(self.at + 1) else { return None };
@@ -175,6 +187,18 @@ impl Parser<'_> {
         self.at += 1;
         self.list(&["do"])?;
         self.body()
+    }
+
+    /// `{ list; }` or `( list )`, opened at the current token and closed by `close`.
+    fn group(&mut self, close: &str) -> Option<()> {
+        self.at += 1;
+        self.list(&[close])?;
+        let closed = match self.tokens.get(self.at) {
+            Some(Token::Word(word)) => word.text == close,
+            Some(Token::Operator(operator)) => *operator == close,
+            _ => false,
+        };
+        closed.then(|| self.at += 1)
     }
 
     fn body(&mut self) -> Option<()> {

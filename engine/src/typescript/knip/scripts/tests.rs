@@ -65,10 +65,10 @@ fn production_keeps_start_inputs_and_inputs_marked_production() {
 fn leaves_scripts_outside_the_supported_syntax_to_knip() {
     let answer = scripts(
         json!({
-            "a": "echo ${HOME:-x}",
+            "a": "echo ${HOME:-$(x)}",
             "b": "vite & tsc",
             "c": "case x in a) y;; esac",
-            "d": "(cd x && y)",
+            "d": "((x)) && y",
             "e": "a\\\nb",
             "f": 5,
             "g": "yarn --cwd packages/a build",
@@ -211,9 +211,9 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     );
     for refused in [
         "a\n;b",
-        "echo \"$(echo 'x')\"",
+        "echo \"$(a \"$(b)\")\"",
         "echo $(a $(b))",
-        "echo ${X:-a}",
+        "echo ${X:-$(a)}",
         "echo $((1))",
         "x\\\ny",
         "eslint $( #)$(tsx a)",
@@ -272,4 +272,45 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
     let nested = |depth: usize| format!("{}b{}", "if a; then ".repeat(depth), "; fi".repeat(depth));
     assert_eq!(scripts(json!({ "a": nested(64) }), false)["pending"], json!([]));
     assert_eq!(scripts(json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
+}
+
+#[test]
+fn reads_groups_escapes_and_parameter_operators_like_knip() {
+    let script = concat!(
+        "(cd x && vite build) || { echo \"fail \\\"x\\\"\"; tsc -p a\\ b.json; } > log\n",
+        "node ${SCRIPT:-scripts/a.js} \"${{ inputs.x || 'b' }}\" $(node -p \"require('./v.js')\")\n",
+        "find dist -exec sha256sum {} + ; eslint {a,b}.js",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"cd\"",
+            "binary:\"vite\"",
+            "binary:\"echo\"",
+            "binary:\"tsc\"",
+            "binary:\"node\"",
+            "entry:\"${SCRIPT:-scripts/a.js}\"",
+            "binary:\"find\"",
+            "binary:\"sha256sum\"",
+            "binary:\"eslint\"",
+            "binary:\"node\"",
+        ]
+    );
+    assert_eq!(specifiers(&answer, "configs"), ["config:\"a b.json\""]);
+    for refused in [
+        "echo ${X:-$(a)}",
+        "echo {a,(b)}",
+        "{ a; }x",
+        "{ a }",
+        "( )",
+        "(a) b",
+        "i\\\nf a; then b; fi",
+        "echo ${X:-`a`}",
+        "echo \"a`b`\"",
+        "echo $'a'",
+    ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
 }

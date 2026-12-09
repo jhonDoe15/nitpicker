@@ -3,3 +3,4 @@ pub mod grammar;
 pub mod js;
 pub mod parse_args;
 pub mod shell;
+mod word;
