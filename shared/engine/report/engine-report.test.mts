@@ -24,7 +24,12 @@ describe('the findings report of typescript-lint', () => {
     ],
     handBacks: [
       { file: 'b.ts', rules: ['*'], reason: 'unparsed', detail: 'cannot parse' },
-      { file: 'c.ts', rules: ['strict-boolean-expressions'], reason: 'no-types', detail: 'no project' },
+      {
+        file: 'c.ts',
+        rules: ['strict-boolean-expressions'],
+        reason: 'no-types',
+        detail: 'no project',
+      },
     ],
   };
 

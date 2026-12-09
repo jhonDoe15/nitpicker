@@ -149,9 +149,7 @@ describe('source sets with annotation processors', () => {
       ...['--errorprone-audit-classes', own],
       ...['--errorprone-context-roots', output],
     ]);
-    expect(auditArguments(['-processorpath', path.join(root, 'none')], [source])).toStrictEqual(
-      [],
-    );
+    expect(auditArguments(['-processorpath', path.join(root, 'none')], [source])).toStrictEqual([]);
   });
 
   it('joins several folders with the path delimiter and leaves Lombok sets without a class audit', () => {
