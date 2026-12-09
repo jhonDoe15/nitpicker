@@ -3,7 +3,7 @@
 use super::facts::{DEFAULT_EXPORT, Facts, ImportedName, NAMESPACE_IMPORT, Target, facts_of};
 use super::shapes::{Callee, Shape};
 use crate::typescript::resolve::Modules;
-use crate::typescript::with_parsed;
+use crate::typescript::resolve::{note_unread, with_side_parsed};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -11,7 +11,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 const MAX_LOOKUPS: usize = 8;
 const MAX_CHARACTERS: usize = 1_000_000;
 
-static CACHE: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<Facts>>>>> = LazyLock::new(Default::default);
+static CACHE: LazyLock<Mutex<HashMap<PathBuf, Result<Arc<Facts>, bool>>>> = LazyLock::new(Default::default);
 
 /// `ResolvedValue`.
 #[derive(Clone, Debug)]
@@ -38,23 +38,28 @@ enum Step {
     Nothing,
 }
 
-fn read_facts(file: &Path) -> Option<Arc<Facts>> {
-    let bytes = std::fs::read(file).ok()?;
+/// The facts, `Err(true)` when the file does not parse cleanly, `Err(false)` when it is not read at all.
+fn read_facts(file: &Path) -> Result<Arc<Facts>, bool> {
+    let bytes = std::fs::read(file).map_err(|_| false)?;
     let text = String::from_utf8_lossy(&bytes).into_owned();
     if text.encode_utf16().count() > MAX_CHARACTERS {
-        return None;
+        return Err(false);
     }
     let path = file.to_string_lossy();
-    Some(Arc::new(with_parsed(&path, &text, |parsed| facts_of(&path, parsed.program))))
+    with_side_parsed(&path, &text, |parsed| Arc::new(facts_of(&path, parsed.program))).ok_or(true)
 }
 
 fn facts_of_file(file: &Path) -> Option<Arc<Facts>> {
-    if let Some(known) = CACHE.lock().expect("lock").get(file) {
-        return known.clone();
+    let known = CACHE.lock().expect("lock").get(file).cloned();
+    let facts = known.unwrap_or_else(|| {
+        let facts = read_facts(file);
+        CACHE.lock().expect("lock").insert(file.to_path_buf(), facts.clone());
+        facts
+    });
+    if matches!(facts, Err(true)) {
+        note_unread(file);
     }
-    let facts = read_facts(file);
-    CACHE.lock().expect("lock").insert(file.to_path_buf(), facts.clone());
-    facts
+    facts.ok()
 }
 
 fn import_step(facts: &Facts, binding: &ImportedName) -> Step {

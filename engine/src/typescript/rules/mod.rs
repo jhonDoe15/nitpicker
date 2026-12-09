@@ -514,6 +514,7 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
         return Some(unparsed(display, "!parse", &reason));
     }
     let semantic = built.semantic;
+    crate::typescript::resolve::take_unread();
     let custom = types.is_none() && crate::custom::typescript::wanted(file.path, display);
     let view = (view || custom).then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
@@ -524,6 +525,9 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     }
     if custom {
         crate::custom::typescript::run(&mut context);
+    }
+    if let Some(unread) = crate::typescript::resolve::take_unread() {
+        return Some(unparsed(display, "!parse", &format!("an imported file does not parse: {unread}")));
     }
     if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
         return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));

@@ -2,6 +2,9 @@
 //! over the files reachable from one. Shared by every check that follows imports.
 mod compiler;
 mod named;
+mod side;
+
+pub use side::{note_unread, take_unread, with_side_parsed};
 
 use compiler::config::{self, Options};
 use std::collections::{HashMap, HashSet};
@@ -27,7 +30,7 @@ struct Project {
 
 pub struct Modules {
     nearest: Mutex<HashMap<PathBuf, Arc<Project>>>,
-    sources: Mutex<HashMap<PathBuf, Arc<Vec<String>>>>,
+    sources: Mutex<HashMap<PathBuf, Option<Arc<Vec<String>>>>>,
 }
 
 /// How far `Modules::reaches` follows imports.
@@ -156,12 +159,16 @@ impl Modules {
 
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.
     pub fn sources(&self, file: &Path) -> Arc<Vec<String>> {
-        if let Some(known) = self.sources.lock().expect("lock").get(file) {
-            return known.clone();
+        let known = self.sources.lock().expect("lock").get(file).cloned();
+        let found = known.unwrap_or_else(|| {
+            let found = named::scanned(file).map(Arc::new);
+            self.sources.lock().expect("lock").insert(file.to_path_buf(), found.clone());
+            found
+        });
+        if found.is_none() {
+            note_unread(file);
         }
-        let found = Arc::new(named::scanned(file));
-        self.sources.lock().expect("lock").insert(file.to_path_buf(), found.clone());
-        found
+        found.unwrap_or_default()
     }
 
     /// Follows imports breadth first from `entry`, which names `first`, and says whether a file that `wanted` accepts
