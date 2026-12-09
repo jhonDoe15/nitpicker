@@ -4,6 +4,10 @@ pub mod effects;
 pub mod forms;
 mod jsx;
 pub mod mutations;
+pub mod names;
+pub mod state;
+
+use super::Rule;
 
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
@@ -14,6 +18,10 @@ const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "Arro
 const EFFECT_HOOKS: [&str; 2] = ["useEffect", "useLayoutEffect"];
 const REACT_PACKAGE: &str = "react";
 const REACT_NAMESPACE: &str = "React";
+
+/// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
+pub const RULES: &[(&str, Rule)] =
+    &[("react-no-stale-state-update", state::stale_update::check), ("react-pure-state-updater", state::pure_updater::check)];
 
 /// `isFunctionNode`.
 pub fn is_function(node: Node) -> bool {

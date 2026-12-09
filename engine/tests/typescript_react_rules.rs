@@ -6,7 +6,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 7] = [
+const RULES: [&str; 9] = [
     "react-controlled-input",
     "react-effect-needs-dependencies",
     "react-field-has-label",
@@ -14,6 +14,8 @@ const RULES: [&str; 7] = [
     "react-no-effect-derived-state",
     "react-no-effect-event-handling",
     "react-no-leaked-effect-resource",
+    "react-no-stale-state-update",
+    "react-pure-state-updater",
 ];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
