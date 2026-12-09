@@ -1,6 +1,7 @@
 #!/bin/bash
 # corpus.sh <work dir> <Lombok version>... : Error Prone and the engine on Lombok's own transformation test sources
 # JOBS=<n> runs n files at a time; ONLY=<name pattern> runs the matching test files only
+# NULLAWAY=1 runs NullAway too, with each file moved into package corpus so NullAway checks it
 set -euo pipefail
 work=$(realpath -m "$1"); shift
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../../.." && pwd)
@@ -45,9 +46,10 @@ done
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED"
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED"
 javac $opens -cp "$ep" -d "$work/tools" "$repo/engine/parity/errorprone/ErrorProneRun.java"
-export work ep opens engine repo
+export work ep opens engine repo NULLAWAY
 run_one() {
   local folder=$1 off=NullAway lombok=$2
+  [ -n "${NULLAWAY:-}" ] && off=""
   run_ep() {
     rm -f "$folder"/ep.json.error*
     (cd "$folder" && java -Xmx2g -Xss16m $opens -Dep.path="$ep" -Dep.off="$off" -cp "$work/tools:$ep" ErrorProneRun ep \
@@ -61,7 +63,7 @@ run_one() {
     case ",$off," in *",$crashed,"*) break ;; esac
     off="$off,$crashed"; echo "$off" > "$folder/crashed.txt"; run_ep
   done
-  "$engine" --files "$folder/sources.txt" --rules _ErrorProne --classpath "$folder/cp.txt" --out "$folder/engine.json" \
+  NP_NULLAWAY_PACKAGES=$(sed -n 's/^package \([A-Za-z0-9_.]*\);.*/\1/p' "$folder"/*.java | head -1) "$engine" --files "$folder/sources.txt" --rules _ErrorProne --classpath "$folder/cp.txt" --out "$folder/engine.json" \
     --lombok --classes "$folder/ep.json.classes" > "$folder/engine.log" 2>&1 || true
 }
 export -f run_one
@@ -81,9 +83,9 @@ for version in "$@"; do
     touch "$stubs/.done"
   fi
   out="$work/$version"; rm -rf "$out"; mkdir -p "$out"
-  python3 "$here/corpus.py" prepare "$source" "$out" "$lombok:$stubs$classpath"
+  python3 "$here/corpus.py" prepare "$source" "$out" "$lombok:$stubs$classpath" ${NULLAWAY:+corpus}
   find "$out" -mindepth 1 -maxdepth 1 -type d -name "${ONLY:-*}" | sort | xargs -P "$jobs" -I{} bash -c 'run_one "$1" "$2"' _ {} "$lombok"
-  python3 "$here/corpus.py" table "$out" "$repo/engine/parity/errorprone/ported.json" | tee "$out/table.md"
+  python3 "$here/corpus.py" table "$out" "$repo/engine/parity/errorprone/ported.json" ${NULLAWAY:+NullAway} | tee "$out/table.md"
 done
 [ $# -gt 1 ] && python3 "$here/corpus.py" versions "$work" "$@" | tee "$work/versions.md"
 exit 0

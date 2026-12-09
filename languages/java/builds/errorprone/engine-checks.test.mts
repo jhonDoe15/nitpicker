@@ -244,11 +244,11 @@ describe('engineChecksFor', () => {
       ]);
     });
 
-    it('moves the checks of a tested version, without NullAway', () => {
+    it('moves the checks of a tested version, NullAway among them', () => {
       const set = lombokSet(lombokJar(projectWith({}), '1.18.46'));
 
       expect(wholeReason(set)).toBeUndefined();
-      expect(engineChecksFor(set)).toStrictEqual({ checks: WITHOUT_NULL_AWAY, packages: [] });
+      expect(engineChecksFor(set)).toStrictEqual({ checks: IN_REACH, packages: ['demo'] });
     });
 
     it('keeps the source set whole next to a processor that may rewrite classes', () => {
@@ -272,7 +272,7 @@ describe('engineChecksFor', () => {
       );
 
       expect(wholeReason(set)).toBeUndefined();
-      expect(engineChecksFor(set).checks).toStrictEqual(WITHOUT_NULL_AWAY);
+      expect(engineChecksFor(set).checks).toStrictEqual(IN_REACH);
     });
 
     it('keeps the source set whole under a lombok.config that does not mark what Lombok writes', () => {

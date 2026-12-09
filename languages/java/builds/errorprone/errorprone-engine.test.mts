@@ -189,9 +189,7 @@ describe('errorProneOnEngine', () => {
     ).toStrictEqual(['--lombok', '--classes', classes]);
     expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
     expect(passed).not.toHaveProperty('NP_EP_AUDIT_CLASSES');
-    expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
-      ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
-    );
+    expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(ON_ENGINE.join(','));
     expect(written[0]).toBe(
       'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (SneakyThrows)\n',
     );

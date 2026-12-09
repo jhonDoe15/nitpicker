@@ -658,8 +658,8 @@ generated code keeps the class around it from being static, as in Error Prone. `
 comes with its class files. Without class files these differences stay (#2583).
 
 Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
-three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
-rows for them:
+these rewrites (#2723, #2935, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error
+Prone's rows for them:
 
 - Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
   (`src/java/errorprone/lombok_javadoc.rs`). Lombok copies the comment to the accessor and strips the field's own:
@@ -667,9 +667,15 @@ rows for them:
   the accessor took its text from a section; the new comment reports every position at the start of the field. Which
   accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
   the class already has it changes nothing.
-- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
-  a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
-  `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type (varargs
+  included), after a `this(...)` or `super(...)` call, unless the leading statements already check it
+  (`lombok_nonnull.rs`): `AlreadyChecked` then knows the parameter is not null in the rest of the method. With
+  `lombok.nonNull.exceptionType` set to `JDK`, `Guava` or `Assertion` the check is a call or an `assert`, which
+  `AlreadyChecked` does not take as a check, so nothing changes. On a record component the check goes into the
+  canonical constructor Lombok writes with `@SuppressWarnings("all")`, which `InconsistentOverloads` then skips.
+- `val` with modifiers or annotations: Lombok adds a `@val` annotation after the modifiers, written where the type
+  was, so `AnnotationPosition` reports it after `final` (`annotated.rs`). Error Prone crashes in `AnnotationPosition`
+  on a `val` without modifiers, so a Java run switches the check off for that compile (#3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
 
@@ -681,15 +687,16 @@ that file to Error Prone instead of guessing (#2584):
 
 - `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
   try/catch, a try/finally, a synchronized block or lock calls.
-- `NonNull` on a record component, in a type-use position (`String @NonNull []`), on a varargs parameter that gets
-  a check, or with `exceptionType` set to `JDK`, `Guava` or `Assertion`: Error Prone reports on the check Lombok
-  writes at the annotation's position there.
+- `NonNull` in a type-use position (`String @NonNull []`), or on a component of a record that writes its canonical
+  constructor: Error Prone keeps findings on the check Lombok writes there, at the position of the written annotation
+  (#2819). Also any `NonNull` in a file that writes the class of the configured `JDK` or `Guava` check by its full
+  name: Error Prone's `UnnecessarilyFullyQualified` fix then rewrites the generated calls too.
 - `ExtensionMethod` and `Helper`: calls rewritten to static calls or to a helper instance.
 - `Getter(lazy)`: the field's initializer moved into a generated method.
 - `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
   `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
-- `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
+- `var`: a Lombok `var` local with modifiers or annotations (Java 10 and later read `var` as Java's own).
 - `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
   declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
   fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for
@@ -702,9 +709,10 @@ Lombok's own transformation test sources (`test/transform/resource/before`, fetc
 here): each file compiled alone with javac 21, its `//CONF:` lines as a `lombok.config` (its `//version`
 lines are not followed: a file that does not compile on 21 is counted as such), Lombok on the processor
 path, the libraries of Lombok's own tests and its stubs on the class path, and Error Prone with the preset's
-`checks.json` (NullAway off). A check that crashes is switched off and the file compiled again, as Java runs do;
-the engine's findings of that check are then not compared in that file. Files with a `_LombokRewrite` row are
-counted per feature and not compared, since a run leaves them to Error Prone.
+`checks.json` (NullAway off; `NULLAWAY=1` runs it too, with each file without a package statement moved into package
+`corpus` on its first line so NullAway checks it). A check that crashes is switched off and the file compiled
+again, as Java runs do; the engine's findings of that check are then not compared in that file. Files with a
+`_LombokRewrite` row are counted per feature and not compared, since a run leaves them to Error Prone.
 It prints a table per version: files compared, findings the same, only from Error Prone, only from the engine,
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
@@ -714,7 +722,11 @@ engine when its Lombok version is in that range, Lombok is the only processor th
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
 `NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
-check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
+which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
+NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
+written code, so the engine reports those at the annotation that asked for the constructor (the line javac gives it);
+where two such annotations share that line the file goes back to Error Prone for NullAway. A Lombok set
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
@@ -734,6 +746,10 @@ the accessors and constructors it writes, so Error Prone reports a `Unnecessaril
 | 1.18.40 | 301 | 57 | 61 | 261 | 1425 / 62 / 1 / 10 | 717 |
 | 1.18.46 | 316 | 57 | 61 | 274 | 1531 / 66 / 1 / 12 | 727 |
 | 1.18.48 | 319 | 57 | 63 | 274 | 1528 / 70 / 1 / 12 | 727 |
+
+Measured on 2026-12-08 with NullAway on (`NULLAWAY=1`, Lombok 1.18.46): 322 files compared, 49 left to Error Prone
+(57 before `val` and the other `@NonNull` forms were modelled), 301 identical; NullAway has no difference, its 15
+findings at constructors Lombok wrote included.
 
 Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
 and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes
