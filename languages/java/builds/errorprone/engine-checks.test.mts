@@ -51,6 +51,11 @@ function headWith(own: string, ...lines: readonly string[]): string[] {
   return ['-d', '/out', '-processorpath', '', `--own-classes=${own}`, ...lines];
 }
 
+function flaggedChecks(own: string, flags: readonly string[]): readonly string[] {
+  return engineChecksFor(setOf(headWith(own, ...flags.map((flag) => `--errorprone-flag=${flag}`))))
+    .checks;
+}
+
 describe('engineChecksFor', () => {
   it('runs the engine checks on main sources, NullAway on own packages, Immutable ones only in reach', () => {
     const own = classesIn('demo.api', 'demo.api.inner', 'other');
@@ -88,8 +93,7 @@ describe('engineChecksFor', () => {
   it('runs RequireExplicitNullMarking on the engine only when the project makes it report', () => {
     const own = classesIn('demo');
     const checksWith = (...flags: readonly string[]): readonly string[] =>
-      engineChecksFor(setOf(headWith(own, ...flags.map((flag) => `--errorprone-flag=${flag}`))))
-        .checks;
+      flaggedChecks(own, flags);
 
     expect(checksWith(`-Xep:${REQUIRE_MARKING}:WARN`)).toContain(REQUIRE_MARKING);
     expect(checksWith('-XepAllSuggestionsAsWarnings')).toContain(REQUIRE_MARKING);
@@ -101,8 +105,7 @@ describe('engineChecksFor', () => {
   it('runs JSpecifyUnrecognizedAnnotationLocation on the engine at warning level, not with its option', () => {
     const own = classesIn('demo');
     const checksWith = (...flags: readonly string[]): readonly string[] =>
-      engineChecksFor(setOf(headWith(own, ...flags.map((flag) => `--errorprone-flag=${flag}`))))
-        .checks;
+      flaggedChecks(own, flags);
     const option = `-XepOpt:${ANNOTATION_LOCATION}:CheckLocalVariableRootType=false`;
 
     expect(checksWith(`-Xep:${ANNOTATION_LOCATION}:WARN`)).toContain(ANNOTATION_LOCATION);
