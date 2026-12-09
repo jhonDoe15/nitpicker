@@ -3,7 +3,7 @@
 //! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
 //!
 //! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`),
-//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`) and the test rules (`tests.rs`, on the
+//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules (`web/`) and the test rules (`tests.rs`, on the
 //! classes of the test directories). Nothing calls the subcommand: the Gradle and Maven steps still run ArchUnit.
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
@@ -15,6 +15,7 @@ mod layers;
 mod layout;
 mod signature;
 mod tests;
+mod web;
 mod world;
 
 use super::types::compiled::{self, CompiledClass};
@@ -33,6 +34,7 @@ const KOTLIN_FILE_FACADE: i32 = 2;
 pub(crate) struct Classes {
     pub main: HashMap<String, CompiledClass>,
     index: TypeIndex,
+    main_dirs: Vec<PathBuf>,
     library: RefCell<HashMap<String, Option<&'static CompiledClass>>>,
 }
 
@@ -166,7 +168,7 @@ pub fn run(args: &[String]) {
     index.load_binaries(&entries);
     index.load_jdk(&super::types::project::jdk_modules());
     index.settle();
-    let classes = Classes { main: compiled::read(&main_dirs), index, library: RefCell::default() };
+    let classes = Classes { main: compiled::read(&main_dirs), index, main_dirs: main_dirs.clone(), library: RefCell::default() };
     let mut found = Vec::new();
     let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
     if let Some(root) = &root {
@@ -175,6 +177,7 @@ pub fn run(args: &[String]) {
     let roles = layers::Roles::load(roles.as_deref());
     if classes.index.has(SPRING_CONTEXT) {
         layers::check(&classes, &roles, &mut found);
+        web::check(&classes, &roles, &mut found);
         tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
     }
     ddd::check(&classes, &mut found);

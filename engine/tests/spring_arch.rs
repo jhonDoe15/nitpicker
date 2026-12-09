@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PORTED: [&str; 14] = [
+const PORTED: [&str; 16] = [
     "spring-layout",
     "spring-feature-boundary",
     "spring-shared-pure",
@@ -26,6 +26,8 @@ const PORTED: [&str; 14] = [
     "contract-infrastructure-type",
     "spring-test-placement",
     "spring-no-dirties-context",
+    "spring-typed-request-field",
+    "spring-unmapped-exception",
 ];
 
 fn fixtures() -> PathBuf {
