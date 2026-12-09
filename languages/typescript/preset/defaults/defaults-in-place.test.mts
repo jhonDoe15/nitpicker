@@ -54,6 +54,7 @@ const POLICY_PATHS = [
   'languages/typescript/preset/architecture/strict-layout.mjs',
   'languages/typescript/preset/coupling/feature-layout.mjs',
   'languages/typescript/preset/dependency-graph',
+  'languages/typescript/preset/dependency-versions',
   'languages/typescript/preset/entry-points/analyze.mjs',
   'languages/typescript/preset/test-runtime',
   'languages/typescript/preset/eslint-config',

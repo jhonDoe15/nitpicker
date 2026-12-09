@@ -39,12 +39,6 @@ export const REACT_PLATFORM_SETTING = 'nitpickerReactPlatform';
 
 export const typedReactXRules = ['no-leaked-conditional-rendering'];
 
-export const reactMajorFrom: Readonly<Record<string, number>> = {
-  'react-x/refs': 18,
-  'react-x/no-forward-ref': 19,
-  'react-x/no-context-provider': 19,
-};
-
 function ids(prefix: string, hints: Readonly<Record<string, string>>): string[] {
   return Object.keys(hints).map((name) => `${prefix}/${name}`);
 }
