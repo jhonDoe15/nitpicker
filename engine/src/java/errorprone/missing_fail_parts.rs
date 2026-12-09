@@ -1,7 +1,7 @@
 //! The matchers MissingFail runs on a try statement, from Error Prone's `MissingFail`.
 use super::Context;
 use super::call_match::static_on_class;
-use crate::engine::source::{named_children, walk};
+use crate::engine::source::walk;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
@@ -131,30 +131,58 @@ pub(super) fn throw_or_fail(context: &Context, node: Node) -> bool {
     }
 }
 
-pub(super) fn log_call(context: &Context, node: Node) -> bool {
-    if node.kind() != "method_invocation" {
-        return false;
+/// Error Prone's LOG_CALL: an instance method of a class whose simple name holds `Logger`, or one named `log...`.
+/// Method and constructor references match too. None when the engine cannot tell whether a method reference names an instance method.
+pub(super) fn log_call(context: &Context, node: Node) -> Option<bool> {
+    match node.kind() {
+        "method_invocation" => {
+            let Some(resolved) = context.resolver.resolve_call(node) else { return Some(false) };
+            if resolved.method.is_static {
+                return Some(false);
+            }
+            let simple = super::odd_calls::receiver_class(context, node);
+            Some(logger(simple.as_deref()) || called(context, node).starts_with("log"))
+        }
+        "method_reference" => {
+            let Some(name) = node.child(node.child_count().saturating_sub(1)).map(|name| context.text(name)) else { return Some(false) };
+            let Some((owner, _)) = context.resolver.reference_owner(node) else { return Some(false) };
+            if name == "new" {
+                let array = node.named_child(0).is_some_and(|qualifier| context.text(qualifier).trim_end().ends_with(']'));
+                return Some(!array && logger(Some(&owner.name())));
+            }
+            let methods = context.resolver.index.methods(&owner.name(), name);
+            let statics = methods.iter().filter(|(_, method)| method.is_static).count();
+            if methods.is_empty() || statics == methods.len() {
+                return Some(false);
+            }
+            let named = logger(Some(&owner.name())) || name.starts_with("log");
+            if statics > 0 && named {
+                return None;
+            }
+            Some(named)
+        }
+        _ => Some(false),
     }
-    let Some(resolved) = context.resolver.resolve_call(node) else { return false };
-    if resolved.method.is_static {
-        return false;
-    }
-    let simple = super::odd_calls::receiver_class(context, node).map(|class| class.rsplit(['.', '$']).next().unwrap_or_default().to_string());
-    simple.is_some_and(|name| name.contains("Logger")) || called(context, node).starts_with("log")
 }
 
-pub(super) fn symbol_kind<'a>(context: &'a Context<'a>, node: Node) -> Option<Binding<'a>> {
-    match node.kind() {
-        "identifier" => context.resolver.binding(node, context.text(node)),
-        _ => None,
-    }
+fn logger(class: Option<&str>) -> bool {
+    class.is_some_and(|class| class.rsplit(['.', '$']).next().unwrap_or_default().contains("Logger"))
 }
 
-pub(super) fn instance_field(context: &Context, node: Node) -> bool {
+/// Error Prone's `isInstanceField()`; None when a pattern variable declared earlier may be what the name means.
+pub(super) fn instance_field(context: &Context, node: Node) -> Option<bool> {
     match node.kind() {
-        "identifier" => matches!(symbol_kind(context, node), Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0),
+        "identifier" => {
+            let name = context.text(node);
+            match context.resolver.binding_from(node, name) {
+                Some((Binding::Field(_, _, field), _)) if field.flags & flag::STATIC == 0 => {
+                    if context.resolver.pattern_named_before(node, name) { None } else { Some(true) }
+                }
+                _ => Some(false),
+            }
+        }
         "field_access" => {
-            let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return false };
+            let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return Some(false) };
             let class = match object.kind() {
                 "this" => crate::java::types::scope::enclosing_types(context.resolver.scope, node).into_iter().next(),
                 _ => match context.resolver.receiver(object) {
@@ -163,9 +191,20 @@ pub(super) fn instance_field(context: &Context, node: Node) -> bool {
                     None => None,
                 },
             };
-            class.and_then(|class| context.resolver.index.field(&class, context.text(field)).map(|(_, found)| found.flags & flag::STATIC == 0)).unwrap_or(false)
+            Some(class.and_then(|class| context.resolver.index.field(&class, context.text(field)).map(|(_, found)| found.flags & flag::STATIC == 0)).unwrap_or(false))
         }
-        _ => false,
+        _ => Some(false),
     }
+}
+
+/// Error Prone's `isInstanceField() || isVariable()`: `isVariable` takes local variables and parameters, not catch
+/// parameters, resources or pattern variables.
+pub(super) fn field_or_variable(context: &Context, node: Node) -> Option<bool> {
+    if node.kind() == "identifier" {
+        if let Some((Binding::Local(_), origin)) = context.resolver.binding_from(node, context.text(node)) {
+            return Some(origin == "local");
+        }
+    }
+    instance_field(context, node)
 }
 

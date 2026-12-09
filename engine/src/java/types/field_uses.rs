@@ -203,6 +203,9 @@ impl Facts<'_> {
         let Some(Binding::Field(owner, declaring, field)) = self.resolver.binding(identifier, name) else { return };
         let key = (declaring.name.clone(), field.name.clone());
         if self.targets.contains(&key) {
+            if self.resolver.pattern_named_before(identifier, name) {
+                return self.found.push((key, UNKNOWN));
+            }
             let private = field.is_private;
             self.simple(identifier, &owner.name(), key, private, false);
         }
