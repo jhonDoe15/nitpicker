@@ -8,7 +8,10 @@ import {
 } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import { seedRepositoryTree } from '../../../../../shared/project-files/project-files.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 
 export type SkippedFile = { readonly file: string; readonly reason: string };
 type TextOutput = { write(text: string): unknown };
