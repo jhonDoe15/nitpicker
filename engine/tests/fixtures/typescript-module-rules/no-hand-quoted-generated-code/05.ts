@@ -1,0 +1,1 @@
+export const a = `const x = ${ns}["${exportName}"]`;

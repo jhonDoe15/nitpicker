@@ -140,6 +140,12 @@ describe('facts the engine rules get from the project', () => {
       'no-unknown-main-folder.react=false',
       expect.stringMatching(/^no-dropped-log-arguments\.loggers=\[/u),
       expect.stringMatching(/^no-interpolated-log-message\.loggers=\[/u),
+      'no-promise-chain.bans=[]',
+      'no-default-export.bans=[]',
+      'no-null.bans=[]',
+      'no-placeholder-implementation.production=true',
+      expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
+      'no-ui-framework-in-domain.through-shared={}',
     ]);
   });
 
