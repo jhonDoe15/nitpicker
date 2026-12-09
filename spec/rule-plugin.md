@@ -59,6 +59,24 @@ on an earlier call; caching name numbers is fine. One call returns at most 10,00
 text, and a string passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are outside
 1.0.
 
+## Rule files and limits
+
+A plugin rule is a rule file with a `plugin:` key, a path relative to the rule file. Its `match` stays declarative
+and must name the kinds of node it accepts (`kind`, a pattern, or `any`/`all` of those), so the plugin is offered
+only nodes of those kinds, and only those the whole `match` and `where` accept. The plugin's reports become
+`custom/<id>` findings at the nodes they name, with the rule's message; a `$NAME` the report captures fills the
+message first, then one the `match` captured. A plugin rule has no `report:` key. `check-rules` reads and compiles
+every plugin a rule names and gives a problem at the `plugin:` key when the file is missing, larger than 32 MiB,
+not a module, or built for another major version.
+
+Each plugin is compiled once per run, and each worker thread keeps one instance of it. Every call gets at most
+100,000,000 units of fuel (about one per WebAssembly instruction; a host call costs 64 units plus one per byte or
+node it reads or writes), and all calls of one rule on one file together get 1,000,000,000. An instance may grow
+its memory to 64 MiB and its tables to 100,000 entries, and modules past wasmi's strict limits (such as more than
+10,000 functions) do not load. A plugin that traps, runs out of fuel or memory, or does not start stops on that
+file: its findings there are taken back and the file gets one `!custom/<id>` row that says why. The other files
+still run, each on a fresh instance where one stopped.
+
 ## Engine side
 
 The engine runs plugins on [wasmi](https://github.com/wasmi-labs/wasmi) (MIT or Apache-2.0), an interpreter with

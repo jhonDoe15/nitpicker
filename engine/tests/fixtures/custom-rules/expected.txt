@@ -33,7 +33,7 @@ tests/fixtures/custom-rules/broken/uncaptured.yaml:8:9: `report: $OTHER` is capt
 tests/fixtures/custom-rules/broken/unknown-field.yaml:7:12: `CallExpression` has no field `calee`
 tests/fixtures/custom-rules/broken/unknown-java-kind.yaml:5:9: `MethodInvocation` is no PMD 7 Java node kind
 tests/fixtures/custom-rules/broken/unknown-key.yaml:1:1: the rule needs `message`
-tests/fixtures/custom-rules/broken/unknown-key.yaml:3:1: unknown key `mesage`; a rule has id, language, message, severity, labels, files, match, define, where, report, examples
+tests/fixtures/custom-rules/broken/unknown-key.yaml:3:1: unknown key `mesage`; a rule has id, language, message, severity, labels, files, match, define, where, report, examples, plugin
 tests/fixtures/custom-rules/broken/unknown-kind.yaml:5:9: `CallExpresion` is no ESTree (typescript-eslint) node kind (did you mean CallExpression?)
 tests/fixtures/custom-rules/broken/xpath-in-typescript.yaml:5:3: `xpath` is for java rules only
 tests/fixtures/custom-rules/broken/xpath-unproven.yaml:5:10: in the XPath query: the engine is not proven on function sum/1, and a custom rule has no PMD to fall back on

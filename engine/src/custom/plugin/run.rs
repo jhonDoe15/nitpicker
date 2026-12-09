@@ -40,11 +40,12 @@ impl Run<'_> {
 fn offer(run: &mut Run, tree: &dyn Tree, nodes: impl Iterator<Item = u32>) -> Vec<String> {
     let lines = Lines::of(tree.source());
     let mut out = Vec::new();
+    let mut fuel = super::FUEL_PER_FILE;
     for node in nodes {
         let captures: Vec<(String, Vec<u32>)> = run.capture.iter().map(|name| (name.clone(), vec![node])).collect();
         let (instance, totals) = (&mut run.instance, &mut run.totals);
         let started = Instant::now();
-        let found = instance.check(tree, &lines, &captures, node);
+        let found = instance.check((tree, &lines, &captures), node, &mut fuel);
         totals.spent += started.elapsed();
         totals.offered += 1;
         match found {

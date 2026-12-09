@@ -88,9 +88,45 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
+const YAML_PLUGIN = /^plugin:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#][^#\n]*?))[ \t]*(?:#.*)?$/mu;
+const JSON_PLUGIN = /"plugin"\s*:\s*("(?:[^"\\\n]|\\.)*")/u;
+
+/** The plugin a rule file names with its top-level `plugin:` key, as a project path, if it names one. */
+function pluginOf(projectRoot: string, ruleFile: string): string | undefined {
+  const absolute = inside(projectRoot, ruleFile);
+  if (!existsSync(absolute)) {
+    return undefined;
+  }
+  const text = readFileSync(absolute, 'utf8');
+  const json = path.extname(ruleFile).toLowerCase() === '.json';
+  const found = json ? JSON_PLUGIN.exec(text) : YAML_PLUGIN.exec(text);
+  const written = json ? jsonText(found?.[1]) : (found?.[1] ?? found?.[2] ?? found?.[3] ?? '');
+  if (written === '') {
+    return undefined;
+  }
+  return path.isAbsolute(written)
+    ? written
+    : slashed(path.posix.join(path.posix.dirname(ruleFile), slashed(written)));
+}
+
+function jsonText(quoted: string | undefined): string {
+  try {
+    return String(JSON.parse(quoted ?? '""'));
+  } catch {
+    return '';
+  }
+}
+
+/** The rule files and the plugins they name: every file a run of the rules reads, sorted. */
+export function customRuleInputs(projectRoot: string, sources: readonly string[]): string[] {
+  const files = customRuleFiles(projectRoot, sources);
+  const plugins = files.flatMap((file) => pluginOf(projectRoot, file) ?? []);
+  return [...new Set([...files, ...plugins])].sort();
+}
+
 function customRulesDigest(projectRoot: string, sources: readonly string[]): string {
   const hash = createHash('sha256');
-  for (const file of customRuleFiles(projectRoot, sources)) {
+  for (const file of customRuleInputs(projectRoot, sources)) {
     const absolute = inside(projectRoot, file);
     hash.update(`${file}\0`);
     hash.update(existsSync(absolute) ? readFileSync(absolute) : 'missing');
@@ -123,8 +159,8 @@ export function customRulesFact(
 }
 
 /**
- * The rule files the working tree holds and the judged snapshot does not: the policy hash counts them, but the run
- * reads rule files from the snapshot.
+ * The rule files and plugins the working tree holds and the judged snapshot does not: the policy hash counts them,
+ * but the run reads them from the snapshot.
  */
 export function missingFromSnapshot(
   liveRoot: string,
@@ -134,7 +170,7 @@ export function missingFromSnapshot(
   if (path.resolve(liveRoot) === path.resolve(snapshotRoot)) {
     return [];
   }
-  return customRuleFiles(liveRoot, sources).filter(
+  return customRuleInputs(liveRoot, sources).filter(
     (file) => existsSync(inside(liveRoot, file)) && !existsSync(inside(snapshotRoot, file)),
   );
 }

@@ -26,9 +26,12 @@ pub struct Rule {
     pub valid: Vec<String>,
     pub invalid: Vec<String>,
     pub at: At,
+    /// The `plugin` key: the path written, relative to the rule file, and where; then the plugin it names.
+    pub plugin: Option<(String, At)>,
+    pub loaded: Option<std::sync::Arc<super::plugin::Plugin>>,
 }
 
-const KEYS: &[&str] = &["$schema", "id", "language", "message", "severity", "labels", "files", "match", "define", "where", "report", "examples"];
+const KEYS: &[&str] = &["$schema", "id", "language", "message", "severity", "labels", "files", "match", "define", "where", "report", "examples", "plugin"];
 
 type Entries = [(String, At, Item)];
 
@@ -144,7 +147,11 @@ pub fn read(document: &Item) -> Result<Rule, Vec<(At, String)>> {
             problems.add::<()>(at, format!("`${name}` in `where` is captured by no pattern"));
         }
     }
-    if let (Some(message), Some((_, item))) = (&message, entry(entries, "message")) {
+    let plugin = entry(entries, "plugin").and_then(|(_, item)| problems.text_of("plugin", item).map(|path| (path, item.at)));
+    if let (Some(_), Some((_, item))) = (&plugin, entry(entries, "report")) {
+        problems.add::<()>(item.at, "a plugin rule reports the nodes its plugin names, so it has no `report`".into());
+    }
+    if let (Some(message), Some((_, item)), None) = (&message, entry(entries, "message"), &plugin) {
         for (_, name) in metavariables::used(message).into_iter().filter(|(_, name)| !known(name)) {
             problems.add::<()>(item.at, format!("`${name}` in `message` is captured by no pattern"));
         }
@@ -159,9 +166,28 @@ pub fn read(document: &Item) -> Result<Rule, Vec<(At, String)>> {
     });
     match (id, message, severity, matcher) {
         (Some(id), Some(message), Some(severity), Some(matcher)) if problems.0.is_empty() => {
-            Ok(Rule { id, language, message, severity, labels, include, exclude, matcher, define, constraints, report, valid, invalid, at: document.at })
+            let at = document.at;
+            Ok(Rule { id, language, message, severity, labels, include, exclude, matcher, define, constraints, report, valid, invalid, at, plugin, loaded: None })
         }
         _ => Err(problems.0),
+    }
+}
+
+impl Rule {
+    /// The node kinds the rule's match can match, or none when it can match any kind; `pattern` gives the kinds
+    /// a pattern can match.
+    pub fn kinds(&self, pattern: &dyn Fn(&str) -> Option<Vec<String>>) -> Option<Vec<String>> {
+        fn of(matcher: &Matcher, define: &[(String, Matcher)], pattern: &dyn Fn(&str) -> Option<Vec<String>>) -> Option<Vec<String>> {
+            match matcher {
+                Matcher::Kind(kind) => Some(vec![kind.clone()]),
+                Matcher::Pattern(written) => pattern(&written.source),
+                Matcher::All(list) => list.iter().filter_map(|inner| of(inner, define, pattern)).min_by_key(Vec::len),
+                Matcher::Any(list) => list.iter().map(|inner| of(inner, define, pattern)).collect::<Option<Vec<_>>>().map(|all| all.concat()),
+                Matcher::Ref(name) => define.iter().find(|(defined, _)| defined == name).and_then(|(_, inner)| of(inner, define, pattern)),
+                _ => None,
+            }
+        }
+        of(&self.matcher, &self.define, pattern)
     }
 }
 
