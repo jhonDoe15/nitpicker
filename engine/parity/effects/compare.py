@@ -24,7 +24,11 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 PASS = HERE.parents[2] / "languages" / "java" / "gradle" / "effects"
-ENGINE_RULES = {"IoCallInLoop", "AccumulatorCopyInLoop"}
+ENGINE_RULES = {
+    "IoCallInLoop", "AccumulatorCopyInLoop", "CheckThenWriteWithoutLock", "RemoteCallInTransaction",
+    "RemoteCallUnderLock", "RetryWithoutIdempotency", "DualWriteWithoutOutbox", "RetryWithStaleObject",
+    "AsyncMethodDoesBlockingWork", "WaitOnAsyncTwin", "JobLoopWithoutItemIsolation",
+}
 
 
 def run(command, **options):

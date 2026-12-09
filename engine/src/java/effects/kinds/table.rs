@@ -26,7 +26,7 @@ pub struct Entry {
 }
 
 /// A Java pattern used with `matches()`: the whole name, with `\w` as ASCII word characters.
-fn whole(pattern: &str) -> Regex {
+pub fn whole(pattern: &str) -> Regex {
     let ascii = pattern.replace("\\w", "[A-Za-z0-9_]");
     Regex::new(&format!("\\A(?:{ascii})\\z")).expect("the patterns of kinds.json are valid")
 }
