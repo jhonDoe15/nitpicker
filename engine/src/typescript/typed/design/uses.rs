@@ -1,5 +1,6 @@
 //! How a callable uses its parameters, its owner's fields and the values it reads.
 use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration};
+use super::documented::{effective_type, is_script};
 use super::syntax::*;
 use super::targets::{symbol_of, target_site};
 use super::names::may_name_entry;
@@ -140,7 +141,7 @@ fn keyword_type_text(kind: u32) -> Option<&'static str> {
 fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<usize>, Option<String>)> {
     let table = cx.table(scope.file);
     let t = &*table;
-    let type_node = t.child(parameter, "type").map(|node| At { file: scope.file, node });
+    let type_node = effective_type(t, parameter, is_script(cx.path(scope.file))).map(|node| At { file: scope.file, node });
     let infers = t.child(parameter, "initializer").is_some() || cx.registry.sites[scope.site].callback;
     if type_node.is_none() && !infers {
         return Ok((None, None));
@@ -195,7 +196,7 @@ pub fn param_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
 
 pub fn declared_return_type(cx: &mut Cx, scope: &Scope) -> Found<Option<String>> {
     let table = cx.table(scope.file);
-    let Some(annotation) = table.child(scope.root, "type") else { return Ok(None) };
+    let Some(annotation) = effective_type(&table, scope.root, is_script(cx.path(scope.file))) else { return Ok(None) };
     let keyword = match table.kind(annotation) {
         K::STRING_KEYWORD => Some("string"),
         K::NUMBER_KEYWORD => Some("number"),
