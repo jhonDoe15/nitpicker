@@ -390,7 +390,7 @@ mod tests {
     fn answers(path: &str, text: &str, name: &str) -> (bool, bool) {
         crate::typescript::with_parsed(path, text, |file| {
             let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let identifier = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name)).last().expect("identifier");
             (scopes.variable_named(identifier).is_some(), scopes.declared_named(identifier).is_some())
@@ -428,7 +428,7 @@ mod tests {
     fn a_catch_parameter_is_scoped_by_its_clause() {
         crate::typescript::with_parsed("a.ts", "try {} catch (e) { e; }", |file| {
             let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let parameter = view.nodes().find(|node| node.is("Identifier") && node.name().as_deref() == Some("e")).expect("identifier");
             let (kind, block) = scopes.scope_of(scopes.variable_named(parameter).expect("variable")).expect("scope");
@@ -452,7 +452,7 @@ mod tests {
             .spawn(move || {
                 crate::typescript::with_parsed("a.ts", &text, |file| {
                     let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-                    let view = View::of(file.program.to_estree_json(true, true), file.halves);
+                    let view = View::of(file.program, file.halves);
                     let started = std::time::Instant::now();
                     Scopes::of(&built.semantic, &view);
                     started.elapsed()

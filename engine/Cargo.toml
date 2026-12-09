@@ -23,6 +23,8 @@ oxc_span = "0.159.0"
 oxc_semantic = "0.159.0"
 oxc_regular_expression = "0.159.0"
 oxc_ast_visit = "0.159.0"
+oxc_estree = { version = "0.159.0", features = ["serialize"] }
+oxc_data_structures = { version = "0.159.0", features = ["code_buffer"] }
 oxc_syntax = "0.159.0"
 oxc_str = "0.159.0"
 oxc_resolver = "11.24.3"

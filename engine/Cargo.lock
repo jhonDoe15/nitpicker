@@ -602,6 +602,8 @@ dependencies = [
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
+ "oxc_data_structures",
+ "oxc_estree",
  "oxc_parser",
  "oxc_regular_expression",
  "oxc_resolver",
