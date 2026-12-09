@@ -107,20 +107,30 @@ function nextBatch(
   return pending;
 }
 
-export function removedTestTargetsOf(
+function startingScope(
   testFiles: readonly string[],
   tree: BaseTree,
-): ReadonlySet<string> | undefined {
+): { readonly tests: ReadonlySet<string>; readonly scope: CoverageScope } | undefined {
   const removed = testFiles.filter((file) => !TEST_DATA.test(file));
   const tests = new Set(removed.filter(followsImports));
   const otherLanguages = sameLanguageTargetsOf(
     removed.filter((file) => !followsImports(file)),
     tree,
   );
-  if (otherLanguages === undefined) {
+  return otherLanguages === undefined
+    ? undefined
+    : { tests, scope: { targets: otherLanguages, visited: new Set(tests) } };
+}
+
+export function removedTestTargetsOf(
+  testFiles: readonly string[],
+  tree: BaseTree,
+): ReadonlySet<string> | undefined {
+  const start = startingScope(testFiles, tree);
+  if (start === undefined) {
     return undefined;
   }
-  const scope = { targets: otherLanguages, visited: new Set(tests) };
+  const { tests, scope } = start;
   const configs = new Map<string, AliasTest>();
   const batches = tests.size === 0 ? [] : [[...tests]];
   const prefixLength = tree.project === '' ? 0 : tree.project.length + 1;

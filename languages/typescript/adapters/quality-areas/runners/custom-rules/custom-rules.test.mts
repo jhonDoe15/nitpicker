@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../../../../../core/cli.mts';
 import { captureOutput } from '../../../../../../core/diff/reporting/test-support/output-capture.mts';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
+import { fixtureGit } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { useCliFixtures } from '../../../../../../core/command/test-support/cli-harness.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
@@ -70,6 +70,13 @@ const added = {
   'src/debug.ts': 'export function stop(): void {\n  debugger;\n}\n',
 };
 
+function summaryOf(stdout: string): string[] {
+  const lines = stdout.split('\n');
+  const start = lines.indexOf('Quality gate summary');
+  const end = lines.findIndex((line) => line.startsWith('Full diagnostics: '));
+  return lines.slice(start, end).map((line) => line.split(' See https://', 1).join(''));
+}
+
 function analyze(repository: ReturnType<typeof createRepository>, extra: readonly string[] = []) {
   const outputRoot = makeOutputRoot();
   const output = captureOutput();
@@ -133,10 +140,14 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     });
     const { exitCode, output } = analyze(repository);
     expect(exitCode).not.toBe(0);
-    expect(output.stdoutText).toContain('the custom rule examples do not hold');
-    expect(output.stdoutText).toContain(
-      'rules/debugger.yaml: no-debugger: invalid example 1: gives no finding',
-    );
+    expect(summaryOf(output.stdoutText)).toEqual([
+      'Quality gate summary',
+      'No new enforceable violations, but the run is incomplete:',
+      '✖ 2 tool errors (1 distinct)',
+      '  custom-rules (base and head): custom-rules crashed with exit 2: Quality area adapter failed: ' +
+        'the custom rule examples do not hold: ' +
+        'rules/debugger.yaml: no-debugger: invalid example 1: gives no finding',
+    ]);
   });
 
   it('stops a staged run whose rule files are not staged, naming them', () => {
@@ -147,13 +158,21 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
       'more/extra.yaml': DEBUGGER_RULE.replace('no-debugger', 'no-debugger-three'),
       'nitpicker.config.json': `${JSON.stringify({ ...CONFIG, customRules: ['rules', 'more'] })}\n`,
     });
-    execFileSync('git', ['add', 'nitpicker.config.json', 'src'], { cwd: repository.root });
+    fixtureGit(repository.root, ['add', 'nitpicker.config.json', 'src']);
     const { output } = analyze(repository, ['--staged']);
-    expect(output.stderrText).toContain('differ from the index: .nitpicker/rules/extra.yaml');
-    expect(output.stdoutText).toContain(
-      'these custom rule files are in the working tree but not in the snapshot being judged: ' +
-        '.nitpicker/rules/extra.yaml, more/extra.yaml.',
+    expect(output.stderrText).toBe(
+      'nitpicker: --staged judges the index but reads the config from the working tree, and these files ' +
+        'differ from the index: .nitpicker/rules/extra.yaml. Stage them, or run nitpicker without --staged.\n',
     );
+    expect(summaryOf(output.stdoutText)).toEqual([
+      'Quality gate summary',
+      'No new enforceable violations, but the run is incomplete:',
+      '✖ 2 tool errors (1 distinct)',
+      '  custom-rules (base and head): custom-rules crashed with exit 2: Quality area adapter failed: ' +
+        'these custom rule files are in the working tree but not in the snapshot being judged: ' +
+        '.nitpicker/rules/extra.yaml, more/extra.yaml. nitpicker reads rule files from the judged snapshot ' +
+        '(the index with --staged); stage or commit them, or m… (full text in the diagnostics file)',
+    ]);
   });
 
   it('notes a file the rules could not read instead of passing it as clean', () => {

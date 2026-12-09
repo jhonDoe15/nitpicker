@@ -6,7 +6,6 @@ import { sourceInputs } from '../../../../shared/input-sets/inputs.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
 
-/** The project's code files and Java sources: the rules of the TypeScript and the Java presets read them. */
 const RULE_INPUTS = sourceInputs([...textsOf(fieldOf(SOURCE_INPUTS, 'extensions')), 'java']);
 
 const RUNNER_FILES = [

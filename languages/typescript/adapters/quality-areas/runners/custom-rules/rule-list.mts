@@ -41,7 +41,6 @@ export function problemOf(rule: RuleHeader, languages: readonly string[]): strin
     : `${rule.file}: label "${unknown}" of rule ${rule.id} is none of ${LABELS.join(', ')}`;
 }
 
-/** Runs each rule's `examples`; a rule that no longer matches its own example stops the analyzer like a bad file. */
 function checkExamples(binary: string, root: string, sources: readonly string[]): void {
   const run = runEngineSync(['test-rules', ...sources], { binary, cwd: root });
   if (run.status !== 0) {
@@ -54,12 +53,17 @@ function checkExamples(binary: string, root: string, sources: readonly string[])
  * The rules the files hold, read and checked by the engine, with their examples run; a rule file with a problem
  * stops the analyzer.
  */
-export function listRules(
-  binary: string,
-  root: string,
-  sources: readonly string[],
-  { languages }: { readonly languages: readonly string[] },
-): RuleHeader[] {
+export function listRules({
+  binary,
+  root,
+  sources,
+  languages,
+}: {
+  readonly binary: string;
+  readonly root: string;
+  readonly sources: readonly string[];
+  readonly languages: readonly string[];
+}): RuleHeader[] {
   const run = runEngineSync(['check-rules', '--json', ...sources], { binary, cwd: root });
   if (run.status !== 0) {
     const problems = `${run.stdout}${run.stderr}`.trim();

@@ -55,18 +55,23 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
   const rulesRoot = options.projectPolicyRoot;
   const binary = requiredEngine(options, sources);
   checkSnapshot(options, sources);
-  const rules = listRules(binary, rulesRoot, sources, {
+  const rules = listRules({
+    binary,
+    root: rulesRoot,
+    sources,
     languages: languages.length === 0 ? TYPESCRIPT_LANGUAGES : languages,
   });
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
   try {
-    const pass = (java: boolean): Pass => ({
-      binary,
-      projectRoot: options.projectRoot,
-      directory,
-      ruleSources: sources.map((source) => path.join(rulesRoot, source)),
-      rules: rules.filter(({ language }) => (language === 'java') === java),
-    });
+    function pass(java: boolean): Pass {
+      return {
+        binary,
+        projectRoot: options.projectRoot,
+        directory,
+        ruleSources: sources.map((source) => path.join(rulesRoot, source)),
+        rules: rules.filter(({ language }) => (language === 'java') === java),
+      };
+    }
     const rows = [
       ...typescriptRows(pass(false), () => readLayout().projectCodeFiles(options.projectRoot)),
       ...javaRows(pass(true)),

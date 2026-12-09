@@ -6,6 +6,7 @@ import {
   type EngineFinding,
 } from '../../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
+import { parsedJsonc } from '../../../../../../shared/jsonc/jsonc.mts';
 import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
 import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { CUSTOM_PREFIX } from './findings.mts';
@@ -22,7 +23,7 @@ export type Pass = {
 };
 
 /** The row the custom rules give a Java file the grammar cannot read, as the TypeScript pass gives `!parse`. */
-const UNREAD_JAVA_RULE = '!parse';
+export const UNREAD_JAVA_RULE = '!parse';
 
 const SKIPPED_JAVA_FOLDERS = new Set(['build', 'target', 'out', 'bin']);
 
@@ -89,8 +90,9 @@ function isSkippedFolder(folders: readonly string[]): boolean {
 
 /** The project's Java sources: tracked and untracked, not ignored, outside dependency and build output folders. */
 export function javaFiles(projectRoot: string): string[] {
-  const skipDirectory = (directory: string): boolean =>
-    isSkippedFolder(path.relative(projectRoot, directory).split(path.sep));
+  function skipDirectory(directory: string): boolean {
+    return isSkippedFolder(path.relative(projectRoot, directory).split(path.sep));
+  }
   return projectFilePaths(projectRoot, { skipDirectory })
     .filter((file) => file.endsWith('.java') && !isSkippedFolder(file.split('/').slice(0, -1)))
     .sort();
@@ -118,7 +120,11 @@ export function javaRows(pass: Pass): EngineFinding[] {
   if (run.status !== 0) {
     throw failed(run.stderr);
   }
-  const report: unknown = JSON.parse(readFileSync(out, 'utf8'));
+  const parsed = parsedJsonc(readFileSync(out, 'utf8'));
+  if (parsed.kind !== 'json') {
+    throw failed(`unreadable Java report: ${parsed.reason}`);
+  }
+  const report = parsed.value;
   const unread = textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => ({
     file,
     rule: UNREAD_JAVA_RULE,
@@ -127,5 +133,6 @@ export function javaRows(pass: Pass): EngineFinding[] {
     message: 'the Java grammar cannot read the whole file',
   }));
   const findings = listOf(fieldOf(report, 'findings')).map(engineFindingOf);
-  return [...findings.filter(({ file }) => !unread.some((row) => row.file === file)), ...unread];
+  const unreadFiles = new Set(unread.map((row) => row.file));
+  return [...findings.filter(({ file }) => !unreadFiles.has(file)), ...unread];
 }

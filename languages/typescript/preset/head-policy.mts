@@ -102,7 +102,8 @@ function withProjectFacts(
   config: HeadConfig,
   projectRoot: string,
 ): HeadPolicyFile {
-  const scoped = SCOPED_PRESETS.includes(optionalText(config['preset']));
+  const preset = optionalText(config['preset']);
+  const scoped = SCOPED_PRESETS.includes(preset);
   const disabled = config['disable'];
   const jscpd = jscpdPolicy(policy.tools?.jscpd, projectRoot);
   const tools = withProjectToolConfigs(
@@ -118,16 +119,11 @@ function withProjectFacts(
     ...policy,
     ...(scoped
       ? {
-          ...withDetectedScopes(policy, projectRoot, {
-            customRules: config.customRules,
-            preset: optionalText(config['preset']),
-          }),
+          ...withDetectedScopes(policy, projectRoot, { customRules: config.customRules, preset }),
           libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
         }
       : {}),
-    ...(optionalText(config['preset']) === 'java'
-      ? customRulesFact(projectRoot, config.customRules, 'java')
-      : {}),
+    ...(preset === 'java' ? customRulesFact(projectRoot, config.customRules, preset) : {}),
     ...(tools === undefined ? {} : { tools: withToolFacts(tools, projectRoot) }),
   };
   return scoped
