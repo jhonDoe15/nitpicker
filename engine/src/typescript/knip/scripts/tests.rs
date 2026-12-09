@@ -308,7 +308,6 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         "(a) b",
         "i\\\nf a; then b; fi",
         "echo ${X:-`a`}",
-        "echo \"a`b`\"",
         "echo $'a'",
     ] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
@@ -356,6 +355,20 @@ fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
         "cat <<\"E$F\"\nb",
         "cat <<'E\nb",
     ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_backquotes_like_knip() {
+    let script = "VERSION=`node -p 1` tsx \"`dirname a`/b.ts\" && echo \"v`eslint \\`c8 x\\` \\\"d.js\\\"`\"";
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let binaries = ["tsx", "echo", "node", "dirname", "eslint", "c8", "x"].map(|name| format!("binary:\"{name}\""));
+    let mut expected = binaries.to_vec();
+    expected.insert(1, "deferResolveEntry:\"`dirname a`/b.ts\"".to_string());
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["echo `a", "echo `a\\", "echo ${X:-`a`}", "echo $(a `b`)"] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }

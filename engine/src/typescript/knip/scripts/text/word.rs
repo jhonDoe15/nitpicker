@@ -1,7 +1,7 @@
 //! One word of the shell subset, read as unbash reads it: plain characters, `\` escapes, single and double quotes,
 //! and the expansions `$NAME`, `${…}` (parameter operators included), specials, GitHub Actions `${{ … }}` and command
-//! substitutions `$(…)`. An expansion's value is its own text; a substitution's script is kept with the word, as
-//! knip reads it after the commands. Anything else is refused, so the caller leaves the script to knip.
+//! substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a substitution's script is kept with the
+//! word, as knip reads it after the commands. Anything else is refused, so the caller leaves the script to knip.
 use super::shell::Word;
 
 /// Far below unbash's nesting limit (256) for `${` inside `${`.
@@ -47,7 +47,8 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
                 value.extend(&chars[index..end]);
                 index = end;
             }
-            '`' | '(' | '[' | ']' => return None,
+            '`' => index = backquoted(chars, index, false, &mut value, &mut scripts)?,
+            '(' | '[' | ']' => return None,
             _ if !plain(c) => return None,
             _ => {
                 value.push(c);
@@ -121,7 +122,7 @@ fn double_quoted(chars: &[char], start: usize, value: &mut String, scripts: &mut
                 value.extend(&chars[index..index + length]);
                 index += length;
             }
-            '`' => return None,
+            '`' => index = backquoted(chars, index, true, value, scripts)?,
             _ if !quoted_plain(c) => return None,
             _ => {
                 value.push(c);
@@ -129,6 +130,27 @@ fn double_quoted(chars: &[char], start: usize, value: &mut String, scripts: &mut
             }
         }
     }
+}
+
+/// The backquoted substitution at `chars[start]`, kept as written in `value`, and the index after it. Its script, added
+/// to `scripts`, drops a `\` before `$`, `` ` ``, `\` (and `"` when `quoted`) and keeps it before anything else.
+fn backquoted(chars: &[char], start: usize, quoted: bool, value: &mut String, out: &mut Vec<String>) -> Option<usize> {
+    let mut script = String::new();
+    let mut at = start + 1;
+    while chars.get(at)? != &'`' {
+        if chars[at] == '\\' {
+            let next = *chars.get(at + 1)?;
+            if !matches!(next, '$' | '`' | '\\') && !(quoted && next == '"') {
+                script.push('\\');
+            }
+            at += 1;
+        }
+        script.push(chars[at]);
+        at += 1;
+    }
+    value.extend(&chars[start..=at]);
+    out.push(script);
+    Some(at + 1)
 }
 
 /// The length of the expansion at `chars[start]` (a `$`), whose value is its own text: `$NAME`, a special parameter,
