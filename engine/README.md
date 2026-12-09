@@ -218,7 +218,9 @@ rule that stopped matching its own example stops the run like a bad rule file. `
 `imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or
 a call, `new` or tagged template of one, that the file's scopes resolve to an import of `module`: a default import
 is `name: default`, a namespace import or `import x = require(...)` is `name: *`, and `name` left out takes any.
-Renamed imports, namespace members and `const` aliases (up to four in a row) are followed; a parameter, a local or
+`require('m')` of the global `require` is `name: default` of `m`. Renamed imports, namespace members, destructuring
+of a namespace or default import (`const { create } = axios`) and aliases (up to four in a row: a `const`, or a
+`let` or `var` declared once and never assigned again) are followed; a parameter, a local or
 a global with the same name does not match, and neither does the name in the import itself or a shorthand
 property's key. The module is compared as written, so `./db` and `./db.ts` differ. `src/custom/typescript/imports.rs`.
 

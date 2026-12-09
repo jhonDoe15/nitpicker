@@ -20,3 +20,28 @@ export function calls(create: () => void, axios: { create(): void }) {
   def.create();
   return { def };
 }
+
+changing = other;
+
+let kept = make;
+var once = def;
+const { create: made, "create": quotedKey } = ax;
+const { create } = def;
+const { create: notAxios } = other;
+const required = require('axios');
+const { create: requiredCreate } = require('axios');
+let reassigned = require('axios');
+reassigned = other;
+
+export function more() {
+  kept();
+  once.create();
+  made();
+  quotedKey();
+  create();
+  notAxios();
+  required.create();
+  requiredCreate();
+  reassigned.create();
+  require('axios').create();
+}

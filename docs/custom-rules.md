@@ -73,13 +73,14 @@ to one line.
 
 `imports: { module: axios, name: create }` matches a name, a member such as `ns.create`, or a call
 or `new` of one, when the file's scopes resolve it to that import: renamed imports, namespace
-imports and `const` aliases are followed, and a parameter or local with the same name does not
-match. A member of a namespace or default import stands for the export of that name, so
-`axios.create()` after `import axios from 'axios'` matches `name: create`. `name: default` is the
-default export, `name: '*'` the namespace, and no `name` takes any export of the module. The module
-is compared as the import writes it. Destructured aliases (`const { create } = axios`), `let` and
-`var` aliases and `require()` calls are not followed. A name, its member and its call all match, so
-give the rule a `kind`, such as `CallExpression`, to report each use once.
+imports, `require()` calls and aliases are followed, and a parameter or local with the same name
+does not match. A member of a namespace or default import stands for the export of that name, so
+`axios.create()` after `import axios from 'axios'` matches `name: create`, and so does `create()`
+after `const { create } = axios`. `name: default` is the default export, `name: '*'` the namespace,
+and no `name` takes any export of the module. `require('axios')` stands for the default export, as
+an ES import of a CommonJS module sees it. An alias is a `const`, or a `let` or `var` that is never
+assigned again. The module is compared as the import writes it. A name, its member and its call all
+match, so give the rule a `kind`, such as `CallExpression`, to report each use once.
 
 `type: java.util.Date` matches a Java node whose static type is exactly that class,
 `subtypeOf: java.util.Collection` one whose type is that class or extends or implements it, and
