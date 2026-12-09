@@ -375,6 +375,7 @@ mod lombok_crashes;
 mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
+mod lombok_wrapping;
 mod generated;
 
 use super::helpers::under_any;

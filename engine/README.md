@@ -821,7 +821,7 @@ generated code keeps the class around it from being static, as in Error Prone. `
 comes with its class files. Without class files these differences stay (#2583).
 
 Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
-these rewrites (#2723, #2935, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error
+these rewrites (#2723, #2934, #2935, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error
 Prone's rows for them:
 
 - Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
@@ -841,6 +841,21 @@ Prone's rows for them:
   on a `val` without modifiers, so a Java run switches the check off for that compile (`_Crash` rows, #3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
+- `@SneakyThrows` puts the body (after a `this(...)` or `super(...)` call) in a `try` with a `catch` per listed
+  exception that throws `Lombok.sneakyThrow($ex)` (`lombok_wrapping.rs`): what the body throws, as
+  `CheckedExceptionNotThrown` and `InterruptedExceptionSwallowed` count it, loses what the catches take and gains a
+  `RuntimeException`. Findings on the generated `catch` sit at the annotation, inside generated code. The first
+  listed `catch` takes an `AssertionError` when it is `Throwable`, `Error` or `AssertionError`, so
+  `AssertionFailureIgnored` reports JUnit assertions in the body, and `ReturnValueIgnored` counts a call before
+  `fail()` as tested for an exception. Error Prone crashes building the fix for a `fail()` that ends such a body
+  (`_Crash` row).
+- `@Cleanup` puts the rest of the block in a `try` whose `finally` calls `close` (or the named method) on the
+  variable: what that method throws counts as thrown for `CheckedExceptionNotThrown`, a stream closed that way is
+  not reported by `StreamResourceLeak`, and `LockNotBeforeTry` sees the statements after the declaration as a block
+  of their own inside that `try`.
+- `@Synchronized` and `@Locked` (`.Read`, `.Write`) wrap the body in a `synchronized` block or lock calls on a field
+  (`src/java/types/lombok_locks.rs`): the type index gets the `$lock` or `$LOCK` field Lombok adds when the class
+  has none, and `GuardedBy` holds that lock in the body.
 
 Two `lombok.config` keys decide these, read as Lombok reads them from the source file's folder upwards
 (`lombok_config.rs`): `lombok.nonNull.exceptionType` (only the throwing kinds are modelled) and
@@ -848,8 +863,6 @@ Two `lombok.config` keys decide these, read as Lombok reads them from the source
 `_LombokRewrite` row whose message names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave
 that file to Error Prone instead of guessing (#2584):
 
-- `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
-  try/catch, a try/finally, a synchronized block or lock calls.
 - `NonNull` in a type-use position (`String @NonNull []`), or on a component of a record that writes its canonical
   constructor: Error Prone keeps findings on the check Lombok writes there, at the position of the written annotation
   (#2819). Also any `NonNull` in a file that writes the class of the configured `JDK` or `Guava` check by its full

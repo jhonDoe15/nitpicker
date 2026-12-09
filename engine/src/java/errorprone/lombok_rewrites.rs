@@ -14,13 +14,9 @@ pub struct Rewrite {
 }
 
 /// Annotations whose handler rewrites the written code around them, by the name Lombok gives them.
+/// Annotations whose rewrite `lombok_wrapping` and `types::lombok_locks` model.
+const WRAPPING: &[&str] = &["lombok.SneakyThrows", "lombok.Cleanup", "lombok.Synchronized", "lombok.Locked", "lombok.Locked.Read", "lombok.Locked.Write"];
 const REWRITING: &[(&str, &str)] = &[
-    ("lombok.SneakyThrows", "SneakyThrows"),
-    ("lombok.Cleanup", "Cleanup"),
-    ("lombok.Synchronized", "Synchronized"),
-    ("lombok.Locked", "Locked"),
-    ("lombok.Locked.Read", "Locked"),
-    ("lombok.Locked.Write", "Locked"),
     ("lombok.experimental.ExtensionMethod", "ExtensionMethod"),
     ("lombok.experimental.Helper", "Helper"),
 ];
@@ -91,7 +87,7 @@ fn on_demand(context: &Context, first: &str) -> String {
     let owners: Vec<&String> = statics.chain(wide).collect();
     let known = |name: &String| {
         let name = name.as_str();
-        REWRITING.iter().any(|(full, _)| *full == name) || ACCESSORS.contains(&name) || OTHERS.contains(&name)
+        REWRITING.iter().any(|(full, _)| *full == name) || WRAPPING.contains(&name) || ACCESSORS.contains(&name) || OTHERS.contains(&name)
     };
     let candidates: Vec<String> = owners.iter().map(|owner| format!("{owner}.{first}")).collect();
     match candidates.iter().find(|name| known(name)) {

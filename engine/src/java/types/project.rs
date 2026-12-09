@@ -184,6 +184,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
                         if with_members {
                             resolver.members(*node, &mut info);
                             resolver.lombok_members(*node, &mut info);
+                            resolver.lombok_lock_fields(*node, &mut info);
                             resolver.slf4j_field(*node, &mut info);
                         }
                         info

@@ -198,9 +198,9 @@ describe('lombokRewritesOf', () => {
     });
     const report = {
       findings: [
-        row('/a/A.java', '_LombokRewrite', 'SneakyThrows'),
+        row('/a/A.java', '_LombokRewrite', 'ExtensionMethod'),
         row('/a/B.java', '_MayReport', ''),
-        row('/a/C.java', '_LombokRewrite', 'Cleanup'),
+        row('/a/C.java', '_LombokRewrite', 'Helper'),
       ],
     };
 
@@ -210,7 +210,7 @@ describe('lombokRewritesOf', () => {
         ['/a/C.java', ['SystemOut', 'MissingBraces']],
       ]),
     );
-    expect(lombokRewriteNotes(report)).toStrictEqual(['SneakyThrows', 'Cleanup']);
+    expect(lombokRewriteNotes(report)).toStrictEqual(['ExtensionMethod', 'Helper']);
     expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
   });
 });

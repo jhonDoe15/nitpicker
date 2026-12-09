@@ -14,6 +14,7 @@ pub mod scope;
 pub mod super_wildcards;
 pub mod wildcard_names;
 pub mod lombok;
+pub mod lombok_locks;
 pub mod typemarks;
 #[cfg(test)]
 mod order_tests;
