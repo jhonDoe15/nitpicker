@@ -747,6 +747,150 @@
   58
  ],
  [
+  "react-no-eager-initial-value/40-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  88
+ ],
+ [
+  "react-no-eager-initial-value/41-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  52,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  79
+ ],
+ [
+  "react-no-eager-initial-value/42-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  80
+ ],
+ [
+  "react-no-eager-initial-value/43-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  67,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  101
+ ],
+ [
+  "react-no-eager-initial-value/44-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/45-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  58,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  93
+ ],
+ [
+  "react-no-eager-initial-value/46-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/47-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/48-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/49-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  78
+ ],
+ [
+  "react-no-eager-initial-value/50-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createBrowserRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createBrowserRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  83
+ ],
+ [
+  "react-no-eager-initial-value/51-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createMemoryRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createMemoryRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  102
+ ],
+ [
+  "react-no-eager-initial-value/52-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  55,
+  "`configureStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => configureStore(...))[0]`, `useMemo`, or at module level.",
+  2,
+  82
+ ],
+ [
+  "react-no-eager-initial-value/53-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`new QueryClient` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => new QueryClient(...))[0]`, `useMemo`, or at module level.",
+  2,
+  73
+ ],
+ [
+  "react-no-eager-initial-value/54-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  52,
+  "`createStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createStore(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
+  "react-no-eager-initial-value/55-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  48,
+  "`createHashRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createHashRouter(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
   "react-no-effect-data-fetching/16-panel.tsx",
   "nitpicker/react-no-effect-data-fetching",
   1,
@@ -1447,5 +1591,455 @@
   "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
   3,
   42
+ ],
+ [
+  "react-no-render-side-effect/19-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  21
+ ],
+ [
+  "react-no-render-side-effect/20-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  34
+ ],
+ [
+  "react-no-render-side-effect/21-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  24
+ ],
+ [
+  "react-no-render-side-effect/22-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`router.replace(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  40
+ ],
+ [
+  "react-no-render-side-effect/23-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  53,
+  "`history.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  75
+ ],
+ [
+  "react-no-render-side-effect/24-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  46
+ ],
+ [
+  "react-no-render-side-effect/25-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`window.document.body.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  58
+ ],
+ [
+  "react-no-render-side-effect/26-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  12,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  30
+ ],
+ [
+  "react-no-render-side-effect/27-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  22,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  43
+ ],
+ [
+  "react-no-render-side-effect/28-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  8,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  28
+ ],
+ [
+  "react-no-render-side-effect/29-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  26
+ ],
+ [
+  "react-no-render-side-effect/30-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  25
+ ],
+ [
+  "react-no-render-side-effect/31-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  56
+ ],
+ [
+  "react-no-stale-state-update/23-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  6,
+  70,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  6,
+  86
+ ],
+ [
+  "react-no-stale-state-update/34-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  64
+ ],
+ [
+  "react-no-stale-state-update/35-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  65,
+  "`items` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setItems((current) => ...)`.",
+  6,
+  93
+ ],
+ [
+  "react-no-stale-state-update/36-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`form` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setForm((current) => ...)`.",
+  6,
+  81
+ ],
+ [
+  "react-no-stale-state-update/37-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  76,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  93
+ ],
+ [
+  "react-no-stale-state-update/38-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  83,
+  "`items` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setItems((current) => ...)`.",
+  6,
+  124
+ ],
+ [
+  "react-no-stale-state-update/39-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`form` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setForm((current) => ...)`.",
+  6,
+  96
+ ],
+ [
+  "react-no-stale-state-update/40-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  6,
+  47,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  6,
+  63
+ ],
+ [
+  "react-no-stale-state-update/40-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  65,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  82
+ ],
+ [
+  "react-no-stale-state-update/41-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  92,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  109
+ ],
+ [
+  "react-no-stale-state-update/42-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  57,
+  "`setForm` was already called earlier in this block, and `form` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setForm((current) => ...)`.",
+  6,
+  90
+ ],
+ [
+  "react-no-stale-state-update/43-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  46,
+  "`setPage` was already called earlier in this block, and `page` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setPage((current) => ...)`.",
+  6,
+  63
+ ],
+ [
+  "react-no-stale-state-update/44-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  66,
+  "`setItems` was already called earlier in this block, and `items` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setItems((current) => ...)`.",
+  6,
+  92
+ ],
+ [
+  "react-no-stale-state-update/45-jsx-namespace.tsx",
+  "nitpicker/react-no-stale-state-update",
+  4,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  4,
+  35
+ ],
+ [
+  "react-no-stale-state-update/46-qualified-type.tsx",
+  "nitpicker/react-no-stale-state-update",
+  5,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  5,
+  35
+ ],
+ [
+  "react-pure-state-updater/23-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "`setCount` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  75
+ ],
+ [
+  "react-pure-state-updater/24-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  68,
+  "`setForm` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  102
+ ],
+ [
+  "react-pure-state-updater/25-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  109,
+  "`dispatch` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  134
+ ],
+ [
+  "react-pure-state-updater/26-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  80,
+  "`onChange` is a prop callback called inside a state updater, which React may run more than once (twice under StrictMode) and while it renders. Compute the next value first, then call the setter and `onChange` in the handler.",
+  10,
+  94
+ ],
+ [
+  "react-pure-state-updater/27-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  80,
+  "`onChange` is a prop callback called inside a state updater, which React may run more than once (twice under StrictMode) and while it renders. Compute the next value first, then call the setter and `onChange` in the handler.",
+  10,
+  96
+ ],
+ [
+  "react-pure-state-updater/28-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  57
+ ],
+ [
+  "react-pure-state-updater/29-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  105,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  123
+ ],
+ [
+  "react-pure-state-updater/30-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  65
+ ],
+ [
+  "react-pure-state-updater/31-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  45,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  65
+ ],
+ [
+  "react-pure-state-updater/32-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/33-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  52,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  69
+ ],
+ [
+  "react-pure-state-updater/34-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  46,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  66
+ ],
+ [
+  "react-pure-state-updater/35-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/36-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/37-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  51,
+  "This changes `value`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...value, item]`, `{ ...value, key: value }`, `new Set(value).add(item)`.",
+  10,
+  71
+ ],
+ [
+  "react-pure-state-updater/38-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  63,
+  "This changes `current`, the previous state, in place inside a reducer, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  89
+ ],
+ [
+  "react-pure-state-updater/39-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `list`, the previous state, in place inside a reducer, so React sees the same reference or applies the change twice. Return a new value: `[...list, item]`, `{ ...list, key: value }`, `new Set(list).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/40-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  40,
+  "`setCount` is called inside a reducer, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  59
+ ],
+ [
+  "react-pure-state-updater/41-parenthesized-type.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `a`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...a, item]`, `{ ...a, key: value }`, `new Set(a).add(item)`.",
+  4,
+  26
+ ],
+ [
+  "react-pure-state-updater/42-wrapped-target.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  40,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  49
+ ],
+ [
+  "react-pure-state-updater/43-wrapped-target-twice.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  38,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  47
+ ],
+ [
+  "react-pure-state-updater/44-catch-var.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  26
  ]
 ]
