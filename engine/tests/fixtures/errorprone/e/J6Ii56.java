@@ -1,0 +1,9 @@
+import com.google.errorprone.annotations.InlineMe;
+
+public final class J6Ii56 {
+  @Deprecated
+  @InlineMe(replacement = "x * y")
+  public int multiply(int x, int y) {
+    return x * y;
+  }
+}

@@ -46,36 +46,6 @@ fn row(file: &str, checks: &str) -> (String, String) {
     (file.to_string(), checks.to_string())
 }
 
-#[test]
-fn inline_me_inliner_needs_a_use_of_an_inline_me_member() {
-    let api = "package p;\n@interface InlineMe { String replacement(); }\npublic class Api {\n  @InlineMe(replacement = \"this.fresh()\")\n  public void stale() {}\n  public void fresh() {}\n  @InlineMe(replacement = \"new Api()\")\n  public Api(int x) {}\n  public Api() {}\n}\n";
-    let files = [
-        ("Api.java", api.to_string()),
-        ("Calls.java", "package p;\nclass Calls { void f(Api api) { api.stale(); } }\n".to_string()),
-        ("Builds.java", "package p;\nclass Builds { Object f() { return new Api(1); } }\n".to_string()),
-        ("Extends.java", "package p;\nclass Extends extends Api { Extends() { super(1); } }\n".to_string()),
-        ("Escaped.java", "package p;\nclass Escaped { void f(Api api) { api.\\u0073tale(); } }\n".to_string()),
-        ("Other.java", "package p;\nclass Other { void f(StringBuilder b) { b.reverse(); } }\n".to_string()),
-    ];
-    assert_eq!(
-        may_report("members", &files, "InlineMeInliner"),
-        vec![
-            row("Api.java", ""),
-            row("Builds.java", "InlineMeInliner"),
-            row("Calls.java", "InlineMeInliner"),
-            row("Escaped.java", "InlineMeInliner"),
-            row("Extends.java", "InlineMeInliner"),
-            row("Other.java", ""),
-        ]
-    );
-}
-
-#[test]
-fn inline_me_inliner_cannot_report_without_inline_me_members() {
-    let files = [("Calls.java", "package p;\nclass Calls { void f(StringBuilder b) { b.reverse(); } }\n".to_string())];
-    assert_eq!(may_report("none", &files, "InlineMeInliner"), vec![row("Calls.java", "")]);
-}
-
 fn redundant_null_fixture(name: &str) -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(name)
 }

@@ -4,9 +4,10 @@
 //! read `@SuppressWarnings`.
 mod data;
 mod inlinability;
+pub(super) use inlinability::matches_arg_n;
 mod sym;
 mod tokens;
-mod tree;
+pub(super) mod tree;
 
 use super::Context;
 use super::fixes::Fix;

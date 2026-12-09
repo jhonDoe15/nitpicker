@@ -578,6 +578,7 @@
  "TryFailRefactoring",
  "AssertThrowsMinimizer",
  "InlineMeValidator",
+ "InlineMeInliner",
  "ASTHelpersSuggestions",
  "DeeplyNested",
  "StatementSwitchToExpressionSwitch",

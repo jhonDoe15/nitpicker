@@ -1,5 +1,5 @@
 //! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
-use super::annotation_values::{Element, KEPT, Kept, modified_utf8};
+use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
 use super::model::{ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
@@ -243,7 +243,8 @@ fn starter(descriptor: &[u8]) -> bool {
 /// Whether an annotation descriptor names one of `annotation_values::KEPT`.
 fn kept_kind(descriptor: &[u8]) -> bool {
     let named = descriptor.strip_prefix(b"L").and_then(|rest| rest.strip_suffix(b";"));
-    named.is_some_and(|named| KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
+    let simple = |named: &[u8]| named.rsplit(|byte| *byte == b'/' || *byte == b'$').next().is_some_and(|last| KEPT_SIMPLE.iter().any(|known| known.as_bytes() == last));
+    named.is_some_and(|named| simple(named) || KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
 }
 
 fn skip_element(reader: &mut Reader) -> Option<()> {
