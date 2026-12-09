@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { window.document.body.className = "locked"; return <div />; }

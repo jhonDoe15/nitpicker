@@ -2,9 +2,11 @@
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
 pub mod effects;
 pub mod forms;
+mod ids;
 mod jsx;
 pub mod mutations;
 pub mod names;
+mod purity;
 mod render;
 pub mod state;
 
@@ -23,9 +25,13 @@ const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
 pub const RULES: &[(&str, Rule)] = &[
+    ("react-no-direct-dom", render::dom::check),
     ("react-no-eager-initial-value", render::eager_initial::check),
+    ("react-no-literal-id-in-list-component", ids::literal_id::check),
+    ("react-no-random-key", render::random_key::check),
     ("react-no-render-side-effect", render::side_effect::check),
     ("react-no-stale-state-update", state::stale_update::check),
+    ("react-no-uncached-use-promise", purity::uncached_promise::check),
     ("react-pure-state-updater", state::pure_updater::check),
 ];
 

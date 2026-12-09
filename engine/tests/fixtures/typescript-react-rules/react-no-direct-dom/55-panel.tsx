@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.querySelector('.x')?.classList.add('y'); return <div />; }

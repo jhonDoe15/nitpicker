@@ -1,0 +1,1 @@
+export function Row({ item }) { const id = item.id; return <li key={id} />; }

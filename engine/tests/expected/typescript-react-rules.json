@@ -747,6 +747,429 @@
   58
  ],
  [
+  "react-no-direct-dom/05-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  1,
+  53,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/37-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  86
+ ],
+ [
+  "react-no-direct-dom/38-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/39-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  84
+ ],
+ [
+  "react-no-direct-dom/40-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  89
+ ],
+ [
+  "react-no-direct-dom/41-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/42-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  84
+ ],
+ [
+  "react-no-direct-dom/43-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  85
+ ],
+ [
+  "react-no-direct-dom/44-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/45-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  47,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  67
+ ],
+ [
+  "react-no-direct-dom/46-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  1,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  34
+ ],
+ [
+  "react-no-direct-dom/47-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/48-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/49-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  71
+ ],
+ [
+  "react-no-direct-dom/50-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  75
+ ],
+ [
+  "react-no-direct-dom/51-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/52-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  77
+ ],
+ [
+  "react-no-direct-dom/53-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  77
+ ],
+ [
+  "react-no-direct-dom/54-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  83
+ ],
+ [
+  "react-no-direct-dom/55-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  101
+ ],
+ [
+  "react-no-direct-dom/55-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/56-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  22,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  40
+ ],
+ [
+  "react-no-direct-dom/57-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  88
+ ],
+ [
+  "react-no-direct-dom/58-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  92
+ ],
+ [
+  "react-no-direct-dom/59-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/60-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  103
+ ],
+ [
+  "react-no-direct-dom/61-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  75,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  103
+ ],
+ [
+  "react-no-direct-dom/62-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  100,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  124
+ ],
+ [
+  "react-no-direct-dom/63-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  94
+ ],
+ [
+  "react-no-direct-dom/64-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/65-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  100,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  120
+ ],
+ [
+  "react-no-direct-dom/66-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/67-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  95,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  125
+ ],
+ [
+  "react-no-direct-dom/68-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  66,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  94
+ ],
+ [
+  "react-no-direct-dom/68-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  96,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  128
+ ],
+ [
+  "react-no-direct-dom/71-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  73,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  96
+ ],
+ [
+  "react-no-direct-dom/72-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  71,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  101
+ ],
+ [
+  "react-no-direct-dom/73-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  99,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  122
+ ],
+ [
+  "react-no-direct-dom/74-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  99
+ ],
+ [
+  "react-no-direct-dom/75-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/76-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  82
+ ],
+ [
+  "react-no-direct-dom/77-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  85
+ ],
+ [
+  "react-no-direct-dom/78-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  66,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  119
+ ],
+ [
+  "react-no-direct-dom/use-page.ts",
+  "nitpicker/react-no-direct-dom",
+  2,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  2,
+  34
+ ],
+ [
+  "react-no-direct-dom/use-page.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  34
+ ],
+ [
+  "react-no-direct-dom/useRefs.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  31
+ ],
+ [
+  "react-no-direct-dom/useRefs.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  50
+ ],
+ [
   "react-no-eager-initial-value/40-panel.tsx",
   "nitpicker/react-no-eager-initial-value",
   2,
@@ -1591,6 +2014,249 @@
   "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
   3,
   42
+ ],
+ [
+  "react-no-random-key/23-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  23
+ ],
+ [
+  "react-no-random-key/24-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Date.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/25-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `performance.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  27
+ ],
+ [
+  "react-no-random-key/26-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  29
+ ],
+ [
+  "react-no-random-key/27-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  22
+ ],
+ [
+  "react-no-random-key/28-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `uuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  16
+ ],
+ [
+  "react-no-random-key/29-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `uuidv4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  18
+ ],
+ [
+  "react-no-random-key/30-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `v4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  14
+ ],
+ [
+  "react-no-random-key/31-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `nanoid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  18
+ ],
+ [
+  "react-no-random-key/32-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `cuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  16
+ ],
+ [
+  "react-no-random-key/33-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `createId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/34-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  24,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  37
+ ],
+ [
+  "react-no-random-key/35-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  17,
+  "Do not build a `key` from `Date.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  27
+ ],
+ [
+  "react-no-random-key/36-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  23
+ ],
+ [
+  "react-no-random-key/37-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  73,
+  "Do not build a `key` from `crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  75
+ ],
+ [
+  "react-no-random-key/38-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  90,
+  "Do not build a `key` from `uuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  92
+ ],
+ [
+  "react-no-random-key/39-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  65,
+  "Do not build a `key` from `uuid.v4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  74
+ ],
+ [
+  "react-no-random-key/40-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  72,
+  "Do not build a `key` from `makeId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  80
+ ],
+ [
+  "react-no-random-key/41-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  77,
+  "Do not build a `key` from `randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  89
+ ],
+ [
+  "react-no-random-key/42-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `window.crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  36
+ ],
+ [
+  "react-no-random-key/43-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `new Date()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/44-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  97,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  100
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  10,
+  30,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  10,
+  37
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  8,
+  16,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  8,
+  23
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  9,
+  16,
+  "Do not build a `key` from `next()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  9,
+  22
+ ],
+ [
+  "react-no-random-key/46-helper-constant.tsx",
+  "nitpicker/react-no-random-key",
+  8,
+  16,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  8,
+  18
+ ],
+ [
+  "react-no-random-key/46-helper-constant.tsx",
+  "nitpicker/react-no-random-key",
+  9,
+  16,
+  "Do not build a `key` from `new Date()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  9,
+  21
  ],
  [
   "react-no-render-side-effect/19-panel.tsx",
