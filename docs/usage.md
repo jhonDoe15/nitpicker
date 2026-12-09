@@ -562,11 +562,12 @@ NITPICKER_TEST_RESULTS=test-results npx nitpicker --analyzer coverage --analyzer
   `tests-not-run-on-base` note instead of a tool error.
 - A change that removes tests widens the check only to the code they import: a coverage, CRAP,
   mutation, slow-test or test-console finding is also new when its file is one that a removed or
-  shrunk test file imports directly with a relative path (`./`, `../`), read at the base. Code the
-  test reached through those files is not included. When one of those test files has no relative
-  import, imports through an alias (`#`, `~`, `@/`), a barrel (`index`), a directory, a computed
-  path or a file outside the project, or cannot be read at the base, every test-dependent result
-  of the head counts as new, as for a base whose tests ran and failed. The `tests-removed` note
+  shrunk test file imports with a relative path (`./`, `../`), directly or through the files it
+  imports, read at the base. When one of those test files has no relative import, when a file on
+  the way imports through an alias (`#`, `~`, `@/`), a bare `index` with no extension, a
+  directory, a computed path or a file outside the project, when a file cannot be read at the
+  base, or when the walk passes 4096 files, every test-dependent result of the head counts as new,
+  as for a base whose tests ran and failed. The `tests-removed` note
   says which of the two applied. A removed data file under a test folder, such as expected output or
   fixture data (`.json`, `.snap`, `.txt`, `.yml` and the like), widens nothing.
 - Record them with the coverage settings nitpicker uses: list every source file in

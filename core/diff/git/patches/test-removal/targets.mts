@@ -4,7 +4,7 @@ import { followsImports, sameLanguageTargetsOf } from './language-targets.mts';
 
 const TEST_DATA =
   /\.(?:json|jsonc|json5|snap|txt|md|ya?ml|csv|tsv|xml|html|svg|png|jpe?g|gif|sql)$/iu;
-const MAX_FILES = 512;
+const MAX_FILES = 4096;
 const MAX_DEPTH = 32;
 const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'];
 
