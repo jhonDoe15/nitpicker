@@ -104,6 +104,24 @@ fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
     node.children_by_field_name(name, &mut cursor).collect()
 }
 
+/// Whether a field of a class around a name is declared with that name, whatever its type: the type index keeps only
+/// fields whose type it can write, while PMD binds the name to the field even when the field's type does not resolve.
+fn untyped_field(usage: Node, name: &str, file: &SourceFile) -> bool {
+    let named = |declarator: Node| declarator.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name);
+    std::iter::successors(crate::engine::source::parent(usage), |node| crate::engine::source::parent(*node)).any(|node| match node.kind() {
+        "class_body" | "interface_body" | "enum_body" | "annotation_type_body" => {
+            let mut members = children(node);
+            members.extend(children(node).into_iter().filter(|member| member.kind() == "enum_body_declarations").flat_map(children));
+            members
+                .into_iter()
+                .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+                .any(|member| crate::java::helpers::declarators(member).into_iter().any(named))
+        }
+        "record_declaration" => node.child_by_field_name("parameters").is_some_and(|list| children(list).into_iter().any(named)),
+        _ => false,
+    })
+}
+
 fn find<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     children(node).into_iter().find(|kid| kid.kind() == kind)
 }
@@ -1706,11 +1724,15 @@ impl<'a, 't> Builder<'a, 't> {
                 let plain = written.split('.').all(|part| !part.is_empty() && !matches!(part, "this" | "super") && part.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$'));
                 let denied = self.denied.contains(&node.start_byte());
                 let receiver = if denied { None } else { self.resolver.receiver(node) };
-                let variable = !denied && self.resolver.is_variable(node, first);
-                if variable && self.resolver.binding(node, first).is_none() {
+                let bound = !denied && self.resolver.is_variable(node, first);
+                if bound && self.resolver.binding(node, first).is_none() {
                     self.tentative.push(node.start_byte());
                 }
+                let untyped = !bound && !denied && untyped_field(node, first, self.file);
+                let variable = bound || untyped;
+                let class_prefix = || (2..=written.split('.').count()).rev().find(|end| self.resolver.index.has(&written.split('.').take(*end).collect::<Vec<_>>().join(".")));
                 match receiver {
+                    _ if untyped => self.expr(parent, node),
                     Some(Receiver::Static(_)) => self.type_expression(parent, node),
                     Some(Receiver::Value(_)) => self.expr(parent, node),
                     None if variable => self.expr(parent, node),
@@ -1719,6 +1741,9 @@ impl<'a, 't> Builder<'a, 't> {
                         && (written.contains('.') || self.resolver.class_name(node, first).is_some()) =>
                     {
                         self.type_expression(parent, node)
+                    }
+                    None if plain && written.contains('.') && self.resolver.class_name(node, first).is_none() && class_prefix().is_some() => {
+                        if class_prefix() == Some(written.split('.').count()) { self.type_expression(parent, node) } else { self.expr(parent, node) }
                     }
                     None if plain && self.resolver.class_name(node, first).is_none() => self.ambiguous(parent, node, &written),
                     None => self.expr(parent, node),

@@ -133,6 +133,12 @@ impl XPathRules {
         for rule in &written {
             let mut reason = None;
             let mut facts = Facts::default();
+            let mut values = rule.properties.iter().map(|(name, property)| (name.as_str(), property.value.as_str()));
+            match super::coded::property_problem(&rule.port, &mut values) {
+                Some(problem) if rule.vouch => reason = Some(problem),
+                Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
+                None => {}
+            }
             if rule.port.is_empty() {
                 match Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()) {
                     Ok((query, _)) => vouched::used(&query, &mut facts),

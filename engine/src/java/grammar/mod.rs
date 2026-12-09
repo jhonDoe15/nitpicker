@@ -3,7 +3,7 @@
 
 pub mod catches;
 mod code;
-mod escapes;
+pub(crate) mod escapes;
 pub mod literals;
 pub mod names;
 mod numbers;

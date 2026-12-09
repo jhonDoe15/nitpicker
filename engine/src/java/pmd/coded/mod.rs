@@ -31,6 +31,12 @@ pub type Port = fn(&ctx::Ctx, &mut Vec<ctx::Hit>);
 
 const PACKAGE: &str = "net.sourceforge.pmd.lang.java.rule.";
 
+/// Why a ported rule cannot run on the engine with the properties a ruleset gives it, if it cannot.
+pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
+    let (_, name) = class.strip_prefix(PACKAGE)?.split_once('.')?;
+    naming::property_problem(name, properties)
+}
+
 pub fn port(class: &str) -> Option<Port> {
     if class == suppressions::CLASS {
         return Some(suppressions::placeholder);
