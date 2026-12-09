@@ -11,10 +11,7 @@ export function flagValue(
 }
 
 /** The value the `--run` file of an engine call gives a setting, or undefined when it gives none. */
-export function runSetting(
-  argumentList: readonly string[] | undefined,
-  setting: string,
-): unknown {
+export function runSetting(argumentList: readonly string[] | undefined, setting: string): unknown {
   const file = flagValue(argumentList, '--run');
   return file === undefined ? undefined : fieldOf(parseJson(readFileSync(file, 'utf8')), setting);
 }

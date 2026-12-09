@@ -1,4 +1,7 @@
-import { packageDependsOn, projectSourceMatches } from '../../rules/react/support/package-facts.mts';
+import {
+  packageDependsOn,
+  projectSourceMatches,
+} from '../../rules/react/support/package-facts.mts';
 import { renderedPerItemElsewhere } from '../../rules/react/support/render-sites.mts';
 import {
   CLIENT_DIRECTIVE,
