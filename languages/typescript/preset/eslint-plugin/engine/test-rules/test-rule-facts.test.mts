@@ -108,5 +108,8 @@ describe('facts of the test rules on the engine', () => {
       'test-ceiling': '180000',
       'hook-ceiling': '300000',
     });
+    expect(factsOf('require-test-process-timeout', '/project/test/a.e2e.test.ts')).toEqual({
+      timeout: '10000',
+    });
   });
 });

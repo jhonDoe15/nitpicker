@@ -33,4 +33,12 @@ export const TIMEOUT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
       },
     },
   ],
+  [
+    'require-test-process-timeout',
+    {
+      facts: (filename, _options, project) => ({
+        timeout: String(limitsFor(filename, project, () => false).testDeclarationCeilingMs),
+      }),
+    },
+  ],
 ];

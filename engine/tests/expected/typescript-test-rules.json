@@ -6259,5 +6259,170 @@
     null
    ]
   ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  18,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     89,
+     89,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     120,
+     120,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     163,
+     163,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  6,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  17,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     183,
+     183,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  7,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  7,
+  31,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     213,
+     213,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-test-process-timeout/01.ts",
+  "nitpicker/require-test-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  8,
+  49
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/no-shared-temp-path-in-tests",
+  6,
+  42,
+  "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+  6,
+  48
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  44
+ ],
+ [
+  "require-test-process-timeout/02.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  40
+ ],
+ [
+  "require-test-process-timeout/03.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  40
  ]
 ]
