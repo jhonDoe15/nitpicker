@@ -55,6 +55,28 @@ describe('the mutation scope of a Gradle run', () => {
   });
 });
 
+describe('the engine switch of a Gradle run', () => {
+  function engineProperties(environment: Record<string, string>): string[] {
+    const root = temporaryRoot('nitpicker-gradle-engine-');
+    const [stage] = gradleStages([], {
+      projectRoot: root,
+      initScript: 'init.gradle',
+      policy: {},
+      directory: `${root}/tool-config`,
+      testsSkipped: false,
+      environment,
+    });
+    return (stage?.() ?? []).filter((argument) => argument.startsWith('-Pnitpicker.effects.'));
+  }
+
+  it('is passed when an engine binary is found', () => {
+    expect(engineProperties({ NITPICKER_ENGINE: process.execPath })).toEqual([
+      '-Pnitpicker.effects.engine=true',
+    ]);
+    expect(engineProperties({ NITPICKER_ENGINE: 'off' })).toEqual([]);
+  });
+});
+
 describe('the changed files of a Gradle run', () => {
   function changedFilesProperty(policy: JavaPolicy): string[] {
     return stageArguments(policy, '-Pnitpicker.changedFiles=');

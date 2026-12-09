@@ -21,6 +21,8 @@ Part of the [Java preset guide](../java-preset.md).
   path, and when that compile fails it is retried with every library on `--module-path`, so a sealed
   type may permit classes in another package. Test sources compile on the class path, without the
   descriptor. Kotlin preset: Java sources only, like PMD and SpotBugs.
+- **With the engine.** When nitpicker's engine runs, this compile starts only for the source sets and
+  files where a check the engine does not run may report; see [When Error Prone starts](#when-error-prone-starts).
 - **Why it is a separate compile.** Error Prone runs as its own javac pass on both build tools, not
   inside the project's compile. The pass uses `-XDcompilePolicy=simple` and
   `--should-stop=ifError=FLOW`, so javac goes on through flow analysis (where Error Prone's checks
@@ -192,6 +194,10 @@ Part of the [Java preset guide](../java-preset.md).
   package or in its module. It is silent at its default suggestion level, so it exists only in a project that turns it on
   (`-Xep:RequireExplicitNullMarking:WARN` or `-XepAllSuggestionsAsWarnings`); the engine then runs it, reading a
   `module-info.java` among the sources.
+- **JSpecifyUnrecognizedAnnotationLocation.** NullAway's check that a JSpecify `@Nullable` or `@NonNull` stands where
+  JSpecify gives it meaning (not on a primitive, a local variable's root type, a cast, a class declaration, and so
+  on). It is also silent at its default suggestion level, so it runs only in a project that turns it on, and then on
+  the engine; a project that sets its `CheckLocalVariableRootType` option keeps it on Error Prone.
 - **Annotated classes.** The runner records, for every diagnostic, the annotations of every
   class around it (so a nested or anonymous class of an exempt class is exempt too),
   meta-annotations included (`classAnnotations` in `errorprone.json`,
@@ -353,24 +359,67 @@ Part of the [Java preset guide](../java-preset.md).
   findings are lost, as an `Error Prone did not run` tool error, and the other tools of the Java
   analyzer still report.
 
-## Checks that run on nitpicker's engine
+## When Error Prone starts
 
-When nitpicker's engine binary is there (`engine/README.md`, "In a Java run"), NullAway and the Error Prone
-checks `ArrayRecordComponent`, `EmptyCatch`, `EnumOrdinal`, `EscapedEntity`, `InconsistentOverloads`, `JavaUtilDate`,
-`SuppressWarningsWithoutExplanation`, `SystemOut` and
-`TypeParameterUnusedInFormals` run on the engine, and the Error Prone run gets `-Xep:<Check>:OFF` for them.
-The findings are the same: file, line, column and message. The engine writes them to `errorprone-engine.json`
-in the report folder, in the shape of `errorprone.json`, and they are read together. A source set whose
-compile runs an annotation processor, or for which the project passes an Error Prone option the engine cannot
-follow (a `-XepOpt` key no check is known to read, an `-XepExcludedPaths` pattern that is not plain regex), stays
-with Error Prone as a whole, and so does every source set with `NITPICKER_ENGINE=off`. Check levels, `-XepOpt`
-keys with known readers, `-XepExcludedPaths` and `-XepDisableWarningsInGeneratedCode` are followed on the engine;
-a check that reads a project option stays with Error Prone. None of the checks Error Prone has off by default runs
-on the engine, so a project that enables one keeps only that check on Error Prone. Test
-sources run on the engine as Error Prone runs them there (`-XepCompilingTestOnlyCode`), and sources in another
-encoding than UTF-8 are read in it, unless the engine cannot decode that encoding as the JDK does. NullAway is
-off for test sources, and it stays with Error Prone for a source set that uses a null-marked library whose
-`@Nullable` is written on types, as Spring Framework 7 does with JSpecify.
+With nitpicker's engine binary for the platform (`engine/README.md`, "In a Java run"), the Error Prone step asks the
+engine first, per source set (one arguments file each), and starts Error Prone only where a check the engine does not
+run may still report. The engine runs:
+
+- NullAway, on main sources only, with `AnnotatedPackages` set to the packages of the module's own classes, as the
+  Error Prone run sets it.
+- Every check of `languages/java/gradle/errorprone/engine-checks.json` that the runner turns on for the source set,
+  unless the project raises it to `ERROR` with `-Xep:<Check>:ERROR` (the runner passes `-XepAllErrorsAsWarnings`, so
+  only a project flag does that; a check Error Prone does not let a project turn off stays on the engine at `ERROR`)
+  or sets a `-XepOpt` key the check reads. NullAway's companion checks run only when the project raises them above
+  their default suggestion level. Check levels, `-XepOpt` keys with known readers, `-XepExcludedPaths`,
+  `-XepDisableWarningsInGeneratedCode` and `-XepCompilingTestOnlyCode` on test sources are followed on the engine.
+
+For every other check that is on, the engine says for each file whether the check can report there, and it hands a
+file back for one of its own checks when it cannot answer for that file exactly. The step then gives each source set
+one of three plans:
+
+- **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
+  `the engine ran every check that can report there`.
+- **narrowed**: Error Prone compiles only the files where a remaining or handed-back check may report, with only those
+  checks on, against the build's own classes. If that compile reports an error, the runner compiles the whole source
+  set with the same checks. Every file is compiled when the processor path brings an Error Prone check plugin other
+  than NullAway. A check the project turns on under a name Error Prone does not know (a plugin may own it) stays with
+  Error Prone and may report in every file.
+- **whole**: Error Prone compiles every file with every check, and the engine reports nothing for the source set.
+  The reasons, as the step writes them:
+  - `no engine`: no engine binary for the platform, or `NITPICKER_ENGINE=off`.
+  - `no jmods or lib/modules`: the JDK Error Prone runs on has neither, so the engine cannot read the JDK's classes.
+  - `the project sets the Error Prone option <flag>`: a `-XepOpt` key no check is known to read, an
+    `-XepExcludedPaths` pattern that is not a plain regular expression, or another flag the engine does not follow.
+  - `Error Prone refuses the project check levels`.
+  - `it runs Lombok <version>, outside the versions compared with Error Prone (<lowest> to <highest>)`: the range is
+    `TESTED_LOMBOK` in `languages/java/builds/spotbugs/processors/processor-whole.mts`.
+  - `it runs Lombok next to an annotation processor that may rewrite classes`, and
+    `it runs Lombok under a lombok.config that does not mark what Lombok writes`.
+  - `it runs annotation processors and ...`: the project compiles with `-proc:none` or `-proc:only`, the build names
+    no class folders to compare the classes with, or the folder the processors write sources to is missing.
+  - `a class file does not match its source (<class>)`: a processor changed a class it did not only add.
+  - Any error of the engine on the source set, with its text, for example `it could not read <file>` for a file with
+    a syntax error, or the engine stopping on a source encoding it cannot decode as the JDK does.
+
+The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
+folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
+ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. Nothing else shows the plan yet: the
+step's log lines (`nitpicker: Error Prone compiles 73 of 267 files of main for 5 checks the engine does not run: ...`)
+are kept only when the step fails on Gradle and are not written on Maven, and a normal run keeps the module reports
+in a work folder it removes (#3313). The engine's findings go
+to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
+
+Measured on 2026-12-09 with `nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the
+module's other Java tools (engine built from the same commit):
+
+| Project (Maven) | Plan with the engine                                                     | Error Prone step, engine off | Engine on: engine + Error Prone | Whole run, off / on |
+| --------------- | ------------------------------------------------------------------------ | ---------------------------- | ------------------------------- | ------------------- |
+| jsoup           | main 8 of 102 files, test 20 of 111 files narrowed                       | 98 s                         | 74 s + 8 s                      | 150 s / 129 s       |
+| commons-lang    | main 73 of 267 files narrowed; test whole (`-proc:none` with processors) | 164 s                        | 41 s + 74 s                     | 243 s / 201 s       |
+
+On these two projects the findings are not yet the same either way (#3312). With `NITPICKER_ENGINE=off`, or with no
+engine binary, every source set compiles whole on Error Prone, as described above.
 
 ## Checks that are off
 

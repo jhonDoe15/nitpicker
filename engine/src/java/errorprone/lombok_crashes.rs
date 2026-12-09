@@ -1,6 +1,7 @@
 //! Error Prone checks that crash on code Lombok writes into a file. A run turns a crashed check off and compiles the
 //! source set again, so the check reports nothing anywhere in that source set; a run on the engine sends such a file to
 //! Error Prone with the check, which crashes the same way, and drops the engine's findings of the check for the set.
+use crate::engine::source::Up;
 use super::Context;
 use super::lombok_nonnull::{guarded_parameters, writes_canonical};
 use super::lombok_rewrites::{named, non_null};
@@ -42,7 +43,7 @@ pub fn crashes(context: &Context, root: Node) -> Vec<&'static str> {
         "method_declaration" | "constructor_declaration" if text_blocks && !guarded_parameters(context, node).is_empty() => crash(TEXT_BLOCK, node),
         "record_declaration" if text_blocks && (unsuppressed || writes_canonical(node)) && non_null_component(context, node) => crash(TEXT_BLOCK, node),
         "field_declaration" if text_blocks && unsuppressed && non_null(context, node) => {
-            if let Some(class) = node.parent() {
+            if let Some(class) = node.up() {
                 crash(TEXT_BLOCK, class);
             }
         }

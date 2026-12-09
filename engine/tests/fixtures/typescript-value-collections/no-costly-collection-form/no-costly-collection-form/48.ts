@@ -1,0 +1,1 @@
+const sorted = rows.toSorted(byDate); return [sorted[0], sorted.at(-1)];

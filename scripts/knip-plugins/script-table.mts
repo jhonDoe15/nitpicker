@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isPlainObject, listOf } from '../../shared/values/readers.mts';
+import { fieldOf, isPlainObject, listOf, textOf } from '../../shared/values/readers.mts';
 
 type PluginArgsRow = {
   readonly plugin: string;
@@ -154,11 +154,11 @@ function knipFile(distDir: string, relative: string): string {
 function managerCommands(distDir: string, manager: string): string[] {
   const source = readFileSync(knipFile(distDir, `binaries/resolvers/${manager}.js`), 'utf8');
   const list = /const commands = (?:new Set\()?\[([^\]]*)\]/.exec(source)?.[1] ?? '';
-  return [...list.matchAll(/'([^']*)'/g)].map((match) => match[1] ?? '');
+  return [...list.matchAll(/'([^']*)'/g)].map((match) => textOf(match[1]));
 }
 
 function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
-  const map = isPlainObject(loaded) ? loaded['pluginArgsMap'] : undefined;
+  const map = fieldOf(loaded, 'pluginArgsMap');
   if (!(map instanceof Map)) {
     throw new Error('knip exports no pluginArgsMap');
   }
@@ -173,14 +173,14 @@ function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
 }
 
 async function sourceDigests(distDir: string): Promise<Record<string, string>> {
-  const digests = await Promise.all(
-    SOURCES.map(async (file) => digest(await readFile(knipFile(distDir, file), 'utf8'))),
+  return Object.fromEntries(
+    await Promise.all(
+      SOURCES.map(async (file): Promise<[string, string]> => [
+        file,
+        digest(await readFile(knipFile(distDir, file), 'utf8')),
+      ]),
+    ),
   );
-  const table: Record<string, string> = {};
-  for (const [index, file] of SOURCES.entries()) {
-    table[file] = digests[index] ?? '';
-  }
-  return table;
 }
 
 export async function scriptTable(): Promise<ScriptTable> {

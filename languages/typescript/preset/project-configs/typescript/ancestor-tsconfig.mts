@@ -71,25 +71,33 @@ function specReaches(spec: readonly string[], target: readonly string[]): boolea
   return true;
 }
 
+type State = readonly [number, number];
+
+function successors(head: string, name: string | undefined, [at, from]: State): State[] {
+  if (head === '**') {
+    return name === undefined
+      ? [[at + 1, from]]
+      : [
+          [at + 1, from],
+          [at, from + 1],
+        ];
+  }
+  return name !== undefined && segmentPattern(head).test(name) ? [[at + 1, from + 1]] : [];
+}
+
 function specContains(spec: readonly string[], target: readonly string[]): boolean {
-  const pending: (readonly [number, number])[] = [[0, 0]];
+  const pending: State[] = [[0, 0]];
   const seen = new Set<string>();
-  for (const [at, from] of pending) {
-    const head = spec[at];
-    const name = target[from];
-    if (head === undefined || (head === '**' && at === spec.length - 1)) {
+  for (const state of pending) {
+    const head = spec[state[0]];
+    if (head === undefined || (head === '**' && state[0] === spec.length - 1)) {
       return true;
     }
-    const next: (readonly [number, number])[] =
-      head === '**'
-        ? [[at + 1, from], ...(name === undefined ? [] : [[at, from + 1] as const])]
-        : [];
-    if (head !== '**' && name !== undefined && segmentPattern(head).test(name)) {
-      next.push([at + 1, from + 1]);
-    }
-    for (const state of next.filter((candidate) => !seen.has(candidate.join(':')))) {
-      seen.add(state.join(':'));
-      pending.push(state);
+    for (const next of successors(head, target[state[1]], state).filter(
+      (candidate) => !seen.has(candidate.join(':')),
+    )) {
+      seen.add(next.join(':'));
+      pending.push(next);
     }
   }
   return false;

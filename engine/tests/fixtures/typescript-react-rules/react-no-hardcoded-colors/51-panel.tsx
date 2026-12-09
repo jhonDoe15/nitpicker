@@ -1,0 +1,1 @@
+const classes = 'bg-[var(--brand)] w-[#abc-id]';

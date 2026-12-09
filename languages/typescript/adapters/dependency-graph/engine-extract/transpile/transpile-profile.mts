@@ -35,13 +35,17 @@ function verbatimParts(verbatim: unknown): string[] | undefined {
   return verbatim === true ? ['verbatim'] : undefined;
 }
 
+function automaticJsxParts(runtime: string, importSource: unknown): string[] | undefined {
+  const source = importSource ?? DEFAULT_IMPORT_SOURCE;
+  return typeof source === 'string' && source.length > 0 && !source.includes(',')
+    ? ['tsx', `runtime=${source}/${runtime}`, `source=${source}`]
+    : undefined;
+}
+
 function jsxParts(jsx: unknown, importSource: unknown): string[] | undefined {
   const runtime = AUTOMATIC_JSX.get(jsx);
   if (runtime !== undefined) {
-    const source = importSource ?? DEFAULT_IMPORT_SOURCE;
-    return typeof source === 'string' && source.length > 0 && !source.includes(',')
-      ? ['tsx', `runtime=${source}/${runtime}`, `source=${source}`]
-      : undefined;
+    return automaticJsxParts(runtime, importSource);
   }
   if (importSource !== undefined) {
     return undefined;

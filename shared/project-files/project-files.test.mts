@@ -1,14 +1,16 @@
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
+import { cachedTree } from './listing-cache.mts';
+import type { ListedEntry, TreeListing } from './project-files-types.mts';
 import { projectFilePaths, projectFilesUnder } from './project-files.mts';
 import {
   relativeTo,
   useProjectFixtures,
 } from '../../core/diff/git/test-support/projects/project-fixtures.mts';
 
-const { gitProject, outsideGit } = useProjectFixtures();
+const { gitProject, outsideGit, temporaryRoot } = useProjectFixtures();
 
 const SOURCES = { 'src/a.mjs': '', 'src/deep/b.mjs': '', 'README.md': '' };
 
@@ -174,4 +176,83 @@ describe('projectFilePaths outside Git', () => {
 
     expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs']);
   });
+});
+
+describe('the cached listing of a tree', () => {
+  const ORIGINAL_TIME = 1_600_000_000.5;
+  const CHANGED_TIME = 1_600_000_100.5;
+  const FILES = ['a/f.txt', 'b/g.txt'];
+
+  function agedTop(): string {
+    const top = temporaryRoot();
+    mkdirSync(path.join(top, 'a'));
+    mkdirSync(path.join(top, 'b'));
+    for (const folder of ['a', 'b', '']) {
+      utimesSync(path.join(top, folder), ORIGINAL_TIME, ORIGINAL_TIME);
+    }
+    return top;
+  }
+
+  function listing(submodules: readonly string[] = []): TreeListing {
+    return {
+      files: FILES,
+      links: new Set<string>(),
+      submodules: new Set(submodules),
+      gitPaths: [],
+    };
+  }
+
+  function relistedAfterChange(
+    { top, submodules }: { top: string; submodules: readonly string[] },
+    relisted: ListedEntry[] | undefined,
+  ) {
+    const load = vi.fn(() => listing(submodules));
+    const relist = vi.fn(() => relisted);
+    cachedTree(top, { load, relist });
+    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    const tree = cachedTree(top, { load, relist });
+    return { tree, loads: load.mock.calls.length, relists: relist.mock.calls };
+  }
+
+  it('patches the files of a changed folder without listing the whole tree again', () => {
+    const top = agedTop();
+    const entries = [
+      { file: 'a/new.txt', kind: 'file' },
+      { file: 'a/link', kind: 'link' },
+    ];
+    const { tree, loads, relists } = relistedAfterChange({ top, submodules: [] }, entries);
+
+    expect(tree?.files).toEqual(['a/link', 'a/new.txt', 'b/g.txt']);
+    expect([...(tree?.links ?? [])]).toEqual(['a/link']);
+    expect(loads).toBe(1);
+    expect(relists).toEqual([[top, 'a']]);
+  });
+
+  it('lists the whole tree again when the folder cannot be listed', () => {
+    const { loads } = relistedAfterChange({ top: agedTop(), submodules: [] }, undefined);
+
+    expect(loads).toBe(2);
+  });
+
+  it('patches the changed folder when a submodule lies elsewhere', () => {
+    const top = agedTop();
+    const { loads } = relistedAfterChange({ top, submodules: [path.join(top, 'b')] }, [
+      { file: 'a/new.txt', kind: 'file' },
+    ]);
+
+    expect(loads).toBe(1);
+  });
+
+  it.each([['a'], ['a/inner'], ['']])(
+    'lists the whole tree again when the changed folder meets the submodule at %j',
+    (submodule) => {
+      const top = agedTop();
+      const { loads } = relistedAfterChange(
+        { top, submodules: [path.join(top, ...submodule.split('/'))] },
+        [{ file: 'a/new.txt', kind: 'file' }],
+      );
+
+      expect(loads).toBe(2);
+    },
+  );
 });

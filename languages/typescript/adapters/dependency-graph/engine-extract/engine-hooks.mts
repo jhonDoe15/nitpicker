@@ -111,7 +111,7 @@ export function engineAnswer(question: EngineQuestion): EngineAnswer {
     return undefined;
   }
 
-  const key = `${path.resolve(fileDirectory)}\0${moduleName}`;
+  const key = directoryKey(path.resolve(fileDirectory), moduleName);
 
   if (missingByDirectory.has(key)) {
     return { missing: true };
@@ -150,12 +150,16 @@ function rememberExtraction(
   const directory = path.dirname(path.resolve(baseDirectory, file));
 
   for (const [specifier, resolved] of extraction.resolved) {
-    resolvedByDirectory.set(`${directory}\0${specifier}`, resolved);
+    resolvedByDirectory.set(directoryKey(directory, specifier), resolved);
   }
 
   for (const specifier of extraction.missing) {
-    missingByDirectory.add(`${directory}\0${specifier}`);
+    missingByDirectory.add(directoryKey(directory, specifier));
   }
+}
+
+function directoryKey(directory: string, specifier: string): string {
+  return JSON.stringify([directory, specifier]);
 }
 
 function baseDirectoryOf(options: CruiseOptions): string {

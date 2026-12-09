@@ -2,6 +2,7 @@
 //! `transient` field, declares no `serialVersionUID`) and SE_BAD_FIELD (an instance field whose type cannot be
 //! serialized). How likely a field's type is to be serializable depends on the classes the whole run knows, so
 //! SE_BAD_FIELD findings wait for `settle`.
+use crate::engine::source::Up;
 mod settle;
 
 use super::classes::Shape;
@@ -107,22 +108,22 @@ fn inner(class: Node) -> bool {
         return false;
     }
     if class.kind() == "class_declaration" {
-        match class.parent().map(|parent| parent.kind()) {
+        match class.up().map(|parent| parent.kind()) {
             Some("class_body" | "enum_body_declarations") => return !has_modifier(class, "static"),
             Some("program" | "interface_body" | "annotation_type_body") | None => return false,
             _ => {}
         }
     }
-    let mut at = class.parent();
+    let mut at = class.up();
     while let Some(node) = at {
         match node.kind() {
             "static_initializer" | "enum_constant" | "interface_body" => return false,
             "method_declaration" | "field_declaration" => return !has_modifier(node, "static"),
             "constructor_declaration" | "compact_constructor_declaration" => return true,
-            "block" if node.parent().is_some_and(|holder| holder.kind() == "class_body") => return true,
+            "block" if node.up().is_some_and(|holder| holder.kind() == "class_body") => return true,
             _ => {}
         }
-        at = node.parent();
+        at = node.up();
     }
     true
 }

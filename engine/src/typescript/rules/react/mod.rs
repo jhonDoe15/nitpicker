@@ -1,7 +1,10 @@
 //! Our own React rules (effects, state, keys, styling, rendering) on the shared parse. Shared here:
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
+mod colors;
 pub mod effects;
 pub mod forms;
+pub mod handles;
+mod hydration;
 mod i18n;
 mod ids;
 mod jsx;
@@ -9,10 +12,12 @@ mod memo_props;
 pub mod module_values;
 pub mod mutations;
 pub mod names;
+mod props;
 mod purity;
 mod render;
 pub mod state;
 pub mod stores;
+mod styling;
 pub mod variable_scope;
 
 use super::Rule;
@@ -30,9 +35,12 @@ const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
 pub const RULES: &[(&str, Rule)] = &[
+    ("no-runtime-exclusive-props-check", props::exclusive_check::check),
     ("react-i18next-escape-value", i18n::escape_value::check),
     ("react-no-direct-dom", render::dom::check),
+    ("react-no-hardcoded-colors", colors::check),
     ("react-no-eager-initial-value", render::eager_initial::check),
+    ("react-no-hydration-mismatch", hydration::mismatch::check),
     ("react-no-literal-id-in-list-component", ids::literal_id::check),
     ("react-no-random-key", render::random_key::check),
     ("react-no-render-side-effect", render::side_effect::check),
@@ -42,6 +50,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-no-unstable-selector-result", stores::selector_result::check),
     ("react-no-unstable-store-subscribe", stores::store_subscribe::check),
     ("react-pure-state-updater", state::pure_updater::check),
+    ("react-single-styling-approach", styling::check),
 ];
 
 /// `isFunctionNode`.

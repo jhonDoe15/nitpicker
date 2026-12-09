@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { readConfigObject as untypedReadConfigObject } from './config-module.mts';
+import {
+  loadInChild as untypedLoadInChild,
+  readConfigObject as untypedReadConfigObject,
+} from './config-module.mts';
 import { readStrykerProjectConfig, strykerProjectFile } from './stryker-project-config.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const readConfigObject: (projectRoot: string, name: string, timeoutMs?: number) => unknown =
   untypedReadConfigObject;
+
+const loadInChild: (load: {
+  script: string;
+  args: string[];
+  name: string;
+  projectRoot: string;
+}) => unknown = untypedLoadInChild;
 
 const { projectWith } = useTemporaryProjects('nitpicker-config-module-');
 
@@ -27,6 +37,29 @@ describe('loading a project config module', () => {
     expect(() => readConfigObject(root, 'stryker.config.mjs')).toThrow(
       'stryker.config.mjs could not be loaded: it ended the process with exit code 0',
     );
+  });
+
+  it('explains a config that is ended by a signal', () => {
+    const root = projectWith({
+      'stryker.config.mjs': "process.kill(process.pid, 'SIGTERM');\nawait new Promise(() => {});",
+    });
+
+    expect(() => readConfigObject(root, 'stryker.config.mjs')).toThrow(
+      'stryker.config.mjs could not be loaded: it ended the process with SIGTERM',
+    );
+  });
+
+  it('explains a child process that cannot start', () => {
+    const root = projectWith({});
+
+    expect(() =>
+      loadInChild({
+        script: '',
+        args: [],
+        name: 'stryker.config.mjs',
+        projectRoot: `${root}/missing-folder`,
+      }),
+    ).toThrow(`stryker.config.mjs could not be loaded: spawnSync ${process.execPath} ENOENT`);
   });
 
   it('stops a config that does not finish loading', () => {

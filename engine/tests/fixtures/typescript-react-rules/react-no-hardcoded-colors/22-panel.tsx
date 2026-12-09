@@ -1,0 +1,1 @@
+const field = <label htmlFor='#abc' id='#def' />;

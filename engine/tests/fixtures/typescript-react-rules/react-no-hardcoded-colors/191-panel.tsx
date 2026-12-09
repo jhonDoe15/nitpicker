@@ -1,0 +1,1 @@
+const style = { color: '#fff', background: '#336699', borderColor: 'rgb(0 0 0)' };

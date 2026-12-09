@@ -51,15 +51,13 @@ function setup() {
 type Started = { readonly modules: string[]; readonly jdk: unknown };
 
 function engine(started: Started[], status = 0) {
-  return (
-    argumentList: readonly string[],
-    options: { readonly environment: unknown },
-  ): EngineRun => {
+  return (argumentList: readonly string[]): EngineRun => {
     const request = parseJson(readFileSync(argumentList[1] ?? '', 'utf8'));
     const outputs = listOf(fieldOf(request, 'modules')).map((module) =>
       textOf(fieldOf(module, 'output')),
     );
-    started.push({ modules: outputs, jdk: fieldOf(options.environment, 'NITPICKER_JDK') });
+    const jdk = argumentList.indexOf('--jdk');
+    started.push({ modules: outputs, jdk: jdk < 0 ? undefined : argumentList[jdk + 1] });
     if (status === 0) {
       for (const output of outputs) {
         writeFileSync(output, '{"engine":true}\n');

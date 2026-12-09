@@ -1042,7 +1042,8 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             if method_name == b"<init>" {
                 constructors.push((methods.len(), descriptor, signature));
             }
-            let immutable_type_parameters = marks.iter().any(|mark| mark.target == 0x01 && mark.name == flag::IMMUTABLE_PARAMETER_NAME);
+            let mut immutable_type_parameters: Vec<u8> = marks.iter().filter(|mark| mark.target == 0x01 && mark.name == flag::IMMUTABLE_PARAMETER_NAME).map(|mark| mark.index).collect();
+            immutable_type_parameters.dedup();
             method_marks.push((methods.len(), marks, descriptor, written.unwrap_or(descriptor)));
             methods.push(Method {
                 name: String::from_utf8_lossy(method_name).into_owned(),

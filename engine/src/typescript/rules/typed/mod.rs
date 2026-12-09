@@ -5,6 +5,7 @@ pub mod caller_objects;
 pub mod callbacks;
 pub mod contracts;
 pub mod effects;
+pub mod handles;
 pub mod lookups;
 pub mod numbers;
 pub mod offsets;
@@ -37,12 +38,15 @@ use super::handlers;
 use super::io_loops;
 use super::jobs;
 use super::lazy_relations;
+use super::collection_joins;
+use super::lookup_keys;
 use super::lookups as lookup_rules;
 use super::held_scopes;
 use super::number_input;
 use super::patterns;
 use super::presence as presence_rules;
 use super::promises;
+use super::react;
 use super::saved_rows;
 use super::signatures;
 use super::spreads;
@@ -61,6 +65,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("contract-infrastructure-type", contract_rules::contract_infrastructure_type::check),
     ("exhaustive-union-predicate", union_members::exhaustive_union_check),
     ("handler-entity-type", handlers::handler_entity_type),
+    ("no-ambiguous-lookup-key", lookup_keys::no_ambiguous_lookup_key::check),
     ("no-accumulator-concat", collections::no_accumulator_concat::check),
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
@@ -76,6 +81,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),
     ("no-lookup-as-presence", presence_rules::no_lookup_as_presence::check),
+    ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
@@ -96,6 +102,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
     ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),
+    ("react-no-dropped-effect-handle", react::handles::dropped_effect_handle::check),
     ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
 ];
 

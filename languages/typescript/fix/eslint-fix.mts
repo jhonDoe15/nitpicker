@@ -73,9 +73,6 @@ const REPORT_EXCERPT_LENGTH = 200;
 function runEslint(settings: EslintSettings, files: readonly FixFile[], linked: LinkedPolicyFile) {
   const { projectRoot, policyEnvironment, executeFixCommand } = settings;
   const { binPath } = resolveTool('eslint', { bin: 'bin/eslint.js' });
-  if (binPath === undefined) {
-    throw new Error('eslint is not installed');
-  }
   return runFixCommand({
     operation: 'eslint-fix',
     command: process.execPath,

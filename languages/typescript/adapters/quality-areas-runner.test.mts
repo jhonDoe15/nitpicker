@@ -83,6 +83,34 @@ describe('crap runner without a coverage report', () => {
   });
 });
 
+describe('areas that do not depend on the project code files', () => {
+  it('runs the custom rules area even for a project without code files', async () => {
+    const projectRoot = snapshotWith({ 'README.md': 'docs\n' });
+
+    expect(await runKind('custom-rules', projectRoot)).toEqual([]);
+  });
+
+  it('has nothing to analyze without code files or without the files an area needs', async () => {
+    const empty = snapshotWith({ 'README.md': 'docs\n' });
+    const sourcesOnly = snapshotWith({
+      'package.json': '{"name":"p","type":"module"}\n',
+      'src/main/a.ts': 'export const a = 1;\n',
+    });
+
+    expect(await runKind('crap', empty)).toEqual([]);
+    expect(await runKind('test-runtime', sourcesOnly)).toEqual([]);
+  });
+
+  it('rejects an area it does not know', async () => {
+    const options = {
+      ...optionsFor('crap', snapshotWith({ 'README.md': 'docs\n' })),
+      kind: 'unknown',
+    };
+
+    await expect(runQualityArea(options)).rejects.toThrow('Unsupported quality area: unknown');
+  });
+});
+
 describe('test-console runner without a console report', () => {
   it('says the coverage run left no report instead of blaming the tests', async () => {
     const projectRoot = snapshotWith({

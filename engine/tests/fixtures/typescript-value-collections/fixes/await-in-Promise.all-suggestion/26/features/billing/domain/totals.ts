@@ -1,0 +1,1 @@
+class S { @Transactional() async run() { return Promise.all([await a(), b()]); } }

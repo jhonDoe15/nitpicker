@@ -139,17 +139,13 @@ describe('layered dependency-cruiser config', () => {
     vi.stubEnv(TYPESCRIPT_CONFIG_ENVIRONMENT, path.join(PACKAGE_ROOT, 'package.json'));
     const { default: policy } =
       await import('../../../preset/dependency-graph/dependency-cruiser.config.mts');
-    const graphSource = readFileSync(
-      path.join(import.meta.dirname, '../project-dependency-graph.mts'),
+    const entrySource = readFileSync(
+      path.join(import.meta.dirname, '../graph-entry/cli-steps.mts'),
       'utf8',
     );
-    const flags = [...graphSource.matchAll(/'--([a-z-]+)'/gu)]
-      .map(([, flag]) =>
-        (flag ?? '').replaceAll(/-([a-z])/gu, (_match: string, letter: string) =>
-          letter.toUpperCase(),
-        ),
-      )
-      .filter((option) => option !== 'config');
+    const flags = [...entrySource.matchAll(/\{ (\w+): request\.\w+ \}|^ {4}(outputType): /gmu)].map(
+      ([, requested, fixed]) => requested ?? fixed ?? '',
+    );
     const set = [
       ...Object.keys(policy.options).filter((key) => !MERGED_OPTIONS.has(key)),
       ...flags,

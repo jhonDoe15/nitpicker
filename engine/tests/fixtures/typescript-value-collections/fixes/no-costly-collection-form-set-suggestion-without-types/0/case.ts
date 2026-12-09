@@ -1,0 +1,1 @@
+export function f(rows: string[]) { const seen: string[] = []; for (const r of rows) { if (!seen.includes(r)) { seen.push(r); } } return seen; }

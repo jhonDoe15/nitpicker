@@ -1,0 +1,1 @@
+let ids: string[] = []; rows.forEach((row) => { if (!ids.some((id) => id === row.id)) ids = [...ids, row.id]; });

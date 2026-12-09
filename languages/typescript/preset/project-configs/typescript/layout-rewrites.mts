@@ -8,7 +8,7 @@ import {
   SCRIPT_SKIPPED_FOLDERS,
   withSkippedFolders,
 } from '../../../../../core/tooling/jscpd/skipped-folders.mts';
-import { parseJson } from '../../../../../shared/values/readers.mts';
+import { parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { TYPESCRIPT_ONLY_OPTIONS } from './typescript-project-options.mts';
 import { END_TO_END_ROOT, builtInExcludedGlobs, sourceRoots, testRoots } from '../../layout.mts';
 import {
@@ -53,10 +53,10 @@ function expandLayoutRoots(
   const expanded = entries.flatMap((entry) => {
     const [first, ...rest] = entry.split('/');
     const suffix = rest.length === 0 ? '' : `/${rest.join('/')}`;
-    if (DEFAULT_SOURCE_ROOTS.has(first ?? '')) {
+    if (DEFAULT_SOURCE_ROOTS.has(textOf(first))) {
       return layout.sourceRoots.map((root) => rootedEntry(root, suffix));
     }
-    if (DEFAULT_TEST_ROOTS.has(first ?? '')) {
+    if (DEFAULT_TEST_ROOTS.has(textOf(first))) {
       return testRootsOf(layout).map((root) => `${root}${suffix}`);
     }
     return [entry];

@@ -2,30 +2,41 @@ const LEADING_DASHES = /^-+/u;
 const INLINE_VALUE = /=.*$/u;
 const CHARACTERS_PER_ALLOWED_EDIT = 3;
 
-export function editDistance(left: string, right: string): number {
+function cellAt(cells: readonly number[], index: number): number {
+  return Number(cells[index]);
+}
+
+function isSwap(
+  left: readonly string[],
+  right: readonly string[],
+  [i, j]: readonly [number, number],
+): boolean {
+  return i > 0 && j > 0 && left[i] === right[j - 1] && left[i - 1] === right[j];
+}
+
+export function editDistance(leftText: string, rightText: string): number {
+  const left = Array.from(leftText);
+  const right = Array.from(rightText);
   let previousRow: number[] = [];
   let row = Array.from({ length: right.length + 1 }, (_, index) => index);
-  for (const [leftIndex, leftCharacter] of Array.from(left).entries()) {
+  for (const [leftIndex, leftCharacter] of left.entries()) {
     const next: number[] = [leftIndex + 1];
-    for (const [rightIndex, rightCharacter] of Array.from(right).entries()) {
-      const transposed =
-        leftIndex > 0 &&
-        rightIndex > 0 &&
-        leftCharacter === right[rightIndex - 1] &&
-        left[leftIndex - 1] === rightCharacter;
+    for (const [rightIndex, rightCharacter] of right.entries()) {
       next.push(
         Math.min(
-          (row[rightIndex + 1] ?? Number.NaN) + 1,
-          (next[rightIndex] ?? Number.NaN) + 1,
-          (row[rightIndex] ?? Number.NaN) + (leftCharacter === rightCharacter ? 0 : 1),
-          transposed ? (previousRow[rightIndex - 1] ?? Number.NaN) + 1 : Number.POSITIVE_INFINITY,
+          cellAt(row, rightIndex + 1) + 1,
+          cellAt(next, rightIndex) + 1,
+          cellAt(row, rightIndex) + (leftCharacter === rightCharacter ? 0 : 1),
+          isSwap(left, right, [leftIndex, rightIndex])
+            ? cellAt(previousRow, rightIndex - 1) + 1
+            : Number.POSITIVE_INFINITY,
         ),
       );
     }
     previousRow = row;
     row = next;
   }
-  return row[right.length] ?? Number.NaN;
+  return cellAt(row, right.length);
 }
 
 function comparable(name: string): string {

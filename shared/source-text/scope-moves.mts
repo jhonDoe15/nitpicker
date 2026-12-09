@@ -1,4 +1,5 @@
 import { DEDENT, INDENT, NEWLINE } from './layout-tokens.mts';
+import { textOf } from '../values/readers.mts';
 import { alignTokens } from './token-alignment.mts';
 import type {
   DescribedLine,
@@ -11,6 +12,7 @@ import type {
 const SCOPE_SEPARATOR = '\u0003';
 const PYTHON_SCOPES = new Set(['def', 'class', 'async']);
 const HEADER_END = new Set(['(', ':', '[', NEWLINE]);
+const HEADER_RESETS = new Set(['{', '}', NEWLINE, ';']);
 const MAX_LINE_EDITS = 1000;
 
 function describe(
@@ -60,19 +62,17 @@ function pythonStep(
 }
 
 function braceStep(state: DescribeState, token: Token): void {
-  const opens = token.kind === 'op' && token.text === '{';
-  const closes = token.kind === 'op' && token.text === '}';
-  if (opens) {
+  if (token.text === '{') {
     state.stack.push(state.header.join(' '));
   }
   describe(state.lines, token, {
     scope: state.stack.join(SCOPE_SEPARATOR),
     level: state.stack.length,
   });
-  if (closes) {
+  if (token.text === '}') {
     state.stack.pop();
   }
-  if (opens || closes || token.text === NEWLINE || token.text === ';') {
+  if (HEADER_RESETS.has(token.text)) {
     state.header = [];
   } else if (token.kind !== 'comment') {
     state.header.push(token.text);
@@ -133,7 +133,7 @@ function splitAt(lines: readonly number[], anchors: ReadonlySet<number>): number
 }
 
 function keysOf(side: readonly (DescribedLine | undefined)[], lines: readonly number[]): string[] {
-  return lines.map((line) => side[line]?.key ?? '');
+  return lines.map((line) => textOf(side[line]?.key));
 }
 
 function gapMoves({
@@ -147,11 +147,10 @@ function gapMoves({
 }): [number, number][] {
   const pairs =
     alignTokens(keysOf(sides.base, left), keysOf(sides.head, right), MAX_LINE_EDITS) ?? [];
-  return pairs.flatMap(([leftIndex, rightIndex]): [number, number][] => {
-    const movedLine = right[rightIndex];
-    const baseLine = left[leftIndex];
-    return movedLine !== undefined && baseLine !== undefined ? [[movedLine, baseLine]] : [];
-  });
+  return pairs.map(([leftIndex, rightIndex]): [number, number] => [
+    Number(right[rightIndex]),
+    Number(left[leftIndex]),
+  ]);
 }
 
 function matchScope(
@@ -182,12 +181,10 @@ export function movedLines(context: MovedContext): Map<number, number> {
   const moved = new Map<number, number>();
   const scopes = new Set([...inHead].flatMap((line) => sides.head[line]?.scope ?? []));
   for (const scope of scopes) {
-    if (baseByScope.has(scope)) {
-      matchScope(moved, {
-        baseLines: baseByScope.get(scope) ?? [],
-        headLines: headByScope.get(scope) ?? [],
-        context,
-      });
+    const baseLines = baseByScope.get(scope);
+    const headLines = headByScope.get(scope);
+    if (baseLines !== undefined && headLines !== undefined) {
+      matchScope(moved, { baseLines, headLines, context });
     }
   }
   return moved;

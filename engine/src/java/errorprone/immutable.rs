@@ -5,6 +5,7 @@ use super::Context;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
+pub mod checker;
 pub mod classes;
 pub mod enclosing;
 pub mod entry;
@@ -23,7 +24,7 @@ pub fn immutable_enum_checker(context: &Context, node: Node) {
     if body.is_none() || !index.has(flag::IMMUTABLE_NAME) {
         return;
     }
-    let reporter = classes::Reporter { check: NAME, names: &[NAME, "Immutable"], describe: &|why| format!("enums should be immutable: {why}") };
+    let reporter = classes::Reporter { check: NAME, names: &[NAME, "Immutable"], describe: &|why| format!("enums should be immutable: {why}"), unsure: false };
     if reporter.quiet(context, node) {
         return;
     }

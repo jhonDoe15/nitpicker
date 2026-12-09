@@ -1,0 +1,1 @@
+xs.reduce((acc, x) => [...acc, x].slice(0, 3), [])

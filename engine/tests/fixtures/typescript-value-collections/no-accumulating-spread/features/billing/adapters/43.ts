@@ -1,0 +1,1 @@
+xs?.['reduce']((acc = [], x) => { const next = [...acc, x]; return next; }, ([]))

@@ -6,32 +6,12 @@
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
 use super::Context;
-use super::immutable_gate::immutable;
 
-pub enum Gate {
-    /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
-    Android,
-    /// A class, lambda or call in the file meets an `@Immutable` type or an `@ImmutableTypeParameter` (see
-    /// `immutable_gate`).
-    Immutable,
-    /// One of the classes is on the class path or in the sources.
-    Types(&'static [&'static str]),
-}
+/// No check is left: every check a Java run enables runs on the engine. A new one that does not gets a variant here.
+pub enum Gate {}
 
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
-pub const PRECONDITIONS: &[(&str, Gate)] = &[
-    ("BundleDeserializationCast", Gate::Android),
-    ("MislabeledAndroidString", Gate::Android),
-    ("Immutable", Gate::Immutable),
-    ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
-    (
-        "MisformattedTestData",
-        Gate::Types(&[
-            "com.google.errorprone.CompilationTestHelper",
-            "com.google.errorprone.BugCheckerRefactoringTestHelper",
-        ]),
-    ),
-];
+pub const PRECONDITIONS: &[(&str, Gate)] = &[];
 
 fn identifier_part(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '$'
@@ -45,13 +25,8 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
-fn holds(gate: &Gate, context: &Context) -> bool {
-    let index = context.resolver.index;
-    match gate {
-        Gate::Immutable => immutable(context),
-        Gate::Android => index.android_compatible,
-        Gate::Types(names) => names.iter().any(|name| index.has(name)),
-    }
+fn holds(gate: &Gate, _context: &Context) -> bool {
+    match *gate {}
 }
 
 /// The checks of the list that may report in the file; a check without a precondition may report anywhere.

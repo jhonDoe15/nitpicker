@@ -18,17 +18,19 @@ function isLiteralText(node: TSESTree.Node): boolean {
   );
 }
 
+function comparesTag(left: TSESTree.Node, right: TSESTree.Node): boolean {
+  return (isTagRead(left) && isLiteralText(right)) || (isTagRead(right) && isLiteralText(left));
+}
+
 function tagCheckOf(node: TSESTree.Node): TagCheck | undefined {
   if (node.type === AST_NODE_TYPES.SwitchStatement) {
     return isTagRead(node.discriminant) ? node : undefined;
   }
-  if (node.type !== AST_NODE_TYPES.BinaryExpression || !EQUALITY.has(node.operator)) {
-    return undefined;
-  }
-  const { left, right } = node;
-  const compares =
-    (isTagRead(left) && isLiteralText(right)) || (isTagRead(right) && isLiteralText(left));
-  return compares ? node : undefined;
+  return node.type === AST_NODE_TYPES.BinaryExpression &&
+    EQUALITY.has(node.operator) &&
+    comparesTag(node.left, node.right)
+    ? node
+    : undefined;
 }
 
 function isEffectCatch(call: TSESTree.CallExpression): boolean {

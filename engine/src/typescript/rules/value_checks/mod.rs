@@ -1,6 +1,6 @@
 //! Rules about index bounds, counts, NaN checks, boolean flag parameters, precondition messages, URL parsing and
 //! prototype keys. They all read the ESTree-shaped view.
-mod bounds;
+pub(crate) mod bounds;
 mod flags;
 mod patterns;
 mod preconditions;

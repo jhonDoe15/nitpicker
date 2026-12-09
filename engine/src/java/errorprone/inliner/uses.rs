@@ -2,6 +2,7 @@
 //! among them), `new`s and method references. A use that spells the name of an `@InlineMe` member but does not
 //! resolve is unknown. javac's implicit `super()` and the `new` of an enum constant make Error Prone fail when they
 //! reach an `@InlineMe` constructor, so they are unknown too.
+use crate::engine::source::Up;
 use super::super::Context;
 use super::super::returns::referenced;
 use super::api::{Unknown, marked};
@@ -35,7 +36,7 @@ fn declaration(node: Node) -> Option<Node> {
         if matches!(here.kind(), "class_declaration" | "enum_declaration" | "record_declaration") {
             return Some(here);
         }
-        at = here.parent();
+        at = here.up();
     }
     None
 }
@@ -124,7 +125,7 @@ pub fn target(context: &Context, node: Node) -> Result<Target, Unknown> {
         "enum_constant" => failing(resolver.resolve_enum_constant(node)),
         "method_reference" => of_reference(context, node),
         "constructor_declaration" => {
-            let in_class = node.parent().and_then(|body| body.parent()).is_some_and(|class| class.kind() == "class_declaration");
+            let in_class = node.up().and_then(|body| body.up()).is_some_and(|class| class.kind() == "class_declaration");
             let body = node.child_by_field_name("body");
             if in_class && body.is_some_and(|body| !starts_with_delegation(body)) { failing(resolver.resolve_implicit_super(node)) } else { Ok(Target::None) }
         }

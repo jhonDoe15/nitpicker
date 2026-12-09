@@ -14,6 +14,8 @@ const ROWS: [&str; 2] = ["no-whole-rows-for-one-value", "no-loaded-rows-saved-ba
 /// Exchanges for the fixture project: 566 with one question per alias and per file, 505 batched.
 const LIMIT: u64 = 540;
 const LOOKUPS: [&str; 1] = ["no-lookup-per-element"];
+const JOINS: [&str; 1] = ["no-multiple-collection-joins"];
+const KEYS: [&str; 1] = ["no-ambiguous-lookup-key"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -79,13 +81,21 @@ fn test_sources(root: &Path, files: &[String]) -> PathBuf {
     path
 }
 
+/// The settings of every rule, then the facts the plugin gives for files of the subproject, one per line of its
+/// `engine-settings` file.
+fn subproject_settings(root: &Path, file: &str, settings: &[String]) -> Vec<String> {
+    let subproject = file.split('/').next().unwrap_or_default();
+    let own = std::fs::read_to_string(root.join(subproject).join("engine-settings")).unwrap_or_default();
+    settings.iter().cloned().chain(own.lines().map(str::to_string)).collect()
+}
+
 fn lint(rules: &[&str], root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
     let list = root.join("list.tsv");
     let out = root.join("rows.json");
     let sources = test_sources(root, files);
     let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.test-sources={}", sources.display())).collect();
     let linted = files.iter().filter(|file| file.contains("/case-"));
-    let lines: Vec<String> = linted.map(|file| format!("{}\t{file}\t{}", root.join(file).display(), settings.join("\t"))).collect();
+    let lines: Vec<String> = linted.map(|file| format!("{}\t{file}\t{}", root.join(file).display(), subproject_settings(root, file, &settings).join("\t"))).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
@@ -142,6 +152,16 @@ fn query_row_rules_match_the_plugin_on_the_fixture_project() {
 #[test]
 fn lookup_rules_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-lookups", &LOOKUPS);
+}
+
+#[test]
+fn collection_join_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-joins", &JOINS);
+}
+
+#[test]
+fn lookup_key_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-lookup-keys", &KEYS);
 }
 
 #[test]

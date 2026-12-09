@@ -156,7 +156,7 @@ function resolved(program: TSESTree.Program, type: TypeNode): TypeNode {
     seen.add(step);
     return unwrapped(program, step);
   });
-  return steps.at(-1) ?? type;
+  return steps.reduce((_last, step) => step, type);
 }
 
 function isTupleType(program: TSESTree.Program, type: TypeNode | undefined): boolean {

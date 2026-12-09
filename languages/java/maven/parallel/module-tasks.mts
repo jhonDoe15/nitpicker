@@ -23,11 +23,15 @@ function runArchitecture(options: TaskOptions): void {
   });
 }
 
-export function runModuleChecks(options: TaskOptions): void {
-  callUntyped(runGuards, options, options['project']);
+export function runModuleEffects(options: TaskOptions): void {
   if (options['effectsOnEngine'] !== true) {
     callUntyped(runEffects, { ...options, options: options['effectsOptions'] });
   }
+}
+
+export function runModuleChecks(options: TaskOptions): void {
+  callUntyped(runGuards, options, options['project']);
+  runModuleEffects(options);
   runArchitecture({ ...options, module: options['coverageModule'] });
 }
 

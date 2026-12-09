@@ -12,7 +12,7 @@
 //! Known differences from the Java pass:
 //! - a value with three or more producers lists them in node order, where ASM's hash set follows identity hash
 //!   codes; the Java pass is not stable there either (`frames::source`);
-//! - a class the module's class path lacks is looked up in the JDK the engine is pointed at (`NITPICKER_JDK` or
+//! - a class the module's class path lacks is looked up in the JDK the engine is pointed at (`--jdk` or
 //!   `JAVA_HOME`), where the Java pass asks the JVM it runs on, which also has the pass and ASM on its class path;
 //! - a library class ASM can read the header of but not the members of is unreadable here;
 //! - an SMAP with a number that does not fit an `int` is read without that row, where the Java pass stops;

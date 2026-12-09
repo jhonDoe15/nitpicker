@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { analyzesLikeEngine, withEngineAnalysis } from './analyze-modules.mts';
+import { graphIndex } from './graph-index.mts';
 import type { Fields } from './matchers/rule-patterns.mts';
 import { randomCase } from './test-support/random-graphs.mts';
 
@@ -147,5 +148,91 @@ describe('rule analysis without dependency-cruiser', () => {
     expect(analyzesLikeEngine({ validate: true }, {})).toBe(false);
     expect(analyzesLikeEngine({}, { NITPICKER_IMPORT_GRAPH_ENGINE: 'off' })).toBe(false);
     expect(analyzesLikeEngine({}, { NITPICKER_ENGINE: 'off' })).toBe(false);
+  });
+
+  it('does not validate when validation is off', () => {
+    const [analyzed] = listOf(analyze([module('src/a.ts', [])], { validate: false }));
+
+    expect(fieldOf(analyzed, 'valid')).toBe(true);
+  });
+
+  it('hands every graph back when the options ask for what the engine analysis lacks', () => {
+    const handedBack = withEngineAnalysis(() => ['original'], {});
+
+    expect(handedBack([module('src/a.ts', [])], { metrics: true })).toEqual(['original']);
+  });
+
+  it('refuses a dependency that is not an object', () => {
+    const broken = { dependencies: [7] };
+
+    expect(() => analyze([broken], { validate: false })).toThrow(
+      'Dependency of undefined is not an object',
+    );
+  });
+});
+
+describe('reachability rules written by hand', () => {
+  const modules = [module('src/a.ts', ['src/b.ts']), module('src/b.ts', [])];
+  const reachableTo = { reachable: true };
+
+  function analyzed(rule: Fields): unknown {
+    return analyze(structuredClone(modules), { ruleSet: { forbidden: [rule] }, validate: false });
+  }
+
+  it('matches nothing for a reachable rule that restricts no source', () => {
+    const result = analyzed({
+      name: 'no-source',
+      severity: 'error',
+      to: { path: '^src/b', ...reachableTo },
+    });
+
+    expect(listOf(result).map((entry) => fieldOf(entry, 'reaches'))).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('reads a path given as an expression when it looks for capturing groups', () => {
+    const result = analyzed({
+      name: 'by-expression',
+      severity: 'error',
+      from: { path: '^src/a' },
+      to: { path: /^src\/b/, reachable: false },
+    });
+
+    expect(fieldOf(listOf(result)[1], 'reachable')).toEqual([
+      { value: true, asDefinedInRule: 'by-expression', matchedFrom: 'src/a.ts' },
+    ]);
+  });
+});
+
+describe('the graph index', () => {
+  const cycle = [
+    { source: 'a', dependencies: [{ resolved: 'b' }] },
+    { source: 'b', dependencies: [{ resolved: 'a' }] },
+  ];
+
+  it('names the steps of a cycle even when a dependency has no types', () => {
+    expect(graphIndex(cycle).getCycle('a', 'b')).toEqual([
+      { name: 'b', dependencyTypes: [] },
+      { name: 'a', dependencyTypes: [] },
+    ]);
+  });
+
+  it('finds no path from a module that is not in the graph', () => {
+    const index = graphIndex([{ source: 'a', dependencies: [{ resolved: 'x' }] }]);
+
+    expect(index.hasEveryTarget()).toBe(false);
+    expect(index.getPath('x', 'x')).toEqual([]);
+  });
+
+  it('lets the last module of a source decide its dependencies', () => {
+    const index = graphIndex([
+      { source: 'a', dependencies: [{ resolved: 'b' }] },
+      ...cycle.slice(1),
+      { source: 'a' },
+    ]);
+
+    expect(index.getCycle('b', 'a')).toEqual([]);
   });
 });

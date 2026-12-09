@@ -24,7 +24,7 @@ function group(version?: unknown) {
   };
 }
 
-function projectWithReact(version: string): string {
+function projectWithReact(version: unknown): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-version-'));
   roots.push(root);
   const react = path.join(root, 'node_modules', 'react');
@@ -54,6 +54,7 @@ describe('the React version the leaked-rendering rule reads', () => {
     ['18', true],
     ['18.0.0', true],
     ['19.2.0', true],
+    ['latest', true],
   ])('lets strings render from React 18 on (%s)', (version, allowed) => {
     expect(reactSettings(group(version), tmpdir(), chosen)).toEqual([
       `${SETTING}=${String(allowed)}`,
@@ -65,6 +66,12 @@ describe('the React version the leaked-rendering rule reads', () => {
 
     expect(reactSettings(group('detect'), root, chosen)).toEqual([`${SETTING}=false`]);
     expect(reactSettings(group(), root, chosen)).toEqual([`${SETTING}=false`]);
+  });
+
+  it('falls back to a current React when the installed one reports no version', () => {
+    expect(reactSettings(group(), projectWithReact(undefined), chosen)).toEqual([
+      `${SETTING}=true`,
+    ]);
   });
 
   it('falls back to a current React when the project has none', () => {

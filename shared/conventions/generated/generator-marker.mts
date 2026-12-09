@@ -1,3 +1,4 @@
+import { textOf } from '../../values/readers.mts';
 import { closeSync, openSync, readSync } from 'node:fs';
 
 const MARKER_LINES = 5;
@@ -66,7 +67,7 @@ function content(line: string): string {
 }
 
 function untilClosing(state: Header, line: string): void {
-  const end = line.indexOf(state.closing ?? '');
+  const end = line.indexOf(textOf(state.closing));
   state.header.push(content(end === -1 ? line : line.slice(0, end)));
   state.closing = end === -1 ? state.closing : undefined;
 }

@@ -2,6 +2,7 @@
 //! replacement inlined, the way Error Prone 2.50.0's `Inliner` writes it with its default options: no API prefixes,
 //! call sites with comments skipped, no compile check of the fix. A use the engine cannot follow goes back to Error
 //! Prone: one that does not resolve, a replacement javac would read differently, and the uses where Error Prone fails.
+use crate::engine::source::Up;
 mod api;
 mod kinds;
 mod template;
@@ -49,7 +50,7 @@ fn unsafe_escapes(text: &str, root: Node) -> bool {
 fn scope_of(at: Node) -> (Node, bool) {
     let mut current = at;
     let mut found: Option<Node> = None;
-    while let Some(up) = current.parent() {
+    while let Some(up) = current.up() {
         match up.kind() {
             "class_body" | "enum_body" | "interface_body" | "enum_body_declarations" | "record_declaration" if found.is_none() => {
                 found = Some(up);

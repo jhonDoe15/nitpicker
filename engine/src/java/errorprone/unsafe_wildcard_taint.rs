@@ -5,6 +5,7 @@
 //! statement. The unit is the outermost statement of a body, or a field or an enum constant, with the lambdas and
 //! classes inside it; a unit that spells none of these, inside no class that inherits such a type and no method that
 //! returns one, cannot meet one.
+use crate::engine::source::Up;
 use super::Context;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::scope::{Resolver, TYPE_DECLARATIONS, enclosing_types};
@@ -152,7 +153,7 @@ fn declared_names(file: &crate::engine::source::SourceFile, node: Node) -> Vec<S
             add(declarator.and_then(|declarator| declarator.child_by_field_name("name")));
         }
         "type_pattern" | "record_pattern" => walk(node, |part| {
-            if part.kind() == "identifier" && part.parent().is_some_and(|holder| holder.kind() != "scoped_identifier") {
+            if part.kind() == "identifier" && part.up().is_some_and(|holder| holder.kind() != "scoped_identifier") {
                 names.push(file.text_of(part).to_string());
             }
         }),

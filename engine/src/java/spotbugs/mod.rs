@@ -70,6 +70,8 @@ pub struct Context<'a> {
     /// Findings that hang on what the whole run stores in a field.
     waiting: RefCell<Vec<known::Waiting>>,
     pub memo: observed::Memo<'a>,
+    /// The value javac folds each operator asked about to.
+    folds: folds::Memo,
     /// Classes whose `Class` object the project's code names anywhere.
     pub literals: &'a HashSet<String>,
     pub volatiles: &'a HashSet<(String, String)>,
@@ -108,6 +110,7 @@ impl<'a> Context<'a> {
             classes,
             waiting: RefCell::new(Vec::new()),
             memo: observed::Memo::default(),
+            folds: folds::Memo::default(),
             literals: &project.literals,
             volatiles: &project.volatiles,
             numbers: &project.numbers,

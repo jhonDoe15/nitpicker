@@ -1,0 +1,1 @@
+class Bus { constructor(private readonly handlers: Handler[]) {} run(events) { for (const e of events) { this.handlers.some((h) => h.message === e); } } }

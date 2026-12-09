@@ -3,6 +3,7 @@
 //! that is no subtype of B, or B is a proper subtype of L. A wildcard reaches a type only through a declaration, written
 //! in a source file or kept in a class file's `Signature`, so the gate looks at every such declaration of the run: if
 //! each one is safe, no file can have a row. The rules are in `site_is_safe`.
+use crate::engine::source::Up;
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
 use super::model::Type;
@@ -427,8 +428,8 @@ fn argument_position(list: tree_sitter::Node, argument: tree_sitter::Node) -> Op
 /// Whether the `? super` wildcard is an argument of a generic type whose class is a class file with an unbounded
 /// parameter there.
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
-    let Some(list) = wildcard.parent().filter(|parent| parent.kind() == "type_arguments") else { return false };
-    let Some(generic) = list.parent().filter(|parent| parent.kind() == "generic_type") else { return false };
+    let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else { return false };
+    let Some(generic) = list.up().filter(|parent| parent.kind() == "generic_type") else { return false };
     let named = generic.named_child(0).and_then(|name| resolver.type_node(name));
     let (Some(Type::Class(name, _)), Some(position)) = (named, argument_position(list, wildcard)) else { return false };
     written_is_safe(&name, position, classes)

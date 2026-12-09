@@ -35,6 +35,7 @@ ruleTester.run('require-readable-spacing', rule, {
       lines('function f() { const a = 1; return a; }'),
       lines('const a = 1;', '', '', 'function g() {}'),
       lines('function f() {', '  a();', '  b();', '}'),
+      lines('export default function () {}', '', 'const a = 1;'),
     ]),
     { code: lines('interface A {', '  a: string;', '}', 'interface B {}'), filename: 'types.d.ts' },
   ],

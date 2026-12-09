@@ -9,6 +9,8 @@ import {
   SERVER_COMPONENT_PACKAGES,
 } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
 import { UNESCAPED_SETTING } from '../../rules/react/i18n/react-i18next-escape-value.mts';
+import { serverRendered } from '../../rules/react/hydration/react-no-hydration-mismatch.mts';
+import { optionFacts } from '../fact-builders.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 
 const WITHOUT_REACT_COMPILER: EngineRule = {
@@ -16,6 +18,7 @@ const WITHOUT_REACT_COMPILER: EngineRule = {
 };
 
 export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  ['no-runtime-exclusive-props-check', {}],
   [
     'react-i18next-escape-value',
     {
@@ -27,7 +30,13 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     },
   ],
   ['react-no-direct-dom', {}],
+  ['react-no-dropped-effect-handle', { needs: 'types' }],
+  ['react-no-hardcoded-colors', {}],
   ['react-no-eager-initial-value', {}],
+  [
+    'react-no-hydration-mismatch',
+    { conditions: { 'server-rendered': (_value, filename) => serverRendered(filename) } },
+  ],
   [
     'react-no-literal-id-in-list-component',
     {
@@ -56,4 +65,5 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['react-no-unstable-selector-result', {}],
   ['react-no-unstable-store-subscribe', WITHOUT_REACT_COMPILER],
   ['react-pure-state-updater', {}],
+  ['react-single-styling-approach', { facts: optionFacts('approach') }],
 ];

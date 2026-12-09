@@ -1,5 +1,6 @@
 import { type Server, type Socket, createServer } from 'node:net';
 import { findEngine } from '../engine-binary.mts';
+import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import {
   boundSocket,
   closeServer,
@@ -13,6 +14,7 @@ export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
 const SWITCH_OFF = 'off';
 const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
+const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -24,6 +26,7 @@ export type TypedServerOptions = {
   readonly binary?: string | undefined;
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
+  readonly memoryMegabytes?: number;
 };
 
 type Listening = {
@@ -71,12 +74,21 @@ async function closeAll(state: State, { server, sockets, folder }: Listening): P
   }
 }
 
+function compilerEnvironment(environment: Environment, megabytes: number): Environment {
+  return environment[GO_MEMORY_LIMIT] === undefined
+    ? { ...environment, [GO_MEMORY_LIMIT]: `${String(megabytes)}MiB` }
+    : environment;
+}
+
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
   return {
     state: { queue: [], running: undefined, engine: undefined, closed: false },
     binary,
     arguments: options.arguments ?? [SERVE],
-    environment,
+    environment: compilerEnvironment(
+      environment,
+      options.memoryMegabytes ?? sharedCompilerLimitMegabytes(),
+    ),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
   };
 }

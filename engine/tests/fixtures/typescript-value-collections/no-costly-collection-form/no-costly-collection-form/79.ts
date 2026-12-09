@@ -1,0 +1,1 @@
+function join(rows: Row[], events: Event[]) { return events.map((e) => rows.findIndex((r) => e.key === r.meta.key)); }

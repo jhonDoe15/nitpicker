@@ -1,3 +1,4 @@
+import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,12 +9,20 @@ import { parseArguments } from '../../adapters/quality-areas/arguments.mts';
 import { runQualityAreaReport } from '../../adapters/quality-areas-runner.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-import { projectImports as untypedProjectImports } from './cruise.mts';
+import {
+  assertSuccessful,
+  cruise,
+  graphTsconfigFrom,
+  internalEdges,
+  isGraph,
+  parseGraph,
+  projectImports as untypedProjectImports,
+} from './cruise.mts';
 
 type ImportGraph = {
   readonly modules: readonly {
     readonly source: string;
-    readonly dependencies: readonly {
+    readonly dependencies?: readonly {
       readonly resolved?: string;
       readonly module?: string;
       readonly coreModule?: boolean;
@@ -169,5 +178,99 @@ describe('project imports from the dependency graph', () => {
     );
 
     expect(fieldOf(fieldOf(fanIn, 'metric'), 'value')).toBe(1);
+  });
+});
+
+describe('dependency graph helpers', () => {
+  const finished = (
+    status: number,
+    { stdout = '', stderr = '' }: { stdout?: string; stderr?: string } = {},
+  ): SpawnSyncReturns<string> => ({
+    pid: 1,
+    output: [null, stdout, stderr],
+    stdout,
+    stderr,
+    status,
+    signal: null,
+  });
+
+  it('refuses a graph transform when the layout has none for the policy tsconfig', () => {
+    expect(() => graphTsconfigFrom(undefined)).toThrow(
+      new TypeError(
+        'No layout transform for languages/typescript/preset/defaults/tsconfig.quality.json',
+      ),
+    );
+  });
+
+  it('cruises nothing without running dependency-cruiser', () => {
+    expect(cruise([])).toEqual({ modules: [] });
+  });
+
+  it('accepts a finished run, and reports a failed one with its stderr or else its stdout', () => {
+    expect(() => {
+      assertSuccessful(finished(0));
+    }).not.toThrow();
+    expect(() => {
+      assertSuccessful(finished(3, { stderr: 'bad\n' }));
+    }).toThrow(new Error('dependency-cruiser failed with exit 3:\nbad\n'));
+    expect(() => {
+      assertSuccessful(finished(4, { stdout: 'out\n' }));
+    }).toThrow(new Error('dependency-cruiser failed with exit 4:\nout\n'));
+  });
+
+  it('rethrows the error of a run that could not start', () => {
+    const missing = { ...finished(0), error: new Error('spawn /nonexistent ENOENT') };
+    expect(() => {
+      assertSuccessful(missing);
+    }).toThrow(missing.error);
+  });
+
+  it('parses a report only when it is JSON with a modules array', () => {
+    expect(parseGraph('{"modules":[]}')).toEqual({ modules: [] });
+    expect(() => parseGraph('not json')).toThrow('dependency-cruiser did not produce valid JSON');
+    expect(() => parseGraph('{}')).toThrow(
+      new TypeError('dependency-cruiser report is missing its modules array'),
+    );
+    expect([undefined, 'text', {}, { modules: 1 }, { modules: [] }].map(isGraph)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('records one edge per internal import and lets a runtime import win over a type-only one', () => {
+    const graph = {
+      modules: [
+        {
+          source: './src/a.ts',
+          dependencies: [
+            { resolved: 'src/b.ts', dependencyTypes: ['type-only'] },
+            { resolved: 'src/b.ts' },
+            { resolved: 'src/c.ts', preCompilationOnly: true },
+            { resolved: 'src/c.ts', dependencyTypes: ['type-only'] },
+            { resolved: 'src/missing.ts' },
+            { resolved: 'lib/outside.ts' },
+            { module: 'node:fs' },
+          ],
+        },
+        { source: 'src/b.ts' },
+        { source: 'src/c.ts', dependencies: [] },
+        { source: 'lib/outside.ts', dependencies: [{ resolved: 'src/b.ts' }] },
+      ],
+    };
+    expect(internalEdges(graph, 'src/')).toEqual([
+      { source: 'src/a.ts', target: 'src/b.ts', kind: 'runtime' },
+      { source: 'src/a.ts', target: 'src/c.ts', kind: 'type-only' },
+    ]);
+    expect(() => internalEdges({ modules: 1 }, 'src')).toThrow(
+      new TypeError('Expected a dependency-cruiser graph with a modules array'),
+    );
+  });
+
+  it('lists no imports for a project module without a dependency list', () => {
+    const graph = { modules: [{ source: 'src/a.ts' }, { source: 'src/b.ts', dependencies: [] }] };
+    expect(projectImports(graph, () => true)).toEqual([]);
   });
 });

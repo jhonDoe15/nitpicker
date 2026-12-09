@@ -585,6 +585,12 @@
  "StatementSwitchToExpressionSwitch",
  "ReturnsNullCollection",
  "RequireExplicitNullMarking",
+ "JSpecifyUnrecognizedAnnotationLocation",
  "OptionalEquality",
- "EqualsBrokenForNull"
+ "EqualsBrokenForNull",
+ "Immutable",
+ "AutoValueBoxedValues",
+ "MislabeledAndroidString",
+ "BundleDeserializationCast",
+ "MisformattedTestData"
 ]

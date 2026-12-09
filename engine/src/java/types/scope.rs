@@ -1,4 +1,5 @@
 //! Name resolution inside one file: package, imports, enclosing types, type parameters.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::index::TypeIndex;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
@@ -150,6 +151,13 @@ pub struct Resolver<'a> {
     pub(super) patterns: RefCell<HashMap<usize, std::rc::Rc<Vec<(usize, String, Option<Type>)>>>>,
     /// The method each call resolved to when asked from the outside: several rules ask about the same call.
     pub(super) calls: RefCell<HashMap<usize, Option<std::rc::Rc<super::expr::Call>>>>,
+    /// The value of each `+` chain asked about, so a chain asked at every level is folded once.
+    pub(super) strings: super::folding::Folded<super::folding::Piece>,
+    /// The value of each numeric and each boolean operator asked about, for the same reason.
+    pub(super) numbers: super::folding::Folded<super::constant::Constant>,
+    pub(super) booleans: super::folding::Folded<bool>,
+    /// Whether a string literal is added on the left spine of each `+` asked about.
+    pub(super) spines: super::folding::Folded<bool>,
 }
 
 fn written_names<'f>(file: &'f SourceFile, list: Option<Node>) -> Vec<&'f str> {
@@ -208,7 +216,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -676,16 +684,17 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Whether a type parameter of the declaration carries an annotation with that simple name.
-    fn marks_type_parameter<'t>(member: Node<'t>, text: impl Fn(Node<'t>) -> &'t str, simple: &str) -> bool {
-        children(member)
-            .into_iter()
-            .filter(|child| child.kind() == "type_parameters")
-            .flat_map(children)
-            .flat_map(children)
-            .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
-            .filter_map(|annotation| annotation.child_by_field_name("name"))
-            .any(|name| text(name).rsplit('.').next() == Some(simple))
+    /// The positions of the type parameters of the declaration that carry an annotation with that simple name.
+    fn marks_type_parameter<'t>(member: Node<'t>, text: impl Fn(Node<'t>) -> &'t str, simple: &str) -> Vec<u8> {
+        let parameters = children(member).into_iter().filter(|child| child.kind() == "type_parameters").flat_map(children).filter(|part| part.kind() == "type_parameter");
+        let marked = |parameter: Node<'t>| {
+            children(parameter)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+                .filter_map(|annotation| annotation.child_by_field_name("name"))
+                .any(|name| text(name).rsplit('.').next() == Some(simple))
+        };
+        parameters.enumerate().filter(|(_, parameter)| marked(*parameter)).map(|(at, _)| at as u8).collect()
     }
 
     /// Whether a declaration carries JSR-305 `@Nonnull(when = When.MAYBE | UNKNOWN | NEVER)`: SpotBugs reads these as
@@ -919,7 +928,7 @@ impl<'a> Resolver<'a> {
                 let Some(value) = value.filter(|_| key.is_some_and(|key| keys.contains(&key))) else { continue };
                 crate::engine::source::walk(value, |part| {
                     let name = match part.kind() {
-                        "identifier" if part.parent().is_none_or(|up| up.kind() != "field_access") => Some(part),
+                        "identifier" if part.up().is_none_or(|up| up.kind() != "field_access") => Some(part),
                         "field_access" => part.child_by_field_name("field"),
                         _ => None,
                     };
@@ -1057,7 +1066,7 @@ impl<'a> Resolver<'a> {
         }
         let mut found = Vec::new();
         let mut root = declaration;
-        while let Some(parent) = root.parent() {
+        while let Some(parent) = root.up() {
             root = parent;
         }
         let mut stack = vec![root];
@@ -1328,7 +1337,7 @@ impl<'a> Resolver<'a> {
                 let compact = declaration.field("body").map(children).unwrap_or_default().into_iter().find(|member| member.kind() == "compact_constructor_declaration");
                 let has = super::super::helpers::has_modifier;
                 let written = compact.unwrap_or(declaration);
-                let in_interface = declaration.parent().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
+                let in_interface = declaration.up().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
                 let access = if has(written, "public") || in_interface && compact.is_none() { 1 } else if has(written, "protected") { 4 } else if has(written, "private") { 2 } else { 0 };
                 let detail = super::model::Detail {
                     access,

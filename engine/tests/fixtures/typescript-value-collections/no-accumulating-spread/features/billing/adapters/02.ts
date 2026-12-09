@@ -1,0 +1,1 @@
+export const all = (xs: readonly (readonly number[])[]) => xs.flatMap((x) => x);

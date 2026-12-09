@@ -74,6 +74,7 @@ describe('MalformedQueryText in Java', () => {
     expect(java('return "SELECT o.id" + "FROM orders o";')).toEqual(['joined']);
     expect(java('return """\n  SELECT * FROM t\\\n""" + "WHERE a = ?";')).toEqual(['joined']);
     expect(java('return "SELECT * FROM t\\u0020" + "WHERE a = ?";')).toEqual([]);
+    expect(java('return "SELECT * FROM t\\040" + "WHERE a = ?";')).toEqual([]);
   });
 });
 
@@ -84,5 +85,8 @@ describe('MalformedQueryText in Kotlin', () => {
     expect(kotlin('return "SELECT * FROM t WHERE a = $group"')).toEqual([]);
     expect(kotlin('return "SELECT * FROM \\$table" + "WHERE a = ?"')).toEqual(['joined']);
     expect(kotlin('return "SELECT * FROM t\\n" + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return "SELECT * FROM t\\u0020" + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return """\n  SELECT * FROM t\n  """ + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return """SELECT * FROM t""" + "WHERE a = ?"')).toEqual(['joined']);
   });
 });

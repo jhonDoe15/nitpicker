@@ -3,7 +3,7 @@ mod facts;
 mod lookup;
 mod shapes;
 
-pub use facts::{DEFAULT_EXPORT, Facts, ImportedName, facts_of};
+pub use facts::{DEFAULT_EXPORT, Facts, ImportedName, Target, facts_of};
 pub use lookup::{Resolved, callee_binding, local_value};
 pub use shapes::{Callee, Shape};
 

@@ -1,4 +1,5 @@
 //! UnusedMethod: a method or constructor that nothing outside its file can reach and nothing inside it uses.
+use crate::engine::source::Up;
 use super::Context;
 use super::fix_helpers::replace_including_comments;
 use super::fixes::{Fix, sentence};
@@ -142,7 +143,12 @@ fn mark_named(found: &mut [Candidate], name: &str, count: Option<usize>) {
 }
 
 fn method_sources(context: &Context, method: Node, found: &mut [Candidate]) {
-    for annotation in annotation_nodes(method).into_iter().filter(|annotation| annotation_named(context, *annotation, "org.junit.jupiter.params.provider.MethodSource")) {
+    let sources: Vec<Node> = annotation_nodes(method).into_iter().filter(|annotation| annotation_named(context, *annotation, "org.junit.jupiter.params.provider.MethodSource")).collect();
+    // javac keeps a repeated annotation only inside its container (`@MethodSources`), where Error Prone does not look.
+    if sources.len() > 1 {
+        return;
+    }
+    for annotation in sources {
         let mut names = Vec::new();
         if let Some(arguments) = annotation.child_by_field_name("arguments") {
             let keyed: Vec<Node> = named_children(arguments).into_iter().filter(|part| part.kind() == "element_value_pair").collect();
@@ -271,12 +277,12 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
 
 /// The class a constructor belongs to.
 fn owner_of(constructor: Node) -> Option<Node> {
-    let mut at = constructor.parent();
+    let mut at = constructor.up();
     while let Some(node) = at {
         if TYPES.contains(&node.kind()) {
             return Some(node);
         }
-        at = node.parent();
+        at = node.up();
     }
     None
 }

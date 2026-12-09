@@ -3,7 +3,7 @@ import path from 'node:path';
 import { neutralGit } from './git-command.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative } from './tree-walk.mts';
 import { byText } from '../text-order/by-text.mts';
-import type { ListedEntry, TreeListing } from './project-files-types.mts';
+import type { GitResult, ListedEntry, TreeListing } from './project-files-types.mts';
 
 const SUBMODULES_FILE = '.gitmodules';
 const SUBMODULE_PATHS = String.raw`^submodule\..*\.path$`;
@@ -20,6 +20,10 @@ function nullSeparated(stdout: string): string[] {
   return stdout.split('\0').filter(Boolean);
 }
 
+function nullSeparatedOutput(result: GitResult | undefined): string[] {
+  return [result?.stdout].filter((stdout) => stdout !== undefined).flatMap(nullSeparated);
+}
+
 function registeredSubmodules(directory: string): string[] {
   if (!existsSync(path.join(directory, SUBMODULES_FILE))) {
     return [];
@@ -29,7 +33,7 @@ function registeredSubmodules(directory: string): string[] {
     ['config', '--file', SUBMODULES_FILE, '--null', '--get-regexp', SUBMODULE_PATHS],
     { accepted: [0, NO_MATCH] },
   );
-  return nullSeparated(listed?.stdout ?? '')
+  return nullSeparatedOutput(listed)
     .map((entry) => entry.slice(entry.indexOf('\n') + 1))
     .map((submodule) => path.join(directory, ...submodule.split('/')))
     .filter((absolute) => hasRepositoryMarker(absolute));
@@ -65,7 +69,7 @@ function ownEntries(
     ...pathspecs,
   ]);
   const kinds = stagedKinds(staged.stdout);
-  for (const file of nullSeparated(changed?.stdout ?? '')) {
+  for (const file of nullSeparatedOutput(changed)) {
     kinds.set(file, CHECKED);
   }
   const isNested = inheritedRule((relative) =>

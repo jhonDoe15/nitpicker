@@ -26,32 +26,25 @@ type EngineModule = {
   readonly output: string;
 };
 
-const LIST_NAMES = ['main', 'classpath', 'dependency', 'resources'] as const;
-
 function optionOf(value: string): [string, string] {
   const equals = value.indexOf('=');
   return equals < 0 ? [value, ''] : [value.slice(0, equals), value.slice(equals + 1)];
 }
 
+function valuesOf(lines: readonly string[], word: string): string[] {
+  return lines.flatMap((line) =>
+    line.startsWith(`${word} `) ? [line.slice(word.length + 1)] : [],
+  );
+}
+
 function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
-  const lists = new Map<string, string[]>(LIST_NAMES.map((name) => [name, []]));
-  const options: [string, string][] = [];
-  for (const line of lines) {
-    const space = line.indexOf(' ');
-    const word = space < 0 ? '' : line.slice(0, space);
-    const value = line.slice(space + 1);
-    lists.get(word)?.push(value);
-    if (word === 'option') {
-      options.push(optionOf(value));
-    }
-  }
   return {
     id,
-    main: lists.get('main') ?? [],
-    classpath: lists.get('classpath') ?? [],
-    dependency: lists.get('dependency') ?? [],
-    resources: lists.get('resources') ?? [],
-    options: Object.fromEntries(options),
+    main: valuesOf(lines, 'main'),
+    classpath: valuesOf(lines, 'classpath'),
+    dependency: valuesOf(lines, 'dependency'),
+    resources: valuesOf(lines, 'resources'),
+    options: Object.fromEntries(valuesOf(lines, 'option').map(optionOf)),
     output,
   };
 }
@@ -83,9 +76,9 @@ function analysed(
   try {
     const request = path.join(work, 'request.json');
     writeFileSync(request, effectsRequest(modules));
-    const { status, stderr } = run(['effects', request], {
+    const { status, stderr } = run(['effects', request, '--jdk', javaHome], {
       binary,
-      environment: { ...environment, NITPICKER_JDK: javaHome },
+      environment,
     });
     if (status !== 0) {
       throw new Error(stderr.trim() || `exit status ${String(status)}`);
@@ -117,7 +110,10 @@ export function effectsOnEngine(
     run = (argumentList, options) =>
       runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
     log,
-  }: { readonly run?: EngineHooks['run']; readonly log?: EngineHooks['log'] | undefined } = {},
+  }: {
+    readonly run?: EngineHooks['run'] | undefined;
+    readonly log?: EngineHooks['log'] | undefined;
+  } = {},
 ): boolean {
   removeReports(modules);
   const binary = findEngine(environment);

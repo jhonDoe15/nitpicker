@@ -1,6 +1,6 @@
 import path from 'node:path';
 import picomatch from 'picomatch';
-import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type ResolvedDependency = {
   readonly resolved: string;
@@ -171,7 +171,7 @@ export function packageRoot(name: string): string {
     return parts.length === 1 ? name : parts.slice(0, 2).join('/');
   }
 
-  return parts[0] ?? name;
+  return textOf(parts[0]);
 }
 
 function owns(holder: unknown, key: string): boolean {

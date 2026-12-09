@@ -8,6 +8,7 @@ import {
   prettyJsonPieces,
   writePieces,
 } from './json-pieces.mts';
+import { fieldOf, messageOf } from '../../values/readers.mts';
 import { parseJsonDescriptor } from './json-lines.mts';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-json-pieces-'));
@@ -70,6 +71,15 @@ function parsedFromFile(name: string, text: string, fallback = true): unknown {
   } finally {
     closeSync(descriptor);
   }
+}
+
+function lineFailureOf(text: string): string {
+  try {
+    parsedFromFile('explained.json', text);
+  } catch (error) {
+    return messageOf(fieldOf(error, 'lineFailure'));
+  }
+  return '';
 }
 
 describe('JSON written in pieces', () => {
@@ -145,6 +155,21 @@ describe('JSON read line by line', () => {
     '{\n"a":1,\n,\n"b":2\n}',
   ])('rejects the invalid layout %j like JSON.parse does', (text) => {
     expect(() => parsedFromFile('invalid.json', text)).toThrow(SyntaxError);
+  });
+
+  it.each([
+    ['{\n1:\n"x"\n}', 'Expected a property name in 1'],
+    ['1\n2', 'Unexpected data after the end of the JSON value'],
+    ['{\n[\n]\n}', 'Expected a property name before the value'],
+    ['[\n1\n2\n]', 'Expected a comma between JSON values'],
+    ['{\n"a":\n"b":\n}', 'Expected a value after the property name'],
+    ['[\n]\n]', 'Unexpected end of a JSON container'],
+    ['[\n,\n1\n]', 'Unexpected comma'],
+    ['[,\n1\n]', 'Unexpected comma after an opening bracket'],
+    ['[\n1,\n]', 'Unexpected end of a JSON container'],
+    ['[\n1', 'Unexpected end of JSON input'],
+  ])('explains the line layout %j as: %s', (text, reason) => {
+    expect(lineFailureOf(text)).toBe(reason);
   });
 
   it('accepts several members on one line', () => {

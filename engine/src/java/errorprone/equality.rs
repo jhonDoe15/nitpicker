@@ -24,7 +24,7 @@ fn boxed(context: &Context, operand: Node) -> bool {
 /// Whether the node sits in a `case` guard: the resolver has no type for a pattern variable read there, so a check that
 /// needs one hands the file back instead of staying silent.
 pub fn in_guard(node: Node) -> bool {
-    std::iter::successors(Some(node), |node| node.parent()).any(|node| node.kind() == "guard")
+    std::iter::successors(Some(node), |node| parent(*node)).any(|node| node.kind() == "guard")
 }
 
 fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {

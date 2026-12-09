@@ -1,5 +1,6 @@
 //! TruthAssertExpected: `assertThat(expected).isEqualTo(actual)` has the values the wrong way round. Error Prone offers the
 //! swap only when the file still compiles with it; the engine resolves the calls of the swapped chain again.
+use crate::engine::source::Up;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::constant;
@@ -40,10 +41,11 @@ fn expected_value(context: &Context, call: Node) -> bool {
     let [argument] = arguments(call)[..] else { return false };
     let Some(identifier) = root_identifier(argument) else { return false };
     let name = context.text(identifier).to_lowercase();
-    let throwable = context.resolver.type_of(identifier).is_some_and(|kind| {
-        let name = kind.name();
-        name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
+    let kind = context.resolver.type_of(identifier).map(|kind| kind.name()).or_else(|| match context.resolver.receiver(identifier) {
+        Some(crate::java::types::expr::Receiver::Static(class)) => Some(class),
+        _ => None,
     });
+    let throwable = kind.is_some_and(|name| name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable"));
     name.contains("expected") && !name.contains("actual") && !throwable
 }
 
@@ -104,7 +106,7 @@ fn swap_resolves(context: &Context, call: Node, fix: &Fix) -> Option<bool> {
     let resolver = Resolver::new(context.resolver.index, &file, &scope);
     let mut swapped = file.tree.root_node().descendant_for_byte_range(call.start_byte(), call.end_byte())?;
     while swapped.kind() != "method_invocation" || swapped.byte_range() != call.byte_range() {
-        swapped = swapped.parent()?;
+        swapped = swapped.up()?;
     }
     let chain: Vec<Node> = std::iter::once(swapped).chain(receivers(swapped)).filter(|node| node.kind() == "method_invocation").collect();
     for node in chain.into_iter().rev() {

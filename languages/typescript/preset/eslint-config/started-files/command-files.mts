@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { shellCommands as untypedShellCommands } from '../../../../../shared/started-files/shell-commands.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Found = { entryPoints: string[]; defaultExports: string[] };
 type ScanStep = Found & { skip: number; stop: boolean };
@@ -76,7 +77,7 @@ function isOptionValue(tokens: readonly string[], index: number): boolean {
 }
 
 function isSkippedToken(tokens: readonly string[], index: number): boolean {
-  const token = tokens[index] ?? '';
+  const token = textOf(tokens[index]);
   return (
     token.startsWith('-') ||
     SUBCOMMANDS.has(token) ||
@@ -89,7 +90,7 @@ function listOf(file: string | undefined): string[] {
 }
 
 function scanToken(tokens: readonly string[], index: number, directory: string): ScanStep {
-  const token = tokens[index] ?? '';
+  const token = textOf(tokens[index]);
   const loader = loaderValue(token, tokens[index + 1]);
   if (loader !== undefined) {
     const files = listOf(normalized(loader.value, directory));

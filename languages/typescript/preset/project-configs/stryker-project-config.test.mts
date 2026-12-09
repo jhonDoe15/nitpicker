@@ -204,6 +204,12 @@ describe('the project Stryker config', () => {
     expect(() => readStrykerProjectConfig(linked)).toThrow('must stay inside the project');
   });
 
+  it('is a tool error when the head policy carries no project config', () => {
+    expect(() => layeredStrykerConfig(NITPICKER, { precedence: ['project'] })).toThrow(
+      'The head policy is missing the Stryker project config',
+    );
+  });
+
   it('is not read without the opt-in, even when it cannot be parsed', () => {
     const root = projectWith({ 'stryker.config.json': '{broken' });
     const policy = resolveHeadPolicy({ tools: { stryker: { precedence: ['nitpicker'] } } }, root);
@@ -324,6 +330,12 @@ describe('mutants the project config excludes', () => {
         layeredStrykerConfig({}, settingsFor(['project'], project)),
       ).files?.['src/a.ts']?.mutants?.length;
 
+    const config = layeredStrykerConfig({}, settingsFor(['project'], {}));
+
+    expect(withoutProjectIgnoredMutants({}, config)).toEqual({ files: {} });
+    expect(withoutProjectIgnoredMutants({ files: { 'src/b.ts': {} } }, config)).toEqual({
+      files: { 'src/b.ts': { mutants: [] } },
+    });
     expect(kept({ ignoreStatic: true })).toBe(0);
     expect(kept({})).toBe(1);
     expect(kept({ mutator: { excludedMutations: ['StringLiteral'] } })).toBe(1);

@@ -2,7 +2,7 @@ import { execFileSync, spawnSync, type SpawnSyncOptions } from 'node:child_proce
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   openOutputFile as untypedOpenOutputFile,
   spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile,
@@ -26,7 +26,7 @@ type OutputFile = {
   directory: string;
   descriptor: number;
   size: () => number;
-  read: (encoding: BufferEncoding) => string | Buffer;
+  read: (encoding: BufferEncoding | null) => string | Buffer;
   remove: () => void;
 };
 
@@ -159,5 +159,25 @@ describe('reading a child report through a file instead of a pipe', () => {
 
     expect(existsSync(file.directory)).toBe(false);
     file.remove();
+  });
+
+  it('reads text without an encoding name and tolerates a second remove', () => {
+    const file = openOutputFile();
+    writeFileSync(file.descriptor, 'written');
+
+    expect(file.read(null)).toBe('written');
+    file.remove();
+    file.remove();
+    expect(existsSync(file.directory)).toBe(false);
+  });
+
+  it('keeps the directory until it is removed on Windows', () => {
+    const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    const file = openOutputFile();
+    platform.mockRestore();
+
+    expect(existsSync(file.directory)).toBe(true);
+    file.remove();
+    expect(existsSync(file.directory)).toBe(false);
   });
 });

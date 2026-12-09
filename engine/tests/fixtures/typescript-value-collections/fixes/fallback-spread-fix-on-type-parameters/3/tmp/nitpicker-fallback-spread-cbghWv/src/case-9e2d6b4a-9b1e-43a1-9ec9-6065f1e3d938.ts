@@ -1,0 +1,1 @@
+export {}; export function f<T extends unknown>(x: T) { return { ...(x ?? {}) }; }

@@ -1,0 +1,1 @@
+const style = { '#fff': 1, '#add': 2 };

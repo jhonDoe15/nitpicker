@@ -19,32 +19,29 @@ const STDERR_OUTPUT: TextOutput = {
   },
 };
 
+function hasNothingToAnalyze(options: QualityAreaOptions): boolean {
+  const layout = readLayout();
+  const files = layout.projectCodeFiles(options.projectRoot);
+  return (
+    files.length === 0 ||
+    (['coupling', 'crap', 'mutation'].includes(options.kind) && !files.some(layout.isSourceFile)) ||
+    (options.kind === 'test-runtime' && !files.some(layout.isRunnableTestFile)) ||
+    (['coverage', 'test-console', 'mutation'].includes(options.kind) &&
+      !hasProjectTests(options, layout, files))
+  );
+}
+
 function areaResult(options: QualityAreaOptions): AreaResult | Promise<AreaResult> {
   const runner = QUALITY_AREA_RUNNERS.get(options.kind);
   if (runner === undefined) {
     throw new Error(`Unsupported quality area: ${options.kind}`);
   }
-  if (options.kind !== 'policy-tests' && options.kind !== 'custom-rules') {
-    const layout = readLayout();
-    const files = layout.projectCodeFiles(options.projectRoot);
-    if (files.length === 0) {
-      return [];
-    }
-    if (
-      ['coupling', 'crap', 'mutation'].includes(options.kind) &&
-      !files.some(layout.isSourceFile)
-    ) {
-      return [];
-    }
-    if (options.kind === 'test-runtime' && !files.some(layout.isRunnableTestFile)) {
-      return [];
-    }
-    if (
-      ['coverage', 'test-console', 'mutation'].includes(options.kind) &&
-      !hasProjectTests(options, layout, files)
-    ) {
-      return [];
-    }
+  if (
+    options.kind !== 'policy-tests' &&
+    options.kind !== 'custom-rules' &&
+    hasNothingToAnalyze(options)
+  ) {
+    return [];
   }
   return runner(options, STDERR_OUTPUT);
 }

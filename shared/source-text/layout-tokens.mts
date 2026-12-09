@@ -1,4 +1,6 @@
 import { whileHolds } from '../traversal.mts';
+import { lastOf } from '../lists/lists.mts';
+import { textOf } from '../values/readers.mts';
 import type { LayoutState, PythonLayoutState, Token } from './typed/source-types.mts';
 
 export const NEWLINE = '\u0002n';
@@ -58,13 +60,16 @@ export function startsNewLine(state: LayoutState, token: Token): boolean {
   return state.previous !== undefined && token.line > state.previous.line && token.joined !== true;
 }
 
-function indentWidth(lineText = ''): number {
-  const state = { width: 0 };
-  for (const char of /^[ \t\f]*/u.exec(lineText)?.[0] ?? '') {
-    state.width = char === '\f' ? 0 : state.width + 1;
-    state.width = char === '\t' ? Math.ceil(state.width / TAB_WIDTH) * TAB_WIDTH : state.width;
+function advanceIndent(width: number, char: string): number {
+  if (char === '\f') {
+    return 0;
   }
-  return state.width;
+  return char === '\t' ? Math.ceil((width + 1) / TAB_WIDTH) * TAB_WIDTH : width + 1;
+}
+
+function indentWidth(lineText = ''): number {
+  const indent = textOf(/^[ \t\f]*/u.exec(lineText)?.[0]);
+  return Array.from(indent).reduce(advanceIndent, 0);
 }
 
 function indentTokens(state: PythonLayoutState, line: number): void {
@@ -72,16 +77,16 @@ function indentTokens(state: PythonLayoutState, line: number): void {
   const { stack, out } = state;
   for (const levels of whileHolds(
     stack,
-    (open: number[]) => open.length > 0 && width < (open.at(-1) ?? Number.NEGATIVE_INFINITY),
+    (open: number[]) => width < lastOf(open, Number.NEGATIVE_INFINITY),
   )) {
     levels.pop();
     out.push({ kind: 'layout', text: DEDENT, line });
   }
-  const innermost = stack.at(-1) ?? Number.POSITIVE_INFINITY;
-  if (stack.length > 0 && width > innermost) {
+  const innermost = lastOf(stack, Number.POSITIVE_INFINITY);
+  if (width > innermost) {
     out.push({ kind: 'layout', text: INDENT, line });
   }
-  if (stack.length === 0 || width > (stack.at(-1) ?? Number.POSITIVE_INFINITY)) {
+  if (stack.length === 0 || width > innermost) {
     stack.push(width);
   }
 }
@@ -102,7 +107,7 @@ function openInlineBody(state: PythonLayoutState, token: Token): void {
   if (state.colonLine === token.line) {
     emitNewline(state, token.line, 'inline-body');
     state.out.push({ kind: 'layout', text: INDENT, line: token.line });
-    state.stack.push((state.stack.at(-1) ?? Number.NaN) + INLINE_BODY_INDENT);
+    state.stack.push(lastOf(state.stack, Number.NaN) + INLINE_BODY_INDENT);
   }
   state.colonLine = undefined;
 }
@@ -117,6 +122,19 @@ function startLogicalLine(state: PythonLayoutState, token: Token): void {
   state.lambdas = 0;
 }
 
+function isLambda(token: Token): boolean {
+  return token.kind === 'word' && token.text === 'lambda';
+}
+
+function closeHeaderColon(state: PythonLayoutState, token: Token): void {
+  if (state.lambdas > 0) {
+    state.lambdas -= 1;
+    return;
+  }
+  state.header = false;
+  state.colonLine = token.line;
+}
+
 function addPythonToken(state: PythonLayoutState, token: Token): void {
   const atTop = state.depth === 0;
   if (atTop && isOp(token, SEMICOLON)) {
@@ -124,16 +142,10 @@ function addPythonToken(state: PythonLayoutState, token: Token): void {
     return;
   }
   state.out.push(token);
-  state.lambdas += Number(atTop && token.kind === 'word' && token.text === 'lambda');
-  if (!(atTop && state.header && isOp(token, COLON))) {
-    return;
+  state.lambdas += Number(atTop && isLambda(token));
+  if (atTop && state.header && isOp(token, COLON)) {
+    closeHeaderColon(state, token);
   }
-  if (state.lambdas > 0) {
-    state.lambdas -= 1;
-    return;
-  }
-  state.header = false;
-  state.colonLine = token.line;
 }
 
 function depthAfter(depth: number, token: Token): number {

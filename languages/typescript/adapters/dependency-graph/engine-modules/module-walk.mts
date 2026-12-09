@@ -2,6 +2,8 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { isolatedExtract } from '../cruiser-hooks/extract-dependencies.mts';
 import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
 import {
+  engineAnswer,
+  engineFile,
   extractWithEngine,
   forgetEngineExtraction,
   readsLikeEngine,
@@ -12,6 +14,7 @@ import { STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
 import { patternTest } from './dependency-types.mts';
 import {
   type Dependency,
+  type EngineAccess,
   type FileRequest,
   type Lookups,
   type OptionFields,
@@ -20,6 +23,7 @@ import {
   followableExtensions,
 } from './file-dependencies.mts';
 import { manifestCache } from './manifests.mts';
+import { type Module, completed, withoutExcludedDynamic } from './completion/module-completion.mts';
 
 type CruiserInputs = [
   fileAndDirectoryArray: unknown,
@@ -39,9 +43,16 @@ export type CruiserParts = {
   readonly plugAndPlay: boolean;
 };
 
-type Module = Readonly<Record<string, unknown>> & {
-  readonly source: string;
-  readonly dependencies: readonly Dependency[];
+export type EngineHooks = EngineAccess & {
+  readonly extract: typeof extractWithEngine;
+  readonly sources: typeof engineSources;
+};
+
+const ENGINE_HOOKS: EngineHooks = {
+  file: engineFile,
+  answer: engineAnswer,
+  extract: extractWithEngine,
+  sources: engineSources,
 };
 
 type Walk = {
@@ -51,6 +62,7 @@ type Walk = {
   readonly parts: CruiserParts;
   readonly lookups: Lookups;
   readonly skipped: Map<string, string>;
+  readonly engine: EngineHooks;
 };
 
 type Attempt = { readonly found: Dependency[] | undefined } | { readonly failure: unknown };
@@ -67,6 +79,20 @@ function walksWholeGraph(cruiseOptions: OptionFields): boolean {
   return maxDepth === undefined || (typeof maxDepth === 'number' && maxDepth <= 0);
 }
 
+function coversCruiseOptions(cruiseOptions: OptionFields): boolean {
+  return (
+    typeof cruiseOptions['baseDir'] === 'string' &&
+    walksWholeGraph(cruiseOptions) &&
+    !cruiseOptions['experimentalStats'] &&
+    cruiseOptions['tsPreCompilationDeps'] === 'specify' &&
+    listOf(cruiseOptions['extraExtensionsToScan']).length === 0 &&
+    ['exclude', 'includeOnly', 'doNotFollow'].every((name) =>
+      isPatternOption(cruiseOptions[name]),
+    ) &&
+    readsLikeEngine(cruiseOptions)
+  );
+}
+
 export function assemblesLikeEngine(
   cruiseOptions: OptionFields,
   resolveOptions: OptionFields,
@@ -76,17 +102,9 @@ export function assemblesLikeEngine(
     !plugAndPlay &&
     environment[ENGINE_SWITCH] !== 'off' &&
     environment['NITPICKER_ENGINE'] !== 'off' &&
-    typeof cruiseOptions['baseDir'] === 'string' &&
-    walksWholeGraph(cruiseOptions) &&
-    !cruiseOptions['experimentalStats'] &&
-    cruiseOptions['tsPreCompilationDeps'] === 'specify' &&
-    listOf(cruiseOptions['extraExtensionsToScan']).length === 0 &&
-    ['exclude', 'includeOnly', 'doNotFollow'].every((name) =>
-      isPatternOption(cruiseOptions[name]),
-    ) &&
+    coversCruiseOptions(cruiseOptions) &&
     !resolveOptions['resolveLicenses'] &&
-    !resolveOptions['resolveDeprecations'] &&
-    readsLikeEngine(cruiseOptions)
+    !resolveOptions['resolveDeprecations']
   );
 }
 
@@ -141,7 +159,7 @@ function dependenciesByFile(sources: readonly string[], walk: Walk): Map<string,
 
   for (const [index, file] of queue.entries()) {
     if (index >= extractedUpTo) {
-      extractWithEngine({
+      walk.engine.extract({
         sources: queue.slice(index),
         options: walk.cruiseOptions,
         transpileOptions: walk.transpileOptions,
@@ -169,7 +187,7 @@ function walkedModules(sources: readonly string[], walk: Walk): Module[] {
 
   function visit(source: string): void {
     visited.add(source);
-    const dependencies = found.get(source) ?? [];
+    const dependencies = listOf(found.get(source)).filter(isDependency);
     modules.push({ source, dependencies });
     const warning = walk.skipped.get(source);
 
@@ -195,49 +213,6 @@ function walkedModules(sources: readonly string[], walk: Walk): Module[] {
   return modules;
 }
 
-function asModule(dependency: Dependency): Module {
-  return {
-    source: String(dependency['resolved']),
-    followable: dependency['followable'],
-    coreModule: dependency['coreModule'],
-    couldNotResolve: dependency['couldNotResolve'],
-    matchesDoNotFollow: dependency['matchesDoNotFollow'],
-    dependencyTypes: dependency['dependencyTypes'],
-    dependencies: [],
-  };
-}
-
-function completed(modules: readonly Module[]): Module[] {
-  const all: Module[] = [];
-  const sources = new Set<string>();
-
-  for (const module of modules) {
-    const added = module.dependencies
-      .filter(
-        (dependency) => !(dependency['followable'] || sources.has(String(dependency['resolved']))),
-      )
-      .map(asModule);
-
-    for (const entry of [module, ...added]) {
-      all.push(entry);
-      sources.add(entry.source);
-    }
-  }
-
-  return all;
-}
-
-function withoutExcludedDynamic(module: Module, exclude: unknown): Module {
-  const dynamic = fieldOf(exclude, 'dynamic');
-  const filters = exclude instanceof Object && Object.hasOwn(exclude, 'dynamic');
-
-  const dependencies = module.dependencies.filter(
-    (dependency) => !filters || dynamic !== dependency['dynamic'],
-  );
-
-  return { ...module, dependencies };
-}
-
 function purged(fileSystem: unknown): void {
   const purge = fieldOf(fileSystem, 'purge');
 
@@ -246,18 +221,19 @@ function purged(fileSystem: unknown): void {
   }
 }
 
-function assembled(inputs: CruiserInputs, parts: CruiserParts): Module[] {
+function assembled(inputs: CruiserInputs, parts: CruiserParts, engine: EngineHooks): Module[] {
   const [fileAndDirectoryArray, cruiseOptions, resolveOptions, transpileOptions] = inputs;
   parts.clearCaches();
   forgetEngineExtraction();
   const sources = (
-    engineSources(
+    engine.sources(
       { fileAndDirectoryArray, options: cruiseOptions, extensions: scannableExtensions },
       parts.environment,
     ) ?? parts.gather(fileAndDirectoryArray, cruiseOptions)
   ).map(String);
 
   const lookups = {
+    engine,
     matches: patternTest(),
     manifests: manifestCache(),
     followable: followableExtensions(resolveOptions),
@@ -270,6 +246,7 @@ function assembled(inputs: CruiserInputs, parts: CruiserParts): Module[] {
     parts,
     lookups,
     skipped: new Map(),
+    engine,
   };
 
   const modules = completed(walkedModules(sources, walk)).map((module) =>
@@ -283,12 +260,20 @@ function assembled(inputs: CruiserInputs, parts: CruiserParts): Module[] {
   return modules;
 }
 
-export function withEngineModules(extract: CruiserExtract, parts: CruiserParts): CruiserExtract {
+export function withEngine(
+  extract: CruiserExtract,
+  parts: CruiserParts,
+  engine: EngineHooks,
+): CruiserExtract {
   return (...inputs) => {
     const [, cruiseOptions, resolveOptions] = inputs;
 
     return assemblesLikeEngine(cruiseOptions, resolveOptions, parts)
-      ? assembled(inputs, parts)
+      ? assembled(inputs, parts, engine)
       : extract(...inputs);
   };
+}
+
+export function withEngineModules(extract: CruiserExtract, parts: CruiserParts): CruiserExtract {
+  return withEngine(extract, parts, ENGINE_HOOKS);
 }

@@ -1,0 +1,6 @@
+[
+["td/Lines.java", "MisformattedTestData", 9, 40, "[MisformattedTestData] This test data will be more readable if correctly formatted.\n  Did you mean 'helper.addSourceLines(\"Test.java\", \"\"\"'?"],
+["td/Misformatted.java", "MisformattedTestData", 9, 9, "[MisformattedTestData] This test data will be more readable if correctly formatted.\n  Did you mean '\"\"\"'?"],
+["td/Refactoring.java", "MisformattedTestData", 8, 40, "[MisformattedTestData] This test data will be more readable if correctly formatted.\n  Did you mean '.addInputLines(\"in/Test.java\", \"\"\"'?"],
+["td/Refactoring.java", "MisformattedTestData", 11, 13, "[MisformattedTestData] This test data will be more readable if correctly formatted.\n  Did you mean '.addInputLines(\"in/Test.java\", \"\"\"'?"]
+]

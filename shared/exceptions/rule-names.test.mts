@@ -80,6 +80,17 @@ describe('toolPrefixError', () => {
       'java',
       'unknown tool prefix "pmd" for function-lines-limit: use the rule bare or as structure/function-lines-limit',
     ],
+    [
+      'pmd/function-lines-limit',
+      undefined,
+      'unknown tool prefix "pmd" for function-lines-limit: use the rule bare or as structure/function-lines-limit',
+    ],
+    [
+      'pmd/function-lines-limit',
+      'cobol',
+      'unknown tool prefix "pmd" for function-lines-limit: use the rule bare or as structure/function-lines-limit',
+    ],
+    ['structure/function-lines-limit', undefined, undefined],
   ])('%s in %s', (rule, preset, expected) => {
     expect(toolPrefixError(rule, preset)).toBe(expected);
   });

@@ -1,0 +1,1 @@
+const mask = <rect fill='url(#abc123)' />;

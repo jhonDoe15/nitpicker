@@ -28,7 +28,7 @@ const projectWith = useTempProjects('nitpicker-errorprone-engine-');
 const LEFT = ENABLED_CHECKS.filter(
   (check) => !ENGINE_CHECKS.includes(check) && check !== IMMUTABLE,
 );
-const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
+const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 // Plugin checks that are quiet at the default level never run on the engine.
 const ON_ENGINE = ENGINE_CHECKS.filter(
   (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET_AT_SUGGESTION.includes(check)),
@@ -85,6 +85,13 @@ function rowIn(file: string, rule: string) {
 
 function mayReportIn(file: string, checks = '') {
   return { file, rule: '_MayReport', line: 1, column: 1, message: checks };
+}
+
+function startedWith(...lines: readonly string[]) {
+  const { plan, environment } = setup(...lines);
+  const started: Started[] = [];
+  errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
+  return { plan, argumentList: started[0]?.argumentList ?? [] };
 }
 
 describe('errorProneOnEngine', () => {
@@ -211,7 +218,8 @@ describe('errorProneOnEngine', () => {
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(generated, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(source, 'IdentifierName'), arguments: ['demo.Marked'] },
-      mayReportIn(source, 'MisformattedTestData,NotAsked'),
+      { ...mayReportIn(source), rule: '_HandBack', message: 'MisformattedTestData' },
+      mayReportIn(source),
       mayReportIn(generated),
     ];
 
@@ -257,12 +265,8 @@ describe('errorProneOnEngine', () => {
   });
 
   it('reads the sources in the encoding of the compile', () => {
-    const { plan, environment } = setup('-encoding', 'ISO-8859-1');
-    const started: Started[] = [];
+    const { plan, argumentList } = startedWith('-encoding', 'ISO-8859-1');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const argumentList = started[0]?.argumentList ?? [];
     expect(flagValue(argumentList, '--encoding')).toBe('ISO-8859-1');
     expect(argumentList.slice(-2)).toStrictEqual([
       ...['--out', `${plan.argumentFiles[0] ?? ''}.engine-report.json`],
@@ -305,12 +309,8 @@ describe('errorProneOnEngine', () => {
   });
 
   it('gives the module path to the engine apart from the class path', () => {
-    const { plan, environment } = setup('--module-path', '/mods/a.jar');
-    const started: Started[] = [];
+    const { plan, argumentList } = startedWith('--module-path', '/mods/a.jar');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const argumentList = started[0]?.argumentList ?? [];
     const listed = `${plan.argumentFiles[0] ?? ''}.engine-modulepath.txt`;
     expect(argumentList.slice(4, 8)).toStrictEqual([
       ...['--classpath', `${plan.argumentFiles[0] ?? ''}.engine-classpath.txt`],
@@ -321,17 +321,21 @@ describe('errorProneOnEngine', () => {
   });
 
   it('runs test sources in the test-only mode of the engine, without NullAway', () => {
-    const { plan, environment } = setup('--test-only');
-    const started: Started[] = [];
+    const { argumentList } = startedWith('--test-only');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.includes('--test-only')).toBe(true);
     expect(runSetting(argumentList, 'errorprone-only')).toBe(
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
     );
     expect(argumentList).not.toContain('--nullaway-packages');
+  });
+
+  it('tells the engine which checks stay at error level when generated code is quiet', () => {
+    const { argumentList } = startedWith('--errorprone-flag=-XepDisableWarningsInGeneratedCode');
+
+    expect(flagValue(argumentList, '--errorprone-quiet-generated')).toBe(
+      'UnicodeDirectionalityCharacters',
+    );
   });
 
   it.each([

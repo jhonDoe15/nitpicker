@@ -2,7 +2,7 @@ import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { ExtractedDependency } from '../engine-extract/engine-dependencies.mts';
-import { engineAnswer, engineFile } from '../engine-extract/engine-hooks.mts';
+import type { engineAnswer, engineFile } from '../engine-extract/engine-hooks.mts';
 import { type PatternTest, dependencyTypesOf, extensionOf } from './dependency-types.mts';
 import { type ManifestCache, manifestFor } from './manifests.mts';
 
@@ -18,7 +18,13 @@ export type ResolveDependency = (
   transpileOptions: unknown,
 ) => Record<string, unknown>;
 
+export type EngineAccess = {
+  readonly file: typeof engineFile;
+  readonly answer: typeof engineAnswer;
+};
+
 export type Lookups = {
+  readonly engine: EngineAccess;
   readonly matches: PatternTest;
   readonly manifests: ManifestCache;
   readonly followable: ReadonlySet<unknown>;
@@ -67,21 +73,24 @@ export function followableExtensions(resolveOptions: OptionFields): ReadonlySet<
   );
 }
 
+function protocolModule(protocol: string, name: string): string {
+  const named = protocol + name;
+  const jsProtocol = protocol === 'node:' || protocol === 'bun:';
+
+  return jsProtocol && !PROTOCOL_ONLY.has(named) ? name : named;
+}
+
 function moduleAttributes(text: string): Record<string, string> {
-  const groups = MODULE_ATTRIBUTES.exec(text)?.groups;
-  const protocol = groups?.['protocol'];
-  const name = groups?.['module'];
+  const groups: Record<string, string | undefined> = MODULE_ATTRIBUTES.exec(text)?.groups ?? {};
+  const { protocol, mimeType } = groups;
+  const name = groups['module'];
 
   if (protocol === undefined || name === undefined) {
     return { module: text };
   }
 
-  const named = protocol + name;
-  const jsProtocol = protocol === 'node:' || protocol === 'bun:';
-  const mimeType = groups?.['mimeType'];
-
   return {
-    module: jsProtocol && !PROTOCOL_ONLY.has(named) ? name : named,
+    module: protocolModule(protocol, name),
     protocol,
     ...(mimeType ? { mimeType } : {}),
   };
@@ -119,7 +128,7 @@ function engineResolution(name: string, request: FileRequest, fileDirectory: str
   }
 
   const { resolveOptions } = request;
-  const answer = engineAnswer({ moduleName: name, fileDirectory, resolveOptions });
+  const answer = request.lookups.engine.answer({ moduleName: name, fileDirectory, resolveOptions });
 
   if (answer === undefined) {
     return undefined;
@@ -145,7 +154,7 @@ function engineResolution(name: string, request: FileRequest, fileDirectory: str
 function resolvedDependency(dependency: Dependency, request: FileRequest): Record<string, unknown> {
   const baseDirectory = baseDirectoryOf(request);
   const fileDirectory = path.join(baseDirectory, path.dirname(request.fileName));
-  const name = dependency.module.split('!').pop() ?? '';
+  const name = dependency.module.slice(dependency.module.lastIndexOf('!') + 1);
   const found = engineResolution(name, request, fileDirectory);
 
   if (found === undefined) {
@@ -249,7 +258,7 @@ function kept(resolved: unknown, request: FileRequest): boolean {
 
 export function engineDependencies(request: FileRequest): Dependency[] | undefined {
   const { fileName, cruiseOptions, transpileOptions } = request;
-  const found = engineFile(cruiseOptions, fileName, transpileOptions);
+  const found = request.lookups.engine.file(cruiseOptions, fileName, transpileOptions);
 
   if (found === undefined) {
     return undefined;

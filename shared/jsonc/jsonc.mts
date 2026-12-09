@@ -1,3 +1,5 @@
+import { fieldOf, textOf } from '../values/readers.mts';
+
 export type ParsedJsonc =
   | { readonly kind: 'json'; readonly value: unknown }
   | { readonly kind: 'malformed'; readonly reason: string };
@@ -23,6 +25,6 @@ export function parsedJsonc(text: string): ParsedJsonc {
   try {
     return { kind: 'json', value: parseJsonc(text) };
   } catch (error) {
-    return { kind: 'malformed', reason: error instanceof Error ? error.message : String(error) };
+    return { kind: 'malformed', reason: textOf(fieldOf(error, 'message')) };
   }
 }

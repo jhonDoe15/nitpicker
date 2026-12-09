@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isPlainObject } from '../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, isPlainObject } from '../../shared/values/readers.mts';
 
 type Enabler = string | { readonly regex: string; readonly flags: string };
 
@@ -26,12 +26,20 @@ type KnipPlugin = Readonly<Record<string, unknown>>;
 const DEPENDENCY_CHECK = '({ dependencies }) => hasDependency(dependencies, enablers)';
 const OPTIONS_CHECK = 'options => hasDependency(options.dependencies, enablers)';
 
+type DependencyCheck = (...args: never[]) => unknown;
+
+function isDependencyCheck(isEnabled: unknown): isEnabled is DependencyCheck {
+  return (
+    typeof isEnabled === 'function' &&
+    (isEnabled.toString() === DEPENDENCY_CHECK || isEnabled.toString() === OPTIONS_CHECK)
+  );
+}
+
 function enableOf(name: string, isEnabled: unknown): string {
   if (typeof isEnabled !== 'function') {
     return 'never';
   }
-  const source = isEnabled.toString();
-  return source === DEPENDENCY_CHECK || source === OPTIONS_CHECK ? 'dependencies' : name;
+  return isDependencyCheck(isEnabled) ? 'dependencies' : name;
 }
 
 function enablersOf(value: unknown): Enabler[] {
@@ -43,7 +51,7 @@ function enablersOf(value: unknown): Enabler[] {
   );
 }
 
-function probedNames(isEnabled: unknown): string[] {
+function probedNames(isEnabled: DependencyCheck): string[] {
   const names: string[] = [];
   const dependencies = {
     has: (name: string) => {
@@ -52,15 +60,13 @@ function probedNames(isEnabled: unknown): string[] {
     },
     *[Symbol.iterator]() {},
   };
-  if (typeof isEnabled === 'function') {
-    Reflect.apply(isEnabled, undefined, [{ dependencies, manifest: {}, cwd: '', config: {} }]);
-  }
+  Reflect.apply(isEnabled, undefined, [{ dependencies, manifest: {}, cwd: '', config: {} }]);
   return names;
 }
 
-function dependencyEnablers(plugin: KnipPlugin): Enabler[] {
+function dependencyEnablers(plugin: KnipPlugin, isEnabled: DependencyCheck): Enabler[] {
   const patterns = enablersOf(plugin['enablers']).filter((enabler) => typeof enabler !== 'string');
-  return [...probedNames(plugin['isEnabled']), ...patterns];
+  return [...probedNames(isEnabled), ...patterns];
 }
 
 function textsOf(value: unknown): string[] {
@@ -82,13 +88,14 @@ function packageJsonPathOf(value: unknown): string | null {
 }
 
 function rowOf(name: string, plugin: KnipPlugin): PluginRow {
-  const enable = enableOf(name, plugin['isEnabled']);
+  const isEnabled = plugin['isEnabled'];
   return {
     name,
     title: String(plugin['title']),
-    enablers:
-      enable === 'dependencies' ? dependencyEnablers(plugin) : enablersOf(plugin['enablers']),
-    enable,
+    enablers: isDependencyCheck(isEnabled)
+      ? dependencyEnablers(plugin, isEnabled)
+      : enablersOf(plugin['enablers']),
+    enable: enableOf(name, isEnabled),
     config: configOf(plugin['config']),
     entry: textsOf(plugin['entry']),
     production: textsOf(plugin['production']),
@@ -107,13 +114,11 @@ export async function pluginTable(): Promise<PluginRow[]> {
     path.join(path.dirname(knipMain), 'plugins', 'index.js'),
   ).href;
   const loaded: unknown = await import(pluginsModule);
-  const plugins = isPlainObject(loaded) ? loaded['Plugins'] : undefined;
+  const plugins = fieldOf(loaded, 'Plugins');
   if (!isPlainObject(plugins)) {
     throw new Error(`${pluginsModule} exports no Plugins table`);
   }
-  return Object.entries(plugins).map(([name, plugin]) =>
-    rowOf(name, isPlainObject(plugin) ? plugin : {}),
-  );
+  return Object.entries(plugins).map(([name, plugin]) => rowOf(name, fieldsOf(plugin)));
 }
 
 export const PLUGIN_TABLE_FILE = path.resolve(

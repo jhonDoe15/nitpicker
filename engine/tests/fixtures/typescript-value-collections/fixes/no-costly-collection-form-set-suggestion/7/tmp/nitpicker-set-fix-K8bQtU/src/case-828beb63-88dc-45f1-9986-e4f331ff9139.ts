@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } export function f(rows: App[]) { const ids: string[] = []; for (const row of rows) { if (!ids.some((id) => id === row.c)) ids.push(row.c); } return ids; }

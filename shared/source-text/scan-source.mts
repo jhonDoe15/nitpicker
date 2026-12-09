@@ -1,4 +1,5 @@
 import { whileHolds } from '../traversal.mts';
+import { textOf } from '../values/readers.mts';
 import { canonicalString, delimitedEnd } from './strings/string-literals.mts';
 import type {
   NewToken,
@@ -92,8 +93,7 @@ function blockCommentEnd(text: string, start: number, nested: boolean): number {
   delimiters.lastIndex = start + 2;
   const state = { depth: 1 };
   for (const match of text.matchAll(delimiters)) {
-    state.depth += match[0] === '/*' && nested ? 1 : 0;
-    state.depth -= match[0] === '*/' ? 1 : 0;
+    state.depth += Number(match[0] === '/*' && nested) - Number(match[0] === '*/');
     if (state.depth === 0) {
       return match.index + 2;
     }
@@ -151,7 +151,7 @@ function readString(cursor: ScanCursor): boolean {
     return false;
   }
   const [whole] = match;
-  const { prefix = '', opener = '' } = match.groups ?? {};
+  const { prefix = '', opener = '' } = { ...match.groups };
   const kind = stringKind(cursor.language, prefix, opener);
   const end = delimitedEnd(cursor.text, cursor.at + whole.length, kind);
   pushString(cursor, { raw: cursor.text.slice(cursor.at, end), prefix, opener, kind });
@@ -213,10 +213,7 @@ function readRegex(cursor: ScanCursor): boolean {
 }
 
 function readOperator(cursor: ScanCursor): boolean {
-  const text = matchAt(cursor.language.operators, cursor)?.[0];
-  if (text === undefined) {
-    return false;
-  }
+  const text = textOf(matchAt(cursor.language.operators, cursor)?.[0]);
   push(cursor, { kind: 'op', text });
   cursor.at += text.length;
   return true;

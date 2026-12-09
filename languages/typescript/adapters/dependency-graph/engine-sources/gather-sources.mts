@@ -35,14 +35,11 @@ function patternOf(options: SourceOptions, name: string): string | undefined {
   return typeof pattern === 'string' && pattern.length > 0 ? pattern : undefined;
 }
 
-function compiles(pattern: string): boolean {
+function compiles(pattern: string): { readonly valid: boolean; readonly reason?: string } {
   try {
-    return new RegExp(pattern) instanceof RegExp;
+    return { valid: new RegExp(pattern) instanceof RegExp };
   } catch (error) {
-    if (error instanceof SyntaxError) {
-      return false;
-    }
-    throw error;
+    return { valid: false, reason: String(error) };
   }
 }
 
@@ -163,6 +160,26 @@ function walkedFiles(request: Request, environment: Environment): string[] | und
   return files.map(String);
 }
 
+function requestFor(
+  split: Split,
+  options: SourceOptions,
+  extensions: readonly string[],
+): Request | undefined {
+  const skip = ['exclude', 'doNotFollow'].flatMap((name) => patternOf(options, name) ?? []);
+  const includeOnly = patternOf(options, 'includeOnly');
+
+  if (![...skip, includeOnly ?? ''].every((pattern) => compiles(pattern).valid)) {
+    return undefined;
+  }
+
+  return {
+    roots: split.roots,
+    skip,
+    ...(includeOnly === undefined ? {} : { includeOnly }),
+    extensions,
+  };
+}
+
 /**
  * The files `gather-initial-sources` starts a cruise from, walked by the engine; undefined when the engine is off,
  * missing or gives up, or for inputs and options it does not walk (globs, missing paths, extra extensions, patterns
@@ -190,17 +207,13 @@ export function engineSources(
     return undefined;
   }
 
-  const skip = ['exclude', 'doNotFollow'].flatMap((name) => patternOf(options, name) ?? []);
-  const includeOnly = patternOf(options, 'includeOnly');
+  const request = requestFor(split, options, extensions);
 
-  if (![...skip, includeOnly ?? ''].every(compiles)) {
+  if (request === undefined) {
     return undefined;
   }
 
-  const files = walkedFiles(
-    { roots: split.roots, skip, ...(includeOnly === undefined ? {} : { includeOnly }), extensions },
-    environment,
-  );
+  const files = walkedFiles(request, environment);
 
   return files === undefined ? undefined : [...split.files, ...files].sort();
 }

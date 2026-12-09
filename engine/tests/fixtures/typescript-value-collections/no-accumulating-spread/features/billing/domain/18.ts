@@ -1,0 +1,1 @@
+const out: number[] = []; for (const x of xs) { out.push(x); }

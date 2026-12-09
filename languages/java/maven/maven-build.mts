@@ -262,11 +262,7 @@ function presetInWork(
   try {
     testsFailures = analyzeAll({
       ...engine,
-      effectsDone: mavenEffectsOnEngine({
-        ...engine,
-        environment: options.environment ?? {},
-        log: options.warn,
-      }),
+      effectsDone: mavenEffectsOnEngine({ ...engine, log: options.warn }),
       testsSkipped: timedOut.length > 0,
       pitDeadline,
       configs,

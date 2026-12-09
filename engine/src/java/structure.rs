@@ -4,6 +4,7 @@
 //! hold what that program writes; `parity/java-structure/` regenerates the expected answers from it. Exit status 3
 //! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects, a symbolic link,
 //! or a type spelling the printer does not cover.
+use crate::engine::source::Up;
 use crate::engine::Language;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
@@ -283,7 +284,7 @@ struct Body {
 }
 
 fn is_statement_switch(node: Node) -> bool {
-    node.parent().is_some_and(|parent| {
+    node.up().is_some_and(|parent| {
         matches!(
             parent.kind(),
             "block" | "constructor_body" | "switch_block_statement_group" | "if_statement" | "while_statement"
@@ -294,13 +295,13 @@ fn is_statement_switch(node: Node) -> bool {
 
 /// The body of an arrow arm of a switch expression: javac holds it as an expression, not a statement.
 fn is_expression_arm(node: Node) -> bool {
-    let Some(rule) = node.parent().filter(|parent| parent.kind() == "switch_rule") else { return false };
-    rule.parent().and_then(|block| block.parent()).is_some_and(|switch| !is_statement_switch(switch))
+    let Some(rule) = node.up().filter(|parent| parent.kind() == "switch_rule") else { return false };
+    rule.up().and_then(|block| block.up()).is_some_and(|switch| !is_statement_switch(switch))
 }
 
 /// Whether a `;` is a statement of its own: the body of a statement or a statement in a block, not a separator.
 fn is_empty_statement(node: Node) -> bool {
-    let Some(parent) = node.parent() else { return false };
+    let Some(parent) = node.up() else { return false };
     match parent.kind() {
         "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" => true,
         "if_statement" => ["consequence", "alternative"].iter().any(|field| parent.child_by_field_name(field) == Some(node)),
@@ -594,7 +595,7 @@ impl<'a, 't> Collector<'a, 't> {
     /// The parameters of a method; a compact constructor takes the components of its record.
     fn parameters_of(&self, node: Node<'t>) -> Vec<Node<'t>> {
         let list = if node.kind() == "compact_constructor_declaration" {
-            node.parent().and_then(|body| body.parent()).and_then(|record| record.child_by_field_name("parameters"))
+            node.up().and_then(|body| body.up()).and_then(|record| record.child_by_field_name("parameters"))
         } else {
             node.child_by_field_name("parameters")
         };

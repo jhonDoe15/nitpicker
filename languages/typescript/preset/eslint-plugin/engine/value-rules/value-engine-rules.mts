@@ -1,6 +1,6 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
 import { untestedPairs } from '../../rules/round-trips/tested-names.mts';
-import { listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
 function isUntestedPair(value: string): boolean {
   const [root = '', earlier = '', later = ''] = listOf(parseJson(value)).map(textOf);
@@ -8,8 +8,7 @@ function isUntestedPair(value: string): boolean {
 }
 
 function withoutJsdoc(options: readonly unknown[]): boolean {
-  const [first] = options;
-  return typeof first !== 'object' || first === null || !('jsdoc' in first) || first.jsdoc !== true;
+  return fieldOf(options[0], 'jsdoc') !== true;
 }
 
 export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
@@ -62,4 +61,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       conditions: { 'untested-pair': isUntestedPair },
     },
   ],
+  ['no-wasted-collection-step', {}],
+  ['no-costly-collection-form', {}],
+  ['no-accumulating-spread', {}],
 ];

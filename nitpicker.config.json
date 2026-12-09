@@ -55,7 +55,8 @@
       "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
       "languages/typescript/preset/coding-standards/check.mts",
       "languages/typescript/preset/project-tools/config-loader.mts",
-      "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts"
+      "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts",
+      "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"
     ]
   },
   "exclude": [
@@ -355,6 +356,21 @@
       "rule": "no-restricted-syntax",
       "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/components.mts"],
       "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"],
+      "reason": "Entry point of the import graph child process: it reads its request file from argv, the engine switch from the environment the parent passes on, and sets the exit code the parent checks."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.test.mts"],
+      "reason": "The test compares the graph entry process with the dependency-cruiser CLI process it replaces, so both must run as real Node processes under the same resolve hooks."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
+      "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
     }
   ],
   "analyzerTimeoutMinutes": {
