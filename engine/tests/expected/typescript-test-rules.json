@@ -6823,5 +6823,23 @@
    188,
    ", types: [], lib: ['ES2022']"
   ]
+ ],
+ [
+  "require-test-process-timeout/05.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  36
+ ],
+ [
+  "require-test-process-timeout/05.ts",
+  "nitpicker/require-test-process-timeout",
+  7,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  7,
+  28
  ]
 ]

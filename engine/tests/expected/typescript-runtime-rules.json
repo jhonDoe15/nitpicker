@@ -4770,6 +4770,24 @@
   93
  ],
  [
+  "require-process-timeout/53.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  36
+ ],
+ [
+  "require-process-timeout/53.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  31
+ ],
+ [
   "require-promise-reject/33.ts",
   "nitpicker/require-promise-reject",
   1,
