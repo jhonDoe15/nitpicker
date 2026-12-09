@@ -29,6 +29,7 @@ mod sync_apis;
 mod time;
 mod timers;
 mod unique_names;
+pub(crate) mod waterfalls;
 mod walk;
 mod wall_clock;
 
