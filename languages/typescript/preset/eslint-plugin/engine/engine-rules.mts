@@ -24,6 +24,7 @@ import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
 import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
 import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
+import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
@@ -286,6 +287,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ...MODULE_ENGINE_RULES,
   ...RUNTIME_ENGINE_RULES,
   ...REACT_ENGINE_RULES,
+  ...IDIOM_ENGINE_RULES,
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';

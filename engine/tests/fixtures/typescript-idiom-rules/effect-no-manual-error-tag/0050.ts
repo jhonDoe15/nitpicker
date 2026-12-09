@@ -1,0 +1,1 @@
+Effect.catch(Effect.sync(() => state._tag === "Ready"), recover);

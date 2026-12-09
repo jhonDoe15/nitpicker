@@ -1,0 +1,1 @@
+type User = { readonly name: string }; export function g(user: User) { return missing(user); }

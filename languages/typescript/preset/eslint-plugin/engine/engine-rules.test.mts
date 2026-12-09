@@ -156,6 +156,11 @@ describe('facts the engine rules get from the project', () => {
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
       'react-single-styling-approach.approach=',
+      'effect-no-manual-error-tag.effect=false',
+      'effect-no-manual-tag-comparison.effect=false',
+      'effect-no-manual-tagged-construction.effect=false',
+      'effect-no-service-constructor-imports.effect=false',
+      'effect-prefer-match.effect=false',
     ]);
   });
 

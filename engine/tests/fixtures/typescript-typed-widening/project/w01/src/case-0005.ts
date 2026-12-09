@@ -1,0 +1,1 @@
+let handlers: Record<string, Handler> = { start: startHandler };

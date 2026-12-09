@@ -1,0 +1,1 @@
+export function b(items: string[]) { const list: object = items; return list; }

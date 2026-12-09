@@ -1,0 +1,1 @@
+program.pipe(Effect.catchAll((error) => { switch (error.kind) { default: return error; } }));

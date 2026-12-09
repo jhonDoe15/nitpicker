@@ -1,0 +1,1 @@
+const error = { _tag: "NotFound", id };

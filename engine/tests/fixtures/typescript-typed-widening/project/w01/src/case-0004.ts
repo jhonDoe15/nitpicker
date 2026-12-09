@@ -1,0 +1,1 @@
+const labels: Record<Kind, string> = { a: 1 };

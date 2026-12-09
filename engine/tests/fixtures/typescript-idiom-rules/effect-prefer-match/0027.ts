@@ -1,0 +1,1 @@
+const label = status === "a" ? "A" : "B";

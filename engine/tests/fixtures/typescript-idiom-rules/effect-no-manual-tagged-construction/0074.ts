@@ -1,0 +1,1 @@
+const event = { _tag: tag };

@@ -58,6 +58,7 @@ use super::truthiness;
 use super::union_members;
 use super::unknown_types;
 use super::whole_rows;
+use super::widening;
 use super::writes;
 
 pub const TYPED: &[(&str, Rule)] =
@@ -66,6 +67,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("exhaustive-union-predicate", union_members::exhaustive_union_check),
     ("handler-entity-type", handlers::handler_entity_type),
     ("no-ambiguous-lookup-key", lookup_keys::no_ambiguous_lookup_key::check),
+    ("no-known-value-widening", widening::check),
     ("no-accumulator-concat", collections::no_accumulator_concat::check),
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
