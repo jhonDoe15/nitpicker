@@ -1,0 +1,1 @@
+const names = files.map((f) => f.replace('.json', ''));

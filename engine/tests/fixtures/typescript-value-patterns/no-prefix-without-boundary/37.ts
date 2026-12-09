@@ -1,0 +1,1 @@
+let b = d; if (!b.endsWith('/')) b += '/'; if (pathname.startsWith(b)) {}

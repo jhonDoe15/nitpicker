@@ -1,0 +1,1 @@
+const out = input.replace(root, output);

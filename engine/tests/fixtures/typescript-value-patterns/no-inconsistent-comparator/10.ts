@@ -1,0 +1,1 @@
+function byName(a, b) { return a.n.localeCompare(b.n); } items.sort(byName);

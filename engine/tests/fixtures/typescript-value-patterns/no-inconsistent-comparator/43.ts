@@ -1,0 +1,1 @@
+rows.sort((a, b) => { if (a.v === undefined || b.v === null) { return -direction; } return a.v - b.v; });

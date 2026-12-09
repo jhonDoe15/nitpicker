@@ -1,0 +1,1 @@
+const out = name.replace(...args);

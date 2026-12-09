@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); } if (x != null) { use(x.name); } }

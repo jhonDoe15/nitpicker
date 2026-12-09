@@ -43,4 +43,9 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-unhandled-url-parse', {}],
   ['no-mismatched-precondition-message', {}],
   ['no-prototype-key-access', {}],
+  ['no-null-branch-fall-through', {}],
+  ['no-shared-stateful-regex', {}],
+  ['no-prefix-without-boundary', {}],
+  ['no-unanchored-affix-replace', {}],
+  ['no-inconsistent-comparator', {}],
 ];

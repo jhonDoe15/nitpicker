@@ -1,0 +1,1 @@
+if (host.endsWith(pattern.slice(1))) {}

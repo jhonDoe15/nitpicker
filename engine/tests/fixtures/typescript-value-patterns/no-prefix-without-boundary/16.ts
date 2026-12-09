@@ -1,0 +1,1 @@
+if (hostname === domain || hostname.endsWith('.' + domain)) {}
