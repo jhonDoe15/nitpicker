@@ -62,7 +62,7 @@ fn modules_resolve_to_the_files_the_typescript_compiler_picks() {
         .expect("engine runs");
     assert!(output.status.success());
     let mut found: BTreeMap<(String, String, String), (Value, Value)> = BTreeMap::new();
-    for line in String::from_utf8(output.stdout).expect("text").lines() {
+    for line in String::from_utf8(output.stdout).expect("text").lines().skip(1) {
         let row: Value = serde_json::from_str(line).expect("row");
         let file = row["file"].as_str().expect("file");
         let (name, probe) =

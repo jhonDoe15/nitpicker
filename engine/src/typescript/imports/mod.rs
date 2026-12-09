@@ -15,10 +15,10 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
 
-/// `typescript-import-extract --files <list> [--out <file>]`: one JSON line per listed file, with `dependencies`
-/// in the order the TypeScript extraction of dependency-cruiser lists them and `kept` the `[module, dynamic,
-/// moduleSystem]` that the extraction from the transpiled JavaScript finds, or with `unread` and the reason the
-/// caller has to extract the file itself. With `--extensions <comma list>` each line also carries `resolved`, the
+/// `typescript-import-extract --files <list> [--out <file>]`: the header line, then one JSON line per listed file,
+/// with `dependencies` in the order the TypeScript extraction of dependency-cruiser lists them and `kept` the
+/// `[module, dynamic, moduleSystem]` that the extraction from the transpiled JavaScript finds, or with `handBack` and
+/// the reason the caller has to extract the file itself. With `--extensions <comma list>` each line also carries `resolved`, the
 /// absolute file for every relative module name the engine resolves like enhanced-resolve, and `missing`, the names
 /// enhanced-resolve finds nothing for; the rest is left out.
 /// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
@@ -37,6 +37,7 @@ pub fn run(args: &[String]) {
         .map(|(path, display)| line(path, display, transpile, resolver.as_ref()).to_string())
         .collect();
     let mut sink = crate::cli::args::sink(out.as_deref());
+    crate::cli::typescript::write_header(&mut sink, "typescript-import-extract");
     for text in &lines {
         writeln!(sink, "{text}").expect("write");
     }
@@ -112,7 +113,7 @@ fn line(path: &str, display: &str, transpile: &transpile::Transpile, resolver: O
             }
             entry
         }
-        Err(reason) => json!({ "file": display, "unread": reason }),
+        Err(reason) => crate::engine::report::fact_hand_back_line(display, crate::engine::report::Reason::Unparsed, Some(&reason)),
     }
 }
 

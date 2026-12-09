@@ -34,22 +34,26 @@ pub fn estree(rest: &[String]) {
     typescript::with_parsed(path, &text, |file| println!("{}", file.program.to_estree_json(true, true)));
 }
 
-/// `typescript-reuse --files <list> [--out <file>]`: one JSON line per file with its definitions, imports and exports.
+/// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its
+/// definitions, imports and exports, or with `handBack` when the engine cannot read it.
 pub fn reuse(rest: &[String]) {
     let started = Instant::now();
     let (files, out) = listed_files("typescript-reuse", rest);
     let mut sink = args::sink(out.as_deref());
+    write_header(&mut sink, "typescript-reuse");
     typescript::structure::reuse::write_facts(&files, &mut sink).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     drop(sink);
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-/// `typescript-imports --files <list> [--out <file>]`: one JSON line per file with every module it names, the file
-/// or workspace package source each one leads to (`path`), and the project file it resolves to (`file`), if any.
+/// `typescript-imports --files <list> [--out <file>]`: the header line, then one JSON line per file with every module
+/// it names, the file or workspace package source each one leads to (`path`), and the project file it resolves to
+/// (`file`), if any; or with `handBack` when the engine cannot read the file.
 pub fn imports(rest: &[String]) {
     let (files, out) = listed_files("typescript-imports", rest);
     let modules = typescript::resolve::Modules::shared();
     let mut sink = args::sink(out.as_deref());
+    write_header(&mut sink, "typescript-imports");
     for (path, display) in &files {
         let file = std::path::Path::new(path);
         let imports = || -> Vec<_> {
@@ -59,12 +63,18 @@ pub fn imports(rest: &[String]) {
             };
             modules.sources(file).iter().map(entry).collect()
         };
-        let line = match crate::engine::guard::file("typescript-imports", display, imports) {
+        let readable = || std::fs::metadata(file).map(|_| ()).map_err(|problem| problem.to_string());
+        let line = match readable().and_then(|()| crate::engine::guard::file("typescript-imports", display, imports)) {
             Ok(imports) => serde_json::json!({ "file": display, "imports": imports }),
-            Err(reason) => serde_json::json!({ "file": display, "unread": reason }),
+            Err(reason) => report::fact_hand_back_line(display, Reason::Unparsed, Some(&reason)),
         };
         writeln!(sink, "{line}").unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     }
+}
+
+/// Writes the header line of a command that writes JSON lines.
+pub fn write_header(sink: &mut dyn Write, command: &str) {
+    writeln!(sink, "{}", report::header(command)).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
 }
 
 /// `typescript-structure --files <list> [--out <file>]`: function and class metrics of the listed files.
@@ -72,7 +82,9 @@ pub fn structure(rest: &[String]) {
     let started = Instant::now();
     let (files, out) = listed_files("typescript-structure", rest);
     let analysis = typescript::structure::analyze_files(&files);
-    args::emit(out.as_deref(), &serde_json::to_string(&analysis).expect("json"));
+    let hand_backs = analysis.unparsed.iter().map(|unparsed| report::fact_hand_back(&unparsed.file, Reason::Unparsed, Some(&unparsed.reason))).collect();
+    let body = serde_json::json!({ "summary": analysis.summary, "functions": analysis.functions, "classes": analysis.classes });
+    args::emit(out.as_deref(), &serde_json::to_string(&report::facts("typescript-structure", hand_backs, body)).expect("json"));
     eprintln!(
         "{} files, {} lines, {} functions, {} classes, {} unparsed; {:.0} ms",
         analysis.summary.files, analysis.summary.lines, analysis.summary.functions, analysis.summary.classes,
