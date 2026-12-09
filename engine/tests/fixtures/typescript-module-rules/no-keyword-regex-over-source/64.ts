@@ -1,0 +1,1 @@
+const source = a(b(c(d(e(f(g(h(x)))))))); source.match(/\bcase\b/g);

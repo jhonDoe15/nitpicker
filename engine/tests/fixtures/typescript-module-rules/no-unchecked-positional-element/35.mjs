@@ -1,0 +1,1 @@
+const f = ({ ...rest }) => rest;

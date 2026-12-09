@@ -1,0 +1,1 @@
+readFileSync(a.b(c), 'utf8').match(/\bcase\b/g);

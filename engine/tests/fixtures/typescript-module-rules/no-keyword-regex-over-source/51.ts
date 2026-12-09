@@ -1,0 +1,1 @@
+const text = readFileSync('Foo.java', 'utf8'); text.replace(/\bcase\b/g, 'x');

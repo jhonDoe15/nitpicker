@@ -1,0 +1,1 @@
+function g() { const undefined = (source) => source.match(/\bcase\b/g); (() => 1)(stripComments(x)); }

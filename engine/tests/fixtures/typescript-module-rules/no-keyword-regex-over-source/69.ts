@@ -1,0 +1,1 @@
+readText(path.join(dir, `${name}.py`)).match(/\bcase\b/g);
