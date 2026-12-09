@@ -594,6 +594,19 @@
       "kind": "project-files",
       "calls": ["import(pathToFileURL(file).href)"],
       "reason": "Source of a stand-in vite package held in a string; it loads the temporary Vite config the test writes."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/graph-entry/cruiser-source.mts",
+      "kind": "package",
+      "calls": ["import(hookedUrl(root, relative))"],
+      "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(workerData.module)"],
+      "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],
+      "reason": "Source of a worker thread held in a string; it loads the module under test by the URL the test hands it."
     }
   ],
   "languageGates": [
