@@ -11,11 +11,13 @@ import {
 } from '../../../../../../shared/custom-rules/rule-files.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { customFindings } from './findings.mts';
+import { customFindings, type Finding as RuleFinding } from '../../../../../../shared/custom-rules/findings.mts';
+import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 import { listRules } from './rule-list.mts';
-import { javaRows, typescriptRows, type Pass } from './engine-passes.mts';
+import { typescriptRows } from './engine-passes.mts';
 
 const TYPESCRIPT_LANGUAGES = ['typescript', 'javascript'];
+const JAVA = 'java';
 
 function checkSnapshot(options: QualityAreaOptions, sources: readonly string[]): void {
   const missing = missingFromSnapshot(options.liveProjectRoot, options.projectPolicyRoot, sources);
@@ -40,10 +42,33 @@ function requiredEngine(options: QualityAreaOptions, sources: readonly string[])
   return binary;
 }
 
+/** The rule that notes `java` rules the run leaves out because the project disables the Java analyzer. */
+export const JAVA_RULES_NOT_RUN_RULE = 'custom-rules/java-rules-not-run';
+
+function javaNotes(analyzerName: string, rules: readonly RuleHeader[], facts: unknown): RuleFinding[] {
+  const java = rules.filter(({ language }) => language === JAVA);
+  if (java.length === 0 || fieldOf(facts, 'javaAnalyzer') === true) {
+    return [];
+  }
+  return [
+    {
+      tool: analyzerName,
+      rule: JAVA_RULES_NOT_RUN_RULE,
+      path: '.',
+      identity: JAVA_RULES_NOT_RUN_RULE,
+      message:
+        `The java custom rules (${java.map(({ id }) => id).join(', ')}) run in the java analyzer, ` +
+        'with the build classpath, and this project disables it, so they did not run.',
+      classification: 'descriptive',
+    },
+  ];
+}
+
 /**
- * Runs the project's own rule files (`.nitpicker/rules/` and `customRules`) on its code files: the `typescript`
- * and `javascript` rules in one `typescript-lint` pass, the `java` rules in one Java pass. The rules come from the
- * head's policy root, so the base is measured with the same rules.
+ * Runs the project's own rule files (`.nitpicker/rules/` and `customRules`): checks every rule file and its
+ * examples, and runs the `typescript` and `javascript` rules on the project's code files in one `typescript-lint`
+ * pass. The `java` rules run in the Java analyzer's lint step, which has the build classpath. The rules come from
+ * the head's policy root, so the base is measured with the same rules.
  */
 export function runCustomRules(options: QualityAreaOptions): Finding[] {
   const facts = fieldOf(readHeadPolicyFile(options.environment), 'customRules');
@@ -63,20 +88,18 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
   });
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
   try {
-    function pass(java: boolean): Pass {
-      return {
-        binary,
-        projectRoot: options.projectRoot,
-        directory,
-        ruleSources: sources.map((source) => path.join(rulesRoot, source)),
-        rules: rules.filter(({ language }) => (language === 'java') === java),
-      };
-    }
-    const rows = [
-      ...typescriptRows(pass(false), () => readLayout().projectCodeFiles(options.projectRoot)),
-      ...javaRows(pass(true)),
+    const pass = {
+      binary,
+      projectRoot: options.projectRoot,
+      directory,
+      ruleSources: sources.map((source) => path.join(rulesRoot, source)),
+      rules: rules.filter(({ language }) => language !== JAVA),
+    };
+    const rows = typescriptRows(pass, () => readLayout().projectCodeFiles(options.projectRoot));
+    return [
+      ...customFindings(options.analyzerName, { root: options.projectRoot, rows, rules }),
+      ...javaNotes(options.analyzerName, rules, facts),
     ];
-    return customFindings(options.analyzerName, { root: options.projectRoot, rows, rules });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

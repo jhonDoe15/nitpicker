@@ -27,7 +27,7 @@ export function withDetectedScopes(
   return {
     generatedFiles,
     ...detectedScopes({ ...policy, generatedFiles }, projectRoot),
-    ...customRulesFact(projectRoot, customRules, preset),
+    ...customRulesFact(projectRoot, customRules, { preset }),
   };
 }
 

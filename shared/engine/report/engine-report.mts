@@ -81,8 +81,9 @@ export function lintRows(report: unknown): unknown {
 }
 
 function javaFinding(finding: unknown): Fields {
-  const { file, line, column, rule, message } = fieldsOf(finding);
-  return { file, line, column, rule, message, ...fieldsOf(fieldOf(finding, 'data')) };
+  const { file, line, column, rule, message, endLine, endColumn } = fieldsOf(finding);
+  const end = endLine === undefined ? {} : { endLine, endColumn };
+  return { file, line, column, rule, message, ...end, ...fieldsOf(fieldOf(finding, 'data')) };
 }
 
 /**

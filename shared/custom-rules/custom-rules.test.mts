@@ -58,21 +58,38 @@ describe('custom rule files of a project', () => {
 
   it('puts a digest of the rule files in the head policy that changes with any of them', () => {
     const root = project({ '.nitpicker/rules/a.yaml': 'a' });
-    const before = customRulesFact(root, undefined, 'typescript');
+    const before = customRulesFact(root, undefined, { preset: 'typescript' });
     writeFileSync(path.join(root, '.nitpicker/rules/a.yaml'), 'changed');
 
     expect(before.customRules?.sources).toEqual([RULES_FOLDER]);
     expect(before.customRules?.languages).toEqual(['typescript', 'javascript']);
-    expect(customRulesFact(root, undefined, 'java').customRules?.languages).toEqual(['java']);
-    expect(customRulesFact(root, undefined, 'kotlin')).toEqual({});
-    expect(customRulesFact(root, undefined, 'typescript').customRules?.digest).not.toBe(
+    expect(customRulesFact(root, undefined, { preset: 'java' }).customRules?.languages).toEqual(['java']);
+    expect(customRulesFact(root, undefined, { preset: 'kotlin' })).toEqual({});
+    expect(customRulesFact(root, undefined, { preset: 'typescript' }).customRules?.digest).not.toBe(
       before.customRules?.digest,
     );
-    expect(customRulesFact(project({}), undefined, 'typescript')).toEqual({});
-    expect(customRulesFact(root, ['missing.yaml'], 'typescript').customRules?.sources).toEqual([
+    expect(customRulesFact(project({}), undefined, { preset: 'typescript' })).toEqual({});
+    expect(customRulesFact(root, ['missing.yaml'], { preset: 'typescript' }).customRules?.sources).toEqual([
       RULES_FOLDER,
       'missing.yaml',
     ]);
+  });
+
+  it('hands the java rules to the Java analyzer unless the project disables it or the custom rules', () => {
+    const root = project({ '.nitpicker/rules/a.yaml': 'a' });
+
+    expect(customRulesFact(root, undefined, { preset: 'java' }).customRules?.javaAnalyzer).toBe(
+      true,
+    );
+    expect(
+      customRulesFact(root, undefined, { preset: 'java', disabled: ['java'] }).customRules,
+    ).not.toHaveProperty('javaAnalyzer');
+    expect(
+      customRulesFact(root, undefined, { preset: 'java', disabled: ['custom-rules'] }).customRules,
+    ).not.toHaveProperty('javaAnalyzer');
+    expect(
+      customRulesFact(root, undefined, { preset: 'typescript' }).customRules,
+    ).not.toHaveProperty('javaAnalyzer');
   });
 
   it('names the rule files the working tree has and the judged snapshot does not', () => {
