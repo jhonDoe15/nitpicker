@@ -1,0 +1,1 @@
+const f = (tree) => Object.entries(tree.fields).map(([, value]) => keyOf(value));

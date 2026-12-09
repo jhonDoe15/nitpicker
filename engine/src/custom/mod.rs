@@ -3,6 +3,7 @@ pub mod language;
 pub mod matcher;
 pub mod rule;
 mod tree;
+pub mod java;
 pub mod typescript;
 
 use rule::Rule;
@@ -10,6 +11,37 @@ use std::path::{Path, PathBuf};
 use tree::At;
 
 pub const EXTENSIONS: &[&str] = &["yaml", "yml", "json"];
+
+/// A `files` glob as a regular expression over a path with forward slashes: `**/` any folders, `*` any part of
+/// one name, `?` one letter, `{a,b}` either, `[...]` a class.
+pub(crate) fn glob(pattern: &str) -> regex::Regex {
+    let mut source = String::from("^");
+    let mut rest = pattern.trim_start_matches("./");
+    while let Some(letter) = rest.chars().next() {
+        let (piece, used) = match letter {
+            '*' if rest.starts_with("**/") => ("(?:.*/)?".to_string(), 3),
+            '*' if rest.starts_with("**") => (".*".to_string(), 2),
+            '*' => ("[^/]*".to_string(), 1),
+            '?' => ("[^/]".to_string(), 1),
+            '{' if rest.contains('}') => {
+                let close = rest.find('}').unwrap_or_default();
+                let options: Vec<String> = rest[1..close].split(',').map(regex::escape).collect();
+                (format!("(?:{})", options.join("|")), close + 1)
+            }
+            '[' if rest.contains(']') => {
+                let close = rest.find(']').unwrap_or_default();
+                let inner = rest[1..close].replace('\\', "\\\\");
+                let inner = inner.strip_prefix('!').map_or(inner.clone(), |rest| format!("^{rest}"));
+                (format!("[{inner}]"), close + 1)
+            }
+            other => (regex::escape(&other.to_string()), other.len_utf8()),
+        };
+        source.push_str(&piece);
+        rest = &rest[used..];
+    }
+    source.push('$');
+    regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
+}
 
 /// A problem with a rule file, shown as `file:line:column: message`.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]

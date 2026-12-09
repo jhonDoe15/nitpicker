@@ -1,0 +1,4 @@
+id: kind-synchronized
+language: java
+message: a synchronized block
+match: { kind: SynchronizedStatement }

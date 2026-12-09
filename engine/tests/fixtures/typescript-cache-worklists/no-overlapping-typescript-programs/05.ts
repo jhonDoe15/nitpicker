@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(a, b, o) { const checker = ts.createProgram(a, o).getTypeChecker(); use(checker); const second = ts.createProgram(b, o); return second; }

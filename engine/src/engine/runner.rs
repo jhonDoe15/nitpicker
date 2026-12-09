@@ -81,7 +81,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let rules: Vec<_> = language
         .rules()
         .into_iter()
-        .filter(|rule| only.map_or(!rule.id().starts_with('_'), |ids| ids.iter().any(|id| id == rule.id())))
+        .filter(|rule| rule.selected(only))
         .collect();
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());

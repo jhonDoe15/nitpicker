@@ -39,7 +39,7 @@ const reachableModules: (
 const moduleSourceOf: (node: TSESTree.Node) => string | undefined = untypedModuleSourceOf;
 const moduleSourcesOf: (file: string) => string[] = untypedModuleSourcesOf;
 
-const UI_FRAMEWORK = packageSpecifierPattern(uiFrameworks);
+export const UI_FRAMEWORK = packageSpecifierPattern(uiFrameworks);
 const SHARED_MODULE = /(?:^|\/)main\/shared\//u;
 const LIMITS = { maxDepth: 6, maxFiles: 100 };
 
@@ -47,7 +47,10 @@ function isSharedModule(file: string): boolean {
   return SHARED_MODULE.test(file.replaceAll('\\', '/'));
 }
 
-function frameworkReachedThroughShared(source: string, filename: string): string | undefined {
+export function frameworkReachedThroughShared(
+  source: string,
+  filename: string,
+): string | undefined {
   const entry = resolveModuleSpecifier(source, filename).path;
   if (entry === undefined || !isSharedModule(entry)) {
     return undefined;

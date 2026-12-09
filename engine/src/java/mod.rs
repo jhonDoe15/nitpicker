@@ -2,6 +2,7 @@ pub mod bytecode;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
+pub mod effects;
 pub mod spring_arch;
 pub mod structure;
 mod spotbugs;
@@ -18,7 +19,7 @@ mod pmd_sample;
 mod statements;
 pub(crate) mod pmd;
 mod typed_rules;
-mod types;
+pub(crate) mod types;
 mod visibility;
 
 use crate::engine::source::SourceFile;
@@ -52,8 +53,10 @@ impl Language for Java {
         rules.push(Box::new(javac::rule::JavacNames));
         rules.push(Box::new(javac::lint::JavacLint));
         rules.push(Box::new(pmd::dump::TreeDump));
-        if let Some(rules_from_file) = pmd::rules::XPathRules::from_env() {
-            rules.push(Box::new(rules_from_file));
+        match pmd::rules::XPathRules::from_env() {
+            Some(rules_from_file) => rules.push(Box::new(rules_from_file)),
+            None if crate::custom::java::active() => rules.push(Box::new(pmd::rules::XPathRules::none())),
+            None => {}
         }
         rules
     }

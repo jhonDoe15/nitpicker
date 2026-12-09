@@ -1,0 +1,1 @@
+export function f(c) { const codes = []; return codes.find((k) => k === c); } export const a = [f(1), f(2), f(3)];

@@ -1,0 +1,1 @@
+const parser = require('typescript-eslint').parser;

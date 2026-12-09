@@ -121,3 +121,79 @@ fn leaves_root_relative_and_filtered_configs_to_knip() {
     let (manifest_key, _) = plugin("prettierkey", &[("package.json", keyed)], "prettier");
     assert_eq!(described(&manifest_key["inputs"]), ["deferResolve:@co/cfg/base.json (package.json)"]);
 }
+
+#[test]
+fn reads_yaml_and_rc_configs_of_package_name_plugins() {
+    let manifest = r#"{"devDependencies":{"nyc":"17","@commitlint/cli":"19","stylelint":"16"}}"#;
+    let nycrc = "extends: \"@istanbuljs/nyc-config-typescript\"\nrequire:\n  - ts-node/register\n";
+    let (nyc, _) = plugin("nycrc", &[("package.json", manifest), (".nycrc", nycrc)], "nyc");
+    assert_eq!(
+        described(&nyc["inputs"]),
+        [
+            "deferResolve:@istanbuljs/nyc-config-typescript (.nycrc)",
+            "deferResolve:ts-node/register (.nycrc)",
+            "entry:.nycrc (-)"
+        ]
+    );
+    let commitlint = "{ \"extends\": [\"@commitlint/config-conventional\", \"lerna\"] }";
+    let (found, _) = plugin("clrc", &[("package.json", manifest), (".commitlintrc", commitlint)], "commitlint");
+    assert_eq!(
+        described(&found["inputs"]),
+        [
+            "dependency:@commitlint/config-conventional (.commitlintrc)",
+            "dependency:commitlint-config-lerna (.commitlintrc)",
+            "entry:.commitlintrc (-)"
+        ]
+    );
+    let stylelint = "extends:\n  - stylelint-config-standard\noverrides:\n  - customSyntax: postcss-scss\n";
+    let (style, _) = plugin("slrc", &[("package.json", manifest), (".stylelintrc.yml", stylelint)], "stylelint");
+    assert_eq!(
+        described(&style["inputs"]),
+        [
+            "deferResolve:stylelint-config-standard (.stylelintrc.yml)",
+            "deferResolve:postcss-scss (.stylelintrc.yml)",
+            "entry:.stylelintrc.yml (-)"
+        ]
+    );
+}
+
+#[test]
+fn reads_package_extensions_of_pnpm_and_yarn() {
+    let manifest = r#"{"packageManager":"pnpm@9.0.0"}"#;
+    let workspace = "packages: [\"packages/*\"]\npackageExtensions:\n  react-x@1:\n    peerDependencies:\n      \
+                     react: \"*\"\n      dom: \"*\"\n    peerDependenciesMeta:\n      dom:\n        optional: true\n";
+    let (pnpm, _) = plugin("pnpmws", &[("package.json", manifest), ("pnpm-workspace.yaml", workspace)], "pnpm");
+    assert_eq!(pnpm["pending"], json!([]));
+    let deps: Vec<&Value> =
+        pnpm["inputs"].as_array().expect("inputs").iter().filter(|i| i["type"] == "dependency").collect();
+    assert_eq!(deps[1]["optional"], json!(true));
+    assert_eq!(
+        described(&pnpm["inputs"]),
+        [
+            "entry:.pnpmfile.{cjs,mjs} (pnpm-workspace.yaml)",
+            "dependency:react (pnpm-workspace.yaml)",
+            "dependency:dom (pnpm-workspace.yaml)",
+            "entry:pnpm-workspace.yaml (-)"
+        ]
+    );
+    let yarn_manifest = r#"{"packageManager":"yarn@4.0.0"}"#;
+    let yarnrc = "yarnPath: .yarn/releases/yarn-4.cjs\nplugins:\n  - path: .yarn/plugins/x.cjs\n";
+    let (yarn, _) = plugin("yarnrc", &[("package.json", yarn_manifest), (".yarnrc.yml", yarnrc)], "yarn");
+    assert_eq!(
+        described(&yarn["inputs"]),
+        [
+            "entry:yarn.config.cjs (.yarnrc.yml)",
+            "entry:.yarn/plugins/x.cjs (.yarnrc.yml)",
+            "entry:.yarn/releases/yarn-4.cjs (.yarnrc.yml)",
+            "entry:.yarnrc.yml (-)"
+        ]
+    );
+}
+
+#[test]
+fn leaves_rc_texts_the_yaml_subset_cannot_read_to_knip() {
+    let manifest = r#"{"devDependencies":{"nyc":"17"}}"#;
+    let jsonc = "{\n  // comment\n  \"extends\": \"x\"\n}\n";
+    let (found, _) = plugin("nycjsonc", &[("package.json", manifest), (".nycrc", jsonc)], "nyc");
+    assert_eq!(found["pending"], json!(["config file .nycrc"]));
+}

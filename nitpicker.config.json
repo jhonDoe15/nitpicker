@@ -308,6 +308,23 @@
         "languages/java/adapters/java-e2e/preset/quality/pmd/cpd-engine-inputs.e2e.test.mts"
       ],
       "reason": "The clone rows come from PMD CPD on a real build; the next test pins the engine's rows to exactly these."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/graph-index.mts"],
+      "reason": "The cycle and path searches must return the path dependency-cruiser's own recursive depth-first searches return, in the same visiting order, and they recurse no deeper than dependency-cruiser does on the same graph."
+    },
+    {
+      "rule": "nitpicker/no-expanding-replacement-string",
+      "paths": [
+        "languages/typescript/adapters/dependency-graph/engine-rules/matchers/rule-patterns.mts"
+      ],
+      "reason": "dependency-cruiser fills a rule's $1 placeholders with a plain replacement string, so a $ in the captured text is expanded there too; the port keeps that so the same rules match."
+    },
+    {
+      "rule": "no-restricted-syntax",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/components.mts"],
+      "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
     }
   ],
   "analyzerTimeoutMinutes": {

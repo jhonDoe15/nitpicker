@@ -1417,7 +1417,20 @@
   5,
   "This loop copies `all` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   14,
-  28
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     518,
+     602,
+     "const all: number[] = [];\n  for (const group of groups) {\n    for (const item of group) all.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",
@@ -1489,7 +1502,20 @@
   5,
   "This loop copies `b` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   74,
-  30
+  30,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2021,
+     2103,
+     "const b: number[] = [];\n  for (const key in groups) {\n    for (const item of groups[key]) b.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",
@@ -1498,7 +1524,20 @@
   5,
   "This loop copies `c` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   78,
-  28
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2110,
+     2167,
+     "const c: number[] = [];\n  do {\n    for (const item of groups[0]) c.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",

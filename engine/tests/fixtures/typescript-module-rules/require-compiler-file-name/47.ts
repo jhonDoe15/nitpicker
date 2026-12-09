@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function run(source, fileName) { return ts.createLanguageServiceSourceFile('module.ts', snapshot, target, '1', false); }

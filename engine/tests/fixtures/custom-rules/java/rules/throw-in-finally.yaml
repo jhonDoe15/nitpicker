@@ -1,0 +1,5 @@
+id: throw-in-finally
+language: java
+message: A throw statement in a finally block makes the control flow hard to understand.
+match:
+  xpath: //FinallyClause[descendant::ThrowStatement]

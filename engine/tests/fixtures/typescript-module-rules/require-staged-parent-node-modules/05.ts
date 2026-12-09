@@ -1,0 +1,1 @@
+function run() { const stage = mkdtempSync(path.join(tmpdir(), 'stage-')); spawn(tool, [], { cwd: stage }); }

@@ -15,5 +15,6 @@ type Conditions = Readonly<Record<string, Condition>>;
 export type EngineRule = {
   readonly facts?: FileFacts;
   readonly conditions?: Conditions;
+  readonly supports?: (options: readonly unknown[]) => boolean;
   readonly needs?: 'types';
 };

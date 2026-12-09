@@ -1,0 +1,1 @@
+function run() { const stage = mkdtempSync(path.join(tmpdir(), 'stage-')); writeFileSync(path.join(stage, 'tsconfig.json'), text); }

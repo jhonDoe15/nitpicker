@@ -304,7 +304,8 @@ fn trie_order(trie: &mut Trie, parameters: &[Parameter]) -> Option<Vec<usize>> {
     complete.iter().enumerate().any(|(place, index)| place != *index).then_some(complete)
 }
 
-/// The constructor the compiler adds to a record that does not write its canonical one, placed at the record itself.
+/// The constructor the compiler adds to a record that does not write its canonical one, placed at the record itself;
+/// none when Lombok wrote it.
 fn implicit_canonical<'t>(context: &Context, body: Node<'t>, written: &[(Node<'t>, Vec<Parameter>)]) -> Option<(Node<'t>, Vec<Parameter>)> {
     let record = crate::engine::source::parent(body).filter(|owner| owner.kind() == "record_declaration")?;
     let components = parameters_of(context, record);
@@ -312,7 +313,13 @@ fn implicit_canonical<'t>(context: &Context, body: Node<'t>, written: &[(Node<'t
         method.kind() == "compact_constructor_declaration"
             || parameters.len() == components.len() && parameters.iter().zip(&components).all(|(own, component)| own.printed == component.printed)
     };
-    (!written.iter().any(canonical) && !context.suppressed("InconsistentOverloads", record)).then_some((record, components))
+    (!written.iter().any(canonical) && !context.suppressed("InconsistentOverloads", record) && !lombok_canonical(context, record)).then_some((record, components))
+}
+
+/// Lombok wrote the canonical constructor (to check `@NonNull` components): generated code, not reported.
+fn lombok_canonical(context: &Context, record: Node) -> bool {
+    let name = context.resolver.scope.names.get(&record.id());
+    name.is_some_and(|name| !super::compiled::written_constructors(context, name).is_empty())
 }
 
 pub fn inconsistent_overloads(context: &Context, node: Node) {

@@ -3,6 +3,8 @@ mod text;
 
 use self::text::has_insecure_text;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::edits::{removing_property, removing_statement};
+use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::database::options::is_test_expression;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{is_function_node, is_true, member_name, property_named, static_key, unwrapped};
@@ -98,10 +100,26 @@ fn is_reported(scopes: &Scopes, node: Node) -> bool {
     }
 }
 
+/// `tlsOptionFix`: the property, or the assignment statement, removed.
+fn tls_option_fix(context: &Context, node: Node) -> Option<Edit> {
+    let parent = node.parent()?;
+    if node.is("Property") {
+        return (parent.is("ObjectExpression") && !node.flag("computed")).then(|| removing_property(context, node)).flatten();
+    }
+    (node.is("AssignmentExpression") && parent.is("ExpressionStatement")).then(|| removing_statement(context, parent)).flatten()
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let found: Vec<Node> = view.nodes().filter(|node| is_reported(scopes, *node)).collect();
-    for node in found {
-        context.report_range(RULE, node.start(), Some(node.end()), MESSAGE.to_string());
+    let found: Vec<(Node, Fixes)> = view
+        .nodes()
+        .filter(|node| is_reported(scopes, *node))
+        .map(|node| {
+            let suggest = tls_option_fix(context, node).map(|edit| Suggestion { message_id: "dropOption".into(), data: Vec::new(), edits: vec![edit] });
+            (node, Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() })
+        })
+        .collect();
+    for (node, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), MESSAGE.to_string(), &fixes);
     }
 }

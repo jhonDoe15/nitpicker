@@ -1,0 +1,1 @@
+export function f(list) { let n = 0; for (const s of list) { const c = new NCache(n); c.run(s); n++; } }

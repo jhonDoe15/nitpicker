@@ -139,7 +139,7 @@
           "minLength": 1
         },
         "xpath": {
-          "description": "java only: a PMD-dialect XPath query; the node matches when the query selects it.",
+          "description": "java only: a PMD-dialect XPath query, run from the file root; the node matches when the query selects it. Functions and elements must be ones the engine is proven on.",
           "type": "string"
         },
         "inside": {

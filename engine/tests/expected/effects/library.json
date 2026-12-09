@@ -1,0 +1,41 @@
+{
+ "classes": 6,
+ "skipped": 0,
+ "unreadableLibraries": 0,
+ "unresolved": {
+  "supertypes": 0,
+  "total": 1
+ },
+ "degraded": {
+  "oversizedMethods": 0,
+  "timeBudgetExceeded": false
+ },
+ "covered": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "lib.Lookup",
+   "fileName": "Lookup.java",
+   "line": 20,
+   "firstLine": 20,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  }
+ ],
+ "violations": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "lib.Lookup",
+   "fileName": "Lookup.java",
+   "line": 20,
+   "firstLine": 20,
+   "method": "Lookup.loadAll",
+   "detail": "Lookup.loadAll|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  }
+ ]
+}

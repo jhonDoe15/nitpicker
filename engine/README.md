@@ -90,6 +90,39 @@ tree). It ignores the type annotations, type arguments and decorators it does no
 same code (spacing, quotes and parentheses aside). `$X: string` takes a name with that type. Bindings made inside
 `not` are dropped; a `where` or `report` uses the bindings of the first way the match succeeded.
 
+### Java
+
+The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
+rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
+custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
+without `NP_XPATH_RULES` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
+its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
+works as for `typescript-lint`; `--rules custom/<id>` alone runs no built-in rule. Rows are the usual findings,
+placed where PMD places a finding on the node, rule `custom/<id>`. `files` globs are matched against the path
+as given, made relative to the working folder when it is inside it, so run the engine from the project root.
+`--custom-rules` does not go with `--audit-calls`. `NP_CUSTOM_STATS=<file>` writes time and findings per rule.
+
+A Java pattern is tried as an expression, a statement (with or without its `;`), a class member and a compilation
+unit, and must be one whole node; a snippet that starts with a member modifier (`public`, `static`, ...) is not
+tried as a statement. If it does not parse, a metavariable alone on a line, or alone in braces (`{ $$$BODY }`), gets a `;`. `$X` takes
+any node where a name, a type, or an expression statement stands, and the name of a method, class or variable
+(`void $NAME() {}`); the same name twice must take the same code. A pattern matches a node of the same kind with
+the same written attributes (names, operators, literal images) and children; PMD's derived attributes (visibility,
+types, `Static` of a variable) are not compared. Dotted names match by their text whatever PMD makes of them
+(`AmbiguousName`, `VariableAccess`, `FieldAccess`, `TypeExpression`). Modifiers the pattern writes must be there,
+others may be too; a pattern without modifiers or annotations takes any; `throws` and type parameters it does not
+write are ignored. A type matches by what the pattern writes: `List<String>` also matches `java.util.List<String>`.
+A metavariable may stand before the last dot of a name (`$A.size`) but not between dots (`foo.$B.baz`, refused).
+`precedes` and `follows` on a call written without `;` look at the statements around the call's statement. A
+`where` regex on a name a metavariable took matches the name. Suppression comments and annotations do not hide
+custom findings; nitpicker's `exceptions` do. A snippet is tried as written first, then with the `;`s above added.
+
+`xpath: <query>` matches the nodes a PMD-dialect query selects from the file's root, run by the engine's XPath
+evaluator. The query must stay inside the vouched set (`src/java/pmd/xpath/vouched.txt`): a function or element
+outside it is a problem when the rule is read, since there is no PMD to hand the rule back to. Attributes are read as
+the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
+file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
+
 ## What runs on the engine, per tool
 
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps
@@ -327,8 +360,12 @@ It ports these rules so far: root-package detection and `spring-layout`, `spring
 `spring-controller-entity`, `spring-service-web` and `spring-repository-service`, with the project's role markers from
 the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules `ddd-aggregate-reference`,
 `ddd-foreign-entity` and `ddd-value-object-reference` (`ddd.rs`); and `contract-infrastructure-type` (`contracts/`),
-which also runs without Spring. Left to ArchUnit: `spring-request-state` (bytecode dataflow), `spring-scope-capture`,
-`spring-typed-request-field`, `spring-unmapped-exception` and the test rules. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+which also runs without Spring; the test rules (`tests.rs`); and the request rules `spring-typed-request-field` and
+`spring-unmapped-exception` (`web/`). The request rules read method code the way ArchUnit records it through ASM
+(`web/bytecode/`): try blocks with a catch, lambda bodies counted for the method that creates them, and the lines of
+directly thrown constructor calls. When one exception is reachable along two call paths of the same length, ArchUnit
+reports the path it meets first in hash-set order; the engine follows the code order. Left to ArchUnit:
+`spring-request-state` (bytecode dataflow) and `spring-scope-capture`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the
@@ -658,8 +695,8 @@ generated code keeps the class around it from being static, as in Error Prone. `
 comes with its class files. Without class files these differences stay (#2583).
 
 Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
-three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
-rows for them:
+these rewrites (#2723, #2935, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error
+Prone's rows for them:
 
 - Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
   (`src/java/errorprone/lombok_javadoc.rs`). Lombok copies the comment to the accessor and strips the field's own:
@@ -667,9 +704,15 @@ rows for them:
   the accessor took its text from a section; the new comment reports every position at the start of the field. Which
   accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
   the class already has it changes nothing.
-- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
-  a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
-  `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type (varargs
+  included), after a `this(...)` or `super(...)` call, unless the leading statements already check it
+  (`lombok_nonnull.rs`): `AlreadyChecked` then knows the parameter is not null in the rest of the method. With
+  `lombok.nonNull.exceptionType` set to `JDK`, `Guava` or `Assertion` the check is a call or an `assert`, which
+  `AlreadyChecked` does not take as a check, so nothing changes. On a record component the check goes into the
+  canonical constructor Lombok writes with `@SuppressWarnings("all")`, which `InconsistentOverloads` then skips.
+- `val` with modifiers or annotations: Lombok adds a `@val` annotation after the modifiers, written where the type
+  was, so `AnnotationPosition` reports it after `final` (`annotated.rs`). Error Prone crashes in `AnnotationPosition`
+  on a `val` without modifiers, so a Java run switches the check off for that compile (#3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
 
@@ -681,15 +724,16 @@ that file to Error Prone instead of guessing (#2584):
 
 - `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
   try/catch, a try/finally, a synchronized block or lock calls.
-- `NonNull` on a record component, in a type-use position (`String @NonNull []`), on a varargs parameter that gets
-  a check, or with `exceptionType` set to `JDK`, `Guava` or `Assertion`: Error Prone reports on the check Lombok
-  writes at the annotation's position there.
+- `NonNull` in a type-use position (`String @NonNull []`), or on a component of a record that writes its canonical
+  constructor: Error Prone keeps findings on the check Lombok writes there, at the position of the written annotation
+  (#2819). Also any `NonNull` in a file that writes the class of the configured `JDK` or `Guava` check by its full
+  name: Error Prone's `UnnecessarilyFullyQualified` fix then rewrites the generated calls too.
 - `ExtensionMethod` and `Helper`: calls rewritten to static calls or to a helper instance.
 - `Getter(lazy)`: the field's initializer moved into a generated method.
 - `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
   `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
-- `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
+- `var`: a Lombok `var` local with modifiers or annotations (Java 10 and later read `var` as Java's own).
 - `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
   declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
   fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for
@@ -702,9 +746,10 @@ Lombok's own transformation test sources (`test/transform/resource/before`, fetc
 here): each file compiled alone with javac 21, its `//CONF:` lines as a `lombok.config` (its `//version`
 lines are not followed: a file that does not compile on 21 is counted as such), Lombok on the processor
 path, the libraries of Lombok's own tests and its stubs on the class path, and Error Prone with the preset's
-`checks.json` (NullAway off). A check that crashes is switched off and the file compiled again, as Java runs do;
-the engine's findings of that check are then not compared in that file. Files with a `_LombokRewrite` row are
-counted per feature and not compared, since a run leaves them to Error Prone.
+`checks.json` (NullAway off; `NULLAWAY=1` runs it too, with each file without a package statement moved into package
+`corpus` on its first line so NullAway checks it). A check that crashes is switched off and the file compiled
+again, as Java runs do; the engine's findings of that check are then not compared in that file. Files with a
+`_LombokRewrite` row are counted per feature and not compared, since a run leaves them to Error Prone.
 It prints a table per version: files compared, findings the same, only from Error Prone, only from the engine,
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
@@ -714,7 +759,11 @@ engine when its Lombok version is in that range, Lombok is the only processor th
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
 `NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
-check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
+which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
+NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
+written code, so the engine reports those at the annotation that asked for the constructor (the line javac gives it);
+where two such annotations share that line the file goes back to Error Prone for NullAway. A Lombok set
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
@@ -734,6 +783,10 @@ the accessors and constructors it writes, so Error Prone reports a `Unnecessaril
 | 1.18.40 | 301 | 57 | 61 | 261 | 1425 / 62 / 1 / 10 | 717 |
 | 1.18.46 | 316 | 57 | 61 | 274 | 1531 / 66 / 1 / 12 | 727 |
 | 1.18.48 | 319 | 57 | 63 | 274 | 1528 / 70 / 1 / 12 | 727 |
+
+Measured on 2026-12-08 with NullAway on (`NULLAWAY=1`, Lombok 1.18.46): 322 files compared, 49 left to Error Prone
+(57 before `val` and the other `@NonNull` forms were modelled), 301 identical; NullAway has no difference, its 15
+findings at constructors Lombok wrote included.
 
 Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
 and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes

@@ -1,0 +1,1 @@
+export function run(source) { const fileName = 'a.ts'; return ts.transpileModule(source, {}); }

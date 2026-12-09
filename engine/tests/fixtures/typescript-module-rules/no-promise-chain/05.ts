@@ -1,0 +1,1 @@
+react-x/no-array-index-key

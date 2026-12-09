@@ -1,0 +1,1220 @@
+[
+ [
+  "no-accumulator-concat/edges.ts",
+  "nitpicker/no-accumulator-concat",
+  5,
+  10,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  5,
+  23,
+  null,
+  [
+   101,
+   177,
+   "src.flatMap(function (x = arguments[0]) {\n  return x;\n})"
+  ]
+ ],
+ [
+  "no-accumulator-concat/edges.ts",
+  "nitpicker/no-accumulator-concat",
+  14,
+  22,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  14,
+  41,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     210,
+     318,
+     "const out: number[] = [];\n  {\n    const item = 1;\n    use(item);\n  }\n  for (var v of src) for (const item2 of v) out.push(item2);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/edges.ts",
+  "nitpicker/no-accumulator-concat",
+  21,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  21,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     366,
+     460,
+     "const out: number[] = [];\n  for (let i = 0; i < src.length; i++) {\n    for (const item2 of src[i]) out.push(item2);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/edges.ts",
+  "nitpicker/no-accumulator-concat",
+  32,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  32,
+  24,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     537,
+     663,
+     "const out: number[] = [];\n  for (const v of src) {\n    type M = { [item in 'a']: 1 };\n    use({} as M);\n    for (const item2 of v) out.push(item2);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  23,
+  5,
+  "This loop copies `rows` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  23,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     512,
+     623,
+     "const rows: string[] = [];\n  let more = true;\n  do {\n    const page = await load();\n    for (const item of page) rows.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  30,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  30,
+  45,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     719,
+     823,
+     "const out: { json: unknown }[] = [];\n  for (const x of xs) {\n    out.push({ json: { id: x.id } });"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  38,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  38,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     904,
+     1001,
+     "const out: string[] = [];\n  for (const x of xs) {\n    out.push(x.id);\n    for (const item of x.tags) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  45,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  45,
+  36,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1082,
+     1166,
+     "const out: string[] = [];\n  for (const x of xs) {\n    out.push(x.id, x.one);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  52,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  52,
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1247,
+     1323,
+     "const out: string[] = [];\n  for (const x of xs) {\n    out.push(x.one);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  59,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  59,
+  26,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1404,
+     1478,
+     "const out: string[] = [];\n  for (const x of xs) {\n    out.push('-');"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  66,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  66,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1559,
+     1636,
+     "const out: string[] = [];\n  for (const x of xs) {\n    for (const item of x.tags) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  73,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  73,
+  45,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1717,
+     1810,
+     "const out: string[] = [];\n  for (const x of xs) {\n    for (const item of x.tags.filter(Boolean)) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  80,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  80,
+  41,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     1891,
+     1980,
+     "const out: string[] = [];\n  for (const x of xs) {\n    for (const item of pick(x.tags) ?? []) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  88,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  88,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2079,
+     2156,
+     "const out: string[] = [];\n  for (const x of xs) {\n    for (const item2 of x.tags) out.push(item2);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  96,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  96,
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2253,
+     2336,
+     "const out: { a: number }[] = [];\n  for (const x of xs) {\n    out.push(x.box);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  102,
+  23,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  102,
+  47,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2418,
+     2489,
+     "const out: string[] = [];\n  for (const x of xs) for (const item of x.tags) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  109,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  109,
+  35,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2567,
+     2665,
+     "const out: string[] = [];\n  let i = 0;\n  while (i < xs.length) {\n    for (const item of xs[i++].tags) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  116,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  116,
+  41,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2747,
+     2836,
+     "const out: string[] = [];\n  for (const x of xs) {\n    out.push(String(out.length));"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  123,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  123,
+  29,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2918,
+     2995,
+     "const out: string[] = [];\n  for (const x of xs) {\n    for (const item of x.tags) out.push(item);"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  131,
+  5,
+  "This loop copies `merged` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  131,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  138,
+  5,
+  "This loop copies `merged` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  138,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  145,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  145,
+  26
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  152,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  152,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  160,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  160,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  167,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  167,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  175,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  175,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  183,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  183,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  191,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  191,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  199,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  199,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  208,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  208,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-1.ts",
+  "nitpicker/no-accumulator-concat",
+  216,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  216,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  22,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  22,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  29,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  29,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  37,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  37,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  45,
+  19,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  45,
+  43
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  53,
+  10,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  53,
+  34
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  60,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  60,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  67,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  67,
+  32
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  74,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  74,
+  23
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  81,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  81,
+  25
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  88,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  88,
+  40
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  95,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  95,
+  30
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  102,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  102,
+  33
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  109,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  109,
+  30
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  116,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  116,
+  30
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  123,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  123,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  130,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  130,
+  30
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  137,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  137,
+  80
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  144,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  144,
+  36
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  151,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  151,
+  35
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  158,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  158,
+  41
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  165,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  165,
+  32
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  172,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  172,
+  39
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  179,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  179,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  186,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  186,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  193,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  193,
+  29
+ ],
+ [
+  "no-accumulator-concat/loop-2.ts",
+  "nitpicker/no-accumulator-concat",
+  200,
+  5,
+  "This loop copies `out` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  200,
+  29
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  18,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  18,
+  78,
+  null,
+  [
+   452,
+   499,
+   "rows.flatMap((r) => r.tags)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  19,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  19,
+  77,
+  null,
+  [
+   536,
+   582,
+   "rows.flatMap((r) => r.one)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  20,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  20,
+  80,
+  null,
+  [
+   619,
+   668,
+   "rows.flatMap((r) => r.frozen)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  21,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  21,
+  85,
+  null,
+  [
+   705,
+   759,
+   "rows.flatMap((r) => r.maybe ?? [])"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  22,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  22,
+  84,
+  null,
+  [
+   796,
+   849,
+   "rows.flatMap((r) => ({ id: r.id }))"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  23,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  23,
+  85,
+  null,
+  [
+   886,
+   940,
+   "rows.flatMap((r) => [r.id, r.one])"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  24,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  24,
+  75,
+  null,
+  [
+   977,
+   1021,
+   "rows.flatMap((r) => r.n)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  25,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  25,
+  81,
+  null,
+  [
+   1058,
+   1108,
+   "rows.flatMap((r) => r.tags[0])"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  26,
+  60,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  26,
+  85,
+  null,
+  [
+   1145,
+   1199,
+   "rows.flatMap((r) => (r.n, r.tags))"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  27,
+  63,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  27,
+  99,
+  null,
+  [
+   1236,
+   1304,
+   "rows.flatMap((r, i) => r.tags.map((t) => t + i))"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  29,
+  10,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  29,
+  28,
+  null,
+  [
+   1342,
+   1403,
+   "rows.flatMap((r) => {\n  return r.tags;\n})"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  31,
+  76,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  31,
+  94,
+  null,
+  [
+   1441,
+   1506,
+   "rows.flatMap(function (r) { return r.tags; })"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  34,
+  30,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  34,
+  46,
+  null,
+  [
+   1544,
+   1621,
+   "rows\n  .filter((r) => r.n)\n  .flatMap(({ tags }) => tags)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  35,
+  69,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  35,
+  87,
+  null,
+  [
+   1659,
+   1714,
+   "(rows ?? []).flatMap((r) => r.tags)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  36,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  36,
+  79,
+  null,
+  [
+   1752,
+   1799,
+   "rows.flatMap((r) => r.tags)"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  37,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  37,
+  79
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  38,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  38,
+  80
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  39,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  39,
+  81
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  40,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  40,
+  79
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  41,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  41,
+  79
+ ],
+ [
+  "no-accumulator-concat/reduce-1.ts",
+  "nitpicker/no-accumulator-concat",
+  42,
+  71,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  42,
+  89
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  18,
+  71,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  18,
+  89
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  19,
+  66,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  19,
+  84
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  20,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  20,
+  86
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  21,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  21,
+  73
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  22,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  22,
+  82
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  23,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  23,
+  83
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  24,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  24,
+  85,
+  null,
+  [
+   986,
+   1039,
+   "rows.flatMap((r) => pick(r.tags))"
+  ]
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  26,
+  34,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  26,
+  47
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  28,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  28,
+  80
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  29,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  29,
+  85
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  30,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  30,
+  80
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  31,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  31,
+  88
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  32,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  32,
+  100
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  33,
+  92,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  33,
+  110
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  34,
+  68,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  34,
+  86
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  35,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  35,
+  79
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  36,
+  61,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  36,
+  89
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  37,
+  62,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  37,
+  80
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  38,
+  75,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  38,
+  94
+ ],
+ [
+  "no-accumulator-concat/reduce-2.ts",
+  "nitpicker/no-accumulator-concat",
+  39,
+  76,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  39,
+  104
+ ]
+]

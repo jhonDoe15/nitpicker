@@ -1,0 +1,1 @@
+const f = (tree) => { const [first] = load().items; return first.length; };

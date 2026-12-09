@@ -1,29 +1,45 @@
-//! knip's `load` for the config files read here: `.json` (JSON, then JSONC on failure), `.jsonc` and `.json5`
-//! (JSONC: `strip-json-comments` with trailing commas, then JSON). Every other kind, and every file this port would
-//! parse differently from `JSON.parse`, answers `None`.
+//! knip's `load` for the config files read here: names ending in `rc` (YAML, then JSONC when that throws), `.yml` and
+//! `.yaml` (YAML), other names without an extension (the text), `.json` (JSON, then JSONC on failure), `.jsonc` and
+//! `.json5` (JSONC: `strip-json-comments` with trailing commas, then JSON). Every other kind, and every file this port
+//! would read differently, answers `None`.
+use super::yaml;
 use serde_json::Value;
 use std::path::Path;
 
 pub fn load(path: &Path) -> Option<Value> {
     let name = path.file_name()?.to_str()?;
-    if name.ends_with("rc") {
-        return None;
-    }
     let extension = name.rfind('.').filter(|&dot| dot > 0).map(|dot| &name[dot..]);
     let text = std::fs::read_to_string(path).ok()?;
+    if name.ends_with("rc") {
+        return rc(&text);
+    }
     match extension {
+        Some(".yml" | ".yaml") => yaml::parse(&text),
+        None if !path.components().any(|part| part.as_os_str() == "node_modules") => Some(Value::String(text)),
         Some(".json") => {
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-            parse(text).or_else(|| parse(&strip_json_comments(text)))
+            yaml::js_order(parse(text).or_else(|| parse(&strip_json_comments(text)))?)
         }
-        Some(".jsonc" | ".json5") => parse(&strip_json_comments(&text)),
+        Some(".jsonc" | ".json5") => yaml::js_order(parse(&strip_json_comments(&text))?),
         _ => None,
     }
 }
 
-/// `JSON.parse`, where serde_json reads the text the same way: lone surrogate escapes and numbers out of range are
-/// refused.
+/// A text that is valid JSON reads the same as YAML (or throws there and reads the same as JSONC); other texts are
+/// read only where the YAML subset is sure.
+fn rc(text: &str) -> Option<Value> {
+    match parse(text) {
+        Some(value) => yaml::js_order(value),
+        None => yaml::parse(text),
+    }
+}
+
+/// `JSON.parse`, where serde_json reads the text the same way: lone surrogate escapes, numbers out of range and
+/// numbers with more than 15 digits (which serde_json may round otherwise) are refused.
 fn parse(text: &str) -> Option<Value> {
+    if has_long_number(text) {
+        return None;
+    }
     if text.contains("\\u") && has_lone_surrogate(text) {
         return None;
     }
@@ -128,4 +144,19 @@ pub fn strip_json_comments(text: &str) -> String {
 
 fn is_escaped(chars: &[char], quote: usize) -> bool {
     chars[..quote].iter().rev().take_while(|&&c| c == '\\').count() % 2 == 1
+}
+
+fn has_long_number(text: &str) -> bool {
+    let mut digits = 0;
+    for c in text.chars() {
+        match c {
+            '0'..='9' => digits += 1,
+            '.' => {}
+            _ => digits = 0,
+        }
+        if digits > 15 {
+            return true;
+        }
+    }
+    false
 }

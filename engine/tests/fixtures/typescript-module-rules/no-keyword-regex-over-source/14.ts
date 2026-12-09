@@ -1,0 +1,1 @@
+const source = stripComments(raw); const n = source.match(/\bcase\b/g);

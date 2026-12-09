@@ -1,10 +1,12 @@
 //! `require-http-timeout`: an outbound HTTP call with no timeout, its client's defaults and the project's
 //! defaults left aside.
 mod clients;
+mod fix;
 
 use self::clients::{AXIOS, ClientScope, Found, axios_position, created_instance};
 use super::config::{Config, config_state, constant_of, is_absent};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::module_values::imported_function;
 use crate::typescript::rules::security_values::{member_name, static_key, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
@@ -81,12 +83,12 @@ pub fn check(context: &mut Context) {
             pending.extend(scope.client_call(node).map(|found| (node, found)));
         }
     }
-    let reported: Vec<(Node, String)> = pending
+    let reported: Vec<(Node, String, Fixes)> = pending
         .into_iter()
         .filter(|(node, found)| !(covered(found, &defaults) || (found.call == "axios.create()" && every_instance_call_timed(scopes, *node))))
-        .map(|(node, found)| (node, found.call))
+        .map(|(node, found)| (node, found.call.clone(), fix::timeout_suggestion(context, node, &found)))
         .collect();
-    for (node, call) in reported {
-        context.report_range(RULE, node.start(), Some(node.end()), MESSAGE.replace("{{call}}", &call));
+    for (node, call, fixes) in reported {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), MESSAGE.replace("{{call}}", &call), &fixes);
     }
 }

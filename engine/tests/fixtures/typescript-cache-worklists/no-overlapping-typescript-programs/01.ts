@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(a, b, o) { const program = ts.createProgram(a, o); const unused = findUnused(program); const second = ts.createProgram(b, o); return { unused, facts: readFacts(second) }; }

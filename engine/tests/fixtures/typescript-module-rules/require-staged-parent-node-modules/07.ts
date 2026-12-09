@@ -1,0 +1,2 @@
+function run() { const stage = path.join(root, 'out'); for (const entry of readdirSync(projectRoot)) {
+  symlinkSync(path.join(projectRoot, entry), path.join(stage, entry)); } spawn(tool, [], { cwd: stage }); }

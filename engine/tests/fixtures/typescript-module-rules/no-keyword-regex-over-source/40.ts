@@ -1,0 +1,1 @@
+const text = readFileSync('a.ts', 'utf8'); parseModule(text); text.match(/\bimport\b/g);

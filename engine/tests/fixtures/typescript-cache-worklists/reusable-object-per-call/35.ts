@@ -1,0 +1,1 @@
+export function sort(names: string[]) { return names.toSorted(new Intl.Collator("de").compare); }

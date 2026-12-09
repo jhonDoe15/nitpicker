@@ -3,6 +3,7 @@
 //! the further config files it points to, which are kept apart in `configs`.
 mod load;
 mod plugins;
+mod yaml;
 
 #[cfg(test)]
 mod tests;
@@ -11,6 +12,7 @@ use super::enable::Workspace;
 use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;
 use serde_json::{Value, json};
+use std::io::BufRead;
 
 #[derive(Default)]
 pub struct Found {
@@ -20,7 +22,7 @@ pub struct Found {
 
 /// Whether this port reads the plugin's config files at all.
 pub fn is_ported(plugin: &Plugin) -> bool {
-    plugin.resolve_config && !plugin.resolve_from_ast && plugins::PORTED.contains(&plugin.name.as_str())
+    plugin.resolve_config && !plugin.resolve_from_ast && plugins::is_ported(&plugin.name)
 }
 
 /// The config file `file` (relative to the workspace); `None` when knip's answer is not known here.
@@ -54,7 +56,7 @@ fn resolve(
     let cwd = absolute(workspace.dir);
     let config_file = text_join(&cwd, file);
     let origin = ScriptsOrigin { dir: workspace.dir, manifest: workspace.manifest, containing_file: config_file };
-    let options = plugins::Options { cwd: &cwd, is_manifest: manifest, origin };
+    let options = plugins::Options { cwd: &cwd, is_manifest: manifest, origin, entry: &plugin.entry };
     let mut found = Found::default();
     for mut input in plugins::resolve_config(&plugin.name, config, &options)? {
         input["containingFile"] = json!(file);
@@ -74,5 +76,15 @@ fn truthy(value: &Value) -> bool {
         Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
         Value::String(text) => !text.is_empty(),
         _ => true,
+    }
+}
+
+/// `typescript-knip-load`: one config file path per stdin line, answered by one line `{"value": ...}` with what knip's
+/// `load` returns for it, or `null` where this port does not know.
+pub fn load_lines() {
+    for line in std::io::stdin().lock().lines() {
+        let path = line.expect("stdin line");
+        let answer = load::load(std::path::Path::new(&path));
+        println!("{}", answer.map_or(Value::Null, |value| json!({ "value": value })));
     }
 }

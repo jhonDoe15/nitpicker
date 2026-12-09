@@ -95,3 +95,27 @@ pub fn static_member(context: &Context, compiled: Option<&CompiledClass>, member
         _ => false,
     }
 }
+
+/// A constructor Lombok wrote: whether it takes no arguments (an inner class's outer instance aside), the instance
+/// fields of the class its code stores, and the line javac gives it (the annotation that asked for it).
+pub struct WrittenConstructor {
+    pub bare: bool,
+    pub stored: Vec<String>,
+    pub line: Option<usize>,
+}
+
+/// The constructors Lombok wrote into a class. Empty without the class file.
+pub fn written_constructors(context: &Context, class: &str) -> Vec<WrittenConstructor> {
+    use crate::java::types::compiled::{ACC_STATIC, shown_parameters};
+    let Some(compiled) = self::class(context, class) else { return Vec::new() };
+    let binary = crate::java::javac::binary(context.resolver.index, class);
+    let inner = compiled.nested.is_some_and(|access| access & ACC_STATIC == 0);
+    let constructors = compiled.methods.iter().filter(|method| method.generated && method.name == "<init>");
+    constructors
+        .map(|method| {
+            let bare = shown_parameters(&method.descriptor).len() == usize::from(inner);
+            let stored = method.accesses.iter().filter(|access| access.store && !access.is_static && access.owner == binary);
+            WrittenConstructor { bare, stored: stored.map(|access| access.name.clone()).collect(), line: method.line }
+        })
+        .collect()
+}

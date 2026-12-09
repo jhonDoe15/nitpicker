@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function evaluate(source) { return ts.transpileModule(source, { compilerOptions }); }

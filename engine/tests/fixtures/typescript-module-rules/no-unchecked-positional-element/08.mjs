@@ -1,0 +1,1 @@
+const f = ({ children: [, second] }) => (second ?? fallback).length;
