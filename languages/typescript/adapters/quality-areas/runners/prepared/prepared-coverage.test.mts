@@ -161,4 +161,10 @@ describe('CRAP without a coverage report', () => {
       ]);
     },
   );
+
+  it('says the base tests fail when the base results were handed in', () => {
+    const options = { ...optionsFor('base', 'results'), preparedBaseTestResults: 'base-results' };
+
+    expect(runCrap(options).map(({ message }) => message)).toEqual([TESTS_FAIL]);
+  });
 });
