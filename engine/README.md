@@ -289,30 +289,30 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   platform, when the engine fails, or when the JDK has neither a `jmods` folder nor a readable `lib/modules`.
 
 The Error Prone step of a module (Gradle or Maven) asks the engine first
-(`languages/java/builds/errorprone/`). For each source set it runs `--rules _ErrorProne` with the checks of
-`ENGINE_CHECKS` in `--errorprone-only` (in a `--run` file): NullAway (main sources only, `--nullaway-packages` set to the packages of the
-module's own classes, as the Error Prone run sets `AnnotatedPackages`) and the checks whose whole message the
-engine gives: `ArrayRecordComponent`, `EmptyCatch`, `EnumOrdinal`, `EscapedEntity`, `InconsistentOverloads`,
-`JavaUtilDate`, `SuppressWarningsWithoutExplanation`, `SystemOut` and `TypeParameterUnusedInFormals`. Those
-checks get `-Xep:<Check>:OFF` in the arguments file of the Error Prone run, and the engine's findings are
-written as `errorprone-engine.json` next to `errorprone.json`, in the same shape, and join it when the reports
-are read. The engine skips the checks a run did not select. A library class counts as checked by NullAway the way
-NullAway decides it: `@NullMarked` on the class, a class around it or its `package-info`, `@NullUnmarked` to
-switch it off again. The module path of a source set reaches the engine apart from the class path
-(`--module-path`): a module on it whose declaration carries `@NullMarked` makes NullAway check its packages,
-except a `@NullUnmarked` one, as NullAway decides it. A class file's nullness comes from its
-declaration annotations and from its type annotations (JSpecify's `@Nullable` is written that way): a mark on
-the type itself makes a field, a result or a parameter nullable, one on a variable arity parameter's elements
-lets each argument be null, and one on its array lets the array be null. A parameter list printed in a message
-shows the type annotations the way javac prints them.
+(`languages/java/builds/errorprone/`) and starts Error Prone only where a check the engine does not run may report;
+`docs/java-preset/error-prone-and-nullaway.md`, "When Error Prone starts", has the plans (none, narrowed, whole), the
+reasons a source set stays whole and where they are written. For each source set it runs `--rules _ErrorProne` with
+the checks of `ENGINE_CHECKS` (`languages/java/gradle/errorprone/engine-checks.json` and NullAway) in
+`--errorprone-only` (in a `--run` file), and asks `_MayReport` for the checks it leaves to Error Prone: a check with
+a precondition in `src/java/errorprone/may_report.rs` may report only in a file where it holds, any other check in
+every file. A file the engine cannot answer for exactly gets a `_HandBack` row for the check. NullAway runs on main
+sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
+`AnnotatedPackages`. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
+counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
+`package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from
+the class path (`--module-path`): a module on it whose declaration carries `@NullMarked` makes NullAway check its
+packages, except a `@NullUnmarked` one, as NullAway decides it. A class file's nullness comes from its declaration
+annotations and from its type annotations (JSpecify's `@Nullable` is written that way): a mark on the type itself
+makes a field, a result or a parameter nullable, one on a variable arity parameter's elements lets each argument be
+null, and one on its array lets the array be null. A parameter list printed in a message shows the type annotations
+the way javac prints them.
 
-- The other ported checks stay with Error Prone: it ends their messages with a `Did you mean ...?` sentence
-  made from its suggested fix, which the engine does not write yet.
 - `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `--errorprone-only` or `--rules` names it, which the
   Error Prone step does for a project that raises it to a warning; it reads `@NullMarked` on a source `module-info.java` too.
-- A source set stays with Error Prone as a whole when an annotation processor runs in its compile (Lombok and
-  generated sources change what the compiler sees), when the project passes Error Prone options other than
-  check levels, when the engine cannot read one of its files, or when the engine fails.
+- Source sets that run annotation processors keep their checks on the engine when the processors only add files
+  (below, "Error Prone next to annotation processors that only add files") or run a compared Lombok version (below,
+  "Error Prone on code Lombok rewrote"); otherwise they stay whole on Error Prone, with the reason in the plan.
 - Test sources run with `--test-only`, Error Prone's `-XepCompilingTestOnlyCode`: the checks that return early
   on test-only code report nothing there, `NarrowCalculation` leaves out products, `UseCorrectAssertInTests`
   looks at every method and an ignored `boolean` result is fixed with `assertThat(...).isTrue()`.
@@ -363,11 +363,8 @@ shows the type annotations the way javac prints them.
   the platform or when the JDK has neither a `jmods` folder nor a readable `lib/modules`. When Error Prone is
   skipped for a module, the engine's findings for it are not reported either.
 
-On 16 Gradle modules of Apache Kafka (clients, metadata, raft, server-common and smaller ones) the reports hold
-the same 17,557 findings either way, 3,025 of them from the engine. The step takes as long as before: Error
-Prone alone 185 s, the engine 19 s plus Error Prone without those checks 167 s, with the same peak memory
-(1.8 GB in the largest module), since the compile stays. The time goes down when a module needs no Error Prone
-run at all.
+Measured times with the engine on and off are in `docs/java-preset/error-prone-and-nullaway.md`, "When Error Prone
+starts".
 
 The duplicates step of a module (Gradle `nitpickerCpd`, Maven) runs `cpd --report <cpd.xml> <source dir>...`
 in place of PMD CPD (`src/java/cpd/`). It is CPD as nitpicker's `CpdReport.java` runs it, step for step: the
@@ -923,7 +920,7 @@ It prints a table per version: files compared, findings the same, only from Erro
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
 the reason in the log when the version is outside the range compared (`TESTED_LOMBOK` in
-`languages/java/builds/errorprone/engine-arguments.mts`). A Java run moves a Lombok source set's checks to the
+`languages/java/builds/spotbugs/processors/processor-whole.mts`). A Java run moves a Lombok source set's checks to the
 engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
