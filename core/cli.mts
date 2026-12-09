@@ -31,6 +31,7 @@ import { runnerOptions } from './command/comparison/runner-options.mts';
 import { applyRunProfile } from './quick/profile.mts';
 import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
+import { ignoredRulesNotes } from '../shared/custom-rules/settings.mts';
 import { writeComparisonOutcome } from './command/comparison/outcome.mts';
 import { baseSetupResolver } from './command/policy-review/base-setup.mts';
 import { printedInformation } from './command/information/printed-information.mts';
@@ -173,6 +174,7 @@ function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
     setupErrors: emptySourcesErrors(config, currentProjectRoot, { headPolicy, ...options }),
   };
   writeNotes(cli.stderr, describeDisableCascade(presetSet, config));
+  writeNotes(cli.stderr, ignoredRulesNotes(config.preset, currentProjectRoot));
   const selected = selectAnalyzers(setup.analyzers, options.analyzerNames);
   assertProjectPeers({
     projectRoot: currentProjectRoot,

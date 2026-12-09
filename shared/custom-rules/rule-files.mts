@@ -2,11 +2,23 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const RULES_FOLDER = '.nitpicker/rules';
+export const RULES_FOLDER = '.nitpicker/rules';
 
 const EXTENSIONS = new Set(['.yaml', '.yml', '.json']);
 
-export type CustomRulesFact = { readonly sources: readonly string[]; readonly digest: string };
+export type CustomRulesFact = {
+  readonly sources: readonly string[];
+  readonly digest: string;
+  /** The rule languages the preset runs. */
+  readonly languages: readonly string[];
+};
+
+/** The rule languages each preset that runs custom rules takes. */
+export const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
+  typescript: ['typescript', 'javascript'],
+  javascript: ['typescript', 'javascript'],
+  java: ['java'],
+};
 
 function slashed(entry: string): string {
   return path.posix.normalize(entry.replaceAll('\\', '/')).replace(/\/$/u, '');
@@ -87,9 +99,29 @@ function customRulesDigest(projectRoot: string, sources: readonly string[]): str
 export function customRulesFact(
   projectRoot: string,
   configured: readonly string[] | undefined,
+  preset: string | undefined,
 ): { readonly customRules?: CustomRulesFact } {
   const sources = customRuleSources(projectRoot, configured);
-  return sources.length === 0
+  const languages = PRESET_RULE_LANGUAGES[preset ?? 'typescript'] ?? [];
+  return sources.length === 0 || languages.length === 0
     ? {}
-    : { customRules: { sources, digest: customRulesDigest(projectRoot, sources) } };
+    : { customRules: { sources, digest: customRulesDigest(projectRoot, sources), languages } };
+}
+
+/**
+ * The rule files the working tree holds and the judged snapshot does not: the policy hash counts them, but the run
+ * reads rule files from the snapshot.
+ */
+export function missingFromSnapshot(
+  liveRoot: string,
+  snapshotRoot: string,
+  sources: readonly string[],
+): string[] {
+  if (path.resolve(liveRoot) === path.resolve(snapshotRoot)) {
+    return [];
+  }
+  const present = (root: string, file: string): boolean => existsSync(inside(root, file));
+  return customRuleFiles(liveRoot, sources).filter(
+    (file) => present(liveRoot, file) && !present(snapshotRoot, file),
+  );
 }

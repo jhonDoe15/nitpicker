@@ -74,15 +74,21 @@ to one line.
 `imports: { module: axios, name: create }` matches a name, a member such as `ns.create`, or a call
 or `new` of one, when the file's scopes resolve it to that import: renamed imports, namespace
 imports and `const` aliases are followed, and a parameter or local with the same name does not
-match. `name: default` is the default export, `name: '*'` the namespace, and no `name` takes any
-export of the module. The module is compared as the import writes it.
+match. A member of a namespace or default import stands for the export of that name, so
+`axios.create()` after `import axios from 'axios'` matches `name: create`. `name: default` is the
+default export, `name: '*'` the namespace, and no `name` takes any export of the module. The module
+is compared as the import writes it. Destructured aliases (`const { create } = axios`), `let` and
+`var` aliases and `require()` calls are not followed. A name, its member and its call all match, so
+give the rule a `kind`, such as `CallExpression`, to report each use once.
 
 `type: java.util.Date` matches a Java node whose static type is exactly that class,
 `subtypeOf: java.util.Collection` one whose type is that class or extends or implements it, and
 `annotated: org.springframework.transaction.annotation.Transactional` a declaration with that
-annotation. All three take fully qualified names and use the engine's type resolver, so a local
-class called `Date` or another `Transactional` does not match. Custom TypeScript rules run without
-the compiler's types, so they have no `type`.
+annotation. All three take fully qualified names (`Date` alone is refused) and use the engine's type resolver, so a local
+class called `Date` or another `Transactional` does not match. nitpicker runs Java rules with the
+JDK's classes and the project's sources but without the build's classpath, so `subtypeOf` does not
+see what a library class extends. Custom TypeScript rules run without the compiler's types, so they
+have no `type`.
 
 ## Kinds and fields
 

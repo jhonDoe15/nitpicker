@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { javaFiles } from './engine-passes.mts';
 import { customFindings } from './findings.mts';
 import { problemOf, type RuleHeader } from './rule-list.mts';
 
@@ -48,7 +49,7 @@ describe('custom rule findings', () => {
         end: { line: 1, column: 8 },
       },
       { file: 'a.ts', rule: 'custom/no-debugger', line: 2, column: 1, message: 'd' },
-      { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'p' },
+      { file: 'a.ts', rule: 'custom/unknown', line: 1, column: 1, message: 'p' },
     ]);
 
     expect(
@@ -107,14 +108,85 @@ describe('custom rule findings', () => {
     expect(second).toBe(`${first}#1`);
   });
 
-  it('refuses a rule for a language the run has no files of, and a label that is not one', () => {
-    expect(problemOf({ ...NO_DEBUGGER, language: 'java' })).toBe(
+  it('refuses a rule of a language the preset does not run, and a label that is not one', () => {
+    const scripts = ['typescript', 'javascript'];
+    expect(problemOf({ ...NO_DEBUGGER, language: 'java' }, scripts)).toBe(
       'r/b.yaml: rule no-debugger is a java rule, ' +
         'and this project runs TypeScript and JavaScript rules only',
     );
-    expect(problemOf({ ...NO_DEBUGGER, labels: ['speed'] })).toMatch(
+    expect(problemOf(NO_DEBUGGER, ['java'])).toBe(
+      'r/b.yaml: rule no-debugger is a typescript rule, and this project runs Java rules only',
+    );
+    expect(problemOf({ ...NO_DEBUGGER, labels: ['speed'] }, scripts)).toMatch(
       /^r\/b\.yaml: label "speed" of rule no-debugger is none of \w.*$/u,
     );
-    expect(problemOf(NO_EVAL)).toBeUndefined();
+    expect(problemOf(NO_EVAL, scripts)).toBeUndefined();
+  });
+
+  it('notes each file a rule could not read, once per file and rule', () => {
+    const notes = findingsOf('eval(x);\n', [
+      { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+      { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+      { file: 'B.java', rule: '!custom/no-eval', line: 0, column: 0, message: 'no such function' },
+    ]);
+
+    expect(
+      notes.map(({ rule, path: file, classification, message }) => [
+        rule,
+        file,
+        classification,
+        message,
+      ]),
+    ).toEqual([
+      [
+        'custom-rules/file-not-read',
+        'a.ts',
+        'descriptive',
+        'The custom rules did not run on this file (the parser gave up); the other files were checked.',
+      ],
+      [
+        'custom-rules/file-not-read',
+        'B.java',
+        'descriptive',
+        'custom/no-eval did not run on this file (no such function); the other files were checked.',
+      ],
+    ]);
+  });
+
+  it('gives a row with no end, as the Java pass writes, the identity of the rest of its line', () => {
+    const row = (line: number) => ({
+      file: 'a.ts',
+      rule: 'custom/no-eval',
+      line,
+      column: 3,
+      message: 'm',
+    });
+    const [first] = findingsOf('  eval(a);\n', [row(1)]);
+    const [moved] = findingsOf('\n  eval(a);\n', [row(2)]);
+    const [other] = findingsOf('  eval(b);\n', [row(1)]);
+
+    expect(moved?.identity).toBe(first?.identity);
+    expect(other?.identity).not.toBe(first?.identity);
+  });
+
+  it('lists Java sources in build-named packages but not build output above src', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-java-'));
+    roots.push(root);
+    const files = [
+      'src/main/java/com/acme/build/Builder.java',
+      'src/main/java/app/App.java',
+      'build/generated/Gen.java',
+      'target/classes/Out.java',
+      'node_modules/x/src/Y.java',
+      '.idea/Z.java',
+    ];
+    for (const file of files) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), 'class A {}\n');
+    }
+    expect(javaFiles(root)).toEqual([
+      'src/main/java/app/App.java',
+      'src/main/java/com/acme/build/Builder.java',
+    ]);
   });
 });

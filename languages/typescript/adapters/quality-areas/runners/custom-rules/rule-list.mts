@@ -10,7 +10,11 @@ export type RuleHeader = {
   readonly labels: readonly string[];
 };
 
-const RUN_LANGUAGES = new Set(['typescript', 'javascript']);
+const PRESET_NAMES: Readonly<Record<string, string>> = {
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  java: 'Java',
+};
 
 function headerOf(entry: unknown): RuleHeader {
   return {
@@ -22,11 +26,13 @@ function headerOf(entry: unknown): RuleHeader {
   };
 }
 
-export function problemOf(rule: RuleHeader): string | undefined {
-  if (!RUN_LANGUAGES.has(rule.language)) {
+/** What is wrong with a rule for a project whose preset runs rules of `languages`, if anything. */
+export function problemOf(rule: RuleHeader, languages: readonly string[]): string | undefined {
+  if (!languages.includes(rule.language)) {
+    const names = languages.map((language) => PRESET_NAMES[language] ?? language).join(' and ');
     return (
       `${rule.file}: rule ${rule.id} is a ${rule.language} rule, ` +
-      'and this project runs TypeScript and JavaScript rules only'
+      `and this project runs ${names} rules only`
     );
   }
   const unknown = rule.labels.find((label) => !LABELS.includes(label));
@@ -48,7 +54,12 @@ function checkExamples(binary: string, root: string, sources: readonly string[])
  * The rules the files hold, read and checked by the engine, with their examples run; a rule file with a problem
  * stops the analyzer.
  */
-export function listRules(binary: string, root: string, sources: readonly string[]): RuleHeader[] {
+export function listRules(
+  binary: string,
+  root: string,
+  sources: readonly string[],
+  { languages }: { readonly languages: readonly string[] },
+): RuleHeader[] {
   const run = runEngineSync(['check-rules', '--json', ...sources], { binary, cwd: root });
   if (run.status !== 0) {
     const problems = `${run.stdout}${run.stderr}`.trim();
@@ -56,7 +67,9 @@ export function listRules(binary: string, root: string, sources: readonly string
   }
   const lines = run.stdout.trim().split('\n');
   const rules = listOf(JSON.parse(lines.at(-1) ?? '[]')).map(headerOf);
-  const problems = rules.map(problemOf).filter((problem) => problem !== undefined);
+  const problems = rules
+    .map((rule) => problemOf(rule, languages))
+    .filter((problem) => problem !== undefined);
   if (problems.length > 0) {
     throw new Error(`the custom rule files have problems:\n${problems.join('\n')}`);
   }

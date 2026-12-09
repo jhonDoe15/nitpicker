@@ -12,6 +12,7 @@ import {
 import { detectLibraries } from './libraries/project-libraries.mts';
 import { hasPrettierConventions } from '../conventions/prettier-conventions.mts';
 import { withDetectedScopes } from './typed/detected-scopes.mts';
+import { customRulesFact } from '../../../shared/custom-rules/rule-files.mts';
 import { withTestRunnerFacts } from './test-runner/detect-runner.mts';
 import {
   headToolConfigs,
@@ -117,9 +118,15 @@ function withProjectFacts(
     ...policy,
     ...(scoped
       ? {
-          ...withDetectedScopes(policy, projectRoot, config.customRules),
+          ...withDetectedScopes(policy, projectRoot, {
+            customRules: config.customRules,
+            preset: optionalText(config['preset']),
+          }),
           libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
         }
+      : {}),
+    ...(optionalText(config['preset']) === 'java'
+      ? customRulesFact(projectRoot, config.customRules, 'java')
       : {}),
     ...(tools === undefined ? {} : { tools: withToolFacts(tools, projectRoot) }),
   };

@@ -70,7 +70,7 @@ const TOP_LEVEL: SchemaTable = {
   customRules: {
     description:
       'Rule files (YAML or JSON) or folders of them, inside the project, run with the ones in ' +
-      '.nitpicker/rules/. TypeScript and JavaScript presets.',
+      '.nitpicker/rules/. TypeScript, JavaScript and Java presets.',
     type: 'array',
     minItems: 1,
     items: projectPath,
