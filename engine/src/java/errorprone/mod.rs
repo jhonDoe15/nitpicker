@@ -97,6 +97,8 @@ mod nullaway;
 pub mod flow_nullness;
 mod operators;
 mod returns;
+mod reference_choice;
+mod kept_wildcards;
 mod namefixes;
 mod renames;
 mod names;
