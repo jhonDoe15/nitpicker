@@ -1,10 +1,13 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { type JavaEnvironment, callUntyped } from '../../adapters/typed/java-values.mts';
-import type { Classpaths, MavenModule } from '../typed/maven-values.mts';
+import {
+  MAVEN_REPORT_DIRECTORY,
+  type Classpaths,
+  type MavenModule,
+} from '../typed/maven-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
-import { MAVEN_REPORT_DIRECTORY } from '../module/maven-module.mts';
 import { type EffectsModuleRun, effectsOnEngine } from '../../builds/effects/effects-engine.mts';
 import type { EngineLog } from '../../../../shared/engine/engine-run.mts';
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';

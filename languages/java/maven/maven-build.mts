@@ -25,7 +25,7 @@ import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { mavenEffectsOnEngine } from './effects/maven-effects-engine.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
-import { analyzeModule, MAVEN_REPORT_DIRECTORY, staleOutputs } from './module/maven-module.mts';
+import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -41,6 +41,7 @@ import {
   type Classpaths,
   type Dependency,
   type MavenModule,
+  MAVEN_REPORT_DIRECTORY,
   classpathsOf,
   dependencyOf,
   mavenModuleOf,
