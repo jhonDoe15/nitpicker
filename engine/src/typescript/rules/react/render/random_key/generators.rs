@@ -214,7 +214,7 @@ fn generates_in(expression: Node, bindings: &HashMap<String, Binding>, text: &st
 fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
     let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
     let found = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
-        let view = View::of(parsed.program.to_estree_json(true, true), parsed.halves);
+        let view = View::of(parsed.program, parsed.halves);
         let statements = view.program().nodes("body");
         let mut bindings = HashMap::new();
         for statement in &statements {

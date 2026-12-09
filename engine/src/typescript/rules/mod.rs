@@ -517,7 +517,7 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     let semantic = built.semantic;
     crate::typescript::resolve::take_unread();
     let custom = types.is_none() && crate::custom::typescript::wanted(file.path, display);
-    let view = (view || custom).then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
+    let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
     let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };

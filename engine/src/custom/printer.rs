@@ -72,7 +72,7 @@ fn write_estree(node: Node, field: &str, depth: usize, (text, lines): (&str, &Li
 fn estree(path: &str, text: &str) -> String {
     let lines = Lines::of(text);
     crate::typescript::with_parsed(path, text, |file| {
-        let view = View::of(file.program.to_estree_json(true, true), file.halves);
+        let view = View::of(file.program, file.halves);
         let mut out = String::new();
         write_estree(view.program(), "", 0, (text, &lines), &mut out);
         out

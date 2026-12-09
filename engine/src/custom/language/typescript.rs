@@ -70,7 +70,7 @@ fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: Sour
     if let Some(error) = parsed.diagnostics.first() {
         return Err(error.message.to_string());
     }
-    let view = View::of(parsed.program.to_estree_json(true, true), crate::typescript::strings::Halves::of(&text));
+    let view = View::of(&parsed.program, crate::typescript::strings::Halves::of(&text));
     let body = view.program().nodes("body");
     let [statement] = body.as_slice() else {
         return Err("a pattern is one expression, statement, declaration, class member or type".into());
