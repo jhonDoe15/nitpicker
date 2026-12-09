@@ -262,6 +262,19 @@ describe('the note about a resolved solution tsconfig', () => {
     ]);
   });
 
+  it('merges no types when a covering config leaves them unset', () => {
+    const root = withSources({
+      'tsconfig.json': refs('tsconfig.build.json', 'tsconfig.spec.json', 'tsconfig.other.json'),
+      'tsconfig.build.json': BUILD,
+      'tsconfig.spec.json': SPEC,
+      'tsconfig.other.json': json({ files: ['src/value.ts'] }),
+    });
+
+    expect(notes(root)).toEqual([
+      'TypeScript: solution tsconfig.json resolved to tsconfig.spec.json (it includes the test files)',
+    ]);
+  });
+
   it('says source files when no referenced config includes a test file', () => {
     const root = withSources({
       'tsconfig.json': refs('tsconfig.build.json', 'tsconfig.other.json'),
