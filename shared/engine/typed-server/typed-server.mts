@@ -1,10 +1,9 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { type Server, type Socket, createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { findEngine } from '../engine-binary.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
+import { listening, localSocket } from '../../processes/sockets/local-socket.mts';
 
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
@@ -202,25 +201,6 @@ function accept(served: Served, socket: Socket): void {
   });
 }
 
-async function serverAddress(): Promise<{ readonly address: string; readonly folder?: string }> {
-  if (process.platform === 'win32') {
-    const name = `nitpicker-typed-${String(process.pid)}-${String(Date.now())}`;
-    return { address: path.join('\\\\?\\pipe', name) };
-  }
-  const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-ts-'));
-  return { address: path.join(folder, 's'), folder };
-}
-
-function listening(server: Server, address: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(address, () => {
-      server.off('error', reject);
-      resolve();
-    });
-  });
-}
-
 function ended(engine: Engine | undefined): Promise<void> {
   if (engine === undefined || engine.child.exitCode !== null || engine.child.signalCode !== null) {
     return Promise.resolve();
@@ -277,7 +257,7 @@ export async function startTypedServer(
     socket.on('close', () => sockets.delete(socket));
     accept(served, socket);
   });
-  const chosen = await serverAddress().catch(() => undefined);
+  const chosen = await localSocket('typed', 'ts').catch(() => undefined);
   if (chosen === undefined) {
     return NO_SERVER;
   }
