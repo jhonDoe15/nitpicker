@@ -4,8 +4,8 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { EngineExtraction } from './engine-dependencies.mts';
 
 import {
+  engineFile,
   readsLikeEngine,
-  transpilesLikeEngine,
   withEngineJavaScriptExtract,
   withEngineResolve,
   withEngineSources,
@@ -32,7 +32,7 @@ const READ_OPTIONS = {
   exoticRequireStrings: [],
   baseDir: '/project',
 };
-const TRANSPILE = { tsConfig: { options: { module: 99 } } };
+const TRANSPILE = { tsConfig: { options: { module: 99, target: 2 } } };
 
 const EXTRACTION: EngineExtraction = {
   dependencies: [
@@ -65,6 +65,12 @@ function gathered(options: Record<string, unknown>): string[] {
   return withEngineSources(() => SOURCES, engine)([], options);
 }
 
+function requests(options: Record<string, unknown>, transpileOptions: unknown): unknown[] {
+  gathered(options);
+  engineFile(options, 'a.ts', transpileOptions);
+  return engine.mock.calls.map(([request]) => request);
+}
+
 const fallback = vi.fn(() => ['from dependency-cruiser']);
 
 beforeEach(() => {
@@ -81,50 +87,77 @@ describe('reading like the engine', () => {
     expect(readsLikeEngine({ ...READ_OPTIONS, detectProcessBuiltinModuleCalls: true })).toBe(false);
     expect(readsLikeEngine({ ...READ_OPTIONS, moduleSystems: ['es6', 'cjs'] })).toBe(false);
   });
-
-  it('matches only an ES module output with no babel and no elision options', () => {
-    expect(transpilesLikeEngine(TRANSPILE)).toBe(true);
-    expect(transpilesLikeEngine({ ...TRANSPILE, babelConfig: { presets: [] } })).toBe(false);
-    expect(transpilesLikeEngine({ tsConfig: { options: { module: 1 } } })).toBe(false);
-    expect(transpilesLikeEngine({ tsConfig: { options: { module: 99, jsx: 4 } } })).toBe(false);
-  });
 });
 
 describe('gathering sources for the engine', () => {
   it('hands the code files that are not declarations to the engine', () => {
     expect(gathered(READ_OPTIONS)).toEqual(SOURCES);
-    expect(engine.mock.calls.map(([request]) => request)).toEqual([
+    expect(engine).not.toHaveBeenCalled();
+    expect(requests(READ_OPTIONS, TRANSPILE)).toEqual([
       {
         baseDirectory: '/project',
         files: ['a.ts', 'c.mjs'],
         extensions: scannableExtensions,
+        transpile: '',
         paths: [],
       },
     ]);
   });
 
   it('passes custom extensions to the engine', () => {
-    gathered({ ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } });
-    expect(engine.mock.calls.map(([request]) => request)).toEqual([
-      { baseDirectory: '/project', files: ['a.ts', 'c.mjs'], extensions: ['.mts'], paths: [] },
+    const options = { ...READ_OPTIONS, enhancedResolveOptions: { extensions: ['.mts'] } };
+    expect(requests(options, TRANSPILE)).toEqual([
+      {
+        baseDirectory: '/project',
+        files: ['a.ts', 'c.mjs'],
+        extensions: ['.mts'],
+        transpile: '',
+        paths: [],
+      },
     ]);
   });
 
   it('uses the working directory when there is no base directory', () => {
-    gathered({ ...READ_OPTIONS, baseDir: undefined });
-    expect(engine.mock.calls.map(([request]) => request)).toEqual([
+    expect(requests({ ...READ_OPTIONS, baseDir: undefined }, TRANSPILE)).toEqual([
       {
         baseDirectory: process.cwd(),
         files: ['a.ts', 'c.mjs'],
         extensions: scannableExtensions,
+        transpile: '',
         paths: [],
       },
     ]);
   });
 
   it('leaves the engine out when the options read differently', () => {
-    expect(gathered({ ...READ_OPTIONS, detectJSDocImports: true })).toEqual(SOURCES);
-    expect(engine).not.toHaveBeenCalled();
+    expect(requests({ ...READ_OPTIONS, detectJSDocImports: true }, TRANSPILE)).toEqual([]);
+  });
+
+  it('extracts once, with the profile of the transpile options the first file is read with', () => {
+    gathered(READ_OPTIONS);
+    const fields = { tsConfig: { options: { module: 99, target: 9 } } };
+
+    expect(engineFile(READ_OPTIONS, 'a.ts', fields)).toBe(EXTRACTION);
+    expect(engineFile(READ_OPTIONS, 'a.ts', fields)).toBe(EXTRACTION);
+    expect(engineFile(READ_OPTIONS, 'a.ts', TRANSPILE)).toBeUndefined();
+    expect(engine.mock.calls.map(([request]) => request.transpile)).toEqual(['fields']);
+  });
+
+  it('extracts without a profile for transpile options the engine does not follow', () => {
+    gathered(READ_OPTIONS);
+    const unsupported = { tsConfig: { options: { module: 1 } } };
+
+    expect(engineFile(READ_OPTIONS, 'a.ts', unsupported)).toBeUndefined();
+    expect(engineFile(READ_OPTIONS, 'a.ts', TRANSPILE)).toBeUndefined();
+    expect(engine.mock.calls.map(([request]) => request.transpile)).toEqual(['']);
+  });
+
+  it('extracts without a profile when a name is resolved before any file is read', () => {
+    gathered(READ_OPTIONS);
+    withEngineResolve(() => 'from enhanced-resolve')('./b', '/project', {});
+
+    expect(engineFile(READ_OPTIONS, 'a.ts', TRANSPILE)).toBe(EXTRACTION);
+    expect(engine.mock.calls.map(([request]) => request.transpile)).toEqual(['']);
   });
 });
 
@@ -148,6 +181,9 @@ describe('extracting with the engine', () => {
       'from dependency-cruiser',
     ]);
     expect(extract(READ_OPTIONS, 'a.ts', { tsConfig: { options: { module: 1 } } })).toEqual([
+      'from dependency-cruiser',
+    ]);
+    expect(extract(READ_OPTIONS, 'a.ts', { tsConfig: { options: { module: 199 } } })).toEqual([
       'from dependency-cruiser',
     ]);
   });
