@@ -473,7 +473,7 @@ whole project. Class files are listed at start and read on first use.
 [--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
-(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `NITPICKER_JDK`) and
+(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `--jdk`) and
 run ArchRules on ArchUnit only when the engine is off, cannot read that JDK, or fails; `spring-arch-engine-log.txt` in
 the module's report directory says which one ran. Directory lists are joined with the platform's path separator, and
 the `--classpath` file holds one entry per line.
@@ -497,12 +497,18 @@ security context holders) through each method with an ASM-style frame analysis o
 (`interpreter.rs`, `flows.rs`), carries it across calls with per-method summaries settled over the call graph
 (`summaries.rs`), and reports the singleton, enum, Kotlin `object` or static fields it ends up in. Library receivers
 (maps, collections, atomic references, builders, request types) are recognised through the type index where ArchRules
-loads the class from its class path. Three differences, none seen on the fixtures, the adapter projects or the library
-jars compared: ArchUnit meets the run's classes in hash order and the engine in name order, which can change what a
-recursive call cycle returns to the method that enters it first; a method with `jsr`/`ret` (class files before
-Java 6) has no frames on the engine, where ASM analyses it; and a type the JVM cannot load (a supertype missing from
-the class path, or a default-package class named like one of ArchRules' own classes) is unknown to ArchUnit but
-still recognised by the engine (#3286). A `--roles` file that cannot be read fails the run, as it fails ArchRules. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+loads the class from its class path. A type whose superclasses and interfaces do not all resolve on the class path is
+unknown to both, as `Class.forName` fails on it (`state/Unloadable.java` in the fixture extends classes left off every
+class path). Two differences, not seen on the fixtures, the adapter projects or the library jars compared: ArchUnit
+meets the run's classes in hash order and the engine in name order, which can change what a recursive call cycle
+returns to the method that enters it first; and a method with `jsr`/`ret` (class files before Java 6) has no frames on
+the engine, where ASM analyses it. Other load failures are not modelled: a class the JVM rejects for another reason
+(`IncompatibleClassChangeError` from mismatched library versions, `IllegalAccessError` from a superclass it cannot
+see) still counts on the engine. One ArchRules defect is left out on purpose: a default-package project class named
+like one of ArchRules' own default-package classes (`Flow`, `Library`, ...) loads as that rule class on ArchRules'
+class path, so ArchRules misses its collection or request supertypes; the engine reads the project class
+(`ShadowedHolder` in the fixture, `KNOWN_DIFFERENCES` in `tests/spring_arch.rs`).
+A `--roles` file that cannot be read fails the run, as it fails ArchRules. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the

@@ -1,9 +1,11 @@
 //! `state/Library.java`: which library calls write into their receiver (mutators), hand out what their receiver holds
 //! (accessors), return their argument (identities) or read the current request (sources). ArchRules loads the
 //! receiver's class from its class path; the engine asks the type index over the same class path and the JDK.
+//! A class the JVM cannot load because a supertype it reaches is missing from the class path is unknown to ArchRules
+//! (`NoClassDefFoundError`), and so to the engine.
 use super::super::Classes;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const MAP_MUTATORS: [&str; 15] = [
     "put", "putAll", "putIfAbsent", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replace", "replaceAll", "setProperty", "add",
@@ -63,11 +65,34 @@ struct Kinds {
 pub struct Library<'a> {
     classes: &'a Classes,
     kinds: RefCell<HashMap<String, Kinds>>,
+    loadable: RefCell<HashMap<String, bool>>,
 }
 
 impl<'a> Library<'a> {
     pub fn new(classes: &'a Classes) -> Library<'a> {
-        Library { classes, kinds: RefCell::default() }
+        Library { classes, kinds: RefCell::default(), loadable: RefCell::default() }
+    }
+
+    /// `Class.forName` succeeds: the class and every superclass and interface it reaches are on the class path.
+    fn loadable(&self, name: &str) -> bool {
+        if let Some(found) = self.loadable.borrow().get(name) {
+            return *found;
+        }
+        let mut pending = vec![name.to_string()];
+        let mut seen = HashSet::new();
+        let mut found = true;
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current.clone()) {
+                continue;
+            }
+            let Some(class) = self.classes.class(&current) else {
+                found = false;
+                break;
+            };
+            pending.extend(class.superclass.iter().chain(&class.interfaces).cloned());
+        }
+        self.loadable.borrow_mut().insert(name.to_string(), found);
+        found
     }
 
     /// The kinds of a class by its binary name with dots.
@@ -75,7 +100,8 @@ impl<'a> Library<'a> {
         if let Some(found) = self.kinds.borrow().get(name) {
             return *found;
         }
-        let is = |kind: &str| self.classes.class(name).is_some() && self.classes.assignable(name, kind);
+        let loaded = self.loadable(name);
+        let is = |kind: &str| loaded && self.classes.assignable(name, kind);
         let found = Kinds {
             map: is("java.util.Map"),
             collection: is("java.util.Collection"),
@@ -84,7 +110,7 @@ impl<'a> Library<'a> {
             list_iterator: is("java.util.ListIterator"),
             iterator: is("java.util.Iterator"),
             text: is("java.lang.StringBuilder") || is("java.lang.StringBuffer"),
-            request: REQUEST_TYPES.iter().any(|request| self.classes.class(request).is_some() && is(request)),
+            request: REQUEST_TYPES.iter().any(|request| self.loadable(request) && is(request)),
         };
         self.kinds.borrow_mut().insert(name.to_string(), found);
         found

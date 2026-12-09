@@ -1189,6 +1189,7 @@ allprojects {
                 }
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('spring-arch.json').asFile.text = '{"root":"","violations":[]}\n'
+                reportDir.get().file('spring-arch-engine-log.txt').asFile.delete()
                 false
             }
             def ruleSources = []
@@ -1228,6 +1229,12 @@ allprojects {
                 writeRules('spring-arch-engine', enginePlan)
                 if (output.isFile()) {
                     return
+                }
+                def engineLog = reportDir.get().file('spring-arch-engine-log.txt').asFile
+                def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
+                if (fellBack.startsWith('ArchUnit runs: ')) {
+                    logger.warn('nitpicker: the engine did not run the Spring architecture rules, ArchUnit runs them: ' +
+                        fellBack.substring('ArchUnit runs: '.length()))
                 }
                 def argumentFile = { String name, Collection<File> entries ->
                     def file = new File(directory, name)

@@ -7,6 +7,10 @@ import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { assigned } from './test-support/views/assigned.mts';
+import {
+  springArchPaths,
+  springArchRanOn,
+} from '../../builds/spring-arch/test-support/spring-arch-paths.mts';
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -63,51 +67,55 @@ const EXPECTED = [
   'spring-unmapped-exception shop.returns.ReturnController show:ReturnNotFound:ReturnService.find Returns.kt',
 ];
 
-describe.skipIf(!enabled)('Spring architecture rules on a Kotlin Spring project', () => {
-  let projectRoot: string;
+describe.skipIf(!enabled).each(springArchPaths())(
+  'Spring architecture rules on a Kotlin Spring project ($name)',
+  ({ name, environment }) => {
+    let projectRoot: string;
 
-  beforeAll(() => {
-    projectRoot = path.join(
-      mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-spring-arch-')),
-      'shop',
-    );
-    cpSync(fixture, projectRoot, { recursive: true });
-    const roles = writeSpringRoles(ROLES, path.dirname(projectRoot));
-    const result = spawnSync(
-      gradle,
-      [
-        '--console=plain',
-        '--quiet',
-        '-I',
-        INIT_SCRIPT,
-        `-Pnitpicker.spring.roles=${assigned(roles, 'roles file')}`,
-        'nitpickerSpringArch',
-      ],
-      { cwd: projectRoot, encoding: 'utf8', timeout: 170_000 },
-    );
-    if (result.status !== 0) {
-      throw new Error(`Gradle failed: ${result.stderr}`);
-    }
-  });
+    beforeAll(() => {
+      projectRoot = path.join(
+        mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-spring-arch-')),
+        'shop',
+      );
+      cpSync(fixture, projectRoot, { recursive: true });
+      const roles = writeSpringRoles(ROLES, path.dirname(projectRoot));
+      const result = spawnSync(
+        gradle,
+        [
+          '--console=plain',
+          '--quiet',
+          '-I',
+          INIT_SCRIPT,
+          `-Pnitpicker.spring.roles=${assigned(roles, 'roles file')}`,
+          'nitpickerSpringArch',
+        ],
+        { cwd: projectRoot, encoding: 'utf8', timeout: 170_000, env: environment },
+      );
+      if (result.status !== 0) {
+        throw new Error(`Gradle failed: ${result.stderr}`);
+      }
+    });
 
-  afterAll(() => {
-    if (typeof projectRoot === 'string') {
-      rmSync(path.dirname(projectRoot), { recursive: true, force: true });
-    }
-  });
+    afterAll(() => {
+      if (typeof projectRoot === 'string') {
+        rmSync(path.dirname(projectRoot), { recursive: true, force: true });
+      }
+    });
 
-  it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', () => {
-    const report = parseJson(
-      readFileSync(path.join(projectRoot, 'build', 'nitpicker', 'spring-arch.json'), 'utf8'),
-    );
+    it('reports Kotlin classes against their .kt files, leaving out accessors and web entry points', () => {
+      const report = parseJson(
+        readFileSync(path.join(projectRoot, 'build', 'nitpicker', 'spring-arch.json'), 'utf8'),
+      );
 
-    expect(fieldOf(report, 'root')).toBe('shop');
-    expect(
-      listOf(fieldOf(report, 'violations')).map((violation) =>
-        ['rule', 'className', 'detail', 'fileName']
-          .map((key) => textOf(fieldOf(violation, key)))
-          .join(' '),
-      ),
-    ).toEqual(EXPECTED);
-  });
-});
+      expect(springArchRanOn(path.join(projectRoot, 'build', 'nitpicker'))).toBe(name);
+      expect(fieldOf(report, 'root')).toBe('shop');
+      expect(
+        listOf(fieldOf(report, 'violations')).map((violation) =>
+          ['rule', 'className', 'detail', 'fileName']
+            .map((key) => textOf(fieldOf(violation, key)))
+            .join(' '),
+        ),
+      ).toEqual(EXPECTED);
+    });
+  },
+);

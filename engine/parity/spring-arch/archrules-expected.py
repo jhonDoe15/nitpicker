@@ -9,7 +9,9 @@ The class path is the jars ArchRules needs, joined with ':': archunit 1.5.1, asm
 slf4j-api. The classes go to <classes out dir> when it is given (tests/fixtures/spring-arch-classes holds them:
 `stubs/`, `main/`, `unit/` and `other/`), else to a temporary folder, so the committed class files and the expected
 rows come from one compile. A second run without the stubs (no Spring on the class path) goes to <out>'s name with
-`-no-spring` before `.json`. ArchRules reads the project's role markers from tests/fixtures/spring-arch/roles.txt.
+`-no-spring` before `.json`. The `missing` sources are compiled for `main` to build against and then left off every
+class path, so the `main` classes that extend them cannot be loaded, as with a library whose own dependencies are not on
+the compile class path. ArchRules reads the project's role markers from tests/fixtures/spring-arch/roles.txt.
 Needs JDK 21 (`javac`, `java`) on the path.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
@@ -35,7 +37,10 @@ with tempfile.TemporaryDirectory() as work:
     compiled_rules.mkdir()
     javac = ["javac", "--release", "21", "-proc:none", "-nowarn", "-Xpkginfo:always"]
     subprocess.run(javac + ["-d", str(classes / "stubs")] + sources(fixture / "stubs"), check=True)
-    subprocess.run(javac + ["-cp", str(classes / "stubs"), "-d", str(classes / "main")] + sources(fixture / "main"), check=True)
+    missing = work / "missing"
+    subprocess.run(javac + ["-cp", str(classes / "stubs"), "-d", str(missing)] + sources(fixture / "missing"), check=True)
+    main_path = os.pathsep.join([str(classes / "stubs"), str(missing)])
+    subprocess.run(javac + ["-cp", main_path, "-d", str(classes / "main")] + sources(fixture / "main"), check=True)
     tests_path = os.pathsep.join([str(classes / "stubs"), str(classes / "main")])
     for kind in ("unit", "other"):
         subprocess.run(javac + ["-cp", tests_path, "-d", str(classes / kind)] + sources(fixture / kind), check=True)
