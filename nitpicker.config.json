@@ -42,6 +42,7 @@
       "core/diff/sharding/aggregate-shards.mts",
       "core/diff/execution/analyzer-scheduler.mts",
       "core/reference/generate.mts",
+      "core/reference/engine/engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
       "languages/java/adapters/java-runner.mts",

@@ -1,7 +1,10 @@
 //! `list-rules [--language java|typescript] [--json] [--custom-rules <path>]...`: every rule `--rules` can name, with
 //! its language, the group it runs in and what it needs besides the source text.
+mod descriptions;
+
 use super::args::{self, Args};
 use crate::{custom, java, typescript};
+use descriptions::Table;
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -42,7 +45,7 @@ fn java_entries() -> Vec<Entry> {
         let (group, description) = match (GROUPS.iter().find(|(name, _)| *name == id), DEVELOPMENT.iter().find(|(name, _)| *name == id)) {
             (Some((_, text)), _) => ("group", Some(text.to_string())),
             (_, Some((_, text))) => ("development", Some(text.to_string())),
-            _ => ("engine", None),
+            _ => ("engine", Table::Java.of(id).map(String::from)),
         };
         entries.push(entry(id, "java", group, needs, description));
     }
@@ -63,10 +66,11 @@ fn java_entries() -> Vec<Entry> {
     for (main, also) in checks {
         let shadowed = seen.contains(main).then(|| format!("--rules {main} runs the engine rule; --errorprone-only {main} runs this check"));
         let also = (!also.is_empty()).then(|| format!("also reported as {}", also.join(", ")));
-        let description = [also, shadowed].into_iter().flatten().collect::<Vec<_>>().join("; ");
+        let text = Table::ErrorProne.of(main).map(String::from);
+        let description = [text, also, shadowed].into_iter().flatten().collect::<Vec<_>>().join("; ");
         entries.push(entry(main, "java", "_ErrorProne", vec!["classpath"], (!description.is_empty()).then_some(description)));
     }
-    entries.extend(java::spotbugs::patterns().map(|pattern| entry(pattern, "java", "_SpotBugs", vec!["classpath"], None)));
+    entries.extend(java::spotbugs::patterns().map(|pattern| entry(pattern, "java", "_SpotBugs", vec!["classpath"], Table::SpotBugs.of(pattern).map(String::from))));
     entries.extend(java::pmd::rules::listed().into_iter().map(|(name, message)| entry(name, "java", "_XPath", Vec::new(), Some(message))));
     entries
 }
@@ -78,10 +82,11 @@ fn typescript_entries() -> Vec<Entry> {
         .into_iter()
         .map(|name| {
             let needs = if typescript::rules::typed::is_typed(name) { vec!["types"] } else { Vec::new() };
-            entry(name, "typescript", "typescript-lint", needs, None)
+            entry(name, "typescript", "typescript-lint", needs, Table::TypeScript.of(name).map(String::from))
         })
         .collect();
-    entries.extend(typescript::typed::CHECKS.iter().map(|name| entry(*name, "typescript", "typescript-typed", vec!["types"], None)));
+    let typed = |name: &&'static str| entry(*name, "typescript", "typescript-typed", vec!["types"], Table::TypeScript.of(name).map(String::from));
+    entries.extend(typescript::typed::CHECKS.iter().map(typed));
     entries
 }
 
@@ -145,4 +150,43 @@ pub fn list(rest: &[String]) {
         }
     }
     let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), text.as_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn built_in() -> Vec<Entry> {
+        java_entries().into_iter().chain(typescript_entries()).collect()
+    }
+
+    #[test]
+    fn every_rule_outside_development_has_a_description() {
+        let missing: Vec<String> = built_in()
+            .iter()
+            .filter(|entry| entry.group != "development" && entry.description.as_deref().is_none_or(str::is_empty))
+            .map(|entry| format!("{} ({})", entry.id, entry.group))
+            .collect();
+        assert!(missing.is_empty(), "add a line to engine/src/cli/rules/descriptions/*.tsv for: {}", missing.join(", "));
+    }
+
+    #[test]
+    fn every_built_in_rule_has_a_line_of_its_own() {
+        let mut missing: Vec<String> = java::errorprone::checks().map(|names| names[0]).filter(|name| Table::ErrorProne.of(name).is_none()).map(String::from).collect();
+        missing.extend(java::spotbugs::patterns().filter(|name| Table::SpotBugs.of(name).is_none()).map(String::from));
+        missing.extend(typescript::rules::known().map(|(name, _)| name).chain(typescript::typed::CHECKS.iter().copied()).filter(|name| Table::TypeScript.of(name).is_none()).map(String::from));
+        assert!(missing.is_empty(), "add a line to engine/src/cli/rules/descriptions/*.tsv for: {}", missing.join(", "));
+    }
+
+    #[test]
+    fn every_description_line_names_a_listed_rule() {
+        let listed: std::collections::HashSet<String> = built_in().into_iter().map(|entry| entry.id).collect();
+        let stale: Vec<String> = descriptions::TABLES
+            .iter()
+            .flat_map(|table| table.lines().map(move |(name, _)| (*table, name)))
+            .filter(|(_, name)| !listed.contains(*name))
+            .map(|(table, name)| format!("{table:?}: {name}"))
+            .collect();
+        assert!(stale.is_empty(), "lines for rules list-rules does not list: {}", stale.join(", "));
+    }
 }

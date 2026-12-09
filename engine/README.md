@@ -86,7 +86,11 @@ Exit statuses, for every command:
 `nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
 language, the group it runs in (`engine`, `_ErrorProne`, `_SpotBugs`, `_XPath`, `typescript-lint`,
 `typescript-typed`, `custom`, `development`), what it needs besides the source (`classpath`, `types`) and a
-description where the engine has one. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
+one-line description. The descriptions of built-in rules live in one table per kind of rule
+(`src/cli/rules/descriptions/*.tsv`: name, source, text); the text comes from nitpicker's rule reference, or from
+`core/reference/engine/own-descriptions.json` for a rule the reference does not list. A new rule needs a line there
+(the `list-rules` tests fail without one), and `node core/reference/engine/engine-descriptions.mts --write` refreshes
+the texts; a test fails when they drift from the reference. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
 <file>` the rules of that file. `--rules` on a Java run takes these names: an Error Prone check, a SpotBugs pattern or
 an XPath rule runs its group narrowed to the names given, a group named whole runs whole, and a name that is no rule
 exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
