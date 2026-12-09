@@ -3711,6 +3711,81 @@ return //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][
       </property>
     </properties>
   </rule>
+  <rule name="ParallelStreamBlockingIo" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This lambda runs in a parallel stream and waits on the network: an HTTP request, a JDBC statement, a repository, an EntityManager or a JDBC template. A parallel stream runs on the common fork-join pool, which has one thread per core less one and is shared by every parallel stream and every CompletableFuture without an executor in the JVM, so while these calls wait, all of that other work waits too, and the calls themselves run only a few at a time. Run the calls on an executor sized for waiting (CompletableFuture.supplyAsync(() -&gt; client.fetch(id), ioExecutor) for each item, then join them all), use one batched call (findAllById, a single query with in (...)), or run the stream sequentially. An exception fits code that owns the whole process, such as a command line tool.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $spine := function($stage) {
+      $stage/*[1]/descendant-or-self::MethodCall
+        [empty(ancestor::ArgumentList intersect $stage/*[1]/descendant::ArgumentList)]
+    },
+    $parallelChain := function($stage) {
+      let $all := $spine($stage),
+          $par := ($all[@MethodName = ('parallelStream', 'parallel')][ArgumentList/@Size = 0])[1],
+          $chain := $all[. is $par or exists(descendant::MethodCall intersect $par)]
+      return exists($par)
+         and exists($par/*[1][pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.stream.BaseStream')])
+         and empty($chain[not(. is $par)][not(@MethodName = ('map', 'filter', 'peek', 'sorted', 'distinct', 'limit',
+                    'skip', 'mapToInt', 'mapToLong', 'mapToDouble', 'mapToObj', 'boxed', 'flatMap', 'unordered',
+                    'takeWhile', 'dropWhile', 'parallel', 'asLongStream', 'asDoubleStream'))])
+         and empty($chain[@MethodName = 'sequential'][exists(descendant::MethodCall intersect $par)])
+    },
+    $transactional := function($call) {
+      exists($call/ancestor::MethodDeclaration[ModifierList/Annotation
+               [pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]
+             or ancestor::ClassDeclaration[1]/ModifierList/Annotation
+               [pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]])
+    },
+    $receiver := function($call, $type) {
+      exists($call/*[1][not(self::TypeExpression)][pmd-java:typeIs($type)])
+    },
+    $waits := function($call) {
+      exists($call[pmd-java:matchesSig('java.net.http.HttpClient#send(_,_)')])
+      or ($call/@MethodName = ('getInputStream', 'getResponseCode', 'connect')
+          and $receiver($call, 'java.net.HttpURLConnection'))
+      or exists($call[pmd-java:matchesSig('okhttp3.Call#execute()')])
+      or exists($call[pmd-java:matchesSig('javax.sql.DataSource#getConnection()')])
+      or ($call/@MethodName = ('execute', 'executeQuery', 'executeUpdate', 'executeLargeUpdate', 'executeBatch')
+          and $receiver($call, 'java.sql.Statement'))
+      or ($call/@MethodName = ('execute', 'executeOpen')
+          and ($receiver($call, 'org.apache.http.client.HttpClient')
+               or $receiver($call, 'org.apache.hc.client5.http.classic.HttpClient')))
+      or ($call/@MethodName = ('getForObject', 'getForEntity', 'headForHeaders', 'postForLocation', 'postForObject',
+                               'postForEntity', 'put', 'patchForObject', 'delete', 'optionsForAllow', 'exchange',
+                               'execute')
+          and $receiver($call, 'org.springframework.web.client.RestOperations'))
+      or ($call/@MethodName = ('body', 'toEntity', 'toBodilessEntity')
+          and $receiver($call, 'org.springframework.web.client.RestClient.ResponseSpec'))
+      or ($call/@MethodName = ('exchange')
+          and $receiver($call, 'org.springframework.web.client.RestClient.RequestHeadersSpec'))
+      or (not($transactional($call))
+          and (($receiver($call, 'org.springframework.data.repository.Repository')
+                and not($call/@MethodName = ('toString', 'hashCode', 'equals', 'getClass', 'getReferenceById',
+                                             'getById', 'getOne')))
+               or ($call/@MethodName = ('find', 'persist', 'merge', 'remove', 'refresh', 'flush', 'lock')
+                   and ($receiver($call, 'jakarta.persistence.EntityManager')
+                        or $receiver($call, 'javax.persistence.EntityManager')))
+               or ((starts-with($call/@MethodName, 'query') or $call/@MethodName = ('update', 'batchUpdate', 'execute', 'call'))
+                   and ($receiver($call, 'org.springframework.jdbc.core.JdbcOperations')
+                        or $receiver($call, 'org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')))))
+    }
+return
+//MethodCall[$waits(.)]
+  [let $lambda := ancestor::LambdaExpression[1],
+       $stage := $lambda/parent::ArgumentList/parent::MethodCall
+         [@MethodName = ('forEach', 'forEachOrdered', 'map', 'filter', 'peek', 'flatMap', 'mapToInt', 'mapToLong',
+                         'mapToDouble', 'mapToObj', 'anyMatch', 'allMatch', 'noneMatch')]
+   return exists($stage[$parallelChain(.)])
+     and empty(ancestor::ClassBody intersect $lambda/descendant::ClassBody)
+     and empty($stage/ancestor::MethodCall
+                 [*[1][pmd-java:typeIs('java.util.concurrent.ForkJoinPool')]
+                  or ArgumentList/*[pmd-java:typeIs('java.util.concurrent.ForkJoinPool')]])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ParallelStreamInTransaction" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This lambda runs in a parallel stream inside a @Transactional method and calls a repository, an EntityManager or a JDBC template. A transaction is bound to the thread that started it, and a parallel stream runs the lambda on other threads (the common fork-join pool), so each call opens its own transaction or connection, the writes are not rolled back with the method, and a lazy association of an entity from the outer transaction fails to load. Run the stream sequentially (stream() instead of parallelStream()), or read the data first and only compute in the parallel stage. An exception fits a call that is meant to run in its own transaction on purpose.">
     <priority>3</priority>

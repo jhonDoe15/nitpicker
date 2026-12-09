@@ -127,6 +127,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   threads, outside the transaction, so a repository, `EntityManager` or JDBC call in it opens its own transaction
   and lazy associations fail. Use `stream()`, or read first and compute in the parallel stage
   (`pmd/ParallelStreamInTransaction`).
+- Parallel streams and the network: a `parallelStream()` lambda never sends an HTTP request or runs a JDBC
+  statement, repository or `EntityManager` call: it runs on the common fork-join pool that every parallel stream and
+  `CompletableFuture` shares, and the waits stall all of them. Use an executor sized for waiting
+  (`supplyAsync(..., ioExecutor)`, then join), one batched call, or `stream()` (`pmd/ParallelStreamBlockingIo`).
 - Thread pools: never create a fixed pool (`Executors.newFixedThreadPool`) in a local variable and drop it: its
   threads outlive the method and leak on every call. Share one pool (a field or an injected bean), or shut the local one down with
   try-with-resources or `shutdown()` in `finally` (`pmd/LocalExecutorNeverShutDown`).
