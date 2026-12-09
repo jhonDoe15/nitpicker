@@ -13,7 +13,6 @@ const RUNNER_FILES = [
   'languages/typescript/adapters/quality-areas/runners/custom-rules/engine-passes.mjs',
   'languages/typescript/adapters/quality-areas/runners/custom-rules/rule-list.mjs',
   'shared/custom-rules/findings.mjs',
-  'shared/custom-rules/java-rows.mjs',
   'shared/custom-rules/rule-files.mjs',
   'shared/custom-rules/rule-headers.mjs',
   'shared/engine/engine-binary.mjs',

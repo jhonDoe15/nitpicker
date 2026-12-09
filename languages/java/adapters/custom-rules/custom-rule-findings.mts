@@ -54,9 +54,13 @@ export function readCustomRuleFindings({ reportRoot, projectRoot, roots }: Modul
   if (failure !== undefined) {
     return [failed(failure)];
   }
-  const rows = javaReportRows(path.join(reportRoot, CUSTOM_RULES_REPORT)).flatMap((row) =>
-    withProjectPath(row, roots),
-  );
+  let reported: EngineFinding[];
+  try {
+    reported = javaReportRows(path.join(reportRoot, CUSTOM_RULES_REPORT));
+  } catch (error) {
+    return [failed(error instanceof Error ? error.message : String(error))];
+  }
+  const rows = reported.flatMap((row) => withProjectPath(row, roots));
   const rules = listOf(fieldOf(run, 'rules')).map(ruleHeaderOf);
   return customFindings(CUSTOM_RULES_ANALYZER, { root: projectRoot, rows, rules });
 }

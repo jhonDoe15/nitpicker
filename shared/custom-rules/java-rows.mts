@@ -11,7 +11,7 @@ export const UNREAD_JAVA_RULE = '!parse';
 export function javaReportRows(out: string): EngineFinding[] {
   const parsed = parsedJsonc(readFileSync(out, 'utf8'));
   if (parsed.kind !== 'json') {
-    throw new Error(`nitpicker-engine failed on the custom rules: unreadable Java report: ${parsed.reason}`);
+    throw new Error(`unreadable Java report: ${parsed.reason}`);
   }
   const report = javaReport(parsed.value);
   const unread = textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => ({

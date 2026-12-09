@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { runCustomRules } from './custom-rules.mts';
-import { javaRows, typescriptRows, type Pass } from './engine-passes.mts';
-import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
+import { JAVA_RULES_NOT_RUN_RULE, runCustomRules } from './custom-rules.mts';
+import { typescriptRows, type Pass } from './engine-passes.mts';
 import { listRules } from './rule-list.mts';
 
 type Reply = { status?: number; stdout?: string; stderr?: string; out?: unknown };
@@ -86,17 +85,12 @@ describe('running the custom rules through the engine', () => {
     expect(runCustomRules(optionsFor())).toEqual([]);
   });
 
-  it('runs the typescript and java passes and reports the rows of known rules', () => {
-    policy({ sources: ['rules'], languages: ['typescript', 'java'] });
+  it('runs the typescript pass and leaves the java rules to the Java analyzer', () => {
+    policy({ sources: ['rules'], languages: ['typescript', 'java'], javaAnalyzer: true });
     engine({
       check: CHECKED,
       typescript: { out: [['src/a.ts', 'custom/no-eval', 1, 1, 'no eval', 1, 5]] },
-      java: {
-        out: {
-          findings: [{ file: 'src/B.java', rule: 'custom/no-b', line: 1, column: 1, message: 'b' }],
-          syntaxErrorFiles: [],
-        },
-      },
+      java: { status: 3 },
     });
     expect(
       runCustomRules(optionsFor()).map(({ path: file, rule, classification }) => [
@@ -104,20 +98,24 @@ describe('running the custom rules through the engine', () => {
         rule,
         classification,
       ]),
-    ).toEqual([
-      ['src/a.ts', 'custom/no-eval', 'enforceable'],
-      ['src/B.java', 'custom/no-b', 'descriptive'],
-    ]);
+    ).toEqual([['src/a.ts', 'custom/no-eval', 'enforceable']]);
   });
 
-  it('leaves the java rules to the Java analyzer when the policy hands them over', () => {
-    policy({ sources: ['rules'], languages: ['typescript', 'java'], javaAnalyzer: true });
-    engine({
-      check: CHECKED,
-      typescript: { out: [['src/a.ts', 'custom/no-eval', 1, 1, 'no eval', 1, 5]] },
-      java: { status: 3 },
-    });
-    expect(runCustomRules(optionsFor()).map(({ rule }) => rule)).toEqual(['custom/no-eval']);
+  it('notes the java rules that did not run because the project disables the Java analyzer', () => {
+    policy({ sources: ['rules'], languages: ['typescript', 'java'] });
+    engine({ check: CHECKED, typescript: { out: [] }, java: { status: 3 } });
+    expect(runCustomRules(optionsFor())).toEqual([
+      {
+        tool: 'custom-rules',
+        rule: JAVA_RULES_NOT_RUN_RULE,
+        path: '.',
+        identity: JAVA_RULES_NOT_RUN_RULE,
+        message:
+          'The java custom rules (no-b) run in the java analyzer, with the build classpath, and this ' +
+          'project disables it, so they did not run.',
+        classification: 'descriptive',
+      },
+    ]);
   });
 
   it('defaults to the typescript languages and skips a java pass without java rules', () => {
@@ -213,11 +211,8 @@ describe('the engine passes', () => {
     labels: [],
   };
 
-  it('skips both passes without rules', () => {
-    expect([typescriptRows(passFor([]), () => ['src/a.ts']), javaRows(passFor([]))]).toEqual([
-      [],
-      [],
-    ]);
+  it('skips the typescript pass without rules', () => {
+    expect(typescriptRows(passFor([]), () => ['src/a.ts'])).toEqual([]);
   });
 
   it('skips the typescript pass without files', () => {
@@ -229,44 +224,5 @@ describe('the engine passes', () => {
     expect(() => typescriptRows(passFor([RULE]), () => ['src/a.ts'])).toThrow(
       'nitpicker-engine failed on the custom rules: boom',
     );
-  });
-
-  it('fails when the java pass fails or writes an unreadable report', () => {
-    engine({ java: { status: 3, stderr: 'java boom' } });
-    expect(() => javaRows(passFor([RULE]))).toThrow(
-      'nitpicker-engine failed on the custom rules: java boom',
-    );
-    engine({ java: { out: '// {' } });
-    expect(() => javaRows(passFor([RULE]))).toThrow(
-      'nitpicker-engine failed on the custom rules: unreadable Java report: ',
-    );
-  });
-
-  it('replaces the rows of files the java grammar cannot read by one unread row', () => {
-    engine({
-      java: {
-        out: {
-          findings: [
-            { file: 'src/B.java', rule: 'custom/no-eval', line: 1, column: 1, message: 'dropped' },
-            { file: 'src/C.java', rule: 'custom/no-eval', line: 2, column: 3, message: 'kept' },
-          ],
-          syntaxErrorFiles: ['src/B.java'],
-        },
-      },
-    });
-    expect(javaRows(passFor([RULE]))).toEqual([
-      { file: 'src/C.java', rule: 'custom/no-eval', line: 2, column: 3, message: 'kept' },
-      {
-        file: 'src/B.java',
-        rule: UNREAD_JAVA_RULE,
-        line: 1,
-        column: 1,
-        message: 'the Java grammar cannot read the whole file',
-      },
-    ]);
-  });
-
-  it('skips the java pass for a project without java files', () => {
-    expect(javaRows({ ...passFor([RULE]), projectRoot: live })).toEqual([]);
   });
 });

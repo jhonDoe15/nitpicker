@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { javaFiles } from './engine-passes.mts';
 import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
 import { customFindings, FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
 import { problemOf } from './rule-list.mts';
@@ -232,24 +231,4 @@ describe('custom rule findings', () => {
     ).toThrow(/^the engine reported \.\.\/a\.ts, which is outside the project /u);
   });
 
-  it('lists Java sources in build-named packages but not build output above src', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-java-'));
-    roots.push(root);
-    const files = [
-      'src/main/java/com/acme/build/Builder.java',
-      'src/main/java/app/App.java',
-      'build/generated/Gen.java',
-      'target/classes/Out.java',
-      'node_modules/x/src/Y.java',
-      '.idea/Z.java',
-    ];
-    for (const file of files) {
-      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      writeFileSync(path.join(root, file), 'class A {}\n');
-    }
-    expect(javaFiles(root)).toEqual([
-      'src/main/java/app/App.java',
-      'src/main/java/com/acme/build/Builder.java',
-    ]);
-  });
 });

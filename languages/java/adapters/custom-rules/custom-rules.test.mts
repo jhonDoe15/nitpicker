@@ -21,6 +21,8 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const ENGINE_REPORT = { schemaVersion: 1, engine: { name: 'nitpicker-engine', version: '0' }, command: 'java' };
+
 const RULE = { file: 'r/a.yaml', id: 'no-run', language: 'java', severity: 'warning', labels: [] };
 
 function ran(run: unknown, report?: unknown): void {
@@ -40,11 +42,12 @@ describe('the java custom rule findings of a module', () => {
     ran(
       { rules: [RULE] },
       {
+        ...ENGINE_REPORT,
         findings: [
           { ...row, file: path.join(project, 'src/A.java') },
           { ...row, file: path.join(root, 'elsewhere/B.java') },
         ],
-        syntaxErrorFiles: [],
+        handBacks: [],
       },
     );
 
@@ -62,10 +65,20 @@ describe('the java custom rule findings of a module', () => {
   });
 
   it('notes a file the grammar could not read', () => {
-    ran({ rules: [RULE] }, { findings: [], syntaxErrorFiles: [path.join(project, 'src/A.java')] });
+    const unread = { file: path.join(project, 'src/A.java'), rules: ['*'], reason: 'unparsed' };
+    ran({ rules: [RULE] }, { ...ENGINE_REPORT, findings: [], handBacks: [unread] });
 
     expect(read().map(({ rule, path: file }) => [rule, file])).toEqual([
       ['custom-rules/file-not-read', 'src/A.java'],
+    ]);
+  });
+
+  it('reports a report it cannot read as a tool error', () => {
+    ran({ rules: [RULE] });
+    writeFileSync(path.join(reports, CUSTOM_RULES_REPORT), '{"findings": [');
+
+    expect(read().map(({ rule, classification, message }) => [rule, classification, message])).toEqual([
+      [CUSTOM_RULES_FAILED_RULE, 'tool-error', expect.stringContaining('unreadable Java report: ')],
     ]);
   });
 

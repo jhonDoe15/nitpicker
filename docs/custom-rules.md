@@ -87,9 +87,10 @@ give the rule a `kind`, such as `CallExpression`, to report each use once.
 annotation. All three take fully qualified names (`Date` alone is refused) and use the engine's type resolver, so a local
 class called `Date` or another `Transactional` does not match. With the `java` preset, the Java
 analyzer runs Java rules in each module's lint step, on the module's hand-written sources and with
-its compile classpath, so `subtypeOf` sees what a library class extends or implements. Only when the
-project disables the `java` analyzer does the `custom-rules` analyzer run them itself, with the
-JDK's classes and the project's sources alone. Custom TypeScript rules run without the compiler's
+its compile classpath, so `subtypeOf` sees what a library class extends or implements. Their
+findings then go through the same filters as the other Java analyzers': the policy's `exclude`
+globs and the skipping of generated sources. A project that disables the `java` analyzer gets a
+note that its Java rules did not run. Custom TypeScript rules run without the compiler's
 types, so they have no `type`.
 
 ## Kinds and fields
