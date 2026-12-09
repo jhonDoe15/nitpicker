@@ -1,0 +1,68 @@
+# Rule plugin interface 1.0
+
+A rule plugin is a WebAssembly module that holds the logic of one custom rule: counting, loops over siblings or
+members, arithmetic, anything the declarative rule format leaves out on purpose. The rule file still decides which
+nodes the plugin is offered (its `match`); the plugin decides which of them to report. This page is the contract
+between the engine and a plugin. The interface itself, with a line on each function, is
+[`engine/wit/rule.wit`](../engine/wit/rule.wit); the choices and measurements behind it are recorded in
+[#3366](https://github.com/jhonDoe15/nitpicker/issues/3366).
+
+## What a plugin is
+
+- A **core WebAssembly module** in the form `wit-bindgen` produces for `rule.wit`'s `plugin` world before any
+  component wrapping: host calls and the export use the component model's canonical ABI, lowered to core
+  functions. This is tested with Rust (`wit_bindgen::generate!`, `cargo build --target wasm32-unknown-unknown`);
+  see `engine/tests/fixtures/plugins/`. Components (`wasm-tools component new` output) and toolchains that only
+  emit components or WASI programs are not accepted in 1.0.
+- It **imports** only functions of the interface, from modules named `nitpicker:rule/<interface>@<version>`
+  (`tree`, `source`, `typescript`, `java`). Any other import, WASI included, is refused at load, so a plugin has
+  no files, network, clock, randomness or environment.
+- It **exports** `memory`, `cabi_realloc` and `nitpicker:rule/rule@<version>#check`; `cabi_post_` followed by that
+  name, if present, is called after the engine has read the result. `cabi_realloc` may not call the host.
+
+## Versions
+
+The version is in every import module and in the export name, as `wit-bindgen` writes them. The engine refuses a
+plugin built for another major version, naming both versions. A plugin built for a newer minor version loads as
+long as it only calls functions this engine has; otherwise the load error names the first missing function. Within
+a major version functions are only added, never changed or removed.
+
+## Calls
+
+For each node the rule's `match` accepts, the engine calls `check(node)`. The plugin walks the file through the
+host functions and returns either a list of reports, each a node (where the finding goes) and named captures that
+fill `$NAME` in the rule's message, or an error text, which stops the plugin on that file.
+
+- A **node** is a handle naming one node of the file being checked. The same node has the same handle during one
+  call, so handles compare with `==`. A handle kept from an earlier call means nothing. A handle that names no node
+  of the file, in a host call or in a report, stops the plugin on that file.
+- A **name** is a number for a kind, field or attribute name (`name-of`). The same text gives the same number for
+  the life of an instance, so a plugin may look names up once and keep them.
+- Kinds, fields and attributes are those a YAML rule uses and `nitpicker-engine tree <file>` prints: the
+  typescript-eslint ESTree shape for TypeScript and JavaScript (`child` and `field` read node fields, `attribute`
+  reads scalar fields such as `operator` or `computed`), and PMD 7's Java tree for Java (no fields; `attribute`
+  reads PMD attributes such as `Name` or `Static`). `children` and the sibling functions go in source order.
+- `place` gives byte offsets, and lines and columns from 1 with columns in UTF-16 units, as custom rule findings
+  give them.
+- `typescript.imported-as` and `typescript.declaration` give the answers the `imports:` matcher uses: the module
+  and exported name a node stands for, and the first declaration an identifier refers to.
+- `java.type-is`, `java.subtype-of` and `java.annotated` give the answers of `type:`, `subtypeOf:` and
+  `annotated:`, with `unknown` where the engine does not know the node's type or an annotation's type. On a
+  TypeScript or JavaScript file they answer `unknown`.
+- `source.capture` gives the nodes a `$NAME` metavariable of the rule's `match` captured on the node being checked.
+
+## What a plugin cannot do
+
+It cannot change the file, report on another file, or see another file. The engine may reuse an instance for many
+files on one thread and starts a new one after a plugin stops, so a plugin must not let one call's result depend
+on an earlier call; caching name numbers is fine. One call returns at most 10,000 reports and 1 MiB of capture
+text, and a string passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are outside
+1.0.
+
+## Engine side
+
+The engine runs plugins on [wasmi](https://github.com/wasmi-labs/wasmi) (MIT or Apache-2.0), an interpreter with
+no per-platform code generator, so a plugin runs the same on every target the engine ships for. In the measurements
+recorded in #3366, it compiled the 19 KB example plugin in about half a millisecond and added about 1.3 MB to a
+stripped release binary; Cranelift-based wasmtime ran host calls about twice as fast but took 20 to 30 ms to
+compile the same plugin and added about 10 MB.

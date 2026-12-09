@@ -78,6 +78,11 @@ impl View {
         Node { view: self, index: 0 }
     }
 
+    /// How many nodes the table holds, typed or not: every index below it is a node.
+    pub fn size(&self) -> u32 {
+        self.table.nodes.len() as u32
+    }
+
     pub fn at(&self, index: u32) -> Node<'_> {
         Node { view: self, index }
     }

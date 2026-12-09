@@ -77,13 +77,18 @@ fn aliased(scopes: &Scopes, declarator: Node, name: Node, depth: usize) -> Optio
     resolve(scopes, declarator.node("init")?, depth + 1)
 }
 
-/// Whether the node stands for `name` of `module`, or for anything of it when no name is given; a call, `new` or
-/// tagged template stands for what it calls.
-pub fn matches(scopes: &Scopes, node: Node, module: &str, name: Option<&str>) -> bool {
+/// The module and exported name the node stands for, if it stands for one; a call, `new` or tagged template
+/// stands for what it calls.
+pub fn stands_for(scopes: &Scopes, node: Node) -> Option<(String, String)> {
     let callee = match node.kind() {
         "CallExpression" | "NewExpression" => node.node("callee"),
         "TaggedTemplateExpression" => node.node("tag"),
         _ => Some(node),
     };
-    callee.and_then(|callee| resolve(scopes, callee, 0)).is_some_and(|(found, exported)| found == module && name.is_none_or(|name| name == exported))
+    resolve(scopes, callee?, 0)
+}
+
+/// Whether the node stands for `name` of `module`, or for anything of it when no name is given.
+pub fn matches(scopes: &Scopes, node: Node, module: &str, name: Option<&str>) -> bool {
+    stands_for(scopes, node).is_some_and(|(found, exported)| found == module && name.is_none_or(|name| name == exported))
 }

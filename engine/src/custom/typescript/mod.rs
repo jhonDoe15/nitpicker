@@ -1,7 +1,7 @@
 //! Custom rules for TypeScript and JavaScript, run in the `typescript-lint` file pass on the ESTree view the ported
 //! rules share: compiled once, indexed by the kind of node each rule can match, and walked once per file.
 mod eval;
-mod imports;
+pub(crate) mod imports;
 mod pattern;
 
 use super::language::Language;

@@ -74,6 +74,8 @@ nitpicker-engine effects <request.json> | effects --input <input.txt> --output <
     public("spring-arch", "Spring architecture rules on class files", "\
 nitpicker-engine spring-arch <output.json> <main class folders> <unit test class folders> [<other test class folders>]
   --classpath <file or list>  --roles <file>"),
+    internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
+nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
     internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
