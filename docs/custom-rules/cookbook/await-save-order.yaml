@@ -1,0 +1,20 @@
+id: await-save-order
+language: typescript
+message: 'saveOrder(...) returns a promise that nobody waits for; await it or return it.'
+labels: [reliability]
+match:
+  kind: CallExpression
+  imports: { module: ./orders, name: saveOrder }
+  not:
+    inside:
+      any:
+        - kind: AwaitExpression
+        - kind: ReturnStatement
+        - kind: ArrowFunctionExpression
+      stopBy: neighbor
+examples:
+  invalid:
+    - "import { saveOrder } from './orders';\nexport async function place(order: object) {\n  /*^*/saveOrder(order);\n}"
+  valid:
+    - "import { saveOrder } from './orders';\nexport async function place(order: object) {\n  await saveOrder(order);\n}"
+    - "import { saveOrder } from './orders';\nexport function place(order: object) {\n  return saveOrder(order);\n}"

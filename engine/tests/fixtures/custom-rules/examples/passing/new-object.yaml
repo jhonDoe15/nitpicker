@@ -1,0 +1,13 @@
+id: new-object
+language: java
+message: "creates a bare Object"
+match:
+  kind: ConstructorCall
+  has:
+    kind: ClassType
+    regex: "^Object$"
+examples:
+  invalid:
+    - "/*^*/new Object();"
+  valid:
+    - "Object o = null;"

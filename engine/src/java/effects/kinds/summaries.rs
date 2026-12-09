@@ -39,8 +39,10 @@ impl Sum {
     }
 }
 
-/// `Summaries.Classifier`: what a call does by itself, or `None` to ask the summaries of its target.
-pub type Classifier = Box<dyn Fn(&Program, &Call) -> Option<Sum>>;
+/// `Summaries.Classifier`: what a call does by itself, or `None` to ask the summaries of its target. It gets the
+/// summaries it classifies for, as a classifier may ask them about other methods;
+/// most ignore them.
+pub type Classifier = Box<dyn Fn(&Program, &Summaries, &Call) -> Option<Sum>>;
 
 /// What a call resolved to this round: the summary of a method with a body is seen live, as it grows.
 #[derive(Clone)]
@@ -93,7 +95,7 @@ pub fn label(owner: &str, name: &str, desc: &str) -> String {
     format!("{simple}.{}()", name.strip_suffix("$default").unwrap_or(name))
 }
 
-fn by_kind(program: &Program, call: &Call) -> Option<Sum> {
+fn by_kind(program: &Program, _summaries: &Summaries, call: &Call) -> Option<Sum> {
     let target = &call.target;
     let kind = program.kinds.direct(&target.owner, &target.name, &target.desc)?;
     Some(Sum(vec![(kind.to_string(), Rc::new(vec![label(&target.owner, &target.name, &target.desc)]))]))
@@ -150,7 +152,7 @@ impl Summaries {
 
     /// `Summaries.at`: the kinds a call reaches and the path to each, the call first.
     pub fn at(&self, program: &Program, call: &Call) -> Sum {
-        if let Some(direct) = (self.classifier)(program, call) {
+        if let Some(direct) = (self.classifier)(program, self, call) {
             return direct;
         }
         let target = &call.target;

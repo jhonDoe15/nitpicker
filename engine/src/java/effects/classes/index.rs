@@ -10,7 +10,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub const ACC_PUBLIC: u32 = 0x0001;
+pub const ACC_PRIVATE: u32 = 0x0002;
 pub const ACC_FINAL: u32 = 0x0010;
+pub const ACC_SYNCHRONIZED: u32 = 0x0020;
 pub const ACC_BRIDGE: u32 = 0x0040;
 pub const ACC_INTERFACE: u32 = 0x0200;
 pub const ACC_ABSTRACT: u32 = 0x0400;

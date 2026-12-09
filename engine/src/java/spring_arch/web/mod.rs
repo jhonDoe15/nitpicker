@@ -8,6 +8,8 @@ mod types;
 mod untyped;
 mod unmapped;
 
+pub(super) use bodies::declared_methods;
+
 use super::layers::Roles;
 use super::{Classes, Found};
 

@@ -20,16 +20,24 @@
 //!   subroutines, so it gives no rows; ASM analyses it;
 //! - a `.jar` that is no zip archive holds no classes here; the Java pass stops without a report;
 //! - an accumulator's name is cut at its first `$`; the Java pass keeps what follows a line break after it.
+//! - a `return` of an object that no path reaches (no frame) gives no producers to `AsyncMethodDoesBlockingWork` and
+//!   to the idempotency test of `RetryWithoutIdempotency`, where the Java pass stops with an exception.
 mod batch;
 pub mod classes;
 mod dump;
 pub mod flow;
 pub mod frames;
+mod futures;
+mod jobs;
 pub mod kinds;
 mod memo;
+mod races;
 mod report;
 mod request;
+mod retries;
 mod rules;
+pub mod scopes;
+mod writes;
 
 use classes::index::ClassIndex;
 use classes::path::ClassPath;

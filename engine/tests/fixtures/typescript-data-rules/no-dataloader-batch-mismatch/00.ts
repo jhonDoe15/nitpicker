@@ -1,0 +1,2 @@
+import DataLoader from 'dataloader';
+new DataLoader(async (keys) => { const unique = [...new Set(keys)]; if (unique.length === 0) { return []; } const byId = await load(unique); return keys.map((key) => byId.get(key) ?? null); });

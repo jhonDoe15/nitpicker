@@ -2,10 +2,10 @@
 //! `require-tree-sitter-error-check` (a walk over children without a check for parser error nodes). Here: which
 //! module a statement loads and which grammar packages a module source or a `.wasm` name points to.
 mod error_check;
-mod grammar;
-mod json;
+pub(crate) mod grammar;
+pub(crate) mod json;
 mod narrowing;
-mod unknown_field;
+pub(crate) mod unknown_field;
 
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;

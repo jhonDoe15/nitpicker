@@ -15,13 +15,19 @@ type Fields = Readonly<Record<string, unknown>>;
 export function withDetectedScopes(
   policy: HeadPolicyFile,
   projectRoot: string,
-  customRules: readonly string[] | undefined,
+  {
+    customRules,
+    preset,
+  }: {
+    readonly customRules?: readonly string[] | undefined;
+    readonly preset?: string | undefined;
+  },
 ): Fields {
   const generatedFiles = markedGeneratedFiles(projectRoot);
   return {
     generatedFiles,
     ...detectedScopes({ ...policy, generatedFiles }, projectRoot),
-    ...customRulesFact(projectRoot, customRules),
+    ...customRulesFact(projectRoot, customRules, preset),
   };
 }
 

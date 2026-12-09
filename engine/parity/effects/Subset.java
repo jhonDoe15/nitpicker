@@ -19,9 +19,17 @@ import nitpicker.effects.flow.Lambdas;
 import nitpicker.effects.flow.Loop;
 import nitpicker.effects.flow.MethodFlow;
 import nitpicker.effects.flow.Program;
+import nitpicker.effects.futures.AsyncBlocking;
+import nitpicker.effects.jobs.JobLoops;
 import nitpicker.effects.kinds.Summaries;
+import nitpicker.effects.races.CheckThenWrite;
+import nitpicker.effects.retries.StaleRetry;
 import nitpicker.effects.rules.AccumulatorCopy;
+import nitpicker.effects.rules.DualWrite;
+import nitpicker.effects.rules.HeldScope;
 import nitpicker.effects.rules.LoopIo;
+import nitpicker.effects.rules.RetryWrite;
+import nitpicker.effects.scopes.Scopes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.analysis.SourceValue;
@@ -77,12 +85,20 @@ public final class Subset {
       }
       Budget.begin(seconds);
       Program program = new Program(index);
+      new CheckThenWrite(program, report).run();
       Summaries summaries = new Summaries(program);
       summaries.compute();
       program.io((flow, at) -> flow.insns[at] instanceof MethodInsnNode call
           && summaries.kind(call.owner, call.name, call.desc) != null);
       new LoopIo(program, summaries, report).run();
       new AccumulatorCopy(program, report).run();
+      Scopes scopes = new Scopes(program);
+      new HeldScope(program, summaries, scopes, report).run();
+      new RetryWrite(program, scopes, report).run();
+      new DualWrite(program, report).run();
+      new StaleRetry(program, summaries, report).run();
+      new AsyncBlocking(program, summaries, report).run();
+      new JobLoops(program, summaries, report).run();
       report.unreadableLibraries(index.unreadable());
       int[] supertypes = index.supertypeCoverage();
       report.note("unresolved", Map.of("supertypes", supertypes[0], "total", supertypes[1]));

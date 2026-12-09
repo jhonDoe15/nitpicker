@@ -1,5 +1,5 @@
 {
- "classes": 5,
+ "classes": 6,
  "skipped": 0,
  "unreadableLibraries": 0,
  "unresolved": {
@@ -7,10 +7,20 @@
   "supertypes": 0
  },
  "degraded": {
-  "timeBudgetExceeded": false,
-  "oversizedMethods": 0
+  "oversizedMethods": 0,
+  "timeBudgetExceeded": false
  },
  "covered": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
   {
    "rule": "IoCallInLoop",
    "className": "shop.Orders",
@@ -113,6 +123,45 @@
   }
  ],
  "violations": [
+  {
+   "rule": "CheckThenWriteWithoutLock",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 32,
+   "firstLine": 32,
+   "method": "Held.open",
+   "detail": "Held.open|OrderRepository.findById()|OrderRepository.save()",
+   "read": "OrderRepository.findById()",
+   "write": "OrderRepository.save()"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.save()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.save()"
+   ]
+  },
   {
    "rule": "IoCallInLoop",
    "className": "shop.Orders",
@@ -277,6 +326,131 @@
    "detail": "Copies.reduced|sum",
    "variable": "sum",
    "form": "reduce"
+  },
+  {
+   "rule": "RemoteCallInTransaction",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 39,
+   "firstLine": 39,
+   "method": "Held.confirm",
+   "detail": "Held.confirm|@Transactional|RestOperations.getForObject()",
+   "scope": "@Transactional",
+   "holder": "Held.confirm",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "RemoteCallUnderLock",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 45,
+   "firstLine": 45,
+   "method": "Held.locked",
+   "detail": "Held.locked|ReentrantLock.lock()|RestOperations.getForObject()",
+   "scope": "ReentrantLock.lock()",
+   "holder": "Held.locked",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "RetryWithoutIdempotency",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 54,
+   "firstLine": 54,
+   "method": "Held.resend",
+   "detail": "Held.resend|@Retryable|KafkaOperations.send()",
+   "scope": "@Retryable",
+   "holder": "Held.resend",
+   "write": "message",
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "DualWriteWithoutOutbox",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 54,
+   "firstLine": 54,
+   "method": "Held.resend",
+   "detail": "Held.resend|OrderRepository.save()|KafkaOperations.send()",
+   "form": "inline",
+   "write": [
+    "OrderRepository.save()"
+   ],
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "DualWriteWithoutOutbox",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 83,
+   "firstLine": 83,
+   "method": "Orders.batched",
+   "detail": "Orders.batched|OrderRepository.saveAll()|KafkaOperations.send()",
+   "form": "inline",
+   "write": [
+    "OrderRepository.saveAll()"
+   ],
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "RetryWithStaleObject",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 53,
+   "firstLine": 53,
+   "method": "Held.resend",
+   "detail": "Held.resend|@Retryable|order",
+   "scope": "@Retryable",
+   "object": "order",
+   "write": "OrderRepository.save()"
+  },
+  {
+   "rule": "AsyncMethodDoesBlockingWork",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 58,
+   "firstLine": 58,
+   "method": "Held.later",
+   "detail": "Held.later|OrderRepository.findById()",
+   "wrapper": "CompletableFuture.completedFuture()",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "WaitOnAsyncTwin",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 70,
+   "firstLine": 70,
+   "method": "Held.waits",
+   "detail": "Held.waits|shop/Held.findAsync",
+   "async": "Held.findAsync()",
+   "sync": "find()"
+  },
+  {
+   "rule": "JobLoopWithoutItemIsolation",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.findById()",
+   "job": "@Scheduled",
+   "kind": "database",
+   "path": [
+    "OrderRepository.findById()"
+   ]
   }
  ]
 }

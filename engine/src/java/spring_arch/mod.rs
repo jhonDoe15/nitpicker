@@ -3,12 +3,13 @@
 //! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
 //!
 //! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`),
-//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules (`web/`) and the test rules (`tests.rs`, on the
+//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules (`web/`), the bean scope rule (`beans/`) and the test rules (`tests.rs`, on the
 //! classes of the test directories). Nothing calls the subcommand: the Gradle and Maven steps still run ArchUnit.
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
 //! class path (the Gradle step puts the test classes on it).
+mod beans;
 mod contracts;
 mod ddd;
 mod layers;
@@ -178,6 +179,7 @@ pub fn run(args: &[String]) {
     if classes.index.has(SPRING_CONTEXT) {
         layers::check(&classes, &roles, &mut found);
         web::check(&classes, &roles, &mut found);
+        beans::check(&classes, &mut found);
         tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
     }
     ddd::check(&classes, &mut found);
