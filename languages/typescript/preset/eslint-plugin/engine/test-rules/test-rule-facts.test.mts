@@ -112,4 +112,14 @@ describe('facts of the test rules on the engine', () => {
       timeout: '10000',
     });
   });
+
+  it('passes the stub options of fake-timers-require-restore on', () => {
+    expect(
+      factsOf('fake-timers-require-restore', '/project/a.test.ts', [{ globals: true }]),
+    ).toEqual({ globals: 'true', envs: 'false' });
+    expect(factsOf('fake-timers-require-restore', '/project/a.test.ts')).toEqual({
+      globals: 'false',
+      envs: 'false',
+    });
+  });
 });

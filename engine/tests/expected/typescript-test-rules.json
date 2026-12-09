@@ -81,6 +81,336 @@
   21
  ],
  [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { jest.useRealTimers(); });`.",
+  13,
+  25
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { mock.timers.reset(); });`, or enable them on the test context (`t.mock.timers.enable()`), which resets when the test ends.",
+  17,
+  49
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  21,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
+  21,
+  40
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  8,
+  23
+ ],
+ [
+  "fake-timers-require-restore/hooks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  27
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  13,
+  36,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  14,
+  5,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  14,
+  31,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  7,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  10,
+  27
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  7,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`. With user-event, create the user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` or its clicks wait forever.",
+  6,
+  49
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  10,
+  43
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  15,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  15,
+  35
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  16,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  16,
+  37
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "This cookie stays for the tests that follow, so they pass or fail depending on the order they run in. Expire it after each test (`afterEach(() => { document.cookie = 'session=; max-age=0'; })`), or save `document.cookie` and put it back in `afterEach` or `finally`.",
+  17,
+  34
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  18,
+  5,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  18,
+  26
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  5,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  29
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  7,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  7,
+  61
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  8,
+  25
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  9,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  9,
+  63
+ ],
+ [
+  "no-unowned-async-assertion/37.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   110,
+   110,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-unowned-async-assertion/38.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   80,
+   80,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  30,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  48
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  29,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  51
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  53,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  77
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  61,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  2,
+  82
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/03.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  50,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  2,
+  68
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/04.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  37
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  48,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  66
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  67,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  85
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/07.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  10,
+  23
+ ],
+ [
   "no-assertion-in-loop/01.ts",
   "nitpicker/no-assertion-in-loop",
   1,

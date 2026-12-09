@@ -44,6 +44,15 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       }),
     },
   ],
+  [
+    'fake-timers-require-restore',
+    {
+      facts: (_filename, options) => ({
+        globals: String(Reflect.get(Object(options[0]), 'globals') === true),
+        envs: String(Reflect.get(Object(options[0]), 'envs') === true),
+      }),
+    },
+  ],
   ['no-first-test-charged-setup', { facts: runnerWords('sharedSetupHook') }],
   ['no-fixed-port-in-tests', {}],
   ['no-float-equality-in-tests', {}],

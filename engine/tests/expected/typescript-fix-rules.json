@@ -111,6 +111,156 @@
   ]
  ],
  [
+  "fake-timers-require-restore/accents.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  23,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  41,
+  null,
+  [
+   92,
+   92,
+   "\n\n                      afterEach(() => {\n                        vi.useRealTimers();\n                      });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/accents.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  5,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  5,
+  26,
+  null,
+  [
+   146,
+   146,
+   "\n\n    afterEach(() => {\n      vi.unstubAllGlobals();\n    });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/crlf.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  4,
+  23,
+  null,
+  [
+   102,
+   102,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  11,
+  21
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  15,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  15,
+  21
+ ],
+ [
+  "fake-timers-require-restore/own-hook.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  21,
+  null,
+  [
+   147,
+   147,
+   "\n\n  afterEach(() => {\n    vi.useRealTimers();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  12,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  12,
+  23
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  19,
+  null,
+  [
+   74,
+   74,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  29
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  7,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  7,
+  29,
+  null,
+  [
+   161,
+   161,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  8,
+  27
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  9,
+  3,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  9,
+  34,
+  null,
+  [
+   224,
+   224,
+   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
   "bounded-container-teardown/declared.test.ts",
   "nitpicker/no-comments",
   16,
