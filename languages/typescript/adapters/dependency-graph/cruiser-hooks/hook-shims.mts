@@ -13,6 +13,7 @@ type Shim = {
 const MERGE_MANIFESTS = 'merge-manifests';
 const ENGINE_HOOKS = '../engine-extract/engine-hooks';
 const ENGINE_MODULES = '../engine-modules/module-walk';
+const ENGINE_RULES = '../engine-rules/analyze-modules';
 const ORIGINAL_NAMESPACE = '* as original';
 const DEFAULT_ORIGINAL = 'original';
 
@@ -116,6 +117,15 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
         '  { gather, getDependencies, resolve, clearCaches, environment: process.env,',
         '    plugAndPlay: process.versions.pnp !== undefined });',
       ].join('\n'),
+    },
+  ],
+  [
+    'analyze-modules',
+    {
+      module: ENGINE_RULES,
+      original: DEFAULT_ORIGINAL,
+      imports: 'withEngineAnalysis',
+      body: 'export default withEngineAnalysis(original, process.env);',
     },
   ],
 ]);

@@ -16,6 +16,7 @@ const REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['extract/resolve/resolve-cjs.mjs ./resolve.mjs', 'resolve'],
   ['extract/extract-dependencies.mjs ./acorn/extract.mjs', 'acorn-extract'],
   ['main/cruise.mjs #extract/index.mjs', 'extract-index'],
+  ['analyze/index.mjs ./analyze-modules.mjs', 'analyze-modules'],
 ]);
 
 function replacementFor(specifier: string, parentUrl: string | undefined): string | undefined {
