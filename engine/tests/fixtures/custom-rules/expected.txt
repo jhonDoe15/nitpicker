@@ -18,11 +18,12 @@ tests/fixtures/custom-rules/broken/semantic-java.yaml:6:7: `imports` is for type
 tests/fixtures/custom-rules/broken/semantic-java.yaml:7:13: `type` is a fully qualified name like `java.util.Date`, not `java.util.List<String>`
 tests/fixtures/custom-rules/broken/semantic-java.yaml:8:18: `subtypeOf` is a fully qualified name like `java.util.Date`, not ``
 tests/fixtures/custom-rules/broken/semantic-java.yaml:9:18: `annotated` is a fully qualified name like `java.util.Date`, not `Transactional`
-tests/fixtures/custom-rules/broken/semantic-typescript.yaml:6:7: `type` is for java rules only: custom typescript and javascript rules run without the compiler's types
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:6:13: `type` of a typescript rule is a type's name like `Promise`, not `Promise<string>`
 tests/fixtures/custom-rules/broken/semantic-typescript.yaml:7:7: `annotated` is for java rules only
 tests/fixtures/custom-rules/broken/semantic-typescript.yaml:8:18: `imports` needs `module`, the module specifier as the import writes it
 tests/fixtures/custom-rules/broken/semantic-typescript.yaml:9:33: unknown key `nam` in `imports`; use module, name
 tests/fixtures/custom-rules/broken/semantic-typescript.yaml:10:16: `imports` is a map with `module` and an optional `name`, not a text
+tests/fixtures/custom-rules/broken/type-in-javascript.yaml:5:3: `subtypeOf` is for typescript and java rules: javascript rules run without the compiler's types
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:1:5: `id` must be a text, not a number (quote it to make it a text)
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:3:10: `message` must be a text, not true or false (quote it to make it a text)
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:4:23: `labels` must be a text, not a number (quote it to make it a text)

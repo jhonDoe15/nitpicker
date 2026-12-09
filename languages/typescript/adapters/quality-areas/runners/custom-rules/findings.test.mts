@@ -21,6 +21,7 @@ const NO_EVAL: RuleHeader = {
   language: 'typescript',
   severity: 'error',
   labels: ['security'],
+  types: false,
 };
 const NO_DEBUGGER: RuleHeader = {
   file: 'r/b.yaml',
@@ -28,6 +29,7 @@ const NO_DEBUGGER: RuleHeader = {
   language: 'typescript',
   severity: 'warning',
   labels: [],
+  types: false,
 };
 const RULES: readonly RuleHeader[] = [NO_EVAL, NO_DEBUGGER];
 
@@ -129,6 +131,7 @@ describe('custom rule findings', () => {
       { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
       { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
       { file: 'B.java', rule: '!custom/no-eval', line: 0, column: 0, message: 'no such function' },
+      { file: 'c.ts', rule: '!types', line: 1, column: 1, message: 'no compiler' },
     ]);
 
     expect(
@@ -150,6 +153,14 @@ describe('custom rule findings', () => {
         'B.java',
         'descriptive',
         'custom/no-eval did not run on this file (no such function); the other files were checked.',
+      ],
+      [
+        FILE_NOT_READ_RULE,
+        'c.ts',
+        'descriptive',
+        'The custom rules that ask for types did not run on this file, which needs the TypeScript 7 ' +
+          "compiler and a tsconfig.json at the project's root that includes the file (no compiler); " +
+          'the other files were checked.',
       ],
     ]);
   });

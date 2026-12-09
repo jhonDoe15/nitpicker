@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const behavior = JSON.parse(fs.readFileSync(path.join(__dirname, 'behavior.json'), 'utf8'));
 const args = process.argv.slice(2);
+fs.appendFileSync(path.join(__dirname, 'calls.txt'), args.join(' ') + '\\n');
 const key = { 'check-rules': 'check', 'test-rules': 'test', 'typescript-lint': 'typescript' }[args[0]] ?? 'java';
 const reply = behavior[key] ?? {};
 if (reply.out !== undefined) {
@@ -49,6 +50,11 @@ afterAll(() => {
 
 function engine(behavior: Behavior): void {
   writeFileSync(path.join(stubDirectory, 'behavior.json'), JSON.stringify(behavior));
+  writeFileSync(path.join(stubDirectory, 'calls.txt'), '');
+}
+
+function calls(): string[] {
+  return readFileSync(path.join(stubDirectory, 'calls.txt'), 'utf8').trim().split('\n');
 }
 
 function policy(customRules: unknown): void {
@@ -189,7 +195,16 @@ describe('listing and checking rules', () => {
 
   it('returns the rules when their examples hold', () => {
     engine({ check: { stdout: `${JSON.stringify([TS_RULE])}\n` } });
-    expect(listRules(request)).toEqual([{ ...TS_RULE, labels: [] }]);
+    expect(listRules(request)).toEqual([{ ...TS_RULE, labels: [], types: false }]);
+    expect(calls()[1]).toBe('test-rules rules');
+  });
+
+  it('gives the examples the compiler, for the rules that ask for types', () => {
+    engine({ check: { stdout: `${JSON.stringify([{ ...TS_RULE, types: true }])}\n` } });
+    expect(listRules({ ...request, compiler: '/tsc' })).toEqual([
+      { ...TS_RULE, labels: [], types: true },
+    ]);
+    expect(calls()[1]).toBe('test-rules --compiler /tsc rules');
   });
 });
 
@@ -209,10 +224,21 @@ describe('the engine passes', () => {
     language: 'typescript',
     severity: 'error',
     labels: [],
+    types: false,
   };
 
   it('skips the typescript pass without rules', () => {
     expect(typescriptRows(passFor([]), () => ['src/a.ts'])).toEqual([]);
+  });
+
+  it('gives the typescript pass the compiler only when a rule asks for types', () => {
+    const types = { compiler: '/tsc', project: path.join(project, 'tsconfig.json') };
+    engine({ typescript: { out: [] } });
+    typescriptRows({ ...passFor([RULE]), types }, () => ['src/a.ts']);
+    expect(calls()[0]).not.toContain('--compiler');
+    engine({ typescript: { out: [] } });
+    typescriptRows({ ...passFor([{ ...RULE, types: true }]), types }, () => ['src/a.ts']);
+    expect(calls()[0]).toContain(`--compiler /tsc --project ${types.project}`);
   });
 
   it('skips the typescript pass without files', () => {

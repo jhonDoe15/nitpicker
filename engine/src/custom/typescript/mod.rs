@@ -3,6 +3,7 @@
 mod eval;
 pub(crate) mod imports;
 mod pattern;
+mod types;
 
 use super::language::Language;
 use super::matcher::{self, Matcher, Relation};
@@ -23,6 +24,7 @@ pub enum M {
     Not(Box<M>),
     Ref(usize),
     Imports(String, Option<String>),
+    Type(String, bool),
 }
 
 pub enum Stop {
@@ -34,6 +36,8 @@ pub enum Stop {
 pub struct Compiled {
     pub id: String,
     typed: bool,
+    /// Whether the rule asks for types, so that it runs in the typed pass and not in the untyped one.
+    needs_types: bool,
     message: String,
     matcher: M,
     define: Vec<M>,
@@ -62,7 +66,8 @@ fn convert(matcher: Matcher, names: &[String], typed: bool) -> M {
             M::Pattern(view, root)
         }
         Matcher::Imports { module, name } => M::Imports(module, name),
-        Matcher::XPath(_) | Matcher::Type { .. } | Matcher::Annotated(_) => unreachable!("refused for TypeScript when the rule was read"),
+        Matcher::Type { name, exact } => M::Type(name, exact),
+        Matcher::XPath(_) | Matcher::Annotated(_) => unreachable!("refused for TypeScript when the rule was read"),
         Matcher::Relation(relation, related) => {
             let related = *related;
             let stop = match related.stop {
@@ -93,12 +98,14 @@ fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
 
 fn compile(rule: Rule) -> Compiled {
     let typed = rule.language == Language::TypeScript;
+    let needs_types = rule.needs_types();
     let names: Vec<String> = rule.define.iter().map(|(name, _)| name.clone()).collect();
     let define = rule.define.into_iter().map(|(_, matcher)| convert(matcher, &names, typed)).collect();
     let constraints = rule.constraints.into_iter().map(|(name, matcher)| (name, convert(matcher, &names, typed))).collect();
     Compiled {
         id: format!("custom/{}", rule.id),
         typed,
+        needs_types,
         message: rule.message,
         matcher: convert(rule.matcher, &names, typed),
         define,
@@ -137,23 +144,31 @@ fn file(path: &str, display: &str) -> (bool, String) {
     (typescript, display.trim_start_matches("./").to_string())
 }
 
-fn applies(rule: &Compiled, (typescript, display): &(bool, String)) -> bool {
+fn applies(rule: &Compiled, (typescript, display): &(bool, String), typed: bool) -> bool {
     rule.typed == *typescript
+        && rule.needs_types == typed
         && (rule.include.is_empty() || rule.include.iter().any(|pattern| pattern.is_match(display)))
         && !rule.exclude.iter().any(|pattern| pattern.is_match(display))
 }
 
-/// Whether some custom rule runs on this file, so the file needs the ESTree view.
-pub fn wanted(path: &str, display: &str) -> bool {
+/// Whether a custom rule of the untyped pass, or of the typed pass, runs on a file of this path, so the file needs
+/// the ESTree view.
+pub fn targets(path: &str, display: &str, typed: bool) -> bool {
     let file = file(path, display);
-    ACTIVE.get().is_some_and(|active| active.rules.iter().any(|rule| applies(rule, &file)))
+    ACTIVE.get().is_some_and(|active| active.rules.iter().any(|rule| applies(rule, &file, typed)))
+}
+
+/// Whether a custom rule asks for types, so that the typed pass runs.
+pub fn needs_types() -> bool {
+    ACTIVE.get().is_some_and(|active| active.rules.iter().any(|rule| rule.needs_types))
 }
 
 /// Runs every custom rule that applies to the file, in one walk over its nodes.
 pub fn run(context: &mut Context) {
     let (Some(active), Some((view, scopes))) = (ACTIVE.get(), context.estree) else { return };
     let file = file(context.file.path, context.display());
-    let on: Vec<bool> = active.rules.iter().map(|rule| applies(rule, &file)).collect();
+    let typed = context.types.is_some();
+    let on: Vec<bool> = active.rules.iter().map(|rule| applies(rule, &file, typed)).collect();
     if !on.contains(&true) {
         return;
     }
@@ -164,7 +179,7 @@ pub fn run(context: &mut Context) {
         for &index in indexed.iter().chain(&active.anywhere).filter(|index| on[**index]) {
             let rule = &active.rules[index];
             let started = active.stats.as_ref().map(|_| std::time::Instant::now());
-            let found = eval::Eval { rule, text, siblings: &siblings, scopes }.report(node);
+            let found = eval::Eval { rule, text, siblings: &siblings, scopes, types: context.types }.report(node);
             if let (Some(stats), Some(started)) = (&active.stats, started) {
                 stats[index].0.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 stats[index].1.fetch_add(u64::from(found.is_some()), Ordering::Relaxed);

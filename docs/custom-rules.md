@@ -73,13 +73,14 @@ to one line.
 
 `imports: { module: axios, name: create }` matches a name, a member such as `ns.create`, or a call
 or `new` of one, when the file's scopes resolve it to that import: renamed imports, namespace
-imports and `const` aliases are followed, and a parameter or local with the same name does not
-match. A member of a namespace or default import stands for the export of that name, so
-`axios.create()` after `import axios from 'axios'` matches `name: create`. `name: default` is the
-default export, `name: '*'` the namespace, and no `name` takes any export of the module. The module
-is compared as the import writes it. Destructured aliases (`const { create } = axios`), `let` and
-`var` aliases and `require()` calls are not followed. A name, its member and its call all match, so
-give the rule a `kind`, such as `CallExpression`, to report each use once.
+imports, `require()` calls and aliases are followed, and a parameter or local with the same name
+does not match. A member of a namespace or default import stands for the export of that name, so
+`axios.create()` after `import axios from 'axios'` matches `name: create`, and so does `create()`
+after `const { create } = axios`. `name: default` is the default export, `name: '*'` the namespace,
+and no `name` takes any export of the module. `require('axios')` stands for the default export, as
+an ES import of a CommonJS module sees it. An alias is a `const`, or a `let` or `var` that is never
+assigned again. The module is compared as the import writes it. A name, its member and its call all
+match, so give the rule a `kind`, such as `CallExpression`, to report each use once.
 
 `type: java.util.Date` matches a Java node whose static type is exactly that class,
 `subtypeOf: java.util.Collection` one whose type is that class or extends or implements it, and
@@ -90,8 +91,18 @@ analyzer runs Java rules in each module's lint step, on the module's hand-writte
 its compile classpath, so `subtypeOf` sees what a library class extends or implements. Their
 findings then go through the same filters as the other Java analyzers': the policy's `exclude`
 globs and the skipping of generated sources. A project that disables the `java` analyzer gets a
-note that its Java rules did not run. Custom TypeScript rules run without the compiler's
-types, so they have no `type`.
+note that its Java rules did not run.
+
+A `typescript` rule takes `type: Promise` and `subtypeOf: Error` too, by the type's own name: a
+class, an interface, or a primitive such as `string`. These ask the TypeScript 7 compiler, so the
+rule runs in the typed pass on the files of the project's `tsconfig.json`, and needs the compiler
+installed (`@typescript/native`); without it, each file the rule targets gets a note that the rules
+that ask for types did not run. `null` and `undefined` are left out of the node's type unless the
+rule names them, a union matches when each of its members does, and `subtypeOf: string` also takes
+string literal types. Types are matched by name only, so two types of the same name in different
+modules both match, an alias of an object type does not, and a class used as a value (`const k =
+AppError`) is not an `AppError`. Rules without these matchers stay in the untyped pass, so they cost
+what they did. A `javascript` rule has no types.
 
 ## Kinds and fields
 
@@ -129,6 +140,8 @@ nitpicker-engine test-rules .nitpicker/rules    # the examples hold
 `test-rules` prints one line per failing example (`<file>: <id>: invalid example 2: gives no
 finding`) and exits 1. nitpicker runs both every time it loads the rules, so a rule that stopped
 matching its own example stops the run with that line rather than going quiet.
+The examples of a rule that asks for types run only with `--compiler <path to TypeScript 7's tsc>`,
+which nitpicker gives when the compiler is installed.
 
 ## Living with findings
 

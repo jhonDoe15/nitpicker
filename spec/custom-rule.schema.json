@@ -199,12 +199,12 @@
           }
         },
         "type": {
-          "description": "java only: the node's static type is exactly this class, by fully qualified name (java.util.Date).",
+          "description": "java and typescript: the node's static type is exactly this type; java by fully qualified name (java.util.Date), typescript by the type's own name (Promise, string) through the TypeScript 7 compiler.",
           "type": "string",
           "minLength": 1
         },
         "subtypeOf": {
-          "description": "java only: the node's static type is this class or extends or implements it, by fully qualified name.",
+          "description": "java and typescript: the node's static type is this type or extends or implements it; java by fully qualified name, typescript by the type's own name through the TypeScript 7 compiler.",
           "type": "string",
           "minLength": 1
         },

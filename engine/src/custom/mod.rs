@@ -149,6 +149,7 @@ fn described(file: &str, rule: &Rule) -> serde_json::Value {
         "language": rule.language.name(),
         "severity": severity,
         "labels": rule.labels,
+        "types": rule.language == language::Language::TypeScript && rule.needs_types(),
     })
 }
 
