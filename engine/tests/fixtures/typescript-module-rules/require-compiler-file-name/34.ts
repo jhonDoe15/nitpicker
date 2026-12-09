@@ -1,0 +1,1 @@
+export function run(source, fileName) { const ts = require('typescript'); return ts.transpileModule(source, {}); }

@@ -1,0 +1,1 @@
+function f(title) { return title.match(/\bcase\b/g); }

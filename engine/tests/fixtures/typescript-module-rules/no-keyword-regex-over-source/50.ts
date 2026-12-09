@@ -1,0 +1,1 @@
+function f(sourceText) { return sourceText.split(new RegExp('\\bclass\\s+\\w+')); }

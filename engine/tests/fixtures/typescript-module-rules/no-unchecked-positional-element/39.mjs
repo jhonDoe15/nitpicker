@@ -1,0 +1,1 @@
+const f = (tree) => { const types = tree.children.map(({ children: [type] }) => type); return use(types.length); };

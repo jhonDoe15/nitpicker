@@ -120,7 +120,8 @@ impl<'a, 's> Scopes<'a, 's> {
         holders
     }
 
-    fn scope_at(&self, offset: u32) -> ScopeId {
+    /// The innermost scope that holds an offset, as `getScope` finds it for a node that starts there.
+    pub fn scope_at(&self, offset: u32) -> ScopeId {
         let scoping = self.semantic.scoping();
         let mut at = self.spans.partition_point(|(start, _, _)| *start <= offset).wrapping_sub(1);
         while let Some(&(start, end, scope)) = self.spans.get(at) {
@@ -149,7 +150,7 @@ impl<'a, 's> Scopes<'a, 's> {
 
     /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
     /// scope manager does not: the outer or global `a` stays the one rules see.
-    fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
+    pub fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
         let scoping = self.semantic.scoping();
         let nodes = self.semantic.nodes();
         let redeclared = scoping.symbol_redeclarations(symbol);
@@ -162,6 +163,47 @@ impl<'a, 's> Scopes<'a, 's> {
             let Some(name) = self.identifier_at(start) else { return false };
             matches!(declaration, AstKind::TSNamespaceDeclaration(_))
                 && std::iter::once(name).chain(name.ancestors()).find(|node| node.is("TSModuleDeclaration")).is_some_and(|module| module.node("id") != Some(name))
+        })
+    }
+
+    /// `getScope(node)` as ESLint scopes a catch clause: the scope a node starts in, and, for a node in a catch
+    /// parameter, the catch scope with the span of its body, whose declarations the parameter does not see (oxc
+    /// scopes the parameter and the body as one scope held by the body).
+    pub fn node_scope(&self, node: Node) -> (ScopeId, Option<(ScopeId, u32, u32)>) {
+        let found = self.scope_at(node.start());
+        let clause = node.ancestors().find(|ancestor| ancestor.is("CatchClause") && ancestor.node("param").is_some_and(|param| param.contains(node)));
+        let Some(body) = clause.and_then(|clause| clause.node("body")) else { return (found, None) };
+        let catch = self.scope_at(body.start());
+        let inner = self.semantic.scoping().scope_ancestors(found).any(|scope| scope == catch);
+        (if inner { found } else { catch }, Some((catch, body.start(), body.end())))
+    }
+
+    /// The variables of each scope from `getScope(node)` outwards, the root scope left out, as `node_scope` sees them.
+    pub fn visible_variables(&self, node: Node) -> Vec<Vec<SymbolId>> {
+        let scoping = self.semantic.scoping();
+        let (start, catch) = self.node_scope(node);
+        let root = scoping.root_scope_id();
+        scoping
+            .scope_ancestors(start)
+            .take_while(|scope| *scope != root)
+            .map(|scope| {
+                let symbols = scoping.get_bindings(scope).values().copied().filter(|symbol| !self.only_dotted_namespace_head(*symbol));
+                symbols.filter(|symbol| !Self::in_body(scoping.symbol_span(*symbol).start, scope, catch)).collect()
+            })
+            .collect()
+    }
+
+    fn in_body(offset: u32, scope: ScopeId, catch: Option<(ScopeId, u32, u32)>) -> bool {
+        catch.is_some_and(|(held, start, end)| held == scope && start <= offset && offset < end)
+    }
+
+    /// `findVariable(context, node, name)`: the name looked up along the scopes from `getScope(node)`.
+    pub fn find_by_name(&self, name: &str, node: Node) -> Option<SymbolId> {
+        let scoping = self.semantic.scoping();
+        let (start, catch) = self.node_scope(node);
+        scoping.scope_ancestors(start).find_map(|scope| {
+            let symbol = scoping.get_binding(scope, name.into())?;
+            (!self.only_dotted_namespace_head(symbol) && !Self::in_body(scoping.symbol_span(symbol).start, scope, catch)).then_some(symbol)
         })
     }
 

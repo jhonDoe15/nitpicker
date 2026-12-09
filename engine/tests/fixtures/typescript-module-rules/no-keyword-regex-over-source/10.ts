@@ -1,0 +1,1 @@
+function f(source) { const text = stripFoo(source); return text.match(/\bcase\b/g); }

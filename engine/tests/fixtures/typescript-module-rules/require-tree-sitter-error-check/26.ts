@@ -1,0 +1,2 @@
+import type { Node } from 'web-tree-sitter';
+export function parametersOf(method: Node) { return method.childForFieldName("parameters").namedChildren.map((parameter) => ({ type: parameter.childForFieldName("type").text })); }

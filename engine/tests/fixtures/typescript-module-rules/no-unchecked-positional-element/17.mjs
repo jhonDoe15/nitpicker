@@ -1,0 +1,1 @@
+const f = (text) => { const [, key] = /a=(.*)/u.exec(text); return keyOf(key); };

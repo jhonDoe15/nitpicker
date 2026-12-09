@@ -172,4 +172,11 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-aggregate-package-for-one-member', {}],
   ['no-single-shape-manifest-field', {}],
   ['no-ui-framework-in-domain', { facts: uiFrameworkFacts }],
+  ['no-keyword-regex-over-source', {}],
+  ['no-unchecked-positional-element', {}],
+  ['no-unknown-tree-sitter-field', {}],
+  ['require-tree-sitter-error-check', {}],
+  ['require-compiler-file-name', {}],
+  ['require-moved-tsconfig-type-roots', {}],
+  ['require-staged-parent-node-modules', {}],
 ];

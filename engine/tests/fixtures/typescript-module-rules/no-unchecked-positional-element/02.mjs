@@ -1,0 +1,1 @@
+const f = ({ children: [first] }) => { if (first === undefined) { return 0; } return first.length; };

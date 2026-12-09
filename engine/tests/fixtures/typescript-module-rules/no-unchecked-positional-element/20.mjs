@@ -1,0 +1,1 @@
+const f = ({ size: [w, h] }) => resize(w, h);

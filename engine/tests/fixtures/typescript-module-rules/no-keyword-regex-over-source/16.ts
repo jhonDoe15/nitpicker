@@ -1,0 +1,1 @@
+function f(source) { return removeComments(source), source.match(/\bcase\b/g); }
