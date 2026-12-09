@@ -7,6 +7,7 @@ import {
   customRuleSources,
   customRulesFact,
   missingFromSnapshot,
+  RULES_FOLDER,
 } from './rule-files.mts';
 import { ignoredRulesNotes, validateCustomRules } from './settings.mts';
 
@@ -35,7 +36,7 @@ describe('custom rule files of a project', () => {
     });
 
     expect(customRuleSources(root, ['rules/c.json', './rules/c.json'])).toEqual([
-      '.nitpicker/rules',
+      RULES_FOLDER,
       'rules/c.json',
     ]);
     expect(customRuleFiles(root, customRuleSources(root, ['rules/c.json']))).toEqual([
@@ -49,7 +50,7 @@ describe('custom rule files of a project', () => {
     const root = project({ 'shared/rules/a.yaml': 'a', '.nitpicker/rules/own.yaml': 'b' });
     symlinkSync(path.join(root, 'shared/rules'), path.join(root, '.nitpicker/rules/linked'));
 
-    expect(customRuleFiles(root, ['.nitpicker/rules'])).toEqual([
+    expect(customRuleFiles(root, [RULES_FOLDER])).toEqual([
       '.nitpicker/rules/linked/a.yaml',
       '.nitpicker/rules/own.yaml',
     ]);
@@ -60,7 +61,7 @@ describe('custom rule files of a project', () => {
     const before = customRulesFact(root, undefined, 'typescript');
     writeFileSync(path.join(root, '.nitpicker/rules/a.yaml'), 'changed');
 
-    expect(before.customRules?.sources).toEqual(['.nitpicker/rules']);
+    expect(before.customRules?.sources).toEqual([RULES_FOLDER]);
     expect(before.customRules?.languages).toEqual(['typescript', 'javascript']);
     expect(customRulesFact(root, undefined, 'java').customRules?.languages).toEqual(['java']);
     expect(customRulesFact(root, undefined, 'kotlin')).toEqual({});
@@ -69,7 +70,7 @@ describe('custom rule files of a project', () => {
     );
     expect(customRulesFact(project({}), undefined, 'typescript')).toEqual({});
     expect(customRulesFact(root, ['missing.yaml'], 'typescript').customRules?.sources).toEqual([
-      '.nitpicker/rules',
+      RULES_FOLDER,
       'missing.yaml',
     ]);
   });
@@ -82,11 +83,11 @@ describe('custom rule files of a project', () => {
     });
     const snapshot = project({ '.nitpicker/rules/a.yaml': 'a' });
 
-    expect(missingFromSnapshot(live, snapshot, ['.nitpicker/rules', 'more'])).toEqual([
+    expect(missingFromSnapshot(live, snapshot, [RULES_FOLDER, 'more'])).toEqual([
       '.nitpicker/rules/b.yaml',
       'more/c.yaml',
     ]);
-    expect(missingFromSnapshot(live, live, ['.nitpicker/rules', 'more'])).toEqual([]);
+    expect(missingFromSnapshot(live, live, [RULES_FOLDER, 'more'])).toEqual([]);
   });
 
   it('says when a preset does not read the rule folder', () => {

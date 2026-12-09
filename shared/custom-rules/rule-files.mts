@@ -15,7 +15,8 @@ export type CustomRulesFact = {
   readonly languages: readonly string[];
 };
 
-/** The rule languages each preset that runs custom rules takes. */
+const DEFAULT_PRESET = 'typescript';
+
 const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
   typescript: ['typescript', 'javascript'],
   javascript: ['typescript', 'javascript'],
@@ -101,7 +102,7 @@ export function customRulesFact(
   preset: string | undefined,
 ): { readonly customRules?: CustomRulesFact } {
   const sources = customRuleSources(projectRoot, configured);
-  const languages = PRESET_RULE_LANGUAGES[preset ?? 'typescript'] ?? [];
+  const languages = PRESET_RULE_LANGUAGES[preset ?? DEFAULT_PRESET] ?? [];
   return sources.length === 0 || languages.length === 0
     ? {}
     : { customRules: { sources, digest: customRulesDigest(projectRoot, sources), languages } };
@@ -119,8 +120,7 @@ export function missingFromSnapshot(
   if (path.resolve(liveRoot) === path.resolve(snapshotRoot)) {
     return [];
   }
-  const present = (root: string, file: string): boolean => existsSync(inside(root, file));
   return customRuleFiles(liveRoot, sources).filter(
-    (file) => present(liveRoot, file) && !present(snapshotRoot, file),
+    (file) => existsSync(inside(liveRoot, file)) && !existsSync(inside(snapshotRoot, file)),
   );
 }

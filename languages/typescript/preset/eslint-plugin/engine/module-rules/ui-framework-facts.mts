@@ -9,11 +9,7 @@ import {
 } from '../../rules/syntax/no-ui-framework-in-domain.mts';
 
 function withoutParentheses(node: TypeScript.Node): TypeScript.Node {
-  let current = node;
-  while (ts.isParenthesizedExpression(current)) {
-    current = current.expression;
-  }
-  return current;
+  return ts.isParenthesizedExpression(node) ? withoutParentheses(node.expression) : node;
 }
 
 function textOf(node: TypeScript.Node | undefined): string | undefined {

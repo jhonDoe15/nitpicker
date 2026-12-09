@@ -38,7 +38,6 @@ const CONFIG_FILE_PATTERNS = [
   /^vitest\.config\.[cm]?[jt]s$/u,
 ];
 
-/** A custom rule file in a project's `.nitpicker/rules/` folder. */
 const RULE_FILE = /(?:^|\/)\.nitpicker\/rules\/.+\.(?:ya?ml|json)$/iu;
 
 function isConfigFile(file: string): boolean {

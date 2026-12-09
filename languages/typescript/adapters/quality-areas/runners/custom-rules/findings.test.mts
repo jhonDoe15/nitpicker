@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { javaFiles } from './engine-passes.mts';
-import { customFindings } from './findings.mts';
+import { javaFiles, UNREAD_JAVA_RULE } from './engine-passes.mts';
+import { customFindings, FILE_NOT_READ_RULE } from './findings.mts';
 import { problemOf, type RuleHeader } from './rule-list.mts';
 
 const roots: string[] = [];
@@ -125,8 +125,8 @@ describe('custom rule findings', () => {
 
   it('notes each file a rule could not read, once per file and rule', () => {
     const notes = findingsOf('eval(x);\n', [
-      { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
-      { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
+      { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
+      { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
       { file: 'B.java', rule: '!custom/no-eval', line: 0, column: 0, message: 'no such function' },
     ]);
 
@@ -139,13 +139,13 @@ describe('custom rule findings', () => {
       ]),
     ).toEqual([
       [
-        'custom-rules/file-not-read',
+        FILE_NOT_READ_RULE,
         'a.ts',
         'descriptive',
         'The custom rules did not run on this file (the parser gave up); the other files were checked.',
       ],
       [
-        'custom-rules/file-not-read',
+        FILE_NOT_READ_RULE,
         'B.java',
         'descriptive',
         'custom/no-eval did not run on this file (no such function); the other files were checked.',
