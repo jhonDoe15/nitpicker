@@ -256,6 +256,7 @@ pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collection
 }
 
 /// The parent of a node, from the table of the current thread when there is one.
+#[allow(clippy::disallowed_methods)]
 pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
     let known = TABLE.with(|table| table.borrow().as_ref().map(|table| table.parents.get(&node.id()).copied()));
     match known {
