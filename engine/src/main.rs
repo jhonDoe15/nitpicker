@@ -27,6 +27,7 @@ fn run(command: &str, rest: &[String]) {
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
         "tree" => custom::printer::print_tree(rest),
+        "list-rules" => cli::rules::list(rest),
         "typescript-structure" => cli::typescript::structure(rest),
         "typescript-reuse" => cli::typescript::reuse(rest),
         "typescript-imports" => cli::typescript::imports(rest),

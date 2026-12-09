@@ -409,7 +409,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("time-unit-mismatch", time::units::check),
 ];
 
-fn known() -> impl Iterator<Item = (&'static str, Rule)> {
+pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
     ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
 }
 

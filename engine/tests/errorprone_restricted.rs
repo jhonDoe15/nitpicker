@@ -29,7 +29,7 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
         .arg(&classes)
         .arg("--out")
         .arg(&out)
-        .env("NP_EP_ONLY", "RestrictedApi")
+        .arg("--errorprone-only").arg("RestrictedApi")
         .status()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&classes);

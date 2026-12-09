@@ -42,6 +42,10 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --out <file>"),
+    public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
+nitpicker-engine list-rules [--language java|typescript] [--json] [--custom-rules <path>]...
+  --xpath-rules <file>        also list the rules of an XPath rule file
+  text: one tab-separated line per rule; --json: [{id, language, group, needs, description?}]"),
     public("check-rules", "check custom rule files", "\
 nitpicker-engine check-rules [--json] <rule file or folder>..."),
     public("test-rules", "run the examples of custom rule files", "\

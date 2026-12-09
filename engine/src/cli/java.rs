@@ -50,6 +50,10 @@ pub fn run(rest: &[String]) {
         custom::java::activate(custom_rules(&custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
         only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
     }
+    if let Some(names) = only.take() {
+        let ids: Vec<&'static str> = java::Java::built_in().iter().map(|rule| rule.id()).chain([java::XPATH_RULES]).collect();
+        only = Some(java::selection::resolve(&names, &ids).unwrap_or_else(|unknown| args::fail(&format!("unknown rules: {}", unknown.join(", ")))));
+    }
     let language = java::Java;
     if dump {
         let Some(path) = roots.first() else { args::fail("--dump needs a file") };

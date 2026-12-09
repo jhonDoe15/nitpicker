@@ -87,7 +87,7 @@ fn deeply_nested_at_small_depths_reports_where_error_prone_does() {
             .arg(&source)
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)
-            .env("NP_EP_ONLY", "DeeplyNested")
+            .arg("--errorprone-only").arg("DeeplyNested")
             .arg("--deeply-nested-max-depth").arg(&depth)
             .status()
             .expect("engine runs");

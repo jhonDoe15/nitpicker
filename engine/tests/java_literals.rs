@@ -47,7 +47,7 @@ fn literals_java_rejects_break_the_file() {
     ];
     let folder = folder("literals", &sources);
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = engine(&folder, "_XPath").arg("--xpath-rules").arg(rules).env("NP_XPATH_ONLY", "Field").output().expect("engine runs");
+    let output = engine(&folder, "_XPath").arg("--xpath-rules").arg(rules).arg("--xpath-only").arg("Field").output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");

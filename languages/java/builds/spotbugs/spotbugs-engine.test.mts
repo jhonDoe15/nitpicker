@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { engineFolders, engineWriting, type Started } from '../test-support/engine-writing.mts';
-import { flagValue } from '../test-support/engine-flags.mts';
+import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
@@ -119,7 +119,7 @@ describe('spotbugsOnEngine', () => {
       '--classpath',
       path.join(plan.reportDir, 'spotbugs-engine-classpath.txt'),
     ]);
-    expect(fieldOf(start?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
+    expect(runSetting(start?.argumentList, 'spotbugs-only')).toBe(ON_ENGINE.join(','));
     expect(flagValue(start?.argumentList, '--jdk')).toBe(plan.javaHome);
     expect(readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
       `${plan.sources[0] ?? ''}\n`,
@@ -246,7 +246,7 @@ describe('spotbugsOnEngine', () => {
       true,
       false,
     ]);
-    expect(fieldOf(started[0]?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
+    expect(runSetting(started[0]?.argumentList, 'spotbugs-only')).toBe(ON_ENGINE.join(','));
     expect(started[1]?.argumentList.includes('--classes')).toBe(false);
   });
 

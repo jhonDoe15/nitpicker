@@ -40,7 +40,7 @@ fn rows_with(case: &str, rule: &str, rules: &str, only: Option<&str>, options: &
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{}-{}-{}-{run}.json", case.replace('/', "-"), only.unwrap_or("all"), std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     if let Some(names) = only {
-        command.env("NP_EP_ONLY", names);
+        command.arg("--errorprone-only").arg(names);
     }
     let status = command
         .arg(&source)
@@ -180,7 +180,7 @@ fn error_prone_cli_selects_only_the_requested_checks() {
             .filter(|(row, _)| only.contains(&row.1.as_str()))
             .map(|(row, count)| (row.clone(), *count))
             .collect();
-        assert_eq!(selected, wanted, "NP_EP_ONLY={value}");
+        assert_eq!(selected, wanted, "--errorprone-only {value}");
     }
 }
 
@@ -197,7 +197,7 @@ fn error_prone_checks_read_sources_in_the_encoding_of_the_compile() {
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--encoding", "latin1", "--out"])
         .arg(&report)
-        .env("NP_EP_ONLY", "ReferenceEquality")
+        .arg("--errorprone-only").arg("ReferenceEquality")
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -273,7 +273,7 @@ fn a_nul_character_breaks_a_file_only_in_code() {
         .arg(&folder)
         .args(["--rules", "_XPath"])
         .arg("--xpath-rules").arg(rules)
-        .env("NP_XPATH_ONLY", "Field")
+        .arg("--xpath-only").arg("Field")
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
@@ -301,7 +301,7 @@ fn one_deeply_nested_file_is_analysed() {
         .arg(&folder)
         .args(["--rules", "_XPath"])
         .arg("--xpath-rules").arg(rules)
-        .env("NP_XPATH_ONLY", "Field")
+        .arg("--xpath-only").arg("Field")
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
@@ -355,7 +355,7 @@ type Told = (String, u64, u64, String);
 fn null_away_differences(source: &Path, base: &Path, packages: &str, lookup: Option<(&str, &Path)>, expected: &str) -> (Vec<Told>, Vec<Told>, usize) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-nullaway-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", "NullAway").arg("--nullaway-packages").arg(packages);
+    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg("NullAway").arg("--nullaway-packages").arg(packages);
     if let Some((option, entries)) = lookup {
         command.arg(option).arg(entries);
     }
@@ -387,7 +387,7 @@ fn null_away_differences_for(case: &str, check: &str, expected: &str) -> (Vec<To
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join(case);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{case}-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", check).status();
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg(check).status();
     assert!(status.expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
@@ -576,7 +576,7 @@ fn a_batch_whose_helper_rethrows_a_per_input_failure_is_reported() {
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
         .arg("--xpath-rules").arg(root.join("rules").join("all.json"))
-        .env("NP_XPATH_ONLY", "AllOrNothingBatch")
+        .arg("--xpath-only").arg("AllOrNothingBatch")
         .status()
         .expect("engine runs");
     assert!(status.success());

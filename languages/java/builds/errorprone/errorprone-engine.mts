@@ -106,8 +106,13 @@ function engineReport(
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
+  const runFile = `${file}.engine-run.json`;
+  writeFileSync(
+    runFile,
+    JSON.stringify({ 'errorprone-only': checks.join(','), 'errorprone-may-report': remaining.join(',') }),
+  );
   const settings = [
-    ...['--errorprone-may-report', remaining.join(',')],
+    ...['--run', runFile],
     ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
     ...(quiet === undefined ? [] : ['--errorprone-quiet-generated', quiet]),
     ...auditArguments(head, sources),
@@ -116,7 +121,7 @@ function engineReport(
   const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
   const { status, stderr } = run(
     [...listed.slice(0, -2), ...settings, ...listed.slice(-2)],
-    { binary, environment: { ...environment, NP_EP_ONLY: checks.join(',') } },
+    { binary, environment },
   );
   if (status !== 0) {
     throw new Error(stderr.trim());

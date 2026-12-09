@@ -582,6 +582,16 @@ pub const DECLARATIONS: &[&str] = &[
 
 type Check = fn(&Context, Node);
 
+/// Every name a check of the engine reports under, the main name of each check first.
+pub fn check_names() -> impl Iterator<Item = &'static str> {
+    CHECKS.iter().chain(FILE_CHECKS).flat_map(|(names, _)| names.iter().copied())
+}
+
+/// The names of each check, its main name first.
+pub fn checks() -> impl Iterator<Item = &'static [&'static str]> {
+    CHECKS.iter().chain(FILE_CHECKS).map(|(names, _)| *names)
+}
+
 /// Each check with the names it reports under: a run that selects checks skips the others.
 const CHECKS: &[(&[&str], Check)] = &[
     (&["PeriodTimeMath"], incompatible_calls::period_time_math),
@@ -1176,7 +1186,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
-/// the engine runs them only when `NP_EP_ONLY` names them.
+/// the engine runs them only when `--errorprone-only` or `--rules` names them.
 const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
@@ -1238,7 +1248,7 @@ impl FileRule for ErrorProne {
     }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
-        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_ErrorProne");
         Self::check_selected(file, project, selected.as_deref(), out);
     }
 }

@@ -261,6 +261,10 @@ const DETECTORS: &[Detector] = &[
     comparators::comparators as Detector,
 ];
 
+pub fn patterns() -> impl Iterator<Item = &'static str> {
+    include_str!("patterns.txt").lines().filter(|line| !line.is_empty())
+}
+
 #[derive(Default)]
 pub struct SpotBugs {
     known: known::Known,
@@ -288,7 +292,7 @@ impl FileRule for SpotBugs {
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let selected = std::env::var("NP_SB_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
         if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));

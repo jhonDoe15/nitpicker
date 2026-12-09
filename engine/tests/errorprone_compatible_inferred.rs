@@ -22,7 +22,7 @@ fn method_type_parameters_are_inferred_for_plain_calls() {
         .arg(&list)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .env("NP_EP_ONLY", "IncompatibleArgumentType")
+        .arg("--errorprone-only").arg("IncompatibleArgumentType")
         .status()
         .expect("engine runs");
     assert!(status.success());

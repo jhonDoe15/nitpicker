@@ -53,6 +53,8 @@ const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
 const REPORT_FILE = 'spotbugs-engine-report.json';
+const RUN_FILE = 'spotbugs-engine-run.json';
+const RUN_SETTINGS = JSON.stringify({ 'spotbugs-only': ON_ENGINE.join(',') });
 
 export function spotbugsPlanOf(plan: unknown): SpotbugsEnginePlan {
   const auxiliary = fieldOf(plan, 'auxiliary');
@@ -138,10 +140,11 @@ function startReport(
       contextRoots: contextRootsOf(plan),
     }),
     ...['--jdk', plan.javaHome],
+    ...['--run', writtenFile(path.join(plan.reportDir, RUN_FILE), RUN_SETTINGS)],
   ];
   const wait = launch([...inputArguments(plan, lombok), ...settings, '--out', report], {
     binary,
-    environment: { ...environment, NP_SB_ONLY: ON_ENGINE.join(',') },
+    environment,
   });
   return () => collected(wait, report);
 }

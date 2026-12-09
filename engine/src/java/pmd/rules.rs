@@ -99,18 +99,28 @@ thread_local! {
     static COMPILED: RefCell<Option<Rc<Vec<Compiled>>>> = const { RefCell::new(None) };
 }
 
+/// The rules of the `--xpath-rules` file, none without one.
+fn written() -> Option<(&'static str, Vec<Written>)> {
+    let path = crate::engine::settings::text("--xpath-rules")?;
+    let text = std::fs::read_to_string(path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
+    Some((path, serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")))))
+}
+
+/// The name and message of each rule of the `--xpath-rules` file.
+pub fn listed() -> Vec<(String, String)> {
+    written().map(|(_, written)| written.into_iter().map(|rule| (rule.name, rule.message)).collect()).unwrap_or_default()
+}
+
 impl XPathRules {
-    /// The rules named by `NP_XPATH_RULES` (a JSON list of name, xpath and message), narrowed by `NP_XPATH_ONLY`.
+    /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
+    /// rule names `--rules` gives.
     pub fn from_env() -> Option<XPathRules> {
-        let path = crate::engine::settings::text("--xpath-rules")?;
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
-        let mut written: Vec<Written> = serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")));
-        if let Ok(only) = std::env::var("NP_XPATH_ONLY") {
-            let only: Vec<&str> = only.split(',').collect();
+        let (path, mut written) = written()?;
+        if let Some(only) = crate::java::selection::of("_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
-                refuse(&format!("NP_XPATH_ONLY names {unknown}, which {path} does not list"));
+                refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
             }
-            written.retain(|rule| only.contains(&rule.name.as_str()));
+            written.retain(|rule| only.contains(&rule.name));
         }
         for rule in written.iter().filter(|rule| !rule.port.is_empty()) {
             if super::coded::port(&rule.port).is_none() {
