@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaFindings } from '../../../java-diff.mts';
@@ -107,10 +107,20 @@ export function projectRows(rows: readonly string[]): string[] {
   return rows.filter((row) => PROJECT_RULES.has(row.replace(/ .*$/, '')));
 }
 
-export function engineSarifs(directory: string): string[] {
+function reportFiles(directory: string, name: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name === 'pmd-engine.sarif')
+    .filter((entry) => entry.isFile() && entry.name === name)
     .map((entry) => path.join(entry.parentPath, entry.name));
+}
+
+export function engineSarifs(directory: string): string[] {
+  return reportFiles(directory, 'pmd-engine.sarif');
+}
+
+export function engineFallbacks(directory: string): string[] {
+  return reportFiles(directory, 'pmd-engine-fallback.txt').map((file) =>
+    readFileSync(file, 'utf8'),
+  );
 }
 
 function row(
