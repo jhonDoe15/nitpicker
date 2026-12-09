@@ -314,3 +314,48 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }
+
+#[test]
+fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
+    let script = concat!(
+        "tsc -p a.json 2>&1 | tee log >&2 && vite build &>/dev/null\n",
+        "eslint . >| report.txt 2>/dev/null; jest <<< \"$(rimraf x)\"\n",
+        "node <<-'EOF' > out\n\tnode inside.js\n\tEOF\n",
+        "cat <<EOF 3<in | prettier --check\n$(tsx gen.ts)\nEOF\n",
+        "mocha 'a\n b.js' \"c\td.js\"",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"tsc\"",
+            "binary:\"tee\"",
+            "binary:\"vite\"",
+            "binary:\"eslint\"",
+            "binary:\"jest\"",
+            "binary:\"node\"",
+            "binary:\"cat\"",
+            "binary:\"prettier\"",
+            "binary:\"mocha\"",
+            "entry:\"a\\n b.js\"",
+            "entry:\"c\\td.js\"",
+        ]
+    );
+    for refused in [
+        "a <(b)",
+        "a >(b)",
+        "a {fd}>x",
+        "a >",
+        "a 2> #x",
+        "a |& b",
+        "cat <<",
+        "cat << #x",
+        "cat <<$X\nb\n$X",
+        "cat <<`x`\nb",
+        "cat <<\"E$F\"\nb",
+        "cat <<'E\nb",
+    ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}

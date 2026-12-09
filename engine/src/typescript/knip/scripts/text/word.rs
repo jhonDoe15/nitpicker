@@ -7,15 +7,16 @@ use super::shell::Word;
 /// Far below unbash's nesting limit (256) for `${` inside `${`.
 const MAX_PARAMETER_DEPTH: usize = 16;
 
-/// The word starting at `chars[start]` and the index after it; it ends before a blank, `&`, `|`, `;` or `)`. A line
-/// continuation inside it is refused: unbash still reads the word as a reserved word when the rest spells one.
+/// The word starting at `chars[start]` and the index after it; it ends before a blank, `&`, `|`, `;`, `)`, `<` or
+/// `>`. A line continuation inside it is refused: unbash still reads the word as a reserved word when the rest spells
+/// one. Quotes may hold line breaks and tabs.
 pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
     let mut value = String::new();
     let mut scripts = Vec::new();
     let mut index = start;
     while let Some(&c) = chars.get(index) {
         match c {
-            ' ' | '\t' | '\n' | '&' | '|' | ';' | ')' => break,
+            ' ' | '\t' | '\n' | '&' | '|' | ';' | ')' | '<' | '>' => break,
             '\\' => match chars.get(index + 1) {
                 None => {
                     value.push('\\');
@@ -29,7 +30,7 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
             },
             '\'' => {
                 let close = chars[index + 1..].iter().position(|&c| c == '\'')? + index + 1;
-                if !chars[index + 1..close].iter().copied().all(plain) {
+                if !chars[index + 1..close].iter().copied().all(quoted_plain) {
                     return None;
                 }
                 value.extend(&chars[index + 1..close]);
@@ -46,7 +47,7 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
                 value.extend(&chars[index..end]);
                 index = end;
             }
-            '`' | '(' | '<' | '>' | '[' | ']' => return None,
+            '`' | '(' | '[' | ']' => return None,
             _ if !plain(c) => return None,
             _ => {
                 value.push(c);
@@ -88,8 +89,13 @@ fn brace_end(chars: &[char], start: usize) -> Option<usize> {
     Some(start + 1)
 }
 
-fn plain(c: char) -> bool {
+pub(super) fn plain(c: char) -> bool {
     !c.is_control() && c != '\u{feff}'
+}
+
+/// A character kept as written inside quotes: a plain one, a line break or a tab.
+fn quoted_plain(c: char) -> bool {
+    plain(c) || c == '\n' || c == '\t'
 }
 
 /// The double-quoted text starting at `chars[start]` (after its `"`): `\` keeps its meaning only before `$`, `` ` ``,
@@ -116,7 +122,7 @@ fn double_quoted(chars: &[char], start: usize, value: &mut String, scripts: &mut
                 index += length;
             }
             '`' => return None,
-            _ if !plain(c) => return None,
+            _ if !quoted_plain(c) => return None,
             _ => {
                 value.push(c);
                 index += 1;
@@ -220,7 +226,7 @@ fn name_start(c: char) -> bool {
 
 /// Where the `)` closing a command substitution is in `chars` (its text after `$(`): quotes and `\` pairs are
 /// followed, so a `)` inside them does not close it; parentheses outside quotes, `#`, `$(`, `$\`, backquotes and line
-/// breaks are refused.
+/// breaks outside quotes are refused.
 fn substitution_end(chars: &[char]) -> Option<usize> {
     let mut at = 0;
     while let Some(&c) = chars.get(at) {
@@ -234,7 +240,7 @@ fn substitution_end(chars: &[char]) -> Option<usize> {
             '$' if matches!(chars.get(at + 1), Some('(' | '\\')) => return None,
             '\'' => {
                 let close = chars[at + 1..].iter().position(|&c| c == '\'')?;
-                if !chars[at + 1..at + 1 + close].iter().copied().all(plain) {
+                if !chars[at + 1..at + 1 + close].iter().copied().all(quoted_plain) {
                     return None;
                 }
                 at += close + 1;
@@ -248,8 +254,8 @@ fn substitution_end(chars: &[char]) -> Option<usize> {
     None
 }
 
-/// Where the closing `"` is in `chars` inside a command substitution: `\` pairs are skipped; `$(`, `${`, backquotes
-/// and line breaks are refused.
+/// Where the closing `"` is in `chars` inside a command substitution: `\` pairs are skipped; `$(`, `${` and backquotes
+/// are refused.
 fn quoted_end(chars: &[char]) -> Option<usize> {
     let mut at = 0;
     while let Some(&c) = chars.get(at) {
@@ -261,7 +267,7 @@ fn quoted_end(chars: &[char]) -> Option<usize> {
             }
             '$' if matches!(chars.get(at + 1), Some('(' | '{')) => return None,
             '`' => return None,
-            _ if !plain(c) => return None,
+            _ if !quoted_plain(c) => return None,
             _ => {}
         }
         at += 1;
