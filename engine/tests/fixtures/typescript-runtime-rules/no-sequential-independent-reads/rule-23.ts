@@ -1,0 +1,1 @@
+async function f(transactionScope) { const repo = transactionScope.getRepository("m"); const a = await repo.find(); const b = await repo.find({ where: {} }); }

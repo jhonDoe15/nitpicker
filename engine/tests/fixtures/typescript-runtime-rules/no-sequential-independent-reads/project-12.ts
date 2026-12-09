@@ -1,0 +1,2 @@
+import { getUser, listOrders, loadProfile, touchUser, cachedUser, auditedOrders, rememberUser, getTeam, loadInto, keysOf, readJson, destructured, deleter } from './users';
+export async function page(id: string) { const a = await deleter(id); const b = await listOrders(id); }

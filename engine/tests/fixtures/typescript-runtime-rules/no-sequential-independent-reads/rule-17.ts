@@ -1,0 +1,1 @@
+async function f(a, b) { const one = await fetch(a, {}, 1); const two = await fetch(b, {}, 1); }
