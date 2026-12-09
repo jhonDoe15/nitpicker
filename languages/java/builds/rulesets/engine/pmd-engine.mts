@@ -26,6 +26,7 @@ import {
 import { covers, crashLog, isCrashed, onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
 import { engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
 import {
+  ENGINE_FALLBACK,
   fellBack,
   handBackReason,
   logFallback,
@@ -120,7 +121,7 @@ function engineRun(
   writeFileSync(path.join(plan.reportDir, ENGINE_RULES), JSON.stringify(rules));
   const { status, stderr } = start();
   if (status !== 0) {
-    logFallback(log, [stderr]);
+    logFallback(plan.reportDir, log, [stderr]);
     return undefined;
   }
   return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
@@ -160,7 +161,7 @@ function writeEngineReports(
 }
 
 export function withoutEngineReports(reportDir: string): void {
-  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT]) {
+  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK]) {
     rmSync(path.join(reportDir, name), { force: true });
   }
 }
