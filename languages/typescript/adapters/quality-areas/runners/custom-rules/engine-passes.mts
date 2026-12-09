@@ -22,7 +22,7 @@ export type Pass = {
 };
 
 /** The row the custom rules give a Java file the grammar cannot read, as the TypeScript pass gives `!parse`. */
-export const UNREAD_JAVA_RULE = '!parse';
+const UNREAD_JAVA_RULE = '!parse';
 
 const SKIPPED_JAVA_FOLDERS = new Set(['build', 'target', 'out', 'bin']);
 
