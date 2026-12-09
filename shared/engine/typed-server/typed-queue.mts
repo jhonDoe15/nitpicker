@@ -14,6 +14,7 @@ export type State = {
   running: Running | undefined;
   engine: Engine | undefined;
   closed: boolean;
+  idle?: NodeJS.Timeout | undefined;
 };
 
 export type Served = {
@@ -22,7 +23,10 @@ export type Served = {
   readonly arguments: readonly string[];
   readonly environment: Environment;
   readonly limitMs: number;
+  readonly idleMs: number;
 };
+
+const IDLE_LINE = JSON.stringify({ idle: true });
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });
@@ -140,13 +144,35 @@ function limitTimer(served: Served): NodeJS.Timeout {
   return timer;
 }
 
+export function stopIdleTimer(state: State): void {
+  clearTimeout(state.idle);
+  state.idle = undefined;
+}
+
+function freeWhenIdle(served: Served): void {
+  const { state } = served;
+  const { engine } = state;
+  if (engine === undefined) {
+    return;
+  }
+  state.idle = setTimeout(() => {
+    state.idle = undefined;
+    if (state.engine === engine && state.running === undefined && !state.closed) {
+      engine.child.stdin.write(`${IDLE_LINE}\n`);
+    }
+  }, served.idleMs);
+  state.idle.unref();
+}
+
 function next(served: Served): void {
   const { state } = served;
   if (state.running !== undefined || state.closed) {
     return;
   }
+  stopIdleTimer(state);
   const job = takeLiveJob(state);
   if (job === undefined) {
+    freeWhenIdle(served);
     return;
   }
   const engine = state.engine ?? startedEngine(served);

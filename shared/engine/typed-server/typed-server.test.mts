@@ -9,8 +9,15 @@ const servers: TypedServer[] = [];
 const FAKE_ENGINE = [
   "const { createInterface } = require('node:readline');",
   'let busy = false;',
+  'let idles = 0;',
   "createInterface({ input: process.stdin }).on('line', (line) => {",
-  '  const { args } = JSON.parse(line);',
+  '  const { args, idle } = JSON.parse(line);',
+  '  if (idle === true) { idles += 1; return; }',
+  "  if (args[0] === 'idles') {",
+  "    const stderr = idles + ' pid ' + process.pid;",
+  "    process.stdout.write(JSON.stringify({ status: 0, stderr }) + '\\n');",
+  '    return;',
+  '  }',
   "  if (args[0] === 'crash') process.exit(9);",
   "  if (args[0] === 'hang') return;",
   "  if (args[0] === 'limit') {",
@@ -31,6 +38,7 @@ const FAKE_ENGINE = [
 
 type Started = {
   readonly limitMs?: number;
+  readonly idleMs?: number;
   readonly memoryMegabytes?: number;
   readonly environment?: Record<string, string>;
 };
@@ -97,6 +105,23 @@ describe('typed server', () => {
     expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['a', 'b', 'c']);
     expect(answers.some(({ stderr }) => stderr.includes('overlapping'))).toBe(false);
     expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('tells an idle engine to free memory once per quiet spell, and keeps it', async () => {
+    const address = await started({ idleMs: 20 });
+    const first = await call(address, 'a');
+    await settle();
+    await settle();
+    const counted = await call(address, 'idles');
+    expect(counted.stderr.split(' ')[0]).toBe('1');
+    expect(pidOf(counted)).toBe(pidOf(first));
+  });
+
+  it('does not tell a busy engine that it is idle', async () => {
+    const address = await started({ idleMs: 2000 });
+    await Promise.all(['a', 'b', 'c', 'd'].map((name) => call(address, name)));
+    const counted = await call(address, 'idles');
+    expect(counted.stderr.split(' ')[0]).toBe('0');
   });
 
   it('gives the compiler a soft memory limit unless one is set', async () => {

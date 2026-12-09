@@ -7,7 +7,7 @@ import {
   removeSocketFolder,
 } from '../../processes/sockets/local-socket.mts';
 import type { Environment } from '../../processes/environment.mts';
-import { type Engine, type Served, type State, accept } from './typed-queue.mts';
+import { type Engine, type Served, type State, accept, stopIdleTimer } from './typed-queue.mts';
 
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
@@ -15,6 +15,7 @@ const SWITCH_OFF = 'off';
 const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
+const IDLE_MS = 1000;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -27,6 +28,7 @@ export type TypedServerOptions = {
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
+  readonly idleMs?: number;
 };
 
 type Listening = {
@@ -57,6 +59,7 @@ function ended(engine: Engine | undefined): Promise<void> {
 
 async function closeAll(state: State, { server, sockets, folder }: Listening): Promise<void> {
   state.closed = true;
+  stopIdleTimer(state);
   const { engine, running } = state;
   state.engine = undefined;
   if (running !== undefined) {
@@ -90,6 +93,7 @@ function servedBy(binary: string, environment: Environment, options: TypedServer
       options.memoryMegabytes ?? sharedCompilerLimitMegabytes(),
     ),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
+    idleMs: options.idleMs ?? IDLE_MS,
   };
 }
 

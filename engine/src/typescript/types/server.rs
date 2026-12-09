@@ -151,6 +151,16 @@ impl Server {
         })
     }
 
+    /// Has the compiler collect its garbage and hand freed memory back to the system, keeping its parsed files.
+    /// Its heap profile is the one request that collects first; the profile itself is thrown away.
+    pub fn free_memory(&mut self) -> Result<(), String> {
+        let folder = std::env::temp_dir().join(format!("nitpicker-typed-heap-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        let asked = self.ask("saveHeapProfile", json!({ "dir": folder.to_string_lossy() }));
+        let removed = std::fs::remove_dir_all(&folder).map_err(|error| error.to_string());
+        asked.and(removed).map(|_| ())
+    }
+
     /// The files of the program. They and the tsconfig are remembered as read, so that a later project
     /// on this server sees a file that changed in between.
     pub fn source_file_names(&mut self, project: &Project, tsconfig: &str) -> Result<Vec<String>, String> {

@@ -53,6 +53,16 @@ fn answers_each_line_and_refuses_what_it_cannot_serve() {
 }
 
 #[test]
+fn an_idle_line_gets_no_answer() {
+    let input = [r#"{"idle": true}"#, r#"{"args": ["--compiler", "tsc", "--project", "p.json", "--checks", "nothing", "--out", "o"]}"#, r#"{"idle": true}"#].join("\n");
+    let mut output = Vec::new();
+    serve(input.as_bytes(), &mut output).unwrap();
+    let text = String::from_utf8(output).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    assert!(text.contains("unknown check nothing"));
+}
+
+#[test]
 fn a_missing_compiler_means_types_unavailable() {
     let request = parse(&args(&["--compiler", "/nonexistent/tsc", "--project", "p.json", "--checks", "design", "--out", "o.json"])).unwrap();
     let mut kept = None;

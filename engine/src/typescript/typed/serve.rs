@@ -166,12 +166,30 @@ fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
     })
 }
 
+/// Whether a line says the run has no call for the server now: it then frees memory and answers nothing.
+fn is_idle(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line).is_ok_and(|value| value["idle"] == true)
+}
+
+/// A failure here leaves the next call to find out whether the compiler can still answer.
+fn free_idle_memory(kept: &mut Option<Kept>) {
+    if let Some(kept) = kept.as_mut() {
+        kept.server.free_memory().ok();
+    }
+}
+
 /// `typescript-typed-serve`: answers calls read from standard input, one JSON line each (`{"args": [...]}`),
-/// with one JSON line each (`{"status": 0, "stderr": "..."}`), until the input ends.
+/// with one JSON line each (`{"status": 0, "stderr": "..."}`), until the input ends. A line `{"idle": true}`
+/// gets no answer: the kept compiler frees the memory it no longer uses.
 pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
     let mut kept = None;
     for line in input.lines() {
-        let answer = answer_line(&line?, &mut kept);
+        let line = line?;
+        if is_idle(&line) {
+            free_idle_memory(&mut kept);
+            continue;
+        }
+        let answer = answer_line(&line, &mut kept);
         writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))?;
         output.flush()?;
     }
