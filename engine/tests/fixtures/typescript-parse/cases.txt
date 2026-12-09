@@ -752,3 +752,59 @@ class C { @d abstract m(): void; }
 const C = class { @d abstract accessor p: number; };
 === early-decorated-overload.ts
 class C { @d m(): void; @d m() {} }
+=== refused-optional-private.ts
+class A { #b = 1; f(a?: A) { return a?.#b; } }
+=== refused-optional-private-call.ts
+class A { #b() {} f() { return this?.#b(); } }
+=== refused-optional-private-later.ts
+class A { #c = 1; f(a: any) { return a?.b.#c; } }
+=== refused-optional-private-computed.ts
+class A { #c = 1; f(a: any) { return a?.[0]?.x.#c; } }
+=== linted-parenthesized-private.ts
+class A { #c = 1; f(a: any) { return (a?.b).#c; } }
+=== linted-private-then-optional.ts
+class A { #c = 1; f() { return this.#c?.x; } }
+=== refused-let-member-for-in.js
+var y = {}; for (let.x in y);
+=== refused-let-member-for-in-deeper.js
+var y = {}; for (let.x.z in y);
+=== refused-let-call-for-in.js
+var y = {}; for (let().x in y);
+=== linted-parenthesized-let-for-in.js
+var y = {}; for ((let).x in y);
+=== refused-let-member-for.js
+var y = {}; for (let.x;;);
+=== refused-let-assignment-for.js
+for (let = 1;;);
+=== linted-let-alone-for.js
+for (let;;);
+=== refused-import-source.ts
+import source x from 'x';
+=== refused-import-source-call.ts
+import.source('x');
+=== linted-import-defer.ts
+import defer * as x from 'x';
+=== linted-import-named-source.ts
+import source from 'x';
+=== linted-dotted-namespace-tail.ts
+import { z } from 'zod'; namespace N.z { z.object({}); }
+=== escaped-constructor-method.ts
+class A { \u0063onstructor() {} }
+=== escaped-constructor-static.ts
+class A { static \u0063onstructor() {} }
+=== escaped-constructor-braces.ts
+class A { \u{63}onstructor() {} }
+=== escaped-constructor-string.ts
+class A { "\u0063onstructor"() {} }
+=== escaped-constructor-object.ts
+export const o = { \u0063onstructor() {} };
+=== escaped-let-head-0.ts
+var x: any, a: any; for (l\u0065t.a;;);
+=== escaped-let-head-1.ts
+var x: any, a: any; for (l\u0065t;;);
+=== escaped-let-head-2.ts
+var x: any, a: any; for (l\u{65}t.a of x);
+=== escaped-let-head-3.ts
+var x: any, a: any; for (l\u0065t.a in x);
+=== escaped-let-head-4.ts
+var x: any, a: any; for (let;;);

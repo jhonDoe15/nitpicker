@@ -152,7 +152,12 @@ impl<'a, 's> Scopes<'a, 's> {
                 })
             }
         };
-        found.filter(|symbol| !self.only_dotted_namespace_head(*symbol))
+        let referenced = matches!(self.uses.get(&identifier.start()), Some(Use::Reference(_)));
+        match found {
+            Some(symbol) if self.only_dotted_namespace_head(symbol) && referenced => self.variable_by_name(&identifier.name()?, identifier.start()),
+            Some(symbol) if self.only_dotted_namespace_head(symbol) => None,
+            found => found,
+        }
     }
 
     /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
@@ -421,6 +426,12 @@ mod tests {
     fn a_value_use_of_a_name_only_a_type_declares_is_still_declared() {
         assert_eq!(answers("a.ts", "interface Math { tau: number }\ndeclare const xs: number[];\nMath.max(...xs);", "Math"), (false, true));
         assert_eq!(answers("a.ts", "export type load = { cached: boolean };\nexport const run = () => load(1);", "load"), (false, true));
+    }
+
+    /// typescript-eslint binds no name of a dotted namespace, so a use of a name its tail repeats is the outer name.
+    #[test]
+    fn a_use_inside_a_dotted_namespace_sees_past_its_tail_name() {
+        assert_eq!(answers("a.ts", "import { z } from 'zod';\nnamespace N.z { z.object({}); }", "z"), (true, true));
     }
 
     #[test]
