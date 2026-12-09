@@ -13,7 +13,10 @@ import { isFile } from '../../../../../../shared/filesystem.mts';
 import { nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { customFindings, type Finding as RuleFinding } from '../../../../../../shared/custom-rules/findings.mts';
+import {
+  customFindings,
+  type Finding as RuleFinding,
+} from '../../../../../../shared/custom-rules/findings.mts';
 import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 import { listRules } from './rule-list.mts';
 import { typescriptRows } from './engine-passes.mts';
@@ -47,7 +50,11 @@ function requiredEngine(options: QualityAreaOptions, sources: readonly string[])
 /** The rule that notes `java` rules the run leaves out because the project disables the Java analyzer. */
 export const JAVA_RULES_NOT_RUN_RULE = 'custom-rules/java-rules-not-run';
 
-function javaNotes(analyzerName: string, rules: readonly RuleHeader[], facts: unknown): RuleFinding[] {
+function javaNotes(
+  analyzerName: string,
+  rules: readonly RuleHeader[],
+  facts: unknown,
+): RuleFinding[] {
   const java = rules.filter(({ language }) => language === JAVA);
   if (java.length === 0 || fieldOf(facts, 'javaAnalyzer') === true) {
     return [];

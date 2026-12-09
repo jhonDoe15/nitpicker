@@ -4,7 +4,7 @@ import {
   typescriptIgnoredNotices as untypedTypescriptIgnoredNotices,
 } from '../../../languages/typescript/preset/project-configs/ignored-notices.mts';
 import { testsIgnoredNotices as untypedTestsIgnoredNotices } from '../../../languages/typescript/preset/project-configs/test-runner/test-runner-notices.mts';
-import { dependencyVersionNotices as untypedDependencyVersionNotices } from '../../../languages/typescript/preset/dependency-versions/version-notices.mts';
+import { dependencyVersionNotices as untypedDependencyVersionNotices } from '../../../languages/typescript/preset/eslint-config/react/version-notices.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { StyleContext } from './convention-types.mts';
 

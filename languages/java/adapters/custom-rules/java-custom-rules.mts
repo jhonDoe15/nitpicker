@@ -15,7 +15,11 @@ const JAVA = 'java';
 
 type Roots = { readonly projectRoot: string; readonly rulesRoot: string };
 
-function javaRules(headPolicy: unknown, { projectRoot, rulesRoot }: Roots, binary: string): JavaCustomRules {
+function javaRules(
+  headPolicy: unknown,
+  { projectRoot, rulesRoot }: Roots,
+  binary: string,
+): JavaCustomRules {
   const sources = textsOf(fieldOf(fieldOf(headPolicy, 'customRules'), 'sources')).map((source) =>
     path.join(rulesRoot, source),
   );
@@ -33,7 +37,12 @@ function javaRules(headPolicy: unknown, { projectRoot, rulesRoot }: Roots, binar
  * analyzer reports those problems.
  */
 export function withJavaCustomRules<Result>(
-  { headPolicy, projectRoot, rulesRoot, environment }: {
+  {
+    headPolicy,
+    projectRoot,
+    rulesRoot,
+    environment,
+  }: {
     readonly headPolicy: unknown;
     readonly projectRoot: string;
     readonly rulesRoot: string;
@@ -42,7 +51,10 @@ export function withJavaCustomRules<Result>(
   analyze: (environment: Environment) => Result,
 ): Result {
   const binary = findEngine(environment);
-  if (fieldOf(fieldOf(headPolicy, 'customRules'), 'javaAnalyzer') !== true || binary === undefined) {
+  if (
+    fieldOf(fieldOf(headPolicy, 'customRules'), 'javaAnalyzer') !== true ||
+    binary === undefined
+  ) {
     return analyze(environment);
   }
   const custom = javaRules(headPolicy, { projectRoot, rulesRoot }, binary);
