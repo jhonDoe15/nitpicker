@@ -1,0 +1,1 @@
+const paid = 0 !== this.items.length && this.items.some(isPaid);

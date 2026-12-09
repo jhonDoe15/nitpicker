@@ -1,0 +1,1 @@
+const [first, second] = rows.toSorted(byDate);

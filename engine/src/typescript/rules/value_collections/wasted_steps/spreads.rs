@@ -1,0 +1,66 @@
+//! `uselessSpread` and `fallbackSpread` of `spreads.mts`.
+use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
+use crate::typescript::rules::support::view::Node;
+
+const ARRAY_RESULTS: &[(&str, &[&str])] = &[("Array", &["from", "of"]), ("Object", &["entries", "keys", "values"])];
+const PROMISE_ARRAYS: &[(&str, &[&str])] = &[("Promise", &["all", "allSettled"])];
+const ITERABLE_ARGUMENT: &[(&str, &[&str])] = &[("Array", &["from"]), ("Promise", &["all", "allSettled", "any", "race"])];
+const ITERABLE_CONSTRUCTORS: &[&str] = &["Map", "Set", "WeakMap", "WeakSet"];
+
+fn static_call(node: Node, owners: &[(&str, &[&str])]) -> bool {
+    let call = unwrapped(node);
+    let Some(member) = call.is("CallExpression").then(|| called_member(call)).flatten() else { return false };
+    let Some(owner) = member.node("object").map(unwrapped).filter(|owner| owner.is("Identifier")) else { return false };
+    let (Some(owner), Some(name)) = (owner.name(), member_name(member)) else { return false };
+    owners.iter().any(|(candidate, names)| *candidate == owner && names.contains(&name.as_str()))
+}
+
+fn is_new_array(node: Node) -> bool {
+    let value = unwrapped(node);
+    if value.is("ArrayExpression") {
+        return true;
+    }
+    if value.is("AwaitExpression") {
+        return value.node("argument").is_some_and(|argument| static_call(argument, PROMISE_ARRAYS));
+    }
+    let member = value.is("CallExpression").then(|| called_member(value)).flatten();
+    static_call(value, ARRAY_RESULTS) || member.is_some_and(|member| !member.flag("computed") && member_name(member).as_deref() == Some("split"))
+}
+
+fn takes_iterable(array: Node) -> bool {
+    let Some(parent) = array.parent() else { return false };
+    let arguments = parent.nodes("arguments");
+    if parent.is("NewExpression") {
+        let callee = parent.node("callee").map(unwrapped);
+        return arguments.first() == Some(&array) && callee.is_some_and(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| ITERABLE_CONSTRUCTORS.contains(&name.as_ref())));
+    }
+    parent.is("CallExpression") && arguments.len() == 1 && arguments[0] == array && static_call(parent, ITERABLE_ARGUMENT)
+}
+
+pub fn useless_spread<'v>(array: Node<'v>) -> Option<(Node<'v>, String)> {
+    let elements = array.list("elements");
+    let [Some(only)] = elements.as_slice() else { return None };
+    if !only.is("SpreadElement") {
+        return None;
+    }
+    let what = if is_new_array(only.node("argument")?) {
+        "an array that is already new"
+    } else if takes_iterable(array) {
+        "an iterable that the receiver already takes"
+    } else {
+        return None;
+    };
+    Some((*only, format!("This spread copies {what} into a new array. Drop the spread and use the value itself.")))
+}
+
+pub fn fallback_spread<'v>(spread: Node<'v>) -> Option<(Node<'v>, String)> {
+    let value = unwrapped(spread.node("argument")?);
+    if !value.is("LogicalExpression") {
+        return None;
+    }
+    let operator = value.text("operator")?;
+    let fallback = unwrapped(value.node("right")?);
+    let empty = fallback.is("ObjectExpression") && fallback.list("properties").is_empty();
+    (matches!(operator.as_ref(), "||" | "??") && empty)
+        .then(|| (spread, format!("Spreading `undefined` or `null` adds nothing, so the `{operator} {{}}` fallback is not needed: spread the value itself.")))
+}

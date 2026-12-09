@@ -1,0 +1,1 @@
+const rows = load(); bus.prependListener("x", (e) => rows.some((r) => r.id === e.id));

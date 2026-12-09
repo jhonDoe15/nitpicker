@@ -1,0 +1,1064 @@
+[
+ [
+  "no-accumulating-spread/features/billing/adapters/38.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  28,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or fill a const object in a for...of loop. An exception fits only when the input stays small.",
+  2,
+  34
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/39.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/40.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  44,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  50
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/41.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map), or fill a const accumulator in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/42.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map), or fill a const accumulator in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/43.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  49,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  55
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/44.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/44.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/45.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/46.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  14,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or declare the object const before the loop and set its keys. An exception fits only when the input stays small.",
+  3,
+  23
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/47.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  12,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  18
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/48.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  25,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  31
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/49.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  26,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or fill a const object in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  32
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/50.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/51.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/52.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/52.ts",
+  "nitpicker/no-accumulating-spread",
+  6,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  6,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/53.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  11,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or declare the object const before the loop and set its keys. An exception fits only when the input stays small.",
+  3,
+  17
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/53.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  4,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/54.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  17,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  23
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/54.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  15,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  4,
+  21
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/55.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/56.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  4,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/58.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  26,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or fill a const object in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  32
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/59.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/60.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map), or fill a const accumulator in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/61.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  11,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or declare the object const before the loop and set its keys. An exception fits only when the input stays small.",
+  3,
+  17
+ ],
+ [
+  "no-accumulating-spread/features/billing/adapters/62.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/38.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  28,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  2,
+  34
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/39.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/40.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  44,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  50
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/41.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/42.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/43.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  49,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  55
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/44.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/44.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/45.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/46.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  14,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  3,
+  23
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/47.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  12,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  18
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/48.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  25,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  31
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/49.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  26,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  1,
+  32
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/50.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/51.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/52.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/52.ts",
+  "nitpicker/no-accumulating-spread",
+  6,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  6,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/53.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  11,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  3,
+  17
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/53.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  4,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/54.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  17,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  23
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/54.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  15,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  4,
+  21
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/55.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/56.ts",
+  "nitpicker/no-accumulating-spread",
+  4,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  4,
+  16
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/58.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  26,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  1,
+  32
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/59.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  24,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  1,
+  30
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/60.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  32,
+  "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
+  1,
+  38
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/61.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  11,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+  3,
+  17
+ ],
+ [
+  "no-accumulating-spread/features/billing/domain/62.ts",
+  "nitpicker/no-accumulating-spread",
+  3,
+  10,
+  "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+  3,
+  16
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/60.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  47,
+  "`visited` is appended to and searched with `includes`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  1,
+  54
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/61.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  47,
+  "`ids` is appended to and searched with `indexOf`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  1,
+  50
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/62.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  54,
+  "`ids` is appended to and searched with `some`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  1,
+  57
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/63.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  58,
+  "`ids` is appended to and searched with `includes`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  1,
+  61
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/64.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  54,
+  "`ids` is appended to and searched with `indexOf`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+  1,
+  57
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/65.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  52,
+  "`rows.findLast` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  86
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/66.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  52,
+  "`rows.findLastIndex` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  92
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/67.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  80,
+  "`this.handlers.find` compares `message` against every item, once per iteration, item or event. Build a `Map` keyed by `message` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  122
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/68.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  73,
+  "`this.#handlers.find` compares `message` against every item, once per iteration, item or event. Build a `Map` keyed by `message` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  116
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/69.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  106,
+  "`this.handlers.some` compares `message` against every item, once per iteration, item or event. Build a `Map` keyed by `message` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  148
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/70.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  48,
+  "`rows.find` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  79
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/71.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  55,
+  "`rows.findIndex` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  91
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/72.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  34,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  51
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/73.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  34,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  51
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/74.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  81,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  98
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/75.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  46,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  63
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/76.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  15,
+  "`toSorted` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  36
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/77.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  15,
+  "`toSorted` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  36
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/78.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  56,
+  "`handlers.find` compares `message` against every item, once per iteration, item or event. Build a `Map` keyed by `message` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  102
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/79.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  72,
+  "`rows.findIndex` compares `meta.key` against every item, once per iteration, item or event. Build a `Map` keyed by `meta.key` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  115
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/80.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  17,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  73
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/81.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  16,
+  "`toSorted` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  37
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/82.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  16,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  38
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/83.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  18,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  50
+ ],
+ [
+  "no-costly-collection-form/no-costly-collection-form/84.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  39,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  56
+ ],
+ [
+  "no-costly-collection-form/repeated-scans/26.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  147,
+  "`ids.includes(order.customerId)` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+  1,
+  177
+ ],
+ [
+  "no-costly-collection-form/repeated-scans/27.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  124,
+  "`ids.indexOf(order.id)` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+  1,
+  145
+ ],
+ [
+  "no-costly-collection-form/repeated-scans/28.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  110,
+  "`ids.includes(order.id)` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+  1,
+  132
+ ],
+ [
+  "no-costly-collection-form/repeated-scans/29.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  82,
+  "`lines.filter` compares `orderId` against every item, once per iteration, item or event. Group the items by `orderId` once, outside the loop (`Map.groupBy(lines, (item) => item.orderId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  1,
+  131
+ ],
+ [
+  "no-costly-collection-form/repeated-scans/30.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  88,
+  "`lines.filter` compares `orderId` against every item, once per iteration, item or event. Group the items by `orderId` once, outside the loop (`Map.groupBy(lines, (item) => item.orderId)`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  1,
+  137
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/41.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  29,
+  "`Promise.race` over one promise only waits for that promise. Use the promise itself: `await promise`.",
+  1,
+  52
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/42.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "`filter(...)` builds a whole array here only to take its first item. Use `find(...)`, which stops at the first match.",
+  1,
+  51
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/43.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "`filter(...)` builds a whole array here only to take its first item. Use `find(...)`, which stops at the first match.",
+  1,
+  51
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/44.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  14,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  45
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/45.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  14,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  45
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/46.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  18,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  49
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/47.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  22,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  53
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/48.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  5,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  36
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/49.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+  1,
+  46
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/50.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "`map(...).flat()` walks the items twice and builds an array in between. Use `flatMap(...)`.",
+  1,
+  38
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/51.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "`map(...).flat()` walks the items twice and builds an array in between. Use `flatMap(...)`.",
+  1,
+  39
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/52.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  1,
+  37
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/53.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  15,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  1,
+  33
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/54.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  30,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  1,
+  59
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/55.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  25,
+  "This spread copies an iterable that the receiver already takes into a new array. Drop the spread and use the value itself.",
+  1,
+  33
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/56.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  26,
+  "This spread copies an iterable that the receiver already takes into a new array. Drop the spread and use the value itself.",
+  1,
+  34
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/57.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  42,
+  "This spread copies an iterable that the receiver already takes into a new array. Drop the spread and use the value itself.",
+  1,
+  50
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/58.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  20,
+  "Spreading `undefined` or `null` adds nothing, so the `|| {}` fallback is not needed: spread the value itself.",
+  1,
+  38
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/59.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  34,
+  "Spreading `undefined` or `null` adds nothing, so the `?? {}` fallback is not needed: spread the value itself.",
+  1,
+  52
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/60.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  14,
+  "`some` already answers false for an empty array, so this length check adds nothing. Drop it.",
+  1,
+  30
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/61.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  14,
+  "`some` already answers false for an empty array, so this length check adds nothing. Drop it.",
+  1,
+  37
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/62.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  14,
+  "`every` already answers true for an empty array, so this length check adds nothing. Drop it.",
+  1,
+  32
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/63.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  29,
+  "`Promise.all` over one promise only waits for that promise. Await the promise itself where the array result is not used.",
+  1,
+  51
+ ],
+ [
+  "no-wasted-collection-step/no-wasted-collection-step/64.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  49,
+  "This `await` waits for its promise before `Promise.allSettled` sees it, so the promises no longer run together. Pass the promise without `await`.",
+  1,
+  62
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  26,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  1,
+  37
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  11,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  11,
+  43
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  2,
+  41
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  3,
+  39
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  5,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  5,
+  43
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  6,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  6,
+  43
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  7,
+  27,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  7,
+  44
+ ],
+ [
+  "r/built-in-receivers.ts",
+  "nitpicker/no-costly-collection-form",
+  8,
+  42,
+  "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
+  8,
+  51
+ ]
+]

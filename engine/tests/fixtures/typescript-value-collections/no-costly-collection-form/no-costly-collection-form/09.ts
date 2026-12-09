@@ -1,0 +1,1 @@
+const rows = load(); rows.find((row) => row.id === id);

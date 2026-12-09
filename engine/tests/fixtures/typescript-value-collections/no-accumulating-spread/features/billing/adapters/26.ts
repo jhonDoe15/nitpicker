@@ -1,0 +1,1 @@
+xs.reduce((acc, x) => ({ ...acc, 'paid': 1, open() { return 0; } }), {})

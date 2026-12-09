@@ -1,0 +1,1 @@
+export const merged = (parts: readonly object[]) => Object.assign({}, ...parts);

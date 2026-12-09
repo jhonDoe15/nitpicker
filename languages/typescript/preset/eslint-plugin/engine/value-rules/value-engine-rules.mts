@@ -62,4 +62,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       conditions: { 'untested-pair': isUntestedPair },
     },
   ],
+  ['no-wasted-collection-step', {}],
+  ['no-costly-collection-form', {}],
+  ['no-accumulating-spread', {}],
 ];
