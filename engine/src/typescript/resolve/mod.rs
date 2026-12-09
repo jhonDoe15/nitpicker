@@ -32,6 +32,7 @@ pub struct Modules {
     unmapped: Mutex<HashMap<Vec<String>, Resolver>>,
     nearest: Mutex<HashMap<PathBuf, Arc<Project>>>,
     sources: Mutex<HashMap<PathBuf, Arc<Vec<String>>>>,
+    reached: Mutex<HashMap<(PathBuf, String), Option<PathBuf>>>,
 }
 
 /// How far `Modules::reaches` follows imports.
@@ -138,6 +139,7 @@ impl Modules {
             unmapped: Mutex::new(HashMap::new()),
             nearest: Mutex::new(HashMap::new()),
             sources: Mutex::new(HashMap::new()),
+            reached: Mutex::new(HashMap::new()),
         })
     }
 
@@ -237,6 +239,17 @@ impl Modules {
         found
     }
 
+    /// `followed`, worked out once for each file and specifier the walks of `reaches` come to.
+    fn followed_once(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
+        let key = (containing.to_path_buf(), specifier.to_string());
+        if let Some(known) = self.reached.lock().expect("lock").get(&key) {
+            return known.clone();
+        }
+        let found = self.followed(specifier, containing);
+        self.reached.lock().expect("lock").insert(key, found.clone());
+        found
+    }
+
     /// Follows imports breadth first from `entry`, which names `first`, and says whether a file that `wanted` accepts
     /// comes up before the walk would pass a limit.
     pub fn reaches(&self, entry: &Path, first: &[String], limits: Limits, wanted: impl Fn(&Path) -> bool) -> bool {
@@ -251,7 +264,7 @@ impl Modules {
             }
             let named = if depth == 0 { Arc::new(first.to_vec()) } else { self.sources(&file) };
             let mut fresh: Vec<PathBuf> = Vec::new();
-            for target in named.iter().filter_map(|specifier| self.followed(specifier, &file)) {
+            for target in named.iter().filter_map(|specifier| self.followed_once(specifier, &file)) {
                 if !visited.contains(&target) && !fresh.contains(&target) {
                     fresh.push(target);
                 }
