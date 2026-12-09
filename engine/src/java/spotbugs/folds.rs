@@ -65,7 +65,7 @@ fn folded(context: &Context, node: Node) -> Option<Fixed> {
                     true => Some(Fixed::Bool(true)),
                     false => truth(right).map(Fixed::Bool),
                 },
-                _ => match (folded(context, left)?, folded(context, right)?) {
+                _ => match folded(context, right).and_then(|right| Some((folded(context, left)?, right)))? {
                     (Fixed::Bool(a), Fixed::Bool(b)) => match operator {
                         "==" => Some(Fixed::Bool(a == b)),
                         "!=" | "^" => Some(Fixed::Bool(a != b)),

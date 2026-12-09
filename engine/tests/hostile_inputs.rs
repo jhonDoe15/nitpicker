@@ -28,7 +28,6 @@ const KNOWN_SLOW: &[(&str, &str, u32)] = &[
     ("java", "parentheses", 3134),
     ("java", "methods", 3135),
     ("java", "big file", 3135),
-    ("java", "plus chain", 3122),
 ];
 
 /// Time at four times the size may be at most eight times the time at the start, plus this much for start-up noise.

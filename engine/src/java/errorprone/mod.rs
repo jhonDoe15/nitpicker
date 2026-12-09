@@ -385,6 +385,13 @@ use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
 use tree_sitter::Node;
 
+/// Whether the file's text can name a suppressing annotation and a `Generated` one: a name written with a Unicode
+/// escape can be either.
+fn spelled(file: &SourceFile) -> (bool, bool) {
+    let escaped = file.text.contains("\\u");
+    (escaped || file.text.contains("Suppress"), escaped || file.text.contains("Generated"))
+}
+
 /// What a check gets: the file, its types and a place to report.
 pub struct Context<'a> {
     pub resolver: &'a Resolver<'a>,
@@ -403,6 +410,12 @@ pub struct Context<'a> {
     quiet_generated: Option<Vec<String>>,
     /// Error Prone's nullness answers, worked out once per body.
     pub nullness: flow_nullness::Cache,
+    /// Whether the file's text names a suppressing annotation and a `Generated` one at all, so `suppressed` can skip
+    /// its walk up the tree in files that have neither.
+    spelled: (bool, bool),
+    /// Per check, whether a `@SuppressWarnings` on each node climbed so far or around it names the check, so checks
+    /// that ask at every node of a deep expression do not each climb to the root.
+    suppressions: std::cell::RefCell<std::collections::HashMap<String, std::collections::HashMap<usize, bool>>>,
 }
 
 impl Context<'_> {
@@ -518,21 +531,37 @@ impl Context<'_> {
     /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all", or
     /// the check is quiet in generated code and the node is in some.
     pub fn suppressed(&self, check: &str, node: Node) -> bool {
-        if self.quiet_in_generated(check) {
+        if self.spelled.1 && self.quiet_in_generated(check) {
             match generated::within(self, node) {
                 generated::Marked::Yes => return true,
                 generated::Marked::Unsure => self.hand_back_unchecked(check),
                 generated::Marked::No => {}
             }
         }
+        if !self.spelled.0 {
+            return false;
+        }
+        let mut answers = self.suppressions.borrow_mut();
+        let known = answers.entry(check.to_string()).or_default();
+        let mut climbed = Vec::new();
         let mut current = Some(node);
+        let mut found = false;
         while let Some(at) = current {
+            if let Some(answer) = known.get(&at.id()) {
+                found = *answer;
+                break;
+            }
+            climbed.push(at.id());
             if DECLARATIONS.contains(&at.kind()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
-                return true;
+                found = true;
+                break;
             }
             current = parent(at);
         }
-        false
+        for id in climbed {
+            known.insert(id, found);
+        }
+        found
     }
     fn suppress_strings(&self, declaration: Node) -> Vec<String> {
         let mut names = Vec::new();
@@ -1273,7 +1302,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default() };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default() };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
