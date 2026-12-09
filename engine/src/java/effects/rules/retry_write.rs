@@ -10,9 +10,13 @@ pub const RULE: &str = "RetryWithoutIdempotency";
 const ORDER: &[&str] = &[PAYMENT, INSERT, MESSAGE];
 
 pub fn run(program: &Program, scopes: &Scopes<'_>, report: &mut Report) {
+    let retries = scopes.retries();
+    if retries.is_empty() {
+        return;
+    }
     let writes = Summaries::with(Box::new(unsafe_writes::direct));
     writes.compute(program);
-    for scope in scopes.retries() {
+    for scope in retries {
         for call in scopes.sites(&scope) {
             if *call.target.owner == *call.flow.owner_name() && program.anonymous(&call.target.owner) {
                 continue;

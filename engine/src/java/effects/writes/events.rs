@@ -78,12 +78,12 @@ impl Events {
     /// `Events.direct`, the classifier.
     pub fn direct(&self, program: &Program, summaries: &Summaries, call: &Call) -> Option<Sum> {
         let target = &call.target;
-        let label = summaries::label(&target.owner, &target.name, &target.desc);
+        let label = || summaries::label(&target.owner, &target.name, &target.desc);
         if &*target.name == "publishEvent" && program.index.is_subtype(&target.owner, PUBLISHER) {
-            return Some(self.dispatch(program, summaries, call, label));
+            return Some(self.dispatch(program, summaries, call, label()));
         }
         let kind = program.kinds.direct(&target.owner, &target.name, &target.desc);
-        let one = |kind: &str| Some(Sum(vec![(kind.to_string(), Rc::new(vec![label.clone()]))]));
+        let one = |kind: &str| Some(Sum(vec![(kind.to_string(), Rc::new(vec![label()]))]));
         if kind == Some(DATABASE) && WRITES.is_match(&target.name).unwrap_or(false) {
             return one(WRITE);
         }
