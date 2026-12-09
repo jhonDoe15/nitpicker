@@ -24,19 +24,27 @@ fn built_in(scopes: &Scopes, name: Node) -> Option<Mutators> {
     }
 }
 
+/// The type under its parentheses, which typescript-estree does not keep as a node.
+fn bare(mut node: Node) -> Node {
+    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
+        node = inner;
+    }
+    node
+}
+
 fn single_member(node: Node) -> Option<Node> {
     if !node.is("TSUnionType") {
         return None;
     }
     let members: Vec<Node> =
-        node.nodes("types").into_iter().filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword")).collect();
+        node.nodes("types").into_iter().map(bare).filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword")).collect();
     (members.len() == 1).then(|| members[0])
 }
 
 fn kind_of_type<'s>(scopes: &Scopes<'_, 's>, annotation: Option<Node<'s>>) -> Option<Mutators> {
-    let mut target = annotation?;
+    let mut target = bare(annotation?);
     while let Some(next) = single_member(target) {
-        target = next;
+        target = bare(next);
     }
     match target.kind() {
         "TSArrayType" | "TSTupleType" => Some(ARRAY),

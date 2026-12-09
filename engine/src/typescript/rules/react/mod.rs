@@ -10,6 +10,7 @@ pub mod state;
 
 use super::Rule;
 
+use crate::typescript::rules::loop_repeats::names::pattern_names;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
 use oxc_semantic::SymbolId;
@@ -149,5 +150,19 @@ pub fn catching_clause<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId, node: Node
 /// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable too, and the uses inside a
 /// `catch` clause that declares the name belong to its parameter.
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId) -> Vec<Reference<'s>> {
-    scopes.references_with_types(symbol).into_iter().filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none()).collect()
+    let name = scopes.name(symbol).to_string();
+    scopes
+        .references_with_types(symbol)
+        .into_iter()
+        .filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none() && !in_shadowing_catch(scopes, symbol, &name, reference.identifier))
+        .collect()
+}
+
+/// The node is in the body of a `catch` clause whose parameter declares the name of a variable declared outside
+/// it: a `var` of that name there joins the outer variable in oxc, but ESLint binds it to the parameter.
+fn in_shadowing_catch(scopes: &Scopes, symbol: SymbolId, name: &str, node: Node) -> bool {
+    node.ancestors().filter(|ancestor| ancestor.is("CatchClause")).any(|clause| {
+        let Some(body) = clause.node("body").filter(|body| body.contains(node)) else { return false };
+        pattern_names(clause.node("param")).iter().any(|bound| bound == name) && scopes.defs(symbol).iter().any(|definition| !body.contains(definition.name))
+    })
 }

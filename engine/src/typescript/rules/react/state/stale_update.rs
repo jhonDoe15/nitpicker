@@ -1,13 +1,13 @@
 //! `react-no-stale-state-update`: a `useState` setter called with a value built from the state variable, after an
 //! `await` in an async function or after the same setter was called earlier in the block.
-use super::setter_pair;
+use super::{setter_pair, state_references};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::effects::argument;
-use crate::typescript::rules::react::{enclosing_function, is_effect_callback, own_nodes, references_of};
+use crate::typescript::rules::react::{enclosing_function, is_effect_callback, own_nodes};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
 
 const RULE: &str = "react-no-stale-state-update";
@@ -80,10 +80,10 @@ fn called_earlier(scopes: &Scopes, statement: Node, setter: Node) -> bool {
     })
 }
 
-fn reruns_with_state(scopes: &Scopes, statement: Node, state: SymbolId) -> bool {
+fn reruns_with_state(view: &View, scopes: &Scopes, statement: Node, state: SymbolId) -> bool {
     statement.ancestors().any(|ancestor| {
         let dependencies = if is_effect_callback(scopes, ancestor) { ancestor.parent().and_then(|call| argument(call, 1)) } else { None };
-        dependencies.is_some_and(|dependencies| references_of(scopes, state).iter().any(|reference| dependencies.contains(reference.identifier)))
+        dependencies.is_some_and(|dependencies| state_references(view, scopes, state).iter().any(|reference| dependencies.contains(reference.identifier)))
     })
 }
 
@@ -103,11 +103,11 @@ pub fn check(context: &mut Context) {
         let Some(callee) = node.node("callee").filter(|callee| callee.is("Identifier")) else { continue };
         let Some(argument) = argument(node, 0).filter(|argument| builds_next_value(*argument)) else { continue };
         let Some(state) = setter_pair(scopes, callee).filter(|pair| pair.hook == "useState").and_then(|pair| pair.state) else { continue };
-        if !references_of(scopes, state).iter().any(|reference| argument.contains(reference.identifier)) {
+        if !state_references(view, scopes, state).iter().any(|reference| argument.contains(reference.identifier)) {
             continue;
         }
         let Some(template) = stale_form(scopes, statement, callee) else { continue };
-        if !reruns_with_state(scopes, statement, state) {
+        if !reruns_with_state(view, scopes, statement, state) {
             let text = template.replace("{state}", scopes.name(state)).replace("{setter}", &callee.name().unwrap_or_default());
             found.push((node, text));
         }

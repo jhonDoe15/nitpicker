@@ -1,7 +1,7 @@
 //! `react-pure-state-updater`: a state updater or reducer that calls a setter or a prop callback, or changes its
 //! state parameter in place.
 use super::collections::{parameter_mutators, state_mutators, Mutators};
-use super::setter_pair;
+use super::{is_write, setter_pair};
 use crate::typescript::rules::react::effects::argument;
 use crate::typescript::rules::react::names::{function_label, is_component_name, unwrapped};
 use crate::typescript::rules::react::{hook_name, is_function, name_of, own_nodes, references_of};
@@ -93,7 +93,7 @@ fn mutations_of<'s>(scopes: &Scopes<'_, 's>, pure: &Pure<'s>) -> Vec<Report<'s>>
         None => scopes.variable_named(parameter),
     };
     let references = symbol.map(|symbol| references_of(scopes, symbol)).unwrap_or_default();
-    if references.iter().any(|reference| reference.write) {
+    if references.iter().any(is_write) {
         return Vec::new();
     }
     let changes = references.iter().filter_map(|reference| changes_in_place(reference.identifier, pure.mutators));

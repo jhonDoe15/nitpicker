@@ -1827,6 +1827,24 @@
   92
  ],
  [
+  "react-no-stale-state-update/45-jsx-namespace.tsx",
+  "nitpicker/react-no-stale-state-update",
+  4,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  4,
+  35
+ ],
+ [
+  "react-no-stale-state-update/46-qualified-type.tsx",
+  "nitpicker/react-no-stale-state-update",
+  5,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  5,
+  35
+ ],
+ [
   "react-pure-state-updater/23-panel.tsx",
   "nitpicker/react-pure-state-updater",
   10,
@@ -1987,5 +2005,41 @@
   "`setCount` is called inside a reducer, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
   10,
   59
+ ],
+ [
+  "react-pure-state-updater/41-parenthesized-type.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `a`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...a, item]`, `{ ...a, key: value }`, `new Set(a).add(item)`.",
+  4,
+  26
+ ],
+ [
+  "react-pure-state-updater/42-wrapped-target.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  40,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  49
+ ],
+ [
+  "react-pure-state-updater/43-wrapped-target-twice.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  38,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  47
+ ],
+ [
+  "react-pure-state-updater/44-catch-var.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  26
  ]
 ]
