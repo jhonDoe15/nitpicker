@@ -1,4 +1,5 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+use crate::engine::source::Up;
 mod capture;
 mod collection_types;
 mod incompatible_argument;
@@ -416,6 +417,10 @@ pub struct Context<'a> {
     /// Per check, whether a `@SuppressWarnings` on each node climbed so far or around it names the check, so checks
     /// that ask at every node of a deep expression do not each climb to the root.
     suppressions: std::cell::RefCell<std::collections::HashMap<String, std::collections::HashMap<usize, bool>>>,
+    /// How many tokens each node asked about holds, and whether it is a constant expression: IdentityBinaryExpression
+    /// asks about both sides of every operator of a chain.
+    pub token_counts: std::cell::RefCell<std::collections::HashMap<usize, usize>>,
+    pub constant_nodes: std::cell::RefCell<std::collections::HashMap<usize, bool>>,
 }
 
 impl Context<'_> {
@@ -503,7 +508,7 @@ impl Context<'_> {
             if CLASS_KINDS.contains(&node.kind()) {
                 self.add_annotations(self.resolver.annotation_names(node), &mut names);
             }
-            current = node.parent();
+            current = node.up();
         }
         names
     }
@@ -1302,7 +1307,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default() };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default() };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))

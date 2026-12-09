@@ -5,6 +5,7 @@ pub mod compiled;
 mod compiled_members;
 pub mod expr;
 pub mod field_uses;
+pub mod folding;
 pub mod guards;
 pub mod index;
 pub(crate) mod jimage;

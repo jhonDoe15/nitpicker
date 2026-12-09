@@ -1,5 +1,6 @@
 //! A tree shaped like PMD's Java tree, built from the tree-sitter tree, so XPath rules written for PMD run as they are.
 //! The shape and the attribute names follow PMD's documented node reference and its tree dump.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use crate::engine::source::{SourceFile, children};
 use crate::java::types::expr::{Receiver, literal_text};
@@ -1204,7 +1205,7 @@ impl<'a, 't> Builder<'a, 't> {
         let receiver = Type::Class(own.clone(), variables);
         let written = self.written_signature(method);
         let siblings: Vec<super::overridden::Written> = method
-            .parent()
+            .up()
             .map(kids)
             .unwrap_or_default()
             .into_iter()

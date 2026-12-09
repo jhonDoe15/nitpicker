@@ -224,7 +224,39 @@ impl Drop for ParentTable {
     }
 }
 
+/// `parent` as a method, in place of tree-sitter's `Node::parent`, which walks down from the root on every call.
+pub trait Up<'t> {
+    fn up(&self) -> Option<Node<'t>>;
+}
+
+impl<'t> Up<'t> for Node<'t> {
+    fn up(&self) -> Option<Node<'t>> {
+        parent(*self)
+    }
+}
+
+/// Climbs from `state` with `next`, which gives the answer or the state one step up. Every state passed keeps the
+/// answer in `memo`, so a rule that climbs from every node of a deep tree passes each node once.
+pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collections::HashMap<K, T>, mut state: K, next: impl Fn(K) -> Result<T, K>) -> T {
+    let mut passed = Vec::new();
+    let answer = loop {
+        if let Some(&known) = memo.get(&state) {
+            break known;
+        }
+        passed.push(state);
+        match next(state) {
+            Ok(answer) => break answer,
+            Err(up) => state = up,
+        }
+    };
+    for state in passed {
+        memo.insert(state, answer);
+    }
+    answer
+}
+
 /// The parent of a node, from the table of the current thread when there is one.
+#[allow(clippy::disallowed_methods)]
 pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
     let known = TABLE.with(|table| table.borrow().as_ref().map(|table| table.parents.get(&node.id()).copied()));
     match known {

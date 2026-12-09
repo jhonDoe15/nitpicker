@@ -1,4 +1,5 @@
 //! Checks for calls and classes Error Prone bans or flags by name: class loaders, JNDI, `System.exit`, `T extends Object`.
+use crate::engine::source::Up;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -73,8 +74,8 @@ pub fn ban_class_loader(context: &Context, node: Node) {
             let hit = matches!(direct, Some(Type::Class(name, _)) if name == "java.net.URLClassLoader");
             hit.then(|| children(node).into_iter().find(|part| part.kind() == "class").map_or(node.start_byte(), |word| word.start_byte()))
         }
-        "class_body" if node.parent().is_some_and(|holder| holder.kind() == "object_creation_expression") => {
-            let holder = node.parent().unwrap();
+        "class_body" if node.up().is_some_and(|holder| holder.kind() == "object_creation_expression") => {
+            let holder = node.up().unwrap();
             let created = holder.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
             matches!(created, Some(Type::Class(name, _)) if name == "java.net.URLClassLoader").then(|| node.start_byte())
         }

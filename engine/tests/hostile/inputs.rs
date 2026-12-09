@@ -7,7 +7,19 @@ pub enum Language {
     Java,
 }
 
-pub const SCALABLE: &[&str] = &["parentheses", "brackets", "braces", "plus chain", "long line", "methods", "big file"];
+pub const SCALABLE: &[&str] = &[
+    "parentheses",
+    "brackets",
+    "braces",
+    "plus chain",
+    "number chain",
+    "read and number chain",
+    "boolean chain",
+    "nested plus",
+    "long line",
+    "methods",
+    "big file",
+];
 
 pub const FIXED: &[&str] = &[
     "empty",
@@ -46,6 +58,10 @@ pub fn scalable(language: Language, name: &str, size: usize) -> Vec<u8> {
         (Language::TypeScript, "brackets") => format!("const x = {}{};\n", "[".repeat(size), "]".repeat(size)),
         (Language::TypeScript, "braces") => format!("const x = {}1{};\n", "{a: ".repeat(size), "}".repeat(size)),
         (Language::TypeScript, "plus chain") => format!("export const x = {};\n", vec!["\"a\""; size].join(" + ")),
+        (Language::TypeScript, "number chain") => format!("export const x = {};\n", numbers(size, " + ")),
+        (Language::TypeScript, "read and number chain") => format!("const y = 1;\nexport const x = y + {};\n", numbers(size, " + ")),
+        (Language::TypeScript, "boolean chain") => format!("export const x = {};\n", vec!["true"; size].join(" && ")),
+        (Language::TypeScript, "nested plus") => format!("export const x = {}\"z\"{};\n", "\"a\" + (".repeat(size), ")".repeat(size)),
         (Language::TypeScript, "long line") => format!("let a = 0; {}\n", "a += 1; ".repeat(size)),
         (Language::TypeScript, "methods") => format!("export class A {{\n{}}}\n", (0..size).map(|at| format!("  f{at}(a: number) {{ return a + {at}; }}\n")).collect::<String>()),
         (Language::TypeScript, "big file") => (0..size).map(|at| format!("export function f{at}(a: number): number {{ return a * {at} + 1; }}\n")).collect(),
@@ -53,6 +69,10 @@ pub fn scalable(language: Language, name: &str, size: usize) -> Vec<u8> {
         (Language::Java, "brackets") => format!("class A {{ int[] x = {}{}; }}\n", "{".repeat(size), "}".repeat(size)),
         (Language::Java, "braces") => format!("class A {{ void f() {{ {}{} }} }}\n", "{ ".repeat(size), "} ".repeat(size)),
         (Language::Java, "plus chain") => format!("class A {{ String x = {}; }}\n", vec!["\"a\""; size].join(" + ")),
+        (Language::Java, "number chain") => format!("class A {{ int x = {}; }}\n", numbers(size, " + ")),
+        (Language::Java, "read and number chain") => format!("class A {{ int y = 1; int x = y + {}; }}\n", numbers(size, " + ")),
+        (Language::Java, "boolean chain") => format!("class A {{ boolean x = {}; }}\n", vec!["true"; size].join(" && ")),
+        (Language::Java, "nested plus") => format!("class A {{ String x = {}\"z\"{}; }}\n", "\"a\" + (".repeat(size), ")".repeat(size)),
         (Language::Java, "long line") => format!("class A {{ void f() {{ int a = 0; {}}} }}\n", "a += 1; ".repeat(size)),
         (Language::Java, "methods") => format!("class A {{\n{}}}\n", (0..size).map(|at| format!("  int f{at}(int a) {{ return a + {at}; }}\n")).collect::<String>()),
         (Language::Java, "big file") => {
@@ -62,6 +82,11 @@ pub fn scalable(language: Language, name: &str, size: usize) -> Vec<u8> {
         _ => panic!("no scalable input {name}"),
     };
     text.into_bytes()
+}
+
+/// The numbers from 0 up to `size`, joined by `operator`.
+fn numbers(size: usize, operator: &str) -> String {
+    (0..size).map(|at| at.to_string()).collect::<Vec<_>>().join(operator)
 }
 
 /// About `megabytes` of ordinary code in one file.

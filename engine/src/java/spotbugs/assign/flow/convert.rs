@@ -1,6 +1,7 @@
 //! Code javac writes that is a call although the source shows none: boxing and unboxing (`Integer.valueOf`,
 //! `intValue`), and a `switch` on anything but an `int` (`ordinal`, `hashCode`, a pattern switch). And the
 //! variables a pattern binds, which hold a value nothing else is known about. The calls FindSelfComparison looks at.
+use crate::engine::source::Up;
 use super::Walk;
 use super::values::{Mode, Seen, State, Val};
 use crate::engine::source::{named_children, walk};
@@ -93,7 +94,7 @@ impl<'c, 'a> Walk<'c, 'a> {
             Some(_) => true,
             None => {
                 let mut literal = false;
-                walk(node.child_by_field_name("body").unwrap_or(node), |part| literal |= part.kind() == "string_literal" && part.parent().is_some_and(|label| label.kind() == "switch_label"));
+                walk(node.child_by_field_name("body").unwrap_or(node), |part| literal |= part.kind() == "string_literal" && part.up().is_some_and(|label| label.kind() == "switch_label"));
                 literal
             }
         }

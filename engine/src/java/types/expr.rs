@@ -1,4 +1,5 @@
 //! Static types of expressions, as far as declarations, the index and erased signatures give them.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use std::rc::Rc;
 use super::constant::{Constant, cast, char_value, infix, literal, unary};
@@ -534,9 +535,7 @@ impl<'a> Resolver<'a> {
         let expression = unwrap(expression);
         match expression.kind() {
             "string_literal" => literal_text(self.file, expression),
-            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => {
-                self.concatenated(expression)
-            }
+            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => self.folded_string(expression),
             "identifier" => match self.binding(expression, self.file.text_of(expression))? {
                 Binding::Field(_, _, field) => field.constant.clone(),
                 Binding::Local(_) => None,
@@ -558,51 +557,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// The value of a `+` chain. The values of a chain's nodes are prefixes of one another, so they share one growing
-    /// buffer, each node keeping where its value ends.
-    fn concatenated(&self, expression: Node) -> Option<String> {
-        if !self.strings.borrow().contains_key(&expression.id()) {
-            let mut chain = vec![expression];
-            let mut first = expression;
-            while let Some(left) = first.field("left").map(unwrap) {
-                let plus = left.kind() == "binary_expression" && left.field("operator").is_some_and(|operator| self.file.text_of(operator) == "+");
-                if !plus || self.strings.borrow().contains_key(&left.id()) {
-                    break;
-                }
-                chain.push(left);
-                first = left;
-            }
-            for node in chain.into_iter().rev() {
-                let value = self.joined_plus(node);
-                self.strings.borrow_mut().insert(node.id(), value);
-            }
-        }
-        let (buffer, end) = self.strings.borrow().get(&expression.id()).cloned().flatten()?;
-        Some(buffer.borrow()[..end].to_string())
-    }
-
-    fn joined_plus(&self, expression: Node) -> Option<(std::rc::Rc<std::cell::RefCell<String>>, usize)> {
-        let left = unwrap(expression.field("left")?);
-        let known = self.strings.borrow().get(&left.id()).cloned();
-        let (buffer, end) = match known {
-            Some(known) => known?,
-            None => {
-                let value = self.constant_string(left)?;
-                let end = value.len();
-                (std::rc::Rc::new(std::cell::RefCell::new(value)), end)
-            }
-        };
-        let right = self.constant_string(expression.field("right")?)?;
-        if buffer.borrow().len() == end {
-            buffer.borrow_mut().push_str(&right);
-            let end = buffer.borrow().len();
-            return Some((buffer, end));
-        }
-        let value = buffer.borrow()[..end].to_string() + &right;
-        let end = value.len();
-        Some((std::rc::Rc::new(std::cell::RefCell::new(value)), end))
-    }
-
     /// The value of a constant `boolean` expression made of literals, constant fields and the boolean operators.
     pub fn constant_boolean(&self, expression: Node) -> Option<bool> {
         let expression = unwrap(expression);
@@ -613,29 +567,7 @@ impl<'a> Resolver<'a> {
             "unary_expression" if self.file.text_of(expression.field("operator")?) == "!" => {
                 self.constant_boolean(expression.field("operand")?).map(|value| !value)
             }
-            "binary_expression" => {
-                let operator = self.file.text_of(expression.field("operator")?);
-                if !matches!(operator, "&&" | "&" | "||" | "|" | "^" | "!=" | "==" | "<" | "<=" | ">" | ">=") {
-                    return None;
-                }
-                let (left, right) = (expression.field("left")?, expression.field("right")?);
-                if let (Some(left), Some(right)) = (self.constant_boolean(left), self.constant_boolean(right)) {
-                    return match operator {
-                        "&&" | "&" => Some(left && right),
-                        "||" | "|" => Some(left || right),
-                        "^" | "!=" => Some(left != right),
-                        "==" => Some(left == right),
-                        _ => None,
-                    };
-                }
-                if !matches!(operator, "<" | "<=" | ">" | ">=" | "==" | "!=") {
-                    return None;
-                }
-                match infix(operator, self.constant_number(left)?, self.constant_number(right)?) {
-                    Ok(Some(Constant::Bool(value))) => Some(value),
-                    _ => None,
-                }
-            }
+            "binary_expression" => self.folded_boolean(expression),
             "identifier" | "field_access" => read(self.constant_field_of(expression)?),
             _ => None,
         }
@@ -674,14 +606,7 @@ impl<'a> Resolver<'a> {
                 (!image.contains("\\u")).then(|| char_value(image)).flatten().map(|code| Constant::Char(code as u16))
             }
             "unary_expression" => unary(self.file.text_of(expression.field("operator")?), operand("operand")?).filter(|value| !matches!(value, Constant::Bool(_))),
-            "binary_expression" => {
-                let operator = self.file.text_of(expression.field("operator")?);
-                let right = operand("right")?;
-                match infix(operator, operand("left")?, right) {
-                    Ok(Some(Constant::Bool(_))) | Ok(None) | Err(_) => None,
-                    Ok(Some(value)) => Some(value),
-                }
-            }
+            "binary_expression" => self.folded_number(expression),
             "ternary_expression" => {
                 let (first, second) = (operand("consequence")?, operand("alternative")?);
                 let same = std::mem::discriminant(&first) == std::mem::discriminant(&second);
@@ -1863,7 +1788,7 @@ impl<'a> Resolver<'a> {
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
                 inferred.extend(decided);
-                if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
+                if !matches!(call.up().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
                     }
@@ -2430,15 +2355,8 @@ impl<'a> Resolver<'a> {
             }
             "binary_expression" => {
                 let operator = self.file.text_of(expression.field("operator")?);
-                if operator == "+" {
-                    // A long chain of string pieces is one deep left spine: walk it without recursion.
-                    let mut spine = expression;
-                    while spine.kind() == "binary_expression" && spine.field("operator").is_some_and(|sign| self.file.text_of(sign) == "+") {
-                        if spine.field("right").is_some_and(|right| right.kind() == "string_literal") {
-                            return Some(Type::class(STRING));
-                        }
-                        spine = spine.field("left")?;
-                    }
+                if operator == "+" && self.string_spine(expression)? {
+                    return Some(Type::class(STRING));
                 }
                 match operator {
                     "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||" => Some(Type::Primitive("boolean")),
