@@ -25,6 +25,13 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
+/// Whether the text spells any of the words as a whole word, in one pass over its identifier runs.
+pub(super) fn has_any_word(text: &str, words: &std::collections::HashSet<String>) -> bool {
+    let (plain, other): (Vec<&String>, Vec<&String>) = words.iter().partition(|word| word.chars().all(identifier_part));
+    !plain.is_empty() && text.split(|character: char| !identifier_part(character)).any(|run| !run.is_empty() && words.contains(run))
+        || other.iter().any(|word| has_word(text, word))
+}
+
 fn holds(gate: &Gate, _context: &Context) -> bool {
     match *gate {}
 }
@@ -49,6 +56,10 @@ mod tests {
         assert!(has_word("x = switch (y) {", "switch"));
         assert!(!has_word("int switcher = 1; mySwitch();", "switch"));
         assert!(!has_word("String$switch", "switch"));
+        let words: std::collections::HashSet<String> = ["old", "caf\u{e9}"].iter().map(|word| word.to_string()).collect();
+        assert!(has_any_word("x.old();", &words));
+        assert!(!has_any_word("x.older(); bold; old$", &words));
+        assert!(has_any_word("int caf\u{e9} = 1;", &words));
     }
 
     #[test]

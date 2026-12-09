@@ -4,6 +4,7 @@
 //! Prone: one that does not resolve, a replacement javac would read differently, and the uses where Error Prone fails.
 use crate::engine::source::Up;
 mod api;
+mod escapes;
 mod kinds;
 mod template;
 mod uses;
@@ -11,9 +12,10 @@ mod uses;
 use super::Context;
 use super::fixes::Fix;
 use super::namefixes::{Ident, find_ident};
-use super::may_report::has_word;
+use super::may_report::has_any_word;
 use super::nodes::token;
 use api::{Inline, Unknown};
+use escapes::unsafe_escapes;
 use kinds::{Parent, has_side_effect, inlining_requires_parentheses, kind_of, parent_of};
 use crate::engine::source::{children, named_children, walk};
 use crate::java::types::model::Method;
@@ -32,17 +34,6 @@ fn commented(node: Node, start: usize, end: usize) -> bool {
     let mut found = false;
     walk(node, |part| found |= part.kind().ends_with("comment") && start <= part.start_byte() && part.end_byte() <= end);
     found
-}
-
-/// A unicode escape javac reads where the engine's parse does not: anywhere outside a string or character literal,
-/// or one that stands for a quote, a backslash or a line end. Error Prone sees other code there.
-fn unsafe_escapes(text: &str, root: Node) -> bool {
-    text.match_indices("\\u").any(|(at, _)| {
-        let literal = root.descendant_for_byte_range(at, at + 2).and_then(|node| crate::engine::source::ancestor(node, &["string_literal", "character_literal"]).or(Some(node).filter(|node| matches!(node.kind(), "string_literal" | "character_literal"))));
-        let digits: String = text[at + 1..].trim_start_matches('u').chars().take(4).collect();
-        let decoded = u32::from_str_radix(&digits, 16).ok().filter(|_| digits.len() == 4).and_then(char::from_u32);
-        literal.is_none() || decoded.is_none_or(|character| matches!(character, '"' | '\\' | '\'' | '\n' | '\r'))
-    })
 }
 
 /// The node whose scope Error Prone looks in: the enclosing method's body start, else its class body. In a local or
@@ -269,7 +260,7 @@ pub fn inline_me_inliner(context: &Context, root: Node) {
     if names.is_empty() {
         return;
     }
-    let named = names.iter().any(|name| has_word(text, name));
+    let named = has_any_word(text, names);
     let escaped = text.contains("\\u");
     if !named && !escaped {
         return;
