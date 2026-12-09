@@ -1,0 +1,2 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryColumn, Unique, ViewEntity } from 'typeorm';
+@Entity() @Index('by_customer', (order) => [order.customer]) class Order { @ManyToOne(() => Customer) customer: Customer; }

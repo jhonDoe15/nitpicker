@@ -61,7 +61,7 @@ fn is_unknown(field: &str, grammars: &[GrammarFields], types: &[String]) -> bool
 }
 
 /// `path.dirname(path.resolve(filename))`.
-fn directory_of(path: &str) -> String {
+pub(crate) fn directory_of(path: &str) -> String {
     let absolute = if path.starts_with('/') { path.to_string() } else { format!("{}/{path}", std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default()) };
     let resolved = normalized(&absolute);
     match resolved.rfind('/') {

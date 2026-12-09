@@ -38,7 +38,7 @@ pub fn static_key_name(owner: Node) -> Option<String> {
 
 /// ESLint gives a named class a variable of its own name in the class scope, decorators included, so inside the
 /// class that name never reaches an import of the same name.
-fn names_own_class(identifier: Node) -> bool {
+pub fn names_own_class(identifier: Node) -> bool {
     let name = identifier.name();
     identifier.ancestors().any(|class| {
         matches!(class.kind(), "ClassDeclaration" | "ClassExpression") && class.node("id").is_some_and(|id| id != identifier && id.name() == name)

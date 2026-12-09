@@ -1,0 +1,164 @@
+[
+ [
+  "p0/src/order-0045.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  25,
+  "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  48
+ ],
+ [
+  "p5/src/order-0038.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  26,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  51
+ ],
+ [
+  "p5/src/order-0039.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  60,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  85
+ ],
+ [
+  "p5/src/order-0040.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  26,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  51
+ ],
+ [
+  "p5/src/order-0041.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  96,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  121
+ ],
+ [
+  "p5/src/order-0042.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  80,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  105
+ ],
+ [
+  "p5/src/order-0043.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  41,
+  "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  66
+ ],
+ [
+  "p5/src/order-0044.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  25,
+  "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  48
+ ],
+ [
+  "p5/src/order-0046.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  85,
+  "The many-to-one relation shelf has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  126
+ ],
+ [
+  "p5/src/order-0047.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  2,
+  69,
+  "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  2,
+  92
+ ],
+ [
+  "p5/src/order-0048.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  82,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  129
+ ],
+ [
+  "p5/src/order-0049.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  58,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  107
+ ],
+ [
+  "p5/src/order-0050.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  53,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  100
+ ],
+ [
+  "p5/src/order-0051.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  5,
+  53,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  5,
+  100
+ ],
+ [
+  "p5/src/order-0052.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  5,
+  48,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  5,
+  95
+ ],
+ [
+  "p5/src/order-0053.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  50,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  97
+ ],
+ [
+  "p5/src/order-0054.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  50,
+  "The foreign key on orderId has no index that starts with it. Add index().on(table.orderId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  97
+ ],
+ [
+  "p5/src/order-0055.ts",
+  "nitpicker/no-unindexed-foreign-key",
+  4,
+  109,
+  "The foreign key on orderId, shopId has no index that starts with it. Add index().on(table.orderId, table.shopId) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+  4,
+  199
+ ]
+]
