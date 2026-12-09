@@ -463,14 +463,18 @@ whole project. Class files are listed at start and read on first use.
 - `matchesSig` compares the parameter types after type arguments are filled in; a single-type import names a
   class even when its jar is missing; columns count UTF-16 units.
 
-## Spring architecture rules (not wired yet)
+## Spring architecture rules
 
 `nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
 [--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
-files alone and without a JVM. Nothing calls it yet: the Gradle and Maven steps still run ArchUnit.
+files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
+(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `NITPICKER_JDK`) and
+run ArchRules on ArchUnit only when the engine is off, cannot read that JDK, or fails; `spring-arch-engine-log.txt` in
+the module's report directory says which one ran. Directory lists are joined with the platform's path separator, and
+the `--classpath` file holds one entry per line.
 
-It ports these rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
+It ports every ArchRules rule: root-package detection and `spring-layout`, `spring-feature-boundary` and
 `spring-shared-pure` (`layout.rs`); `spring-controller-repository`, `spring-controller-controller`,
 `spring-controller-entity`, `spring-service-web` and `spring-repository-service`, with the project's role markers from
 the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules `ddd-aggregate-reference`,
@@ -484,7 +488,17 @@ reports the path it meets first in hash-set order; the engine follows the code o
 proxy; annotation elements include the defaults their type declares (`@RequestScope` proxies through `TARGET_CLASS`),
 as ArchUnit gives them. ArchUnit meets a class's annotations and constructors in hash-set order; the engine takes the
 class-file order, which only matters for a class with two scope annotations or several `@Autowired` constructors.
-Left to ArchUnit: `spring-request-state` (bytecode dataflow). `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+`spring-request-state` (`state/`) follows request data (handler arguments, request objects, the request and
+security context holders) through each method with an ASM-style frame analysis over the shared reader
+(`interpreter.rs`, `flows.rs`), carries it across calls with per-method summaries settled over the call graph
+(`summaries.rs`), and reports the singleton, enum, Kotlin `object` or static fields it ends up in. Library receivers
+(maps, collections, atomic references, builders, request types) are recognised through the type index where ArchRules
+loads the class from its class path. Three differences, none seen on the fixtures, the adapter projects or the library
+jars compared: ArchUnit meets the run's classes in hash order and the engine in name order, which can change what a
+recursive call cycle returns to the method that enters it first; a method with `jsr`/`ret` (class files before
+Java 6) has no frames on the engine, where ASM analyses it; and a type the JVM cannot load (a supertype missing from
+the class path, or a default-package class named like one of ArchRules' own classes) is unknown to ArchUnit but
+still recognised by the engine (#3286). A `--roles` file that cannot be read fails the run, as it fails ArchRules. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the

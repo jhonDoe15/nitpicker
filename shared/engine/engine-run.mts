@@ -19,7 +19,11 @@ export type EngineOptions = {
 export type EngineEnvironment = Readonly<Record<string, string | undefined>>;
 export type EngineStart = (
   argumentList: readonly string[],
-  options: { readonly binary: string; readonly environment: EngineEnvironment },
+  options: {
+    readonly binary: string;
+    readonly environment: EngineEnvironment;
+    readonly timeoutMs?: number | undefined;
+  },
 ) => EngineRun;
 /** Waits for an engine started earlier and returns how it ended. */
 export type EngineHandle = () => EngineRun;

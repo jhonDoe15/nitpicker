@@ -1,10 +1,13 @@
 //! `spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] [--classpath <file>]`: the Spring
 //! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
-//! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
+//! module. It takes ArchRules' arguments (directory lists joined with the platform's path separator) and writes its
+//! `{root, violations}` JSON. The class path file lists one entry (or a separator-joined list) per line.
 //!
-//! Ported so far: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers of `--roles`),
-//! the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules (`web/`), the bean scope rule (`beans/`) and the test rules (`tests.rs`, on the
-//! classes of the test directories). Nothing calls the subcommand: the Gradle and Maven steps still run ArchUnit.
+//! Every ArchRules rule is here: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers
+//! of `--roles`), the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules
+//! (`web/`), the bean scope rule (`beans/`), the request-state rule (`state/`) and the test rules (`tests.rs`, on the
+//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and fall back to
+//! ArchRules on ArchUnit when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
@@ -15,6 +18,7 @@ mod ddd;
 mod layers;
 mod layout;
 mod signature;
+mod state;
 mod tests;
 mod web;
 mod world;
@@ -132,8 +136,16 @@ pub(crate) fn add(sink: &mut Vec<Found>, classes: &Classes, rule: &'static str, 
     sink.push(Found { rule, class_name: owner.to_string(), file_name: classes.source_file(owner).to_string(), detail: detail.to_string() });
 }
 
+/// A directory list joined with the platform's path separator (`:`, `;` on Windows), as ArchRules takes it.
 fn directories(joined: &str) -> Vec<PathBuf> {
-    joined.split(':').filter(|entry| !entry.is_empty()).map(PathBuf::from).filter(|path| path.is_dir()).collect()
+    std::env::split_paths(joined).filter(|path| !path.as_os_str().is_empty() && path.is_dir()).collect()
+}
+
+/// The `--classpath` entries: one per line of the file it names (each line may itself be a joined path list), or,
+/// when no such file exists, the value split with the platform's path separator.
+fn class_path(listed: &str) -> Vec<PathBuf> {
+    let text = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.to_string());
+    text.lines().map(str::trim).filter(|entry| !entry.is_empty()).flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>()).collect()
 }
 
 pub fn run(args: &[String]) {
@@ -142,12 +154,15 @@ pub fn run(args: &[String]) {
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--roles" => roles = Some(arguments.value("--roles")),
-            "--classpath" => classpath.extend(arguments.paths("--classpath")),
+            "--classpath" => classpath.extend(class_path(&arguments.value("--classpath"))),
             _ => positional.push(arguments.positional(argument)),
         }
     }
     if !(3..=4).contains(&positional.len()) {
         crate::cli::fail("spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]");
+    }
+    if let Some(missing) = roles.as_deref().filter(|file| !std::path::Path::new(file).is_file()) {
+        crate::cli::fail(&format!("spring-arch: cannot read the roles file {missing}"));
     }
     let main_dirs = directories(&positional[1]);
     let unit_dirs = directories(&positional[2]);
@@ -168,6 +183,7 @@ pub fn run(args: &[String]) {
         layers::check(&classes, &roles, &mut found);
         web::check(&classes, &roles, &mut found);
         beans::check(&classes, &mut found);
+        state::check(&classes, &mut found);
         tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
     }
     ddd::check(&classes, &mut found);

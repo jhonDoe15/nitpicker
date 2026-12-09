@@ -4,13 +4,16 @@
 //! may be the singleton itself. `@Lazy` points and providers (`ObjectProvider`, `ObjectFactory`, `Provider`) are
 //! skipped; `Optional`, collections, maps and arrays are looked through to the bean type they hold.
 mod injected;
+mod lifetimes;
 mod scope;
 
 use super::web::declared_methods;
 use super::world::ACC_ANNOTATION;
 use super::{add, utf16_order, Classes, Found};
 use crate::java::types::compiled::{Annotation, CompiledClass, CompiledMethod, Value};
+pub(super) use injected::{descriptor_name, INJECTION_MARKERS};
 use injected::{captured_types, Injected};
+pub(super) use lifetimes::{per_use_beans, singletons};
 use scope::{enum_name, BeanScope, Lifetime, Scopes, UNRESOLVED_PROXY};
 use std::collections::{BTreeSet, HashMap};
 
@@ -140,7 +143,7 @@ fn short_candidates(classes: &Classes, beans: &[Bean], wanted: &str) -> Option<V
 
 /// `isAssignableTo`: an interface reaches `Object` only through a generic superclass, which ArchUnit gives an
 /// interface with a `Signature` attribute.
-fn is_assignable(classes: &Classes, kind: &str, wanted: &str) -> bool {
+pub(super) fn is_assignable(classes: &Classes, kind: &str, wanted: &str) -> bool {
     if wanted == OBJECT {
         if let Some(class) = classes.class(kind).filter(|class| class.access & ACC_INTERFACE != 0) {
             return class.signature.is_some();

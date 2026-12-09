@@ -218,7 +218,7 @@ fn throw_sites(methods: &[bytecode::Method]) -> HashSet<(String, usize)> {
 }
 
 /// The class files under a directory, in directory order (the first directory that holds a class wins).
-fn class_files(directory: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+pub fn class_files(directory: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else { return };
     let mut paths: Vec<std::path::PathBuf> = entries.filter_map(Result::ok).map(|entry| entry.path()).collect();
     paths.sort();
