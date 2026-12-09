@@ -29,8 +29,12 @@ import { projectGraphLayer } from './project-config/graph-layer.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
-import { MAX_GRAPH_OUTPUT_BYTES, compactGraphText } from './shared-graph/compact-graph.mts';
-import { cruiserNodeArguments, reportSkippedFiles } from './shared-graph/cruiser-process.mts';
+import { MAX_GRAPH_OUTPUT_BYTES } from './shared-graph/compact-graph.mts';
+import {
+  type GraphEntryRequest,
+  reportSkippedFiles,
+  withGraphRequest,
+} from './shared-graph/cruiser-process.mts';
 
 export type CruiseViolation = {
   readonly rule?: unknown;
@@ -145,23 +149,27 @@ function graphKey(cruise: Cruise): string {
   return createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 32);
 }
 
+function spawnEntry(cruise: Cruise, spawnArguments: string[]) {
+  return spawnSyncWithOutputFile(process.execPath, spawnArguments, {
+    cwd: cruise.projectRoot,
+    encoding: 'utf8',
+    maxBuffer: MAX_GRAPH_OUTPUT_BYTES,
+    timeout: TOOL_RUN_CEILING_MS,
+  });
+}
+
 function runCruise(cruise: Cruise): string {
   const wrapper = installWrapperConfig(cruise);
   try {
-    const result = spawnSyncWithOutputFile(
-      process.execPath,
-      cruiseArguments(cruise, wrapper.path),
-      {
-        cwd: cruise.projectRoot,
-        encoding: 'utf8',
-        maxBuffer: MAX_GRAPH_OUTPUT_BYTES,
-        timeout: TOOL_RUN_CEILING_MS,
-      },
+    const result = withGraphRequest(entryRequest(cruise, wrapper.path), (spawnArguments) =>
+      spawnEntry(cruise, spawnArguments),
     );
     assertCruised(result);
-    const text = compactGraphText(result.stdout);
-    reportSkippedFiles(result.stderr, () => listOf(fieldOf(JSON.parse(text), 'modules')).length);
-    return text;
+    reportSkippedFiles(
+      result.stderr,
+      () => listOf(fieldOf(JSON.parse(result.stdout), 'modules')).length,
+    );
+    return result.stdout;
   } finally {
     wrapper.remove();
   }
@@ -191,22 +199,15 @@ function parseJson(text: string): { readonly value: unknown } | { readonly error
   }
 }
 
-function cruiseArguments(cruise: Cruise, wrapperConfig: string): string[] {
-  const arguments_ = [
-    ...cruiserNodeArguments(),
-    cruise.tool,
-    ...cruise.patterns,
-    '--config',
-    wrapperConfig,
-  ];
-  arguments_.push('--output-type', 'json');
-  if (cruise.includeOnly !== undefined) {
-    arguments_.push('--include-only', cruise.includeOnly);
-  }
-  if (cruise.exclusion.length > 0) {
-    arguments_.push('--exclude', cruise.exclusion);
-  }
-  return arguments_;
+function entryRequest(cruise: Cruise, wrapperConfig: string): GraphEntryRequest {
+  return {
+    cruiser: path.dirname(path.dirname(cruise.tool)),
+    projectRoot: cruise.projectRoot,
+    patterns: cruise.patterns,
+    config: wrapperConfig,
+    exclude: cruise.exclusion.length > 0 ? cruise.exclusion : undefined,
+    includeOnly: cruise.includeOnly,
+  };
 }
 
 function installWrapperConfig(cruise: Cruise): { readonly path: string; remove(): void } {
