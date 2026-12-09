@@ -1,0 +1,6 @@
+id: regex-err
+language: java
+message: writes to standard error
+match:
+  kind: MethodCall
+  regex: ^System\.err\.

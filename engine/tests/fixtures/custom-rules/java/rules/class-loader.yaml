@@ -1,0 +1,5 @@
+id: class-loader
+language: java
+message: In J2EE, getClassLoader() might not work as expected.  Use Thread.currentThread().getContextClassLoader() instead.
+match:
+  xpath: //MethodCall[pmd-java:matchesSig("java.lang.Class#getClassLoader()")]

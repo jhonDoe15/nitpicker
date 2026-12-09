@@ -91,6 +91,8 @@ pub struct XPathRules {
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
+    /// Whether `--rules` named `_XPath`; the project's custom Java rules run on the same tree either way.
+    named: std::sync::OnceLock<bool>,
 }
 
 thread_local! {
@@ -149,7 +151,13 @@ impl XPathRules {
             held.push(reason.filter(|_| rule.vouch));
         }
         let recording = std::env::var("NP_XPATH_VOUCHED_OUT").ok().map(|path| (path, Mutex::new(recorded)));
-        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()) })
+        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()), named: Default::default() })
+    }
+
+    /// No XPath rules: the tree is built for the custom Java rules alone.
+    pub fn none() -> XPathRules {
+        let (written, scopes, held) = (Vec::new(), Vec::new(), Vec::new());
+        XPathRules { written, scopes, held, recording: None, totals: Mutex::new(BTreeMap::new()), named: Default::default() }
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
@@ -220,9 +228,14 @@ impl FileRule for XPathRules {
     fn needs_project(&self) -> bool {
         true
     }
+    fn selected(&self, only: Option<&[String]>) -> bool {
+        let named = *self.named.get_or_init(|| only.is_some_and(|ids| ids.iter().any(|id| id == self.id())));
+        named || crate::custom::java::active()
+    }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let named = self.named.get().copied().unwrap_or(false);
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
         let scope = &crate::java::types::scope::FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, scope);
@@ -238,7 +251,8 @@ impl FileRule for XPathRules {
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
-        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate() {
+        crate::custom::java::run(&machine, out);
+        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
             if !scope.covers(&file.path) || rule.last {
                 last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
                 local.push((0, 0, 0, None));

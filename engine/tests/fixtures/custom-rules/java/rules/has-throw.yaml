@@ -1,0 +1,6 @@
+id: has-throw
+language: java
+message: "$NAME throws"
+match:
+  pattern: int $NAME() { $$$BODY }
+  has: { kind: ThrowStatement }

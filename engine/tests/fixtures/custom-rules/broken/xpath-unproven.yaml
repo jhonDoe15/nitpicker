@@ -1,0 +1,5 @@
+id: xpath-unproven
+language: java
+message: m
+match:
+  xpath: //MethodDeclaration[sum(@Arity) > 3]

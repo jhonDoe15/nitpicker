@@ -90,6 +90,39 @@ tree). It ignores the type annotations, type arguments and decorators it does no
 same code (spacing, quotes and parentheses aside). `$X: string` takes a name with that type. Bindings made inside
 `not` are dropped; a `where` or `report` uses the bindings of the first way the match succeeded.
 
+### Java
+
+The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
+rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
+custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
+without `NP_XPATH_RULES` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
+its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
+works as for `typescript-lint`; `--rules custom/<id>` alone runs no built-in rule. Rows are the usual findings,
+placed where PMD places a finding on the node, rule `custom/<id>`. `files` globs are matched against the path
+as given, made relative to the working folder when it is inside it, so run the engine from the project root.
+`--custom-rules` does not go with `--audit-calls`. `NP_CUSTOM_STATS=<file>` writes time and findings per rule.
+
+A Java pattern is tried as an expression, a statement (with or without its `;`), a class member and a compilation
+unit, and must be one whole node; a snippet that starts with a member modifier (`public`, `static`, ...) is not
+tried as a statement. If it does not parse, a metavariable alone on a line, or alone in braces (`{ $$$BODY }`), gets a `;`. `$X` takes
+any node where a name, a type, or an expression statement stands, and the name of a method, class or variable
+(`void $NAME() {}`); the same name twice must take the same code. A pattern matches a node of the same kind with
+the same written attributes (names, operators, literal images) and children; PMD's derived attributes (visibility,
+types, `Static` of a variable) are not compared. Dotted names match by their text whatever PMD makes of them
+(`AmbiguousName`, `VariableAccess`, `FieldAccess`, `TypeExpression`). Modifiers the pattern writes must be there,
+others may be too; a pattern without modifiers or annotations takes any; `throws` and type parameters it does not
+write are ignored. A type matches by what the pattern writes: `List<String>` also matches `java.util.List<String>`.
+A metavariable may stand before the last dot of a name (`$A.size`) but not between dots (`foo.$B.baz`, refused).
+`precedes` and `follows` on a call written without `;` look at the statements around the call's statement. A
+`where` regex on a name a metavariable took matches the name. Suppression comments and annotations do not hide
+custom findings; nitpicker's `exceptions` do. A snippet is tried as written first, then with the `;`s above added.
+
+`xpath: <query>` matches the nodes a PMD-dialect query selects from the file's root, run by the engine's XPath
+evaluator. The query must stay inside the vouched set (`src/java/pmd/xpath/vouched.txt`): a function or element
+outside it is a problem when the rule is read, since there is no PMD to hand the rule back to. Attributes are read as
+the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
+file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
+
 ## What runs on the engine, per tool
 
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps

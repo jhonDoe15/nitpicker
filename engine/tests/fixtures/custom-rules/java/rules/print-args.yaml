@@ -1,0 +1,5 @@
+id: print-args
+language: java
+message: "prints $$$ARGS"
+match:
+  pattern: System.out.println($$$ARGS)

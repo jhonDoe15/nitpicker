@@ -10,6 +10,7 @@ tests/fixtures/custom-rules/broken/bad-xpath.yaml:5:10: in the XPath query: unex
 tests/fixtures/custom-rules/broken/captured-under-not.yaml:3:10: `$Y` in `message` is captured by no pattern
 tests/fixtures/custom-rules/broken/closing-pattern.yaml:5:12: the pattern does not parse as java: it is no Java expression, statement, member, annotation or compilation unit
 tests/fixtures/custom-rules/broken/cycle.yaml:4:1: `define` refers to itself: a -> b -> a
+tests/fixtures/custom-rules/broken/dotted-metavariable.yaml:5:12: the pattern does not parse as java: a metavariable inside a dotted name cannot match; write `$A.name` with one metavariable before the last dot
 tests/fixtures/custom-rules/broken/duplicate-b.yaml:1:1: rule id `same-id` is also used by tests/fixtures/custom-rules/broken/duplicate-a.yaml:1:1
 tests/fixtures/custom-rules/broken/java-field.yaml:6:10: PMD 7 Java trees have no named fields; match the child with `has` and `kind`
 tests/fixtures/custom-rules/broken/missing-ref.yaml:7:8: `ref: cal` names no matcher under `define`
@@ -25,3 +26,4 @@ tests/fixtures/custom-rules/broken/unknown-key.yaml:1:1: the rule needs `message
 tests/fixtures/custom-rules/broken/unknown-key.yaml:3:1: unknown key `mesage`; a rule has id, language, message, severity, labels, files, match, define, where, report, examples
 tests/fixtures/custom-rules/broken/unknown-kind.yaml:5:9: `CallExpresion` is no ESTree (typescript-eslint) node kind (did you mean CallExpression?)
 tests/fixtures/custom-rules/broken/xpath-in-typescript.yaml:5:3: `xpath` is for java rules only
+tests/fixtures/custom-rules/broken/xpath-unproven.yaml:5:10: in the XPath query: the engine is not proven on function sum/1, and a custom rule has no PMD to fall back on
