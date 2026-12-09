@@ -123,6 +123,21 @@ outside it is a problem when the rule is read, since there is no PMD to hand the
 the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
 file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
 
+### Semantic matchers
+
+`imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or
+a call, `new` or tagged template of one, that the file's scopes resolve to an import of `module`: a default import
+is `name: default`, a namespace import or `import x = require(...)` is `name: *`, and `name` left out takes any.
+Renamed imports, namespace members and `const` aliases (up to four in a row) are followed; a parameter, a local or
+a global with the same name does not match, and neither does the name in the import itself or a shorthand
+property's key. The module is compared as written, so `./db` and `./db.ts` differ. `src/custom/typescript/imports.rs`.
+
+`type: <class>`, `subtypeOf: <class>` and `annotated: <annotation>` (Java) use the type resolver the XPath rules
+use: `type` is PMD's `typeIsExactly`, `subtypeOf` is `typeIs` (the class, or one that extends or implements it),
+and `annotated` is `hasAnnotation`, all by fully qualified name (`java.util.Map$Entry` and `java.util.Map.Entry`
+both work). A class neither on the classpath nor in the sources resolves by its import. TypeScript and JavaScript
+rules refuse `type` and `subtypeOf`: custom rules run in the untyped pass, without the compiler's types.
+
 ## What runs on the engine, per tool
 
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps

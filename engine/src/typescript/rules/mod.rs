@@ -493,8 +493,8 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     for rule in rules {
         rule(&mut context);
     }
-    if let Some(view) = view.as_ref().filter(|_| custom) {
-        crate::custom::typescript::run(&mut context, view);
+    if custom {
+        crate::custom::typescript::run(&mut context);
     }
     if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
         return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));

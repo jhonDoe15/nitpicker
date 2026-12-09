@@ -105,6 +105,8 @@ impl<'r> Eval<'r, '_, '_, '_> {
                 !found
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
+            M::Type(name, exact) => self.machine.type_is(&Focus { item: Some(&Item::Node(node)), position: 1, size: 1 }, name, *exact),
+            M::Annotated(name) => self.machine.has_annotation(&Focus { item: Some(&Item::Node(node)), position: 1, size: 1 }, name),
             M::Relation(relation, inner, stop) => self.related(*relation, inner.as_deref(), stop, node, env),
         };
         if !found {
