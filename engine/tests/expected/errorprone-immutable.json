@@ -1622,6 +1622,92 @@
 "This lambda implements @Immutable interface '', but closes over 'items', which is not @Immutable because 'List' is mutable"
 ]
 ],
+"probe-subtype-arguments": [
+[
+"Calls.java",
+18,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+19,
+14,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+],
+[
+"Calls.java",
+20,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+21,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+22,
+13,
+"instantiation of 'K' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+24,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+25,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+27,
+13,
+"instantiation of 'K' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+28,
+15,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+29,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+30,
+29,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Calls.java",
+31,
+14,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Captured.java",
+5,
+14,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+],
+[
+"Captured.java",
+6,
+14,
+"instantiation of 'T' is mutable, '<captured wildcard>' is a mutable type variable"
+]
+],
 "probe-suppression": [
 [
 "Supp.java",
