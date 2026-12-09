@@ -7,6 +7,7 @@
 //! A class path without the stubs has no `ApplicationContext`, so ArchRules finds no Spring and the engine reports
 //! no root and no Spring rows; the jMolecules and contract rows do not need Spring
 //! (`expected/spring-arch-no-spring.json` is ArchRules' output for that run).
+//! `KNOWN_DIFFERENCES` are rows only the engine reports, because of an ArchRules defect the engine does not copy.
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -31,6 +32,11 @@ const PORTED: [&str; 18] = [
     "spring-scope-capture",
     "spring-request-state",
 ];
+
+/// The default-package `Flow` of the fixture is a list, but ArchRules' class path holds its own default-package
+/// `Flow` first, so `Class.forName("Flow")` loads the rule class and ArchRules misses the list.
+const KNOWN_DIFFERENCES: [(&str, &str, &str); 1] =
+    [("spring-request-state", "ShadowedHolder", "flow:add:RequestContextHolder.getRequestAttributes()")];
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
@@ -70,6 +76,10 @@ fn ported_rows_equal_archunits() {
     for rule in PORTED {
         assert!(expected.iter().any(|row| row["rule"] == rule), "no expected row for {rule}");
     }
+    let known = |row: &Value| KNOWN_DIFFERENCES.iter().any(|(rule, class, detail)| row["rule"] == *rule && row["className"] == *class && row["detail"] == *detail);
+    assert!(!expected.iter().any(known));
+    assert_eq!(found.iter().filter(|row| known(row)).count(), KNOWN_DIFFERENCES.len());
+    let found: Vec<Value> = found.into_iter().filter(|row| !known(row)).collect();
     assert_eq!(found, expected);
 }
 
