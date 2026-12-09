@@ -331,8 +331,12 @@ which also runs without Spring; the test rules (`tests.rs`); and the request rul
 `spring-unmapped-exception` (`web/`). The request rules read method code the way ArchUnit records it through ASM
 (`web/bytecode/`): try blocks with a catch, lambda bodies counted for the method that creates them, and the lines of
 directly thrown constructor calls. When one exception is reachable along two call paths of the same length, ArchUnit
-reports the path it meets first in hash-set order; the engine follows the code order. Left to ArchUnit:
-`spring-request-state` (bytecode dataflow) and `spring-scope-capture`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+reports the path it meets first in hash-set order; the engine follows the code order. `spring-scope-capture`
+(`beans/`) finds a singleton bean that has a request, session, websocket, step or job scoped bean injected without a
+proxy; annotation elements include the defaults their type declares (`@RequestScope` proxies through `TARGET_CLASS`),
+as ArchUnit gives them. ArchUnit meets a class's annotations and constructors in hash-set order; the engine takes the
+class-file order, which only matters for a class with two scope annotations or several `@Autowired` constructors.
+Left to ArchUnit: `spring-request-state` (bytecode dataflow). `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the

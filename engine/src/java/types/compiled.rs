@@ -450,7 +450,7 @@ fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Opt
 fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Annotation> {
     let kind = pool.text(reader.u2()?)?;
     signature_classes(&kind, refs);
-    let name = kind.trim_start_matches('L').trim_end_matches(';').replace('/', ".");
+    let name = kind.strip_prefix('L').and_then(|inner| inner.strip_suffix(';')).unwrap_or(&kind).replace('/', ".");
     let mut elements = Vec::new();
     for _ in 0..reader.u2()? {
         let key = pool.text(reader.u2()?)?;
