@@ -494,8 +494,6 @@ describe('startSpotbugsOnEngine', () => {
   });
 
   it('starts nothing when the engine cannot run these sources', () => {
-    const plan = planIn();
-
-    expect(startSpotbugsOnEngine({ ...plan, sources: [] }, environment)).toBeUndefined();
+    expect(startSpotbugsOnEngine({ ...planIn(), sources: [] }, environment)).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ const NO_TYPES_RULE = '!types';
 const SCHEMA_VERSION = 1;
 const UNPARSED = 'unparsed';
 const NOT_ANSWERED = 'not-answered';
+const REQUIRED_CELLS = 5;
 
 type HandBack = {
   readonly file: string;
@@ -24,7 +25,7 @@ export function isEngineReport(value: unknown): boolean {
   }
   if (version !== SCHEMA_VERSION) {
     throw new TypeError(
-      `nitpicker-engine wrote a report of schemaVersion ${String(version)}, not ${SCHEMA_VERSION}`,
+      `nitpicker-engine wrote a report of schemaVersion ${textOf(version)}, not ${String(SCHEMA_VERSION)}`,
     );
   }
   return true;
@@ -58,16 +59,14 @@ function lintRow(finding: unknown): unknown[] {
     fieldOf(finding, 'line'),
     fieldOf(finding, 'column'),
     fieldOf(finding, 'message'),
-    fieldOf(finding, 'endLine') ?? null,
-    fieldOf(finding, 'endColumn') ?? null,
-    fieldOf(data, 'conditions') ?? null,
-    fieldOf(data, 'fix') ?? null,
-    fieldOf(data, 'suggestions') ?? null,
+    fieldOf(finding, 'endLine'),
+    fieldOf(finding, 'endColumn'),
+    fieldOf(data, 'conditions'),
+    fieldOf(data, 'fix'),
+    fieldOf(data, 'suggestions'),
   ];
-  while (cells.length > 5 && cells.at(-1) === null) {
-    cells.pop();
-  }
-  return cells;
+  const last = cells.findLastIndex((cell) => (cell ?? undefined) !== undefined);
+  return cells.slice(0, Math.max(REQUIRED_CELLS, last + 1));
 }
 
 /** The rows of a `typescript-lint` report: one per finding, then a marker row per file handed back. */
