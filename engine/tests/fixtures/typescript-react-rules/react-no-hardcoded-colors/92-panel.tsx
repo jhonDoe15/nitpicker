@@ -1,0 +1,1 @@
+const color = 'oklch(60% 0.2 30)';

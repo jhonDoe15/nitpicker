@@ -1,0 +1,1 @@
+const style = { color: 'currentColor', background: 'transparent' };

@@ -1,0 +1,1 @@
+const first = { color: "red" }; const second = first; export function Panel() { return <div style={second} />; }

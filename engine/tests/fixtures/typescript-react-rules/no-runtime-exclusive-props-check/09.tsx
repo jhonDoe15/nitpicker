@@ -1,0 +1,1 @@
+function Panel({ a, b }) { if (a && b) { console.log("x"); } return <div />; }

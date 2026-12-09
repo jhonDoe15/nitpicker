@@ -1,0 +1,1 @@
+const Global = createGlobalStyle`body { background: #101010; }`;

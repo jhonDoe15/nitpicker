@@ -1,0 +1,1 @@
+const styles = { box: { width: 1 } }; export function Panel({ on }) { return <div style={on ? styles.box : undefined} />; }

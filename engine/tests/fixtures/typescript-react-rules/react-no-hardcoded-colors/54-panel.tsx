@@ -1,0 +1,1 @@
+const Title = styled.h1`/* was #fff, now themed */ margin: 0;`;

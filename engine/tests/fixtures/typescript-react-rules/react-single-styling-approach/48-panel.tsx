@@ -1,0 +1,1 @@
+const shared = { "--a": 1, width: 1 }; export function Panel() { return <div style={shared} />; }

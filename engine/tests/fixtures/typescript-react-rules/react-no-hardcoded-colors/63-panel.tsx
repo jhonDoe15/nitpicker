@@ -1,0 +1,1 @@
+const note = String.raw`margin: 0`;

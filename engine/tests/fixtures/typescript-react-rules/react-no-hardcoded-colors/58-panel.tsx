@@ -1,0 +1,1 @@
+const Title = styled.h1`color: inherit; background: transparent; fill: currentColor;`;

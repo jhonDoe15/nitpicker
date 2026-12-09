@@ -180,6 +180,78 @@
   33
  ],
  [
+  "hydration-app/src/exempt.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  9,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  9,
+  37
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  12,
+  29,
+  "The initial value of `hidden` reads a browser-only value while rendering and `hidden` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  12,
+  60
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  4,
+  27,
+  "The initial value of `wide` reads a browser-only value while rendering and `wide` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  4,
+  89
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  5,
+  28,
+  "The initial value of `width` reads a browser-only value while rendering and `width` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  10,
+  4
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  13,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  13,
+  17
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  14,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  14,
+  14
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  16,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  16,
+  19
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  17,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  17,
+  37
+ ],
+ [
   "i18n-app/src/hook.tsx",
   "nitpicker/react-i18next-escape-value",
   12,

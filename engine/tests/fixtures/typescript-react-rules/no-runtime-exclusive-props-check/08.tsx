@@ -1,0 +1,1 @@
+function Panel({ a, b }) { if (a && b) { logger.warn("x"); } return <div />; }

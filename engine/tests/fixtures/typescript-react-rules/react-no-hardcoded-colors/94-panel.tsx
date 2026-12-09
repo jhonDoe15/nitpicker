@@ -1,0 +1,1 @@
+const x = <div style={{ border: '1px solid #ccc' }} />;

@@ -1,0 +1,1 @@
+function Panel({ a, b }) { if (a != null && null != b) { throw new Error("x"); } return <div />; }

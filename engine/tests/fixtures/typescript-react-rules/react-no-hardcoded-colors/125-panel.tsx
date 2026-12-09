@@ -1,0 +1,1 @@
+const text = 'border: 1px solid #ccc; margin: 0';

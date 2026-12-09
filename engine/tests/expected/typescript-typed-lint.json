@@ -2699,5 +2699,59 @@
     "src/dropped_callbacks/dropped.test.ts"
    ]
   ]
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  36,
+  5,
+  "The handle returned by store.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => store.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  36,
+  30
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  37,
+  5,
+  "The handle returned by events.onChange(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => events.onChange(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  37,
+  30
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  40,
+  5,
+  "The handle returned by stream.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => stream.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  40,
+  31
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  41,
+  5,
+  "The handle returned by store?.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => store?.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  41,
+  31
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  42,
+  17,
+  "`off` keeps the handle returned by history.listen(...) but the effect returns no cleanup and never calls or closes it, so the listener stays registered after the component unmounts and every run of the effect adds another one. Return a cleanup that releases `off`. An exception fits only when the source dies with the component.",
+  42,
+  41
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  46,
+  7,
+  "The handle returned by history.listen(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => history.listen(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  46,
+  31
  ]
 ]

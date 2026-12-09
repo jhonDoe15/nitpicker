@@ -1,0 +1,1 @@
+export function Panel() { return <div style={{ width: 1 } as const} />; }

@@ -1,0 +1,1 @@
+export function Panel({ on }) { return <div style={on ? { '--a': 1 } : { '--b': 2 }} />; }
