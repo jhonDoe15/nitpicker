@@ -120,7 +120,12 @@ function withProjectFacts(
           libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
         }
       : {}),
-    ...(preset === 'java' ? customRulesFact(projectRoot, config.customRules, preset) : {}),
+    ...(preset === 'java'
+      ? customRulesFact(projectRoot, config.customRules, {
+          preset,
+          disabled: Array.isArray(disabled) ? textsOf(disabled) : [],
+        })
+      : {}),
     ...(tools === undefined ? {} : { tools: withToolFacts(tools, projectRoot) }),
   };
   return scoped

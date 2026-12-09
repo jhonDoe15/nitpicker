@@ -8,7 +8,7 @@ import { fixtureGit } from '../../../../../../core/diff/git/test-support/git-rep
 import { useCliFixtures } from '../../../../../../core/command/test-support/cli-harness.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
-import { FILE_NOT_READ_RULE } from './findings.mts';
+import { FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
 
 const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli);
 
@@ -77,10 +77,13 @@ function summaryOf(stdout: string): string[] {
   return lines.slice(start, end).map((line) => line.split(' See https://', 1).join(''));
 }
 
-function analyze(repository: ReturnType<typeof createRepository>, extra: readonly string[] = []) {
+async function analyze(
+  repository: ReturnType<typeof createRepository>,
+  extra: readonly string[] = [],
+) {
   const outputRoot = makeOutputRoot();
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', repository.baseRef, '--output', outputRoot, ...extra],
     environment: process.env,
     currentProjectRoot: repository.root,
@@ -99,10 +102,10 @@ function analyze(repository: ReturnType<typeof createRepository>, extra: readonl
 }
 
 describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a run', () => {
-  it('reports what the change adds, with the rule file labels, and lifts excepted paths', () => {
+  it('reports what the change adds, with the rule file labels, and lifts excepted paths', async () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, added);
-    const { findings, output } = analyze(repository);
+    const { findings, output } = await analyze(repository);
     const rows = findings.map((finding) => ({
       tool: fieldOf(finding, 'tool'),
       rule: fieldOf(finding, 'rule'),
@@ -132,13 +135,13 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     );
   });
 
-  it('stops the run when a rule no longer matches its own example', () => {
+  it('stops the run when a rule no longer matches its own example', async () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, {
       ...added,
       'rules/debugger.yaml': `${DEBUGGER_RULE}examples:\n  invalid: ["const kept = 1;"]\n`,
     });
-    const { exitCode, output } = analyze(repository);
+    const { exitCode, output } = await analyze(repository);
     expect(exitCode).not.toBe(0);
     expect(summaryOf(output.stdoutText)).toEqual([
       'Quality gate summary',
@@ -150,7 +153,7 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     ]);
   });
 
-  it('stops a staged run whose rule files are not staged, naming them', () => {
+  it('stops a staged run whose rule files are not staged, naming them', async () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, {
       ...added,
@@ -159,7 +162,7 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
       'nitpicker.config.json': `${JSON.stringify({ ...CONFIG, customRules: ['rules', 'more'] })}\n`,
     });
     fixtureGit(repository.root, ['add', 'nitpicker.config.json', 'src']);
-    const { output } = analyze(repository, ['--staged']);
+    const { output } = await analyze(repository, ['--staged']);
     expect(output.stderrText).toBe(
       'nitpicker: --staged judges the index but reads the config from the working tree, and these files ' +
         'differ from the index: .nitpicker/rules/extra.yaml. Stage them, or run nitpicker without --staged.\n',
@@ -175,17 +178,17 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     ]);
   });
 
-  it('notes a file the rules could not read instead of passing it as clean', () => {
+  it('notes a file the rules could not read instead of passing it as clean', async () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, { ...added, 'src/broken.ts': 'export const = ;\n' });
-    const { findings } = analyze(repository);
+    const { findings } = await analyze(repository);
     const notes = findings.filter((finding) => fieldOf(finding, 'rule') === FILE_NOT_READ_RULE);
     expect(notes.map((note) => [fieldOf(note, 'path'), fieldOf(note, 'classification')])).toEqual([
       ['src/broken.ts', 'descriptive'],
     ]);
   });
 
-  it('runs java rules on the Java preset, from .nitpicker/rules/', () => {
+  it('leaves java rules on the Java preset to the Java analyzer, which has the build classpath', async () => {
     const repository = createRepository({
       'nitpicker.config.json': `${JSON.stringify({ preset: 'java' })}\n`,
       '.nitpicker/rules/sleep.yaml': JAVA_RULE,
@@ -206,22 +209,24 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
         '',
       ].join('\n'),
     });
-    const { findings, output } = analyze(repository, ['--analyzer', 'custom-rules', '--no-cache']);
+    const { findings, output } = await analyze(repository, [
+      '--analyzer',
+      'custom-rules',
+      '--no-cache',
+    ]);
     expect(output.stdoutText).not.toContain('tool error');
-    expect(findings.map((finding) => [fieldOf(finding, 'rule'), fieldOf(finding, 'path')])).toEqual(
-      [['custom/sleep-in-loop', 'src/main/java/app/Poller.java']],
-    );
+    expect(findings).toEqual([]);
   });
 
-  it('changes the policy hash when a rule file changes', () => {
+  it('changes the policy hash when a rule file changes', async () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, added);
-    const before = fieldOf(analyze(repository).summary, 'policyHash');
+    const before = fieldOf((await analyze(repository)).summary, 'policyHash');
     writeFileSync(
       path.join(repository.root, 'rules/debugger.yaml'),
       DEBUGGER_RULE.replace('left in', 'still here'),
     );
-    const after = fieldOf(analyze(repository).summary, 'policyHash');
+    const after = fieldOf((await analyze(repository)).summary, 'policyHash');
     expect(typeof before).toBe('string');
     expect(after).not.toEqual(before);
   });

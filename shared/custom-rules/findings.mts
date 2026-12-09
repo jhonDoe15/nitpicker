@@ -1,11 +1,22 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { EngineFinding } from '../../../../../../shared/engine/engine-rows.mts';
-import type { Finding } from '../../../static-checks/shared.mts';
-import type { RuleHeader } from './rule-list.mts';
+import type { EngineFinding } from '../engine/engine-rows.mts';
+import type { RuleHeader } from './rule-headers.mts';
 
 export const CUSTOM_PREFIX = 'custom/';
+
+/** A finding of a custom rule, or a note about a file the rules did not read. */
+export type Finding = {
+  readonly tool: string;
+  readonly rule: string;
+  readonly path: string;
+  readonly identity: string;
+  readonly message: string;
+  readonly classification: string;
+  readonly location?: { readonly line: number; readonly column?: number; readonly endLine?: number };
+  readonly labels?: string[];
+};
 const IDENTITY_HASH_LENGTH = 16;
 const LINE_BREAKS = /\r\n|\r|\n/u;
 

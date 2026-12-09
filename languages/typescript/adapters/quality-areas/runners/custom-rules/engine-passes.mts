@@ -1,18 +1,14 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  engineFindingOf,
   readEngineFindings,
   type EngineFinding,
 } from '../../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
-import { parsedJsonc } from '../../../../../../shared/jsonc/jsonc.mts';
 import { writeLines } from '../../../../../../shared/filesystem.mts';
 import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
-import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { CUSTOM_PREFIX } from './findings.mts';
-import type { RuleHeader } from './rule-list.mts';
-import { javaReport } from '../../../../../../shared/engine/report/engine-report.mts';
+import { CUSTOM_PREFIX } from '../../../../../../shared/custom-rules/findings.mts';
+import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
+import { javaReportRows } from '../../../../../../shared/custom-rules/java-rows.mts';
 
 /** One engine pass over some of the project's files with the rules of its languages. */
 export type Pass = {
@@ -23,9 +19,6 @@ export type Pass = {
   readonly ruleSources: readonly string[];
   readonly rules: readonly RuleHeader[];
 };
-
-/** The row the custom rules give a Java file the grammar cannot read, as the TypeScript pass gives `!parse`. */
-export const UNREAD_JAVA_RULE = '!parse';
 
 const SKIPPED_JAVA_FOLDERS = new Set(['build', 'target', 'out', 'bin']);
 
@@ -108,22 +101,4 @@ export function javaRows(pass: Pass): EngineFinding[] {
     throw failed(run.stderr);
   }
   return javaReportRows(out);
-}
-
-function javaReportRows(out: string): EngineFinding[] {
-  const parsed = parsedJsonc(readFileSync(out, 'utf8'));
-  if (parsed.kind !== 'json') {
-    throw failed(`unreadable Java report: ${parsed.reason}`);
-  }
-  const report = javaReport(parsed.value);
-  const unread = textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => ({
-    file,
-    rule: UNREAD_JAVA_RULE,
-    line: 1,
-    column: 1,
-    message: 'the Java grammar cannot read the whole file',
-  }));
-  const findings = listOf(fieldOf(report, 'findings')).map(engineFindingOf);
-  const unreadFiles = new Set(unread.map((row) => row.file));
-  return [...findings.filter(({ file }) => !unreadFiles.has(file)), ...unread];
 }

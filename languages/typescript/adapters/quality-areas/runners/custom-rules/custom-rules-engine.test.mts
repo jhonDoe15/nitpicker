@@ -4,7 +4,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { runCustomRules } from './custom-rules.mts';
-import { javaRows, typescriptRows, UNREAD_JAVA_RULE, type Pass } from './engine-passes.mts';
+import { javaRows, typescriptRows, type Pass } from './engine-passes.mts';
+import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
 import { listRules } from './rule-list.mts';
 
 type Reply = { status?: number; stdout?: string; stderr?: string; out?: unknown };
@@ -107,6 +108,16 @@ describe('running the custom rules through the engine', () => {
       ['src/a.ts', 'custom/no-eval', 'enforceable'],
       ['src/B.java', 'custom/no-b', 'descriptive'],
     ]);
+  });
+
+  it('leaves the java rules to the Java analyzer when the policy hands them over', () => {
+    policy({ sources: ['rules'], languages: ['typescript', 'java'], javaAnalyzer: true });
+    engine({
+      check: CHECKED,
+      typescript: { out: [['src/a.ts', 'custom/no-eval', 1, 1, 'no eval', 1, 5]] },
+      java: { status: 3 },
+    });
+    expect(runCustomRules(optionsFor()).map(({ rule }) => rule)).toEqual(['custom/no-eval']);
   });
 
   it('defaults to the typescript languages and skips a java pass without java rules', () => {

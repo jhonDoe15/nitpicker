@@ -45,6 +45,7 @@ const sourcePath: (file: string) => string = checkoutModulePath;
 const closureOf: (files: readonly string[], root: string) => Map<string, string> = importClosure;
 const javaBinary: (name: string) => string = javaCommand;
 import { HEAD_TESTS_TOOL } from './red-base/tests-failed.mts';
+import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts';
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
@@ -198,6 +199,7 @@ const JVM_ANALYZER_TOOLS = [
   DOC_COMMENT_TOOL,
   COMPILE_ERROR_TOOL,
   HEAD_TESTS_TOOL,
+  CUSTOM_RULES_ANALYZER,
   ...JAVA_BUILD_TOOLS,
 ];
 

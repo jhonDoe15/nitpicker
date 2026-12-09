@@ -13,14 +13,18 @@ export type CustomRulesFact = {
   readonly digest: string;
   /** The rule languages the preset runs. */
   readonly languages: readonly string[];
+  /** Set when the Java analyzer runs the `java` rules in its build, with the build's classpath. */
+  readonly javaAnalyzer?: true;
 };
 
 const DEFAULT_PRESET = 'typescript';
+const JAVA = 'java';
+const RULES_ANALYZER = 'custom-rules';
 
 const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
   typescript: ['typescript', 'javascript'],
   javascript: ['typescript', 'javascript'],
-  java: ['java'],
+  java: [JAVA],
 };
 
 function slashed(entry: string): string {
@@ -95,17 +99,24 @@ function customRulesDigest(projectRoot: string, sources: readonly string[]): str
   return hash.digest('hex');
 }
 
-/** The project's custom rules for the head policy, none when it names no rule file or folder. */
+/**
+ * The project's custom rules for the head policy, none when it names no rule file or folder. The Java analyzer runs
+ * the `java` rules unless the project disables it.
+ */
 export function customRulesFact(
   projectRoot: string,
   configured: readonly string[] | undefined,
-  preset: string | undefined,
+  { preset, disabled = [] }: { readonly preset: string | undefined; readonly disabled?: readonly string[] },
 ): { readonly customRules?: CustomRulesFact } {
   const sources = customRuleSources(projectRoot, configured);
   const languages = PRESET_RULE_LANGUAGES[preset ?? DEFAULT_PRESET] ?? [];
-  return sources.length === 0 || languages.length === 0
-    ? {}
-    : { customRules: { sources, digest: customRulesDigest(projectRoot, sources), languages } };
+  if (sources.length === 0 || languages.length === 0) {
+    return {};
+  }
+  const digest = customRulesDigest(projectRoot, sources);
+  const javaAnalyzer =
+    languages.includes(JAVA) && !disabled.includes(JAVA) && !disabled.includes(RULES_ANALYZER);
+  return { customRules: { sources, digest, languages, ...(javaAnalyzer ? { javaAnalyzer } : {}) } };
 }
 
 /**

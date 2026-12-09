@@ -11,7 +11,7 @@ import {
 } from '../../../../../../shared/custom-rules/rule-files.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { customFindings } from './findings.mts';
+import { customFindings } from '../../../../../../shared/custom-rules/findings.mts';
 import { listRules } from './rule-list.mts';
 import { javaRows, typescriptRows, type Pass } from './engine-passes.mts';
 
@@ -42,8 +42,8 @@ function requiredEngine(options: QualityAreaOptions, sources: readonly string[])
 
 /**
  * Runs the project's own rule files (`.nitpicker/rules/` and `customRules`) on its code files: the `typescript`
- * and `javascript` rules in one `typescript-lint` pass, the `java` rules in one Java pass. The rules come from the
- * head's policy root, so the base is measured with the same rules.
+ * and `javascript` rules in one `typescript-lint` pass, the `java` rules in one Java pass unless the Java analyzer
+ * runs them in its build. The rules come from the head's policy root, so the base is measured with the same rules.
  */
 export function runCustomRules(options: QualityAreaOptions): Finding[] {
   const facts = fieldOf(readHeadPolicyFile(options.environment), 'customRules');
@@ -74,7 +74,7 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
     }
     const rows = [
       ...typescriptRows(pass(false), () => readLayout().projectCodeFiles(options.projectRoot)),
-      ...javaRows(pass(true)),
+      ...(fieldOf(facts, 'javaAnalyzer') === true ? [] : javaRows(pass(true))),
     ];
     return customFindings(options.analyzerName, { root: options.projectRoot, rows, rules });
   } finally {

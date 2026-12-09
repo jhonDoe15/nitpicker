@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { javaFiles, UNREAD_JAVA_RULE } from './engine-passes.mts';
-import { customFindings, FILE_NOT_READ_RULE } from './findings.mts';
-import { problemOf, type RuleHeader } from './rule-list.mts';
+import { javaFiles } from './engine-passes.mts';
+import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
+import { customFindings, FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
+import { problemOf } from './rule-list.mts';
+import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 
 const roots: string[] = [];
 

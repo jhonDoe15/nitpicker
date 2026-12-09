@@ -11,6 +11,7 @@ import {
   writeGuardRulesets,
 } from './rules-plan.mts';
 import { enginePlanOf, pmdRulesetsWithEngine } from './engine/pmd-engine.mts';
+import { customRulesOnEngine } from '../custom-rules/custom-rules-engine.mts';
 import { errorProneOnEngine, errorPronePlanOf } from '../errorprone/errorprone-engine.mts';
 import { cpdOnEngine, cpdPlanOf } from '../cpd/cpd-engine.mts';
 import { structureEnginePlanOf, structureOnEngine } from '../structure/structure-engine.mts';
@@ -33,6 +34,7 @@ function writePmdRulesets(plan: RulesPlan): void {
   writeFileSync(path.join(reportDir, PMD_RULESETS_LIST), guards.join(','));
   const engine = enginePlanOf(plan['engine'], reportDir, guards);
   if (engine !== undefined) {
+    customRulesOnEngine(engine, process.env);
     writeFileSync(
       path.join(reportDir, PMD_RUN_RULESETS_LIST),
       pmdRulesetsWithEngine(engine, process.env, { log: process.stderr }).join(','),
