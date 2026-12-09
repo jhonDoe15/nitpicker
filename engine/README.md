@@ -499,10 +499,9 @@ security context holders) through each method with an ASM-style frame analysis o
 (maps, collections, atomic references, builders, request types) are recognised through the type index where ArchRules
 loads the class from its class path. A type whose superclasses and interfaces do not all resolve on the class path is
 unknown to both, as `Class.forName` fails on it (`state/Unloadable.java` in the fixture extends classes left off every
-class path). Two differences, not seen on the fixtures, the adapter projects or the library jars compared: ArchUnit
+class path). One difference, not seen on the fixtures, the adapter projects or the library jars compared: ArchUnit
 meets the run's classes in hash order and the engine in name order, which can change what a recursive call cycle
-returns to the method that enters it first; and a method with `jsr`/`ret` (class files before Java 6) has no frames on
-the engine, where ASM analyses it. Other load failures are not modelled: a class the JVM rejects for another reason
+returns to the method that enters it first. Other load failures are not modelled: a class the JVM rejects for another reason
 (`IncompatibleClassChangeError` from mismatched library versions, `IllegalAccessError` from a superclass it cannot
 see) still counts on the engine. One ArchRules defect is left out on purpose: a default-package project class named
 like one of ArchRules' own default-package classes (`Flow`, `Library`, ...) loads as that rule class on ArchRules'
@@ -552,10 +551,13 @@ the offset of every stack map frame (read one frame ahead, so a first frame at o
 byte 8 in the stack map table that is followed by the offset of a `new` instruction (ASM's shortcut for
 uninitialised types, false positives included).
 
+Methods with `jsr` and `ret` (class files older than Java 6) are analysed as ASM's `Analyzer` analyses them
+(`analysis/subroutine.rs`): each node belongs to the subroutine first found to reach it, a subroutine records the
+locals it uses and the `jsr` nodes that call it, and a `ret` merges into the node after each caller, with the
+caller's values in the locals the subroutine leaves alone.
+
 Known differences from ASM, none of which a compiler produces today:
 
-- A method with `jsr` or `ret` (class files older than Java 6) is refused: `analysis::SUBROUTINES`. ASM analyses
-  its subroutines. The node list of such a method is still the same.
 - A jump or exception range that points inside an instruction makes the class unreadable; ASM returns a label node
   that is in no list. A variable range that does so reads as `code::NOT_IN_LIST`, ASM's index -1.
 - An unpaired surrogate in a string reads as U+FFFD.
@@ -580,20 +582,26 @@ shows the first difference. `--digest` prints one SHA-256 per class, `--stats` o
 
 Equal text, with both interpreters and with `--skip-frames`, on:
 
-| Input | Classes | Refused for `jsr`/`ret` |
-| --- | --- | --- |
-| `kafka-clients` 4.1.0 | 3,976 | 0 |
-| `kotlin-stdlib` 2.2.20 | 974 | 0 |
-| `commons-lang3` 3.12.0 (compiled for Java 8) | 345 | 0 |
-| `java.base` of JDK 21 | 7,616 | 0 |
-| the effects fixture projects, built with Gradle (`effects-project`, `effects-kotlin-project`, `kotlin-fan-out-project`, `kotlin-reactive-fan-out-project`) and `effects-samples` compiled with `javac -g` | 379 | 0 |
-| every jar those builds download (Spring, Hibernate, Reactor, the Kotlin compiler and more) | 88,443 | 39 methods |
-| the jars of a Gradle 8.14.3 distribution | 82,496 | 65 methods |
-| `tests/fixtures/spring-arch-classes` and the other class files under `tests/fixtures` | 307 | 0 |
+| Input | Classes |
+| --- | --- |
+| `kafka-clients` 4.1.0 | 3,976 |
+| `kotlin-stdlib` 2.2.20 | 974 |
+| `commons-lang3` 3.12.0 (compiled for Java 8) | 345 |
+| `java.base` of JDK 21 | 7,616 |
+| the effects fixture projects, built with Gradle (`effects-project`, `effects-kotlin-project`, `kotlin-fan-out-project`, `kotlin-reactive-fan-out-project`) and `effects-samples` compiled with `javac -g` | 379 |
+| every jar those builds download (Spring, Hibernate, Reactor, the Kotlin compiler and more) | 88,443 |
+| the jars of a Gradle 8.14.3 distribution (all but 11 classes, #3433) | 82,496 |
+| `tests/fixtures/spring-arch-classes` and the other class files under `tests/fixtures` | 307 |
+
+Until #3225 the methods with `jsr`/`ret` (39 in the downloaded jars, 65 in the Gradle distribution) were refused on
+both sides of that comparison. Both sides now analyse them: on the Gradle 8.14.3 jars the 62 classes with such
+methods give equal text with both interpreters. 11 other classes there differ in a line entry of 0 (#3433).
 
 `tests/bytecode.rs` keeps that true for `tests/fixtures/bytecode/classes` (javac output with every instruction
 family, annotations of every element kind, lambdas, switches, `finally`, type annotations on locals; plus classes
-ASM wrote with `jsr`, a dynamic constant, wide instructions, every stack shuffle and code the analysis rejects). The
+ASM wrote with `jsr` (one subroutine called twice, nested subroutines with a long local, `finally` around a throw, a
+switch inside a subroutine), a dynamic constant, wide instructions, every stack shuffle and code the analysis
+rejects). The
 spring-arch fixture classes change with their own tests, so no ASM output is kept for them: the test checks that
 every one is read and analysed. A unit test damages four of those class files byte by byte and cuts them at
 every length: the result is an error or a class, never a panic. `tests_hostile.rs` builds class files by hand for

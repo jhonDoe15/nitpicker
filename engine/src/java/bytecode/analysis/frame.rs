@@ -72,6 +72,15 @@ impl<V: Value> Frame<V> {
         Ok(changed)
     }
 
+    /// `Frame.merge(frame, localsUsed)`: takes the other frame's value in each local the subroutine does not use.
+    pub(super) fn keep_unused(&mut self, other: &Frame<V>, used: &[bool]) {
+        for (index, mine) in self.values[..usize::from(self.locals)].iter_mut().enumerate() {
+            if !used.get(index).copied().unwrap_or(false) && *mine != other.values[index] {
+                *mine = other.values[index].clone();
+            }
+        }
+    }
+
     /// `Frame.execute`: pops the operands of the instruction at node `at` and pushes its result.
     pub(super) fn execute<I>(&mut self, at: usize, insn: &Insn, interpreter: &mut I, returns: Option<&V>) -> Analysed<()>
     where
@@ -79,8 +88,8 @@ impl<V: Value> Frame<V> {
     {
         let opcode = insn.opcode;
         match opcode {
-            NOP | GOTO => {}
-            ACONST_NULL..=LDC | GETSTATIC | NEW => {
+            NOP | GOTO | RET => {}
+            ACONST_NULL..=LDC | GETSTATIC | NEW | JSR => {
                 let value = interpreter.new_operation(at, insn)?;
                 self.push(value)?;
             }

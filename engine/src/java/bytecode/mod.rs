@@ -7,7 +7,6 @@
 //! reader of the type index and skips method bodies; this module is for the passes that read them.
 //!
 //! Known differences from ASM, all on class files compilers do not write:
-//! - a method with `jsr` or `ret` (before Java 6) has no frames here: `analysis::SUBROUTINES`;
 //! - a jump or exception range that points inside an instruction makes the class unreadable, where ASM returns a
 //!   label node that is in no list (a variable range does the same in both: `code::NOT_IN_LIST`);
 //! - an unpaired surrogate in a string constant reads as U+FFFD;

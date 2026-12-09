@@ -1,8 +1,8 @@
 //! The class reader and the frame analysis against ASM 9.9. The expected files are what
 //! `parity/bytecode/Dump.java` prints from ASM's tree API for the same class files
 //! (`parity/bytecode/compare.sh` runs both sides on any jar or folder). `fixtures/bytecode/classes/shapes` is
-//! `fixtures/bytecode/src` compiled with `javac -g -parameters --release 21`; `classes/made` comes from
-//! `parity/bytecode/Fixtures.java`.
+//! `fixtures/bytecode/src` compiled with `javac -g -parameters --release 21`; `classes/made` and the
+//! `Repository` interface under `classes/org` come from `parity/bytecode/Fixtures.java`.
 use std::path::Path;
 use std::process::Command;
 
@@ -34,7 +34,7 @@ fn assert_same(expected_file: &str, found: &str) {
 fn nodes_and_source_frames_equal_asm() {
     let (text, notes) = dump(&[], "bytecode/classes");
     assert_same("classes.txt", &text);
-    assert_eq!(notes, "made/Old.class refused cleanup(I)I\n");
+    assert_eq!(notes, "");
 }
 
 #[test]

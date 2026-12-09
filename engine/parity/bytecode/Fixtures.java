@@ -11,7 +11,8 @@ import org.objectweb.asm.Opcodes;
 
 /**
  * Writes the class files of {@code engine/tests/fixtures/bytecode/classes/made} that javac does not produce:
- * subroutines ({@code jsr}/{@code ret}), a dynamic constant, wide instructions and code the frame analysis rejects.
+ * subroutines ({@code jsr}/{@code ret}, more of them in {@link Subroutines}), a dynamic constant, wide instructions
+ * and code the frame analysis rejects.
  * Run it with the ASM jar on the class path and the output folder as its argument.
  */
 public final class Fixtures {
@@ -22,6 +23,7 @@ public final class Fixtures {
     Files.createDirectories(out);
     Files.write(out.resolve("Old.class"), old());
     Files.write(out.resolve("Odd.class"), odd());
+    Subroutines.write(Paths.get(args[0]));
   }
 
   /** A Java 1.4 class: a finally block compiled as a subroutine. */

@@ -7,7 +7,8 @@ use crate::java::bytecode::code::opcodes::{IALOAD, SALOAD};
 use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_BRIDGE, ACC_SYNTHETIC, ClassIndex};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::kinds::Kinds;
-use std::cell::RefCell;
+use crate::java::effects::kinds::summaries::CallSites;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -22,6 +23,8 @@ pub struct Program {
     flows: RefCell<HashMap<String, Rc<MethodFlow>>>,
     uses: RefCell<HashMap<usize, Rc<Vec<Use>>>>,
     io: RefCell<Io>,
+    /// The call sites the summaries go over, by method; see `kinds::summaries`.
+    pub summary_sites: OnceCell<Rc<CallSites>>,
 }
 
 /// `Program.key`.
@@ -51,7 +54,8 @@ impl Program {
     pub fn new(index: Rc<ClassIndex>, budget: Rc<Budget>) -> Program {
         let kinds = Kinds::new(index.clone());
         let io: Io = Rc::new(|_, _, _| false);
-        Program { index, kinds, budget, flows: RefCell::default(), uses: RefCell::default(), io: RefCell::new(io) }
+        let (flows, uses, summary_sites) = (RefCell::default(), RefCell::default(), OnceCell::new());
+        Program { index, kinds, budget, flows, uses, io: RefCell::new(io), summary_sites }
     }
 
     /// `Program.io`: sets the test the paging loops use from here on; loops found earlier keep their answer.

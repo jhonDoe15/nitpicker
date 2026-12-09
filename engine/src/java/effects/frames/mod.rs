@@ -30,7 +30,7 @@ pub enum Analysis {
     Empty,
     /// Over the node or back-edge limit: no frames, counted as oversized.
     Oversized,
-    /// ASM's analysis throws (here also: the method has `jsr` or `ret`).
+    /// ASM's analysis throws.
     Failed,
     Ready(Frames),
 }

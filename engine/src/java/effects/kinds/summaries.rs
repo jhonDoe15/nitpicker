@@ -2,6 +2,7 @@
 //! found. The answer depends on the order of the work, so the order is the Java pass's: methods by class name and
 //! class-file position, call sites in walk order, rounds until nothing changes (at most 40), the first path per
 //! kind wins, paths longer than 6 are dropped, and what a call resolves to is remembered for the round.
+use super::targets::{Target, Targets};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::lambdas::Use;
@@ -58,12 +59,28 @@ impl Known {
             Known::Fixed(sum) => (**sum).clone(),
         }
     }
+
+    fn len(&self) -> usize {
+        match self {
+            Known::Live(sum) => sum.borrow().0.len(),
+            Known::Fixed(sum) => sum.0.len(),
+        }
+    }
+}
+
+/// A summary a call site read while it was classified, and how long it was then.
+struct Seen {
+    key: String,
+    target: (String, String, String),
+    len: usize,
 }
 
 pub struct Summaries {
     classifier: Classifier,
     sums: RefCell<HashMap<String, Rc<RefCell<Sum>>>>,
     memo: RefCell<HashMap<String, Known>>,
+    trace: RefCell<Option<Vec<Seen>>>,
+    targets: Targets,
 }
 
 struct Sites<'a> {
@@ -112,42 +129,86 @@ fn detached(flow: &MethodFlow) -> bool {
     on_method || (method.access & ACC_PUBLIC != 0 && on_class)
 }
 
+/// Each method with code, by key, and its call sites.
+pub type CallSites = Vec<(String, Vec<Call>)>;
+
+/// The call sites of every method with code, in the order the rounds visit them, with the key of the method. They do
+/// not depend on the classifier, so every summary of a view walks the methods once.
+fn sites(program: &Program) -> CallSites {
+    let walker = Walker::new(program, false);
+    let once = Memo::new(program);
+    let mut sites = Vec::new();
+    for flow in program.all() {
+        let mut visitor = Sites { once: &once, found: Vec::new() };
+        if !detached(&flow) {
+            walker.walk(&flow, Ctx::NONE, &mut visitor);
+        }
+        sites.push((program::key(flow.owner_name(), &flow.def().name, &flow.def().desc), visitor.found));
+    }
+    sites
+}
+
 impl Summaries {
     pub fn new() -> Summaries {
         Summaries::with(Box::new(by_kind))
     }
 
     pub fn with(classifier: Classifier) -> Summaries {
-        Summaries { classifier, sums: RefCell::default(), memo: RefCell::default() }
+        Summaries {
+            classifier,
+            sums: RefCell::default(),
+            memo: RefCell::default(),
+            trace: RefCell::default(),
+            targets: Targets::default(),
+        }
     }
 
+    /// The rounds skip a site when every summary it read is as long as when it was last classified: summaries only
+    /// grow, so it would give the same kinds and paths again, which its method already has or which are too long.
+    /// The skip still looks each summary up, so what the memo keeps for the round is the same as without it; a method
+    /// no project class declares always reads as empty, so it is not looked up again.
     pub fn compute(&self, program: &Program) {
-        let walker = Walker::new(program, false);
-        let once = Memo::new(program);
-        let mut sites: Vec<(String, Vec<Call>)> = Vec::new();
-        for flow in program.all() {
-            let mut visitor = Sites { once: &once, found: Vec::new() };
-            if !detached(&flow) {
-                walker.walk(&flow, Ctx::NONE, &mut visitor);
-            }
-            sites.push((program::key(flow.owner_name(), &flow.def().name, &flow.def().desc), visitor.found));
-        }
+        let sites = program.summary_sites.get_or_init(|| Rc::new(sites(program))).clone();
+        let mut seen: Vec<Vec<Vec<Seen>>> =
+            sites.iter().map(|(_, calls)| calls.iter().map(|_| Vec::new()).collect()).collect();
         let mut changed = true;
-        for _ in 0..ROUNDS {
+        for round in 0..ROUNDS {
             if !changed {
                 break;
             }
             changed = false;
             self.memo.borrow_mut().clear();
-            for (key, calls) in &sites {
-                for site in calls {
-                    for (kind, path) in self.at(program, site).0 {
+            for ((key, calls), seen) in sites.iter().zip(&mut seen) {
+                for (call, seen) in calls.iter().zip(seen) {
+                    if round > 0 && self.unchanged(program, seen) {
+                        continue;
+                    }
+                    *self.trace.borrow_mut() = Some(Vec::new());
+                    let found = self.at(program, call);
+                    *seen = self.trace.borrow_mut().take().unwrap_or_default();
+                    for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
                     }
                 }
             }
         }
         self.memo.borrow_mut().clear();
+    }
+
+    /// Whether every summary a site read is as long as it was; looks them up in the order the site did.
+    fn unchanged(&self, program: &Program, seen: &[Seen]) -> bool {
+        seen.iter().all(|Seen { key, target: (owner, name, desc), len }| {
+            self.known(program, key, owner, name, desc).len() == *len
+        })
+    }
+
+    fn known(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Known {
+        if let Some(known) = self.memo.borrow().get(key) {
+            return known.clone();
+        }
+        let known = self.resolve(program, key, owner, name, desc);
+        self.memo.borrow_mut().insert(key.to_string(), known.clone());
+        known
     }
 
     /// `Summaries.at`: the kinds a call reaches and the path to each, the call first.
@@ -175,39 +236,35 @@ impl Summaries {
     /// `Summaries.of`: the summary of the method a call resolves to.
     pub fn of(&self, program: &Program, owner: &str, name: &str, desc: &str) -> Sum {
         let key = program::key(owner, name, desc);
-        if let Some(known) = self.memo.borrow().get(&key) {
-            return known.sum();
+        let sum = self.known(program, &key, owner, name, desc).sum();
+        let missing = || matches!(*self.targets.get(program, &key, owner, name, desc), Target::Missing);
+        if let Some(trace) = self.trace.borrow_mut().as_mut().filter(|_| !missing()) {
+            let target = (owner.to_string(), name.to_string(), desc.to_string());
+            trace.push(Seen { key, target, len: sum.0.len() });
         }
-        let known = self.resolve(program, owner, name, desc);
-        self.memo.borrow_mut().insert(key, known.clone());
-        known.sum()
+        sum
     }
 
-    fn sum_of(&self, owner: &str, name: &str, desc: &str) -> Option<Rc<RefCell<Sum>>> {
-        self.sums.borrow().get(&program::key(owner, name, desc)).cloned()
-    }
-
-    fn resolve(&self, program: &Program, owner: &str, name: &str, desc: &str) -> Known {
-        let empty = || Known::Fixed(Rc::new(Sum::default()));
-        let Some((declaring, method)) = program.declaration(owner, name, desc) else { return empty() };
-        if !program::is_abstract(declaring.method(method)) {
-            return self.sum_of(&declaring.class.name, name, desc).map_or_else(empty, Known::Live);
-        }
-        let mut common: Option<Sum> = None;
-        for implementation in program.index.implementations(&declaring.class.name) {
-            let body = program.declaration(&implementation.class.name, name, desc);
-            let body = body.filter(|(concrete, method)| !program::is_abstract(concrete.method(*method)));
-            let sum = body.and_then(|(concrete, _)| self.sum_of(&concrete.class.name, name, desc));
-            let sum = sum.map(|sum| sum.borrow().clone()).unwrap_or_default();
-            common = Some(match common {
-                None => sum,
-                Some(mut kept) => {
-                    kept.0.retain(|(kind, _)| sum.contains(kind));
-                    kept
+    fn resolve(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Known {
+        let sum_of = |key: &str| self.sums.borrow().get(key).cloned();
+        match &*self.targets.get(program, key, owner, name, desc) {
+            Target::Missing => Known::Fixed(Rc::default()),
+            Target::Body(body) => sum_of(body).map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
+            Target::Implementations(bodies) => {
+                let mut common: Option<Sum> = None;
+                for body in bodies {
+                    let sum = body.as_deref().and_then(sum_of).map(|sum| sum.borrow().clone()).unwrap_or_default();
+                    common = Some(match common {
+                        None => sum,
+                        Some(mut kept) => {
+                            kept.0.retain(|(kind, _)| sum.contains(kind));
+                            kept
+                        }
+                    });
                 }
-            });
+                Known::Fixed(Rc::new(common.unwrap_or_default()))
+            }
         }
-        Known::Fixed(Rc::new(common.unwrap_or_default()))
     }
 
     /// The first kind a call reaches: its own, or the first of its target's summary.
