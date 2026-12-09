@@ -17,37 +17,17 @@ const PARENTHESES = new Set(['(', '[']);
 const CLOSING_PARENTHESES = new Set([')', ']']);
 
 function isExpressionEnd(token: Token, rules: StatementRules): boolean {
-  switch (token.kind) {
-    case 'word':
-      return !(rules.statementWords.has(token.text) || rules.restricted.has(token.text));
-    case 'op':
-      return rules.operandEnds.has(token.text) && token.headerClose !== true;
-    case 'continuation':
-      return false;
-    case 'string':
-    case 'piece':
-    case 'number':
-    case 'regex':
-    case 'comment':
-    case 'layout':
-      return true;
+  if (token.kind === 'word') {
+    return !(rules.statementWords.has(token.text) || rules.restricted.has(token.text));
   }
+  if (token.kind === 'op') {
+    return rules.operandEnds.has(token.text) && token.headerClose !== true;
+  }
+  return token.kind !== 'continuation';
 }
 
 function carriesText({ kind }: Token): boolean {
-  switch (kind) {
-    case 'op':
-    case 'word':
-      return true;
-    case 'string':
-    case 'piece':
-    case 'number':
-    case 'regex':
-    case 'comment':
-    case 'continuation':
-    case 'layout':
-      return false;
-  }
+  return kind === 'op' || kind === 'word';
 }
 
 function continues(token: Token, rules: StatementRules): boolean {

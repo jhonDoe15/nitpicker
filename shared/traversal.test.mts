@@ -4,6 +4,7 @@ import {
   depthFirst,
   expandsFully,
   foldTree,
+  objectChildren,
   parentDirectory,
   preOrder,
   whileHolds,
@@ -89,4 +90,31 @@ describe('parentDirectory', () => {
   it('walks up to the file system root and stops there', () => {
     expect(chainOf('/a/b', parentDirectory)).toEqual(['/a/b', '/a', '/']);
   });
+});
+
+describe('objectChildren', () => {
+  it('lists the objects held by a node or its lists, without its parent', () => {
+    const parent = { kind: 'parent' };
+    const first = { kind: 'first' };
+    const second = { kind: 'second' };
+    const third = { kind: 'third' };
+
+    expect(
+      objectChildren({
+        parent,
+        name: 'x',
+        count: 1,
+        nothing: JSON.parse('null'),
+        one: first,
+        many: [second, 2, third],
+      }),
+    ).toEqual([first, second, third]);
+  });
+
+  it.each([undefined, JSON.parse('null'), 'text', 3])(
+    'lists nothing for the non-object %j',
+    (node) => {
+      expect(objectChildren(node)).toEqual([]);
+    },
+  );
 });

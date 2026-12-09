@@ -6,8 +6,16 @@ const NESTED_QUOTES = new Set(["'", '"', '`']);
 
 type Delimiting = { at: number; depth: number };
 
+function interpolationStep(text: string, state: Delimiting, kind: StringKind): void {
+  const { interpolation } = kind;
+  const opens = interpolation !== undefined && text.startsWith(interpolation, state.at);
+  const doubled = kind.doubledBraces === true && text.startsWith('{{', state.at);
+  state.depth = opens && !doubled ? 1 : 0;
+  state.at += opens ? interpolation.length + Number(doubled) : 1;
+}
+
 function outsideStep(text: string, state: Delimiting, kind: StringKind): boolean {
-  const char = text[state.at];
+  const char = text.charAt(state.at);
   if (char === '\\' && kind.escapes) {
     state.at += 2;
     return false;
@@ -19,16 +27,12 @@ function outsideStep(text: string, state: Delimiting, kind: StringKind): boolean
   if (char === '\n' && !kind.multiline) {
     return true;
   }
-  const { interpolation } = kind;
-  const opens = interpolation !== undefined && text.startsWith(interpolation, state.at);
-  const doubled = kind.doubledBraces === true && text.startsWith('{{', state.at);
-  state.depth = opens && !doubled ? 1 : 0;
-  state.at += opens ? interpolation.length + Number(doubled) : 1;
+  interpolationStep(text, state, kind);
   return false;
 }
 
 function nestedEnd(text: string, at: number): number {
-  const quote = text[at] ?? '';
+  const quote = text.charAt(at);
   return delimitedEnd(text, at + 1, {
     close: quote,
     multiline: quote === '`',
@@ -38,13 +42,12 @@ function nestedEnd(text: string, at: number): number {
 }
 
 function insideStep(text: string, state: Delimiting, kind: StringKind): boolean {
-  const char = text[state.at];
+  const char = text.charAt(state.at);
   if (char === '\n' && !kind.multiline) {
     return true;
   }
   state.depth += Number(char === '{') - Number(char === '}');
-  state.at =
-    char !== undefined && NESTED_QUOTES.has(char) ? nestedEnd(text, state.at) : state.at + 1;
+  state.at = NESTED_QUOTES.has(char) ? nestedEnd(text, state.at) : state.at + 1;
   return false;
 }
 
