@@ -136,11 +136,6 @@ impl NodeTable {
         self.flags(index) & REPARSED != 0
     }
 
-    /// Whether the compiler added any node to the file: in a JavaScript file, the types of its documentation comments.
-    pub fn has_reparsed(&self) -> bool {
-        (1..self.count()).any(|index| self.is_reparsed(index))
-    }
-
     fn entry_named(&self, index: u32, name: &str) -> Option<u32> {
         let data = self.data(index);
         let order = child_properties(self.kind(index)).iter().position(|property| *property == name)?;
@@ -156,6 +151,11 @@ impl NodeTable {
     /// and a single node.
     pub fn child(&self, index: u32, name: &str) -> Option<u32> {
         self.entry_named(index, name).filter(|entry| self.kind(*entry) != NODE_LIST && !self.is_reparsed(*entry))
+    }
+    /// The child a property names when the compiler made it from a documentation comment: in a JavaScript
+    /// file, a parameter's type from `@param` or a function's return type from `@returns`.
+    pub fn documented_child(&self, index: u32, name: &str) -> Option<u32> {
+        self.entry_named(index, name).filter(|entry| self.kind(*entry) != NODE_LIST && self.is_reparsed(*entry))
     }
     /// The elements of a list property (`statements`, `members`, `modifiers`); empty when absent.
     pub fn listed(&self, index: u32, name: &str) -> Vec<u32> {
