@@ -8,6 +8,7 @@ import {
   CLIENT_DIRECTIVE,
   SERVER_COMPONENT_PACKAGES,
 } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
+import { UNESCAPED_SETTING } from '../../rules/react/i18n/react-i18next-escape-value.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 
 const WITHOUT_REACT_COMPILER: EngineRule = {
@@ -15,6 +16,16 @@ const WITHOUT_REACT_COMPILER: EngineRule = {
 };
 
 export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  [
+    'react-i18next-escape-value',
+    {
+      conditions: {
+        'i18next-escapes': (_value, filename) =>
+          packageDependsOn(filename, ['react-i18next']) &&
+          !projectSourceMatches(filename, UNESCAPED_SETTING),
+      },
+    },
+  ],
   ['react-no-direct-dom', {}],
   ['react-no-eager-initial-value', {}],
   [

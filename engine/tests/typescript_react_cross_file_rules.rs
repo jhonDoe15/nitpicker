@@ -7,8 +7,8 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "react-no-literal-id-in-list-component,react-no-uncached-use-promise";
-const FILES: [&str; 10] = [
+const RULES: &str = "react-i18next-escape-value,react-no-literal-id-in-list-component,react-no-uncached-use-promise";
+const FILES: [&str; 14] = [
     "app/src/api.ts",
     "app/src/default-list.tsx",
     "app/src/default-row.tsx",
@@ -19,6 +19,10 @@ const FILES: [&str; 10] = [
     "app/src/row.tsx",
     "client-app/src/hooked.tsx",
     "client-app/src/panel.tsx",
+    "i18n-app/src/hook.tsx",
+    "i18n-app/src/trans.tsx",
+    "i18n-open/src/hook.tsx",
+    "i18n-open/src/settings.ts",
 ];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
@@ -47,6 +51,6 @@ fn cross_file_react_rules_report_what_the_eslint_rules_report() {
     let denied = asked.len() - kept.len();
     assert_eq!(sorted([plain.clone(), kept].concat()), sorted(expected), "plain and answered rows");
     assert!(plain.iter().all(|row| row.len() == 7));
-    assert_eq!(questions.into_iter().collect::<Vec<_>>(), ["rendered-per-item-elsewhere", "renders-on-client"]);
-    assert_eq!(denied, 1, "the one component rendered once is asked about and not kept");
+    assert_eq!(questions.into_iter().collect::<Vec<_>>(), ["i18next-escapes", "rendered-per-item-elsewhere", "renders-on-client"]);
+    assert_eq!(denied, 2, "the component rendered once and the project that turns escaping off are asked about, not kept");
 }

@@ -178,5 +178,77 @@
   "`loadItems` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
   7,
   33
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  12,
+  11,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  12,
+  34
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  13,
+  17,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  13,
+  37
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  19,
+  28,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  19,
+  50
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  6,
+  19,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  6,
+  41
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  8,
+  15,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  8,
+  38
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  9,
+  18,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  9,
+  47
+ ],
+ [
+  "i18n-app/src/trans.tsx",
+  "nitpicker/react-i18next-escape-value",
+  11,
+  14,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  11,
+  43
+ ],
+ [
+  "i18n-app/src/trans.tsx",
+  "nitpicker/react-i18next-escape-value",
+  7,
+  7,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  7,
+  51
  ]
 ]

@@ -2,6 +2,7 @@
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
 pub mod effects;
 pub mod forms;
+mod i18n;
 mod ids;
 mod jsx;
 mod memo_props;
@@ -29,6 +30,7 @@ const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
 pub const RULES: &[(&str, Rule)] = &[
+    ("react-i18next-escape-value", i18n::escape_value::check),
     ("react-no-direct-dom", render::dom::check),
     ("react-no-eager-initial-value", render::eager_initial::check),
     ("react-no-literal-id-in-list-component", ids::literal_id::check),
