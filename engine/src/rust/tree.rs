@@ -1,0 +1,151 @@
+//! The tree custom Rust rules match against: tree-sitter-rust's named nodes without comments and empty statements, kept in document
+//! order with their parents, children and fields. The arguments of a macro called with `(..)` or `[..]` are read
+//! as expressions when they parse as a list of them (`format!("{}", x)`, `vec![0; n]`); other macro arguments stay
+//! tokens, and nothing inside a `macro_rules!` definition is kept.
+use crate::engine::source::SourceFile;
+use tree_sitter::Node as TsNode;
+
+pub const ROOT: u32 = u32::MAX;
+
+pub struct Node {
+    pub kind: &'static str,
+    pub field: Option<&'static str>,
+    pub start: usize,
+    pub end: usize,
+    pub parent: u32,
+    pub children: Vec<u32>,
+    /// The anonymous tokens of the node that say what it does: operators and keywords, punctuation left out.
+    pub marks: String,
+}
+
+pub struct RustTree {
+    pub nodes: Vec<Node>,
+    /// The last node below each node, so a node's descendants are `id + 1..=last[id]`.
+    pub last: Vec<u32>,
+    lines: Vec<usize>,
+}
+
+const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];
+const DROPPED: &[&str] = &["line_comment", "block_comment", "empty_statement"];
+static GRAMMAR: std::sync::LazyLock<tree_sitter::Language> = std::sync::LazyLock::new(|| tree_sitter_rust::LANGUAGE.into());
+
+/// The kind of a node, kept as long as the grammar is.
+pub fn kind(node: TsNode) -> &'static str {
+    GRAMMAR.node_kind_for_id(node.kind_id()).unwrap_or_default()
+}
+
+const PREFIX: &str = "fn __np() { [";
+const SUFFIX: &str = "]; }";
+
+/// The arguments of a macro call as the elements of an array expression, if they read as one: its tree and how far
+/// the snippet's offsets lie from the file's.
+fn macro_arguments(text: &str, tokens: TsNode) -> Option<(tree_sitter::Tree, isize)> {
+    let open = text.get(tokens.start_byte()..tokens.start_byte() + 1)?;
+    if !matches!(open, "(" | "[") || tokens.end_byte() < tokens.start_byte() + 2 {
+        return None;
+    }
+    let inner = text.get(tokens.start_byte() + 1..tokens.end_byte() - 1)?;
+    if inner.trim().is_empty() {
+        return None;
+    }
+    let tree = crate::engine::runner::parse_text(&format!("{PREFIX}{inner}{SUFFIX}"), &super::Rust)?;
+    if tree.root_node().has_error() {
+        return None;
+    }
+    Some((tree, (tokens.start_byte() + 1) as isize - PREFIX.len() as isize))
+}
+
+fn array_of(tree: &tree_sitter::Tree) -> Option<TsNode<'_>> {
+    let function = tree.root_node().named_child(0)?;
+    let body = function.child_by_field_name("body")?;
+    let statement = body.named_child(0)?;
+    let array = if statement.kind() == "expression_statement" { statement.named_child(0)? } else { statement };
+    (array.kind() == "array_expression").then_some(array)
+}
+
+struct Builder<'s> {
+    text: &'s str,
+    nodes: Vec<Node>,
+    last: Vec<u32>,
+}
+
+impl Builder<'_> {
+    fn add(&mut self, node: TsNode, field: Option<&'static str>, parent: u32, shift: isize) -> u32 {
+        let id = self.nodes.len() as u32;
+        let at = |byte: usize| (byte as isize + shift).max(0) as usize;
+        self.nodes.push(Node { kind: kind(node), field, start: at(node.start_byte()), end: at(node.end_byte()), parent, children: Vec::new(), marks: String::new() });
+        self.last.push(id);
+        if parent != ROOT {
+            self.nodes[parent as usize].children.push(id);
+        }
+        id
+    }
+
+    fn visit(&mut self, node: TsNode, field: Option<&'static str>, parent: u32, shift: isize) {
+        let id = self.add(node, field, parent, shift);
+        if node.kind() == "macro_definition" {
+            return;
+        }
+        let mut cursor = node.walk();
+        let mut marks = Vec::new();
+        if cursor.goto_first_child() {
+            loop {
+                let child = cursor.node();
+                let field = cursor.field_id().and_then(|id| GRAMMAR.field_name_for_id(id.get()));
+                if child.kind() == "token_tree" && node.kind() == "macro_invocation" && shift == 0 {
+                    self.arguments(child, field, id);
+                } else if child.is_named() && !DROPPED.contains(&child.kind()) {
+                    self.visit(child, field, id, shift);
+                } else if !child.is_named() && !PUNCTUATION.contains(&child.kind()) {
+                    marks.push(kind(child));
+                }
+                if !cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+        }
+        self.nodes[id as usize].marks = marks.join(" ");
+        self.last[id as usize] = self.nodes.len() as u32 - 1;
+    }
+
+    /// A macro's token tree, holding the expressions its arguments read as when they do.
+    fn arguments(&mut self, tokens: TsNode, field: Option<&'static str>, parent: u32) {
+        let Some((tree, shift)) = macro_arguments(self.text, tokens) else {
+            self.visit(tokens, field, parent, 0);
+            return;
+        };
+        let Some(array) = array_of(&tree) else {
+            self.visit(tokens, field, parent, 0);
+            return;
+        };
+        let id = self.add(tokens, field, parent, 0);
+        if crate::engine::source::children(array).iter().any(|child| child.kind() == ";") {
+            self.nodes[id as usize].marks = "repeat".into();
+        }
+        let mut cursor = array.walk();
+        for element in array.named_children(&mut cursor).filter(|element| !DROPPED.contains(&element.kind())) {
+            self.visit(element, None, id, shift);
+        }
+        self.last[id as usize] = self.nodes.len() as u32 - 1;
+    }
+}
+
+impl RustTree {
+    pub fn of(file: &SourceFile) -> RustTree {
+        let mut builder = Builder { text: &file.text, nodes: Vec::new(), last: Vec::new() };
+        builder.visit(file.tree.root_node(), None, ROOT, 0);
+        let lines = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+        RustTree { nodes: builder.nodes, last: builder.last, lines }
+    }
+
+    /// Line and column, both from 1, of a byte offset; the column counts bytes, as tree-sitter's do.
+    pub fn place(&self, byte: usize) -> (usize, usize) {
+        let line = self.lines.partition_point(|start| *start <= byte);
+        (line, byte - self.lines[line - 1] + 1)
+    }
+
+    pub fn source<'t>(&self, text: &'t str, id: u32) -> &'t str {
+        let node = &self.nodes[id as usize];
+        text.get(node.start..node.end.max(node.start)).unwrap_or_default()
+    }
+}

@@ -118,7 +118,7 @@ fn compile(rule: Rule) -> Compiled {
 
 /// Compiles the TypeScript and JavaScript rules of `rules` for every file this run lints.
 pub fn activate(rules: Vec<Rule>) -> usize {
-    let rules: Vec<Compiled> = rules.into_iter().filter(|rule| rule.language != Language::Java).map(compile).collect();
+    let rules: Vec<Compiled> = rules.into_iter().filter(|rule| matches!(rule.language, Language::TypeScript | Language::JavaScript)).map(compile).collect();
     let (mut by_kind, mut anywhere) = (HashMap::<String, Vec<usize>>::new(), Vec::new());
     for (index, rule) in rules.iter().enumerate() {
         match kinds(&rule.matcher, &rule.define) {

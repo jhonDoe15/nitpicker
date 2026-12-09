@@ -1,0 +1,130 @@
+//! Rust on the engine: tree-sitter-rust, the structure facts of each `fn`, token duplicates, near-duplicate units
+//! and custom rules with `language: rust`. Types stay with clippy.
+pub mod cli;
+pub mod structure;
+pub mod tree;
+pub mod units;
+#[cfg(test)]
+mod tests;
+
+use crate::engine::source::{SourceFile, Token};
+use crate::engine::{FileFacts, FileRule, FunctionMetric, Language};
+use std::hash::{Hash, Hasher};
+use tree_sitter::Node;
+
+pub struct Rust;
+
+/// Runs the custom Rust rules of the run on each file.
+struct CustomRules;
+
+impl FileRule for CustomRules {
+    fn id(&self) -> &'static str {
+        "_CustomRust"
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<crate::engine::finding::Finding>) {
+        crate::custom::rust::run(file, out);
+    }
+    fn selected(&self, _only: Option<&[String]>) -> bool {
+        crate::custom::rust::active()
+    }
+}
+
+impl Language for Rust {
+    fn id(&self) -> &'static str {
+        "rust"
+    }
+    fn extensions(&self) -> &'static [&'static str] {
+        &["rs"]
+    }
+    fn grammar(&self) -> tree_sitter::Language {
+        tree_sitter_rust::LANGUAGE.into()
+    }
+    fn rules(&self) -> Vec<Box<dyn FileRule>> {
+        vec![Box::new(CustomRules)]
+    }
+    fn facts(&self, file: &SourceFile) -> FileFacts {
+        let functions = structure::functions(file).into_iter().map(|function| metric(file, function)).collect();
+        FileFacts { tokens: tokens(file), functions }
+    }
+}
+
+fn metric(file: &SourceFile, function: structure::Function) -> FunctionMetric {
+    FunctionMetric {
+        file: file.path.clone(),
+        name: function.function,
+        line: function.start as usize,
+        lines: function.lines as usize,
+        cyclomatic: function.cyclomatic,
+        parameters: function.parameters,
+        max_nesting: function.max_control_nesting,
+    }
+}
+
+/// Items left out of the token stream: they repeat by design (imports, attributes) or are not code (comments).
+const UNTOKENED: &[&str] = &["use_declaration", "attribute_item", "inner_attribute_item", "line_comment", "block_comment", "extern_crate_declaration"];
+
+fn token_kind(file: &SourceFile, node: Node) -> u32 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    node.kind_id().hash(&mut hasher);
+    if node.is_named() {
+        file.text_of(node).hash(&mut hasher);
+    }
+    hasher.finish() as u32
+}
+
+/// The leaves of the file in order, for the token-window duplicate pass.
+pub fn tokens(file: &SourceFile) -> Vec<Token> {
+    let mut found = Vec::new();
+    let mut cursor = file.tree.root_node().walk();
+    loop {
+        let node = cursor.node();
+        let skipped = UNTOKENED.contains(&node.kind());
+        if !skipped && node.child_count() == 0 {
+            found.push(Token { kind: token_kind(file, node), line: node.start_position().row as u32 + 1 });
+        }
+        if !skipped && cursor.goto_first_child() {
+            continue;
+        }
+        loop {
+            if cursor.goto_next_sibling() {
+                break;
+            }
+            if !cursor.goto_parent() {
+                return found;
+            }
+        }
+    }
+}
+
+/// The text of the attributes written right before an item, comments between them skipped.
+pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
+    let mut found = Vec::new();
+    let mut before = item.prev_sibling();
+    while let Some(node) = before {
+        match node.kind() {
+            "attribute_item" => found.push(file.text_of(node)),
+            "line_comment" | "block_comment" => {}
+            _ => break,
+        }
+        before = node.prev_sibling();
+    }
+    found
+}
+
+/// Whether the attributes mark the item as test code: `#[test]` and test macros like `#[tokio::test]`, or
+/// `#[cfg(test)]` and conditions that need `test` (`cfg(all(test, ..))`), but not `cfg(not(test))`.
+pub fn is_test(attributes: &[&str]) -> bool {
+    attributes.iter().any(|attribute| {
+        let flat: String = attribute.chars().filter(|letter| !letter.is_whitespace()).collect();
+        let inner = flat.trim_start_matches("#[").trim_end_matches(']');
+        let path = inner.split('(').next().unwrap_or_default();
+        path == "test" || path.ends_with("::test") || (path == "cfg" && needs_test(inner))
+    })
+}
+
+fn needs_test(condition: &str) -> bool {
+    static QUOTED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r#""[^"]*""#).expect("regex"));
+    let condition = &QUOTED.replace_all(condition, "\"\"");
+    let words: Vec<&str> = condition.split(|letter: char| !(letter.is_alphanumeric() || letter == '_')).filter(|word| !word.is_empty()).collect();
+    !condition.contains("not(") && !condition.contains("any(") && words.contains(&"test")
+}

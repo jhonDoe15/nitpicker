@@ -1,0 +1,11 @@
+id: rust-push-str-format
+language: rust
+message: '$S.push_str(&format!(..)) builds a second String; write!($S, ..) appends in place.'
+match:
+  pattern: $S.push_str(&format!($$$ARGS))
+examples:
+  invalid:
+    - "fn line(out: &mut String, name: &str) {\n    /*^*/out.push_str(&format!(\"name: {}\\n\", name));\n}"
+  valid:
+    - "fn line(out: &mut String, name: &str) {\n    let _ = writeln!(out, \"name: {name}\");\n}"
+    - "fn line(out: &mut String) {\n    out.push_str(\"plain\");\n}"

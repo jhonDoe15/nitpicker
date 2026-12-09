@@ -1,0 +1,16 @@
+id: no-unwrap-outside-tests
+language: rust
+message: '$X.unwrap() panics without saying why'
+files:
+  exclude: ['**/tests/*.rs']
+match:
+  pattern: $X.unwrap()
+  not:
+    inside:
+      kind: mod_item
+      follows: { pattern: '#[cfg(test)]', stopBy: neighbor }
+examples:
+  invalid:
+    - "fn read() -> u8 {\n    /*^*/input().unwrap()\n}"
+  valid:
+    - "#[cfg(test)]\nmod tests {\n    fn read() -> u8 {\n        input().unwrap()\n    }\n}"

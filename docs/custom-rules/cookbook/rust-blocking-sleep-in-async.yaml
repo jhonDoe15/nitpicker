@@ -1,0 +1,22 @@
+id: rust-blocking-sleep-in-async
+language: rust
+message: 'thread::sleep blocks the executor thread in an async fn; await the runtime''s sleep instead.'
+match:
+  any:
+    - pattern: std::thread::sleep($D)
+    - pattern: thread::sleep($D)
+  inside:
+    kind: function_item
+    stopBy: { kind: function_item }
+    has:
+      kind: function_modifiers
+      regex: \basync\b
+      stopBy: neighbor
+examples:
+  invalid:
+    - "async fn poll() {\n    /*^*/std::thread::sleep(Duration::from_millis(50));\n}"
+    - "use std::thread;\nasync fn poll() {\n    /*^*/thread::sleep(DELAY);\n}"
+  valid:
+    - "fn poll() {\n    std::thread::sleep(Duration::from_millis(50));\n}"
+    - "async fn poll() {\n    tokio::time::sleep(Duration::from_millis(50)).await;\n}"
+    - "async fn poll() {\n    fn wait() {\n        std::thread::sleep(DELAY);\n    }\n    wait();\n}"

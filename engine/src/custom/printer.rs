@@ -1,4 +1,4 @@
-//! `tree [--language <typescript|javascript|java>] <file>`: prints the tree custom rules match against, one node per
+//! `tree [--language <typescript|javascript|java|rust>] <file>`: prints the tree custom rules match against, one node per
 //! line, indented by depth: the field it sits in, its kind, where it starts (line:column, columns in UTF-16 units
 //! from 1, as findings give them), the scalar fields or written attributes a pattern compares, and the text of a
 //! node with no child nodes.
@@ -114,6 +114,32 @@ fn java(path: &str, text: &str) -> Result<String, String> {
     Ok(out)
 }
 
+/// The rule tree of a Rust file: each node's field, kind, place, the operators and keywords it holds, and the
+/// text of a node without children.
+fn rust(path: &str, text: &str) -> Result<String, String> {
+    use crate::rust::tree::{ROOT, RustTree};
+    let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).ok_or("the Rust grammar cannot read the file")?;
+    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
+    let built = RustTree::of(&file);
+    let mut out = String::new();
+    let mut stack: Vec<(u32, usize)> = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| (id as u32, 0)).rev().collect();
+    while let Some((id, depth)) = stack.pop() {
+        let node = &built.nodes[id as usize];
+        let (line, column) = built.place(node.start);
+        let field = node.field.map_or_else(String::new, |field| format!("{field}: "));
+        let _ = write!(out, "{}{field}{} {line}:{column}", "  ".repeat(depth), node.kind);
+        if !node.marks.is_empty() {
+            let _ = write!(out, " [{}]", node.marks);
+        }
+        if node.children.is_empty() {
+            let _ = write!(out, " {}", quoted(built.source(text, id)));
+        }
+        out.push('\n');
+        stack.extend(node.children.iter().rev().map(|kid| (*kid, depth + 1)));
+    }
+    Ok(out)
+}
+
 pub fn print_tree(args: &[String]) {
     let mut arguments = crate::cli::Args::new("tree", args);
     let (mut language, mut path) = (None, None);
@@ -128,10 +154,15 @@ pub fn print_tree(args: &[String]) {
         }
     }
     let path = &arguments.required(path, "<file>");
-    let java_file = path.to_ascii_lowercase().ends_with(".java");
-    let java_tree = language.map_or(java_file, |language| language == Language::Java);
+    let lower = path.to_ascii_lowercase();
+    let by_name = if lower.ends_with(".java") { Language::Java } else if lower.ends_with(".rs") { Language::Rust } else { Language::TypeScript };
+    let language = language.unwrap_or(by_name);
     let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
-    let printed = if java_tree { java(path, &text) } else { Ok(estree(path, &text)) };
+    let printed = match language {
+        Language::Java => java(path, &text),
+        Language::Rust => rust(path, &text),
+        _ => Ok(estree(path, &text)),
+    };
     match printed {
         Ok(tree) => print!("{tree}"),
         Err(problem) => {

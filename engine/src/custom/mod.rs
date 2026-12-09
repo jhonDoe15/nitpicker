@@ -7,6 +7,7 @@ pub mod printer;
 pub mod rule;
 mod tree;
 pub mod java;
+pub mod rust;
 pub mod typescript;
 
 use rule::Rule;

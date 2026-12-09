@@ -1,0 +1,52 @@
+use crate::engine::source::SourceFile;
+use crate::rust::tree::RustTree;
+
+fn file(text: &str) -> SourceFile {
+    let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
+    SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+}
+
+#[test]
+fn test_attributes_are_read_from_their_paths_and_conditions() {
+    let marked = ["#[test]", "#[tokio::test(flavor = \"multi_thread\")]", "#[cfg(test)]", "#[cfg(all(test, feature = \"x\"))]", "#[ cfg ( test ) ]"];
+    for attribute in marked {
+        assert!(super::is_test(&[attribute]), "{attribute}");
+    }
+    let unmarked = ["#[cfg(not(test))]", "#[cfg(any(test, feature = \"x\"))]", "#[testing]", "#[cfg(feature = \"test-utils\")]", "#[derive(Debug)]"];
+    for attribute in unmarked {
+        assert!(!super::is_test(&[attribute]), "{attribute}");
+    }
+}
+
+#[test]
+fn macro_arguments_read_as_expressions_and_macro_rules_bodies_are_left_out() {
+    let source = file("macro_rules! m { ($e:expr) => { $e + 1 }; }\nfn f() { println!(\"{}\", a.b()); vec![0; n]; m! { x y }; }\n");
+    let tree = RustTree::of(&source);
+    let kinds: Vec<&str> = tree.nodes.iter().map(|node| node.kind).collect();
+    let definition = kinds.iter().position(|kind| *kind == "macro_definition").expect("definition");
+    assert_eq!(tree.last[definition], definition as u32);
+    assert!(kinds.contains(&"field_expression"));
+    let token_trees: Vec<(&str, usize)> = tree.nodes.iter().filter(|node| node.kind == "token_tree").map(|node| (node.marks.as_str(), node.children.len())).collect();
+    assert_eq!(token_trees, [("", 2), ("repeat", 2), ("", 2)]);
+    let call = tree.nodes.iter().position(|node| node.kind == "call_expression").expect("call");
+    assert_eq!(tree.source(&source.text, call as u32), "a.b()");
+    assert_eq!(tree.place(tree.nodes[call].start), (2, 25));
+}
+
+#[test]
+fn test_modules_declared_elsewhere_cover_their_files() {
+    let root = std::env::temp_dir().join(format!("nitpicker-rust-test-modules-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("parts")).expect("folder");
+    let lib = root.join("lib.rs");
+    std::fs::write(&lib, "mod parts;\n#[cfg(test)]\nmod tests;\n#[cfg(test)]\n#[path = \"other_tests.rs\"]\nmod renamed;\n").expect("lib");
+    let parts = root.join("parts.rs");
+    std::fs::write(&parts, "#[cfg(test)] pub(crate) mod checks;\n").expect("parts");
+    let modules = super::structure::TestModules::of(&[lib, parts]);
+    let _ = std::fs::remove_dir_all(&root);
+    for path in ["tests.rs", "tests/mod.rs", "tests/deep/x.rs", "other_tests.rs", "parts/checks.rs"] {
+        assert!(modules.holds(&root.join(path)), "{path}");
+    }
+    for path in ["lib.rs", "parts.rs", "parts/other.rs", "tests_more.rs"] {
+        assert!(!modules.holds(&root.join(path)), "{path}");
+    }
+}
