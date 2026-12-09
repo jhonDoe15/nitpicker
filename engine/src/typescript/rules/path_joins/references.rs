@@ -1,6 +1,6 @@
 //! What the path-join rule asks of a variable's references, counted the way the ESLint scope manager makes them:
 //! an initialized declaration and each default value write the name, `init` writes at a definition.
-use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes, is_eslint_write};
+use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -16,7 +16,7 @@ pub fn write_count(scopes: &Scopes, variable: SymbolId) -> usize {
         .filter(|reference| reference.write && !names.contains(&reference.identifier))
         .map(|reference| {
             let updated = reference.identifier.ancestors().find(|node| !matches!(node.kind(), "TSAsExpression" | "TSNonNullExpression" | "TSSatisfiesExpression" | "TSTypeAssertion")).is_some_and(|node| node.is("UpdateExpression"));
-            assigned_writes(reference.identifier).len() + usize::from(updated && is_eslint_write(reference.identifier))
+            assigned_writes(reference.identifier).len() + usize::from(updated)
         })
         .sum();
     declared + assigned

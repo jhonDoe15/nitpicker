@@ -93,31 +93,12 @@ fn only_definition<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<
     definitions.pop().map(|definition| (symbol, definition))
 }
 
-/// typescript-eslint does not write a target behind `satisfies` or stacked wrappers.
-fn counted_write(identifier: Node) -> bool {
-    let mut outer = identifier;
-    let (mut wrappers, mut satisfies) = (0, false);
-    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
-        match parent.kind() {
-            "TSSatisfiesExpression" => satisfies = true,
-            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
-            _ => break,
-        }
-        wrappers += 1;
-        outer = parent;
-    }
-    let target = outer.parent().is_some_and(|parent| {
-        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
-    });
-    !(target && (satisfies || wrappers > 1))
-}
-
 fn variable_value<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let (symbol, definition) = only_definition(scopes, identifier)?;
     if definition.kind != DefKind::Variable || !definition.node.node("id").is_some_and(|id| id.is("Identifier")) {
         return None;
     }
-    let writes = scopes.references(symbol).into_iter().filter(|reference| reference.write && counted_write(reference.identifier)).count();
+    let writes = scopes.references(symbol).into_iter().filter(|reference| reference.write).count();
     if writes <= 1 { definition.node.node("init") } else { None }
 }
 

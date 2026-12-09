@@ -315,7 +315,9 @@ impl<'a, 's> Scopes<'a, 's> {
             .get_resolved_references(symbol)
             .filter_map(|reference| {
                 let identifier = self.identifier_at(nodes.kind(reference.node_id()).span().start)?;
-                Some(Reference { identifier, read: reference.is_read(), write: reference.is_write(), as_type: reference.flags().is_type() })
+                let unwritten = reference.is_write() && !writes_through_wrappers(identifier);
+                let (read, write) = (reference.is_read() || unwritten, reference.is_write() && !unwritten);
+                Some(Reference { identifier, read, write, as_type: reference.flags().is_type() })
             })
             .collect();
         let written = self.defs(symbol).into_iter().filter(Self::initialized);
@@ -497,4 +499,24 @@ mod tests {
             .expect("scopes");
         assert!(spent < std::time::Duration::from_secs(4), "scopes of {depth} nested blocks took {spent:?}");
     }
+}
+
+/// typescript-eslint unwraps one `as`, `<T>` or `!` around a direct `x = v`, `x += v` or `x++` target; behind
+/// `satisfies` or two wrappers the name is only read.
+fn writes_through_wrappers(identifier: Node) -> bool {
+    let mut outer = identifier;
+    let (mut wrappers, mut satisfies) = (0, false);
+    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
+        match parent.kind() {
+            "TSSatisfiesExpression" => satisfies = true,
+            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
+            _ => break,
+        }
+        wrappers += 1;
+        outer = parent;
+    }
+    let target = outer.parent().is_some_and(|parent| {
+        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
+    });
+    !(target && (satisfies || wrappers > 1))
 }
