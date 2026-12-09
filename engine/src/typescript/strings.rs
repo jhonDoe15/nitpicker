@@ -2,37 +2,46 @@
 //!
 //! A JavaScript string is a sequence of UTF-16 code units and may hold half of a surrogate pair on its own
 //! (`"\uD800"`, or a text cut between the two halves). Rust strings cannot, so a lone half is kept as a
-//! private-use character from a window of 2,048 code points that the file's own text does not use, and is
-//! turned back into what Node writes at the two places a value leaves the engine: JSON text and hashes.
+//! private-use character from a window of 2,048 code points that the file's own text and escapes do not use, and
+//! is turned back into what Node writes at the two places a value leaves the engine: JSON text and hashes. The
+//! windows of the Basic Multilingual Plane come first: a character there is one UTF-16 unit, as the half is, so
+//! lengths and offsets counted in units stay what JavaScript counts.
 use oxc_ast::ast::TemplateElement;
 use oxc_str::JSStr;
 use std::borrow::Cow;
 
 const WINDOW: u32 = 0x800;
-const WINDOWS: u32 = 32;
+const PRIVATE_AREA: u32 = 0xE000;
+const AREA_WINDOWS: u32 = 3;
 const PRIVATE_PLANE: u32 = 0x10_0000;
-const PRIVATE_PLANE_LEAD: u8 = 0xF4;
+const WINDOWS: u32 = AREA_WINDOWS + 32;
 const FIRST_SURROGATE: u32 = 0xD800;
 const FIRST_LOW_SURROGATE: u32 = 0xDC00;
 const ASTRAL: u32 = 0x1_0000;
 
 /// Where lone surrogate halves of one file are kept.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Halves {
     base: u32,
 }
 
 impl Halves {
     pub fn of(source: &str) -> Halves {
-        if !source.as_bytes().contains(&PRIVATE_PLANE_LEAD) {
-            return Halves { base: PRIVATE_PLANE };
-        }
         let mut used = [false; WINDOWS as usize];
-        for character in source.chars().map(u32::from).filter(|code| *code >= PRIVATE_PLANE) {
-            used[((character - PRIVATE_PLANE) / WINDOW) as usize] = true;
+        for code in source.chars().map(u32::from).filter(|code| *code >= PRIVATE_AREA).chain(escaped_codes(source)) {
+            if let Some(window) = window_of(code) {
+                used[window as usize] = true;
+            }
         }
         let free = used.iter().position(|taken| !taken).unwrap_or(0) as u32;
-        Halves { base: PRIVATE_PLANE + free * WINDOW }
+        Halves { base: if free < AREA_WINDOWS { PRIVATE_AREA + free * WINDOW } else { PRIVATE_PLANE + (free - AREA_WINDOWS) * WINDOW } }
+    }
+
+    /// The first byte of every kept half in UTF-8: each window shares one.
+    fn lead(self) -> u8 {
+        let mut buffer = [0; 4];
+        char::from_u32(self.base).expect("private use").encode_utf8(&mut buffer);
+        buffer[0]
     }
 
     fn kept(self, unit: u32) -> char {
@@ -44,8 +53,9 @@ impl Halves {
         (code >= self.base && code < self.base + WINDOW).then(|| code - self.base + FIRST_SURROGATE)
     }
 
-    fn any(self, text: &str) -> bool {
-        text.as_bytes().contains(&PRIVATE_PLANE_LEAD) && text.chars().any(|character| self.half(character).is_some())
+    /// Whether the text holds a kept half.
+    pub fn any(self, text: &str) -> bool {
+        text.as_bytes().contains(&self.lead()) && text.chars().any(|character| self.half(character).is_some())
     }
 
     /// The first half of an astral character, for a text cut in its middle.
@@ -107,6 +117,30 @@ impl Halves {
     pub fn units(self, character: char) -> usize {
         if self.half(character).is_some() { 1 } else { character.len_utf16() }
     }
+}
+
+fn window_of(code: u32) -> Option<u32> {
+    match code {
+        PRIVATE_AREA..0xF800 => Some((code - PRIVATE_AREA) / WINDOW),
+        PRIVATE_PLANE..=0x10_FFFF => Some(AREA_WINDOWS + (code - PRIVATE_PLANE) / WINDOW),
+        _ => None,
+    }
+}
+
+/// The code points the escapes of the text name: `\uXXXX`, `\u{X}`, `&#xX;` and `&#N;`, wherever they appear.
+fn escaped_codes(text: &str) -> impl Iterator<Item = u32> + '_ {
+    let bytes = text.as_bytes();
+    (0..bytes.len().saturating_sub(2)).filter_map(move |at| {
+        let (digits, radix) = match (bytes[at], bytes[at + 1], bytes[at + 2]) {
+            (b'\\', b'u', b'{') => (&bytes[at + 3..], 16),
+            (b'\\', b'u', _) => (&bytes[at + 2..bytes.len().min(at + 6)], 16),
+            (b'&', b'#', b'x' | b'X') => (&bytes[at + 3..], 16),
+            (b'&', b'#', _) => (&bytes[at + 2..], 10),
+            _ => return None,
+        };
+        let digits: Vec<u32> = digits.iter().map_while(|byte| char::from(*byte).to_digit(radix)).take(8).collect();
+        (!digits.is_empty()).then(|| digits.iter().fold(0u32, |value, digit| value.saturating_mul(radix).saturating_add(*digit)))
+    })
 }
 
 /// The compiler's reading of the source text of a template part, in UTF-16 code units.
@@ -316,5 +350,19 @@ mod tests {
         let halves = Halves::of(source);
         assert_eq!(halves.json(source.to_string()), source);
         assert_eq!(halves.json(halves.from_units([0xdc00].into_iter())), "\\udc00");
+        let escaped = "\u{e000} '\\uE801' `\\u{F000}` <a b=\"&#xE000;&#59392;\" /> \u{100000}";
+        let halves = Halves::of(escaped);
+        let kept = halves.from_units([0xd800].into_iter());
+        assert_eq!(kept, "\u{100800}");
+        assert_eq!(halves.json(escaped.to_string()), escaped);
+    }
+
+    #[test]
+    fn keeps_a_half_as_one_utf16_unit_when_it_can() {
+        let halves = Halves::of("const a = '\\ud800';");
+        let kept = halves.from_units([0x61, 0xd800, 0x62].into_iter());
+        assert_eq!(kept.encode_utf16().count(), 3);
+        assert_eq!(halves.quoted(&kept), "\"a\\ud800b\"");
+        assert!(halves.any(&kept) && !halves.any("ab\u{f000}x"));
     }
 }

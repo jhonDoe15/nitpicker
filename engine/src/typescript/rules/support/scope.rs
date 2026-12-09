@@ -459,7 +459,7 @@ mod tests {
         let text = "try {} catch ({a = (Array) => Array.from(z)}) { let z; }";
         crate::typescript::with_parsed("a.ts", text, |file| {
             let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let used = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some("Array")).last().expect("identifier");
             let found = scopes.find_by_name("Array", used).expect("parameter");

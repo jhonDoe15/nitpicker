@@ -31,16 +31,28 @@ fn children_follow_typescript_estree_key_order() {
 #[test]
 fn text_keeps_strings_with_a_lone_surrogate() {
     let json = r#"{"type":"Program","start":0,"end":9,"body":[{"type":"ExpressionStatement","start":0,"end":9,"expression":{"type":"Literal","start":0,"end":8,"value":"a\ud800b\ud83d\ude00\n","raw":"x"}}]}"#;
-    let view = View::of_json(json.to_string(), Halves::of("x"));
+    let halves = Halves::of("x");
+    let view = View::of_json(json.to_string(), halves);
     let literal = view.program().nodes("body")[0].node("expression").unwrap();
-    assert_eq!(literal.text("value").as_deref(), Some("a\u{fffd}b\u{1f600}\n"));
+    let kept = halves.from_units([0x61, 0xd800, 0x62, 0xd83d, 0xde00, 0x0a].into_iter());
+    assert_eq!(literal.text("value").as_deref(), Some(kept.as_str()));
+    assert_eq!(halves.quoted(&kept), "\"a\\ud800b\u{1f600}\\n\"");
 }
 
 #[test]
 fn decodes_the_references_typescript_estree_knows() {
     let halves = Halves::of("x");
     assert_eq!(decode_references("&#x41;&#66;&quot;&nbsp;|", halves), "AB\"\u{a0}|");
-    assert_eq!(decode_references("&nosuch; &#1114112; &amp &;", halves), "&nosuch; &#1114112; &amp &;");
+    assert_eq!(decode_references("&nosuch; &#1114112; &amp &; &#X41; &lang;", halves), "&nosuch; &#1114112; &amp &; &#X41; \u{2329}");
+    assert_eq!(decode_references("&#xD83D;&#xDE00;|&#55357;&#56832;", halves), "\u{1f600}|\u{1f600}");
+    assert_eq!(decode_references("&#xD800;&#xDE00;&#xD83D;", halves), halves.from_units([0xd800, 0xde00, 0xd83d].into_iter()));
+}
+
+/// typescript-estree looks reference names up on a plain object, so `&toString;` reads as the text of a native
+/// function: an upstream bug the view does not copy.
+#[test]
+fn keeps_names_of_object_members_as_written() {
+    assert_eq!(decode_references("&toString;&constructor;&valueOf;", Halves::of("x")), "&toString;&constructor;&valueOf;");
 }
 
 /// Sources whose ESTree shape oxc's serializer decides in its own code: parentheses, the program span with leading
@@ -94,6 +106,29 @@ fn the_built_view_keeps_the_values_typescript_estree_computes() {
     assert_eq!(view.utf16(lone.get("value")), Some(vec![0xd800]));
     let attribute = values.iter().find(|node| node.is("JSXAttribute")).unwrap().node("value").unwrap();
     assert_eq!(attribute.text("value").as_deref(), Some("&A"));
+}
+
+#[test]
+fn a_referenced_half_reads_as_the_same_half_written_in_a_string() {
+    let source = "const e = <a b=\"&#xD800;\" c=\"&#xD83D;&#xDE00;\" />, s = '\\ud800';";
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, SourceType::tsx()).parse();
+    let view = View::of(&parsed.program, Halves::of(source));
+    let values: Vec<Node> = view.nodes().filter(|node| node.is("Literal")).collect();
+    let (b, c, s) = (values[0], values[1], values[2]);
+    assert_eq!(view.utf16(b.get("value")), Some(vec![0xd800]));
+    assert_eq!(view.utf16(c.get("value")), Some(vec![0xd83d, 0xde00]));
+    assert_eq!(b.text("value"), s.text("value"));
+}
+
+#[test]
+fn template_literal_types_keep_the_scanner_text_of_odd_escapes() {
+    let source = "type A = `\\unicode\\x41`;";
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, SourceType::ts()).parse();
+    let view = View::of(&parsed.program, Halves::of(source));
+    let Value::Node(value) = view.nodes().find(|node| node.is("TemplateElement")).unwrap().get("value") else { panic!("no value") };
+    assert_eq!(view.at(value).text("cooked").as_deref(), Some("\\unicodeA"));
 }
 
 #[test]

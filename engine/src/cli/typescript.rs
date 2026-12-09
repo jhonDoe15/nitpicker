@@ -147,11 +147,14 @@ pub fn lint(rest: &[String]) {
     };
     let findings = typescript::rules::lint_files(&files, &rules, types);
     let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
-    let written = match format {
-        report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
-        format => lint_report(&findings, &typed, format),
-    };
-    args::emit(out.as_deref(), &serde_json::to_string(&written).expect("json"));
+    let written = typescript::rules::written(&findings, |findings| {
+        let written = match format {
+            report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
+            format => lint_report(findings, &typed, format),
+        };
+        serde_json::to_string(&written).expect("json")
+    });
+    args::emit(out.as_deref(), &written);
     crate::custom::typescript::write_stats();
     eprintln!("{} files, {} rules, {} findings; {:.0} ms", files.len(), rules.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
 }

@@ -1,4 +1,5 @@
 //! JSON string bodies decoded where serde cannot keep them: lone surrogate escapes.
+use crate::typescript::strings::Halves;
 
 /// Decodes a JSON-escaped string body into UTF-16 units; unpaired surrogate escapes survive.
 pub(super) fn unescape_utf16(raw: &str) -> Option<Vec<u16>> {
@@ -24,7 +25,8 @@ pub(super) fn unescape_utf16(raw: &str) -> Option<Vec<u16>> {
     Some(units)
 }
 
-/// Fallback for strings serde rejects (a lone surrogate escape): each unpaired surrogate becomes U+FFFD.
-pub(super) fn lossy_unescape(raw: &str) -> Option<String> {
-    unescape_utf16(raw).map(|units| String::from_utf16_lossy(&units))
+/// Fallback for strings serde rejects (a lone surrogate escape): each unpaired surrogate is kept as the file's
+/// stand-in for it, so two strings with the same lone half compare equal and a message quoting one writes it back.
+pub(super) fn kept_unescape(raw: &str, halves: Halves) -> Option<String> {
+    unescape_utf16(raw).map(|units| halves.from_units(units.into_iter()))
 }
