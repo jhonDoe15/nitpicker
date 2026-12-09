@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +11,7 @@ import {
   spawnSyncWithOutputFile,
   toolBinaryPath,
   trackTemporaryPath,
+  untrackTemporaryPath,
 } from '../typed/tooling.mts';
 import {
   ARCHITECTURE_CONFIG,
@@ -211,7 +212,7 @@ function entryRequest(cruise: Cruise, wrapperConfig: string): GraphEntryRequest 
 }
 
 function installWrapperConfig(cruise: Cruise): { readonly path: string; remove(): void } {
-  const suffix = String(process.pid);
+  const suffix = `${String(process.pid)}-${randomBytes(6).toString('hex')}`;
   const wrapperPath = path.join(
     cruise.projectRoot,
     `.nitpicker-diff-dependency-cruiser-${suffix}.config.mjs`,
@@ -234,6 +235,7 @@ function installWrapperConfig(cruise: Cruise): { readonly path: string; remove()
     path: wrapperPath,
     remove() {
       unlinkSync(wrapperPath);
+      untrackTemporaryPath(wrapperPath);
       typeScriptConfig.remove();
     },
   };
