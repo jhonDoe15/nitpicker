@@ -157,10 +157,11 @@ fn described(file: &str, rule: &Rule) -> serde_json::Value {
 pub fn check_rules(args: &[String]) {
     let json = args.first().is_some_and(|arg| arg == "--json");
     let args = if json { &args[1..] } else { args };
-    if args.is_empty() || args.iter().any(|arg| arg == "--help") {
-        eprintln!("usage: nitpicker-engine check-rules [--json] <rule file or folder>...");
-        std::process::exit(if args.is_empty() { 2 } else { 0 });
+    let arguments = crate::cli::Args::new("check-rules", args);
+    if args.is_empty() {
+        crate::cli::fail("check-rules: needs a rule file or folder");
     }
+    args.iter().for_each(|arg| { arguments.positional(arg.clone()); });
     let loaded = load(&args.iter().map(PathBuf::from).collect::<Vec<_>>());
     if json && loaded.problems.is_empty() {
         let rules = loaded.rules.iter().map(|(file, rule)| described(file, rule)).collect();
@@ -170,7 +171,7 @@ pub fn check_rules(args: &[String]) {
         println!("{problem}");
     }
     if !loaded.problems.is_empty() {
-        std::process::exit(2);
+        std::process::exit(crate::cli::args::USAGE);
     }
     let files = loaded.rules.iter().map(|(file, _)| file).collect::<std::collections::BTreeSet<_>>().len();
     eprintln!("{} rules in {files} files, no problems", loaded.rules.len());

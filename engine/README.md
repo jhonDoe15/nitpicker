@@ -42,6 +42,25 @@ Other switches: `NP_XPATH_ONLY=<rule,rule>` runs some rules, `NP_XPATH_STATS=<fi
 and findings per rule, `NP_SLOW=<ms>` prints the files slower than that, `NP_DBG=1` prints each type question
 the resolver gave up on.
 
+## Command line
+
+`nitpicker-engine --help` lists the commands, `nitpicker-engine <command> --help` the flags of one, and
+`nitpicker-engine --version` prints the version. The table and the texts are in `src/cli/help.rs`; every subcommand
+reads its arguments with `src/cli/args.rs`, so an unknown flag, a missing value or a file that cannot be read is one
+line `nitpicker-engine: <problem>` on stderr and exit status 2, never a panic. A first word that is not a command is
+a folder of the default `java` command when it names something on disk (or has a `/`, `\` or `.`), else an unknown
+command.
+
+Exit statuses, for every command:
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Done. Findings do not change the status. |
+| 1 | `test-rules`: an example failed. `tree`: the file does not parse. |
+| 2 | Usage or input error: unknown flag, command or rule, missing value, unreadable or unwritable file, bad rule file. |
+| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`), or the compiler's types are not available (`typescript-typed`). |
+| 101 | Never: a crash is a bug. A panic on one file is caught and that file handed back (`src/engine/guard.rs`). |
+
 ## Custom rules
 
 A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;

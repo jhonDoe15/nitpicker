@@ -91,7 +91,7 @@ fn truthy(value: &Value) -> bool {
 /// `load` returns for it, or `null` where this port does not know.
 pub fn load_lines() {
     for line in std::io::stdin().lock().lines() {
-        let path = line.expect("stdin line");
+        let path = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-load: cannot read stdin: {problem}")));
         let answer = load::load(std::path::Path::new(&path));
         println!("{}", answer.map_or(Value::Null, |value| json!({ "value": value })));
     }

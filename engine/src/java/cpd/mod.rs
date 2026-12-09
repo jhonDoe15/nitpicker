@@ -108,19 +108,18 @@ fn escaped(value: &str) -> String {
 }
 
 pub fn run(args: &[String]) {
+    let mut arguments = crate::cli::Args::new("cpd", args);
     let mut report: Option<String> = None;
     let mut window = 100usize;
     let mut roots = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--report" => { index += 1; report = args.get(index).cloned(); }
-            "--tokens" => { index += 1; window = args.get(index).and_then(|n| n.parse().ok()).unwrap_or_else(|| leave("--tokens needs a number")); }
-            other => roots.push(PathBuf::from(other)),
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--report" => report = Some(arguments.value("--report")),
+            "--tokens" => window = arguments.number("--tokens"),
+            _ => roots.push(PathBuf::from(arguments.positional(argument))),
         }
-        index += 1;
     }
-    let report = report.unwrap_or_else(|| leave("--report is missing"));
+    let report = arguments.required(report, "--report");
     let started = std::time::Instant::now();
     let mut skipped = Vec::new();
     let walked = java_files(&roots, &mut skipped);

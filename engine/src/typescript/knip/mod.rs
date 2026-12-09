@@ -21,27 +21,23 @@ use std::path::Path;
 /// `plugins` (per enabled plugin its `inputs` and what is still `pending`), `scripts` (what the manifest scripts add)
 /// and the workspace-wide `pending`.
 pub fn run(args: &[String]) {
+    let mut arguments = crate::cli::Args::new("typescript-knip-plugins", args);
     let mut dir = None;
     let mut config = Value::Object(Default::default());
     let mut production = false;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--dir" => {
-                index += 1;
-                dir = args.get(index).cloned();
-            }
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--dir" => dir = Some(arguments.value("--dir")),
             "--config" => {
-                index += 1;
-                let text = std::fs::read_to_string(args.get(index).expect("--config file")).expect("read --config");
-                config = serde_json::from_str(&text).expect("--config JSON");
+                let file = arguments.value("--config");
+                config = serde_json::from_str(&crate::cli::args::read(&file))
+                    .unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-plugins: {file} is not JSON: {problem}")));
             }
             "--production" => production = true,
-            other => panic!("unknown argument {other}"),
+            other => arguments.unknown(other),
         }
-        index += 1;
     }
-    let dir = dir.expect("--dir");
+    let dir = arguments.required(dir, "--dir");
     println!("{}", workspace_plugins(Path::new(&dir), &config, production));
 }
 

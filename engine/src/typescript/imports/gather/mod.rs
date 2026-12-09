@@ -31,24 +31,23 @@ struct Root {
 /// into or keep), `includeOnly` (the pattern kept files match, or null) and `extensions` (the scannable ones). The out
 /// file gets `{"files": [...]}` in walk order, or `{"fallback": reason}`.
 pub fn run(args: &[String]) {
-    let mut request = None;
-    let mut out = None;
-    let mut index = 0;
-    while index + 1 < args.len() {
-        match args[index].as_str() {
-            "--request" => request = Some(args[index + 1].clone()),
-            "--out" => out = Some(args[index + 1].clone()),
-            other => panic!("unknown argument {other}"),
+    let mut arguments = crate::cli::Args::new("typescript-gather-sources", args);
+    let (mut request, mut out) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--request" => request = Some(arguments.value("--request")),
+            "--out" => out = Some(arguments.value("--out")),
+            other => arguments.unknown(other),
         }
-        index += 2;
     }
-    let text = std::fs::read_to_string(request.expect("--request")).expect("request");
-    let request: Request = serde_json::from_str(&text).expect("request json");
+    let (request, out) = (arguments.required(request, "--request"), arguments.required(out, "--out"));
+    let request: Request = serde_json::from_str(&crate::cli::args::read(&request))
+        .unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-gather-sources: {request} is not a request: {problem}")));
     let answer = match gathered(&request) {
         Ok(files) => json!({ "files": files }),
         Err(reason) => json!({ "fallback": reason }),
     };
-    std::fs::write(out.expect("--out"), answer.to_string()).expect("out");
+    crate::cli::args::write(&out, &answer.to_string());
 }
 
 fn compiled(pattern: &str) -> Result<JsRegex, String> {

@@ -75,12 +75,12 @@ fn custom_and_xpath_rules_share_one_run() {
 fn unknown_custom_rules_stop_the_run() {
     let output = engine(&["src", "--custom-rules", "rules", "--rules", "custom/none"], None);
     assert_eq!(output.status.code(), Some(2));
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "unknown rules: custom/none\n");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "nitpicker-engine: unknown rules: custom/none\n");
 }
 
 #[test]
 fn rules_of_another_language_are_unknown_to_a_java_run() {
     let output = engine(&["src", "--custom-rules", "../valid", "--rules", "custom/no-axios-without-timeout"], None);
     assert_eq!(output.status.code(), Some(2));
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "unknown rules: custom/no-axios-without-timeout\n");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "nitpicker-engine: unknown rules: custom/no-axios-without-timeout\n");
 }

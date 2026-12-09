@@ -214,10 +214,11 @@ pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Ve
 /// `test-rules <file or folder>...`: prints a line per failing example and exits 1 when there is one; a rule file
 /// with a problem prints the problems and exits 2.
 pub fn test_rules(args: &[String]) {
-    if args.is_empty() || args.iter().any(|arg| arg == "--help") {
-        eprintln!("usage: nitpicker-engine test-rules <rule file or folder>...");
-        std::process::exit(if args.is_empty() { 2 } else { 0 });
+    let arguments = crate::cli::Args::new("test-rules", args);
+    if args.is_empty() {
+        crate::cli::fail("test-rules: needs a rule file or folder");
     }
+    args.iter().for_each(|arg| { arguments.positional(arg.clone()); });
     let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_nanos()).unwrap_or(0);
     let scratch = std::env::temp_dir().join(format!("nitpicker-rule-examples-{}-{started}", std::process::id()));
     let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
@@ -226,13 +227,13 @@ pub fn test_rules(args: &[String]) {
     match outcome {
         Err(problems) => {
             problems.iter().for_each(|problem| println!("{problem}"));
-            std::process::exit(2);
+            std::process::exit(crate::cli::args::USAGE);
         }
         Ok((failures, count)) => {
             failures.iter().for_each(|failure| println!("{failure}"));
             eprintln!("{count} examples, {} failed", failures.len());
             if !failures.is_empty() {
-                std::process::exit(1);
+                std::process::exit(crate::cli::args::CHECK_FAILED);
             }
         }
     }

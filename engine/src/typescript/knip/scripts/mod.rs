@@ -147,8 +147,9 @@ fn kept(input: &Value) -> bool {
 /// by one line with the filtered inputs of the scripts together, or `null` when one is left to knip.
 pub fn run_lines() {
     for line in std::io::stdin().lock().lines() {
-        let request: Value = serde_json::from_str(&line.expect("stdin line")).expect("request JSON");
-        let dir = Path::new(request["dir"].as_str().expect("dir"));
+        let line = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-script-inputs: cannot read stdin: {problem}")));
+        let request: Value = serde_json::from_str(&line).unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-script-inputs: a line is not JSON: {problem}")));
+        let dir = Path::new(request["dir"].as_str().unwrap_or_else(|| crate::cli::fail("typescript-knip-script-inputs: a request has no dir")));
         let mut context = context(dir, &request["manifest"]);
         context.known_bins_only = request["knownBinsOnly"] == true;
         let scripts = request["scripts"].as_array().cloned().unwrap_or_default();

@@ -1,0 +1,121 @@
+//! `--help` and `--version`: what each subcommand takes and the exit statuses, in one place.
+
+pub struct Command {
+    pub name: &'static str,
+    pub summary: &'static str,
+    /// The usage line and the flags, one per line.
+    pub usage: &'static str,
+    /// A step of nitpicker's own runs, kept out of the short list.
+    pub internal: bool,
+}
+
+const fn public(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
+    Command { name, summary, usage, internal: false }
+}
+
+const fn internal(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
+    Command { name, summary, usage, internal: true }
+}
+
+pub const COMMANDS: &[Command] = &[
+    public("java", "Java rules on source folders or a file list (the default command)", "\
+nitpicker-engine [java] <folder or file>... [flags]
+  --files <list>              read the files listed one per line instead of walking folders
+  --rules <name,...>          rules to run: rule or check names, groups (`list-rules`), custom/<id>
+  --custom-rules <path>       custom rule file or folder (repeatable)
+  --classpath <file or list>  jars and class folders, one per line or `:`-separated
+  --module-path <file or list>
+  --spotbugs-classpath <file or list>
+  --classes <file or list>    the build's class folders for the sources
+  --release <n>  --source <n>  --encoding <charset>
+  --lombok  --android-compatible  --test-only
+  --duplicates <tokens>       report token duplicates of at least that size
+  --audit-calls <file or list>
+  --dump                      print the syntax tree of the first file
+  --out <file>                write the report there instead of stdout"),
+    public("typescript-lint", "TypeScript and JavaScript rules on listed files", "\
+nitpicker-engine typescript-lint --files <list> [flags]
+  --files <list>              one line per file: path, tab, reported path, tab, key=value settings
+  --rules <name,...>          rules to run (`list-rules --language typescript`), custom/<id>
+  --custom-rules <path>       custom rule file or folder (repeatable)
+  --compiler <tsc> --project <tsconfig.json>   run the rules that need types
+  --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
+  --testing-library-upstream
+  --out <file>"),
+    public("check-rules", "check custom rule files", "\
+nitpicker-engine check-rules [--json] <rule file or folder>..."),
+    public("test-rules", "run the examples of custom rule files", "\
+nitpicker-engine test-rules <rule file or folder>..."),
+    public("tree", "print the tree custom rules match against", "\
+nitpicker-engine tree [--language typescript|javascript|java] <file>"),
+    public("typescript-structure", "function and class metrics of listed TypeScript files", "\
+nitpicker-engine typescript-structure --files <list> [--out <file>]"),
+    public("typescript-reuse", "definitions, imports and exports per listed file, as JSON lines", "\
+nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
+    public("typescript-imports", "the modules each listed file names and the files they resolve to", "\
+nitpicker-engine typescript-imports --files <list> [--out <file>]"),
+    public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
+nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
+    public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
+nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
+  --all-reads  --input <check>=<file>  --out <file>"),
+    public("cpd", "PMD CPD's Java duplicates, as CPD's XML report", "\
+nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
+    public("java-structure", "Java structure facts", "\
+nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
+    public("effects", "what Java methods do, from class files", "\
+nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
+    public("spring-arch", "Spring architecture rules on class files", "\
+nitpicker-engine spring-arch <output.json> <main class folders> <unit test class folders> [<other test class folders>]
+  --classpath <file or list>  --roles <file>"),
+    internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
+    internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
+nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
+    internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
+nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
+nitpicker-engine typescript-knip-script-inputs < requests"),
+    internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
+nitpicker-engine typescript-knip-load < paths"),
+    internal("typescript-type-replay", "ask the compiler recorded type questions again", "\
+nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
+    internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
+nitpicker-engine near-duplicate-search --in <file> --out <file>"),
+    internal("checkstyle-javadoc-trees", "Checkstyle's Javadoc trees of listed files", "\
+nitpicker-engine checkstyle-javadoc-trees --files <list> --out <file>"),
+    internal("bytecode-dump", "class files as ASM's tree API shows them", "\
+nitpicker-engine bytecode-dump <class, jar or folder>... [--digest] [--stats] [--skip-frames] [--interpreter source|basic|none] [--only <text>]"),
+];
+
+const EXIT_STATUSES: &str = "\
+Exit status:
+  0    done (findings do not change the status)
+  1    test-rules: an example failed; tree: the file does not parse
+  2    usage or input error: unknown flag or rule, missing value, unreadable or unwritable file, bad rule file
+  3    the work is handed back to the tool the engine replaces, or the compiler's types are not available
+  101  never: a crash is a bug";
+
+pub fn version() -> String {
+    format!("nitpicker-engine {}", env!("CARGO_PKG_VERSION"))
+}
+
+pub fn command(name: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|command| command.name == name)
+}
+
+/// The text of `nitpicker-engine --help`.
+pub fn overview() -> String {
+    let width = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
+    let listed = |internal: bool| -> String {
+        COMMANDS.iter().filter(|command| command.internal == internal).map(|command| format!("  {:width$}  {}\n", command.name, command.summary)).collect()
+    };
+    format!(
+        "{}\n\nUsage: nitpicker-engine <command> [flags]   (`nitpicker-engine <command> --help` for its flags)\n\nCommands:\n{}\nSteps of nitpicker's own runs:\n{}\n{}\n",
+        version(), listed(false), listed(true), EXIT_STATUSES
+    )
+}
+
+/// The text of `nitpicker-engine <command> --help`.
+pub fn of(command: &Command) -> String {
+    format!("{}: {}\n\nUsage: {}\n\n{}\n", command.name, command.summary, command.usage, EXIT_STATUSES)
+}

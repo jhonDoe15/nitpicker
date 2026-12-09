@@ -115,27 +115,28 @@ fn java(path: &str, text: &str) -> Result<String, String> {
 }
 
 pub fn print_tree(args: &[String]) {
-    fn usage() -> ! {
-        eprintln!("usage: nitpicker-engine tree [--language typescript|javascript|java] <file>");
-        std::process::exit(2);
+    let mut arguments = crate::cli::Args::new("tree", args);
+    let (mut language, mut path) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--language" => {
+                let name = arguments.value("--language");
+                language = Some(Language::named(&name).unwrap_or_else(|| crate::cli::fail(&format!("tree: unknown language {name}"))));
+            }
+            _ if path.is_some() => crate::cli::fail("tree: takes one file"),
+            _ => path = Some(arguments.positional(argument)),
+        }
     }
-    let (language, path) = match args {
-        [flag, name, path] if flag == "--language" => (Some(Language::named(name).unwrap_or_else(|| usage())), path),
-        [path] if path != "--help" => (None, path),
-        _ => usage(),
-    };
+    let path = &arguments.required(path, "<file>");
     let java_file = path.to_ascii_lowercase().ends_with(".java");
     let java_tree = language.map_or(java_file, |language| language == Language::Java);
-    let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else {
-        eprintln!("cannot read {path}");
-        std::process::exit(2);
-    };
+    let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
     let printed = if java_tree { java(path, &text) } else { Ok(estree(path, &text)) };
     match printed {
         Ok(tree) => print!("{tree}"),
         Err(problem) => {
             eprintln!("{path}: {problem}");
-            std::process::exit(1);
+            std::process::exit(crate::cli::args::CHECK_FAILED);
         }
     }
 }
