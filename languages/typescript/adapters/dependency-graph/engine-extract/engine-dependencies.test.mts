@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { callOf, type CruiserCall } from './test-support/cruiser-calls.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   ENGINE_SWITCH,
@@ -95,25 +95,11 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-type CruiserCall = (...args: unknown[]) => unknown;
-
 type CruiserModules = {
   readonly extract: CruiserCall;
   readonly detect: CruiserCall;
   readonly acorn: CruiserCall;
 };
-
-function isCall(value: unknown): value is CruiserCall {
-  return typeof value === 'function';
-}
-
-function callOf(module: unknown, name: string): CruiserCall {
-  const member = fieldOf(module, name);
-  if (!isCall(member)) {
-    throw new Error(`dependency-cruiser has no ${name} function`);
-  }
-  return member;
-}
 
 async function cruiserModules(): Promise<CruiserModules> {
   const tsc: unknown = await import(new URL('tsc/extract.mjs', EXTRACT).href);
