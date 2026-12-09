@@ -1,0 +1,1 @@
+export {}; export function f<T>(x: T | undefined) { return { ...(x ?? {}) }; }

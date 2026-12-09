@@ -1,0 +1,1 @@
+const a = [...xs.slice(1)];

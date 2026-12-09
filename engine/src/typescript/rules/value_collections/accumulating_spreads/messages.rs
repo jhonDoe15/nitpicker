@@ -28,7 +28,7 @@ fn domain_object() -> String {
     )
 }
 
-fn in_domain(path: &str) -> bool {
+pub fn in_domain(path: &str) -> bool {
     static DOMAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|/)features/[^/]+/domain/").expect("pattern"));
     DOMAIN.is_match(&path.replace('\\', "/"))
 }

@@ -1,11 +1,12 @@
 //! `no-wasted-collection-step`: collection and promise steps that copy for nothing or walk the data twice. Ported from
-//! `no-wasted-collection-step.mts`.
+//! `no-wasted-collection-step.mts`, with the fixes and suggestions the rule offers without type information.
 mod array_steps;
 mod length_check;
 mod promises;
 mod spreads;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, outer_of, unwrapped};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -35,27 +36,31 @@ pub(super) fn method_call<'v>(node: Node<'v>, name: &str) -> Option<(Node<'v>, N
 pub fn no_wasted_collection_step(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let text = context.file.text;
-    let mut found: Vec<(Node, String)> = Vec::new();
+    let mut found: Vec<(Node, String, Fixes)> = Vec::new();
     for node in view.nodes() {
         match node.kind() {
-            "MemberExpression" => found.extend(array_steps::filter_first(node)),
+            "MemberExpression" => found.extend(array_steps::filter_first(node).map(plain)),
             "CallExpression" => {
-                found.extend(array_steps::find_as_boolean(node).or_else(|| array_steps::map_flat(node)));
-                found.extend(promises::steps(node));
+                found.extend(array_steps::find_as_boolean(node).or_else(|| array_steps::map_flat(node)).map(plain));
+                found.extend(promises::steps(context, node));
             }
-            "ArrayExpression" => found.extend(spreads::useless_spread(node)),
+            "ArrayExpression" => found.extend(spreads::useless_spread(context, node)),
             "SpreadElement" => {
                 if node.parent().is_some_and(|parent| parent.is("ObjectExpression")) {
-                    found.extend(spreads::fallback_spread(node));
+                    found.extend(spreads::fallback_spread(context, node));
                 }
             }
-            "LogicalExpression" => found.extend(length_check::length_check(node, text)),
+            "LogicalExpression" => found.extend(length_check::length_check(node, text).map(plain)),
             _ => {}
         }
     }
-    for (node, message) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), message);
+    for (node, message, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), message, &fixes);
     }
+}
+
+fn plain((node, message): (Node, String)) -> (Node, String, Fixes) {
+    (node, message, Fixes::default())
 }
 
 pub(super) fn outer(node: Node) -> Node {

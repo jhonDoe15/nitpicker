@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } export function f(rows: App[], flag: boolean) { const seen: string[] = []; for (const row of rows) { if (!seen.includes(row.c)) { seen.push(row.c); } const same = flag === (seen.indexOf(row.c) === -1); log(same); } return seen; } declare function log(v: unknown): void;

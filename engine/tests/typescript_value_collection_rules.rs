@@ -1,7 +1,8 @@
 //! Runs the engine's wasted collection step, costly collection form and accumulating spread rules on
-//! fixtures, one case per file, and compares the findings with what the ESLint-plugin rules reported for the same
-//! files. The expected file comes from `parity/typescript-lint-expected.mts <list> <out> <RULES>`, with the list built
-//! from the fixtures folder.
+//! fixtures, one case per file, and compares the findings, with their fixes and suggestions, with what the
+//! ESLint-plugin rules reported for the same files. The expected file comes from
+//! `NITPICKER_PARITY_FIXES=1 node parity/typescript-lint-expected.mts <list> <out> <RULES>`, with the list built from the
+//! fixtures folder; `fixes/` holds the cases of the plugin's fix tests, by test group.
 use std::path::Path;
 use std::process::Command;
 

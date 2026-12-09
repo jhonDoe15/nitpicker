@@ -1,12 +1,15 @@
 //! `no-costly-collection-form`: collection forms that have a cheaper equivalent: an array used as a set, a keyed find,
-//! filter or membership scan in a loop, and a sort to take one end. Only the reports are ported, not the suggestions.
+//! filter or membership scan in a loop, and a sort to take one end. Of the suggestions only `useSet` is offered without
+//! type information, so only it is ported.
 mod array_membership;
-mod lookup;
-mod runs;
+pub(super) mod lookup;
+pub(super) mod runs;
 mod scans;
 mod sorted_extreme;
 
+use super::fixes::{sets::set_fix, suggesting};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
 
 const RULE: &str = "no-costly-collection-form";
 const EXCEPTION: &str = "An exception fits only for a list that always stays a handful of items.";
@@ -48,22 +51,22 @@ pub fn no_costly_collection_form(context: &mut Context) {
     for node in view.nodes() {
         if node.is("VariableDeclarator") {
             if let Some((identifier, name, method)) = array_membership::array_membership(scopes, node) {
-                found.push((identifier, array_as_set(&name, &method)));
+                found.push((identifier, array_as_set(&name, &method), suggesting("useSet", set_fix(context, node))));
             }
         } else if node.is("CallExpression") {
             let lookup = lookup::keyed_lookup(scopes, text, node);
             if let Some(lookup) = lookup.as_ref().filter(|lookup| lookup.group) {
-                found.push((node, group_in_loop(&lookup.name, &lookup.key)));
+                found.push((node, group_in_loop(&lookup.name, &lookup.key), Fixes::default()));
             } else if let Some(message) = lookup.is_none().then(|| scans::membership_scan(scopes, text, node)).flatten() {
-                found.push((node, message));
+                found.push((node, message, Fixes::default()));
             } else if let Some(lookup) = lookup {
-                found.push((node, lookup_in_loop(&lookup.name, &lookup.method, &lookup.key)));
+                found.push((node, lookup_in_loop(&lookup.name, &lookup.method, &lookup.key), Fixes::default()));
             } else if let Some(method) = sorted_extreme::sorted_extreme(scopes, node) {
-                found.push((node, sort_for_extreme(&method)));
+                found.push((node, sort_for_extreme(&method), Fixes::default()));
             }
         }
     }
-    for (node, message) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), message);
+    for (node, message, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), message, &fixes);
     }
 }
