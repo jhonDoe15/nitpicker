@@ -52,7 +52,11 @@ fn assert_dump(expected_file: &str, found: &Path) {
 
 fn module_input() -> String {
     let (module, stubs, library) = (classes("module"), classes("stubs"), classes("library"));
-    format!("main {module}\nclasspath {stubs}\nclasspath {library}\ndependency {library}\n")
+    let resources = root().join("tests/fixtures/effects/resources");
+    format!(
+        "main {module}\nclasspath {stubs}\nclasspath {library}\ndependency {library}\nresources {}\n",
+        resources.display()
+    )
 }
 
 #[test]
@@ -74,7 +78,8 @@ fn a_build_of_two_modules_equals_one_run_of_the_java_pass_for_each() {
         { "id": ":library", "main": [classes("library")], "classpath": [classes("stubs")],
           "output": path("library.json"), "dump": path("library.dump") },
         { "id": ":shop", "main": [classes("module")], "classpath": [classes("stubs"), classes("library")],
-          "dependency": [classes("library")], "output": path("module.json"), "dump": path("module.dump") },
+          "dependency": [classes("library")], "resources": [root().join("tests/fixtures/effects/resources")],
+          "output": path("module.json"), "dump": path("module.dump") },
     ] });
     std::fs::write(folder.join("request.json"), request.to_string()).expect("request");
     engine(&[&path("request.json")]);
@@ -101,6 +106,36 @@ fn the_rows_keep_the_order_of_the_java_pass() {
     let place = |member: &&str| text.find(&format!("\"{member}\":")).expect("member");
     let places: Vec<usize> = members.iter().map(place).collect();
     assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{places:?}");
+}
+
+#[test]
+fn every_data_rule_reports_one_fixture_and_leaves_its_twin_alone() {
+    let folder = work("data");
+    let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
+    std::fs::write(&input, module_input()).expect("input");
+    engine(&["--input", input.to_str().unwrap(), "--output", output.to_str().unwrap()]);
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report")).expect("json");
+    let rows: Vec<(&str, &str)> = report["violations"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| (row["rule"].as_str().unwrap_or(""), row["method"].as_str().unwrap_or("")))
+        .collect();
+    let cases = [
+        ("LazyRelationInLoop", "Customers.purchasesPerCustomer", "Customers.fetchedPurchases"),
+        ("GraphqlFieldPerParent", "Resolvers.purchases", "Resolvers.accountPurchases"),
+        ("ReactiveLookupPerElement", "Resolvers.lookups", "Resolvers.batched"),
+        ("RowsChangedInMemory", "Customers.rename", "Customers.renameAndLog"),
+        ("EntityLoadedForOneColumn", "Customers.emails", "Customers.labels"),
+        ("EntityLoadedForExistence", "Customers.known", "Customers.countPlusOne"),
+        ("SoftDeleteFilterMissing", "Tickets.titled", "Tickets.open"),
+        ("DeletedItemInMemory", "Tickets.lengths", "Tickets.titles"),
+        ("HandlerWithoutAuth", "Handlers.open", "Handlers.secured1"),
+    ];
+    for (rule, reported, silent) in cases {
+        assert!(rows.contains(&(rule, reported)), "{rule} does not report {reported}");
+        assert!(!rows.contains(&(rule, silent)), "{rule} reports {silent}");
+    }
 }
 
 #[test]
