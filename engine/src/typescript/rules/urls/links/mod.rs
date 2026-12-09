@@ -161,6 +161,34 @@ fn guard_test(node: Node) -> Option<Node> {
     }
 }
 
+/// Where `GUARD_WORDS` matches in the file, so whether it matches a node's text costs a search and not a scan of
+/// the text: the text of nested logical expressions would otherwise be scanned once per level.
+struct GuardWords {
+    starts: Vec<usize>,
+    nearest_end: Vec<usize>,
+}
+
+impl GuardWords {
+    fn of(text: &str) -> GuardWords {
+        let mut found = Vec::new();
+        let mut from = 0;
+        while let Some(word) = GUARD_WORDS.find_at(text, from) {
+            found.push((word.start(), word.end()));
+            from = word.start() + text[word.start()..].chars().next().map_or(1, char::len_utf8);
+        }
+        let mut nearest_end = vec![usize::MAX; found.len()];
+        for at in (0..found.len()).rev() {
+            nearest_end[at] = nearest_end.get(at + 1).map_or(found[at].1, |next| found[at].1.min(*next));
+        }
+        GuardWords { starts: found.into_iter().map(|(start, _)| start).collect(), nearest_end }
+    }
+
+    fn within(&self, start: usize, end: usize) -> bool {
+        let first = self.starts.partition_point(|word| *word < start);
+        self.nearest_end.get(first).is_some_and(|nearest| *nearest <= end)
+    }
+}
+
 fn sink_of(node: Node) -> Option<Node> {
     match node.kind() {
         "JSXAttribute" => sinks::attribute_sink(node),
@@ -179,11 +207,12 @@ pub fn check(context: &mut Context) {
     let state = Check { scopes, text };
     let mut sinks = Vec::new();
     let mut guards = Vec::new();
+    let words = std::cell::OnceCell::new();
     for node in view.nodes() {
         sinks.extend(sink_of(node));
         if let Some(test) = guard_test(node) {
             let guard = source(text, test);
-            if GUARD_WORDS.is_match(guard) {
+            if words.get_or_init(|| GuardWords::of(text)).within(test.start() as usize, test.end() as usize) {
                 guards.push(Guard { text: guard, scope: enclosing_function(test) });
             }
         }

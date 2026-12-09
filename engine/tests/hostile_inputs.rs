@@ -20,6 +20,7 @@ const START: &[(&str, usize, usize)] = &[
     ("number chain", 1_000, 250),
     ("read and number chain", 1_000, 250),
     ("boolean chain", 1_000, 250),
+    ("mixed chain", 1_000, 250),
     ("nested plus", 1_000, 250),
     ("long line", 2_000, 250),
     ("methods", 500, 125),
@@ -29,7 +30,7 @@ const START: &[(&str, usize, usize)] = &[
 /// Growing faster than linear, with the issue that tracks each. These run at the start size only, checked for
 /// crashes and output, until the issue is fixed.
 const KNOWN_SLOW: &[(&str, &str, u32)] = &[
-    ("typescript-lint", "boolean chain", 3341),
+    ("java", "mixed chain", 3408),
     ("java", "methods", 3135),
     ("java", "big file", 3135),
 ];

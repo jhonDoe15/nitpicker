@@ -4,6 +4,7 @@ mod files;
 
 use self::files::{existence_checked_path, is_configured_path, name_of, read_call_path, unwrap_of};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::patterns::syntax::PickedOperands;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
@@ -26,6 +27,7 @@ struct Check<'c, 'a, 's> {
     text: &'a str,
     reported: HashSet<u32>,
     found: Vec<Node<'s>>,
+    checked: PickedOperands<'s, Node<'s>>,
 }
 
 fn is_function(node: Node) -> bool {
@@ -61,24 +63,6 @@ fn statements_after(node: Node) -> Vec<Node> {
     body[from..].to_vec()
 }
 
-fn operands_of<'v>(root: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    let mut pending = vec![root];
-    let mut operands = Vec::new();
-    let mut at = 0;
-    while at < pending.len() {
-        let node = pending[at];
-        at += 1;
-        let join = matches!(node.kind(), "LogicalExpression" | "BinaryExpression") && node.text("operator").as_deref() == Some(operator);
-        if join {
-            pending.extend(node.node("left"));
-            pending.extend(node.node("right"));
-        } else {
-            operands.push(node);
-        }
-    }
-    operands
-}
-
 impl<'s> Check<'_, '_, 's> {
     fn source(&self, node: Node) -> &str {
         if node.is("Program") {
@@ -107,10 +91,8 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn check_operands(&mut self, test: Node<'s>, region: &[Node<'s>]) {
-        for part in operands_of(unwrap_of(test, &["TSNonNullExpression"]), "&&") {
-            if let Some(path) = existence_checked_path(part) {
-                self.report_reads(part, path, region);
-            }
+        for (part, path) in self.checked.of(unwrap_of(test, &["TSNonNullExpression"])) {
+            self.report_reads(part, path, region);
         }
     }
 
@@ -165,7 +147,7 @@ impl<'s> Check<'_, '_, 's> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let mut state = Check { scopes, text: context.file.text, reported: HashSet::new(), found: Vec::new() };
+    let mut state = Check { scopes, text: context.file.text, reported: HashSet::new(), found: Vec::new(), checked: PickedOperands::new("&&", existence_checked_path) };
     for node in view.nodes() {
         state.visit(node);
     }
