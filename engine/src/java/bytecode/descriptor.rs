@@ -39,6 +39,16 @@ pub fn returns(desc: &str) -> &str {
     desc.rfind(')').and_then(|close| desc.get(close + 1..)).unwrap_or("")
 }
 
+/// The class name of an object type descriptor (`Lp/Name;`), like `Type.getInternalName` for `Type.OBJECT`.
+pub fn object_name(desc: &str) -> Option<&str> {
+    desc.strip_prefix('L')?.strip_suffix(';')
+}
+
+/// The parameter part of a method descriptor, with its parentheses.
+pub fn parameters(desc: &str) -> &str {
+    &desc[..desc.find(')').map_or(0, |close| close + 1)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

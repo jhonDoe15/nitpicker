@@ -73,6 +73,60 @@ M shop/Copies.lambda$reduced$1(Ljava/util/ArrayList;Ljava/util/ArrayList;)Ljava/
 M shop/Copies.lambda$reduced$0(Ljava/util/ArrayList;Ljava/lang/String;)Ljava/util/ArrayList; ext=0 name=Copies.reduced file=Copies.java analyzed=1
  O 5 3|4
  O 11 9|10
+M shop/Held.<init>(Llib/OrderRepository;Lorg/springframework/web/client/RestOperations;Lorg/springframework/kafka/core/KafkaOperations;)V ext=0 name=Held.<init> file=Held.java analyzed=1
+ O 3 2
+ O 9 8
+M shop/Held.open(J)V ext=0 name=Held.open file=Held.java analyzed=1
+ S database OrderRepository.findById()
+ O 5 4
+ O 6 3|5
+ O 19 18
+ O 20 16|18
+M shop/Held.confirm(J)V ext=0 name=Held.confirm file=Held.java analyzed=1
+ S database OrderRepository.findById()
+ S remote RestOperations.getForObject()
+ O 5 4
+ O 6 3|5
+ O 15 11|13|14
+M shop/Held.locked(J)V ext=0 name=Held.locked file=Held.java analyzed=1
+ S remote RestOperations.getForObject()
+ O 4 3
+ O 12 8|10|11
+ O 18 17
+ O 28 27
+M shop/Held.resend(Llib/Order;)V ext=0 name=Held.resend file=Held.java analyzed=1
+ S database OrderRepository.save()
+ S message KafkaOperations.send()
+ O 5 3|4
+ O 13 10|11|12
+M shop/Held.later(J)Ljava/util/concurrent/CompletableFuture; ext=0 name=Held.later file=Held.java analyzed=1
+ S database OrderRepository.findById()
+ O 5 4
+ O 6 3|5
+ O 8 7
+M shop/Held.find(J)Llib/Order; ext=0 name=Held.find file=Held.java analyzed=1
+ S database OrderRepository.findById()
+ O 5 4
+ O 6 3|5
+M shop/Held.findAsync(J)Ljava/util/concurrent/CompletableFuture; ext=0 name=Held.findAsync file=Held.java analyzed=1
+ U 4 - [shop/Held.lambda$findAsync$0(J)Llib/Order;] 5 0 2
+ S database Held.find()>OrderRepository.findById()
+ O 5 4
+M shop/Held.waits(J)Llib/Order; ext=0 name=Held.waits file=Held.java analyzed=1
+ S database Held.findAsync()>Held.find()>OrderRepository.findById()
+ O 4 2|3
+ O 5 4
+M shop/Held.closeAll(Ljava/util/List;)V ext=0 name=Held.closeAll file=Held.java analyzed=1
+ L 5 27 0 
+ S database OrderRepository.findById()
+ O 3 2
+ O 8 7
+ O 11 10
+ O 21 19|20
+ O 23 17|22
+M shop/Held.lambda$findAsync$0(J)Llib/Order; ext=0 name=Held.findAsync file=Held.java analyzed=1
+ S database Held.find()>OrderRepository.findById()
+ O 4 2|3
 M shop/Mailer.<init>(Llib/OrderRepository;)V ext=0 name=Mailer.<init> file=Mailer.java analyzed=1
  O 3 2
 M shop/Mailer.notifyLater(J)V ext=0 name=Mailer.notifyLater file=Mailer.java analyzed=1
