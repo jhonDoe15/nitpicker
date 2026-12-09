@@ -1,0 +1,1 @@
+const deps: Record<string, string> = { effect: 'latest' }; deps['@effect/cli'] = 'latest';

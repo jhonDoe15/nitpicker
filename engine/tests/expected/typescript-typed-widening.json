@@ -1,0 +1,209 @@
+[
+ [
+  "w01/src/case-0021.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  15,
+  "`handlers` is annotated `Record<string, Handler>`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies Record<string, Handler>`. An exception fits only when keys are added later.",
+  1,
+  40
+ ],
+ [
+  "w01/src/case-0022.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  15,
+  "`handlers` is annotated `Record<string, Handler>`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies Record<string, Handler>`. An exception fits only when keys are added later.",
+  1,
+  40
+ ],
+ [
+  "w01/src/case-0023.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  12,
+  "`byKey` is annotated `Record<PropertyKey, number>`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies Record<PropertyKey, number>`. An exception fits only when keys are added later.",
+  1,
+  41
+ ],
+ [
+  "w01/src/case-0024.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  12,
+  "`byKey` is annotated `{ [key: string]: number }`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies { [key: string]: number }`. An exception fits only when keys are added later.",
+  1,
+  39
+ ],
+ [
+  "w01/src/case-0025.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  13,
+  "`config` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  22
+ ],
+ [
+  "w01/src/case-0026.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  13,
+  "`config` is annotated `object` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  21
+ ],
+ [
+  "w01/src/case-0027.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  13,
+  "`config` is annotated `{}` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  17
+ ],
+ [
+  "w01/src/case-0028.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  12,
+  "`names` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  21
+ ],
+ [
+  "w01/src/case-0029.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  11,
+  "`make` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  20
+ ],
+ [
+  "w01/src/case-0030.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  11,
+  "`when` is annotated `object` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  19
+ ],
+ [
+  "w01/src/case-0031.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  12,
+  "`label` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  21
+ ],
+ [
+  "w01/src/case-0051.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  47,
+  "`config` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  56
+ ],
+ [
+  "w01/src/case-0052.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  48,
+  "`list` is annotated `object` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  56
+ ],
+ [
+  "w01/src/case-0053.ts",
+  "nitpicker/no-known-value-widening",
+  5,
+  40,
+  "`user` is already a `User`, so `isUser` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there.",
+  5,
+  52
+ ],
+ [
+  "w01/src/case-0053.ts",
+  "nitpicker/no-known-value-widening",
+  5,
+  56,
+  "`{ name: \"a\" }` is already a `User`, so `isNamed` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there.",
+  5,
+  78
+ ],
+ [
+  "w01/src/case-0053.ts",
+  "nitpicker/no-known-value-widening",
+  5,
+  82,
+  "`user` is already a `User`, so `isShaped` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there.",
+  5,
+  96
+ ],
+ [
+  "w01/src/case-0054.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  15,
+  "`a` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  26
+ ],
+ [
+  "w01/src/case-0054.ts",
+  "nitpicker/no-known-value-widening",
+  2,
+  30,
+  "`b` is annotated `object` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  2,
+  42
+ ],
+ [
+  "w01/src/case-0054.ts",
+  "nitpicker/no-known-value-widening",
+  2,
+  64,
+  "`c` is annotated `{ [k: string]: number }`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies { [k: string]: number }`. An exception fits only when keys are added later.",
+  2,
+  91
+ ],
+ [
+  "w01/src/case-0054.ts",
+  "nitpicker/no-known-value-widening",
+  2,
+  111,
+  "`d` is annotated `Record<(string), number>`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies Record<(string), number>`. An exception fits only when keys are added later.",
+  2,
+  137
+ ],
+ [
+  "w01/src/case-0054.ts",
+  "nitpicker/no-known-value-widening",
+  2,
+  157,
+  "`e` is annotated `{ [k: (string)]: number }`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies { [k: (string)]: number }`. An exception fits only when keys are added later.",
+  2,
+  184
+ ],
+ [
+  "w01/src/case-0055.ts",
+  "nitpicker/no-known-value-widening",
+  4,
+  47,
+  "`s` is already a `string`, so `isX` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there.",
+  4,
+  53
+ ],
+ [
+  "w01/src/case-0055.ts",
+  "nitpicker/no-known-value-widening",
+  4,
+  57,
+  "`al` is already a `Al`, so `isA` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there.",
+  4,
+  64
+ ]
+]

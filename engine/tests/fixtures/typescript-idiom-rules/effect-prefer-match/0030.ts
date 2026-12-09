@@ -1,0 +1,1 @@
+const label = a > 1 ? "A" : a > 0 ? "B" : "C";

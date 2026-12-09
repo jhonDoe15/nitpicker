@@ -1,0 +1,1 @@
+const value: unknown = JSON.parse(text);

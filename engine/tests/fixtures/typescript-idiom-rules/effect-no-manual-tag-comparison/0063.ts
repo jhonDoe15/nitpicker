@@ -1,0 +1,1 @@
+if (Predicate.isTagged(result, "Ok")) { use(result); }

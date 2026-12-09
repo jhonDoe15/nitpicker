@@ -1,0 +1,1 @@
+type User = { readonly name: string }; function isUser(value: unknown): value is User { return true; } export function i(user: User) { return isUser(user, 1); }

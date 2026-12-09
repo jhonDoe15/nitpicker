@@ -1,0 +1,1 @@
+type User = { readonly name: string }; declare const api: { isUser(v: unknown): v is User }; export function h(user: User) { return api.isUser(user); }
