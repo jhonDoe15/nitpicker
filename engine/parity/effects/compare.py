@@ -27,7 +27,9 @@ PASS = HERE.parents[2] / "languages" / "java" / "gradle" / "effects"
 ENGINE_RULES = {
     "IoCallInLoop", "AccumulatorCopyInLoop", "CheckThenWriteWithoutLock", "RemoteCallInTransaction",
     "RemoteCallUnderLock", "RetryWithoutIdempotency", "DualWriteWithoutOutbox", "RetryWithStaleObject",
-    "AsyncMethodDoesBlockingWork", "WaitOnAsyncTwin", "JobLoopWithoutItemIsolation",
+    "AsyncMethodDoesBlockingWork", "WaitOnAsyncTwin", "JobLoopWithoutItemIsolation", "LazyRelationInLoop",
+    "GraphqlFieldPerParent", "ReactiveLookupPerElement", "RowsChangedInMemory", "EntityLoadedForOneColumn",
+    "EntityLoadedForExistence", "SoftDeleteFilterMissing", "DeletedItemInMemory", "HandlerWithoutAuth",
 }
 
 

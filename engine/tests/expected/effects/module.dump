@@ -1,3 +1,208 @@
+M data/Customers.<init>(Ldata/store/CustomerRepository;)V ext=0 name=Customers.<init> file=Customers.java analyzed=1
+ O 3 2
+M data/Customers.purchasesPerCustomer(Ljava/lang/String;)I ext=0 name=Customers.purchasesPerCustomer file=Customers.java analyzed=1
+ L 12 31 0 
+ S database CustomerRepository.findByName()
+ O 9 7|8
+ O 10 9
+ O 15 14
+ O 18 17
+ O 25 24
+ O 26 25
+M data/Customers.fetchedPurchases()I ext=0 name=Customers.fetchedPurchases file=Customers.java analyzed=1
+ L 11 30 0 
+ S database CustomerRepository.findWithPurchases()
+ O 8 7
+ O 9 8
+ O 14 13
+ O 17 16
+ O 24 23
+ O 25 24
+M data/Customers.notes(Ljava/lang/String;)Ljava/util/List; ext=0 name=Customers.notes file=Customers.java analyzed=1
+ L 14 51 0 
+ L 29 47 0 
+ S database CustomerRepository.findByName()
+ O 4 3
+ O 11 9|10
+ O 12 11
+ O 17 16
+ O 20 19
+ O 26 25
+ O 27 26
+ O 32 31
+ O 35 34
+ O 42 41
+ O 43 40|42
+M data/Customers.rename(Ljava/lang/String;Ljava/lang/String;)V ext=0 name=Customers.rename file=Customers.java analyzed=1
+ L 12 28 0 
+ S database CustomerRepository.findByName()
+ O 5 3|4
+ O 10 9
+ O 15 14
+ O 18 17
+ O 25 23|24
+ O 35 33|34
+M data/Customers.renameAndLog(Ljava/lang/String;Ljava/lang/String;)V ext=0 name=Customers.renameAndLog file=Customers.java analyzed=1
+ L 12 34 0 
+ S database CustomerRepository.findByName()
+ O 5 3|4
+ O 10 9
+ O 15 14
+ O 18 17
+ O 25 23|24
+ O 30 29
+ O 31 28|30
+ O 41 39|40
+M data/Customers.removeAll(Ljava/lang/String;)V ext=0 name=Customers.removeAll file=Customers.java analyzed=1
+ L 8 25 0 
+ S database CustomerRepository.findByName()
+ O 5 3|4
+ O 6 5
+ O 11 10
+ O 14 13
+ O 22 20|21
+M data/Customers.emails(Ljava/lang/String;)Ljava/util/List; ext=0 name=Customers.emails file=Customers.java analyzed=1
+ U 7 data/model/Customer.getEmail()Ljava/lang/String; [] 8 0 0
+ S database CustomerRepository.findByName()
+ O 5 3|4
+ O 6 5
+ O 8 6|7
+ O 9 8
+M data/Customers.labels(Ljava/lang/String;)Ljava/util/List; ext=0 name=Customers.labels file=Customers.java analyzed=1
+ U 7 - [data/Customers.lambda$labels$0(Ldata/model/Customer;)Ljava/lang/String;] 8 0 0
+ S database CustomerRepository.findByName()
+ O 5 3|4
+ O 6 5
+ O 8 6|7
+ O 9 8
+M data/Customers.known(Ljava/lang/String;)Z ext=0 name=Customers.known file=Customers.java analyzed=1
+ S database CustomerRepository.countByEmail()
+ O 5 3|4
+M data/Customers.registered(Ljava/lang/String;)Z ext=0 name=Customers.registered file=Customers.java analyzed=1
+ S database CustomerRepository.findByEmail()
+ O 5 3|4
+M data/Customers.countPlusOne(Ljava/lang/String;)J ext=0 name=Customers.countPlusOne file=Customers.java analyzed=1
+ S database CustomerRepository.countByEmail()
+ O 5 3|4
+M data/Customers.lambda$labels$0(Ldata/model/Customer;)Ljava/lang/String; ext=0 name=Customers.labels file=Customers.java analyzed=1
+ O 3 2
+ O 5 4
+M data/Handlers.<init>()V ext=0 name=Handlers.<init> file=Handlers.java analyzed=1
+ O 3 2
+M data/Handlers.secured1()Ljava/lang/String; ext=0 name=Handlers.secured1 file=Handlers.java analyzed=1
+M data/Handlers.secured2()Ljava/lang/String; ext=0 name=Handlers.secured2 file=Handlers.java analyzed=1
+M data/Handlers.secured3()Ljava/lang/String; ext=0 name=Handlers.secured3 file=Handlers.java analyzed=1
+M data/Handlers.secured4()Ljava/lang/String; ext=0 name=Handlers.secured4 file=Handlers.java analyzed=1
+M data/Handlers.secured5()Ljava/lang/String; ext=0 name=Handlers.secured5 file=Handlers.java analyzed=1
+M data/Handlers.secured6()Ljava/lang/String; ext=0 name=Handlers.secured6 file=Handlers.java analyzed=1
+M data/Handlers.secured7()Ljava/lang/String; ext=0 name=Handlers.secured7 file=Handlers.java analyzed=1
+M data/Handlers.secured8()Ljava/lang/String; ext=0 name=Handlers.secured8 file=Handlers.java analyzed=1
+M data/Handlers.secured9()Ljava/lang/String; ext=0 name=Handlers.secured9 file=Handlers.java analyzed=1
+M data/Handlers.open()Ljava/lang/String; ext=0 name=Handlers.open file=Handlers.java analyzed=1
+M data/Resolvers.<init>(Ldata/store/PurchaseRepository;Ldata/store/CustomerRepository;)V ext=0 name=Resolvers.<init> file=Resolvers.java analyzed=1
+ O 3 2
+M data/Resolvers.purchases(Ldata/model/Customer;)Ljava/util/List; ext=0 name=Resolvers.purchases file=Resolvers.java analyzed=1
+ S database PurchaseRepository.findByCustomer()
+ O 5 3|4
+M data/Resolvers.customers(Ljava/lang/String;)Ljava/util/List; ext=0 name=Resolvers.customers file=Resolvers.java analyzed=1
+ S database CustomerRepository.findByName()
+ O 5 3|4
+M data/Resolvers.accountPurchases(Ldata/model/Customer;)Ljava/util/List; ext=0 name=Resolvers.accountPurchases file=Resolvers.java analyzed=1
+ S database PurchaseRepository.findByCustomer()
+ O 5 3|4
+M data/Resolvers.lookups(Ljava/util/List;)Lreactor/core/publisher/Flux; ext=0 name=Resolvers.lookups file=Resolvers.java analyzed=1
+ U 5 - [data/Resolvers.lambda$lookups$0(Ljava/lang/String;)Lreactor/core/publisher/Mono;] 6 0 1
+ S database CustomerRepository.findByEmail()
+ O 3 2
+ O 6 3|5
+M data/Resolvers.batched(Ljava/util/List;)Lreactor/core/publisher/Flux; ext=0 name=Resolvers.batched file=Resolvers.java analyzed=1
+ U 7 - [data/Resolvers.lambda$batched$1(Ljava/util/List;)Ljava/util/List;] 8 0 1
+ S database CustomerRepository.findByName()
+ O 3 2
+ O 5 3|4
+ O 8 5|7
+M data/Resolvers.lambda$batched$1(Ljava/util/List;)Ljava/util/List; ext=0 name=Resolvers.batched file=Resolvers.java analyzed=1
+ S database CustomerRepository.findByName()
+ O 6 4|5
+ O 8 3|7
+M data/Resolvers.lambda$lookups$0(Ljava/lang/String;)Lreactor/core/publisher/Mono; ext=0 name=Resolvers.lookups file=Resolvers.java analyzed=1
+ S database CustomerRepository.findByEmail()
+ O 5 3|4
+ O 6 5
+M data/Tickets.<init>(Ldata/store/TicketRepository;)V ext=0 name=Tickets.<init> file=Tickets.java analyzed=1
+ O 3 2
+M data/Tickets.titled(Ljava/lang/String;)Ljava/util/List; ext=0 name=Tickets.titled file=Tickets.java analyzed=1
+ S database TicketRepository.findAnyByTitle()
+ O 5 3|4
+M data/Tickets.open()Ljava/util/List; ext=0 name=Tickets.open file=Tickets.java analyzed=1
+ S database TicketRepository.findOpen()
+ O 4 3
+M data/Tickets.titles()Ljava/util/List; ext=0 name=Tickets.titles file=Tickets.java analyzed=1
+ L 13 37 0 
+ S database TicketRepository.findAll()
+ O 4 3
+ O 10 9
+ O 11 10
+ O 16 15
+ O 19 18
+ O 25 24
+ O 31 30
+ O 32 29|31
+M data/Tickets.count()I ext=0 name=Tickets.count file=Tickets.java analyzed=1
+ L 11 37 0 
+ S database TicketRepository.findAll()
+ O 8 7
+ O 9 8
+ O 14 13
+ O 17 16
+ O 24 23
+M data/Tickets.any()Z ext=0 name=Tickets.any file=Tickets.java analyzed=1
+ L 7 28 0 
+ S database TicketRepository.findAll()
+ O 4 3
+ O 5 4
+ O 10 9
+ O 13 12
+ O 19 18
+M data/Tickets.first()Ljava/lang/String; ext=0 name=Tickets.first file=Tickets.java analyzed=1
+ L 7 29 0 
+ S database TicketRepository.findAll()
+ O 4 3
+ O 5 4
+ O 10 9
+ O 13 12
+ O 19 18
+ O 24 23
+M data/Tickets.lengths()I ext=0 name=Tickets.lengths file=Tickets.java analyzed=1
+ L 11 30 0 
+ S database TicketRepository.findAll()
+ O 8 7
+ O 9 8
+ O 14 13
+ O 17 16
+ O 24 23
+ O 25 24
+M data/model/Customer.<init>()V ext=0 name=Customer.<init> file=Customer.java analyzed=1
+ O 3 2
+M data/model/Customer.getId()Ljava/lang/Long; ext=0 name=Customer.getId file=Customer.java analyzed=1
+M data/model/Customer.getName()Ljava/lang/String; ext=0 name=Customer.getName file=Customer.java analyzed=1
+M data/model/Customer.setName(Ljava/lang/String;)V ext=0 name=Customer.setName file=Customer.java analyzed=1
+M data/model/Customer.getEmail()Ljava/lang/String; ext=0 name=Customer.getEmail file=Customer.java analyzed=1
+M data/model/Customer.setEmail(Ljava/lang/String;)V ext=0 name=Customer.setEmail file=Customer.java analyzed=1
+M data/model/Customer.getPurchases()Ljava/util/List; ext=0 name=Customer.getPurchases file=Customer.java analyzed=1
+M data/model/Customer.getNotes()Ljava/util/List; ext=0 name=Customer.getNotes file=Customer.java analyzed=1
+M data/model/Note.<init>()V ext=0 name=Note.<init> file=Note.java analyzed=1
+ O 3 2
+M data/model/Note.getText()Ljava/lang/String; ext=0 name=Note.getText file=Note.java analyzed=1
+M data/model/Purchase.<init>()V ext=0 name=Purchase.<init> file=Purchase.java analyzed=1
+ O 3 2
+M data/model/Purchase.getId()Ljava/lang/Long; ext=0 name=Purchase.getId file=Purchase.java analyzed=1
+M data/model/Purchase.getStatus()Ljava/lang/String; ext=0 name=Purchase.getStatus file=Purchase.java analyzed=1
+M data/model/Purchase.getCustomer()Ldata/model/Customer; ext=0 name=Purchase.getCustomer file=Purchase.java analyzed=1
+M data/model/Ticket.<init>()V ext=0 name=Ticket.<init> file=Ticket.java analyzed=1
+ O 3 2
+M data/model/Ticket.getTitle()Ljava/lang/String; ext=0 name=Ticket.getTitle file=Ticket.java analyzed=1
+M data/model/Ticket.isDeleted()Z ext=0 name=Ticket.isDeleted file=Ticket.java analyzed=1
 M lib/Lookup.<init>(Llib/OrderRepository;)V ext=1 name=Lookup.<init> file=Lookup.java analyzed=1
  O 3 2
 M lib/Lookup.load(J)Llib/Order; ext=1 name=Lookup.load file=Lookup.java analyzed=1

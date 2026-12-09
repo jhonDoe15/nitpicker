@@ -7,18 +7,26 @@ pub mod held_scope;
 pub mod loop_io;
 pub mod retry_write;
 
+use super::auth;
+use super::deleted::{SoftDelete, in_memory, query_filter};
 use super::flow::program::Program;
 use super::futures;
+use super::graphql::{self, schema};
 use super::jobs;
+use super::jpa::{entities::Entities, lazy_relation};
 use super::kinds::summaries::Summaries;
 use super::races;
+use super::reactive;
 use super::report::Report;
+use super::request::{Module, trim};
 use super::retries;
+use super::rows::{projections, set_based};
 use super::scopes::Scopes;
-use std::collections::HashMap;
 use std::rc::Rc;
 
-pub fn run(program: &Program, report: &mut Report, _options: &HashMap<String, String>) -> Rc<Summaries> {
+pub fn run(program: &Program, report: &mut Report, module: &Module) -> Rc<Summaries> {
+    let roots: Vec<String> = module.main.iter().chain(&module.resources).cloned().collect();
+    let list_types = schema::list_types(&roots);
     races::check_then_write::run(program, report);
     let summaries = Rc::new(Summaries::new());
     summaries.compute(program);
@@ -28,12 +36,27 @@ pub fn run(program: &Program, report: &mut Report, _options: &HashMap<String, St
     }));
     loop_io::run(program, &summaries, report);
     accumulator_copy::run(program, report);
+    graphql::run(program, &summaries, list_types.as_ref(), report);
+    let entities = Entities::new(&program.index, batch_fetch_size(module) > 1);
+    lazy_relation::run(program, &entities, report);
+    reactive::run(program, &summaries, report);
     let scopes = Scopes::new(program);
     held_scope::run(program, &summaries, &scopes, report);
     retry_write::run(program, &scopes, report);
     dual_write::run(program, report);
+    set_based::run(program, &scopes, report);
+    projections::run(program, report);
     retries::run(program, &summaries, report);
     futures::run(program, &summaries, report);
     jobs::run(program, &summaries, report);
+    let soft = SoftDelete::new(&program.index);
+    let reported = query_filter::run(program, &soft, report);
+    in_memory::run(program, &soft, &entities, &reported, report);
+    auth::run(program, report);
     summaries
+}
+
+/// `Effects.batchFetchSize`: an `int` option; zero when it is absent or no number.
+fn batch_fetch_size(module: &Module) -> i32 {
+    module.options.get("batchFetchSize").and_then(|value| trim(value).parse().ok()).unwrap_or(0)
 }

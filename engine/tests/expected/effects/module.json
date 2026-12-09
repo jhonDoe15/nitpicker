@@ -1,16 +1,26 @@
 {
- "classes": 6,
+ "classes": 17,
  "skipped": 0,
  "unreadableLibraries": 0,
  "unresolved": {
-  "total": 2,
-  "supertypes": 0
+  "supertypes": 0,
+  "total": 2
  },
  "degraded": {
   "oversizedMethods": 0,
   "timeBudgetExceeded": false
  },
  "covered": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 61,
+   "firstLine": 61,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
   {
    "rule": "IoCallInLoop",
    "className": "shop.Held",
@@ -133,6 +143,20 @@
    "detail": "Held.open|OrderRepository.findById()|OrderRepository.save()",
    "read": "OrderRepository.findById()",
    "write": "OrderRepository.save()"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Customers.removeAll",
+   "detail": "Customers.removeAll|CustomerRepository.delete()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "CustomerRepository.delete()"
+   ]
   },
   {
    "rule": "IoCallInLoop",
@@ -328,6 +352,48 @@
    "form": "reduce"
   },
   {
+   "rule": "GraphqlFieldPerParent",
+   "className": "data.Resolvers",
+   "fileName": "Resolvers.java",
+   "line": 23,
+   "firstLine": 23,
+   "method": "Resolvers.purchases",
+   "detail": "Resolvers.purchases|PurchaseRepository.findByCustomer()",
+   "framework": "spring",
+   "parent": "Customer",
+   "kind": "database",
+   "path": [
+    "PurchaseRepository.findByCustomer()"
+   ]
+  },
+  {
+   "rule": "LazyRelationInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 19,
+   "firstLine": 19,
+   "method": "Customers.purchasesPerCustomer",
+   "detail": "Customers.purchasesPerCustomer|Customer.purchases",
+   "entity": "Customer",
+   "relation": "purchases",
+   "collection": true,
+   "origin": "CustomerRepository.findByName()"
+  },
+  {
+   "rule": "ReactiveLookupPerElement",
+   "className": "data.Resolvers",
+   "fileName": "Resolvers.java",
+   "line": 37,
+   "firstLine": 37,
+   "method": "Resolvers.lookups",
+   "detail": "Resolvers.lookups|CustomerRepository.findByEmail()",
+   "kind": "database",
+   "limited": false,
+   "path": [
+    "CustomerRepository.findByEmail()"
+   ]
+  },
+  {
    "rule": "RemoteCallInTransaction",
    "className": "shop.Held",
    "fileName": "Held.java",
@@ -403,6 +469,88 @@
    ]
   },
   {
+   "rule": "RowsChangedInMemory",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 43,
+   "firstLine": 43,
+   "method": "Customers.rename",
+   "detail": "Customers.rename|update|CustomerRepository.findByName()",
+   "form": "update",
+   "origin": "CustomerRepository.findByName()",
+   "entity": "Customer"
+  },
+  {
+   "rule": "RowsChangedInMemory",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 60,
+   "firstLine": 60,
+   "method": "Customers.removeAll",
+   "detail": "Customers.removeAll|delete|CustomerRepository.findByName()",
+   "form": "delete",
+   "origin": "CustomerRepository.findByName()",
+   "entity": "Customer"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 66,
+   "firstLine": 66,
+   "method": "Customers.emails",
+   "detail": "Customers.emails|CustomerRepository.findByName()|getEmail",
+   "entity": "Customer",
+   "property": "getEmail",
+   "origin": "CustomerRepository.findByName()"
+  },
+  {
+   "rule": "EntityLoadedForExistence",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 74,
+   "firstLine": 74,
+   "method": "Customers.known",
+   "detail": "Customers.known|CustomerRepository.countByEmail()",
+   "form": "count",
+   "origin": "CustomerRepository.countByEmail()"
+  },
+  {
+   "rule": "EntityLoadedForExistence",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 78,
+   "firstLine": 78,
+   "method": "Customers.registered",
+   "detail": "Customers.registered|CustomerRepository.findByEmail()",
+   "form": "loaded",
+   "origin": "CustomerRepository.findByEmail()"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 35,
+   "firstLine": 35,
+   "method": "Tickets.count",
+   "detail": "Tickets.count|TicketRepository.findAll()|isDeleted",
+   "entity": "Ticket",
+   "property": "isDeleted",
+   "origin": "TicketRepository.findAll()"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 42,
+   "firstLine": 42,
+   "method": "Tickets.any",
+   "detail": "Tickets.any|TicketRepository.findAll()|isDeleted",
+   "entity": "Ticket",
+   "property": "isDeleted",
+   "origin": "TicketRepository.findAll()"
+  },
+  {
    "rule": "RetryWithStaleObject",
    "className": "shop.Held",
    "fileName": "Held.java",
@@ -451,6 +599,46 @@
    "path": [
     "OrderRepository.findById()"
    ]
+  },
+  {
+   "rule": "SoftDeleteFilterMissing",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 16,
+   "firstLine": 16,
+   "method": "Tickets.titled",
+   "detail": "Tickets.titled|Ticket|TicketRepository.findAnyByTitle()",
+   "entity": "Ticket",
+   "column": "deleted",
+   "read": "TicketRepository.findAnyByTitle()",
+   "filtered": 4,
+   "total": 5
+  },
+  {
+   "rule": "DeletedItemInMemory",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Tickets.lengths",
+   "detail": "Tickets.lengths|Ticket",
+   "entity": "Ticket",
+   "flag": "deleted",
+   "source": "TicketRepository.findAll()",
+   "guarded": 4,
+   "units": 5
+  },
+  {
+   "rule": "HandlerWithoutAuth",
+   "className": "data.Handlers",
+   "fileName": "Handlers.java",
+   "line": 65,
+   "firstLine": 65,
+   "method": "Handlers.open",
+   "detail": "Handlers.open",
+   "shape": "@PreAuthorize",
+   "declared": 9,
+   "total": 10
   }
  ]
 }

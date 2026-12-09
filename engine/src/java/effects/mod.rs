@@ -22,16 +22,29 @@
 //! - an accumulator's name is cut at its first `$`; the Java pass keeps what follows a line break after it.
 //! - a `return` of an object that no path reaches (no frame) gives no producers to `AsyncMethodDoesBlockingWork` and
 //!   to the idempotency test of `RetryWithoutIdempotency`, where the Java pass stops with an exception.
+//! - `HashMap` and `HashSet` order is copied by `jdk` (buckets of the spread hash, then insertion order), but not a
+//!   bucket that the JDK turns into a tree or that makes it grow early (eight or more keys in one bucket);
+//! - a getter named only `get` or `is`, an `@EntityGraph` path of only dots, and a helper that `LazyRelation` sees
+//!   call itself with its arguments swapped give no row here, where the Java pass stops with an exception;
+//! - `batchFetchSize` is read with ASCII digits only; `Integer.parseInt` also takes other decimal digits;
+//! - case mapping and `\p{Lu}` use the Unicode version of Rust's tables, which can be newer than the JDK's.
+mod auth;
 mod batch;
 pub mod classes;
+mod deleted;
 mod dump;
 pub mod flow;
 pub mod frames;
 mod futures;
+mod graphql;
+mod jdk;
 mod jobs;
+mod jpa;
 pub mod kinds;
 mod memo;
 mod races;
+mod reactive;
+mod rows;
 mod report;
 mod request;
 mod retries;
@@ -128,7 +141,7 @@ fn analyse(store: &Arc<Store>, module: &Module) -> (String, Option<String>) {
     prepare(&index);
     let budget = Rc::new(Budget::begin(module.number("timeBudgetSeconds")));
     let program = Program::new(index.clone(), budget.clone());
-    let summaries = rules::run(&program, &mut report, &module.options);
+    let summaries = rules::run(&program, &mut report, module);
     report.unreadable_libraries = index.unreadable();
     let (missing, total) = index.supertype_coverage();
     report.note("unresolved", vec![("supertypes", missing.into()), ("total", total.into())]);
