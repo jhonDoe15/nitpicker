@@ -1,0 +1,1 @@
+function pad(text, width) { return " ".repeat(Math.abs(width - text.length)); }

@@ -1,0 +1,1 @@
+function f(value) { return isNaN(value) ? 0 : value; }

@@ -1,0 +1,1 @@
+function f(targetTimeUnit, unit) { if (!targetTimeUnit) throw new Error('TimeUnit must not be null'); }

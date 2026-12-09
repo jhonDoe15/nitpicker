@@ -1,0 +1,1 @@
+function get(list, index) { if (index < 0 || index > list.length) { throw new RangeError("x"); } return list[index]; }

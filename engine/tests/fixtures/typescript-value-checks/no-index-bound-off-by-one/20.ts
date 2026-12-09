@@ -1,0 +1,1 @@
+function get(list, index) { if (index > list.size()) { throw new Error("x"); } return list[index]; }

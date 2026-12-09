@@ -1,0 +1,1 @@
+function prepare(record: Rec) { for (const key in record) { record[key] = prepare(record[key]); } }

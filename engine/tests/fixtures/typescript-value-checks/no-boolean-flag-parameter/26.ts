@@ -1,0 +1,1 @@
+export interface Mailer { send(urgent: boolean): void; }

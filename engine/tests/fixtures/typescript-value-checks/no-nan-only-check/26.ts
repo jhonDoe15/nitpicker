@@ -1,0 +1,1 @@
+function f(text) { return !isNaN(parseFloat(text)); }

@@ -1,5 +1,10 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
 
+function withoutJsdoc(options: readonly unknown[]): boolean {
+  const [first] = options;
+  return typeof first !== 'object' || first === null || !('jsdoc' in first) || first.jsdoc !== true;
+}
+
 export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-host-port-colon-split', {}],
   ['no-newline-only-line-split', {}],
@@ -31,4 +36,11 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-shrinking-worklist-join', {}],
   ['no-type-lookup-per-node', {}],
   ['reusable-object-per-call', {}],
+  ['no-index-bound-off-by-one', {}],
+  ['no-negative-count', {}],
+  ['no-nan-only-check', {}],
+  ['no-boolean-flag-parameter', { supports: withoutJsdoc }],
+  ['no-unhandled-url-parse', {}],
+  ['no-mismatched-precondition-message', {}],
+  ['no-prototype-key-access', {}],
 ];

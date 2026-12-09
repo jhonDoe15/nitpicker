@@ -1,0 +1,1 @@
+function f(text, fallback) { const result = parseFloat(text); return isNaN(result) ? fallback : result; }

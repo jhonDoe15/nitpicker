@@ -1,0 +1,1 @@
+export class Mailer extends Base { override send(urgent: boolean) { if (urgent) { run(); } } }

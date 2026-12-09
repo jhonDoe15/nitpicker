@@ -1,0 +1,1 @@
+function other(list, a, b) { return list.take(a - b); }
