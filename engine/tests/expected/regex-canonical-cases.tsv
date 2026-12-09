@@ -408,7 +408,6 @@ a\u0327\u08cf\u034f	128
 \u00df\\x{e9}	160	
 \u1773\ufa8b*	130	
 \u0fb7 &&	136	
-(]\u01a1\u0323\u1ea1[	128	Unclosed character class near index 29\n(](?:\u01a1\u0323|o\u031b\u0323|\u1ee3|o\u0323\u031b|\u1ecd\u031b)(?:\u1ea1|a\u0323)[\n                             ^
 x)\uf9db	130	Unmatched closing ')' near index 0\nx)(?:\uf9db|\u7387)\n^
 \u0f97	192	
 \\E\u0300\u17ca(?:	129	Unmatched closing ')' near index 13\n\\(?:E\u0300\u17ca|\u00c8\u17ca|E\u17ca\u0300)(?:\n             ^
@@ -970,7 +969,6 @@ x\u1cd6	128
 \u00ad \ufaa8#\\x{e9}\u0301	129	
 a\u2126-(?>[\u1fa4 	192	Unclosed character class near index 51\na(?:\u2126|\u03a9)-(?>[(?:\u1fa4|\u03c9\u0313\u0301\u0345|\u1f60\u0301\u0345|\u1f64\u0345|\u1f60\u0345\u0301|\u1fa0\u0301|\u03c9\u0313\u0345\u0301|\u03c9\u0345\u0313\u0301|\u1ff3\u0313\u0301) \n                                                   ^
 \u0c3c-\u00a0o\u00c5\u0931{2}	130	
-\ufa8c\u1e09\u00e9-]\u2126][^	384	Unclosed character class near index 45\n(?:\ufa8c|\u6234)(?:\u1e09|c\u0327\u0301|\u00e7\u0301|c\u0301\u0327|\u0107\u0327)(?:\u00e9|e\u0301)-](?:\u2126|\u03a9)][^\n                                             ^
 [\u08e0\u01d1-	384	Illegal character range near index 11\n[\u08e0(?:\u01d1|O\u030c)-
 [*?	132	Unclosed character class near index 2\n[*?\n  ^
 \u212b	128	
@@ -1295,7 +1293,6 @@ A*\u302d^-\u1e09e(?=	128	Unclosed group near index 28\nA*\u302d^-(?:\u1e09|c\u03
 \u05b0	130	
 \ua9e5\u0301\\u00e9o\u0302 	128	
 \u04ef	160	
-]\u1ac6\u0001\ufa8a[^]\u2df4	129	Unclosed character class near index 13\n]\u1ac6\u0001(?:\ufa8a|\u6160)[^]\u2df4\n             ^
 \\X\\\u0300(?:{2}\u00e9[^\u00fd	128	Unclosed character class near index 27\n\\X\\\u0300(?:{2}(?:\u00e9|e\u0301)[^(?:\u00fd|y\u0301)\n                           ^
 (?=\u2028	130	Unclosed group near index 4\n(?=\u2028
 \\\u1b42\u0312(?=\uf9d8	160	Unmatched closing ')' near index 5\n\\(?:\u1b42\u0312)(?=(?:\uf9d8|\u5f8b)\n     ^
@@ -2032,7 +2029,6 @@ o	129
 \u0302\u0315(?x)\u0001\\p{L}\u05b6{1,3}\uf9ec	128	
 \\\\\u1e63(\u0001\uf99ee\\\u212b	160	
 A\u0302	136	
-\\X\\X\u0302]e-\u00df[^	128	Unmatched closing ')' near index 7\n\\X\\(?:X\u0302)]e-\u00df[^\n       ^
 \u0300	132	
 \\\\\ua8ed\u00a0	160	
 \u309e\u0fa0\u2028\uf93d(?<!(\u1e3a\u034f	129	Unclosed group near index 41\n(?:\u309e\u0fa0|\u309d\u3099\u0fa0|\u309d\u0fa0\u3099)\u2028(?:\uf93d|\u7da0)(?<!((?:\u1e3a\u034f|L\u0331\u034f|L\u034f\u0331)
@@ -2940,7 +2936,6 @@ e#\u0400	160
 o\u1ec4\\X[x \u1b73\\u00e9\u00e9\\\\*?(?>	128	Unclosed character class near index 43\no(?:\u1ec4|E\u0302\u0303|\u00ca\u0303)\\X[x(?: \u1b73)\\u00e9(?:\u00e9|e\u0301)\\\\*?(?>\n                                           ^
 -\u031b\u0327(?<!\u30f9\\p{L}	128	Unclosed group near index 28\n(?:-\u031b\u0327|-\u0327\u031b)(?<!(?:\u30f9|\u30f1\u3099)\\p{L}
 \u1cde\u2028(?<=\u012ao\\p{L}\\X\u0301(?:	160	Unclosed group near index 30\n\u1cde\u2028(?<=(?:\u012a|I\u0304)o\\p{L}\\(?:X\u0301)(?:
-\\o#\u1cd4]\u0230\u1ea1\u00a0[*?(?=\u0657\u1e3a\\X$	384	Illegal/unsupported escape sequence near index 1\n\\o(?:#\u1cd4)](?:\u0230|O\u0307\u0304|\u022e\u0304)(?:\u1ea1|a\u0323)\u00a0[*?(?(?:=\u0657)(?:\u1e3a|L\u0331)\\X$\n ^
 $\u3054\u0957c\u0344+	384	
 \u00c5x\u031b \u0301\u0301a\u1ea1\u2def|\u212b	128	
 \u20d4	129	
@@ -3010,7 +3005,6 @@ o\u00e9\u1ef3\u00df\\\\\u1f43\u0e4c.\u05b0\u0300\u0a4b\u0232#+	129
 x\u0308\u0308\u1e09\u05b0$\u1fad\\(?<=\u05b0(?=\u05b0(?:\u2329.\u0327	128	Unknown inline modifier near index 113\n(?:x\u0308\u0308|\u1e8d\u0308)(?:\u1e09\u05b0|c\u05b0\u0327\u0301|c\u05b0\u0301\u0327|c\u0327\u05b0\u0301|\u00e7\u05b0\u0301|\u00e7\u0301\u05b0|c\u0327\u0301\u05b0|c\u0301\u05b0\u0327|\u0107\u05b0\u0327|\u0107\u0327\u05b0|c\u0301\u0327\u05b0)$(?:\u1fad|\u03a9\u0314\u0301\u0345|\u1f69\u0301\u0345|\u1f6d\u0345|\u1f69\u0345\u0301|\u1fa9\u0301|\u03a9\u0314\u0345\u0301|\u03a9\u0345\u0314\u0301|\u1ffc\u0314\u0301)\\(?<(?:=\u05b0)(?(?:=\u05b0)(?:(?:\u2329|\u3008).\u0327\n                                                                                                                 ^
 \u00ad\ufad2\u00ad\\\\\u0320\u2028\u0419\u00ad\u00e8\u0001{2}\uf920\u00ad	128	
 (?=(?>\u00ad\u09c2	128	Unclosed group near index 8\n(?=(?>\u00ad\u09c2
-]\uf906*?\u0300\u0327o\u1ed2{2}\uf975\ufacd[\u0344\u0300\u0736	130	Unclosed character class near index 61\n](?:\uf906|\u53e5)*?(?:\u0300\u0327|\u0327\u0300)o(?:\u1ed2|O\u0302\u0300|\u00d4\u0300){2}(?:\uf975|\u63a0)(?:\ufacd|\u9b12)[(?:\u0344\u0300\u0736|\u0308\u0301\u0300\u0736)\n                                                             ^
 \u034f\u0ec8\ua806\u1ba9\u0dca\u00ad\\u00e9	192	
 +\u0300 e\u1f36(?<!	132	Dangling meta character '+' near index 0\n+\u0300 e(?:\u1f36|\u03b9\u0313\u0342|\u1f30\u0342)(?<!\n^
 \u0fa7*?(?=)*?\u00a0\\x{e9}	132	
@@ -3021,7 +3015,6 @@ x\u0308\u0308\u1e09\u05b0$\u1fad\\(?<=\u05b0(?=\u05b0(?:\u2329.\u0327	128	Unknow
 ?\u07f3\\\\Q\u0315\u0300 )\u06e3#x\\p{L}	192	Dangling meta character '?' near index 0\n?\u07f3\\\\(?:Q\u0315\u0300|Q\u0300\u0315) )\u06e3#x\\p{L}\n^
 (?:)a\u034fA 	384	
 # \u1f1a	129	
-\u1fce\uf9c4\u103d\u1eab]\u1e09ea[^\uaa2d[\u0308(?=\u0fba{1,3}#	192	Unclosed character class near index 69\n(?:\u1fce|\u1fbf\u0301)(?:\uf9c4\u103d|\u9f8d\u103d)(?:\u1eab|a\u0302\u0303|\u00e2\u0303)](?:\u1e09|c\u0327\u0301|\u00e7\u0301|c\u0301\u0327|\u0107\u0327)ea[^\uaa2d[\u0308(?(?:=\u0fba){1,3}#\n                                                                     ^
 $\u212b*.\u0fa0\u1ea8[^\\\\e?\u1c36[^]\u1ea1\u089c	128	Unclosed character class near index 49\n$(?:\u212b|A\u030a|\u00c5)*.\u0fa0(?:\u1ea8|A\u0302\u0309|\u00c2\u0309)[^\\\\e?\u1c36[^](?:\u1ea1\u089c|a\u0323\u089c|a\u089c\u0323)\n                                                 ^
 x\u1ee3|\u011a\u0001\u0fa1\u0101)A(?>\u0001\\X?\u1bad\uf95e	384	Unmatched closing ')' near index 38\nx(?:\u1ee3|o\u031b\u0323|\u01a1\u0323|o\u0323\u031b|\u1ecd\u031b)|(?:\u011a|E\u030c)\u0001\u0fa1(?:\u0101|a\u0304))A(?>\u0001\\X?\u1bad(?:\uf95e|\u4e39)\n                                      ^
 *\u0344\u1ba4\u081b?	192	Dangling meta character '*' near index 0\n*(?:\u0344\u1ba4\u081b|\u0308\u0301\u1ba4\u081b|\u0308\u0301\u081b\u1ba4|\u0308\u1ba4\u0301\u081b)?\n^
@@ -3343,7 +3336,6 @@ A(?<!|\ufa0c-\u0308\u010e\uf937(?=	160	Unclosed group near index 37\nA(?<!|(?:\u
 \u1e6f\u0344\u0344]\u0301(?<!\u0a02-\u1e1e\u1dfc\u0344\u034f(?=	128	capturing group name does not start with a Latin letter near index 77\n(?:\u1e6f\u0344\u0344|t\u0331\u0308\u0301\u0308\u0301|\u1e6f\u0308\u0301\u0308\u0301|t\u0308\u0331\u0301\u0308\u0301|\u1e97\u0331\u0301\u0308\u0301|\u1e97\u0301\u0331\u0308\u0301|\u1e97\u0301\u0308\u0331\u0301|\u1e97\u0301\u0308\u0301\u0331|t\u0308\u0301\u0331\u0308\u0301|t\u0308\u0301\u0308\u0331\u0301|t\u0308\u0301\u0308\u0301\u0331)]\u0301(?<(?:!\u0a02)-(?:\u1e1e\u1dfc\u0344\u034f|F\u0307\u0308\u0301\u1dfc\u034f|\u1e1e\u0308\u0301\u1dfc\u034f|\u1e1e\u0308\u0301\u034f\u1dfc|\u1e1e\u0308\u1dfc\u0301\u034f|\u1e1e\u0308\u1dfc\u034f\u0301|\u1e1e\u0308\u034f\u0301\u1dfc|\u1e1e\u0308\u034f\u1dfc\u0301|\u1e1e\u1dfc\u0308\u0301\u034f|\u1e1e\u1dfc\u0308\u034f\u0301|\u1e1e\u1dfc\u034f\u0308\u0301|\u1e1e\u034f\u0308\u0301\u1dfc|\u1e1e\u034f\u0308\u1dfc\u0301|\u1e1e\u034f\u1dfc\u0308\u0301|F\u0307\u0308\u0301\u034f\u1dfc|F\u0307\u0308\u1dfc\u0301\u034f|F\u0307\u0308\u1dfc\u034f\u0301|F\u0307\u0308\u034f\u0301\u1dfc|F\u0307\u0308\u034f\u1dfc\u0301|F\u0307\u1dfc\u0308\u0301\u034f|F\u0307\u1dfc\u0308\u034f\u0301|F\u0307\u1dfc\u034f\u0308\u0301|F\u0307\u034f\u0308\u0301\u1dfc|F\u0307\u034f\u0308\u1dfc\u0301|F\u0307\u034f\u1dfc\u0308\u0301|F\u1dfc\u0307\u0308\u0301\u034f|F\u1dfc\u0307\u0308\u034f\u0301|F\u1dfc\u0307\u034f\u0308\u0301|F\u1dfc\u034f\u0307\u0308\u0301|F\u034f\u0307\u0308\u0301\u1dfc|F\u034f\u0307\u0308\u1dfc\u0301|F\u034f\u0307\u1dfc\u0308\u0301|F\u034f\u1dfc\u0307\u0308\u0301)(?=\n                                                                             ^
 \uf9ae\u01d1.*\u0626\u1e09*.\u0344\\p{L}	160	
 \u2284(?<=|e	132	Unclosed group near index 14\n(?:\u2284|\u2282\u0338)(?<=|e
-^]\u1f5f\ua94a(?<![^ \u0308\\x{e9}\u0fb9\\u00e9^	129	Unclosed character class near index 63\n^](?:\u1f5f\ua94a|\u03a5\u0314\u0342\ua94a|\u1f59\u0342\ua94a|\u1f59\ua94a\u0342|\u03a5\u0314\ua94a\u0342|\u03a5\ua94a\u0314\u0342)(?<![^(?: \u0308)\\x{e9}(?:\u0fb9|\u0f90\u0fb5)\\u00e9^\n                                                               ^
 \u00e9\u0323 \u17cf&&\u00df\u0101*\u0001 \u1e4d\u0308a\u08f0{2}	136	
 \u01a1\u1ce8\u1e09 \\p{L}\u0302-(?:(?:*\u1ea1\u0302	128	Dangling meta character '*' near index 47\n(?:\u01a1\u1ce8|o\u1ce8\u031b|o\u031b\u1ce8)(?:\u1e09|c\u0327\u0301|\u00e7\u0301|c\u0301\u0327|\u0107\u0327) \\p{L}\u0302-(?:(?:*(?:\u1ea1\u0302|a\u0323\u0302|\u1ead|a\u0302\u0323|\u00e2\u0323)\n                                               ^
 \u0f9c\u0327\u2126\\E	128	Illegal/unsupported escape sequence near index 14\n(?:\u0f9c\u0327)(?:\u2126|\u03a9)\\E\n              ^
@@ -3482,7 +3474,6 @@ x	128
 \u0cbf\u0fb6[\u0101\ufa86\u0300\u05b0\ufa62	128	Unclosed character class near index 36\n(?:\u0cbf\u0fb6)[(?:\u0101|a\u0304)(?:\ufa86\u0300\u05b0|\u60d8\u05b0\u0300|\u60d8\u0300\u05b0)(?:\ufa62|\u8b01)\n                                    ^
 \u05b0(?:\u1ef2\ufe25\uaa36\\Q\u1fcf ^	128	Unclosed group near index 47\n\u05b0(?:(?:\u1ef2\ufe25\uaa36|Y\u0300\ufe25\uaa36|\u1ef2\uaa36\ufe25|Y\u0300\uaa36\ufe25|Y\uaa36\u0300\ufe25)\\Q(?:\u1fcf|\u1fbf\u0342) ^
 \u1fa2\ua802e(?:\u212b\uf9e5	128	Unclosed group near index 160\n(?:\u1fa2\ua802|\u03c9\u0313\u0300\u0345\ua802|\u1f60\u0300\u0345\ua802|\u1f62\u0345\ua802|\u1f62\ua802\u0345|\u1f60\u0300\ua802\u0345|\u1f60\u0345\u0300\ua802|\u1fa0\u0300\ua802|\u1fa0\ua802\u0300|\u1f60\u0345\ua802\u0300|\u1f60\ua802\u0300\u0345|\u1f60\ua802\u0345\u0300|\u03c9\u0313\u0300\ua802\u0345|\u03c9\u0313\u0345\u0300\ua802|\u03c9\u0313\u0345\ua802\u0300|\u03c9\u0313\ua802\u0300\u0345|\u03c9\u0313\ua802\u0345\u0300|\u03c9\u0345\u0313\u0300\ua802|\u1ff3\u0313\u0300\ua802|\u1ff3\u0313\ua802\u0300|\u1ff3\ua802\u0313\u0300|\u03c9\u0345\u0313\ua802\u0300|\u03c9\u0345\ua802\u0313\u0300|\u03c9\ua802\u0313\u0300\u0345|\u03c9\ua802\u0313\u0345\u0300|\u03c9\ua802\u0345\u0313\u0300)e(?:(?:\u212b|A\u030a|\u00c5)(?:\uf9e5|\u75e2)
-]\u0301[\ufa82\\Qe\ufe27(?>\u0308\ufad7\u0fb7\uf92e]\ufaa9^&&	130	Unclosed character class near index 80\n]\u0301[(?:\ufa82|\u5ed2)\\Q(?:e\ufe27)(?(?:>\u0308)(?:\ufad7\u0fb7|\ud85f\uded3\u0fb7)(?:\uf92e|\u51b7)](?:\ufaa9|\u774a)^&&
 \\E[(?:?\u0323\u1de8	192	Illegal/unsupported escape sequence near index 1\n\\E[(?:?(?:\u0323\u1de8)\n ^
 \u0fabA\u03d3\u00e9|\u2126e|\u1fec\u022b	160	
 e\u1ec3\u00c5	160	
@@ -3619,7 +3610,6 @@ e^	132
 \u0301\\x{e9}\u2126	128	
 \\Q\u00ad\\x{e9}\u0101\\u00e9\u0324-	384	
 cAa\u0101\u0101\u0308--\u01a1\u1ea1 	136	
-\ufa79\u3073 \u03d3x](?<=[^\u0123	129	Unclosed character class near index 39\n(?:\ufa79|\u5555)(?:\u3073|\u3072\u3099) (?:\u03d3|\u03d2\u0301)x](?<=[^(?:\u0123|g\u0327)\n                                       ^
 \u212bA]{2}\u01a1c\\E	130	Illegal/unsupported escape sequence near index 25\n(?:\u212b|A\u030a|\u00c5)A]{2}(?:\u01a1|o\u031b)c\\E\n                         ^
 \u034dA\\x{e9}&&\u30d7\u212b-\\x{e9}[^	130	Unclosed character class near index 36\n\u034dA\\x{e9}&&(?:\u30d7|\u30d5\u309a)(?:\u212b|A\u030a|\u00c5)-\\x{e9}[^\n                                    ^
 \u0101?\u0001\u1f7a	384	
@@ -3636,7 +3626,6 @@ a[^\u0001\u022d{2}\u00e9	129	Unclosed character class near index 26\na[^\u0001(?
 \u0323	128	
 ]\\u00e9(\u00ad\u212b(?:x\u1a67\u05a2\u1ff4A\\u00e9\u034f(	128	Illegal Unicode escape sequence near index 58\n]\\u00e9(\u00ad(?:\u212b|A\u030a|\u00c5)(?:(?:x\u1a67\u05a2|x\u05a2\u1a67)(?:\u1ff4|\u03c9\u0301\u0345|\u03ce\u0345|\u03c9\u0345\u0301|\u1ff3\u0301)A\\u00e(?:9\u034f)(\n                                                          ^
 \u00df\u0315.\u00c5\u0361[\u0323\u212b	136	Unclosed character class near index 32\n(?:\u00df\u0315).(?:\u00c5\u0361|A\u030a\u0361|A\u0361\u030a)[\u0323(?:\u212b|A\u030a|\u00c5)\n                                ^
-{2}\u2126$\u0344\u0201(?<!(?=][^(?>\u030b\u0300	136	Unclosed character class near index 45\n{2}(?:\u2126|\u03a9)$(?:\u0344|\u0308\u0301)(?:\u0201|a\u030f)(?<!(?=][^(?(?:>\u030b\u0300)\n                                             ^
 \u034f|a^)[^\u0302[&&.\u1e1d\u00e9\u05b7	192	Unmatched closing ')' near index 3\n\u034f|a^)[^\u0302[&&.(?:\u1e1d|e\u0327\u0306|\u0229\u0306|e\u0306\u0327|\u0115\u0327)(?:\u00e9\u05b7|e\u05b7\u0301|e\u0301\u05b7)\n   ^
 {1,3}\u1e87\u17b4\u1ee2\u0652\u0b5d\u1ef6\u00df\u05ad\\u00e9\u00e9	128	
 \u212b\uf9bc\u00df\u00c5\\\\\u2061\u1e90\u09c1)\u1e27A	128	Unmatched closing ')' near index 42\n(?:\u212b|A\u030a|\u00c5)(?:\uf9bc|\u5bee)\u00df(?:\u00c5|A\u030a)\\\\\u2061(?:\u1e90\u09c1|Z\u0302\u09c1|Z\u09c1\u0302))(?:\u1e27|h\u0308)A\n                                          ^
@@ -3648,7 +3637,6 @@ a[^\u0001\u022d{2}\u00e9	129	Unclosed character class near index 26\na[^\u0001(?
 \u1e56\\u00e9-\u0101]]\u06dc\u3050(?=a$\u1ea1	132	Unclosed group near index 47\n(?:\u1e56|P\u0307)\\u00e9-(?:\u0101|a\u0304)]]\u06dc(?:\u3050|\u304f\u3099)(?=a$(?:\u1ea1|a\u0323)
 \uf93a-\u014f\\E\\p{L}\u08fe\ufa2b{1,3}(?>(?<=\u1cd6-&&\u00c5.	384	Illegal/unsupported escape sequence near index 17\n(?:\uf93a|\u9dfa)-(?:\u014f|o\u0306)\\E\\p{L}\u08fe(?:\ufa2b|\u98fc){1,3}(?>(?<(?:=\u1cd6)-&&(?:\u00c5|A\u030a).\n                 ^
 ?\u0101\u0b62\u0625A#	384	Dangling meta character '?' near index 0\n?(?:\u0101\u0b62|a\u0304\u0b62|a\u0b62\u0304)(?:\u0625|\u0627\u0655)A#\n^
-]\\Eo\u2028\u0208?(?<=\\\u17cb{1,3}\u00ad[	128	Illegal/unsupported escape sequence near index 2\n]\\Eo\u2028(?:\u0208|I\u030f)?(?<=\\\u17cb{1,3}\u00ad[\n  ^
 \u05b0\\p{L}\u0323	128	
 {2}\u05b0\\x{e9}e(?<!\u1dd7\u0342\u05b0\u00ad?[^*{1,3}\u0c48\uf9dc\u0001	130	capturing group name does not start with a Latin letter near index 14\n{2}\u05b0\\x{e9}e(?<(?:!\u1dd7\u0342\u05b0|!\u05b0\u1dd7\u0342|!\u1dd7\u05b0\u0342)\u00ad?[^*{1,3}(?:\u0c48|\u0c46\u0c56)(?:\uf9dc|\u9686)\u0001\n              ^
 \u08d0\u1e10\u1ef7\u1a7b(?=\\Q(?<!\u09df\u01a1[^\u0954\u07b0[\u1ea1	130	Unclosed group near index 85\n\u08d0(?:\u1e10|D\u0327)(?:\u1ef7\u1a7b|y\u0309\u1a7b)(?=\\Q(?<!(?:\u09df|\u09af\u09bc)(?:\u01a1|o\u031b)[^(?:\u0954\u07b0)[(?:\u1ea1|a\u0323)

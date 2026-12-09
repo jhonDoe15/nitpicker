@@ -1,14 +1,18 @@
 //! How `Pattern.compile` rewrites a pattern under CANON_EQ before it parses it, worked out by observation
 //! (`parity/errorprone/CanonicalProbe.java`). The rewrite reads the raw text: escapes and `\Q...\E` do not protect
-//! anything but a bracket. A closed character class has its content composed (NFC), until a class is left open or
-//! a `]` closes none. Elsewhere each base character with the
+//! anything but a bracket. A closed character class has its content composed (NFC), until a class is left open. After
+//! a `]` that closes no class, the model does not know how a later `[` reads. Elsewhere each base character with the
 //! nonspacing marks after it becomes `(?:...)` of the text as written and the canonically equivalent spellings.
 mod table;
+
+use std::collections::HashSet;
 
 use table::{Kind, Table};
 
 /// More marks than this after one base character: the model does not spell out the alternatives.
 const MOST_MARKS: usize = 6;
+/// More orderings than this to try for one base character: the model does not spell out the alternatives.
+const MOST_WORK: usize = 2000;
 
 const BACKSLASH: u32 = '\\' as u32;
 const OPEN: u32 = '[' as u32;
@@ -22,12 +26,17 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
     }
     let mut out = Vec::with_capacity(text.len() * 2);
     let mut classes = true;
+    let mut stray = false;
     let mut at = 0;
     while at < text.len() {
         let point = text[at];
-        let escaped = text[..at].iter().rev().take_while(|before| **before == BACKSLASH).count() % 2 == 1;
+        let escaped = (0..at).rev().take_while(|before| text[*before] == BACKSLASH).count() % 2 == 1;
         if point == CLOSE && !escaped {
             classes = false;
+            stray = true;
+        }
+        if point == OPEN && stray && !escaped {
+            return None;
         }
         if point == OPEN && classes && !escaped {
             match class_end(text, at) {
@@ -97,25 +106,42 @@ fn spellings(table: &Table, sequence: &[u32]) -> Option<Vec<Vec<u32>>> {
     if decomposed.len() > MOST_MARKS + 1 {
         return None;
     }
-    let mut out = vec![sequence.to_vec()];
-    spell(table, decomposed[0], &decomposed[1..], &mut out);
-    Some(out)
+    let mut speller = Speller { table, out: vec![sequence.to_vec()], seen: HashSet::new(), work: 0 };
+    speller.seen.insert(sequence.to_vec());
+    speller.spell(decomposed[0], &decomposed[1..]).then_some(speller.out)
 }
 
-fn spell(table: &Table, base: u32, marks: &[u32], out: &mut Vec<Vec<u32>>) {
-    for order in orders(table, marks) {
-        let mut spelling = vec![base];
-        spelling.extend(&order);
-        if !out.contains(&spelling) {
-            out.push(spelling);
+struct Speller<'a> {
+    table: &'a Table,
+    out: Vec<Vec<u32>>,
+    seen: HashSet<Vec<u32>>,
+    work: usize,
+}
+
+impl Speller<'_> {
+    /// False when the orderings to try pass `MOST_WORK`.
+    fn spell(&mut self, base: u32, marks: &[u32]) -> bool {
+        for order in orders(self.table, marks) {
+            self.work += 1;
+            if self.work > MOST_WORK {
+                return false;
+            }
+            let mut spelling = vec![base];
+            spelling.extend(&order);
+            if self.seen.insert(spelling.clone()) {
+                self.out.push(spelling);
+            }
+            let Some(first) = order.first() else { continue };
+            let composed = self.table.compose(&[base, *first]);
+            if composed != [base, *first] {
+                let mut marks = composed[1..].to_vec();
+                marks.extend(&order[1..]);
+                if !self.spell(composed[0], &marks) {
+                    return false;
+                }
+            }
         }
-        let Some(first) = order.first() else { continue };
-        let composed = table.compose(&[base, *first]);
-        if composed != [base, *first] {
-            let mut marks = composed[1..].to_vec();
-            marks.extend(&order[1..]);
-            spell(table, composed[0], &marks, out);
-        }
+        true
     }
 }
 
