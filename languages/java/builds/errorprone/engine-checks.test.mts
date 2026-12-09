@@ -23,7 +23,7 @@ import { remainingChecks } from './skip/source-set-plan.mts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
 const IMMUTABLE = 'Immutable';
-const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
+const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 const REQUIRE_MARKING = 'RequireExplicitNullMarking';
 const IN_REACH = ENGINE_CHECKS.filter(
   (check) => !IMMUTABLE_NAMED.includes(check) && check !== REQUIRE_MARKING,

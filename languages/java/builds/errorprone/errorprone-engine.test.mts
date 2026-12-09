@@ -28,7 +28,7 @@ const projectWith = useTempProjects('nitpicker-errorprone-engine-');
 const LEFT = ENABLED_CHECKS.filter(
   (check) => !ENGINE_CHECKS.includes(check) && check !== IMMUTABLE,
 );
-const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
+const IMMUTABLE_NAMED = ['Immutable', 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 // Plugin checks that are quiet at the default level never run on the engine.
 const ON_ENGINE = ENGINE_CHECKS.filter(
   (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET_AT_SUGGESTION.includes(check)),

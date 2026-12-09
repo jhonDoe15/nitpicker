@@ -1,0 +1,1721 @@
+{
+"annotatedClassType": [],
+"annotatedImmutableInterfaces": [],
+"annotationsAreImmutable": [],
+"annotationsDefaultToImmutable": [],
+"anonymousClass_canCallSuperMethodOnNonImmutableSuperClass": [],
+"anonymousClass_cannotCloseAroundMutableLocal": [
+[
+"Test.java",
+15,
+35,
+"This anonymous class implements @Immutable interface 'ImmutableFunction', but closes over 'xs', which is not @Immutable because 'List' is mutable"
+]
+],
+"anonymousClass_hasMutableFieldSuppressed_noWarningAtUsageSite": [],
+"basicFields": [],
+"chainedGettersAreAcceptable": [],
+"checksEffectiveTypeOfReceiver": [],
+"checksEffectiveTypeOfReceiver_whenNotDirectOuterClass": [],
+"compiled-library": [
+[
+"p/Creates.java",
+5,
+12,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"p/Generic.java",
+7,
+27,
+"instantiation of 'T' is mutable, 'ArrayList' is mutable"
+],
+[
+"p/Implements.java",
+4,
+15,
+"Class extends @Immutable type lib.Frozen, but is not immutable: 'Implements' has non-final field 'count'\n  Did you mean 'private final int count;'?"
+],
+[
+"p/Lambda.java",
+9,
+25,
+"This lambda implements @Immutable interface 'Frozen', but closes over 'names', which is not @Immutable because 'List' is mutable"
+]
+],
+"constructorParam_noViolation": [],
+"containerOfAsImmutableTypeParameterInSameClass_noViolation": [],
+"containerOfAsImmutableTypeParameter_noViolation": [],
+"containerOf_extendsImmutable": [
+[
+"Test.java",
+5,
+1,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'X', 'X' is not a container of 'V'"
+]
+],
+"containerOf_extendsThreadSafe": [
+[
+"Test.java",
+5,
+1,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'X', 'X' is not a container of 'V'"
+]
+],
+"containerOf_extendsThreadSafeContainerOf": [],
+"containerOf_extendsThreadSafe_interface": [
+[
+"Test.java",
+5,
+1,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'X', 'X' is not a container of 'V'"
+]
+],
+"containerOf_extendsThreadSafe_nonContainer": [],
+"containerOf_field": [],
+"containerOf_mutableInstantiation": [
+[
+"Test.java",
+8,
+22,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 't' of type 'X<T>', 'X' was instantiated with mutable type for 'V', 'T' is a mutable type variable"
+]
+],
+"containerOf_noSuchType": [
+[
+"X.java",
+5,
+8,
+"could not find type(s) referenced by containerOf: Z"
+]
+],
+"containerOf_noViolation": [],
+"customAnnotationsMightBeMutable": [
+[
+"MyTest.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'MyTest' has non-final field 'xs'\n  Did you mean 'public final Object[] xs = {};'?"
+]
+],
+"customAnnotationsSubtype": [
+[
+"MyTest.java",
+5,
+19,
+"Class extends @Immutable type Test, but is not immutable: 'MyTest' has non-final field 'xs'\n  Did you mean 'public final Object[] xs = {};'?"
+]
+],
+"deeplyImmutableArguments": [],
+"deeplyMutableTypeArguments": [
+[
+"Test.java",
+8,
+74,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'l' of type 'com.google.common.collect.ImmutableList<com.google.common.collect.ImmutableList<com.google.common.collect.ImmutableList<java.util.Map<java.lang.String,java.lang.String>>>>', 'ImmutableList' was instantiated with mutable type for 'E', 'ImmutableList' was instantiated with mutable type for 'E', 'ImmutableList' was instantiated with mutable type for 'E', 'Map' is mutable"
+]
+],
+"enumBound": [],
+"enumsDefaultToImmutable": [],
+"enumsMayBeImmutable": [],
+"extendsImmutable": [],
+"extendsImmutableAnnotated_mutableBounds": [
+[
+"SubClass.java",
+6,
+8,
+"type annotated with @Immutable could not be proven immutable: 'SubClass' extends 'SuperMost', 'SuperMost' was instantiated with mutable type for 'A', 'List' is mutable"
+]
+],
+"extendsImmutableAnnotated_substBounds": [],
+"extendsImmutable_noViolation": [],
+"extendsMutable": [
+[
+"Test.java",
+5,
+1,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'Super', 'Super' has non-final field 'x'"
+]
+],
+"genericStaticMethodParam_noViolation": [],
+"genericStaticMethodReturnValue_noViolation": [],
+"ignoreStaticFields": [],
+"immutableAnonymousTypeScope": [],
+"immutableClassSuperTypeScope": [],
+"immutableClassTypeScope": [],
+"immutableInstantiation": [],
+"immutableInstantiation_extendsBound": [],
+"immutableInstantiation_inferredImmutableType": [],
+"immutableInstantiation_superBound": [
+[
+"Test.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X<java.lang.String>', the declaration of type 'X<java.lang.String>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"immutableInterfaceField": [],
+"immutableInterfaceImplementationCapturesMutableState": [
+[
+"Test.java",
+11,
+15,
+"This anonymous class implements @Immutable interface 'I', but closes over 'x', which is not @Immutable because 'Test' has non-final field 'x'"
+],
+[
+"Test.java",
+16,
+11,
+"This lambda implements @Immutable interface 'I', but closes over 'x', which is not @Immutable because 'Test' has non-final field 'x'"
+]
+],
+"immutableListImplementation": [],
+"immutableNull": [
+[
+"Test.java",
+5,
+15,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'xs' of type 'int[]', arrays are mutable"
+]
+],
+"immutableRecord": [],
+"immutableRecursiveUpperBound": [],
+"immutableRecursiveUpperBound_notImmutable": [
+[
+"Recursive.java",
+8,
+17,
+"type annotated with @Immutable could not be proven immutable: 'Recursive' has field 'y' of type 'java.util.List<T>', 'List' is mutable"
+]
+],
+"immutableTypeArgumentInstantiation": [],
+"immutableTypeParameter": [],
+"immutableTypeParameterInstantiation_genericParamAnnotated_noViolation": [],
+"immutableTypeParameterInstantiation_genericParamExtendsImmutable_noViolation": [],
+"immutableTypeParameterInstantiation_genericParamExtendsMutable_violation": [
+[
+"Test.java",
+4,
+12,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"immutableTypeParameterInstantiation_genericParamNotAnnotated_violation": [
+[
+"Test.java",
+4,
+12,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"immutableTypeParameterInstantiation_immutableGenericFromContext_noViolation": [],
+"immutableTypeParameterInstantiation_mutableGenericFromContext_violation": [
+[
+"Test.java",
+4,
+12,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"immutableTypeParameterInstantiation_noViolation": [],
+"immutableTypeParameterInstantiation_staticMethod_genericParamAnnotated_noViolation": [],
+"immutableTypeParameterInstantiation_staticMethod_genericParamNotAnnotated_violation": [
+[
+"Test.java",
+4,
+12,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"immutableTypeParameterInstantiation_violation": [
+[
+"Test.java",
+4,
+12,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+]
+],
+"immutableTypeParameterMutableClass": [],
+"immutableTypeParameterUsage": [],
+"immutableTypeParameterUsage_interface": [],
+"immutableTypeParameter_anonymousInstantiation_noViolation": [],
+"immutableTypeParameter_anonymousInstantiation_violation": [
+[
+"Clazz.java",
+7,
+53,
+"instantiation of 'T' is mutable, the declaration of type 'Clazz.MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Clazz.java",
+7,
+53,
+"instantiation of 'T' is mutable, the declaration of type 'Clazz.MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"immutableTypeParameter_instantiations_negative": [
+[
+"Test.java",
+25,
+8,
+"instantiation of 'E' is mutable, the declaration of type 'T.A' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"immutableTypeParameter_notAllTypeVarsInstantiated": [
+[
+"Test.java",
+15,
+10,
+"instantiation of 'C' is mutable, 'E' is a mutable type variable"
+]
+],
+"immutableTypeParameter_rawSuper": [
+[
+"Test.java",
+6,
+1,
+"type annotated with @Immutable could not be proven immutable: 'T' extends 'S', 'S' required instantiation of 'X' with type parameters, but was raw"
+]
+],
+"immutableTypeParameter_recursiveUpperBound": [],
+"immutableTypeParameter_recursiveUpperBoundUsage": [],
+"immutableTypeParameter_twoInstantiations": [],
+"immutableUpperBound": [],
+"immutableUpperBoundAndContainerOfInconsistency": [],
+"implementsInterface_containerOf": [
+[
+"Test.java",
+5,
+8,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'MyList', 'MyList' was instantiated with mutable type for 'T', 'X' is a mutable type variable"
+]
+],
+"inheritanceClass_noViolation": [],
+"inheritanceClass_violation": [
+[
+"ChildGenericWithImmutableParam.java",
+2,
+1,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"inheritanceInterface_noViolation": [],
+"inheritanceInterface_violation": [
+[
+"ChildGenericWithImmutableParam.java",
+2,
+1,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
+"instantiationWithMutableType": [
+[
+"Test.java",
+6,
+24,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'h' of type 'Holder<java.lang.Object>', the declaration of type 'Holder<java.lang.Object>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"interface_containerOf_immutable": [],
+"interface_containerOf_mutable": [
+[
+"Test.java",
+6,
+27,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'l' of type 'MyList<X>', 'MyList' was instantiated with mutable type for 'T', 'X' is a mutable type variable"
+]
+],
+"interfacesMutableByDefault": [
+[
+"Test.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'i' of type 'I', the declaration of type 'I' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"lambda_canAccessStaticField": [],
+"lambda_canCallMethodOnImmutableClass": [],
+"lambda_canCloseAroundImmutableField": [],
+"lambda_canHaveMutableVariablesWithin": [],
+"lambda_cannotCallMethodOnMutableClass": [
+[
+"Test.java",
+14,
+10,
+"This lambda implements @Immutable interface 'ImmutableFunction', but accesses instance method(s) 'mutable' on 'Test' which is not @Immutable."
+],
+[
+"Test.java",
+19,
+10,
+"This lambda implements @Immutable interface 'ImmutableFunction', but closes over 'this', which is not @Immutable because 'Test' has field 'this' of type 'Test', the declaration of type 'Test' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"lambda_cannotCloseAroundMutableField": [
+[
+"Test.java",
+15,
+10,
+"This lambda implements @Immutable interface 'ImmutableFunction', but closes over 'a', which is not @Immutable because 'Test' has non-final field 'a'"
+]
+],
+"lambda_cannotCloseAroundMutableFieldQualifiedWithThis": [
+[
+"Test.java",
+15,
+10,
+"This lambda implements @Immutable interface 'ImmutableFunction', but closes over 'b', which is not @Immutable because 'Test' has non-final field 'b'"
+]
+],
+"lambda_cannotCloseAroundMutableLocal": [
+[
+"Test.java",
+14,
+10,
+"This lambda implements @Immutable interface 'ImmutableFunction', but closes over 'xs', which is not @Immutable because 'List' is mutable"
+]
+],
+"lambda_immutableTypeParam": [
+[
+"Test.java",
+11,
+10,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+]
+],
+"lazyInit": [],
+"lazyInitMutable": [
+[
+"Test.java",
+8,
+27,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'a' of type 'java.util.List<java.lang.Integer>', 'List' is mutable"
+]
+],
+"localClassCapturingMutableState": [
+[
+"A.java",
+17,
+5,
+"This anonymous class implements @Immutable interface 'B', but closes over 'xs', which is not @Immutable because 'List' is mutable"
+]
+],
+"localVariable_noViolation": [],
+"methodInvocation_violation": [
+[
+"Invoker.java",
+5,
+23,
+"instantiation of 'T' is mutable, the declaration of type 'MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"methodParameter_noViolation": [],
+"methodReference_immutableTypeParam": [
+[
+"Test.java",
+11,
+10,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+]
+],
+"methodReference_onExpressionWithMutableType": [
+[
+"Test.java",
+12,
+10,
+"This method reference implements @Immutable interface ImmutableFunction, but 'HashMap' is mutable"
+]
+],
+"methodReference_onImmutableType": [],
+"methodReference_onMutableType": [
+[
+"Test.java",
+14,
+10,
+"This method reference implements @Immutable interface ImmutableFunction, but 'Map' is mutable"
+]
+],
+"methodReference_onSubtypeOfImmutableType": [],
+"methodReference_toConstructor": [],
+"methodReference_toStaticMethod": [],
+"methodReference_toUnboundMethodReference": [],
+"methodReturnValue_noViolation": [],
+"missingContainerOf": [
+[
+"Test.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 't' of type 'T', 'T' is a mutable type variable"
+]
+],
+"mutableArray": [
+[
+"Test.java",
+6,
+15,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'xs' of type 'int[]', arrays are mutable"
+]
+],
+"mutableEnclosing": [
+[
+"Test.java",
+8,
+10,
+"type annotated with @Immutable could not be proven immutable: 'Inner' has mutable enclosing instance 'Test'"
+]
+],
+"mutableEnum": [],
+"mutableEnumMember": [],
+"mutableField": [
+[
+"Test.java",
+7,
+29,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'a' of type 'java.util.Map<java.lang.String,java.lang.String>', 'Map' is mutable"
+]
+],
+"mutableInstantiation": [
+[
+"Test.java",
+6,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X<java.lang.Object>', the declaration of type 'X<java.lang.Object>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"mutableInstantiation_extendsBound": [
+[
+"Test.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X<java.lang.Object>', 'X' was instantiated with mutable type for 'T', 'Object' is mutable"
+]
+],
+"mutableInstantiation_inferredImmutableType": [
+[
+"Test.java",
+6,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'Y<java.lang.Object>', the declaration of type 'Y<java.lang.Object>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"mutableInstantiation_superBound": [
+[
+"Test.java",
+7,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X<java.lang.String>', the declaration of type 'X<java.lang.String>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"mutableInstantiation_wildcard": [
+[
+"X.java",
+7,
+26,
+"type annotated with @Immutable could not be proven immutable: 'X' has field 'xs' of type 'com.google.common.collect.ImmutableList<?>', 'ImmutableList' was instantiated with mutable type for 'E', 'Object' is mutable"
+]
+],
+"mutableNonFinalField": [
+[
+"Test.java",
+6,
+7,
+"type annotated with @Immutable could not be proven immutable: 'Test' has non-final field 'a'\n  Did you mean 'final int a = 42;'?"
+]
+],
+"mutableRawType": [
+[
+"Test.java",
+6,
+11,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X', 'X' required instantiation of 'T' with type parameters, but was raw"
+]
+],
+"mutableRecord": [
+[
+"Test.java",
+6,
+23,
+"type annotated with @Immutable could not be proven immutable: 'R' has field 'xs' of type 'java.util.List<java.lang.String>', 'List' is mutable"
+]
+],
+"mutableTypeArgumentInstantiation": [
+[
+"Test.java",
+6,
+24,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'h' of type 'Holder<java.lang.Object>', the declaration of type 'Holder<java.lang.Object>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"mutableWildInstantiation": [
+[
+"Test.java",
+6,
+14,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'x' of type 'X<?>', 'X' was instantiated with mutable type for 'T', 'Object' is mutable"
+]
+],
+"mutableWildcardInstantiation_immutableTypeParameter": [],
+"mutable_noViolation": [],
+"negative": [],
+"negativeAnonymous": [],
+"negativeAnonymousBound": [],
+"negativeAnonymousMutableBound": [],
+"negativeEnumConstant": [],
+"negativeParametricAnonymous": [],
+"nestedImmutableTypeParameter_noViolation": [],
+"new_violation": [
+[
+"Test.java",
+6,
+12,
+"instantiation of 'T' is mutable, the declaration of type 'MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"nonGeneric_inheritanceClass_noViolation": [],
+"nonGeneric_inheritanceClass_violation": [
+[
+"ChildGenericWithImmutableParam.java",
+3,
+1,
+"instantiation of 'T' is mutable, the declaration of type 'MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"nonGeneric_inheritanceInterface_noViolation": [],
+"nonGeneric_inheritanceInterface_violation": [
+[
+"ChildGenericWithImmutableParam.java",
+3,
+1,
+"instantiation of 'T' is mutable, the declaration of type 'MutableClass' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"notImmutableAnnotatedLambda_noFinding": [],
+"parameter_noViolation": [],
+"positive": [
+[
+"threadsafety/Test.java",
+6,
+14,
+"Class extends @Immutable type threadsafety.Super, but is not immutable: 'Test' has non-final field 'x'\n  Did you mean 'public final int x = 0;'?"
+]
+],
+"positiveAnonymous": [
+[
+"threadsafety/Test.java",
+9,
+11,
+"Class extends @Immutable type threadsafety.Super, but is not immutable: 'Super' has non-final field 'x'\n  Did you mean 'final int x = 0;'?"
+]
+],
+"positiveAnonymousInterface": [
+[
+"threadsafety/Test.java",
+9,
+11,
+"Class extends @Immutable type threadsafety.Super, but is not immutable: 'Super' has non-final field 'x'\n  Did you mean 'final int x = 0;'?"
+]
+],
+"positiveContainerOf": [
+[
+"threadsafety/Test.java",
+5,
+14,
+"Class extends @Immutable type threadsafety.Super, but is not immutable: 'Test' has non-final field 'x'\n  Did you mean 'public final int x = 0;'?"
+]
+],
+"positiveEnumConstant": [
+[
+"threadsafety/Test.java",
+9,
+16,
+"Class extends @Immutable type threadsafety.Test, but is not immutable: 'INSTANCE' has non-final field 'x'\n  Did you mean 'public final int x = 0;'?"
+]
+],
+"positiveImplicitContainerOf": [
+[
+"threadsafety/Test.java",
+5,
+29,
+"Class extends @Immutable type threadsafety.Super, but is not immutable: 'Test' has field 'x' of type 'threadsafety.Test<java.lang.Object>', 'Test' was instantiated with mutable type for 'U', 'Object' is mutable"
+]
+],
+"probe-captures": [
+[
+"Caps.java",
+38,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+39,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'names', which is not @Immutable because 'Caps' has field 'names' of type 'java.util.List<java.lang.String>', 'List' is mutable"
+],
+[
+"Caps.java",
+45,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'local', which is not @Immutable because 'List' is mutable"
+],
+[
+"Caps.java",
+46,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'inferred', which is not @Immutable because 'ArrayList' is mutable"
+],
+[
+"Caps.java",
+47,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'arr', which is not @Immutable because arrays are mutable"
+],
+[
+"Caps.java",
+49,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'list', which is not @Immutable because 'List' is mutable"
+],
+[
+"Caps.java",
+50,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'param', which is not @Immutable because 'T' is not annotated @ImmutableTypeParameter"
+],
+[
+"Caps.java",
+51,
+12,
+"This lambda implements @Immutable interface 'Fn', but accesses instance method(s) 'helper' on 'Caps' which is not @Immutable."
+],
+[
+"Caps.java",
+53,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+54,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'this', which is not @Immutable because 'Caps' has field 'this' of type 'Caps<T>', the declaration of type 'Caps<T>' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Caps.java",
+55,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'this', which is not @Immutable because 'Caps' has field 'this' of type 'Caps<T>', the declaration of type 'Caps<T>' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Caps.java",
+56,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'held', which is not @Immutable because 'Caps' has field 'held' of type 'T', 'T' is a mutable type variable"
+],
+[
+"Caps.java",
+57,
+12,
+"This lambda implements @Immutable interface 'Fn', but accesses instance method(s) 'helper, toString' on 'Caps' which is not @Immutable."
+],
+[
+"Caps.java",
+58,
+12,
+"This lambda implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+58,
+27,
+"This lambda implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+59,
+13,
+"This lambda implements @Immutable interface 'Fn', but closes over 'this', which is not @Immutable because 'Caps' has field 'this' of type 'Caps<T>', the declaration of type 'Caps<T>' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Caps.java",
+60,
+22,
+"This anonymous class implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+60,
+22,
+"This anonymous class implements @Immutable interface 'Fn', but closes over 'later', which is not @Immutable because 'Fn' has non-final field 'later'"
+],
+[
+"Caps.java",
+65,
+11,
+"Class extends @Immutable type Caps.Fn, but is not immutable: 'Fn' has non-final field 'later'\n  Did you mean 'final int later = 5;'?"
+],
+[
+"Caps.java",
+67,
+22,
+"This anonymous class implements @Immutable interface 'Fn', but closes over 'super', which is not @Immutable because 'Fn' has field 'super' of type 'java.lang.Object', 'Object' is mutable"
+],
+[
+"Caps.java",
+68,
+11,
+"Class extends @Immutable type Caps.Fn, but is not immutable: 'Fn' has non-final field 'mine'\n  Did you mean 'final int mine = 1;'?"
+],
+[
+"Caps.java",
+73,
+28,
+"This lambda implements @Immutable interface 'GFn', but closes over 'list', which is not @Immutable because 'List' is mutable"
+],
+[
+"Caps.java",
+78,
+5,
+"Class extends @Immutable type Caps.Fn, but is not immutable: 'Local' has mutable enclosing instance 'Caps<T>'"
+],
+[
+"Caps.java",
+78,
+5,
+"This anonymous class implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+88,
+14,
+"This lambda implements @Immutable interface 'Fn', but closes over 'counter', which is not @Immutable because 'Caps' has non-final field 'counter'"
+],
+[
+"Caps.java",
+88,
+14,
+"This lambda implements @Immutable interface 'Fn', but closes over 'innerField', which is not @Immutable because 'Inner' has non-final field 'innerField'"
+],
+[
+"Caps.java",
+90,
+14,
+"This lambda implements @Immutable interface 'Fn', but accesses instance method(s) 'helper' on 'Caps' which is not @Immutable."
+]
+],
+"probe-classes": [
+[
+"Classes.java",
+8,
+10,
+"could not find type(s) referenced by containerOf: Z', 'Q"
+],
+[
+"Classes.java",
+11,
+10,
+"using both @ImmutableTypeParameter and containerOf is redundant: Gamma', 'Alpha', 'Beta"
+],
+[
+"Classes.java",
+17,
+9,
+"Class extends @Immutable type Classes.Shape, but is not immutable: 'Square' has non-final field 'side'\n  Did you mean 'final int side;'?"
+],
+[
+"Classes.java",
+18,
+24,
+"Class extends @Immutable type Classes.Shape, but is not immutable: 'Square' has field 'parts' of type 'java.util.List<java.lang.String>', 'List' is mutable"
+],
+[
+"Classes.java",
+22,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Base' extends 'AbstractList', 'AbstractList' has non-final field 'modCount'"
+],
+[
+"Classes.java",
+25,
+34,
+"type annotated with @Immutable could not be proven immutable: 'Rec' has field 'b' of type 'java.util.List<java.lang.String>', 'List' is mutable"
+],
+[
+"Classes.java",
+28,
+22,
+"type annotated with @Immutable could not be proven immutable: 'E' has non-final field 'mutable'\n  Did you mean 'enum E { A, B; final int mutable; }'?"
+],
+[
+"Classes.java",
+40,
+5,
+"type annotated with @Immutable could not be proven immutable: 'InnerOuter' has mutable enclosing instance 'Classes.Gen<T>'"
+],
+[
+"Classes.java",
+49,
+19,
+"type annotated with @Immutable could not be proven immutable: 'Holder' has field 'values' of type 'java.util.List<V>', 'List' is mutable"
+],
+[
+"Classes.java",
+57,
+13,
+"type annotated with @Immutable could not be proven immutable: 'Holder2' has field 'value' of type 'V', 'V' is a mutable type variable"
+],
+[
+"Classes.java",
+63,
+11,
+"type annotated with @Immutable could not be proven immutable: 'LocalImm' has non-final field 'bad'\n  Did you mean 'final int bad;'?"
+],
+[
+"Classes.java",
+66,
+27,
+"Class extends @Immutable type Classes.Shape, but is not immutable: 'LocalShape' has field 'sb' of type 'java.lang.StringBuilder', the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Classes.java",
+69,
+11,
+"Class extends @Immutable type Classes.Shape, but is not immutable: 'Shape' has non-final field 'count'\n  Did you mean 'final int count;'?"
+],
+[
+"Classes.java",
+70,
+20,
+"Class extends @Immutable type Classes.Shape, but is not immutable: 'Shape' has field 'o' of type 'java.lang.Object', 'Object' is mutable"
+]
+],
+"probe-g1": [
+[
+"A.java",
+7,
+51,
+"Class extends @Immutable type I, but is not immutable: 'A3' has non-final field 'x'\n  Did you mean '@SuppressWarnings({}) class A3 implements I { final int x; }'?"
+],
+[
+"A.java",
+9,
+162,
+"Class extends @Immutable type I, but is not immutable: 'L2' has non-final field 'z'\n  Did you mean 'class L implements I { int z; } Object o = new I() { int q; }; } void n() { class L2 implements I { final int z; } } }'?"
+],
+[
+"A.java",
+10,
+141,
+"Class extends @Immutable type I, but is not immutable: 'I' has non-final field 'q'\n  Did you mean 'mutable\") Object f = new I() { int q; }; @SuppressWarnings(\"Immutable\") int g; Object h = new I() { final int q; }; }'?"
+],
+[
+"A.java",
+11,
+90,
+"Class extends @Immutable type I, but is not immutable: 'L' has non-final field 'z'\n  Did you mean 'class Outer4 { void m(@SuppressWarnings(\"Immutable\") int p) { class L implements I { final int z; } } }'?"
+],
+[
+"A.java",
+15,
+60,
+"Class extends @Immutable type I, but is not immutable: 'A8' has non-final field 'x'\n  Did you mean '@SuppressWarnings(\"unchecked\") class A8 implements I { final int x; }'?"
+],
+[
+"A.java",
+19,
+35,
+"Class extends @Immutable type I, but is not immutable: 'A11' has non-final field 'x'\n  Did you mean 'class A11 implements Sup, I { final int x; }'?"
+]
+],
+"probe-h1": [
+[
+"A.java",
+9,
+71,
+"Class extends @Immutable type I, but is not immutable: 'A7' has non-final field 'x'\n  Did you mean '@SuppressWarnings(\"ImmutableEnumChecker\") class A7 implements I { final int x; }'?"
+],
+[
+"A.java",
+10,
+61,
+"Class extends @Immutable type I, but is not immutable: 'A8' has non-final field 'x'\n  Did you mean '@SuppressWarnings(\"Immutable \") class A8 implements I { final int x; }'?"
+],
+[
+"A.java",
+11,
+62,
+"Class extends @Immutable type I, but is not immutable: 'A9' has non-final field 'x'\n  Did you mean '@SuppressWarnings(\"  Immutable\") class A9 implements I { final int x; }'?"
+]
+],
+"probe-i1": [
+[
+"A.java",
+9,
+38,
+"Class extends @Immutable type pk.A.G<java.lang.String>, but is not immutable: 'G' has non-final field 'q'\n  Did you mean 'Object a = new G<String>() { final int q; public String get() { return null; } };'?"
+],
+[
+"A.java",
+10,
+54,
+"Class extends @Immutable type pk.A.G<java.util.List<? extends java.lang.Number>>, but is not immutable: 'G' has non-final field 'q'\n  Did you mean 'Object b = new G<List<? extends Number>>() { final int q; public List<? extends Number> get() { return null; } };'?"
+],
+[
+"A.java",
+11,
+52,
+"Class extends @Immutable type pk.A.G<java.util.Map.Entry<java.lang.String,T>>, but is not immutable: 'G' has non-final field 'q'\n  Did you mean 'Object c = new G<Map.Entry<String, T>>() { final int q; public Map.Entry<String,T> get() { return null; } };'?"
+],
+[
+"A.java",
+12,
+48,
+"Class extends @Immutable type pk.A.Ab<int[],java.lang.String[]>, but is not immutable: 'Ab' has non-final field 'q'\n  Did you mean 'Object d = new Ab<int[], String[]>() { final int q; };'?"
+],
+[
+"A.java",
+13,
+52,
+"Class extends @Immutable type pk.A.Ab<pk.A<T>.Inner,pk.A.Inner>, but is not immutable: 'Ab' has non-final field 'q'\n  Did you mean 'Object e = new Ab<A<T>.Inner, A.Inner>() { final int q; };'?"
+],
+[
+"A.java",
+14,
+30,
+"Class extends @Immutable type pk.A.H, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object f = new H() { final int q; };'?"
+],
+[
+"A.java",
+15,
+40,
+"Class extends @Immutable type pk.A.Ab<T,java.lang.Object>, but is not immutable: 'Ab' has non-final field 't'\n  Did you mean 'Object g = new Ab<T, Object>() { final T t; final T u = null; };'?"
+],
+[
+"A.java",
+15,
+51,
+"Class extends @Immutable type pk.A.Ab<T,java.lang.Object>, but is not immutable: 'Ab' has field 'u' of type 'T', 'T' is a mutable type variable"
+],
+[
+"A.java",
+17,
+40,
+"Class extends @Immutable type pk.A.G, but is not immutable: 'Loc' has non-final field 'q'\n  Did you mean 'class Loc<Z> implements G<Z> { final int q; public Z get() { return null; } }'?"
+],
+[
+"A.java",
+18,
+40,
+"Class extends @Immutable type pk.A.G<java.lang.String>, but is not immutable: 'Loc' has non-final field 'r'\n  Did you mean 'Object i = new Loc<String>() { final int r; };'?"
+],
+[
+"A.java",
+21,
+3,
+"Class extends @Immutable type pk.A.Ab, but is not immutable: 'N2' has mutable enclosing instance 'pk.A<T>'"
+],
+[
+"A.java",
+21,
+36,
+"Class extends @Immutable type pk.A.Ab, but is not immutable: 'N2' has non-final field 'z'\n  Did you mean 'class N2<Z> extends Ab<Z, T> { final Z z; }'?"
+]
+],
+"probe-instantiations": [
+[
+"Inst.java",
+20,
+10,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+21,
+10,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Inst.java",
+23,
+10,
+"instantiation of 'T' is mutable, 'X' is a mutable type variable"
+],
+[
+"Inst.java",
+32,
+16,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+33,
+16,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+36,
+29,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+36,
+29,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+37,
+26,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+37,
+26,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+38,
+7,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+42,
+17,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+44,
+8,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+46,
+11,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+47,
+11,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+48,
+7,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+50,
+7,
+"instantiation of 'T' is mutable, 'ArrayList' is mutable"
+],
+[
+"Inst.java",
+52,
+29,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+52,
+29,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+53,
+26,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Inst.java",
+53,
+26,
+"instantiation of 'T' is mutable, the declaration of type 'Inst.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-k1": [
+[
+"A.java",
+7,
+33,
+"Class extends @Immutable type A.G<T>, but is not immutable: 'G' has non-final field 'q'\n  Did you mean 'Object a = new G<T>() { final int q; };'?"
+],
+[
+"A.java",
+8,
+33,
+"Class extends @Immutable type A.G<U>, but is not immutable: 'G' has non-final field 'q'\n  Did you mean 'Object b = new G<U>() { final int q; };'?"
+],
+[
+"A.java",
+9,
+33,
+"Class extends @Immutable type A.H<T>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object c = new H<T>() { final int q; };'?"
+],
+[
+"A.java",
+10,
+39,
+"Class extends @Immutable type A.H<java.util.List<T>>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object d = new H<List<T>>() { final int q; };'?"
+],
+[
+"A.java",
+11,
+39,
+"Class extends @Immutable type A.H<java.util.List<?>>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object e = new H<List<?>>() { final int q; };'?"
+],
+[
+"A.java",
+12,
+54,
+"Class extends @Immutable type A.H<java.util.List<? extends java.lang.Number>>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object f = new H<List<? extends Number>>() { final int q; };'?"
+],
+[
+"A.java",
+13,
+51,
+"Class extends @Immutable type A.H<java.util.Map<java.lang.String,java.lang.String>>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object g = new H<Map<String, String>>() { final int q; };'?"
+],
+[
+"A.java",
+14,
+38,
+"Class extends @Immutable type A.H<java.lang.String>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object h = new H<String>() { final int q; };'?"
+],
+[
+"A.java",
+15,
+37,
+"Class extends @Immutable type A.H<int[]>, but is not immutable: 'H' has non-final field 'q'\n  Did you mean 'Object i = new H<int[]>() { final int q; };'?"
+]
+],
+"probe-method-references": [
+[
+"Refs.java",
+28,
+14,
+"This method reference implements @Immutable interface Fn, but the declaration of type 'Refs' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Refs.java",
+36,
+12,
+"This method reference implements @Immutable interface Fn, but 'List' is mutable"
+],
+[
+"Refs.java",
+38,
+12,
+"This method reference implements @Immutable interface Fn, but the declaration of type 'Refs' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Refs.java",
+39,
+12,
+"This method reference implements @Immutable interface Fn, but 'List' is mutable"
+],
+[
+"Refs.java",
+41,
+12,
+"This method reference implements @Immutable interface Fn, but 'List' is mutable"
+],
+[
+"Refs.java",
+42,
+12,
+"This method reference implements @Immutable interface Fn, but 'ArrayList' is mutable"
+],
+[
+"Refs.java",
+45,
+27,
+"instantiation of 'E' is mutable, 'List' is mutable"
+],
+[
+"Refs.java",
+47,
+27,
+"instantiation of 'E' is mutable, 'List' is mutable"
+],
+[
+"Refs.java",
+49,
+12,
+"This method reference implements @Immutable interface Fn, but arrays are mutable"
+],
+[
+"Refs.java",
+50,
+28,
+"instantiation of 'E' is mutable, the declaration of type 'java.lang.StringBuilder' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p13-C00": [
+[
+"C00.java",
+7,
+19,
+"This anonymous class implements @Immutable interface 'F', but closes over 'later', which is not @Immutable because 'F' has non-final field 'later'"
+],
+[
+"C00.java",
+7,
+60,
+"Class extends @Immutable type C00.F, but is not immutable: 'F' has non-final field 'later'\n  Did you mean 'F a = new F() { public int get() { return later; } final int later; };'?"
+],
+[
+"C00.java",
+10,
+42,
+"Class extends @Immutable type C00.F, but is not immutable: 'F' has non-final field 'y'\n  Did you mean 'F d = new F() { final int x = 1; final int y = x + 1; public int get() { return y; } };'?"
+],
+[
+"C00.java",
+11,
+25,
+"Class extends @Immutable type C00.F, but is not immutable: 'F' has non-final field 'y'\n  Did you mean 'F e = new F() { final int y = 1; public int get() { return 1; } int z = y; };'?"
+],
+[
+"C00.java",
+11,
+67,
+"Class extends @Immutable type C00.F, but is not immutable: 'F' has non-final field 'z'\n  Did you mean 'F e = new F() { int y = 1; public int get() { return 1; } final int z = y; };'?"
+],
+[
+"C00.java",
+13,
+11,
+"This lambda implements @Immutable interface 'F', but closes over 'o', which is not @Immutable because the declaration of type '<anonymous java.lang.Object>' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+15,
+11,
+"This lambda implements @Immutable interface 'F', but closes over 'arr', which is not @Immutable because arrays are mutable"
+],
+[
+"C00.java",
+17,
+19,
+"This anonymous class implements @Immutable interface 'F', but closes over 'items', which is not @Immutable because 'List' is mutable"
+],
+[
+"C00.java",
+18,
+19,
+"This anonymous class implements @Immutable interface 'F', but closes over 'items', which is not @Immutable because 'List' is mutable"
+],
+[
+"C00.java",
+18,
+46,
+"This lambda implements @Immutable interface 'F', but closes over 'items', which is not @Immutable because 'List' is mutable"
+]
+],
+"probe-p15": [],
+"probe-p19": [
+[
+"C00.java",
+7,
+19,
+"Class extends @Immutable type C00.Cont, but is not immutable: 'Mid' extends 'F', 'C00.F' is not a container of 'T'"
+],
+[
+"C00.java",
+11,
+60,
+"type annotated with @Immutable could not be proven immutable: 'AbI' has non-final field 'cnt'\n  Did you mean '@Immutable static abstract class AbI { AbI(int x) {} final int cnt; }'?"
+],
+[
+"C00.java",
+14,
+33,
+"Class extends @Immutable type C00.F<java.lang.String>, but is not immutable: 'Plain' has non-final field 'n'\n  Did you mean 'Plain a = new Plain() { final int n; };'?"
+],
+[
+"C00.java",
+15,
+51,
+"Class extends @Immutable type C00.F<java.util.List<java.lang.String>>, but is not immutable: 'Plain2' has non-final field 'n'\n  Did you mean 'Plain2<String> b = new Plain2<String>() { final int n; };'?"
+],
+[
+"C00.java",
+16,
+51,
+"Class extends @Immutable type C00.F<java.util.List<C00.Mut>>, but is not immutable: 'Plain2' has field 'n' of type 'C00.Mut', the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+17,
+35,
+"This anonymous class implements @Immutable interface 'Cont', but closes over 'mu', which is not @Immutable because the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+18,
+41,
+"This anonymous class implements @Immutable interface 'Cont', but closes over 'mu', which is not @Immutable because the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+18,
+81,
+"Class extends @Immutable type C00.Cont<java.lang.String>, but is not immutable: 'Cont' has field 'x' of type 'C00.Mut', the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+20,
+55,
+"Class extends @Immutable type C00.Mid<C00.Mut,C00.Mut>, but is not immutable: 'Mid' has field 'm' of type 'C00.Mut', the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+23,
+41,
+"This anonymous class implements @Immutable interface 'Cont', but closes over 'items', which is not @Immutable because 'List' is mutable"
+],
+[
+"C00.java",
+24,
+44,
+"Class extends @Immutable type C00.Cont<C00.Mut>, but is not immutable: 'Cont' has field 'z' of type 'C00.Mut', the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C00.java",
+25,
+29,
+"This anonymous class implements @Immutable interface 'F', but closes over 'items', which is not @Immutable because 'List' is mutable"
+],
+[
+"C00.java",
+26,
+38,
+"Class extends @Immutable type C00.F<C00.Mut>, but is not immutable: 'F' has field 'z' of type 'C00.Mut', the declaration of type 'C00.Mut' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C01.java",
+6,
+5,
+"This anonymous class implements @Immutable interface 'F', but closes over 'mm', which is not @Immutable because 'E' has non-final field 'mm'"
+],
+[
+"C01.java",
+7,
+13,
+"Class extends @Immutable type C01.F, but is not immutable: 'B' has non-final field 'k'\n  Did you mean 'B { final int k; public int get() { return k; } },'?"
+],
+[
+"C01.java",
+9,
+18,
+"Class extends @Immutable type C01.F, but is not immutable: 'E' has non-final field 'mm'\n  Did you mean 'final List<String> mm = null;'?"
+],
+[
+"C01.java",
+11,
+33,
+"Class extends @Immutable type C01.F, but is not immutable: 'E2' has non-final field 'cnt'\n  Did you mean 'enum E2 implements F { X; final int cnt; public int get() { return cnt; } }'?"
+],
+[
+"C01.java",
+15,
+40,
+"Class extends @Immutable type C01.F, but is not immutable: 'F' has non-final field 'a'\n  Did you mean 'static final F CONST = new F() { final int a; public int get() { return a; } };'?"
+],
+[
+"C01.java",
+16,
+56,
+"This anonymous class implements @Immutable interface 'F', but closes over 'l', which is not @Immutable because 'List' is mutable"
+]
+],
+"probe-p23": [
+[
+"C00.java",
+10,
+13,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+11,
+13,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'dm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+13,
+21,
+"This anonymous class implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+14,
+21,
+"This anonymous class implements @Immutable interface 'F', but accesses instance method(s) 'dm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+16,
+21,
+"This anonymous class implements @Immutable interface 'F', but accesses instance method(s) 'outerOnly' on 'C00' which is not @Immutable."
+],
+[
+"C00.java",
+17,
+13,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+17,
+27,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+18,
+21,
+"This anonymous class implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+18,
+48,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'pm' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+21,
+13,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'toString' on 'Outer2' which is not @Immutable."
+],
+[
+"C00.java",
+25,
+13,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'outerOnly' on 'C00' which is not @Immutable."
+],
+[
+"C00.java",
+32,
+21,
+"This lambda implements @Immutable interface 'F', but accesses instance method(s) 'gen' on 'C00' which is not @Immutable."
+],
+[
+"C00.java",
+32,
+41,
+"This lambda implements @Immutable interface 'F', but closes over 'this', which is not @Immutable because 'C00' has field 'this' of type 'C00', the declaration of type 'C00' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p31": [
+[
+"C00.java",
+6,
+21,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"C01.java",
+6,
+24,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"C02.java",
+6,
+29,
+"instantiation of 'T' is mutable, 'List' is mutable"
+]
+],
+"probe-p32-C05": [
+[
+"C05.java",
+12,
+67,
+"This lambda implements @Immutable interface 'F', but closes over 'x', which is not @Immutable because the declaration of type '<anonymous C05.Gx<java.lang.String>>' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p34-C01": [
+[
+"C01.java",
+13,
+70,
+"This lambda implements @Immutable interface 'F', but closes over 'x', which is not @Immutable because the declaration of type 'java.lang.Object&java.io.Serializable&java.lang.Comparable<? extends java.lang.Object&java.io.Serializable&java.lang.Comparable<?>&java.lang.constant.Constable&java.lang.constant.ConstantDesc>&java.lang.constant.Constable&java.lang.constant.ConstantDesc' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p34-C02": [
+[
+"C02.java",
+13,
+113,
+"This lambda implements @Immutable interface 'F', but closes over 'x', which is not @Immutable because the declaration of type 'java.util.AbstractList<java.lang.String>&java.io.Serializable&java.lang.Cloneable' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p5-C03": [
+[
+"C03.java",
+8,
+11,
+"This lambda implements @Immutable interface 'F', but closes over 'mm', which is not @Immutable because 'E' has non-final field 'mm'"
+],
+[
+"C03.java",
+12,
+29,
+"This lambda implements @Immutable interface 'Fn', but closes over 'items', which is not @Immutable because 'C03' has non-final field 'items'"
+],
+[
+"C03.java",
+14,
+29,
+"This method reference implements @Immutable interface Fn, but 'List' is mutable"
+],
+[
+"C03.java",
+17,
+28,
+"This method reference implements @Immutable interface Fn, but the declaration of type 'C03' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"C03.java",
+19,
+27,
+"This method reference implements @Immutable interface Fn, but arrays are mutable"
+],
+[
+"C03.java",
+20,
+28,
+"This method reference implements @Immutable interface Fn, but arrays are mutable"
+],
+[
+"C03.java",
+23,
+29,
+"This method reference implements @Immutable interface Fn, but the declaration of type 'C03' is not annotated with @com.google.errorprone.annotations.Immutable"
+]
+],
+"probe-p6-C07": [
+[
+"C07.java",
+13,
+38,
+"This lambda implements @Immutable interface 'F', but closes over 'items', which is not @Immutable because 'List' is mutable"
+],
+[
+"C07.java",
+15,
+43,
+"This lambda implements @Immutable interface '', but closes over 'items', which is not @Immutable because 'List' is mutable"
+]
+],
+"probe-suppression": [
+[
+"Supp.java",
+28,
+9,
+"type annotated with @Immutable could not be proven immutable: 'Partly' has non-final field 'z'\n  Did you mean 'final int z;'?"
+],
+[
+"Supp.java",
+29,
+24,
+"type annotated with @Immutable could not be proven immutable: 'Partly' has field 'w' of type 'java.util.List<java.lang.String>', 'List' is mutable"
+]
+],
+"rawClass": [],
+"rawImpliesImmutable": [
+[
+"Test.java",
+7,
+23,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'l' of type 'com.google.common.collect.ImmutableList', 'ImmutableList' required instantiation of 'E' with type parameters, but was raw"
+]
+],
+"returnValue_noViolation": [],
+"subtyping": [
+[
+"Test.java",
+15,
+10,
+"Class extends @Immutable type ImmutableInterface, but is not immutable: 'F' has non-final field 'unsafe'\n  Did you mean 'final Object unsafe;'?"
+],
+[
+"Test.java",
+20,
+10,
+"Class extends @Immutable type ImmutableAbstractClass, but is not immutable: 'H' has non-final field 'unsafe'\n  Did you mean 'final Object unsafe;'?"
+]
+],
+"suppressOnField": [],
+"suppressOnOneField": [
+[
+"Test.java",
+9,
+15,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'ys' of type 'int[]', arrays are mutable"
+]
+],
+"switchExpressionsMethodReference_doesNotThrow": [],
+"switchExpressionsResultingInGenericTypes_doesNotThrow": [],
+"switchExpressionsYieldStatementMethodReference_doesNotThrow": [],
+"switchExpressionsYieldStatement_doesNotThrow": [],
+"transitive": [
+[
+"threadsafety/Test.java",
+5,
+14,
+"Class extends @Immutable type threadsafety.I, but is not immutable: 'Test' has non-final field 'x'\n  Did you mean 'public final int x = 0;'?"
+]
+],
+"transitiveSuperSubstitutionImmutable": [],
+"transitiveSuperSubstitutionMutable": [
+[
+"Test.java",
+6,
+1,
+"type annotated with @Immutable could not be proven immutable: 'Test' extends 'MiddleClass', 'MiddleClass' was instantiated with mutable type for 'M', 'List' is mutable"
+]
+],
+"twoFieldsInSource": [
+[
+"Test.java",
+6,
+15,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'xs' of type 'int[]', arrays are mutable"
+],
+[
+"Test.java",
+8,
+15,
+"type annotated with @Immutable could not be proven immutable: 'Test' has field 'ys' of type 'int[]', arrays are mutable"
+]
+],
+"typeParameterExtendsImmutable_noViolation": [],
+"typeParameterExtendsMutable_noViolation": [],
+"typeParameterSuper_noViolation": [],
+"typeParameterWithImmutableBound": [],
+"typecast_noViolation": [],
+"wildcard_noViolation": [],
+"withinMutableClass": [
+[
+"A.java",
+10,
+3,
+"type annotated with @Immutable could not be proven immutable: 'B' has mutable enclosing instance 'A'"
+]
+]
+}

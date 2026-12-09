@@ -197,6 +197,7 @@
   "IdentityHashMapBoxing",
   "IdentityHashMapUsage",
   "IgnoredPureGetter",
+  "Immutable",
   "ImmutableAnnotationChecker",
   "ImmutableEnumChecker",
   "ImmutableSetForContains",

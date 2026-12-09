@@ -586,5 +586,6 @@
  "ReturnsNullCollection",
  "RequireExplicitNullMarking",
  "OptionalEquality",
- "EqualsBrokenForNull"
+ "EqualsBrokenForNull",
+ "Immutable"
 ]
