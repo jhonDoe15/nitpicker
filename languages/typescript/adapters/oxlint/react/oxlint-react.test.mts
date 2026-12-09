@@ -13,13 +13,6 @@ const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-reac
 const adapters = 'src/main/features/profile/adapters';
 const domain = 'src/main/features/profile/domain';
 const ui = 'src/main/features/profile/ui';
-const typedRules = new Set([
-  'nitpicker/no-known-value-widening',
-  'nitpicker/no-union-order-dependence',
-  'nitpicker/no-unknown-in-domain',
-  'nitpicker/react-no-dropped-effect-handle',
-  'react-x/no-leaked-conditional-rendering',
-]);
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -146,24 +139,15 @@ describe('the React rules under the oxlint engine', () => {
     );
   }
 
-  it('send the typed rules to the residual ESLint pass and never crash oxlint', () => {
+  it('run the typed rules on the engine without a residual ESLint pass and never crash oxlint', () => {
     const { results, residualRuns } = run;
 
     expect(
       results.flatMap(({ messages }) => messages.filter(({ ruleId }) => ruleId === undefined)),
     ).toEqual([]);
-    expect(residualRuns).toEqual([
-      {
-        files: [
-          `${adapters}/badge.tsx`,
-          `${adapters}/player.tsx`,
-          `${adapters}/profile.tsx`,
-          `${adapters}/signup.tsx`,
-          `${domain}/required.ts`,
-          `${ui}/banner.ts`,
-        ],
-        rules: [...typedRules].toSorted(),
-      },
+    expect(residualRuns).toEqual([]);
+    expect(findingsOf('react-x/no-leaked-conditional-rendering')).toEqual([
+      `${adapters}/badge.tsx:2`,
     ]);
   });
 
