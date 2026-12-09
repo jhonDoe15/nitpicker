@@ -14,6 +14,7 @@ pub const ACC_SYNCHRONIZED: u16 = 0x0020;
 pub const ACC_NATIVE: u16 = 0x0100;
 
 const GENERATED: &[u8] = b"Llombok/Generated;";
+const MAX_DEPTH: u8 = 64;
 
 /// A load or store of a field in a method's code.
 #[derive(Clone, Debug)]
@@ -419,7 +420,10 @@ fn descriptor_name(descriptor: &str) -> String {
 }
 
 /// Reads an element value; the classes it names go to `refs`.
-fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Value> {
+fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>, depth: u8) -> Option<Value> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
     let tag = reader.u1()?;
     Some(match tag {
         b'B' | b'C' | b'I' | b'S' | b'J' | b'Z' | b'F' | b'D' => {
@@ -440,21 +444,21 @@ fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Opt
             signature_classes(&kind, refs);
             Value::Class(descriptor_name(&kind))
         }
-        b'@' => Value::Annotation(Box::new(annotation(reader, pool, refs)?)),
-        b'[' => Value::Array((0..reader.u2()?).map(|_| element(reader, pool, refs)).collect::<Option<Vec<_>>>()?),
+        b'@' => Value::Annotation(Box::new(annotation(reader, pool, refs, depth + 1)?)),
+        b'[' => Value::Array((0..reader.u2()?).map(|_| element(reader, pool, refs, depth + 1)).collect::<Option<Vec<_>>>()?),
         _ => return None,
     })
 }
 
 /// Reads one annotation: its name with dots and its element values. The classes it names go to `refs`.
-fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Annotation> {
+fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>, depth: u8) -> Option<Annotation> {
     let kind = pool.text(reader.u2()?)?;
     signature_classes(&kind, refs);
     let name = kind.strip_prefix('L').and_then(|inner| inner.strip_suffix(';')).unwrap_or(&kind).replace('/', ".");
     let mut elements = Vec::new();
     for _ in 0..reader.u2()? {
         let key = pool.text(reader.u2()?)?;
-        elements.push((key, element(reader, pool, refs)?));
+        elements.push((key, element(reader, pool, refs, depth)?));
     }
     Some(Annotation { name, elements })
 }
@@ -472,7 +476,7 @@ fn kind_of(annotation: &Annotation) -> Option<i32> {
 fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, values: &mut Vec<Annotation>, refs: &mut BTreeSet<String>, kotlin: &mut Option<i32>) -> Option<bool> {
     let mut found = false;
     for _ in 0..reader.u2()? {
-        let read = annotation(reader, pool, refs)?;
+        let read = annotation(reader, pool, refs, 0)?;
         found |= read.name == "lombok.Generated";
         if read.name == "kotlin.Metadata" {
             *kotlin = kind_of(&read);
@@ -488,7 +492,7 @@ fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, values: &mu
 fn parameter_annotations(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Vec<Vec<Annotation>>> {
     let mut parameters = Vec::new();
     for _ in 0..reader.u1()? {
-        parameters.push((0..reader.u2()?).map(|_| annotation(reader, pool, refs)).collect::<Option<Vec<_>>>()?);
+        parameters.push((0..reader.u2()?).map(|_| annotation(reader, pool, refs, 0)).collect::<Option<Vec<_>>>()?);
     }
     Some(parameters)
 }
@@ -510,7 +514,7 @@ fn type_annotations(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, r
         }
         let path = reader.u1()? as usize;
         reader.skip(path * 2)?;
-        names.push(annotation(reader, pool, refs)?.name);
+        names.push(annotation(reader, pool, refs, 0)?.name);
     }
     Some(())
 }
@@ -796,5 +800,33 @@ fn primitive(letter: char) -> &'static str {
         'F' => "float",
         'D' => "double",
         _ => "void",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nested(levels: usize) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for _ in 0..levels {
+            bytes.extend([0, 1, 0, 1, 0, 2, b'@']);
+        }
+        bytes.extend([0, 1, 0, 1, 0, 2, b's', 0, 3]);
+        bytes
+    }
+
+    fn read(levels: usize) -> Option<Annotation> {
+        let pool = Pool(vec![Constant::Other, Constant::Utf8(b"LA;"), Constant::Utf8(b"v"), Constant::Utf8(b"x")]);
+        let data = nested(levels);
+        annotation(&mut Reader { data: &data, at: 0 }, &pool, &mut BTreeSet::new(), 0)
+    }
+
+    #[test]
+    fn stops_at_annotation_values_nested_too_deep() {
+        assert!(read(MAX_DEPTH as usize).is_some());
+        assert!(read(MAX_DEPTH as usize + 1).is_none());
+        let deep = std::thread::Builder::new().stack_size(1024 * 1024).spawn(|| read(1_000_000).is_none());
+        assert!(deep.expect("thread").join().expect("no overflow"));
     }
 }
