@@ -25,7 +25,8 @@ enum Piped<'v> {
 
 pub struct Rxjs<'e, 's, 'a, 'v> {
     pub env: &'e Env<'s, 'a, 'v>,
-    pub types: &'e RefCell<Types>,
+    /// `None` when the file has no type information.
+    pub types: Option<&'e RefCell<Types>>,
 }
 
 impl<'v> Rxjs<'_, '_, '_, 'v> {
@@ -57,7 +58,7 @@ impl<'v> Rxjs<'_, '_, '_, 'v> {
         if imported { member_name(target) } else { None }
     }
 
-    fn is_selector(&self, node: Node<'v>) -> bool {
+    pub fn is_selector(&self, node: Node<'v>) -> bool {
         let target = skipped(node);
         is_function_node(target) || self.env.resolve_function(Some(target)).is_some()
     }
@@ -78,7 +79,7 @@ impl<'v> Rxjs<'_, '_, '_, 'v> {
     }
 
     fn is_collection(&self, node: Node<'v>) -> bool {
-        let typed = self.types.borrow_mut().reactive_collection(node.start(), node.end());
+        let typed = self.types.and_then(|types| types.borrow_mut().reactive_collection(node.start(), node.end()));
         if let Some(typed) = typed {
             return typed;
         }

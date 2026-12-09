@@ -1,0 +1,1 @@
+async function one(file: string) { return JSON.parse(await readFile(file, "utf8")); } export async function load(options: Options) { return Promise.all(options.files.map(one)); }

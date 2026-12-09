@@ -1,4 +1,5 @@
 //! `repeated-starts.mts`: whether a call runs once for each of many items, in a loop or a fan-out.
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::support::view::Node;
 
@@ -52,6 +53,6 @@ pub fn starts_repeatedly<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
     let (repeated, function) = repeated_in_function(node);
     let Some(function) = function.filter(|_| !repeated) else { return repeated };
     let Some(binding) = function_binding(function) else { return false };
-    let Some(symbol) = binding.name().and_then(|name| env.scopes.variable_by_name(&name, binding.start())) else { return false };
-    env.scopes.references_with_types(symbol).into_iter().any(|reference| repeats_through(reference.identifier))
+    let Some(symbol) = declared_symbol(env.scopes, binding) else { return false };
+    keep_references(env.scopes, symbol, env.scopes.references_with_types(symbol)).into_iter().any(|reference| repeats_through(reference.identifier))
 }

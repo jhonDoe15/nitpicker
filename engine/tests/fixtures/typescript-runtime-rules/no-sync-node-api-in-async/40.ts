@@ -1,0 +1,1 @@
+import { execaSync } from "execa"; export async function run() { return execaSync("ls"); }

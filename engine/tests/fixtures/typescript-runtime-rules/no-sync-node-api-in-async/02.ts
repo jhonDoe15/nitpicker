@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; const config = readFileSync("config.json", "utf8"); export async function handle() { return config; }

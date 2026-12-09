@@ -2,6 +2,7 @@
 //! of `syntax-views.mts`, over the ESTree view.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::support::scope::Reference;
+use crate::typescript::rules::runtime::catch_names::variable_references;
 use oxc_semantic::SymbolId;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -96,7 +97,7 @@ pub fn symbol_references<'v>(env: Env<'_, '_, 'v>, anchor: Node<'v>, symbol: Sym
 
 /// `referencesOf`: the references of the variable a name has at a node, empty when no variable has it.
 pub fn references_of<'v>(env: Env<'_, '_, 'v>, node: Node<'v>, name: &str) -> Vec<Reference<'v>> {
-    env.scopes.variable_by_name(name, node.start()).map(|symbol| symbol_references(env, node, symbol)).unwrap_or_default()
+    env.scopes.variable_by_name(name, node.start()).map(|symbol| variable_references(env, node, symbol)).unwrap_or_default()
 }
 
 /// `wrappedExpression`: what a wrapper of one of the kinds wraps.

@@ -1,6 +1,8 @@
+import { optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
+  ['no-all-or-nothing-batch', {}],
   ['no-buffered-growing-output', {}],
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
@@ -13,6 +15,8 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-release-outside-finally', {}],
   ['no-status-only-spawn-check', {}],
   ['no-stderr-as-failure', {}],
+  ['no-collected-stream-rows', {}],
+  ['no-sync-node-api-in-async', {}],
   ['no-task-outliving-resource', {}],
   ['no-time-only-unique-name', {}],
   ['no-unbatched-heavy-run', {}],
@@ -22,9 +26,16 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-unguarded-registry-delete', {}],
   ['no-use-after-await-when-disposed', {}],
   ['no-utc-date-as-local-date', {}],
+  ['no-wall-clock-elapsed', {}],
   ['no-wrapper-only-timeout', {}],
+  ['promise-wait-deadline', {}],
   ['release-listeners-on-close', {}],
+  ['require-abort-signal-forwarding', {}],
   ['require-go-collector-setting', {}],
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
+  ['require-promise-reject', {}],
+  ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
+  ['unbounded-fan-out', {}],
+  ['unbounded-reactive-fan-out', {}],
 ];

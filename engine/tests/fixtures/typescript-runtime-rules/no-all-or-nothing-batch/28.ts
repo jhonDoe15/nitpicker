@@ -1,0 +1,1 @@
+import YAML from "yaml"; export async function load(files: string[]) { return Promise.all(files.map(async (file) => YAML.parse(file))); }

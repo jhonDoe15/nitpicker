@@ -1,0 +1,2 @@
+import { forkJoin, from, merge, combineLatest, zip, of, mergeMap, mergeAll, concatMap, bufferCount, toArray, map, defer, flatMap } from "rxjs";
+const selector = (id, response) => [id, response]; from(ids).pipe(mergeMap((id) => from(fetch(id)), selector, 4));

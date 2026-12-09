@@ -1,5 +1,6 @@
 //! `no-child-wait-after-local-work`: waiting on a child process after in-process work it does not depend on. Ported
 //! from `no-child-wait-after-local-work.mts`.
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use super::child_steps::{step_call, ChildStarter};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
@@ -72,8 +73,8 @@ impl<'v> Scan<'_, '_, 'v> {
             return Rc::clone(found);
         }
         let name = id.name().unwrap_or_default();
-        let symbol = self.env.scopes.variable_by_name(&name, id.start());
-        let direct = symbol.map(|symbol| self.env.scopes.references(symbol)).unwrap_or_default();
+        let symbol = declared_symbol(self.env.scopes, id);
+        let direct = symbol.map(|symbol| keep_references(self.env.scopes, symbol, self.env.scopes.references(symbol))).unwrap_or_default();
         let typed = symbol.and_then(|symbol| self.type_reads.get(&symbol)).into_iter().flatten().copied();
         let found: Vec<Node<'v>> = direct
             .into_iter()

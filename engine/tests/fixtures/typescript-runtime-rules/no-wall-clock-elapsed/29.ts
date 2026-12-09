@@ -1,0 +1,1 @@
+async function f(held) { const from = Date.now(); await held; const ms = Date.now() - from; return ms < tapLimit; }

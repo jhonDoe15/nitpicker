@@ -1,0 +1,1 @@
+export async function load(dir: string) { const names = await readdir(dir); return Promise.all(names.map(async (name) => parse(await readFile(name, "utf8")))); }

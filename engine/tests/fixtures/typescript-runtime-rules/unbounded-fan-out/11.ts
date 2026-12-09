@@ -1,0 +1,1 @@
+await Promise.all(Object.keys({ a: 1, b: 2 }).map((key) => fetch(key)));

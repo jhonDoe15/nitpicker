@@ -1,0 +1,1 @@
+await Promise.all(pages.map(async (page) => Promise.all(page.urls.map((url) => fetch(url)))));

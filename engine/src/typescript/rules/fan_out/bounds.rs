@@ -2,7 +2,7 @@
 //! received or created outside the function, and whether a function acquires one.
 use super::origins::{Origin, Origins};
 use super::resolve::{Env, member_name, name_of, path_up, skipped};
-use super::specs::limiter_spec;
+use super::specs::{has_property, limiter_spec};
 use super::io::Invocation;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
@@ -102,5 +102,17 @@ impl<'s, 'a, 'v> Bounds<'s, 'a, 'v> {
             let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
             callee.is_some_and(|callee| member_name(callee).is_some_and(|name| ACQUIRES.contains(&name.as_str())) && self.limiter_at(callee, function))
         })
+    }
+
+    /// `isUnboundedPMap`: a call of the default import of `p-map` whose options set no concurrency.
+    pub fn is_unbounded_pmap(&self, call: Node<'v>) -> bool {
+        let Some(callee) = call.node("callee").map(skipped).filter(|callee| callee.is("Identifier")) else { return false };
+        let Some(name) = callee.name() else { return false };
+        let imported = self.origins.module_ref(callee, &name).is_some_and(|found| found.source == "p-map" && found.imported.as_deref() == Some("default"));
+        let options = call.nodes("arguments").get(2).copied().map(skipped);
+        let open = options.is_none_or(|options| {
+            options.is("ObjectExpression") && options.nodes("properties").iter().all(|property| property.is("Property")) && !has_property(Some(options), "concurrency")
+        });
+        imported && open
     }
 }

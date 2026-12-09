@@ -1,0 +1,1 @@
+import renamed from "p-limit"; const gate = renamed(3); await Promise.all(urls.map((url) => gate(() => fetch(url))));

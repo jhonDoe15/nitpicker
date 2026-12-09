@@ -1,0 +1,1 @@
+export const get = (url) => Promise.race([fetch(url, { signal: AbortSignal.timeout(10) }), new Promise((_, reject) => setTimeout(reject, 10))]);

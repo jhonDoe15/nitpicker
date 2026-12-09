@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function load(path) { return fs.promises.readFile(path, "utf8"); }

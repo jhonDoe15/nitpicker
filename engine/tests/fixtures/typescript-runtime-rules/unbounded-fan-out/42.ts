@@ -1,0 +1,1 @@
+import pLimit from "p-limit"; const limit = pLimit(Infinity); await Promise.all(urls.map((url) => limit(() => 1)));

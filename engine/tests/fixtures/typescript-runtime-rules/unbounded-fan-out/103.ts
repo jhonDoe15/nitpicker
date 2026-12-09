@@ -1,0 +1,1 @@
+import PQueue from "p-queue"; const queue = new PQueue(); await Promise.all(urls.map((url) => queue.add(() => fetch(url))));

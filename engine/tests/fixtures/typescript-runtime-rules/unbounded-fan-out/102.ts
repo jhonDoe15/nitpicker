@@ -1,0 +1,1 @@
+import pLimit from "p-limit"; const limit = pLimit(8); await Promise.all(urls.map((url) => fetch(url)));

@@ -1,0 +1,1 @@
+import * as web from "got"; await Promise.all(urls.map((url) => web.default(url)));

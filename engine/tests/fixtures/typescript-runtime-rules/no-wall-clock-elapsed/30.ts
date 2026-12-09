@@ -1,0 +1,1 @@
+async function wait(done, timeout) { const start = Date.now(); while (!done()) { if (Date.now() - start > timeout) { throw new Error("timeout"); } await tick(); } }

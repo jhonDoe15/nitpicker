@@ -1,0 +1,1 @@
+export function read(req, signal) { return new Promise((resolve, reject) => { req.on("end", resolve); req.on("error", reject); }); }

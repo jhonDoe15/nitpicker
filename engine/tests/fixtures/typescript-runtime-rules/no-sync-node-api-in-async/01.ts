@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; export const load = (path) => readFileSync(path, "utf8");

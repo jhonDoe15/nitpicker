@@ -1,0 +1,1 @@
+import type { AxiosInstance } from "axios"; export function all(api: AxiosInstance, ids: string[]) { return Promise.all(ids.map((id) => api.get(id))); }

@@ -1,0 +1,1 @@
+async function f(repo) { const batch = []; for await (const a of repo.streamAssets()) { batch.push(a); if (batch.length >= 500) { await queue(batch); batch.length = 0; } } await queue(batch); }
