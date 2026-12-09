@@ -362,7 +362,7 @@ the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules 
 `ddd-foreign-entity` and `ddd-value-object-reference` (`ddd.rs`); and `contract-infrastructure-type` (`contracts/`),
 which also runs without Spring; the test rules (`tests.rs`); and the request rules `spring-typed-request-field` and
 `spring-unmapped-exception` (`web/`). The request rules read method code the way ArchUnit records it through ASM
-(`web/bytecode/`): try blocks with a catch, lambda bodies counted for the method that creates them, and the lines of
+(`web/bytecode/`, over the shared reader of `src/java/bytecode/`): try blocks with a catch, lambda bodies counted for the method that creates them, and the lines of
 directly thrown constructor calls. When one exception is reachable along two call paths of the same length, ArchUnit
 reports the path it meets first in hash-set order; the engine follows the code order. `spring-scope-capture`
 (`beans/`) finds a singleton bean that has a request, session, websocket, step or job scoped bean injected without a
@@ -390,8 +390,8 @@ name; the engine reads only what the annotated class file writes.
 ## Class files with method bodies (`src/java/bytecode/`)
 
 The effects analysis and the Spring request-state rule read compiled code through ASM's tree API and its frame
-analyser (issue #2429, #2428). `src/java/bytecode/` gives the engine the same view without a JVM. Nothing uses it
-yet; it is the base those ports build on.
+analyser (issue #2429, #2428). `src/java/bytecode/` gives the engine the same view without a JVM. The Spring request
+rules (`spring_arch/web/bytecode/`) read method code through it; it is the base the other ports build on.
 
 - `class.rs`, `annotations.rs`, `pool.rs`: `ClassFile::read(bytes, options)` is `new ClassReader(bytes).accept(node,
   flags)`: header, `SourceFile`, `SourceDebugExtension`, `InnerClasses`, `EnclosingMethod`, fields and methods with
