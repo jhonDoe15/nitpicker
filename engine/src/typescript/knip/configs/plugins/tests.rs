@@ -109,7 +109,7 @@ fn leaves_steps_knip_would_throw_on_or_cannot_place_to_knip() {
         "      - uses: [actions/checkout@v4]\n",
         "      - working-directory: 3\n",
         "      - run: echo $(a $(b))\n",
-        "      - run: if true; then node x.js; fi\n",
+        "      - run: case x in a) node x.js;; esac\n",
     ];
     for (index, step) in steps.iter().enumerate() {
         let workflow = format!("jobs:\n  a:\n    steps:\n{}", step.replace("      - null\n", ""));

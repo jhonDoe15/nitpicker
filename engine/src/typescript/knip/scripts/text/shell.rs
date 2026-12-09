@@ -1,10 +1,10 @@
-//! The part of shell syntax this port reads exactly as knip's shell parser (unbash) does: simple commands of plain,
-//! single-quoted and double-quoted words with leading `NAME=value` assignments and `>`, `>>`, `<` file redirections
-//! (which knip ignores), joined by `&&`, `||`, `|`, `;` and line breaks, with comments and line continuations.
-//! Parameters, GitHub Actions expressions and simple command substitutions stay as written in a word's value; the
-//! substituted scripts are kept with the word, as knip reads them after the commands. Everything else (other
-//! expansions, escapes, other redirections, groups, compound commands, background jobs, reserved words in command
-//! position) is refused, so the caller leaves the script to knip.
+//! The words of the shell syntax this port reads exactly as knip's shell parser (unbash) does: plain, single-quoted
+//! and double-quoted words, the bare words `[`, `]`, `[[` and `]]`, `>`, `>>`, `<` file redirections (which knip
+//! ignores) and the operators `&&`, `||`, `|`, `;` and line breaks, with comments and line continuations; and simple
+//! commands of those words with leading `NAME=value` assignments. Parameters, GitHub Actions expressions and simple
+//! command substitutions stay as written in a word's value; the substituted scripts are kept with the word, as knip
+//! reads them after the commands. Everything else (other expansions, escapes, other redirections, background jobs)
+//! is refused, so the caller leaves the script to knip.
 
 #[derive(Clone)]
 pub struct Word {
@@ -24,7 +24,7 @@ pub struct Command {
     pub suffix: Vec<Word>,
 }
 
-enum Token {
+pub(super) enum Token {
     Word(Word),
     Operator(&'static str),
     Redirect,
@@ -35,48 +35,9 @@ const RESERVED: [&str; 22] = [
     "select", "time", "coproc", "!", "{", "}", "[[", "]]",
 ];
 
-/// The commands of `script` in the order knip walks them, or `None` when the script is outside the supported syntax.
-/// Line breaks separate commands like `;` and continue a command after `&&`, `||` and `|`.
-pub fn parse(script: &str) -> Option<Vec<Command>> {
-    let tokens = tokens(script)?;
-    let mut commands = Vec::new();
-    let mut index = 0;
-    let mut expect_command = false;
-    while index < tokens.len() {
-        match &tokens[index] {
-            Token::Operator("\n") => index += 1,
-            Token::Operator(_) => return None,
-            Token::Word(_) | Token::Redirect => {
-                let (command, next) = command(&tokens, index)?;
-                commands.push(command);
-                index = next;
-                expect_command = false;
-                match tokens.get(index) {
-                    Some(Token::Operator(";")) => {
-                        index += 1;
-                        if let Some(Token::Operator(operator)) = tokens.get(index)
-                            && *operator != "\n"
-                        {
-                            return None;
-                        }
-                    }
-                    Some(Token::Operator("\n")) | None => {}
-                    Some(Token::Operator(_)) => {
-                        expect_command = true;
-                        index += 1;
-                        while let Some(Token::Operator("\n")) = tokens.get(index) {
-                            index += 1;
-                        }
-                    }
-                    Some(_) => return None,
-                }
-            }
-        }
-    }
-    if expect_command { None } else { Some(commands) }
-}
-
-fn command(tokens: &[Token], start: usize) -> Option<(Command, usize)> {
+/// The simple command starting at `tokens[start]` and the index after it; `None` when a reserved word stands where
+/// its name would be.
+pub(super) fn simple_command(tokens: &[Token], start: usize) -> Option<(Command, usize)> {
     let mut command = Command { name: None, prefix: Vec::new(), suffix: Vec::new() };
     let mut index = start;
     loop {
@@ -109,13 +70,13 @@ fn command(tokens: &[Token], start: usize) -> Option<(Command, usize)> {
     Some((command, index))
 }
 
-fn is_name(text: &str) -> bool {
+pub(super) fn is_name(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-fn tokens(script: &str) -> Option<Vec<Token>> {
+pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
     if script.contains(['\u{2028}', '\u{2029}', '\u{feff}']) {
         return None;
     }
@@ -165,6 +126,16 @@ fn tokens(script: &str) -> Option<Vec<Token>> {
                 index += 1;
             }
             '&' | '|' | ';' => return None,
+            '[' | ']' => {
+                let length = chars[index..].iter().take_while(|&&other| other == c).count();
+                let after = chars.get(index + length).copied();
+                if length > 2 || after.is_some_and(|c| !matches!(c, ' ' | '\t' | '\n' | '&' | '|' | ';')) {
+                    return None;
+                }
+                let text: String = chars[index..index + length].iter().collect();
+                tokens.push(Token::Word(Word { value: text.clone(), text, scripts: Vec::new() }));
+                index += length;
+            }
             _ => {
                 let (word, next) = word(&chars, index)?;
                 tokens.push(Token::Word(word));

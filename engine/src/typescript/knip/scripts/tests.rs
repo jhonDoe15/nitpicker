@@ -67,7 +67,7 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
         json!({
             "a": "echo ${HOME:-x}",
             "b": "vite & tsc",
-            "c": "if true; then x; fi",
+            "c": "case x in a) y;; esac",
             "d": "(cd x && y)",
             "e": "a\\\nb",
             "f": 5,
@@ -221,4 +221,55 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     ] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
+    let nested = |depth: usize| format!("{}b{}", "if a; then ".repeat(depth), "; fi".repeat(depth));
+    assert_eq!(scripts(json!({ "a": nested(64) }), false)["pending"], json!([]));
+    assert_eq!(scripts(json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
+}
+
+#[test]
+fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
+    let script = concat!(
+        "if [ -f a ] && ! tsc -p a.json; then\n  vite build\n",
+        "elif [[ -n \"$CI\" && ! -d dist ]]; then eslint $(tsx gen.ts)\nelse jest; fi > log\n",
+        "for f in $(rimraf x) *.js; do node \"$f\" b.js; done\n",
+        "cat list | while read -r f; do prettier \"$f\"; done\nuntil ! mocha; do sleep 1; done",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"tsc\"",
+            "binary:\"vite\"",
+            "binary:\"eslint\"",
+            "binary:\"jest\"",
+            "binary:\"node\"",
+            "entry:\"$f\"",
+            "binary:\"cat\"",
+            "binary:\"read\"",
+            "binary:\"prettier\"",
+            "binary:\"mocha\"",
+            "binary:\"sleep\"",
+            "binary:\"tsx\"",
+            "deferResolveEntry:\"gen.ts\"",
+        ]
+    );
+    for refused in [
+        "if a; then b; fi c",
+        "if a; then fi",
+        "if a then b; fi",
+        "for 1 in a; do b; done",
+        "while a; do b; done fi",
+        "a | ! b",
+        "[[ a b ]] && c",
+        "[[ $x =~ ^v ]] && c",
+        "[[ -f ]]",
+        "[[ ! ]]",
+        "[[ a ]]x",
+    ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+    let nested = |depth: usize| format!("{}b{}", "if a; then ".repeat(depth), "; fi".repeat(depth));
+    assert_eq!(scripts(json!({ "a": nested(64) }), false)["pending"], json!([]));
+    assert_eq!(scripts(json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
 }
