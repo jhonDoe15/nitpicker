@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(a, o) { const program = ts.createProgram(a, o); return program.getSourceFiles().length; }

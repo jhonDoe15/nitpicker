@@ -1,0 +1,1 @@
+const OPTIONS = { dateStyle: "short" } as const; const day = new Intl.DateTimeFormat("en-GB", OPTIONS); export function show(date: Date) { return day.format(date); }

@@ -1,0 +1,1 @@
+const cache = new Map<string, Intl.NumberFormat>(); export function warm() { cache.set("en", new Intl.NumberFormat("en")); }

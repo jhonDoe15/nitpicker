@@ -1,0 +1,1 @@
+export function f(r) { let line; while ((line = r.next()) !== null) { const c = new LineCache(line); c.run(); } }

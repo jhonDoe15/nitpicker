@@ -1,0 +1,1 @@
+const tokensByFile = new Map(); export function lintAll(files) { for (const file of files) { tokensByFile.set(file.path, tokenize(file.text)); lint(file, tokensByFile.get(file.path)); } } export const lookup = (p) => tokensByFile.get(p);

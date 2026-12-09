@@ -1,0 +1,1 @@
+export function index(files) { const byPath = new Map(); for (const file of files) { byPath.set(file.path, file); use(byPath.get(file.path)); } return byPath; }

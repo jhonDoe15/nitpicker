@@ -1,0 +1,1 @@
+export function show(value: number) { try { return String(value); } finally { new Intl.Collator("de").compare("a", "b"); } }
