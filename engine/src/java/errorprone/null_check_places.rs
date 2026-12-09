@@ -22,7 +22,7 @@ thread_local! {
     static PARSED: RefCell<Vec<(String, Rc<(SourceFile, FileScope)>)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn parsed(path: &str) -> Option<Rc<(SourceFile, FileScope)>> {
+pub(super) fn parsed(path: &str) -> Option<Rc<(SourceFile, FileScope)>> {
     let kept = PARSED.with(|kept| kept.borrow().iter().find(|(known, _)| known == path).map(|(_, parsed)| parsed.clone()));
     if kept.is_some() {
         return kept;

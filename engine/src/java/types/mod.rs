@@ -11,7 +11,8 @@ pub(crate) mod jimage;
 pub mod model;
 pub mod project;
 pub mod scope;
-mod super_wildcards;
+pub mod super_wildcards;
+pub mod wildcard_names;
 pub mod lombok;
 pub mod typemarks;
 #[cfg(test)]

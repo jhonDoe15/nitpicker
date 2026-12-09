@@ -9,12 +9,12 @@ use super::model::Type;
 use super::scope::{FileScope, Resolver};
 use crate::engine::source::{SourceFile, named_children, walk};
 use rayon::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 /// A type parameter as a signature writes it: its name and its bounds, the class bound first, each as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct TypeParameter {
+pub struct TypeParameter {
     pub name: String,
     pub bounds: Vec<String>,
 }
@@ -202,20 +202,39 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
     )
 }
 
-/// The sites of a class file; `None` entries are signatures that could not be read, which no rule can call safe.
-/// A class whose bytes hold no `-L`, `-T` or `-[` has no site and is not parsed.
-pub(super) fn class_file_sites(bytes: &[u8]) -> Vec<Option<Site>> {
+/// A site with the member whose signature holds it: its name (the class's for a class signature), what it is, and
+/// whether its class is an interface.
+pub(super) struct Placed {
+    pub site: Site,
+    pub member: String,
+    pub kind: Member,
+    pub interface: bool,
+}
+
+/// The sites of a class file with their members; `None` entries are signatures that could not be read, which no rule
+/// can call safe. A class whose bytes hold no `-L`, `-T` or `-[` has no site and is not parsed.
+pub(super) fn class_file_placed(bytes: &[u8]) -> Vec<Option<Placed>> {
     if !bytes.windows(2).any(|pair| pair[0] == b'-' && matches!(pair[1], b'L' | b'T' | b'[')) {
         return Vec::new();
     }
     let Some(read) = classfile::signatures(bytes) else { return vec![None] };
     read.signatures
         .iter()
-        .flat_map(|(member, signature)| match signature_sites(*member, signature, &read.name) {
-            Some(found) => found.into_iter().map(Some).collect(),
+        .zip(&read.members)
+        .flat_map(|((kind, signature), member)| match signature_sites(*kind, signature, &read.name) {
+            Some(found) => found
+                .into_iter()
+                .map(|site| Some(Placed { site, member: member.clone(), kind: *kind, interface: read.interface }))
+                .collect(),
             None => vec![None],
         })
         .collect()
+}
+
+/// The sites of a class file; `None` entries are signatures that could not be read.
+#[cfg(test)]
+pub(super) fn class_file_sites(bytes: &[u8]) -> Vec<Option<Site>> {
+    class_file_placed(bytes).into_iter().map(|placed| placed.map(|placed| placed.site)).collect()
 }
 
 /// Whether a class is a source class of the run, a class file, or not known to javac at all.
@@ -372,11 +391,32 @@ impl Classes for Indexed<'_> {
     }
 }
 
-/// Whether some `? super` argument in any class file of the run, the JDK's included, is unsafe.
-pub(super) fn class_files_unsafe(index: &TypeIndex) -> bool {
-    let sites = index.scan_class_files(class_file_sites);
+/// The simple names through which an unsafe `? super` argument of a class file, the JDK's included, reaches a source
+/// file: the field or method whose signature holds it, or the class for a constructor. `None` when a site cannot be
+/// read, or sits where no name leads to it: in a class signature (its members inherit it) or in a method of an
+/// interface (a lambda implements it unnamed). An empty set: every site is safe.
+pub(super) fn class_file_names(index: &TypeIndex) -> Option<HashSet<String>> {
+    let placed = index.scan_class_files(class_file_placed);
     let classes = Indexed::new(index);
-    sites.iter().any(|site| !site.as_ref().is_some_and(|site| site_is_safe(site, &classes)))
+    let mut names = HashSet::new();
+    for found in placed {
+        let found = found?;
+        if site_is_safe(&found.site, &classes) {
+            continue;
+        }
+        match found.kind {
+            Member::Class => return None,
+            Member::Method if found.interface => return None,
+            Member::Method if found.member == "<init>" => {
+                let simple = found.site.owner.rsplit(['/', '$']).next().unwrap_or_default();
+                names.insert(simple.to_string());
+            }
+            _ => {
+                names.insert(found.member);
+            }
+        }
+    }
+    Some(names)
 }
 
 /// The position of a type argument among the arguments of its list, comments not counted.
@@ -394,27 +434,92 @@ fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitte
     written_is_safe(&name, position, classes)
 }
 
+/// Whether a written node is a `? super` wildcard.
+pub fn super_wildcard(node: tree_sitter::Node) -> bool {
+    node.kind() == "wildcard" && crate::engine::source::children(node).iter().any(|part| part.kind() == "super")
+}
+
+/// Whether every unicode escape of a file decodes to a character outside ASCII and sits in a string, character or
+/// comment, where it cannot spell a keyword, a name or a delimiter. Other escapes can change how javac reads the file.
+pub fn harmless_escapes(file: &SourceFile) -> bool {
+    let bytes = file.text.as_bytes();
+    let root = file.tree.root_node();
+    let mut at = 0;
+    while let Some(found) = file.text[at..].find("\\u") {
+        let start = at + found;
+        at = start + 2;
+        let slashes = bytes[..start].iter().rev().take_while(|byte| **byte == b'\\').count();
+        if slashes % 2 == 1 {
+            continue;
+        }
+        let mut digits = start + 2;
+        while bytes.get(digits) == Some(&b'u') {
+            digits += 1;
+        }
+        let Some(code) = file.text.get(digits..digits + 4).and_then(|hex| u32::from_str_radix(hex, 16).ok()) else { return false };
+        if code < 0x80 {
+            return false;
+        }
+        let Some(holder) = root.descendant_for_byte_range(start, digits + 4) else { return false };
+        let inside = |node: tree_sitter::Node| {
+            matches!(node.kind(), "string_literal" | "character_literal" | "line_comment" | "block_comment" | "text_block" | "string_fragment" | "multiline_string_fragment")
+        };
+        if !inside(holder) && crate::engine::source::ancestor(holder, &["string_literal", "character_literal", "text_block"]).is_none() {
+            return false;
+        }
+    }
+    true
+}
+
+/// The `? super` wildcards written in a file that `wildcard_is_safe` cannot clear.
+pub(super) fn unsafe_sites<'t>(file: &'t SourceFile, scope: &FileScope, index: &TypeIndex, classes: &Indexed) -> Vec<tree_sitter::Node<'t>> {
+    let mut found = Vec::new();
+    if !file.text.contains("super") {
+        return found;
+    }
+    let resolver = Resolver::new(index, file, scope);
+    walk(file.tree.root_node(), |node| {
+        if super_wildcard(node) && !wildcard_is_safe(&resolver, classes, node) {
+            found.push(node);
+        }
+    });
+    found
+}
+
 /// Whether a `? super` wildcard written in the sources is unsafe. A unicode escape can spell `super`, so a file with
-/// one counts as unsafe. The sources are the outlines the project is built from, which keep the method bodies that
-/// hold a `? super` wildcard or an escape.
+/// one that is not plainly harmless counts as unsafe. The sources are the outlines the project is built from, which keep
+/// the method bodies that hold a `? super` wildcard or an escape.
 pub(super) fn sources_unsafe(files: &[SourceFile], scopes: &[FileScope], index: &TypeIndex) -> bool {
     let classes = Indexed::new(index);
     files.par_iter().zip(scopes).any(|(file, scope)| {
-        if file.text.contains("\\u") {
-            return true;
-        }
-        if !file.text.contains("super") {
-            return false;
-        }
-        let resolver = Resolver::new(index, file, scope);
-        let mut unsafe_found = false;
-        walk(file.tree.root_node(), |node| {
-            if node.kind() == "wildcard" && crate::engine::source::children(node).iter().any(|part| part.kind() == "super") {
-                unsafe_found |= !wildcard_is_safe(&resolver, &classes, node);
-            }
-        });
-        unsafe_found
+        (file.text.contains("\\u") && !harmless_escapes(file) && super::wildcard_names::spells_wildcard(&super::wildcard_names::decoded(&file.text))) || !unsafe_sites(file, scope, index, &classes).is_empty()
     })
+}
+
+/// Whether `? super` wildcards written in a source file can break the bound they fill, and the type parameters of
+/// class files, read once per class.
+pub struct WrittenSafety<'a>(Indexed<'a>);
+
+impl<'a> WrittenSafety<'a> {
+    pub fn new(index: &'a TypeIndex) -> WrittenSafety<'a> {
+        WrittenSafety(Indexed::new(index))
+    }
+
+    /// Whether the wildcard fills a parameter bounded by `Object` only, of a class file's class.
+    pub fn safe(&self, resolver: &Resolver, wildcard: tree_sitter::Node) -> bool {
+        wildcard_is_safe(resolver, &self.0, wildcard)
+    }
+
+    /// The type parameters of a class file's class, each bound as its signature writes it.
+    pub fn class_file_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>> {
+        self.0.type_parameters(name)
+    }
+
+    /// The generic signatures of a class file's methods of that name.
+    pub fn method_signatures(&self, class: &str, method: &str) -> Option<Vec<String>> {
+        let read = classfile::signatures(&self.0.index.class_bytes(class)?)?;
+        Some(read.signatures.iter().zip(&read.members).filter(|((kind, _), name)| *kind == Member::Method && *name == method).map(|((_, text), _)| text.clone()).collect())
+    }
 }
 
 #[cfg(test)]
@@ -586,6 +691,7 @@ mod tests {
     fn the_source_walk_keeps_class_file_sites_with_unbounded_parameters_off() {
         assert!(!built("import java.util.Comparator;\nclass A<T> { Comparator<? super T> c; void m(java.util.List<? super Integer> l) {} }\n").index.source_super_wildcards);
         assert!(!built("class A { int none; }\n").index.source_super_wildcards);
+        assert!(!built("class A { String s = \"\\u0073\"; }\n").index.source_super_wildcards);
     }
 
     #[test]
@@ -596,7 +702,7 @@ mod tests {
             "class A { void m() { Object o = (Box<? super Integer>) null; } }\nclass Box<T extends Number> {}\n",
             "class A { void m(java.util.List<? super Integer> l) { Gone<? super Integer> g = null; } }\n",
             "class A { void m() { this.<? super Integer>id(); } }\n",
-            "class A { String s = \"\\u0073\"; }\n",
+            "class A<U> { java.util.List<\\u003f super U> l; }\n",
         ] {
             assert!(built(text).index.source_super_wildcards, "{text}");
         }
