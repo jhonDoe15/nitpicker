@@ -1,7 +1,7 @@
 //! The part of a knip run that comes from its plugins, for one workspace, so dead-code checks can start from the
 //! engine's import graph: which plugins knip enables and the entry and config files they add. knip is ISC licensed;
 //! `plugins.json` is generated from its plugins and the logic follows its `WorkspaceWorker`.
-mod configs;
+pub mod configs;
 mod enable;
 mod follow;
 mod glob;
