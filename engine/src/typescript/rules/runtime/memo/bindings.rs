@@ -1,4 +1,5 @@
 //! `cache-bindings.mts` (first half): the assignments that cache a value and the guards that make them a cache.
+use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::runtime::lifecycles::close::unwrap_expression;
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
@@ -20,11 +21,23 @@ fn is_this_field(expression: Node) -> bool {
 
 fn outlives_call(scopes: &Scopes, identifier: Node, assignment: Node) -> bool {
     let Some(name) = identifier.name() else { return false };
-    let Some(variable) = scopes.find_by_name(&name, assignment) else { return false };
+    let function = assignment.ancestors().find(|node| is_function(*node));
+    let Some(variable) = scopes.find_by_name(&name, assignment) else { return implicit_outlives(identifier, &name, function) };
     let declared = scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Variable);
     let Some((kind, block)) = scopes.scope_of(variable) else { return false };
     let long = matches!(kind, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global);
-    declared && long && Some(block) != assignment.ancestors().find(|node| is_function(*node))
+    declared && long && Some(block) != function
+}
+
+/// A variable no declaration in the file makes, which has no definitions: `arguments` of the nearest function that
+/// is not an arrow, or a built-in global of the program.
+fn implicit_outlives(identifier: Node, name: &str, function: Option<Node>) -> bool {
+    let block = if name == "arguments" {
+        arguments_owner(identifier)
+    } else {
+        is_built_in(name).then(|| identifier.ancestors().find(|ancestor| ancestor.is("Program"))).flatten()
+    };
+    block.is_some() && block != function
 }
 
 /// `cacheBinding`.
