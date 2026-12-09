@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isPlainObject } from '../../shared/values/readers.mts';
 
 type Enabler = string | { readonly regex: string; readonly flags: string };
 
@@ -52,7 +53,7 @@ function probedNames(isEnabled: unknown): string[] {
     *[Symbol.iterator]() {},
   };
   if (typeof isEnabled === 'function') {
-    isEnabled({ dependencies, manifest: {}, cwd: '', config: {} });
+    Reflect.apply(isEnabled, undefined, [{ dependencies, manifest: {}, cwd: '', config: {} }]);
   }
   return names;
 }
@@ -85,7 +86,8 @@ function rowOf(name: string, plugin: KnipPlugin): PluginRow {
   return {
     name,
     title: String(plugin['title']),
-    enablers: enable === 'dependencies' ? dependencyEnablers(plugin) : enablersOf(plugin['enablers']),
+    enablers:
+      enable === 'dependencies' ? dependencyEnablers(plugin) : enablersOf(plugin['enablers']),
     enable,
     config: configOf(plugin['config']),
     entry: textsOf(plugin['entry']),
@@ -101,9 +103,17 @@ function rowOf(name: string, plugin: KnipPlugin): PluginRow {
 
 export async function pluginTable(): Promise<PluginRow[]> {
   const knipMain = createRequire(import.meta.url).resolve('knip');
-  const pluginsModule = pathToFileURL(path.join(path.dirname(knipMain), 'plugins', 'index.js')).href;
-  const loaded: { readonly Plugins: Readonly<Record<string, KnipPlugin>> } = await import(pluginsModule);
-  return Object.entries(loaded.Plugins).map(([name, plugin]) => rowOf(name, plugin));
+  const pluginsModule = pathToFileURL(
+    path.join(path.dirname(knipMain), 'plugins', 'index.js'),
+  ).href;
+  const loaded: unknown = await import(pluginsModule);
+  const plugins = isPlainObject(loaded) ? loaded['Plugins'] : undefined;
+  if (!isPlainObject(plugins)) {
+    throw new Error(`${pluginsModule} exports no Plugins table`);
+  }
+  return Object.entries(plugins).map(([name, plugin]) =>
+    rowOf(name, isPlainObject(plugin) ? plugin : {}),
+  );
 }
 
 export const PLUGIN_TABLE_FILE = path.resolve(

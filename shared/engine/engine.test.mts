@@ -28,7 +28,10 @@ function hostWith(...present: string[]) {
 describe('reading the JDK classes', () => {
   it('reads them from jmods, or from lib/modules in a JDK without jmods', () => {
     const jdk = path.join('/', 'jdk');
-    const holding = (...files: string[]) => (file: string) => files.includes(file);
+    const holding =
+      (...files: string[]) =>
+      (file: string) =>
+        files.includes(file);
     expect(engineReadsJdk(jdk, holding(path.join(jdk, 'jmods')))).toBe(true);
     expect(engineReadsJdk(jdk, holding(path.join(jdk, 'lib', 'modules')))).toBe(true);
     expect(engineReadsJdk(jdk, holding())).toBe(false);

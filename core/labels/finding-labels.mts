@@ -61,7 +61,6 @@ export function perRule<T>(compute: (tool: string, rule: string) => T): (finding
   };
 }
 
-/** The labels an analyzer gave the finding itself, as a project's own rules do. */
 function ownLabels(finding: Located): Labels | undefined {
   const custom = typeof finding.rule === 'string' && finding.rule.startsWith('custom/');
   const labels = custom && Array.isArray(finding.labels) ? textsOf(finding.labels) : [];

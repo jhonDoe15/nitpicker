@@ -103,7 +103,6 @@ type Extraction = {
   readonly baseDirectory: string;
   readonly files: readonly string[];
   readonly extensions?: readonly string[];
-  /** tsconfig path mapping entries; when given, the engine resolves bare names too. */
   readonly paths?: readonly unknown[];
 };
 

@@ -42,6 +42,9 @@ export function findEngine(
 }
 
 /** Whether the engine can read the JDK's own classes: its `jmods`, or `lib/modules` in a JDK without them. */
-export function engineReadsJdk(javaHome: string, exists: (file: string) => boolean = existsSync): boolean {
+export function engineReadsJdk(
+  javaHome: string,
+  exists: (file: string) => boolean = existsSync,
+): boolean {
   return exists(path.join(javaHome, 'jmods')) || exists(path.join(javaHome, 'lib', 'modules'));
 }

@@ -43,7 +43,6 @@ export function exceptionRoute({
   );
 }
 
-/** A project's own rules are `custom/<id>`, whatever built-in rule the id may also name. */
 const CUSTOM_PREFIX = 'custom';
 
 function splitPrinted(rule: string): { tool: string; rest: string } | undefined {

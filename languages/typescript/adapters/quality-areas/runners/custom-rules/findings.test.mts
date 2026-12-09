@@ -13,16 +13,21 @@ afterEach(() => {
   }
 });
 
-const RULES: readonly RuleHeader[] = [
-  {
-    file: 'r/a.yaml',
-    id: 'no-eval',
-    language: 'typescript',
-    severity: 'error',
-    labels: ['security'],
-  },
-  { file: 'r/b.yaml', id: 'no-debugger', language: 'typescript', severity: 'warning', labels: [] },
-];
+const NO_EVAL: RuleHeader = {
+  file: 'r/a.yaml',
+  id: 'no-eval',
+  language: 'typescript',
+  severity: 'error',
+  labels: ['security'],
+};
+const NO_DEBUGGER: RuleHeader = {
+  file: 'r/b.yaml',
+  id: 'no-debugger',
+  language: 'typescript',
+  severity: 'warning',
+  labels: [],
+};
+const RULES: readonly RuleHeader[] = [NO_EVAL, NO_DEBUGGER];
 
 function findingsOf(text: string, rows: Parameters<typeof customFindings>[1]['rows']) {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-findings-'));
@@ -97,12 +102,19 @@ describe('custom rule findings', () => {
     });
     const identities = findingsOf('eval(a)\neval(a)\n', [row(2), row(1)]).map((f) => f.identity);
 
-    expect(identities[1]).toBe(`${identities[0]!}#1`);
+    const [first = '', second] = identities;
+
+    expect(second).toBe(`${first}#1`);
   });
 
   it('refuses a rule for a language the run has no files of, and a label that is not one', () => {
-    expect(problemOf({ ...RULES[1]!, language: 'java' })).toContain('is a java rule');
-    expect(problemOf({ ...RULES[1]!, labels: ['speed'] })).toContain('label "speed"');
-    expect(problemOf(RULES[0]!)).toBeUndefined();
+    expect(problemOf({ ...NO_DEBUGGER, language: 'java' })).toBe(
+      'r/b.yaml: rule no-debugger is a java rule, ' +
+        'and this project runs TypeScript and JavaScript rules only',
+    );
+    expect(problemOf({ ...NO_DEBUGGER, labels: ['speed'] })).toMatch(
+      /^r\/b\.yaml: label "speed" of rule no-debugger is none of \w.*$/u,
+    );
+    expect(problemOf(NO_EVAL)).toBeUndefined();
   });
 });

@@ -540,7 +540,7 @@
     {
       "file": "scripts/knip-plugins/script-table.mts",
       "kind": "package",
-      "calls": ["import(pluginsModule )"],
+      "calls": ["import(pluginsModule)"],
       "reason": "Loads the plugin index of the installed knip package."
     },
     {

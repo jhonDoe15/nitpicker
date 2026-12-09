@@ -284,6 +284,30 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/typescript/adapters/dependency-graph/engine-modules/module-walk.mts"],
       "reason": "The module list must come out in the depth-first order dependency-cruiser walks the graph in, and the recursion is never deeper than the recursion dependency-cruiser runs on the same graph."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/typescript-module-rules.settings.tsv"],
+      "reason": "Recorded settings the ESLint plugin computes for every fixture in each option variant, which the engine module-rule parity test feeds to the engine row for row."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["scripts/knip-plugins/plugin-table.mts", "scripts/knip-plugins/script-table.mts"],
+      "reason": "Each row is written as the engine's knip tables in JSON, where null is the value the engine reads for an absent pattern list or function."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": [
+        "languages/typescript/adapters/dependency-graph/engine-extract/engine-dependencies.mts"
+      ],
+      "reason": "The list is the tsconfig paths mapping of one project, a handful of entries, which the engine reads as one JSON array."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": [
+        "languages/java/adapters/java-e2e/preset/quality/pmd/cpd-engine-inputs.e2e.test.mts"
+      ],
+      "reason": "The clone rows come from PMD CPD on a real build; the next test pins the engine's rows to exactly these."
     }
   ],
   "analyzerTimeoutMinutes": {

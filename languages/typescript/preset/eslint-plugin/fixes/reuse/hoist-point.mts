@@ -1,13 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../rules/typed/node-views.mts';
+import { isImport, type SourceCode } from '../../rules/typed/node-views.mts';
 import { inserting, type FixPlan } from '../support/ranges.mts';
 
 function isDirective(statement: TSESTree.Node): boolean {
   return statement.type === AST_NODE_TYPES.ExpressionStatement && statement.directive !== undefined;
-}
-
-function isImport(statement: TSESTree.Node): boolean {
-  return statement.type === AST_NODE_TYPES.ImportDeclaration;
 }
 
 function afterStatement(
