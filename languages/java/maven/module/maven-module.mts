@@ -11,7 +11,7 @@ import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
-import { readTestRuns } from '../quick/maven-test-phase.mts';
+import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
@@ -160,6 +160,15 @@ function moduleManifestOf({ module, classpaths, pinned, ...options }: ModuleRequ
     ),
     options['featureFolders'],
   );
+}
+
+export function staleOutputs(module: MavenModule): string[] {
+  return [
+    path.join(module.basedir, MAVEN_REPORT_DIRECTORY),
+    ...textsOf(callUntyped(jacocoExecFiles, module)).filter((file) =>
+      file.startsWith(`${module.buildDirectory}${path.sep}`),
+    ),
+  ];
 }
 
 export function analyzeModule(options: ModuleRequest): unknown {

@@ -30,6 +30,7 @@ import {
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules } from './checked-modules.mts';
+import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
@@ -119,6 +120,7 @@ function runJavaPreset(
         testsFailedModules,
         testsSkipped,
         budget,
+        environment,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
       const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
@@ -166,6 +168,10 @@ function gradleFindings(
   });
   const failedTools = record.current();
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
+  finishGradleEffects(
+    report.modules.map((module) => module.reportRoot),
+    { environment: options.environment ?? process.env, log: options.warn },
+  );
   startGradleReuse(projectRoot, report, options.policy);
   const duplicates = {
     reportRoot: reportBase,
