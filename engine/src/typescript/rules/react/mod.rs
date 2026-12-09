@@ -4,11 +4,15 @@ pub mod effects;
 pub mod forms;
 mod ids;
 mod jsx;
+mod memo_props;
+pub mod module_values;
 pub mod mutations;
 pub mod names;
 mod purity;
 mod render;
 pub mod state;
+pub mod stores;
+pub mod variable_scope;
 
 use super::Rule;
 
@@ -32,6 +36,9 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-no-render-side-effect", render::side_effect::check),
     ("react-no-stale-state-update", state::stale_update::check),
     ("react-no-uncached-use-promise", purity::uncached_promise::check),
+    ("react-no-unstable-memo-props", memo_props::unstable_props::check),
+    ("react-no-unstable-selector-result", stores::selector_result::check),
+    ("react-no-unstable-store-subscribe", stores::store_subscribe::check),
     ("react-pure-state-updater", state::pure_updater::check),
 ];
 
