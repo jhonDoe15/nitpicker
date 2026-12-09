@@ -1,8 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
+import type { Environment } from '../../processes/environment.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
-
-export type Environment = Readonly<Record<string, string | undefined>>;
 
 type Job = { readonly socket: Socket; readonly line: string };
 
@@ -11,7 +10,7 @@ type Running = { readonly job: Job; readonly timer: NodeJS.Timeout };
 export type Engine = { readonly child: ChildProcessWithoutNullStreams; pending: string };
 
 export type State = {
-  readonly queue: Job[];
+  queue: readonly Job[];
   running: Running | undefined;
   engine: Engine | undefined;
   closed: boolean;
@@ -121,10 +120,11 @@ function startedEngine(served: Served): Engine {
   return engine;
 }
 
-function takeLiveJob(queue: Job[]): Job | undefined {
-  const index = queue.findIndex(({ socket }) => !socket.destroyed);
-  const taken = queue.splice(0, index < 0 ? queue.length : index + 1);
-  return index < 0 ? undefined : taken.at(-1);
+function takeLiveJob(state: State): Job | undefined {
+  const index = state.queue.findIndex(({ socket }) => !socket.destroyed);
+  const job = state.queue[index];
+  state.queue = index < 0 ? [] : state.queue.slice(index + 1);
+  return job;
 }
 
 function limitTimer(served: Served): NodeJS.Timeout {
@@ -141,7 +141,7 @@ function next(served: Served): void {
   if (state.running !== undefined || state.closed) {
     return;
   }
-  const job = takeLiveJob(state.queue);
+  const job = takeLiveJob(state);
   if (job === undefined) {
     return;
   }
@@ -172,7 +172,7 @@ export function accept(served: Served, socket: Socket): void {
       return;
     }
     socket.removeAllListeners('data');
-    served.state.queue.push({ socket, line: received.slice(0, end) });
+    served.state.queue = [...served.state.queue, { socket, line: received.slice(0, end) }];
     next(served);
   });
 }

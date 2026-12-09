@@ -5,7 +5,8 @@ import {
   closeServer,
   removeSocketFolder,
 } from '../../processes/sockets/local-socket.mts';
-import { type Engine, type Environment, type Served, type State, accept } from './typed-queue.mts';
+import type { Environment } from '../../processes/environment.mts';
+import { type Engine, type Served, type State, accept } from './typed-queue.mts';
 
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;

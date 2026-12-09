@@ -7,7 +7,6 @@ export type LocalSocket = { readonly address: string; readonly folder?: string }
 
 export type SocketNames = { readonly pipe: string; readonly folder: string };
 
-/** A socket path private to this process: a named pipe on Windows, else a socket file in a new temp folder. */
 async function localSocket(names: SocketNames): Promise<LocalSocket> {
   if (process.platform === 'win32') {
     const pipe = `nitpicker-${names.pipe}-${String(process.pid)}-${String(Date.now())}`;
