@@ -44,12 +44,7 @@ fn test_checks_match_error_prone_and_hand_back_unsure_names() {
         .filter(|(_, check)| CHECKS.contains(&check.as_str()))
         .collect();
     handed.sort();
-    let wanted = [
-        ("probes/GuicePatternFields.java", "MutableGuiceModule"),
-        ("probes/MixedLogReferences.java", "MissingFail"),
-        ("probes/MockPatternFields.java", "StaticMockMember"),
-        ("probes/PatternOrField.java", "MissingFail"),
-    ];
+    let wanted = [("probes/MixedLogReferences.java", "MissingFail"), ("probes/PatternOrField.java", "MissingFail")];
     assert_eq!(handed, wanted.map(|(file, check)| (file.to_string(), check.to_string())));
     let mut rows: Vec<Row> = findings
         .iter()
@@ -66,6 +61,6 @@ fn test_checks_match_error_prone_and_hand_back_unsure_names() {
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(path).expect("expected")).expect("rows");
     let mut expected: Vec<Row> = expected.into_iter().filter(|row| !handed.contains(&(row.0.clone(), row.3.clone()))).collect();
     expected.sort();
-    assert_eq!(rows.len(), 12);
+    assert_eq!(rows.len(), 23);
     assert_eq!(rows, expected);
 }

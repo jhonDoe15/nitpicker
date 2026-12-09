@@ -145,14 +145,17 @@ pub(super) fn log_call(context: &Context, node: Node) -> Option<bool> {
         }
         "method_reference" => {
             let Some(name) = node.child(node.child_count().saturating_sub(1)).map(|name| context.text(name)) else { return Some(false) };
-            let Some((owner, _)) = context.resolver.reference_owner(node) else { return Some(false) };
+            let Some((owner, _)) = context.resolver.reference_owner(node) else { return if name.starts_with("log") { None } else { Some(false) } };
             if name == "new" {
                 let array = node.named_child(0).is_some_and(|qualifier| context.text(qualifier).trim_end().ends_with(']'));
                 return Some(!array && logger(Some(&owner.name())));
             }
             let methods = context.resolver.index.methods(&owner.name(), name);
             let statics = methods.iter().filter(|(_, method)| method.is_static).count();
-            if methods.is_empty() || statics == methods.len() {
+            if methods.is_empty() {
+                return if name.starts_with("log") { None } else { Some(false) };
+            }
+            if statics == methods.len() {
                 return Some(false);
             }
             let named = logger(Some(&owner.name())) || name.starts_with("log");
@@ -176,7 +179,13 @@ pub(super) fn instance_field(context: &Context, node: Node) -> Option<bool> {
             let name = context.text(node);
             match context.resolver.binding_from(node, name) {
                 Some((Binding::Field(_, _, field), _)) if field.flags & flag::STATIC == 0 => {
-                    if context.resolver.pattern_named_before(node, name) { None } else { Some(true) }
+                    if context.resolver.surely_pattern(node, name) {
+                        Some(false)
+                    } else if context.resolver.pattern_named_before(node, name) {
+                        None
+                    } else {
+                        Some(true)
+                    }
                 }
                 _ => Some(false),
             }

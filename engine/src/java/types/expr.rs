@@ -778,6 +778,51 @@ impl<'a> Resolver<'a> {
         self.pattern_scopes(usage).iter().any(|listed| listed.iter().any(|(start, known, _)| *start < usage.start_byte() && known == name))
     }
 
+    /// Whether the name surely means a pattern variable: the usage is in the `then` branch of an `if`, or the right
+    /// of an `&&`, whose condition declares it with a plain `instanceof`, with no class body in between.
+    pub fn surely_pattern(&self, usage: Node, name: &str) -> bool {
+        let declares = |condition: Node| -> bool {
+            let mut pending = vec![condition];
+            while let Some(node) = pending.pop() {
+                match node.kind() {
+                    "parenthesized_expression" => pending.extend(node.named_child(0)),
+                    "binary_expression" if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") => {
+                        pending.extend(node.field("left"));
+                        pending.extend(node.field("right"));
+                    }
+                    "instanceof_expression" => {
+                        if node.field("name").is_some_and(|named| self.file.text_of(named) == name) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            false
+        };
+        let mut inner = usage;
+        let mut at = crate::engine::source::parent(usage);
+        while let Some(node) = at {
+            match node.kind() {
+                "class_body" | "enum_body" | "interface_body" | "record_declaration" => return false,
+                "if_statement" if node.field("consequence").is_some_and(|then| then.id() == inner.id()) => {
+                    if node.field("condition").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                "binary_expression" if node.field("right").is_some_and(|right| right.id() == inner.id()) => {
+                    if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") && node.field("left").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+            inner = node;
+            at = crate::engine::source::parent(node);
+        }
+        false
+    }
+
     pub fn pattern_variable(&self, usage: Node, name: &str) -> Option<Type> {
         for listed in self.pattern_scopes(usage) {
             let mut declared = listed.iter().filter(|(start, known, _)| *start < usage.start_byte() && known == name).peekable();

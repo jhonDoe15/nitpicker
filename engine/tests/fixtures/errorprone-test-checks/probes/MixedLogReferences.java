@@ -46,4 +46,13 @@ public class MixedLogReferences {
       java.util.function.IntConsumer c = Util::logMixed;
     }
   }
+
+  @Test
+  public void refAnonymousLog() {
+    try {
+      thrower();
+    } catch (IOException expected) {
+      Runnable r = new Object() { void logX() {} }::logX;
+    }
+  }
 }

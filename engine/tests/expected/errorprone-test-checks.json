@@ -4,6 +4,8 @@
 ["probes/BooleanVariables.java", 64, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/GuicePatternFields.java", 6, 11, "MutableGuiceModule", "Fields in Guice modules should be final\n  Did you mean 'final Integer count = 0;'?"],
 ["probes/GuicePatternFields.java", 7, 11, "MutableGuiceModule", "Fields in Guice modules should be final\n  Did you mean 'final Integer other = 0;'?"],
+["probes/GuiceScopedPatterns.java", 6, 11, "MutableGuiceModule", "Fields in Guice modules should be final\n  Did you mean 'final Integer count = 0;'?"],
+["probes/GuiceScopedPatterns.java", 7, 10, "MutableGuiceModule", "Fields in Guice modules should be final\n  Did you mean 'final String name = \"\";'?"],
 ["probes/LogReferences.java", 62, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/LogReferences.java", 71, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/LogReferences.java", 80, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
@@ -15,8 +17,13 @@
 ["probes/MixedLogReferences.java", 44, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/MockPatternFields.java", 6, 25, "StaticMockMember", "@Mock members of test classes shouldn't share state between tests and preferably be non-static\n  Did you mean '@Mock Runnable a;'?"],
 ["probes/MockPatternFields.java", 7, 25, "StaticMockMember", "@Mock members of test classes shouldn't share state between tests and preferably be non-static\n  Did you mean '@Mock Runnable b;'?"],
+["probes/MockScopedPatterns.java", 6, 25, "StaticMockMember", "@Mock members of test classes shouldn't share state between tests and preferably be non-static\n  Did you mean '@Mock Runnable b;'?"],
 ["probes/PatternOrField.java", 21, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/PatternOrField.java", 45, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/PatternOrField.java", 58, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
+["probes/ScopedPatterns.java", 18, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
+["probes/ScopedPatterns.java", 30, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
+["probes/ScopedPatterns.java", 43, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
+["probes/ScopedPatterns.java", 55, 7, "MissingFail", "Not calling fail() when expecting an exception masks bugs\n  Did you mean 'var expected = assertThrows(IOException.class, () -> thrower());' or 'thrower();'?"],
 ["probes/ThrowableRoot.java", 18, 45, "TruthAssertExpected", "The actual and expected values appear to be swapped, which results in poor assertion failure messages. The actual value should come first.\n  Did you mean 'assertThat(actual).isEqualTo(ExpectedThing.CODE);'?"]
 ]
