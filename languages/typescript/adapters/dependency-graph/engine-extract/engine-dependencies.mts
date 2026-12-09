@@ -104,12 +104,13 @@ type Extraction = {
   readonly files: readonly string[];
   readonly extensions?: readonly string[];
   readonly paths?: readonly unknown[];
+  readonly transpile?: string;
 };
 
 function runIn(
   folder: string,
   binary: string,
-  { baseDirectory, files, extensions, paths }: Extraction,
+  { baseDirectory, files, extensions, paths, transpile = '' }: Extraction,
 ): string {
   const list = path.join(folder, 'files.tsv');
   const mapping = path.join(folder, 'paths.json');
@@ -131,6 +132,7 @@ function runIn(
       out,
       ...(extensions === undefined ? [] : ['--extensions', extensions.join(',')]),
       ...(paths === undefined ? [] : ['--paths', mapping]),
+      ...(transpile === '' ? [] : ['--transpile', transpile]),
     ],
     {
       binary,

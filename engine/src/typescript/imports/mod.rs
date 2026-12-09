@@ -6,6 +6,7 @@ pub mod gather;
 mod factories;
 mod kept;
 mod resolve;
+mod transpile;
 
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -30,8 +31,11 @@ pub fn run(args: &[String]) {
         let mapping = options.paths.map(|file| resolve::mappings(&std::fs::read_to_string(file).expect("--paths")));
         resolve::Resolver::new(extensions, mapping)
     });
-    let lines: Vec<String> =
-        files.par_iter().map(|(path, display)| line(path, display, resolver.as_ref()).to_string()).collect();
+    let transpile = &options.transpile;
+    let lines: Vec<String> = files
+        .par_iter()
+        .map(|(path, display)| line(path, display, transpile, resolver.as_ref()).to_string())
+        .collect();
     let mut sink: Box<dyn Write> = match out {
         Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path).expect("create"))),
         None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
@@ -47,6 +51,7 @@ pub fn run(args: &[String]) {
 struct Options {
     extensions: Option<Vec<String>>,
     paths: Option<String>,
+    transpile: transpile::Transpile,
 }
 
 /// Takes `--extensions` and `--paths` out of the arguments, because `listed_files` is shared and rejects flags it does
@@ -66,6 +71,11 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
             "--paths" => {
                 index += 1;
                 options.paths = Some(args.get(index).expect("--paths value").clone());
+            }
+            "--transpile" => {
+                index += 1;
+                let spec = args.get(index).expect("--transpile value");
+                options.transpile = transpile::Transpile::parse(spec).unwrap_or_else(|error| panic!("{error}"));
             }
             _ => rest.push(args[index].clone()),
         }
@@ -93,8 +103,8 @@ fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resol
     (Value::Object(found), Value::Array(missing))
 }
 
-fn line(path: &str, display: &str, resolver: Option<&resolve::Resolver>) -> Value {
-    let entry = crate::engine::guard::file("typescript-import-extract", display, || file_entry(path));
+fn line(path: &str, display: &str, transpile: &transpile::Transpile, resolver: Option<&resolve::Resolver>) -> Value {
+    let entry = crate::engine::guard::file("typescript-import-extract", display, || file_entry(path, transpile));
     match entry.and_then(|entry| entry) {
         Ok((dependencies, kept)) => {
             let mut entry = json!({ "file": display, "dependencies": dependencies, "kept": kept });
@@ -116,14 +126,33 @@ fn is_transpiled(path: &str) -> bool {
     [".ts", ".tsx", ".mts", ".cts"].iter().any(|ending| lower.ends_with(ending))
 }
 
-fn file_entry(path: &str) -> Result<(Vec<Value>, Vec<Value>), String> {
+fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value>, Vec<Value>), String> {
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
-    super::with_parsed(path, &text, |parsed| {
+    let (dependencies, kept) = super::with_parsed(path, &text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
             return Err(parsed.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
         let dependencies = extract::dependencies(parsed)?;
-        let kept = if is_transpiled(path) { kept::transpiled(parsed)? } else { kept::read_as_is(parsed)? };
+        let kept = match (is_transpiled(path), as_tsx(path, transpile)) {
+            (false, _) => Some(kept::read_as_is(parsed)?),
+            (true, false) => Some(kept::transpiled(parsed, transpile, path)?),
+            (true, true) => None,
+        };
         Ok((dependencies, kept))
-    })
+    })?;
+    match kept {
+        Some(kept) => Ok((dependencies, kept)),
+        None => super::with_parsed_tsx(path, &text, |parsed| {
+            if parsed.panicked || !parsed.errors.is_empty() {
+                return Err(format!("read as TSX: {}", parsed.errors.first().map_or("unparsed", String::as_str)));
+            }
+            Ok((dependencies, kept::transpiled(parsed, transpile, path)?))
+        }),
+    }
+}
+
+/// Whether the transpile reads a TypeScript source as TSX while its own extension says TS: dependency-cruiser names
+/// the compiler input `.tsx` whenever the tsconfig sets `jsx`.
+fn as_tsx(path: &str, transpile: &transpile::Transpile) -> bool {
+    transpile.tsx && !path.to_ascii_lowercase().ends_with(".tsx")
 }

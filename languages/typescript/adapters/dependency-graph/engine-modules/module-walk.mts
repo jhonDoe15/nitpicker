@@ -141,7 +141,11 @@ function dependenciesByFile(sources: readonly string[], walk: Walk): Map<string,
 
   for (const [index, file] of queue.entries()) {
     if (index >= extractedUpTo) {
-      extractWithEngine(queue.slice(index), walk.cruiseOptions);
+      extractWithEngine({
+        sources: queue.slice(index),
+        options: walk.cruiseOptions,
+        transpileOptions: walk.transpileOptions,
+      });
       extractedUpTo = queue.length;
     }
 
