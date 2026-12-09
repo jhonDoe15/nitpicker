@@ -3,12 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
+import { callOf } from '../test-support/cruiser-calls.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { ENGINE_SWITCH, engineExtraction } from '../engine-dependencies.mts';
 import { transpileProfile } from './transpile-profile.mts';
-
-type CruiserCall = (...args: unknown[]) => unknown;
 
 const hasEngine = findEngine(process.env) !== undefined;
 const EXTRACT = new URL('../extract/', import.meta.resolve('dependency-cruiser'));
@@ -115,18 +113,6 @@ function sourcesIn(name: string): string {
 afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
-
-function isCall(value: unknown): value is CruiserCall {
-  return typeof value === 'function';
-}
-
-function callOf(module: unknown, name: string): CruiserCall {
-  const member = fieldOf(module, name);
-  if (!isCall(member)) {
-    throw new TypeError(`dependency-cruiser has no ${name} function`);
-  }
-  return member;
-}
 
 type Cruise = { readonly directory: string; readonly tsConfig: ts.ParsedCommandLine };
 
