@@ -6,6 +6,7 @@ import { productionModulePath } from '../../test-isolation/production-source.mts
 import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
 import { kebab } from '../fact-builders.mts';
 import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
+import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
 
@@ -53,6 +54,10 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
         envs: String(Reflect.get(Object(options[0]), 'envs') === true),
       }),
     },
+  ],
+  [
+    'no-dropped-test-callback',
+    { needs: 'types', conditions: { 'declared-in-tests': (value) => !isOutsideTests(value) } },
   ],
   ['no-first-test-charged-setup', { facts: runnerWords('sharedSetupHook') }],
   ['no-fixed-port-in-tests', {}],

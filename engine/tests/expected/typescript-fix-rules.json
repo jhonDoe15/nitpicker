@@ -5326,5 +5326,2288 @@
     "{\"specifiers\":[],\"aliases\":[]}"
    ]
   ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  10,
+  34,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     450,
+     452,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  11,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     495,
+     495,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  12,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  12,
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     549,
+     549,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  13,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  13,
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     589,
+     589,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  14,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  14,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     634,
+     634,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  15,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  15,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     683,
+     683,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  16,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  16,
+  55,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     739,
+     739,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  17,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  17,
+  65,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     805,
+     805,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  18,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  18,
+  85,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     891,
+     891,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  19,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  19,
+  59,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     951,
+     951,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  20,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  20,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1004,
+     1004,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  95,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1100,
+     1100,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  97,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1198,
+     1198,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1251,
+     1251,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  49,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1301,
+     1301,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1346,
+     1346,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  60
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  82,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1616,
+     1616,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  31,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  31,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1667,
+     1667,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  32,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  32,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1717,
+     1717,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  33,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  33,
+  43
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1815,
+     1815,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  35,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  35,
+  43,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1859,
+     1859,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1908,
+     1908,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  37,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  37,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1945,
+     1945,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  26,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1972,
+     1972,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  39,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  39,
+  29,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2002,
+     2002,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  40,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  40,
+  35
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  41,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  41,
+  17,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2058,
+     2058,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  42,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  42,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2082,
+     2082,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  43,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  43,
+  37,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2118,
+     2118,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  44,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  44,
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2148,
+     2148,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  45,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  45,
+  29,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2176,
+     2176,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  46,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  46,
+  21,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2200,
+     2200,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  47,
+  1,
+  "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  47,
+  14,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2215,
+     2215,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  54,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  54,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2494,
+     2494,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  60,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  60,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2707,
+     2707,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  62,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  62,
+  41,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     2767,
+     2767,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  63,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  63,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  64,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  64,
+  29
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  66,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  66,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  68,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  68,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  70,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  70,
+  33
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  75,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  75,
+  44
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  76,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  76,
+  47
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  77,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  77,
+  61
+ ],
+ [
+  "hermetic-git-in-tests/01.ts",
+  "nitpicker/require-test-process-timeout",
+  9,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  9,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     417,
+     417,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     866,
+     866,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  52,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  68,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     949,
+     949,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  42,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  81,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     178,
+     178,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  46,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1243,
+     1243,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  32,
+  32,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  32,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1302,
+     1302,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  35,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  52,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1378,
+     1378,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  35,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  70,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1462,
+     1462,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  34,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  118,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1597,
+     1597,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  40,
+  30,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  40,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1673,
+     1675,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  65,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  94,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     353,
+     353,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  6,
+  27,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  42,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     400,
+     400,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  8,
+  28,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  8,
+  121,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     570,
+     570,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/02.ts",
+  "nitpicker/require-test-process-timeout",
+  9,
+  19,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  9,
+  61,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     632,
+     632,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  16,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     390,
+     390,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  17,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  17,
+  64,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     456,
+     456,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  18,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  18,
+  86,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     543,
+     543,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  19,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  19,
+  43,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     587,
+     587,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  20,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  20,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     633,
+     633,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  21,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  21,
+  58,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     692,
+     692,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  44,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     737,
+     737,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     777,
+     777,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  51,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     829,
+     829,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     858,
+     860,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  37
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  27,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  28,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     925,
+     928,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  29,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  29,
+  41,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     970,
+     970,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  3,
+  78,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     161,
+     161,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1016,
+     1016,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  31,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  31,
+  31,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1048,
+     1048,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  34,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  34,
+  21,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1122,
+     1122,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  35,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  35,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1150,
+     1152,
+     "{ timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  36,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  36,
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1209,
+     1209,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  37,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  37,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1270,
+     1270,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  38,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  38,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1319,
+     1319,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  39,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  39,
+  72,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1392,
+     1392,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  88,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     249,
+     249,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/03.ts",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  10,
+  3,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     320,
+     320,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  4,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     168,
+     168,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     212,
+     212,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/04.js",
+  "nitpicker/require-test-process-timeout",
+  6,
+  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  6,
+  46,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     259,
+     259,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  13,
+  36,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  13,
+  60,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     620,
+     620,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  22,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  22,
+  17
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  23,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  23,
+  27
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  24,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  24,
+  19
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  25,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  25,
+  22
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  26,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  26,
+  26
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  27,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  27,
+  30
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  28,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  28,
+  25,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     992,
+     992,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  29,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  29,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1021,
+     1021,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  30,
+  1,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  30,
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1049,
+     1049,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  43,
+  42,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  43,
+  48,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1597,
+     1597,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  45,
+  9,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  45,
+  19,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1641,
+     1641,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  46,
+  62,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  46,
+  68,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1711,
+     1711,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  48,
+  26,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  48,
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1769,
+     1769,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/05.ts",
+  "nitpicker/require-test-process-timeout",
+  49,
+  17,
+  "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  49,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     1796,
+     1796,
+     ", [], { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-test-retry",
+  3,
+  53,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  3,
+  54,
+  null,
+  [
+   138,
+   148,
+   ""
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-test-retry",
+  4,
+  35,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  4,
+  36,
+  null,
+  [
+   190,
+   200,
+   ""
+  ]
+ ],
+ [
+  "no-test-retry/01.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  10,
+  15
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  10,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  14,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  14,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  16,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  16,
+  12
+ ],
+ [
+  "no-test-retry/05.ts",
+  "nitpicker/no-raised-test-timeout",
+  18,
+  11,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  18,
+  12
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
  ]
 ]

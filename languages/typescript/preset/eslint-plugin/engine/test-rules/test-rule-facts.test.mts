@@ -96,6 +96,14 @@ describe('facts of the test rules on the engine', () => {
     expect(setup('vitest', '/project/test/setup.ts')).toBe(false);
   });
 
+  it('keeps a dropped callback only when its declaration is in a test helper', () => {
+    const inTests = conditionOf('no-dropped-test-callback', 'declared-in-tests');
+    expect(inTests('src/test-support/checks.ts', '/project/src/a.test.ts')).toBe(true);
+    expect(inTests('src/a.test.ts', '/project/src/a.test.ts')).toBe(true);
+    expect(inTests('src/library.ts', '/project/src/a.test.ts')).toBe(false);
+    expect(inTests('../shared/test/checks.ts', '/project/src/a.test.ts')).toBe(false);
+  });
+
   it.each(['bounded-container-teardown', 'container-pause-requires-finally-unpause'])(
     'skips the container teardown fixture module for %s',
     (rule) => {

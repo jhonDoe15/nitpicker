@@ -6754,5 +6754,74 @@
   "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
   4,
   40
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-test-retry",
+  2,
+  43,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  44
+ ],
+ [
+  "no-raised-test-timeout/02.ts",
+  "nitpicker/no-test-retry",
+  7,
+  57,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  7,
+  58,
+  null,
+  [
+   290,
+   300,
+   ""
+  ]
+ ],
+ [
+  "no-raised-test-timeout/05.ts",
+  "nitpicker/no-test-retry",
+  2,
+  24,
+  "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state.",
+  2,
+  25,
+  null,
+  [
+   45,
+   55,
+   ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
  ]
 ]
