@@ -2807,5 +2807,95 @@
   "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
   74,
   23
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  32,
+  1,
+  "The handle returned by subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  32,
+  20
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  38,
+  1,
+  "The handle returned by store.watchers(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  38,
+  18
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  41,
+  1,
+  "The handle returned by onReady(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  41,
+  10
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  42,
+  1,
+  "The handle returned by watchAll(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  42,
+  11
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  16,
+  1,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  16,
+  27
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  17,
+  1,
+  "The handle returned by emitter.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  17,
+  25
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  27,
+  5,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  27,
+  31
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  28,
+  5,
+  "The handle returned by emitter.subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  28,
+  32
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  30,
+  5,
+  "The handle returned by this.other.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  30,
+  34
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  45,
+  5,
+  "The handle returned by emitter?.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  45,
+  30
  ]
 ]

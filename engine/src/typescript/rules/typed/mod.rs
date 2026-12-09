@@ -75,6 +75,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-chunkwise-stream-text", chunks::no_chunkwise_stream_text::check),
     ("no-cached-rejection", runtime::memo::no_cached_rejection::check),
     ("no-dropped-delegate-result", delegation::no_dropped_delegate_result::check),
+    ("no-dropped-subscription-handle", runtime::subscriptions::no_dropped_subscription_handle::check),
     ("no-dropped-test-callback", test_assertions::dropped_callback::check),
     ("no-empty-every-signal", empty_lists::no_empty_every_signal::check),
     ("no-expanding-replacement-string", patterns::replacements::no_expanding_replacement_string::check),

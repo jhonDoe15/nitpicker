@@ -2,6 +2,7 @@
 //! whether what a call returns is something that releases the subscription.
 pub mod release_handle;
 
+use crate::typescript::rules::runtime::lifecycles::close::is_close_name;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -42,4 +43,27 @@ pub fn bounded_receiver(text: &str, call: Node) -> bool {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
     let Some(object) = callee.and_then(|callee| callee.node("object")) else { return false };
     BOUNDED_RECEIVER.is_match(&text[object.start() as usize..object.end() as usize])
+}
+
+/// `ownedEmitter`: the call subscribes to a `this.field` that the class initializes with `new`.
+pub fn owned_emitter(class_body: Node, call: Node) -> bool {
+    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
+    let receiver = callee.and_then(|callee| callee.node("object")).filter(|object| object.is("MemberExpression"));
+    let Some(receiver) = receiver.filter(|receiver| receiver.node("object").is_some_and(|object| object.is("ThisExpression"))) else {
+        return false;
+    };
+    let field = receiver.node("property").and_then(|property| property.name());
+    class_body.nodes("body").into_iter().any(|member| {
+        member.is("PropertyDefinition")
+            && member.node("key").and_then(|key| key.name()) == field
+            && member.node("value").is_some_and(|value| value.is("NewExpression"))
+    })
+}
+
+/// `releasingClass`: the class has a method that closes or destroys it.
+pub fn releasing_class(class_body: Node) -> bool {
+    class_body.nodes("body").into_iter().any(|member| {
+        let name = member.is("MethodDefinition").then(|| member.node("key").and_then(|key| key.name())).flatten();
+        name.is_some_and(|name| is_close_name(Some(&name)) || name == "ngOnDestroy")
+    })
 }

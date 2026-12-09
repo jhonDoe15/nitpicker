@@ -8,6 +8,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
   ['no-cleanup-skipped-on-failure', {}],
+  ['no-dropped-subscription-handle', { needs: 'types' }],
   ['no-growing-process-arguments', {}],
   ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],
