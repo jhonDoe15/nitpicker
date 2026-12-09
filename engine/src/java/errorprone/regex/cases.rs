@@ -1,5 +1,6 @@
 //! Differential cases: patterns and flags with the message `Pattern.compile` throws on the JDK, written by
-//! `parity/errorprone/RegexProbe.java` on that JDK. `REGEX_CASES` names more, as `<file>@<major version>` joined by `:`.
+//! `parity/errorprone/RegexProbe.java` on that JDK. `regex-canonical-cases.tsv` (patterns from `CanonicalProbe gen`)
+//! holds on JDK 21 to 27 alike. `REGEX_CASES` names more, as `<file>@<major version>` joined by `:`.
 use super::syntax_error;
 
 fn flush(units: &mut Vec<u16>, out: &mut String) {
@@ -30,6 +31,21 @@ pub fn unescape(text: &str) -> String {
     out
 }
 
+/// The text the way `RegexProbe` writes it.
+fn escape(text: &str) -> String {
+    let mut out = String::new();
+    for unit in text.encode_utf16() {
+        match unit {
+            0x5c => out.push_str("\\\\"),
+            0x0a => out.push_str("\\n"),
+            0x09 => out.push_str("\\t"),
+            0x20..=0x7e => out.push(char::from(unit as u8)),
+            _ => out.push_str(&format!("\\u{unit:04x}")),
+        }
+    }
+    out
+}
+
 pub fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
     let mut wrong = Vec::new();
     let mut count = 0;
@@ -43,7 +59,7 @@ pub fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
         let flags = parts.get(1).and_then(|flags| flags.parse().ok()).unwrap_or(0);
         let got = syntax_error(&unescape(parts[0]), flags, jdk).unwrap_or_default();
         if got != expected {
-            wrong.push(format!("{line}\n    engine: {}", got.replace('\n', "\\n")));
+            wrong.push(format!("{line}\n    engine: {}", escape(&got)));
         }
     }
     (count, wrong)
@@ -53,6 +69,7 @@ pub fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
 fn regex_syntax_matches_the_jdk() {
     let root = env!("CARGO_MANIFEST_DIR");
     let mut files = vec![format!("{root}/tests/expected/regex-cases-21.tsv@21"), format!("{root}/tests/expected/regex-cases-25.tsv@25")];
+    files.extend((21..=27).map(|jdk| format!("{root}/tests/expected/regex-canonical-cases.tsv@{jdk}")));
     files.extend(std::env::var("REGEX_CASES").unwrap_or_default().split(':').filter(|path| !path.is_empty()).map(String::from));
     for entry in files {
         let (file, jdk) = entry.rsplit_once('@').expect("<file>@<jdk major version>");
