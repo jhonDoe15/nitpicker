@@ -1,3 +1,5 @@
 package jakarta.servlet.http;
 
-public interface HttpServletRequest extends jakarta.servlet.ServletRequest {}
+public interface HttpServletRequest extends jakarta.servlet.ServletRequest {
+  String getHeader(String name);
+}

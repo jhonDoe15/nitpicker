@@ -8,7 +8,7 @@ use super::scope::Scopes;
 use crate::java::types::compiled::{Annotation, CompiledClass, CompiledMethod, Value};
 
 const LAZY: &str = "org.springframework.context.annotation.Lazy";
-const INJECTION_MARKERS: [&str; 5] = [
+pub const INJECTION_MARKERS: [&str; 5] = [
     "org.springframework.beans.factory.annotation.Autowired",
     "jakarta.inject.Inject",
     "javax.inject.Inject",

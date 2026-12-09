@@ -1197,6 +1197,23 @@ allprojects {
                 def libraries = existing(configurations.nitpickerSpringArch.files)
                 def projectPath = existing(mainClasses + testClasses + sourceSets.main.compileClasspath.files
                     + testSourceSets().collectMany { it.compileClasspath.files })
+                def output = reportDir.get().file('spring-arch.json').asFile
+                // The engine runs the same rules on the class files when its binary is there; ArchRules on
+                // ArchUnit runs only when the engine is off or fails.
+                def enginePlan = new File(directory, 'spring-arch-engine-plan.json')
+                enginePlan.text = groovy.json.JsonOutput.toJson([
+                    output    : output.absolutePath,
+                    main      : mainClasses*.absolutePath,
+                    unitTests : unitTestClasses*.absolutePath,
+                    otherTests: otherTestClasses*.absolutePath,
+                    classpath : projectPath.unique(false)*.absolutePath,
+                    roles     : springRoles == null ? null : project.file(springRoles).absolutePath,
+                    javaHome  : System.getProperty('java.home'),
+                ])
+                writeRules('spring-arch-engine', enginePlan)
+                if (output.isFile()) {
+                    return
+                }
                 def argumentFile = { String name, Collection<File> entries ->
                     def file = new File(directory, name)
                     def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
@@ -1233,7 +1250,6 @@ allprojects {
                         }
                     }
                 }
-                def output = reportDir.get().file('spring-arch.json').asFile
                 output.delete()
                 def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
                 run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles + ['ArchRules',

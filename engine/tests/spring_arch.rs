@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PORTED: [&str; 17] = [
+const PORTED: [&str; 18] = [
     "spring-layout",
     "spring-feature-boundary",
     "spring-shared-pure",
@@ -29,6 +29,7 @@ const PORTED: [&str; 17] = [
     "spring-typed-request-field",
     "spring-unmapped-exception",
     "spring-scope-capture",
+    "spring-request-state",
 ];
 
 fn fixtures() -> PathBuf {
@@ -81,4 +82,21 @@ fn no_spring_on_the_class_path_means_no_root_and_no_spring_rows() {
     assert!(found.iter().all(|row| ["ddd-", "contract-"].iter().any(|prefix| row["rule"].as_str().is_some_and(|rule| rule.starts_with(prefix)))));
     assert!(found.iter().any(|row| row["rule"] == "contract-infrastructure-type"));
     assert_eq!(found, ported(&expected));
+}
+
+#[test]
+fn a_roles_file_that_cannot_be_read_fails_the_run_as_archrules_does() {
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-spring-arch-roles-{}.json", std::process::id()));
+    let classes = fixtures().join("spring-arch-classes");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("spring-arch")
+        .arg(&out)
+        .arg(classes.join("main"))
+        .arg(classes.join("unit"))
+        .args(["--roles", "no-such-roles-file.txt"])
+        .output()
+        .expect("engine runs");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no-such-roles-file.txt"));
+    assert!(!out.exists());
 }
