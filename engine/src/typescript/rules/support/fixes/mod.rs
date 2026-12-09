@@ -3,6 +3,7 @@
 //! ESLint merges the fixes of one report, so the row the engine writes is the `fix` ESLint would print.
 
 pub mod edits;
+pub mod wrapping;
 
 use crate::typescript::lines::LineTable;
 

@@ -321,7 +321,20 @@
   10,
   "`limit` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   4,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     152,
+     154,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -330,7 +343,20 @@
   10,
   "`name` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   8,
-  14
+  14,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     229,
+     249,
+     "name ?? 'none'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -339,7 +365,20 @@
   5,
   "`options.limit` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   13,
-  18
+  18,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     364,
+     366,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -348,7 +387,20 @@
   5,
   "`options.enabled` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   14,
-  20
+  20,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     391,
+     393,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -357,7 +409,20 @@
   5,
   "`options.ratio` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   16,
-  18
+  18,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     456,
+     458,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -366,7 +431,20 @@
   35,
   "`count` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   30,
-  40
+  40,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     808,
+     810,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/arguments/calls.ts",
