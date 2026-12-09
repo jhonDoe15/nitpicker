@@ -114,7 +114,8 @@ function refreshed(
   entry: Stamped,
   relist: TreeSources['relist'],
 ): Stamped | undefined {
-  const now = entry.paths.map(timeOf);
+  const observed = entry.paths.map((file) => [file, timeOf(file)] as const);
+  const now = observed.map(([, time]) => time);
   const changed = changedIndexes(entry, now);
   if (changed.length === 0) {
     return entry;
@@ -122,7 +123,7 @@ function refreshed(
   if (changed.some((index) => index >= entry.folders.length)) {
     return undefined;
   }
-  const folders = outermost(changed.flatMap((index) => entry.folders[index] ?? []));
+  const folders = outermost(entry.folders.filter((_, index) => changed.includes(index)));
   if (
     folders.includes(ROOT_DIRECTORY) ||
     folders.length > MAX_RELISTED_FOLDERS ||
@@ -133,9 +134,9 @@ function refreshed(
   const tree = patched({ top, tree: entry.tree, relist }, folders);
   const prefixes = folders.map((folder) => `${absoluteOf(top, folder)}${path.sep}`);
   const known = new Map<string, number>(
-    entry.paths
-      .flatMap((file, index) => (now[index] === undefined ? [] : [[file, now[index]] as const]))
-      .filter(([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix))),
+    observed.filter(
+      ([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix)),
+    ),
   );
   return tree === undefined ? undefined : stamped(top, tree, known);
 }

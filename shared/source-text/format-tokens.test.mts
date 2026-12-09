@@ -5,6 +5,13 @@ import {
   sourceLanguage,
   sourceLines,
 } from './format-tokens.mts';
+import { requireLanguage } from './source-languages.mts';
+import { scanSource } from './scan-source.mts';
+import { describeLines, movedLines } from './scope-moves.mts';
+import type { DescribedLine, MovedContext, Token } from './typed/source-types.mts';
+
+const NESTED = '/* a /* b */ c */ x';
+const NEWLINE_TEXT = '\u0002n';
 
 const lines = (...text: string[]): string => `${text.join('\n')}\n`;
 
@@ -30,6 +37,14 @@ describe('source text without what a formatter rewrites', () => {
     ['a.ts', 'items.map(item => log(item,));', 'items.map((item) => log(item))'],
     ['a.ts', lines('a = b', "c = 'd'"), lines('a = b;', 'c = "d";')],
     ['a.ts', lines('a = b;', '(c)'), lines('a = b', ';(c)')],
+    ['a.ts', ';;a', 'a'],
+    ['a.ts', 'x = {;}', 'x = {}'],
+    ['a.ts', lines('tag', '`a', 'b`'), lines('tag`a', 'b`')],
+    ['a.kt', lines(NESTED), lines('/*  a /* b */ c */  x')],
+    ['a.py', lines('x = f"{a}"'), lines("x = f'{a}'")],
+    ['a.py', lines('if x:', '\tpass'), lines('if x:', '        pass')],
+    ['a.py', lines('if x:', '    a', '\f    b'), lines('if x:', '    a', '    b')],
+    ['a.py', lines('if lambda: 1: pass'), lines('if lambda: 1:', '    pass')],
     ['a.ts', lines('f(', '  a,', '  b,', ');'), lines('f(a, b)')],
     ['a.ts', lines('if (x)', '  foo()'), lines('if (x) foo();')],
     ['a.ts', lines('x = { a: 1, }; y = 1.50 + .5'), lines('x = {a:1}', 'y = 1.5 + 0.5')],
@@ -136,5 +151,112 @@ describe('source text without what a formatter rewrites', () => {
         (file) => sourceLanguage(file)?.name,
       ),
     ).toEqual(['python', 'javascript', 'javascript', 'java', 'kotlin', 'go', undefined, undefined]);
+  });
+});
+
+describe('the scanner and the language registry', () => {
+  it('splits a nested comment only for a language that nests them', () => {
+    expect(tokensOf('a.kt', NESTED)).toEqual(tokensOf('a.kt', '/* a /* b */ c */x'));
+    expect(tokensOf('a.kt', NESTED).at(-2)).toBe('x');
+    expect(tokensOf('a.ts', NESTED).slice(-5, -1)).toEqual(['c', '*', '/', 'x']);
+  });
+
+  it('reads the braces of a formatted string as code', () => {
+    expect(tokensOf('a.py', 'f"a{b}c{{d}}"')).toEqual(['\0sf"a{b}c{{d}}"', NEWLINE_TEXT]);
+    expect(tokensOf('a.py', 'f"a{b["k"]}"')).toEqual(['\0sf"a{b["k"]}"', NEWLINE_TEXT]);
+    expect(tokensOf('a.ts', '/a b/.test(x)')[0]).toBe('/a b/');
+  });
+
+  it('refuses a language whose string start has no matching kind', () => {
+    const language = {
+      ...requireLanguage(sourceLanguage('a.py')),
+      strings: { start: /(?<opener>")/uy, kinds: {} },
+    };
+
+    expect(() => scanSource('"a"', language)).toThrow('Unknown string opener "');
+  });
+
+  it('refuses a value that is not one of the known languages', () => {
+    expect(() => requireLanguage({ name: 'python' })).toThrow(
+      'Expected a source language from sourceLanguage()',
+    );
+  });
+
+  it('reads no lines of an oversized source and normalizes text of an unknown file', () => {
+    expect(sourceLines('a'.repeat(1_000_001), sourceLanguage('a.py'))).toBeUndefined();
+    expect(formatAgnosticText('  a \n b  ', undefined)).toBe('a b');
+  });
+});
+
+describe('the scopes of described lines', () => {
+  const word = (text: string, line: number): Token => ({ kind: 'word', text, line });
+
+  it('ends a Python header at the end of the tokens when nothing closes it', () => {
+    expect(describeLines([word('def', 1), word('f', 1)], { name: 'python' })).toEqual([
+      undefined,
+      { scope: 'def f', level: 0, tokens: ['def', 'f'], key: '0\0def\0f' },
+    ]);
+  });
+
+  const described = (key: string, scope = 'scope'): DescribedLine => ({
+    scope,
+    level: 0,
+    tokens: [key],
+    key,
+  });
+
+  it('pairs a changed head line with the base line of the same text', () => {
+    const context: MovedContext = {
+      sides: {
+        base: [undefined, described('x'), described('y')],
+        head: [undefined, described('y')],
+      },
+      inBase: new Set([1, 2]),
+      inHead: new Set([1]),
+      anchorOf: () => -1,
+    };
+
+    expect([...movedLines(context)]).toEqual([[1, 2]]);
+  });
+
+  it('pairs nothing when two base anchors map to the same head line', () => {
+    const base = [undefined, described('a'), described('a'), described('b')];
+    const context: MovedContext = {
+      sides: { base, head: [undefined, described('a'), described('b')] },
+      inBase: new Set([3]),
+      inHead: new Set([2]),
+      anchorOf: () => 1,
+    };
+
+    expect([...movedLines(context)]).toEqual([]);
+  });
+
+  it('ignores a scope the head changes that the base never had', () => {
+    const context: MovedContext = {
+      sides: { base: [undefined, described('a', 'one')], head: [undefined, described('a', 'two')] },
+      inBase: new Set([1]),
+      inHead: new Set([1]),
+      anchorOf: () => -1,
+    };
+
+    expect([...movedLines(context)]).toEqual([]);
+  });
+});
+
+describe('the scopes of braced source', () => {
+  it('names the scope of a line by the headers of its enclosing braces', () => {
+    const described = sourceLines(
+      'function f() {\n  if (x) { return 1; } // c\n}\n',
+      sourceLanguage('a.ts'),
+    );
+
+    expect(
+      described?.map((line) => line && [line.scope.replaceAll('\u0003', ' > '), line.level]),
+    ).toEqual([
+      undefined,
+      ['function f ( )', 1],
+      ['function f ( ) > if ( x )', 2],
+      ['function f ( )', 1],
+    ]);
   });
 });

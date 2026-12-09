@@ -1,4 +1,6 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { containedPath } from './contained-path.mts';
 import { globMatcher, globToRegExpSource } from './glob.mts';
 
 const CASES = [
@@ -74,6 +76,29 @@ describe('globMatcher', () => {
   it('fails on a brace that is never closed', () => {
     expect(() => globMatcher('src/{a,b')).toThrow(
       new SyntaxError('Invalid glob "src/{a,b": a "{" is never closed'),
+    );
+  });
+});
+
+describe('containedPath', () => {
+  const root = path.resolve('project-root');
+  const outside = (relative: string) => `${relative} is outside the project`;
+
+  it('resolves a name under the root', () => {
+    expect(containedPath(root, 'src/a.py', { outside })).toBe(path.join(root, 'src', 'a.py'));
+  });
+
+  it('refuses a name that leaves the root and the root itself by default', () => {
+    expect(() => containedPath(root, '../a.py', { outside })).toThrow(
+      '../a.py is outside the project',
+    );
+    expect(() => containedPath(root, '.', { outside })).toThrow('. is outside the project');
+  });
+
+  it('allows the root itself when asked', () => {
+    expect(containedPath(root, '.', { outside, includeRoot: true })).toBe(root);
+    expect(() => containedPath(root, '..', { outside, includeRoot: true })).toThrow(
+      '.. is outside the project',
     );
   });
 });

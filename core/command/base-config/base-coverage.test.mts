@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInExcludedGlobs } from '../../../languages/typescript/preset/layout.mts';
+import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
+import { fieldOf } from '../../../shared/values/readers.mts';
 import { baseConfigCoveringHead } from './base-coverage.mts';
 
 describe('baseConfigCoveringHead', () => {
@@ -118,6 +120,16 @@ describe('baseConfigCoveringHead', () => {
     expect(
       baseConfigCoveringHead({ thresholds: {} }, { thresholds: { unitTestSeconds: 9 } }).thresholds,
     ).toEqual({ unitTestSeconds: 5 });
+  });
+
+  it('ignores a threshold that is not a number, as if it were not set', () => {
+    const covering = callUntyped(
+      baseConfigCoveringHead,
+      { thresholds: { unitTestSeconds: 'slow' } },
+      { thresholds: { unitTestSeconds: 4 } },
+    );
+
+    expect(fieldOf(covering, 'thresholds')).toEqual({ unitTestSeconds: 4 });
   });
 
   it('measures the base with the duplicate-scan folders of the head and keeps its other keys', () => {

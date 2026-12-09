@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateBaselineExpansions } from './baseline-expansion.mts';
 import { computeCoupling, evaluateCoupling } from './coupling.mts';
+import { declarationLine, nameFreeHash, testsFailOnBase } from './finding-parts.mts';
 import { evaluateStructure } from './structure.mts';
 import { evaluateTestRuntime } from './test-runtime/evaluate.mts';
 import { fieldOf, type Fields } from '../values/readers.mts';
@@ -332,5 +333,30 @@ describe('coupling metrics on a neutral dependency graph', () => {
       packages: [],
       stabilityDirection: [],
     });
+  });
+});
+
+describe('finding parts', () => {
+  it('lists at most five failing tests and counts the rest', () => {
+    const tests = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+    expect(testsFailOnBase(tests.slice(0, 2), ' of x')).toBe(
+      'Tests fail on the base of x:\n  a\n  b',
+    );
+    expect(testsFailOnBase(tests)).toBe(
+      'Tests fail on the base:\n  a\n  b\n  c\n  d\n  e\n  and 2 more',
+    );
+  });
+
+  it('hashes a text the same whatever the name inside it, and any text without a name', () => {
+    expect(nameFreeHash('function foo() { return foo; }', 'foo')).toBe(
+      nameFreeHash('function bar() { return bar; }', 'bar'),
+    );
+    expect(nameFreeHash('a b', '...')).not.toBe(nameFreeHash('a c', '...'));
+  });
+
+  it('takes the first line that is neither blank nor an annotation', () => {
+    expect(declarationLine('\n  @Override\n\n  void run() {\n}')).toBe('void run() {');
+    expect(declarationLine('@A\n  \n@B')).toBe('');
   });
 });

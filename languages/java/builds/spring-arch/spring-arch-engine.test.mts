@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import {
   SPRING_ARCH_ENGINE_LOG,
@@ -115,6 +116,36 @@ describe('springArchOnEngine', () => {
     expect(springArchOnEngine(plan, environment, { run: failing })).toBe(false);
     expect(existsSync(plan.output)).toBe(false);
     expect(readFileSync(log, 'utf8')).toBe('ArchUnit runs: cannot write the report\n');
+  });
+
+  it('starts the engine binary itself and omits the roles when the plan has none', () => {
+    const { plan, environment, log } = setup();
+    const script = [
+      `#!${process.execPath}`,
+      "const { writeFileSync } = require('node:fs');",
+      'writeFileSync(process.argv[3], JSON.stringify(process.argv.slice(4)));',
+    ].join('\n');
+    writeFileSync(environment.NITPICKER_ENGINE, script);
+    chmodSync(environment.NITPICKER_ENGINE, 0o755);
+
+    expect(springArchOnEngine({ ...plan, roles: undefined }, environment)).toBe(true);
+    const args = textsOf(listOf(parseJson(readFileSync(plan.output, 'utf8'))));
+    expect(args.slice(0, 4)).toEqual([
+      plan.main.join(path.delimiter),
+      plan.unitTests.join(path.delimiter),
+      '',
+      '--classpath',
+    ]);
+    expect(args).toHaveLength(5);
+    expect(readFileSync(log, 'utf8')).toBe('the engine ran the Spring architecture rules\n');
+  });
+
+  it('gives the exit status when the engine fails without a message', () => {
+    const { plan, environment, log } = setup();
+    const silent: EngineStart = () => ({ status: 4, stdout: '', stderr: '' });
+
+    expect(springArchOnEngine(plan, environment, { run: silent })).toBe(false);
+    expect(readFileSync(log, 'utf8')).toBe('ArchUnit runs: exit status 4\n');
   });
 
   it('passes the step time limit and removes the class path list when the run throws', () => {

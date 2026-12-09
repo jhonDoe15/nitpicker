@@ -1,3 +1,4 @@
+import { lastOf } from '../lists/lists.mts';
 import { byText } from '../text-order/by-text.mts';
 
 const LINE_TERMINATORS = new Set(['\n', '\r', ' ', ' ']);
@@ -10,7 +11,7 @@ type Token = OneToken | RepeatToken | DirectoriesToken;
 type Group = { kind: 'group'; branches: GlobNode[][] };
 type GlobNode = Token | Group;
 type State = { split: number[] } | { test: Test; next: number } | { match: true };
-type Task = { sequence: GlobNode[]; next: number; group: number; slot: number };
+type Task = { sequence: GlobNode[]; next: number; split: number[]; slot: number };
 type Program = { states: State[]; tasks: Task[] };
 type AutomatonState = { members: number[]; accepts: boolean; moves: Map<string, AutomatonState> };
 type Automaton = { states: State[]; known: Map<string, AutomatonState> };
@@ -23,28 +24,16 @@ function isNotLineTerminator(character: string): boolean {
   return !LINE_TERMINATORS.has(character);
 }
 
-function last<Item>(list: Item[]): Item {
-  const item = list.at(-1);
-  if (item === undefined) {
-    throw new Error('Glob parser state is empty');
-  }
-  return item;
+function lastGroup(open: Group[]): Group {
+  return lastOf(open, { kind: 'group', branches: [[]] });
+}
+
+function lastBranch(group: Group): GlobNode[] {
+  return lastOf(group.branches, []);
 }
 
 function stateAt(states: State[], index: number): State {
-  const state = states[index];
-  if (state === undefined) {
-    throw new Error(`Glob state ${String(index)} does not exist`);
-  }
-  return state;
-}
-
-function splitOf(states: State[], index: number): number[] {
-  const state = stateAt(states, index);
-  if ('split' in state) {
-    return state.split;
-  }
-  throw new Error(`Glob state ${String(index)} does not split`);
+  return lastOf(states.slice(index, index + 1), { match: true });
 }
 
 function setSplit(states: State[], index: number, split: number[]): void {
@@ -116,10 +105,10 @@ export function globToRegExpSource(glob: string): string {
 }
 
 function parseBrace(open: Group[], character: string | undefined): boolean {
-  const group = last(open);
+  const group = lastGroup(open);
   if (character === '{') {
     const child: Group = { kind: 'group', branches: [[]] };
-    last(group.branches).push(child);
+    lastBranch(group).push(child);
     open.push(child);
     return true;
   }
@@ -139,7 +128,7 @@ function parseAt(open: Group[], glob: string, index: number): number {
     return 1;
   }
   const token = globToken(glob, index);
-  last(last(open).branches).push(token);
+  lastBranch(lastGroup(open)).push(token);
   return token.length;
 }
 
@@ -155,7 +144,7 @@ function parseGlob(glob: string): GlobNode[] {
   if (open.length > 1) {
     throw new SyntaxError(`Invalid glob ${JSON.stringify(glob)}: a "{" is never closed`);
   }
-  return root.branches[0] ?? [];
+  return lastBranch(root);
 }
 
 function compileGroup(
@@ -163,9 +152,10 @@ function compileGroup(
   node: { readonly branches: GlobNode[][] },
   next: number,
 ): number {
-  const group = states.push({ split: [] }) - 1;
+  const split: number[] = [];
+  const group = states.push({ split }) - 1;
   for (const [slot, sequence] of node.branches.entries()) {
-    tasks.push({ sequence, next, group, slot });
+    tasks.push({ sequence, next, split, slot });
   }
   return group;
 }
@@ -193,8 +183,8 @@ function compileNode(program: Program, node: GlobNode, next: number): number {
 function compileSequences(states: State[], nodes: GlobNode[]): number {
   const program: Program = { states, tasks: [] };
   const start = compileGroup(program, { branches: [nodes] }, 0);
-  for (const { sequence, next, group, slot } of program.tasks) {
-    splitOf(states, group)[slot] = sequence.reduceRight(
+  for (const { sequence, next, split, slot } of program.tasks) {
+    split[slot] = sequence.reduceRight(
       (after: number, node: GlobNode) => compileNode(program, node, after),
       next,
     );
