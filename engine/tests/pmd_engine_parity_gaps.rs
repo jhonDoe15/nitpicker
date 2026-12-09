@@ -192,3 +192,17 @@ fn pattern_the_engine_cannot_match_as_java_leaves_the_run_to_pmd() {
     assert_eq!(status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn linked_source_folder_is_walked() {
+    let dir = temp_dir();
+    let sources = dir.join("src/main/java");
+    write(&sources, &[("demo/Left.java", "package demo;\nclass Left { void f() { g(); } }\n")]);
+    write(&dir, &[("shared/more/Right.java", "package demo.more;\nclass Right { void f() { g(); } }\n")]);
+    std::os::unix::fs::symlink("../../../../shared/more", sources.join("demo/more")).expect("link");
+    let rules = serde_json::json!([{ "name": "Calls", "xpath": "//MethodCall", "message": "call" }]);
+    let found = rows(&run(&dir, &sources, &rules).expect("engine run"), &sources);
+    assert_eq!(found, vec![row("demo/Left.java", "Calls", 2, "call"), row("demo/more/Right.java", "Calls", 2, "call")]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

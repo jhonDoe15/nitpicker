@@ -31,7 +31,7 @@ thread_local! {
 pub fn collect_files(roots: &[PathBuf], language: &dyn Language) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
-        .flat_map(|root| walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok))
+        .flat_map(|root| walkdir::WalkDir::new(root).follow_links(true).into_iter().filter_map(Result::ok))
         .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.into_path())
         .filter(|path| {
