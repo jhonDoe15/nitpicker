@@ -2,6 +2,7 @@
 pub mod encoding;
 pub mod finding;
 pub mod guard;
+pub mod report;
 pub mod run_file;
 pub mod runner;
 pub mod settings;

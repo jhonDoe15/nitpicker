@@ -64,7 +64,7 @@ run_one() {
     case ",$off," in *",$crashed,"*) break ;; esac
     off="$off,$crashed"; echo "$off" > "$folder/crashed.txt"; run_ep
   done
-  NP_NULLAWAY_PACKAGES=$(sed -n 's/^package \([A-Za-z0-9_.]*\);.*/\1/p' "$folder"/*.java | head -1) "$engine" --files "$folder/sources.txt" --rules _ErrorProne --classpath "$folder/cp.txt" --out "$folder/engine.json" \
+  "$engine" --nullaway-packages "$(sed -n 's/^package \([A-Za-z0-9_.]*\);.*/\1/p' "$folder"/*.java | head -1)" --files "$folder/sources.txt" --rules _ErrorProne --classpath "$folder/cp.txt" --out "$folder/engine.json" \
     --lombok --classes "$folder/ep.json.classes" > "$folder/engine.log" 2>&1 || true
 }
 export -f run_one

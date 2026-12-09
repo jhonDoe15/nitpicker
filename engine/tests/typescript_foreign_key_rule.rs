@@ -43,7 +43,7 @@ fn foreign_key_rule_reports_what_the_eslint_rule_reports() {
     lines.sort();
     let list = copy.join("list.tsv");
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&copy);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");

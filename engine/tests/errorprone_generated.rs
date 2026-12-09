@@ -10,6 +10,7 @@ fn engine_rows(quiet: bool) -> (Vec<Row>, BTreeSet<(String, String)>) {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-generated");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-generated-{quiet}-{}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(&base).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env_remove("NP_EP_QUIET_GENERATED");
     if quiet {
         command.arg("--errorprone-quiet-generated").arg("");

@@ -11,6 +11,7 @@ import { projectFilePaths } from '../../../../../../shared/project-files/project
 import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { CUSTOM_PREFIX } from './findings.mts';
 import type { RuleHeader } from './rule-list.mts';
+import { javaReport } from '../../../../../../shared/engine/report/engine-report.mts';
 
 /** One engine pass over some of the project's files with the rules of its languages. */
 export type Pass = {
@@ -124,7 +125,7 @@ export function javaRows(pass: Pass): EngineFinding[] {
   if (parsed.kind !== 'json') {
     throw failed(`unreadable Java report: ${parsed.reason}`);
   }
-  const report = parsed.value;
+  const report = javaReport(parsed.value);
   const unread = textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => ({
     file,
     rule: UNREAD_JAVA_RULE,

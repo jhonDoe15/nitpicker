@@ -59,6 +59,7 @@ import {
   sourceSetPlan,
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -126,7 +127,7 @@ function engineReport(
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  return parseJson(readFileSync(report, 'utf8'));
+  return javaReport(parseJson(readFileSync(report, 'utf8')));
 }
 
 type Planned = {

@@ -93,6 +93,24 @@ exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a chec
 rule; `--errorprone-only ParameterName` runs the check. The SpotBugs patterns the engine reports are listed in
 `src/java/spotbugs/patterns.txt`; a nitpicker test checks that every pattern nitpicker hands the engine is there.
 
+### Findings report
+
+`java` and `typescript-lint` write one report (`src/engine/report.rs`, schema `../spec/engine-report.schema.json`,
+checked against both commands' output by `tests/report_schema.rs`): `schemaVersion` (1), `engine` (name, version),
+`command`, `findings` and `handBacks`, then the command's own fields (a Java run adds `language`, `files`, `lines`,
+`functions`, `duplicates`). A finding has the same keys in every language: `file`, `rule`, `line`, `column`,
+`endLine` and `endColumn` when the engine knows the end, `message` and an optional `data` object (Java: SpotBugs'
+`symbol`, `priority`, `arguments`; TypeScript: `conditions`, `fix`, `suggestions`). A rule id that starts with `_`
+is a note for the caller, not a finding. A hand-back names a file, the rules not checked there (`*` for all) and why:
+`unparsed` (the engine cannot read the file or a rule failed on it), `no-types` (the rules need the compiler's types)
+or `not-answered` (the tool the engine replaces runs these rules on this file).
+
+`--format sarif` writes the same findings as SARIF 2.1.0 (notes left out, hand-backs as tool execution
+notifications, lines and columns at least 1, absolute paths as `file://` URIs). `--format legacy` writes the output
+from before `schemaVersion` 1 (the Java report object with `syntaxErrorFiles` and `_HandBack` rows, the positional
+rows of `typescript-lint` with `!parse` and `!types` markers) for one release. nitpicker reads the report through
+`shared/engine/report/engine-report.mts`. The other commands write facts, not findings, and keep their formats.
+
 ## Custom rules
 
 A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;

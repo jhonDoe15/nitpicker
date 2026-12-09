@@ -9,7 +9,7 @@ fn found(name: &str, source: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), source).expect("write source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);

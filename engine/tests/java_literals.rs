@@ -13,6 +13,7 @@ fn folder(name: &str, sources: &[(&str, &str)]) -> PathBuf {
 
 fn engine(folder: &Path, rules: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(folder).args(["--rules", rules]);
     command
 }

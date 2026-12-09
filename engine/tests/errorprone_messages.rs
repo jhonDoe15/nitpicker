@@ -37,7 +37,7 @@ fn error_prone_messages_and_suggestions_match_error_prone() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join("errorprone");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-errorprone-messages-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
@@ -83,7 +83,7 @@ fn deeply_nested_at_small_depths_reports_where_error_prone_does() {
     let cases: BTreeMap<String, serde_json::Value> = serde_json::from_str(&listed).expect("cases");
     for (depth, case) in cases {
         let out = std::env::temp_dir().join(format!("nitpicker-engine-deeply-nested-{depth}-{}.json", std::process::id()));
-        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
             .arg(&source)
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)

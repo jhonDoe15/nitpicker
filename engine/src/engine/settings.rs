@@ -19,6 +19,7 @@ const fn setting(flag: &'static str, legacy: &'static str, value: Option<&'stati
 }
 
 pub const SETTINGS: &[Setting] = &[
+    setting("--format", "", Some("json|sarif|legacy"), "how java and typescript-lint write findings: the report (json), SARIF 2.1.0, or the output before schemaVersion 1 (legacy, kept for one release)"),
     setting("--xpath-rules", "NP_XPATH_RULES", Some("<file>"), "the PMD XPath rules a Java run may run (JSON, see README)"),
     setting("--errorprone-only", "NP_EP_ONLY", Some("<a,b>"), "the Error Prone checks `_ErrorProne` runs (empty: none); --rules can name them too"),
     setting("--spotbugs-only", "NP_SB_ONLY", Some("<a,b>"), "the SpotBugs patterns `_SpotBugs` reports (empty: none); --rules can name them too"),

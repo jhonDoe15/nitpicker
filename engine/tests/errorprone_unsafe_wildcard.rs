@@ -30,6 +30,7 @@ fn run(source: &Path, classes: Option<&Path>) -> (Vec<Row>, Vec<String>) {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-wildcards-{}-{}.json", std::process::id(), RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
     if let Some(classes) = classes {
         command.arg("--classpath").arg(classes);

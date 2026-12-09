@@ -1,5 +1,6 @@
 // Writes what a typed rule of nitpicker's ESLint plugin reports, with the JavaScript compiler's program, for
-// comparison with `nitpicker-engine typescript-lint --files <list> --rules <rule> --project <tsconfig>`.
+// comparison with
+// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rule> --project <tsconfig>`.
 // Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
 // A `rule` with a `react-x/` prefix is the preset's React rule of that name; `settings` are ESLint's shared settings.

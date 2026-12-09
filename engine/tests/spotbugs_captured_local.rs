@@ -10,7 +10,7 @@ fn bad_comparison_of_a_captured_local_is_placed_at_its_synthetic_field() {
     let java = "package p;\npublic class A {\n    public Runnable anonymous(byte b) {\n        return new Runnable() { public void run() { int x = (b << 8) | b; if (b == 200) x++; } };\n    }\n    public Runnable lambda(byte b) {\n        return () -> { if (b == 200) System.out.println(); };\n    }\n}\n";
     std::fs::write(dir.join("A.java"), java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);

@@ -1,6 +1,7 @@
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
+import { lintRows } from './report/engine-report.mts';
 
 const CHUNK_BYTES = 1024 * 1024;
 
@@ -88,10 +89,11 @@ export function engineFindingOf(finding: unknown): EngineFinding {
 }
 
 export function engineFindings(report: unknown): EngineFinding[] {
-  if (!Array.isArray(report)) {
+  const rows = lintRows(report);
+  if (!Array.isArray(rows)) {
     throw new TypeError('nitpicker-engine did not write a list of findings');
   }
-  return report.map(findingOf);
+  return rows.map(findingOf);
 }
 
 export function readEngineFindings(file: string): EngineFinding[] {

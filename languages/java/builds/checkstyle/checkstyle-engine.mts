@@ -21,6 +21,7 @@ import {
   withGuardChecks,
 } from './checkstyle-config.mts';
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export type CheckstyleEnginePlan = {
   readonly config: string;
@@ -114,7 +115,7 @@ function engineReport(list: string, out: string, call: EngineCall): unknown {
   if (status !== 0 || !existsSync(out)) {
     throw new Error(stderr.trim() || `exit status ${String(status)}`);
   }
-  const report = parseJson(readFileSync(out, 'utf8'));
+  const report = javaReport(parseJson(readFileSync(out, 'utf8')));
   rmSync(out, { force: true });
   rmSync(list, { force: true });
   return report;

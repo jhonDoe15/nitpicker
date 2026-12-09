@@ -20,7 +20,7 @@ fn scratch(name: &str) -> PathBuf {
 /// The findings of the engine on a fixture with a rule list, and the facts it recorded for `--debug xpath-vouched-out`.
 fn run(case: &str, rules: &Path) -> (Vec<serde_json::Value>, String) {
     let (out, recorded) = (scratch("out.json"), scratch("recorded.txt"));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(root().join("tests/fixtures").join(case))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)

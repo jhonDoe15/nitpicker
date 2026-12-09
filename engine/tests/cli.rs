@@ -73,6 +73,10 @@ fn run_settings_come_from_flags_a_run_file_or_deprecated_variables() {
     assert!(refused(&["tree", "--run", run.to_str().expect("path"), source.to_str().expect("path")]).contains("unknown argument --no-such-flag"));
     std::fs::write(&run, r#"{"language": {"nested": 1}}"#).expect("run file");
     assert!(refused(&["tree", "--run", run.to_str().expect("path")]).contains("language: a value is"));
+    std::fs::write(&run, r#"{"jdk": true}"#).expect("run file");
+    assert!(refused(&["tree", "--run", run.to_str().expect("path")]).contains("jdk: takes a value, not true"));
+    std::fs::write(&run, r#"{"custom-rules": []}"#).expect("run file");
+    assert!(refused(&["tree", "--run", run.to_str().expect("path")]).contains("an empty list"));
     assert!(refused(&["tree", "--debug", "nope", "x.ts"]).contains("unknown --debug switch nope"));
     assert!(refused(&["tree", "--slow-files", "soon", "x.ts"]).contains("--slow-files needs a number"));
     let legacy = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["tree"]).arg(&source).env("NP_SUPPRESS_MARKER", "X").output().expect("engine runs");
@@ -122,6 +126,7 @@ fn rules_takes_check_names_and_refuses_names_of_nothing() {
     let folder = scratch.to_str().expect("path");
     assert!(refused(&[folder, "--rules", "NeedBraces,NoSuchRule"]).contains("unknown rules: NoSuchRule"));
     assert!(refused(&["typescript-lint", "--files", "/dev/null", "--rules", "no-such-rule"]).contains("no-such-rule"));
+    assert!(refused(&["typescript-lint", "--files", "/dev/null", "--rules", ","]).contains("--rules names no rule"));
     let rules = |selected: &str| -> Vec<String> {
         let output = engine(&[folder, "--rules", selected]);
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));

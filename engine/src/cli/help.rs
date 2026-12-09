@@ -32,7 +32,8 @@ nitpicker-engine [java] <folder or file>... [flags]
   --duplicates <tokens>       report token duplicates of at least that size
   --audit-calls <file or list>
   --dump                      print the syntax tree of the first file
-  --out <file>                write the report there instead of stdout"),
+  --out <file>                write the report there instead of stdout
+  --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the output before schemaVersion 1"),
     public("typescript-lint", "TypeScript and JavaScript rules on listed files", "\
 nitpicker-engine typescript-lint --files <list> [flags]
   --files <list>              one line per file: path, tab, reported path, tab, key=value settings
@@ -41,6 +42,7 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
+  --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1
   --out <file>"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
 nitpicker-engine list-rules [--language java|typescript] [--json] [--custom-rules <path>]...

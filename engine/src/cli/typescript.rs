@@ -1,5 +1,6 @@
 //! The TypeScript subcommands' arguments and output.
 use super::args::{self, Args};
+use crate::engine::report::{self, Reason};
 use crate::typescript;
 use std::io::Write;
 use std::path::PathBuf;
@@ -94,6 +95,7 @@ pub fn lint(rest: &[String]) {
     let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
     let (mut compiler, mut project) = (None, None);
     let mut custom_paths = Vec::new();
+    let format = report::Format::given();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--files" => list = Some(arguments.value("--files")),
@@ -122,6 +124,9 @@ pub fn lint(rest: &[String]) {
             typescript::rules::Listed { path, display, settings: columns.collect() }
         })
         .collect();
+    if only.as_ref().is_some_and(Vec::is_empty) {
+        args::fail("typescript-lint: --rules names no rule");
+    }
     let unknown = only.as_deref().map(typescript::rules::unknown).unwrap_or_default();
     if !unknown.is_empty() {
         args::fail(&format!("unknown rules: {}", unknown.join(", ")));
@@ -137,24 +142,12 @@ pub fn lint(rest: &[String]) {
         _ => None,
     };
     let findings = typescript::rules::lint_files(&files, &rules, types);
-    let rows: Vec<_> = findings
-        .iter()
-        .map(|reported| {
-            let found = &reported.finding;
-            let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
-            let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
-            let conditions = match reported.conditions.is_empty() {
-                true => serde_json::Value::Null,
-                false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
-            };
-            row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
-            while row.last().is_some_and(serde_json::Value::is_null) {
-                row.pop();
-            }
-            serde_json::Value::Array(row)
-        })
-        .collect();
-    args::emit(out.as_deref(), &serde_json::to_string(&rows).expect("json"));
+    let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
+    let written = match format {
+        report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
+        format => lint_report(&findings, &typed, format),
+    };
+    args::emit(out.as_deref(), &serde_json::to_string(&written).expect("json"));
     crate::custom::typescript::write_stats();
     eprintln!("{} files, {} rules, {} findings; {:.0} ms", files.len(), rules.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
 }
@@ -222,4 +215,53 @@ pub fn type_replay(rest: &[String]) {
     let out = named.remove("--out");
     let tallies = typescript::typed::replay::run(std::path::Path::new(&compiler), &project, &questions, &kinds, out.as_deref()).unwrap_or_else(|error| args::fail(&error.to_string()));
     println!("{}", serde_json::to_string_pretty(&tallies).expect("json"));
+}
+
+fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {
+    let found = &reported.finding;
+    let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
+    let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
+    let conditions = match reported.conditions.is_empty() {
+        true => serde_json::Value::Null,
+        false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
+    };
+    row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
+    while row.last().is_some_and(serde_json::Value::is_null) {
+        row.pop();
+    }
+    serde_json::Value::Array(row)
+}
+
+/// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it.
+fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], format: report::Format) -> serde_json::Value {
+    let mut hand_backs = report::HandBacks::default();
+    let mut listed = Vec::new();
+    for reported in findings {
+        let found = &reported.finding;
+        match found.rule.as_str() {
+            "!parse" => hand_backs.add(&found.file, [report::EVERY_RULE.to_string()], Reason::Unparsed, Some(found.message.clone())),
+            "!types" => {
+                let rules = if typed.is_empty() { vec![report::EVERY_RULE.to_string()] } else { typed.to_vec() };
+                hand_backs.add(&found.file, rules, Reason::NoTypes, Some(found.message.clone()));
+            }
+            _ => {
+                let mut data = serde_json::Map::new();
+                if !reported.conditions.is_empty() {
+                    data.insert("conditions".into(), serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()));
+                }
+                let [fix, suggestions] = typescript::rules::support::fixes::cells(&reported.offered);
+                if !fix.is_null() {
+                    data.insert("fix".into(), fix);
+                }
+                if !suggestions.is_null() {
+                    data.insert("suggestions".into(), suggestions);
+                }
+                listed.push(report::finding(&found.file, &found.rule, (found.line, found.column), reported.end, &found.message, data));
+            }
+        }
+    }
+    match format {
+        report::Format::Sarif => report::sarif(&listed, hand_backs.list()),
+        _ => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
+    }
 }

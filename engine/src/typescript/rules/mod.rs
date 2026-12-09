@@ -447,6 +447,9 @@ impl Selection {
     pub fn has_typed(&self) -> bool {
         !self.typed.is_empty()
     }
+    pub fn names(&self) -> &[&'static str] {
+        &self.names
+    }
 }
 
 /// The marker row that leaves a file to ESLint; its message says why, for counting fallbacks per project.

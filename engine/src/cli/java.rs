@@ -1,5 +1,6 @@
 //! The Java run (the default command): its arguments, the custom rules it loads and its report.
 use super::args::{self, Args};
+use crate::engine::report::{self, Reason};
 use crate::engine::{self, Language};
 use crate::{custom, java};
 use std::path::PathBuf;
@@ -15,6 +16,7 @@ pub fn run(rest: &[String]) {
     let mut file_list: Option<String> = None;
     let mut options = engine::Options::default();
     let mut custom_paths = Vec::new();
+    let format = report::Format::given();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
@@ -78,20 +80,8 @@ pub fn run(rest: &[String]) {
     let result = engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options);
     let analyzed = started.elapsed();
     custom::java::write_stats();
-    let mut report = serde_json::json!({
-        "language": language.id(),
-        "files": result.files,
-        "lines": result.lines,
-        "filesWithSyntaxErrors": result.parse_errors,
-        "syntaxErrorFiles": result.broken_files,
-        "findings": result.findings,
-        "functions": result.functions,
-        "duplicates": result.duplicates,
-    });
-    if !options.audit_calls.is_empty() {
-        report["callAudit"] = java::errorprone::call_audit::counts();
-    }
-    args::emit(out.as_deref(), &serde_json::to_string(&report).expect("json"));
+    let call_audit = (!options.audit_calls.is_empty()).then(java::errorprone::call_audit::counts);
+    args::emit(out.as_deref(), &serde_json::to_string(&java_report(&result, call_audit, format)).expect("json"));
     eprintln!(
         "{} files, {} lines, {} findings, {} functions, {} duplicates; list {:.0} ms, analyze {:.0} ms, total {:.0} ms",
         result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(),
@@ -116,4 +106,61 @@ pub fn custom_rules(paths: &[PathBuf], only: Option<&[String]>, runs: fn(custom:
         args::fail(&format!("unknown rules: {}", missing.join(", ")));
     }
     loaded.rules.into_iter().map(|(_, rule)| rule).filter(|rule| runs(rule.language) && (named.is_empty() || named.contains(&rule.id.as_str()))).collect()
+}
+
+/// The `_HandBack` rows of a run: a rule not answered on a file, named by the row's message (several, comma-separated).
+const HAND_BACK: &str = "_HandBack";
+
+fn java_report(result: &engine::runner::RunResult, call_audit: Option<serde_json::Value>, format: report::Format) -> serde_json::Value {
+    if format == report::Format::Legacy {
+        let mut legacy = serde_json::json!({
+            "language": "java",
+            "files": result.files,
+            "lines": result.lines,
+            "filesWithSyntaxErrors": result.parse_errors,
+            "syntaxErrorFiles": result.broken_files,
+            "findings": result.findings,
+            "functions": result.functions,
+            "duplicates": result.duplicates,
+        });
+        if let Some(counts) = call_audit {
+            legacy["callAudit"] = counts;
+        }
+        return legacy;
+    }
+    let mut hand_backs = report::HandBacks::default();
+    for file in &result.broken_files {
+        hand_backs.add(file, [report::EVERY_RULE.to_string()], Reason::Unparsed, None);
+    }
+    let mut findings = Vec::new();
+    for found in &result.findings {
+        if found.rule == HAND_BACK {
+            hand_backs.add(&found.file, found.message.split(',').filter(|rule| !rule.is_empty()).map(String::from), Reason::NotAnswered, None);
+            continue;
+        }
+        let mut data = serde_json::Map::new();
+        if let Some(symbol) = &found.symbol {
+            data.insert("symbol".into(), symbol.clone().into());
+        }
+        if let Some(priority) = found.priority {
+            data.insert("priority".into(), priority.into());
+        }
+        if let Some(arguments) = &found.arguments {
+            data.insert("arguments".into(), arguments.clone().into());
+        }
+        findings.push(report::finding(&found.file, &found.rule, (found.line, found.column), None, &found.message, data));
+    }
+    if format == report::Format::Sarif {
+        return report::sarif(&findings, hand_backs.list());
+    }
+    let mut extra = serde_json::Map::new();
+    extra.insert("language".into(), "java".into());
+    extra.insert("files".into(), result.files.into());
+    extra.insert("lines".into(), result.lines.into());
+    extra.insert("functions".into(), serde_json::to_value(&result.functions).expect("json"));
+    extra.insert("duplicates".into(), serde_json::to_value(&result.duplicates).expect("json"));
+    if let Some(counts) = call_audit {
+        extra.insert("callAudit".into(), counts);
+    }
+    report::report("java", findings, hand_backs.list(), extra)
 }

@@ -23,7 +23,7 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     assert!(Command::new(javac).arg("-d").arg(&classes).args(&library).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs").success());
     let sources = base.join("sources");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-restricted-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&sources)
         .args(["--rules", "_ErrorProne", "--classpath"])
         .arg(&classes)

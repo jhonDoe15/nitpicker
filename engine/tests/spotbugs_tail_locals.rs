@@ -14,7 +14,7 @@ fn run_self_assignment(name: &str, java: &str) -> Vec<(String, u64, String, u64)
     let source = pkg.join("X.java");
     std::fs::write(&source, java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)

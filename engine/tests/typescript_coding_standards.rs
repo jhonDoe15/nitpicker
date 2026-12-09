@@ -33,7 +33,7 @@ fn coding_standards_findings_match_the_plugin() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-coding-standards-{}.tsv", std::process::id()));
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let rows: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
@@ -59,7 +59,7 @@ fn one_very_large_catch_block_stays_linear() {
     std::fs::write(&list, format!("{}\tlarge.ts", source.display())).expect("list");
     let found = directory.join("found.json");
     let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "preserve-error-cause,structured-catch-logging", "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", "preserve-error-cause,structured-catch-logging", "--files"])
         .arg(&list)
         .stdout(std::fs::File::create(&found).expect("output file"))
         .spawn()

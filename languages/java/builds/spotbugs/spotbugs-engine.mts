@@ -33,6 +33,7 @@ import {
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export { ON_ENGINE } from './spotbugs-patterns.mts';
 
@@ -108,7 +109,7 @@ function collected(wait: EngineHandle, report: string): unknown {
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  const parsed = parseJson(readFileSync(report, 'utf8'));
+  const parsed = javaReport(parseJson(readFileSync(report, 'utf8')));
   const [unparsed] = textsOf(fieldOf(parsed, 'syntaxErrorFiles'));
   if (unparsed !== undefined) {
     throw new Error(`it could not read ${unparsed}`);

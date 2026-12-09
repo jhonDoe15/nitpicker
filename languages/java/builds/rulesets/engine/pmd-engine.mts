@@ -34,6 +34,7 @@ import {
   type LoadCheck,
 } from './pmd-fallback.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
+import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
 
 export type PmdEnginePlan = {
   readonly reportDir: string;
@@ -122,7 +123,7 @@ function engineRun(
     logFallback(log, [stderr]);
     return undefined;
   }
-  return parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'));
+  return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
 }
 
 function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {

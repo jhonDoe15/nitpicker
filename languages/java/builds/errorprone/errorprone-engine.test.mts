@@ -181,7 +181,7 @@ describe('errorProneOnEngine', () => {
       log: { write: (text: string) => written.push(text) },
     });
 
-    const [{ argumentList } = { argumentList: [], environment: {} }] = started;
+    const argumentList = started[0]?.argumentList ?? [];
     const classes = `${argumentFile}.engine-classes.txt`;
     expect(
       argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
@@ -262,7 +262,7 @@ describe('errorProneOnEngine', () => {
 
     errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
 
-    const [{ argumentList } = { argumentList: [] }] = started;
+    const argumentList = started[0]?.argumentList ?? [];
     expect(flagValue(argumentList, '--encoding')).toBe('ISO-8859-1');
     expect(argumentList.slice(-2)).toStrictEqual([
       ...['--out', `${plan.argumentFiles[0] ?? ''}.engine-report.json`],
@@ -310,7 +310,7 @@ describe('errorProneOnEngine', () => {
 
     errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
 
-    const [{ argumentList } = { argumentList: [] }] = started;
+    const argumentList = started[0]?.argumentList ?? [];
     const listed = `${plan.argumentFiles[0] ?? ''}.engine-modulepath.txt`;
     expect(argumentList.slice(4, 8)).toStrictEqual([
       ...['--classpath', `${plan.argumentFiles[0] ?? ''}.engine-classpath.txt`],
@@ -326,7 +326,7 @@ describe('errorProneOnEngine', () => {
 
     errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
 
-    const [{ argumentList } = { argumentList: [], environment: {} }] = started;
+    const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.includes('--test-only')).toBe(true);
     expect(runSetting(argumentList, 'errorprone-only')).toBe(
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),

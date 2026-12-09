@@ -74,7 +74,7 @@ fn lint(root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
     let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}\t{FEATURE}={}", root.join(file).display(), feature_of(file))).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", RULES, "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)

@@ -15,7 +15,7 @@ fn deeply_nested_builder_chains_get_error_prones_fix() {
     let cases: BTreeMap<String, serde_json::Value> = serde_json::from_str(&listed).expect("cases");
     for (depth, case) in cases {
         let out = std::env::temp_dir().join(format!("nitpicker-engine-deep-builders-{depth}-{}.json", std::process::id()));
-        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
             .arg(&source)
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)
