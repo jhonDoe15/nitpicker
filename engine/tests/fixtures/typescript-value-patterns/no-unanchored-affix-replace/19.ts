@@ -1,0 +1,1 @@
+if (name.endsWith('.git')) { r = name.replace('.git', ''); }

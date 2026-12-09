@@ -1,0 +1,1 @@
+if (pathname.startsWith('http://localhost/')) {}

@@ -1,0 +1,1 @@
+if (new URL(redirectUri).hostname === 'localhost') {}

@@ -1,0 +1,1 @@
+const ok = value.startsWith('https://example.com');

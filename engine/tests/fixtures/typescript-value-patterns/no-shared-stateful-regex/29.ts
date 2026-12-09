@@ -1,0 +1,1 @@
+export function both(left: string, right: string) { const word = /\w+/g; return word.test(left) && word.test(right); }

@@ -1,0 +1,1 @@
+const rel = file.replace(this.baseDir, '');

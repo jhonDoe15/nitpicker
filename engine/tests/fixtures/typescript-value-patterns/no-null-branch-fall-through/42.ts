@@ -1,0 +1,1 @@
+function f(x) { if (x == undefined) { log("none"); } const { a } = x; return a; }

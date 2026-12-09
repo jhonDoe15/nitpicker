@@ -1,0 +1,1 @@
+items.sort(() => (flag ? 1 : -1));

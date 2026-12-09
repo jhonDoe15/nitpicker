@@ -1,0 +1,1 @@
+function f(x) { if (x === undefined) { x ??= {}; } return x.name; }

@@ -1,0 +1,1 @@
+if (ready) { return file.replace('.json', ''); }

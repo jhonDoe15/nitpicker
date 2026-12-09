@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); } try { x.run(); } catch (error) { log(error); } }

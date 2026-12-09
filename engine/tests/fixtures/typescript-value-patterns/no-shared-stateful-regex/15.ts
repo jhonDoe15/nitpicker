@@ -1,0 +1,1 @@
+export function has(pattern: string, text: string) { return text.includes(pattern); }
