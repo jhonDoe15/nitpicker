@@ -28,7 +28,7 @@ const REQUIRE_MARKING = 'RequireExplicitNullMarking';
 const ANNOTATION_LOCATION = 'JSpecifyUnrecognizedAnnotationLocation';
 const QUIET = [REQUIRE_MARKING, ANNOTATION_LOCATION];
 const IN_REACH = ENGINE_CHECKS.filter(
-  (check) => !IMMUTABLE_NAMED.includes(check) && !QUIET.includes(check),
+  (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET.includes(check)),
 );
 const WITHOUT_NULL_AWAY = IN_REACH.filter((check) => check !== NULL_AWAY);
 const projectWith = useTempProjects('nitpicker-errorprone-checks-');
