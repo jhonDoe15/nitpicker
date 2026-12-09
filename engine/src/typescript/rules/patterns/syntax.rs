@@ -2,6 +2,8 @@
 use crate::typescript::rules::signatures::{name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::collections::HashMap;
+use std::rc::Rc;
 
 const WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
@@ -81,4 +83,76 @@ pub fn resolve_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Node<'v>
         index += 1;
     }
     chain[chain.len() - 1]
+}
+
+/// The operands of one operator's chains that `pick` keeps, in `operands_of` order, remembered per chain node, so
+/// asking about every link of a long chain costs its length once and not its length squared.
+pub struct PickedOperands<'v, T> {
+    operator: &'static str,
+    pick: fn(Node<'v>) -> Option<T>,
+    known: HashMap<u32, Picked<'v, T>>,
+}
+
+/// Kept operands with their depth under the chain node, each depth being the stored one plus `lift`.
+struct Picked<'v, T> {
+    lift: u32,
+    parts: Rc<Vec<(u32, Node<'v>, T)>>,
+}
+
+impl<T> Clone for Picked<'_, T> {
+    fn clone(&self) -> Self {
+        Picked { lift: self.lift, parts: self.parts.clone() }
+    }
+}
+
+impl<'v, T: Clone> PickedOperands<'v, T> {
+    pub fn new(operator: &'static str, pick: fn(Node<'v>) -> Option<T>) -> Self {
+        PickedOperands { operator, pick, known: HashMap::new() }
+    }
+
+    pub fn of(&mut self, root: Node<'v>) -> Vec<(Node<'v>, T)> {
+        let mut pending = vec![(root, false)];
+        while let Some((node, joined)) = pending.pop() {
+            if self.known.contains_key(&node.index) {
+                continue;
+            }
+            match (self.sides(node), joined) {
+                (Some((left, right)), true) => {
+                    let picked = lifted(self.known[&left.index].clone(), self.known[&right.index].clone());
+                    self.known.insert(node.index, picked);
+                }
+                (Some((left, right)), false) => pending.extend([(node, true), (right, false), (left, false)]),
+                (None, _) => {
+                    let parts = (self.pick)(node).map(|kept| vec![(0, node, kept)]).unwrap_or_default();
+                    self.known.insert(node.index, Picked { lift: 0, parts: Rc::new(parts) });
+                }
+            }
+        }
+        self.known[&root.index].parts.iter().map(|(_, node, kept)| (*node, kept.clone())).collect()
+    }
+
+    fn sides(&self, node: Node<'v>) -> Option<(Node<'v>, Node<'v>)> {
+        let join = (node.is("LogicalExpression") || node.is("BinaryExpression")) && node.text("operator").as_deref() == Some(self.operator);
+        join.then(|| node.node("left").zip(node.node("right"))).flatten()
+    }
+}
+
+/// The operands of a node from those of its two sides, one level deeper: level by level, the left side's first.
+fn lifted<'v, T: Clone>(left: Picked<'v, T>, right: Picked<'v, T>) -> Picked<'v, T> {
+    match (left.parts.is_empty(), right.parts.is_empty()) {
+        (_, true) => Picked { lift: left.lift + 1, ..left },
+        (true, false) => Picked { lift: right.lift + 1, ..right },
+        (false, false) => {
+            let depths = |picked: &Picked<'v, T>| picked.parts.iter().map(|(depth, node, kept)| (depth + picked.lift + 1, *node, kept.clone())).collect::<Vec<_>>();
+            let (left, right) = (depths(&left), depths(&right));
+            let mut parts = Vec::with_capacity(left.len() + right.len());
+            let (mut lefts, mut rights) = (left.into_iter().peekable(), right.into_iter().peekable());
+            while let (Some(next_left), Some(next_right)) = (lefts.peek(), rights.peek()) {
+                let item = if next_left.0 <= next_right.0 { lefts.next() } else { rights.next() };
+                parts.extend(item);
+            }
+            parts.extend(lefts.chain(rights));
+            Picked { lift: 0, parts: Rc::new(parts) }
+        }
+    }
 }
