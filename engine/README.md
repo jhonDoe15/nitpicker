@@ -3187,6 +3187,50 @@ Three whole detectors (#2533): ComparatorIdiom (`src/java/spotbugs/comparators/m
 On the six comparison code bases, SARIF results for the four patterns are exact: Guava 2, MyBatis 1,
 javaparser 1, Nacos 1, commons-lang and jackson 0.
 
+### equals without hashCode
+
+Three of the patterns of FindHEmismatch (#3003, `src/java/spotbugs/equality/hashcode/`); the detector still runs
+in SpotBugs for its other patterns. Labs in `tests/fixtures/spotbugs/hashcode_equals`, `hashcode_bridges` and
+`hashcode_folds`, and the class path view case `spotbugs-visible/hash_lib`. Each looks at a class (also nested, inner, local or anonymous)
+that is not an interface, enum or record, does not declare `hashCode()` (abstract counts), gets no bridge
+`hashCode()` from javac and has no `equals` or `hashCode` that Lombok wrote. `hashCode()` comes from the nearest
+superclass that declares it; a superclass SpotBugs cannot load ends the search and counts as declaring it, and a
+superclass chain that loops (code mid-edit) is skipped.
+
+- Which `equals` a class defines: a non-abstract `equals(Object)`, or the bridge javac writes into a class the
+  source declares `public` (a protected member class gets none) whose `equals(Object)` comes from a superclass
+  that is not public, through classes that are not public either, and declares it public or protected and not
+  `final` (placed on the first line of the class declaration); else a public `equals(Self)`. A public class with
+  such a bridge counts as declaring `equals(Object)` (or `hashCode()`) for its subclasses. `equals` of another
+  type, with two parameters, static or private does not count.
+- Trivial `equals(Object)`: the only statement returns `this` compared with the argument by reference (`==` or
+  `!=`, either order, through parentheses, `!`, a cast to `Object`, or a `?:` of two literals), or an `if` on
+  such a test that returns two literals; or `return arg instanceof T` (also `(Object) arg`) without a pattern
+  variable; or a body that always returns false as javac lays it out: no conditional jump or `goto` before the
+  first `return`, which returns a value javac folds to `false` (also through a `(boolean)` cast, a `?:` on a
+  constant, a one-arm `switch` or a `final` local), and every later `return` (a `switch` case, a `catch`) ends
+  with `false` or a test javac turns into a value. javac drops tests it folds and the dead code they leave, loops
+  it never tests that return or break out, labels and `goto`s to the next instruction; a `switch` and a `catch` are
+  not jumps, but a `break` out of a `switch` case, a `try` block that goes on past its handlers and a `finally`
+  with code are. Lambdas and classes inside do not count.
+- HE_EQUALS_USE_HASHCODE: the class defines `equals` and gets `hashCode()` from `Object`. With `equals(Object)`:
+  priority 1, plus one when the class is abstract, plus one when its class file is not public (public or
+  protected member classes are; local and anonymous ones are not), plus two when the method is trivial. With only
+  `equals(Self)`: priority 2, 3 when the class file is not public. Priority 1 is level `warning`, 2 `note`; 3 is
+  hidden. On the first instruction line of the method, the method as place.
+- HE_EQUALS_NO_HASHCODE: the class defines a non-trivial `equals(Object)` (`equals(Self)` alone is not reported),
+  gets `hashCode()` from a superclass other than `Object`, is not abstract and declares an instance field that is
+  not `transient` (final counts; static fields and the outer instance do not). Not reported when that `hashCode()`
+  is `final` or its class's name starts with `java.util.Abstract` (`AbstractList`, `AbstractMap`, `AbstractSet`,
+  `AbstractMap$SimpleEntry`, ...). Priority 2, level `note`, on the first instruction line of `equals(Object)`.
+- HE_INHERITS_EQUALS_USE_HASHCODE: a concrete class that defines no `equals`, whose nearest superclass declaring
+  `equals(Object)` is abstract and below every `hashCode()` but `Object`'s. A trivial `equals` there still counts.
+  Priority 2, level `note`, on the class's first line (the line of `{` for an anonymous class), the class as place.
+
+On seven code bases built from their release jars and source jars (commons-lang 3.17.0, MyBatis 3.5.16,
+jackson-databind 2.18.2, Guava 33.3.1, commons-collections 4.4, javaparser-core 3.26.2, joda-time 2.13.0), the
+three patterns are exact: Guava 7, jackson-databind 5, the others 0.
+
 ## Names the compiler makes up
 
 SpotBugs reads class files, so a finding inside a lambda or an anonymous class names a method that is not in

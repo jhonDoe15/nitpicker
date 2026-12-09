@@ -9,6 +9,12 @@ export const COMPARATOR_PATTERNS: readonly string[] = [
   'EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS',
 ];
 
+export const HASHCODE_PATTERNS: readonly string[] = [
+  'HE_EQUALS_USE_HASHCODE',
+  'HE_EQUALS_NO_HASHCODE',
+  'HE_INHERITS_EQUALS_USE_HASHCODE',
+];
+
 export const COMPARATOR_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ComparatorIdiom: ['SE_COMPARATOR_SHOULD_BE_SERIALIZABLE'],
   FindComparatorProblems: ['CO_COMPARETO_INCORRECT_FLOATING', 'CO_COMPARETO_RESULTS_MIN_VALUE'],
@@ -36,5 +42,17 @@ export const EQUALITY_PLACED: Readonly<Record<string, Placed>> = {
   EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS: {
     text: 'Equals checks for incompatible operand',
     levels: { 1: 'warning', 2: NOTE },
+  },
+  HE_EQUALS_USE_HASHCODE: {
+    text: 'Class defines equals() and uses Object.hashCode()',
+    levels: { 1: 'warning', 2: NOTE },
+  },
+  HE_EQUALS_NO_HASHCODE: {
+    text: 'Class defines equals() but not hashCode()',
+    levels: { 2: NOTE },
+  },
+  HE_INHERITS_EQUALS_USE_HASHCODE: {
+    text: 'Class inherits equals() and uses Object.hashCode()',
+    levels: { 2: NOTE },
   },
 };
