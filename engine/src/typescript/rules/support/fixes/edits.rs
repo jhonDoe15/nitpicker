@@ -22,13 +22,13 @@ pub fn text_of<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
     &context.file.text[node.start() as usize..node.end() as usize]
 }
 
-fn token_char_after(context: &Context, end: u32) -> Option<(u32, char)> {
+pub(crate) fn token_char_after(context: &Context, end: u32) -> Option<(u32, char)> {
     let at = token_after(context.file.text, &context.file.program.comments, end)?;
     context.file.text[at as usize..].chars().next().map(|character| (at, character))
 }
 
 /// Where the last token before `start` starts, skipping white space and comments; only one-character tokens are asked.
-fn token_char_before(context: &Context, start: u32) -> Option<(u32, char)> {
+pub(crate) fn token_char_before(context: &Context, start: u32) -> Option<(u32, char)> {
     let text = context.file.text;
     let comments = &context.file.program.comments;
     let mut at = start as usize;

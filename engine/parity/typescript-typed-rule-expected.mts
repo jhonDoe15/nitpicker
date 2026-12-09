@@ -3,6 +3,8 @@
 // Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
 // A `rule` with a `react-x/` prefix is the preset's React rule of that name; `settings` are ESLint's shared settings.
+// With NITPICKER_PARITY_FIXES=1, each row also carries the fix and suggestions ESLint gives, in the cells the engine
+// writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
@@ -26,6 +28,28 @@ const ruleId = react ? rule : `nitpicker/${rule}`;
 const plugins = react
   ? { 'react-x': reactPlugins['react-x'] }
   : { nitpicker: { rules: { [rule]: directoryRules[rule] } } };
+const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
+const editCell = (edit: Linter.LintMessage['fix']) =>
+  edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];
+function fixCells(row: unknown[], message: Linter.LintMessage): unknown[] {
+  const suggest = (message.suggestions ?? []).map((suggestion) => [
+    suggestion.messageId,
+    editCell(suggestion.fix),
+    'data' in suggestion ? suggestion.data : null,
+  ]);
+  const cells = [...row.slice(5), null, null].slice(0, 2);
+  const all = [
+    ...row.slice(0, 5),
+    ...cells,
+    null,
+    editCell(message.fix),
+    suggest.length === 0 ? null : suggest,
+  ];
+  while (all.length > 0 && all.at(-1) === null) {
+    all.pop();
+  }
+  return all;
+}
 const linter = new Linter({ cwd: path.dirname(path.resolve(tsconfig)) });
 const rows = [];
 for (const [file = '', display = file] of files) {
@@ -51,14 +75,15 @@ for (const [file = '', display = file] of files) {
     { filename: path.resolve(file) },
   );
   for (const message of messages) {
-    rows.push([
+    const row = [
       display,
       message.ruleId,
       message.line,
       message.column,
       message.message,
       ...(message.endLine === undefined ? [] : [message.endLine, message.endColumn]),
-    ]);
+    ];
+    rows.push(withFixes ? fixCells(row, message) : row);
   }
 }
 writeFileSync(out, JSON.stringify(rows, undefined, 1));
