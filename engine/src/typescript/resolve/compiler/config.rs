@@ -24,6 +24,7 @@ pub struct Options {
     pub package_exports: Option<bool>,
     pub package_imports: Option<bool>,
     pub preserve_symlinks: bool,
+    pub unsure: Option<String>,
 }
 
 type Bag = Vec<(String, Json)>;
@@ -225,6 +226,7 @@ pub fn options_of(bag: &Bag) -> Options {
         package_exports: flag("resolvePackageJsonExports"),
         package_imports: flag("resolvePackageJsonImports"),
         preserve_symlinks: flag("preserveSymlinks").unwrap_or(false),
+        unsure: None,
     }
 }
 
@@ -254,22 +256,42 @@ fn has_mapping(bag: &Bag) -> bool {
 /// when the config has none of its own.
 pub fn configured(file: &str) -> Options {
     let mut bag = options_bag(file);
+    let mut unsure = unsure_in(file, &mut Vec::new());
     if !has_mapping(&bag) {
         let references = match raw(file).get("references") {
             Some(Json::List(items)) => items.clone(),
             _ => Vec::new(),
         };
         let directory = paths::directory(file);
-        let mapping = references
-            .iter()
-            .filter_map(|reference| referenced(&directory, reference))
-            .map(|other| options_bag(&other))
-            .find(has_mapping);
+        let others: Vec<String> = references.iter().filter_map(|reference| referenced(&directory, reference)).collect();
+        unsure = unsure.or_else(|| others.iter().find_map(|other| unsure_in(other, &mut Vec::new())));
+        let mapping = others.iter().map(|other| options_bag(other)).find(has_mapping);
         for key in ["paths", "pathsBasePath", "baseUrl"] {
             if let Some(value) = mapping.as_ref().and_then(|mapping| get(mapping, key)) {
                 insert(&mut bag, key.to_string(), value.clone());
             }
         }
     }
-    options_of(&bag)
+    let unusable = |targets: &Json| match targets {
+        Json::List(items) => items.iter().any(|item| item.text().is_none()),
+        other => *other == Json::Null,
+    };
+    let throws =
+        matches!(get(&bag, "paths"), Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets)));
+    Options { unsure: unsure.or_else(|| throws.then(|| file.to_string())), ..options_of(&bag) }
+}
+
+/// The first config of an `extends` chain that this reader may read otherwise than the compiler does.
+fn unsure_in(file: &str, seen: &mut Vec<String>) -> Option<String> {
+    if seen.iter().any(|known| known == file) {
+        return None;
+    }
+    seen.push(file.to_string());
+    let read = json::read(&paths::read_text(file)?);
+    if read.unsure {
+        return Some(file.to_string());
+    }
+    let base = paths::directory(file);
+    let parents: Vec<String> = extended_list(&read.value).iter().filter_map(|parent| extended_file(parent, &base)).collect();
+    parents.iter().find_map(|parent| unsure_in(parent, seen))
 }

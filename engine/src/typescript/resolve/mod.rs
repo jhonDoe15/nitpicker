@@ -117,6 +117,19 @@ impl Modules {
         Arc::new(Project { options, answers: Mutex::default() })
     }
 
+    /// The nearest project, unless its config may read otherwise than the compiler reads it: then the file being
+    /// linted goes back to the JavaScript rules.
+    fn usable(&self, directory: &Path) -> Option<Arc<Project>> {
+        let project = self.nearest(directory);
+        match &project.options.unsure {
+            Some(config) => {
+                note_unread(Path::new(config));
+                None
+            }
+            None => Some(project),
+        }
+    }
+
     fn nearest(&self, directory: &Path) -> Arc<Project> {
         if let Some(known) = self.nearest.lock().expect("lock").get(directory) {
             return known.clone();
@@ -138,7 +151,7 @@ impl Modules {
         if let Some(found) = self.project_file(specifier, containing) {
             return Some(found);
         }
-        let project = self.nearest(containing.parent()?);
+        let project = self.usable(containing.parent()?)?;
         let local = specifier.starts_with('.') || Path::new(specifier).is_absolute();
         if local || project.is_pattern(specifier) || !is_package_specifier(specifier) {
             return None;
@@ -150,7 +163,7 @@ impl Modules {
     /// What `resolveModuleSpecifier` calls a file: what the compiler resolves for a name that is relative, matches a
     /// `paths` pattern or may go through `baseUrl`, unless the compiler calls it an external library.
     pub fn project_file(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
-        let project = self.nearest(containing.parent()?);
+        let project = self.usable(containing.parent()?)?;
         if !project.may_be_file(specifier) {
             return None;
         }

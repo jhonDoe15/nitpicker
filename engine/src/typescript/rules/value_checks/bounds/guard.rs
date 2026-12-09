@@ -136,24 +136,8 @@ fn outside_decorator(decorator: Node) -> bool {
     owner.parent().is_some_and(|function| is_function(function) && function.nodes("params").contains(&owner))
 }
 
-/// ESLint resolves a `var` initializer inside `catch (name)` to the catch parameter, and a write through
-/// `satisfies` or stacked wrappers is no write for it.
+/// ESLint resolves a `var` initializer inside `catch (name)` to the catch parameter.
 fn counted_write(identifier: Node, name: &str) -> bool {
-    let mut outer = identifier;
-    let (mut wrappers, mut satisfies) = (0, false);
-    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
-        match parent.kind() {
-            "TSSatisfiesExpression" => satisfies = true,
-            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
-            _ => break,
-        }
-        wrappers += 1;
-        outer = parent;
-    }
-    let target = outer.parent().is_some_and(|parent| parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer)));
-    if target && (satisfies || wrappers > 1) {
-        return false;
-    }
     !catch_var_init(identifier, name)
 }
 

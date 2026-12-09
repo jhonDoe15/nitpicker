@@ -46,6 +46,12 @@ export function Panel({ count, maybe, label, empty, title, flag, items, level, b
       {!count && <span />}
       {NaN && <span />}
       {'NaN' && <span />}
+      {NAN_TEXT && <span />}
+      {('Na' + 'N') && <span />}
+      {`N${'a'}N` && <span />}
+      {String(NaN) && <span />}
+      {nanLater && <span />}
+      {(0 / 0 + '') && <span />}
       {flag && count && <span />}
       {flag ? count && <span /> : maybe && <span />}
       {(count as number) && <span />}
@@ -60,3 +66,7 @@ export function Panel({ count, maybe, label, empty, title, flag, items, level, b
 export function Generic<T extends number | string>({ value }: { readonly value: T }) {
   return <p>{value && <span />}</p>;
 }
+
+const NAN_TEXT = 'NaN';
+let nanLater = 'Na';
+nanLater += 'N';

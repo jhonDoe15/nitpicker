@@ -6,6 +6,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
+/// Projects whose config holds a value or member that is not JSON: the compiler's expression parser decides what it
+/// keeps, so the engine hands the files back instead of guessing.
+const HANDED_BACK: [&str; 7] = [
+    "random-config-0",
+    "random-config-6",
+    "random-config-7",
+    "random-config-8",
+    "random-config-9",
+    "random-config-10",
+    "random-config-11",
+];
+
 fn written(path: &Path, text: &str) -> bool {
     path.parent().is_some_and(|parent| std::fs::create_dir_all(parent).is_ok()) && std::fs::write(path, text).is_ok()
 }
@@ -62,12 +74,17 @@ fn modules_resolve_to_the_files_the_typescript_compiler_picks() {
         .expect("engine runs");
     assert!(output.status.success());
     let mut found: BTreeMap<(String, String, String), (Value, Value)> = BTreeMap::new();
+    let mut handed_back: Vec<String> = Vec::new();
     for line in String::from_utf8(output.stdout).expect("text").lines() {
         let row: Value = serde_json::from_str(line).expect("row");
         let file = row["file"].as_str().expect("file");
         let (name, probe) =
             file.strip_prefix(&format!("{}/", work.display())).and_then(|rest| rest.split_once('/')).expect("probe");
         let root = work.join(name);
+        if row.get("unread").is_some() {
+            handed_back.push(name.to_string());
+            continue;
+        }
         for import in row["imports"].as_array().expect("imports") {
             let key = (name.to_string(), probe.to_string(), import["source"].as_str().expect("source").to_string());
             found.entry(key).or_insert((shown(&root, &import["file"]), shown(&root, &import["path"])));
@@ -78,6 +95,7 @@ fn modules_resolve_to_the_files_the_typescript_compiler_picks() {
         .as_array()
         .expect("rows")
         .iter()
+        .filter(|row| !handed_back.iter().any(|name| row["project"].as_str() == Some(name)))
         .filter_map(|row| {
             let key = (
                 row["project"].as_str()?.to_string(),
@@ -90,5 +108,6 @@ fn modules_resolve_to_the_files_the_typescript_compiler_picks() {
         })
         .collect();
     assert!(differing.is_empty(), "{}", differing.join("\n"));
+    assert_eq!(handed_back, HANDED_BACK.map(String::from));
     assert_eq!(expected.as_array().expect("rows").len(), 886);
 }

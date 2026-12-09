@@ -6,6 +6,7 @@ use super::writes::resolve_constant;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::unicode::is_letter_or_number;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -19,7 +20,6 @@ const TRANSPARENT: &[&str] = &["LogicalExpression", "UnaryExpression", "ChainExp
 
 static ORIGIN_ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^https?://[^/]+$").expect("pattern"));
 static PATH_SHAPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[/~@]|[A-Za-z0-9_.-]+/)").expect("pattern"));
-static WORD_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq)]
 enum Method {
@@ -140,7 +140,7 @@ impl<'s> Env<'_, '_, 's> {
 
     fn ends_with_message(&self, receiver: Node<'s>, arg: Node<'s>) -> Option<&'static str> {
         let literal = self.literal_of(arg);
-        if literal.as_deref().is_some_and(|literal| !WORD_LITERAL.is_match(literal)) {
+        if literal.as_deref().is_some_and(|literal| !literal.chars().any(is_letter_or_number)) {
             return None;
         }
         let host_like = is_host_name(arg) || (is_host_name(receiver) && literal.is_some());

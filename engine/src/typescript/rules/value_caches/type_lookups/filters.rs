@@ -43,7 +43,7 @@ fn outermost_function(node: Node) -> Option<Node> {
 }
 
 fn is_nullish(side: Node) -> bool {
-    (side.is("Identifier") && side.name().as_deref() == Some("undefined")) || (side.is("Literal") && side.text("raw").as_deref() == Some("null"))
+    (side.is("Identifier") && side.name().as_deref() == Some("undefined")) || side.is_null_value()
 }
 
 fn is_presence_use(parent: Node, value: Node) -> bool {

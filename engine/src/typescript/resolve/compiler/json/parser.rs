@@ -19,12 +19,15 @@ pub struct Parser {
     pub(super) at: usize,
     lists: Vec<List>,
     pub broken: bool,
+    pub skipped: bool,
 }
 
 impl Parser {
     pub fn new(text: &str) -> Parser {
         let (tokens, broken) = scan::tokens(text);
-        Parser { tokens, at: 0, lists: Vec::new(), broken }
+        let unread = |first: char| first.is_ascii_digit() || first == '\\';
+        let skipped = tokens.iter().any(|token| matches!(token, Token::Other(other) if other.starts_with(unread)));
+        Parser { tokens, at: 0, lists: Vec::new(), broken, skipped }
     }
 
     pub(super) fn token(&self) -> &Token {
@@ -199,6 +202,7 @@ impl Parser {
         let reserved = |name: &String| RESERVED.split(' ').any(|word| word == name);
         let identifier = matches!(&self.tokens[self.at.saturating_sub(1)], Token::Name(name) if !reserved(name));
         if matches!(self.token(), Token::Other(other) if other == "?" || other == "!") {
+            self.skipped = true;
             self.next();
         }
         if matches!(self.token(), Token::Open('(')) || matches!(self.token(), Token::Other(other) if other == "<") {
@@ -206,6 +210,7 @@ impl Parser {
             return None;
         }
         if identifier && *self.token() != Token::Colon {
+            self.skipped = true;
             if matches!(self.token(), Token::Other(other) if other == "=") {
                 self.next();
                 self.skip();
@@ -219,6 +224,7 @@ impl Parser {
 
     /// `[name]`: a string or number written alone in it names the property, as the compiler reads it.
     fn computed(&mut self) -> Option<String> {
+        self.skipped = true;
         self.next();
         let literal = match self.token().clone() {
             Token::Text(text) => Some(text),

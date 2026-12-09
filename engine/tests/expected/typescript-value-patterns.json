@@ -495,6 +495,33 @@
   51
  ],
  [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  2,
+  22,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  2,
+  47
+ ],
+ [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  3,
+  27,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  3,
+  53
+ ],
+ [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  4,
+  28,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  4,
+  54
+ ],
+ [
   "no-shared-stateful-regex/24.ts",
   "nitpicker/no-shared-stateful-regex",
   2,

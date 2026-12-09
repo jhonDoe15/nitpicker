@@ -35,25 +35,6 @@ pub fn parenthesized(context: &Context, identifier: Node) -> bool {
     text[..at].ends_with('(')
 }
 
-/// typescript-eslint writes no target behind `satisfies` or behind two wrappers.
-fn counted_write(identifier: Node) -> bool {
-    let mut outer = identifier;
-    let (mut wrappers, mut satisfies) = (0, false);
-    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
-        match parent.kind() {
-            "TSSatisfiesExpression" => satisfies = true,
-            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
-            _ => break,
-        }
-        wrappers += 1;
-        outer = parent;
-    }
-    let target = outer.parent().is_some_and(|parent| {
-        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
-    });
-    !(target && (satisfies || wrappers > 1))
-}
-
 fn self_spreads<'v>(context: &Context, scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v>> {
     scopes
         .references(symbol)
@@ -91,7 +72,7 @@ pub fn loop_sites<'v>(context: &Context, scopes: &Scopes<'_, 'v>, symbol: Symbol
     let declared: Vec<u32> = scopes.defs(symbol).iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name.start()).collect();
     let mut sites = Vec::new();
     for reference in scopes.references(symbol) {
-        if !reference.write || !counted_write(reference.identifier) || declared.contains(&reference.identifier.start()) {
+        if !reference.write || declared.contains(&reference.identifier.start()) {
             continue;
         }
         sites.push(site_of(reference.identifier, declaration, &spreads)?);

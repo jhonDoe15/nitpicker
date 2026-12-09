@@ -2,6 +2,7 @@
 //! modifier groups applied, and characters outside the Basic Multilingual Plane split into surrogate pairs
 //! without `u` or `v`.
 use super::{Assertion, ClassKind, Flags, Re, Set};
+use crate::typescript::unicode::Property;
 use oxc_regular_expression::ast::{
     BoundaryAssertionKind, CharacterClass, CharacterClassContents, CharacterClassContentsKind, CharacterClassEscapeKind,
     Disjunction, LookAroundAssertionKind, Modifier, Pattern, Term, UnicodePropertyEscape,
@@ -40,13 +41,8 @@ fn property_set(property: &UnicodePropertyEscape) -> Option<Set> {
         Some(value) => format!("{}={}", property.name.as_str(), value.as_str()),
         None => property.name.as_str().to_string(),
     };
-    let surrogates = ["Cs", "Surrogate", "General_Category=Cs", "gc=Cs", "General_Category=Surrogate", "gc=Surrogate"];
-    let pattern = match regex::Regex::new(&format!(r"^\p{{{spec}}}$")) {
-        Ok(pattern) => Some(pattern),
-        Err(_) if surrogates.contains(&spec.as_str()) => None,
-        Err(_) => return None,
-    };
-    Some(Set::Property { pattern, spec, negative: property.negative })
+    let found = Property::named(&spec)?;
+    Some(Set::Property { property: found, spec, negative: property.negative })
 }
 
 impl Compiler {

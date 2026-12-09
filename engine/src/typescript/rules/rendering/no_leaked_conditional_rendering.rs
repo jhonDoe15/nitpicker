@@ -2,7 +2,8 @@
 //! renders (`0`, `NaN`, an empty string before React 18), as @eslint-react's rule finds it.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::static_value::{Js, static_value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::truthiness::variants::constituents;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
@@ -109,13 +110,7 @@ impl Rule<'_, '_, '_> {
 
     fn is_nan(&self, left: Node) -> bool {
         let named = left.is("Identifier") && left.name().as_deref() == Some("NaN");
-        let literal = left.is("Literal") && matches!(left.get("value"), Value::Text(..)) && left.text("value").as_deref() == Some("NaN");
-        let quasis = left.nodes("quasis");
-        let template = left.is("TemplateLiteral")
-            && left.nodes("expressions").is_empty()
-            && quasis.len() == 1
-            && quasis[0].node("value").and_then(|value| value.text("cooked")).as_deref() == Some("NaN");
-        named || literal || template
+        named || static_value(self.scopes, left) == Some(Js::Str("NaN".to_string()))
     }
 
     fn visit(&self, node: Option<Node>, seen: &mut HashSet<String>) -> Option<(u32, u32)> {

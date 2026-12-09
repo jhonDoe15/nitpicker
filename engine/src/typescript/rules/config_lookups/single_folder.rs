@@ -1,7 +1,7 @@
 //! `no-single-folder-config-lookup`: looking for a tool config file in one folder and falling back to a default,
 //! where the tool itself searches the parent folders.
 use super::walk_up::{enclosing_function, every_node, function_binding, searches_parents, walks_up};
-use super::{first_argument, is_null_literal, name, string_value};
+use super::{first_argument, name, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::signatures::unwrap;
@@ -53,7 +53,7 @@ fn is_default(node: Option<Node>) -> bool {
 
 fn is_nothing(node: Option<Node>) -> bool {
     let Some(node) = node else { return true };
-    (node.is("Identifier") && node.name().as_deref() == Some("undefined")) || is_null_literal(node) || (node.is("Literal") && node.get("value") == Value::Bool(false))
+    (node.is("Identifier") && node.name().as_deref() == Some("undefined")) || node.is_null_value() || (node.is("Literal") && node.get("value") == Value::Bool(false))
 }
 
 fn last_statement(branch: Node) -> Option<Node> {

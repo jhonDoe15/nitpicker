@@ -5,7 +5,7 @@ use serde::Deserialize;
 pub const SETTING: &str = "strict-boolean-expressions.options";
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Options {
     pub allow_any: bool,
     pub allow_nullable_boolean: bool,
@@ -34,7 +34,8 @@ impl Default for Options {
     }
 }
 
-/// The options given for the file, or `None` when they cannot be read and the rule must stay with ESLint.
+/// The options given for the file, or `None` when they cannot be read, an unknown key included, and the rule must
+/// stay with ESLint, whose schema rejects them.
 pub fn options_of(setting: Option<&str>) -> Option<Options> {
     match setting {
         None | Some("") => Some(Options::default()),

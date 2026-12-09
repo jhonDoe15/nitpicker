@@ -170,6 +170,18 @@ impl<'v> Node<'v> {
             .map_or(Value::Null, |field| field.value)
     }
 
+    /// `node.value === null` on a typescript-estree `Literal`: the `null` literal, or a regular expression literal
+    /// that `new RegExp` rejects, whose value typescript-estree leaves null. oxc gives every regular expression a null
+    /// value and leaves a bigint's to its `bigint` text.
+    pub fn is_null_value(&self) -> bool {
+        if !self.is("Literal") || self.get("value") != Value::Null || self.has("bigint") {
+            return false;
+        }
+        let Value::Node(at) = self.get("regex") else { return true };
+        let regex = self.view.at(at);
+        !crate::typescript::js_regex::is_valid(&regex.text("pattern").unwrap_or_default(), &regex.text("flags").unwrap_or_default())
+    }
+
     pub fn has(&self, key: &str) -> bool {
         let (start, end) = self.data().fields;
         self.view.table.fields[start as usize..end as usize].iter().any(|field| field.key == key)

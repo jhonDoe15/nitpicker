@@ -30,3 +30,11 @@ fn matches_what_node_matches() {
     assert!(wrong.is_empty(), "{} wrong, {uncovered} uncovered:\n{}", wrong.len(), wrong[..wrong.len().min(std::env::var("JS_REGEX_SHOW").ok().and_then(|n| n.parse().ok()).unwrap_or(40))].join("\n"));
     assert!(uncovered * 50 <= cases.cases.len(), "{uncovered} uncovered");
 }
+
+#[test]
+fn flags_new_regexp_rejects_make_the_literal_invalid() {
+    assert!(super::is_valid("a", "dgimsuy") && super::is_valid("a", "v"));
+    for flags in ["gg", "uv", "x", "G"] {
+        assert!(!super::is_valid("a", flags), "{flags}");
+    }
+}
