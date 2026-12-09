@@ -94,3 +94,42 @@ pub fn parameter<'t>(targets: &Targets<'t>, class: &str, name: &str, arguments: 
     }
     Target::Known(kind, super::unsafe_wildcard_targets::heads(parameter))
 }
+
+/// A type with no type arguments anywhere, so no `? super` argument: the index keeps a wildcard's bound in place of
+/// the wildcard, so only a type without arguments is sure to have none. A wildcard stands for its capture, which has
+/// no type arguments either.
+fn plain(kind: &Type) -> bool {
+    match kind {
+        Type::Class(_, arguments) => arguments.is_empty(),
+        Type::Array(element) => plain(element),
+        Type::Primitive(_) | Type::Wildcard => true,
+        _ => false,
+    }
+}
+
+/// Whether the parameter a `null` argument meets, in the method or constructor the call resolves to wherever it is
+/// declared, cannot hold a `? super` argument: its type, with the declaring class's own type variables replaced by
+/// the receiver's type arguments, has no type arguments at all. Error Prone reports a `null` argument only for a
+/// parameter type with such an argument, so no row can come from it.
+pub fn without_lower_bound(targets: &Targets, call: Node, position: usize) -> bool {
+    let resolver = targets.context.resolver;
+    let outer = call.kind() != "method_invocation" && children(call).first().is_some_and(|first| !matches!(first.kind(), "new" | "this" | "super"));
+    let resolved = match call.kind() {
+        "method_invocation" => resolver.resolve_call(call),
+        "object_creation_expression" if !outer => resolver.resolve_constructor(call),
+        "explicit_constructor_invocation" if !outer => resolver.resolve_delegation(call),
+        _ => None,
+    };
+    let Some(resolved) = resolved.filter(|resolved| !resolved.raw) else { return false };
+    let formals = &resolved.method.generic_parameters;
+    let Some(formal) = formals.get(position.min(formals.len().saturating_sub(1))) else { return false };
+    if plain(formal) {
+        return true;
+    }
+    let index = resolver.index;
+    let Some(info) = index.get(&resolved.declaring) else { return false };
+    let Some(given) = index.arguments_as(&resolved.receiver, &resolved.declaring).filter(|given| given.len() == info.type_parameters.len()) else { return false };
+    let method = &resolved.method.type_parameters;
+    let map: HashMap<String, Type> = info.type_parameters.iter().map(|(name, _)| name.clone()).zip(given).filter(|(name, _)| !method.contains(name)).collect();
+    plain(&formal.substitute(&map))
+}

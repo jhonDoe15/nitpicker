@@ -15,7 +15,6 @@ const HANDED: &[(&str, &str)] = &[
     ("probe-g1", "A.java"),
     ("probe-h1", "A.java"),
     ("probe-i1", "A.java"),
-    ("probe-instantiations", "Inst.java"),
     ("probe-k1", "A.java"),
     ("probe-p13-C00", "C00.java"),
     ("probe-p19", "C00.java"),
@@ -24,6 +23,7 @@ const HANDED: &[(&str, &str)] = &[
     ("probe-p34-C02", "C02.java"),
     ("probe-p5-C03", "C03.java"),
     ("probe-p6-C07", "C07.java"),
+    ("probe-subtype-arguments", "Captured.java"),
 ];
 
 fn fixture(name: &str) -> PathBuf {

@@ -250,6 +250,9 @@ impl<'c> Targets<'c> {
     fn argument(&self, list: Node<'c>, argument: Node<'c>) -> Target<'c> {
         let Some(call) = parent(list) else { return Target::Unknown };
         let position = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part == argument).unwrap_or(0);
+        if super::unsafe_wildcard_params::without_lower_bound(self, call, position) {
+            return Target::Unchecked;
+        }
         let scope = self.context.resolver.scope;
         let (class, name, arguments) = match call.kind() {
             "method_invocation" => {

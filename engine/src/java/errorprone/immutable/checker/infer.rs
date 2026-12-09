@@ -77,7 +77,7 @@ fn boxed(kind: Written) -> Written {
 }
 
 /// Matches a formal type against the type of an argument, binding the method's type variables.
-fn unify(formal: &Type, actual: &Written, own: &[String], bound: &mut HashMap<String, Written>) -> bool {
+fn unify(context: &Context, formal: &Type, actual: &Written, own: &[String], bound: &mut HashMap<String, Written>) -> bool {
     match formal {
         Type::Variable(name) if own.contains(name) => {
             let actual = boxed(actual.clone());
@@ -95,22 +95,88 @@ fn unify(formal: &Type, actual: &Written, own: &[String], bound: &mut HashMap<St
         Type::Class(name, given) if mentions(formal, own) => {
             let Written::Class(actual_name, actual_given, _) = actual else { return false };
             if actual_name != name {
-                return false;
+                return lift(context, actual, name, 0).is_some_and(|lifted| unify(context, formal, &lifted, own, bound));
             }
             let Some(actual_given) = actual_given else { return false };
             given.len() == actual_given.len()
                 && given.iter().zip(actual_given).all(|(part, argument)| match (part, argument) {
-                    (Type::Bounded(_, inner), Argument::Is(kind) | Argument::Extends(kind)) => unify(inner, kind, own, bound),
+                    (Type::Bounded(_, inner), Argument::Is(kind) | Argument::Extends(kind)) => unify(context, inner, kind, own, bound),
                     (Type::Bounded(..) | Type::Wildcard, _) => !mentions(part, own),
-                    (other, Argument::Is(kind)) => unify(other, kind, own, bound),
+                    (other, Argument::Is(kind)) => unify(context, other, kind, own, bound),
                     (other, _) => !mentions(other, own),
                 })
         }
         Type::Array(element) if mentions(formal, own) => match actual {
-            Written::Array(inner) if !matches!(**inner, Written::Primitive(_)) => unify(element, inner, own, bound),
+            Written::Array(inner) if !matches!(**inner, Written::Primitive(_)) => unify(context, element, inner, own, bound),
             _ => false,
         },
         _ => true,
+    }
+}
+
+/// The supertype `target` of a parameterized class type, as javac's `asSuper` gives it: the class's type arguments put
+/// in for its type parameters along the `extends` and `implements` clauses. `None` for a raw or wildcard-parameterized
+/// type (javac converts or captures those) or a class the index does not know up to `target`.
+fn lift(context: &Context, actual: &Written, target: &str, depth: usize) -> Option<Written> {
+    let Written::Class(name, given, _) = actual else { return None };
+    let info = context.resolver.index.get(name)?;
+    if depth > 32 || info.type_parameters.len() != given.as_ref().map_or(0, Vec::len) {
+        return None;
+    }
+    let mut map = HashMap::new();
+    for ((parameter, _), argument) in info.type_parameters.iter().zip(given.iter().flatten()) {
+        let Argument::Is(kind) = argument else { return None };
+        map.insert(parameter.clone(), kind.clone());
+    }
+    let supers = if info.bounded_supers.is_empty() { &info.generic_supers } else { &info.bounded_supers };
+    let lifted: Vec<Written> = supers.iter().map(|kind| put_in(context, kind, &map)).collect::<Option<_>>()?;
+    if let Some(found) = lifted.iter().find(|kind| matches!(kind, Written::Class(class, _, _) if class == target)) {
+        return Some(found.clone());
+    }
+    lifted.iter().find_map(|kind| lift(context, kind, target, depth + 1))
+}
+
+/// Whether a class is nested in a generic class: javac prints an inner class with its outer type's arguments, which
+/// the index does not keep.
+fn generic_outer(context: &Context, name: &str) -> bool {
+    let index = context.resolver.index;
+    let mut current = name;
+    while let Some((outer, _)) = current.rsplit_once(['.', '$']) {
+        if index.get(outer).is_some_and(|info| !info.type_parameters.is_empty()) {
+            return true;
+        }
+        current = outer;
+    }
+    false
+}
+
+/// A supertype from the index with the class's type parameters replaced by what the subtype gives them.
+fn put_in(context: &Context, kind: &Type, map: &HashMap<String, Written>) -> Option<Written> {
+    match kind {
+        Type::Variable(name) => map.get(name).cloned(),
+        Type::Primitive(name) => Some(Written::Primitive((*name).to_string())),
+        Type::Array(element) => Some(Written::Array(Box::new(put_in(context, element, map)?))),
+        Type::Class(name, given) => {
+            if generic_outer(context, name) {
+                return None;
+            }
+            let generic = context.resolver.index.get(name).is_some_and(|info| !info.type_parameters.is_empty());
+            if given.is_empty() {
+                return (!generic).then(|| class(name));
+            }
+            let arguments: Vec<Argument> = given
+                .iter()
+                .map(|part| match part {
+                    Type::Wildcard => Some(Argument::Open("?".to_string())),
+                    Type::Bounded(true, inner) => Some(Argument::Open(format!("? super {}", super::super::written::text(&put_in(context, inner, map)?)))),
+                    Type::Bounded(false, inner) => put_in(context, inner, map).map(Argument::Extends),
+                    other => put_in(context, other, map).map(Argument::Is),
+                })
+                .collect::<Option<_>>()?;
+            let print = super::super::written::shown(name, Some(&arguments));
+            Some(Written::Class(name.clone(), Some(arguments), print))
+        }
+        _ => None,
     }
 }
 
@@ -145,7 +211,7 @@ fn bind(context: &Context, method: &Method, own: &[String], call: Node) -> Optio
             continue;
         }
         let actual = argument_type(context, *argument)?;
-        if !unify(formal, &actual, own, &mut bound) {
+        if !unify(context, formal, &actual, own, &mut bound) {
             return None;
         }
     }
