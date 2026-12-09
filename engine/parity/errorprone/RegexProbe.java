@@ -83,9 +83,6 @@ public class RegexProbe {
   }
 
   static String compile(String pattern, int flags) {
-    if ((flags & Pattern.CANON_EQ) != 0 && !pattern.chars().allMatch(c -> c < 128)) {
-      return "skip: canonical equivalence";
-    }
     try {
       Pattern.compile(pattern, flags);
       return "";

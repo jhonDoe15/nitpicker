@@ -3208,7 +3208,7 @@ Z{2,}\\u0061(?<=bk(?x)\\p{gc=\\k<a>\n:{2,}(?u}	0	Unknown Unicode property {name=
 ]\u00e9(?-x)Z.61[a-(?=\\w\u000d(?x)\u00e9Z\\07-\\p{In	70	Illegal character range near index 14\n]\u00e9(?-x)Z.61[a-(?=\\w\u000d(?x)\u00e9Z\\07-\\p{In\n              ^
 ]a-z$\\x{10FFFF}\\X(? 	4	Unknown inline modifier near index 20\n]a-z$\\x{10FFFF}\\X(? 
 ]b\ud83d\ude00{1,2}-z]$\\\\&&[\\x-\\bb\\[}g	2	Illegal hexadecimal escape sequence near index 19\n]b\ud83d\ude00{1,2}-z]$\\\\&&[\\x-\\bb\\[}g\n                   ^
-]}Greek},(?<!(?(?x){2147483647}\\k<a>	128	skip: canonical equivalence
+]}Greek},(?<!(?(?x){2147483647}\\k<a>	128	Unknown inline modifier near index 15\n]}Greek},(?<!(?(?x){2147483647}\\k<a>\n               ^
 ^	70	
 ^&\\Q\\p{In\\b{g}\\b{g}u?\\k{2,}}	2	
 ^909\\b{g}\\Eff\\[!a-z\\p{(?=\\R{1,\\xa-z	0	Illegal/unsupported escape sequence near index 10\n^909\\b{g}\\Eff\\[!a-z\\p{(?=\\R{1,\\xa-z\n          ^
@@ -3415,7 +3415,7 @@ g=(?<!a{3,1}|\\x\\t\\p{gc=\\Q\ud83d\ude00{[a-{3,1}	322	Illegal repetition range 
 gGreek}	6	
 gLu}(?<={2147483647}\\bff<\\N(?<=\\X(?u	2	Illegal character name escape sequence near index 27\ngLu}(?<={2147483647}\\bff<\\N(?<=\\X(?u\n                           ^
 g\\N{&&\\07	2	Unclosed character name escape sequence near index 8\ng\\N{&&\\07\n        ^
-g\\N{(?u\\x{\\p{(?<!	128	skip: canonical equivalence
+g\\N{(?u\\x{\\p{(?<!	128	Unclosed character name escape sequence near index 16\ng\\N{(?u\\x{\\p{(?<!\n                ^
 g\\c(?d){1}[a-N.	70	Unmatched closing ')' near index 5\ng\\c(?d){1}[a-N.\n     ^
 g\\uff(?-x)[a-k\\E(?,[{2,}\\p{(?<=	4	Illegal Unicode escape sequence near index 5\ng\\uff(?-x)[a-k\\E(?,[{2,}\\p{(?<=\n     ^
 ga-z\\x{10FFFF}\\[{(?<\\Q{0,1}?{3,1}a$x(	70	Illegal repetition near index 17\nga-z\\x{10FFFF}\\[{(?<\\Q{0,1}?{3,1}a$x(\n                 ^
@@ -3948,10 +3948,10 @@ z{1}	66
 \\p{Isalpha}	256	
 \\p{alpha}(?U)	0	Unknown character property name {alpha} near index 8\n\\p{alpha}(?U)\n        ^
 [\\p{alpha}]	256	
-(?<=a)	128	skip: canonical equivalence
-(?c)(?<=[a]*)	0	skip: canonical equivalence
-(?<=(?c)[a]*)	0	skip: canonical equivalence
+(?<=a)	128	
+(?c)(?<=[a]*)	0	
+(?<=(?c)[a]*)	0	
 \\p{XDIGIT}	256	
 \\p{xdigit}	0	Unknown character property name {xdigit} near index 9\n\\p{xdigit}\n         ^
-(?<=(?:[a])*)	128	skip: canonical equivalence
-(?<!a[b]*?)	128	skip: canonical equivalence
+(?<=(?:[a])*)	128	Look-behind group does not have an obvious maximum length near index 11\n(?<=(?:[a])*)\n           ^
+(?<!a[b]*?)	128	
