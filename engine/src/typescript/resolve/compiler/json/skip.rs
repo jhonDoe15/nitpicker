@@ -7,6 +7,7 @@ const CONTINUES: [&str; 14] = ["+", "*", "/", "%", "=", "<", ">", "&", "|", "^",
 
 impl Parser {
     pub(super) fn method(&mut self) {
+        self.skipped = true;
         if matches!(self.token(), Token::Other(other) if other == "<") {
             while !matches!(self.token(), Token::End | Token::Open('(')) {
                 self.next();
@@ -72,6 +73,7 @@ impl Parser {
     /// Skips what continues an expression after an operand: member access, calls, and binary operators with their
     /// right operand, the way the compiler's expression parser would take them.
     pub(super) fn skip_rest(&mut self) {
+        self.skipped = true;
         let mut questions = 0usize;
         loop {
             match self.token().clone() {
@@ -103,6 +105,7 @@ impl Parser {
 
     /// Skips an expression whose value the compiler would not convert.
     pub(super) fn skip(&mut self) {
+        self.skipped = true;
         if self.operand() {
             self.skip_rest();
         }
