@@ -450,8 +450,21 @@ impl<'c, 't> Entities<'c, 't> {
         self.context.report("NullAway", node, at, &message);
     }
 
+    /// Lombok wrote instance fields of a reference type into this written class, such as the fields of a builder class
+    /// the code customizes: the engine does not track them, so NullAway's findings on them come from Error Prone.
+    fn lombok_fields(&self) -> bool {
+        let Some(compiled) = super::super::compiled::class(self.context, &self.name) else { return false };
+        let own = |name: &str| self.instance.iter().any(|slot| slot.name == name) || matches!(name, "$lock" | "$LOCK");
+        compiled.fields.iter().any(|field| {
+            field.generated && field.access & crate::java::types::compiled::ACC_STATIC == 0 && matches!(field.descriptor.as_bytes().first(), Some(b'L' | b'[')) && !own(&field.name)
+        })
+    }
+
     /// Reports the instance fields left without a value. Gives back the fields some constructor leaves open.
     fn instance(&self) -> Vec<usize> {
+        if self.lombok_fields() {
+            self.context.hand_back("NullAway", self.owner);
+        }
         let written = super::super::compiled::written_constructors(self.context, &self.name);
         let tracked = !self.constructors.is_empty() || !written.is_empty();
         let class_external = self.external(self.owner);

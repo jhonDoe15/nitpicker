@@ -81,11 +81,11 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
 fn compiled_members(
     index: &mut TypeIndex,
     sources: &HashMap<String, String>,
-    classes: &[PathBuf],
+    compiled: HashMap<String, super::compiled::CompiledClass>,
+    written: HashMap<String, String>,
 ) -> (HashMap<String, super::compiled::CompiledClass>, HashMap<String, String>) {
     use super::compiled::{ACC_FINAL, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC};
     use super::model::flag;
-    let compiled = super::compiled::read(classes);
     let mut binaries = HashMap::new();
     for name in sources.keys() {
         let binary = crate::java::javac::binary(index, name);
@@ -101,6 +101,9 @@ fn compiled_members(
         super::compiled_members::add_written(&mut info, class);
         index.put(info);
         binaries.insert(binary, name.clone());
+    }
+    for (binary, name) in written.into_iter().filter(|(_, name)| !sources.contains_key(name)) {
+        binaries.entry(binary).or_insert(name);
     }
     super::compiled_members::add_written_classes(index, &compiled, &mut binaries);
     (compiled, binaries)
@@ -170,6 +173,20 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             sources.insert(name.clone(), file.path.clone());
         }
     }
+    // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
+    // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
+    let compiled = (options.lombok && !options.classes.is_empty()).then(|| super::compiled::read(&options.classes));
+    let mut written: HashMap<String, String> = HashMap::new();
+    if let Some(compiled) = &compiled {
+        for ((_, scope), found) in files.iter().zip(&scopes).zip(&declared) {
+            for (_, name) in found {
+                let rest = if scope.package.is_empty() { name.as_str() } else { name.strip_prefix(&format!("{}.", scope.package)).unwrap_or(name) };
+                let binary = if scope.package.is_empty() { rest.replace('.', "$") } else { format!("{}.{}", scope.package, rest.replace('.', "$")) };
+                written.insert(binary, name.clone());
+            }
+        }
+        super::compiled_members::add_written_classes(&mut index, compiled, &mut written);
+    }
     let each = |index: &TypeIndex, with_members: bool| -> Vec<ClassInfo> {
         files
             .par_iter()
@@ -224,7 +241,10 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(info);
         }
     }
-    let (compiled, binaries) = if options.lombok && !options.classes.is_empty() { compiled_members(&mut index, &sources, &options.classes) } else { Default::default() };
+    let (compiled, binaries) = match compiled {
+        Some(compiled) => compiled_members(&mut index, &sources, compiled, written),
+        None => Default::default(),
+    };
     for (file, scope) in files.iter().zip(&scopes) {
         let declaration = crate::engine::source::children(file.tree.root_node()).into_iter().find(|part| part.kind() == "package_declaration");
         if let Some(declaration) = declaration.filter(|_| file.path.ends_with("package-info.java")) {
