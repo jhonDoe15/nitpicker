@@ -25,7 +25,7 @@ pub enum Set {
     Space(bool),
     Word(bool),
     Dot,
-    Property { pattern: Option<regex::Regex>, spec: String, negative: bool },
+    Property { property: crate::typescript::unicode::Property, spec: String, negative: bool },
     Class { negative: bool, kind: ClassKind, items: Vec<Set> },
 }
 

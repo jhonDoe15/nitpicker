@@ -4,16 +4,19 @@ use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, string_value};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use regex::Regex;
-use std::sync::LazyLock;
+use crate::typescript::strings::is_space as is_js_space;
+use crate::typescript::unicode::is_letter_or_number;
 
 const MIN_PARTS: usize = 2;
 
-/// JavaScript's `\s`, spelled out: Rust's also has U+0085.
-static DELIMITER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[^\p{L}\p{N}\t\n\x{0B}\x{0C}\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]{1,2}$").expect("pattern"));
+/// `^[^\p{L}\p{N}\s]{1,2}$`: one or two characters that are not letters, numbers or JavaScript white space.
+fn is_delimiter_text(text: &str) -> bool {
+    let count = text.chars().count();
+    (1..=2).contains(&count) && !text.chars().any(|character| is_letter_or_number(character) || is_js_space(character))
+}
 
 fn is_delimiter(node: Option<Node>) -> bool {
-    DELIMITER.is_match(&string_value(node).unwrap_or_default())
+    is_delimiter_text(&string_value(node).unwrap_or_default())
 }
 
 fn cooked(quasi: Node) -> String {
@@ -25,7 +28,7 @@ fn cooked(quasi: Node) -> String {
 
 fn template_parts(node: Node) -> Option<Vec<Node>> {
     let quasis = node.nodes("quasis");
-    let separated = quasis.iter().enumerate().any(|(index, quasi)| index > 0 && index + 1 < quasis.len() && DELIMITER.is_match(&cooked(*quasi)));
+    let separated = quasis.iter().enumerate().any(|(index, quasi)| index > 0 && index + 1 < quasis.len() && is_delimiter_text(&cooked(*quasi)));
     let expressions = node.nodes("expressions");
     (separated && expressions.len() >= MIN_PARTS).then_some(expressions)
 }

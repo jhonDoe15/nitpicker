@@ -12,6 +12,7 @@ pub mod structure;
 pub mod tree;
 pub mod typed;
 pub mod types;
+pub mod unicode;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;
