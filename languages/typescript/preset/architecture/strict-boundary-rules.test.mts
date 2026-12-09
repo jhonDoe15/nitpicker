@@ -129,6 +129,14 @@ describe('strict boundary rules', () => {
     ).toEqual([...testFilePaths, '^(?:src/legacy/.*)$']);
   });
 
+  it('adds the lifted paths to a rule that has no excluded importers yet', () => {
+    const rule = strictBoundaryRulesFor([
+      { rule: 'shared-does-not-import-features', paths: ['src/legacy/**'], reason: 'old' },
+    ]).find(({ name }) => name === 'shared-does-not-import-features');
+
+    expect(rule?.from.pathNot).toEqual(['^(?:src/legacy/.*)$']);
+  });
+
   it('defines every strict rule the fixtures exercise', () => {
     expect([...new Set(strictBoundaryRules.map(({ name }) => name))].sort()).toEqual([
       'domain-does-not-import-adapters',

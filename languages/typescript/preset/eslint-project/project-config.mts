@@ -45,12 +45,16 @@ const PATH_LITERAL = /^[\w@.\-/]+$/u;
 const PATH_SEPARATOR = /[./]/u;
 const UNTRACKED_DATA = /(?:^|\/)(?:package\.json|tsconfig[\w.-]*\.json)$/u;
 
-function typescript(): typeof TypeScript {
-  const api: unknown = createRequire(import.meta.url)(selectTypeScriptApi().file);
+export function loadTypeScriptApi(file: string): typeof TypeScript {
+  const api: unknown = createRequire(import.meta.url)(file);
   if (!isTypeScriptApi(api)) {
     throw new TypeError('The selected TypeScript API does not load');
   }
   return api;
+}
+
+function typescript(): typeof TypeScript {
+  return loadTypeScriptApi(selectTypeScriptApi().file);
 }
 
 export function projectEslintConfig(root: string): string | undefined {
@@ -58,9 +62,12 @@ export function projectEslintConfig(root: string): string | undefined {
   return ESLINT_PROJECT_FILES.find((name) => located(context, name).kind !== 'absent');
 }
 
-function readEslintConfigFile(root: string, relative: string): Buffer | undefined {
-  const found = located(contextOf(root), relative);
-  return found.kind === 'file' ? readFileSync(found.full) : undefined;
+export function readEslintConfigFile(context: ConfigContext, relative: string): string {
+  const full = path.resolve(context.root, relative);
+  if (!full.startsWith(context.repository + path.sep)) {
+    throw new Error(`${relative} is outside the repository`);
+  }
+  return readFileSync(full, 'utf8');
 }
 
 function moduleCandidates(relative: string): string[] {
@@ -220,8 +227,9 @@ export function eslintProjectFacts(root: string): ProjectFacts {
     );
   }
   const hash = createHash('sha256');
+  const context = contextOf(root);
   for (const file of eslintConfigFiles(root)) {
-    hash.update(`${file}\0${readEslintConfigFile(root, file)?.toString('utf8') ?? ''}\0`);
+    hash.update(`${file}\0${readEslintConfigFile(context, file)}\0`);
   }
   for (const version of [...tree.packages].toSorted()) {
     hash.update(`package\0${version}\0`);

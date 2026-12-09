@@ -66,7 +66,7 @@ function functionName(statement: TSESTree.Node): string | undefined {
   const isFunction =
     declared.type === AST_NODE_TYPES.FunctionDeclaration ||
     declared.type === AST_NODE_TYPES.TSDeclareFunction;
-  return isFunction ? (declared.id?.name ?? undefined) : undefined;
+  return isFunction ? declared.id?.name : undefined;
 }
 
 function isOverloadPair(previous: TSESTree.Node, next: TSESTree.Node): boolean {
@@ -82,6 +82,16 @@ function isMultilineBinding(statement: TSESTree.Node): boolean {
   return inner(statement).type === AST_NODE_TYPES.VariableDeclaration && isMultiline(statement);
 }
 
+function declarationBoundary(
+  previous: TSESTree.Node,
+  next: TSESTree.Node,
+  commented: boolean,
+): Boundary | undefined {
+  const declared = isDeclaration(previous) || isDeclaration(next);
+  const compact = isCompact(previous) && isCompact(next) && !commented;
+  return declared && !compact && !isOverloadPair(previous, next) ? 'declaration' : undefined;
+}
+
 function topLevelBoundary(
   previous: TSESTree.Node,
   next: TSESTree.Node,
@@ -90,9 +100,25 @@ function topLevelBoundary(
   if (isImport(previous) || isImport(next)) {
     return isImport(previous) && !isImport(next) ? 'afterImports' : undefined;
   }
-  const declared = isDeclaration(previous) || isDeclaration(next);
-  const compact = isCompact(previous) && isCompact(next) && !commented;
-  return declared && !compact && !isOverloadPair(previous, next) ? 'declaration' : undefined;
+  return declarationBoundary(previous, next, commented);
+}
+
+function flowBoundary(previous: TSESTree.Node, next: TSESTree.Node): Boundary | undefined {
+  const guard = previous.type === AST_NODE_TYPES.IfStatement && !isMultiline(previous);
+  if (CONTROL_FLOW.has(next.type) && !guard) {
+    return 'controlFlow';
+  }
+  return BLOCK_ENDED.has(inner(previous).type) && isMultiline(previous) ? 'afterBlock' : undefined;
+}
+
+function nestedBoundary(previous: TSESTree.Node, next: TSESTree.Node): Boundary | undefined {
+  if (isOverloadPair(previous, next)) {
+    return undefined;
+  }
+  if (isMultilineBinding(previous) || isMultilineBinding(next)) {
+    return 'multilineBinding';
+  }
+  return flowBoundary(previous, next);
 }
 
 export function boundaryBetween(
@@ -104,15 +130,5 @@ export function boundaryBetween(
   if (top !== undefined || (topLevel && isImport(previous))) {
     return top;
   }
-  if (isOverloadPair(previous, next)) {
-    return undefined;
-  }
-  if (isMultilineBinding(previous) || isMultilineBinding(next)) {
-    return 'multilineBinding';
-  }
-  const guard = previous.type === AST_NODE_TYPES.IfStatement && !isMultiline(previous);
-  if (CONTROL_FLOW.has(next.type) && !guard) {
-    return 'controlFlow';
-  }
-  return BLOCK_ENDED.has(inner(previous).type) && isMultiline(previous) ? 'afterBlock' : undefined;
+  return nestedBoundary(previous, next);
 }

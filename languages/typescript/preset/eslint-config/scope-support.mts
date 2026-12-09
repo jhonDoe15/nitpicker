@@ -100,6 +100,10 @@ function hasConfigFile(entries: ReadonlySet<string>, stem: string): boolean {
   return configExtensions.some((extension) => entries.has(`${stem}.${extension}`));
 }
 
+function beforeQuery(text: string): string {
+  return text.split('?', 1).join('');
+}
+
 function indexHtmlEntries(projectRoot: string): string[] {
   return [...readTextIfExists(path.join(projectRoot, 'index.html')).matchAll(moduleScript)]
     .map(([, attributes = '']) =>
@@ -108,7 +112,7 @@ function indexHtmlEntries(projectRoot: string): string[] {
     .flatMap((source) =>
       source === undefined || /^[a-z]+:/iu.test(source)
         ? []
-        : [path.posix.normalize(source.replace(/^\/+/u, '')).split('?')[0] ?? ''],
+        : [beforeQuery(path.posix.normalize(source.replace(/^\/+/u, '')))],
     );
 }
 
@@ -122,15 +126,23 @@ function viteEntryPoints(projectRoot: string): string[] {
   return conventional === undefined ? [] : [`src/${conventional}`];
 }
 
+function detectedFrameworks(names: readonly string[], entries: ReadonlySet<string>) {
+  return {
+    next: names.includes('next') || hasConfigFile(entries, 'next.config'),
+    storybook: names.some(isStorybookPackage) || entries.has('.storybook'),
+    vite: names.includes('vite') || hasConfigFile(entries, 'vite.config'),
+    reactRouter:
+      names.some((name) => reactRouterPackage.test(name)) ||
+      hasConfigFile(entries, 'react-router.config'),
+  };
+}
+
 export function frameworkConventions(projectRoot: string): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
-  const entries = directoryEntries(projectRoot);
-  const next = names.includes('next') || hasConfigFile(entries, 'next.config');
-  const storybook = names.some(isStorybookPackage) || entries.has('.storybook');
-  const vite = names.includes('vite') || hasConfigFile(entries, 'vite.config');
-  const reactRouter =
-    names.some((name) => reactRouterPackage.test(name)) ||
-    hasConfigFile(entries, 'react-router.config');
+  const { next, storybook, vite, reactRouter } = detectedFrameworks(
+    names,
+    directoryEntries(projectRoot),
+  );
   const started = startedFiles(projectRoot);
   return {
     defaultExports: [

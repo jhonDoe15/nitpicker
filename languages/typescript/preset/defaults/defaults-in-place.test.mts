@@ -42,6 +42,7 @@ const POLICY_PATHS = [
   'languages/typescript/preset/layout.mjs',
   'languages/typescript/preset/layout',
   'languages/typescript/preset/head-policy.mjs',
+  'languages/typescript/preset/head-policy',
   'languages/typescript/preset/typed',
   'languages/typescript/preset/project-configs',
   'languages/typescript/preset/project-tools',

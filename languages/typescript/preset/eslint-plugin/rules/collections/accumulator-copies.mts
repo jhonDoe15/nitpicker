@@ -63,6 +63,18 @@ function assignCopy(
   return receiver && { receiver, needsArray: false, copy: 'Object.assign({}, ...)' };
 }
 
+function arrayFromCopy(
+  call: TSESTree.CallExpression,
+  found: ReturnType<typeof staticCall>,
+  names: ReadonlySet<string>,
+): AccumulatorCopy | undefined {
+  const receiver =
+    found?.owner === 'Array' && found.method === 'from' && call.arguments.length === 1
+      ? heldIdentifier(call.arguments[0], names)
+      : undefined;
+  return receiver && { receiver, needsArray: true, copy: 'Array.from' };
+}
+
 function staticCopy(
   call: TSESTree.CallExpression,
   names: ReadonlySet<string>,
@@ -71,11 +83,7 @@ function staticCopy(
   if (found?.owner === 'Object' && found.method === 'assign') {
     return assignCopy(call, names);
   }
-  const receiver =
-    found?.owner === 'Array' && found.method === 'from' && call.arguments.length === 1
-      ? heldIdentifier(call.arguments[0], names)
-      : undefined;
-  return receiver && { receiver, needsArray: true, copy: 'Array.from' };
+  return arrayFromCopy(call, found, names);
 }
 
 function methodCopy(

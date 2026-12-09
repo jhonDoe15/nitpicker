@@ -76,6 +76,22 @@ describe('facts of the module and naming rules', () => {
     ]);
   });
 
+  it('names a file outside the project root by its base name', () => {
+    const root = projectWith({ 'src/a.ts': '' });
+
+    expect(
+      settingsOf(
+        { 'nitpicker/file-name-casing': ['error', { casing: 'snake_case' }] },
+        root,
+        '../outside/DEMO.ts',
+      ),
+    ).toEqual([
+      'file-name-casing.casing=snake_case',
+      'file-name-casing.folder=false',
+      'file-name-casing.generated=false',
+    ]);
+  });
+
   it('lists the packages the nearest manifest has only as development dependencies', () => {
     const root = projectWith({
       'package.json': JSON.stringify({

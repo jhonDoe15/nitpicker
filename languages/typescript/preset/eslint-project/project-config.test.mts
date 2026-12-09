@@ -6,7 +6,10 @@ import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
 import {
   eslintConfigFiles as untypedEslintConfigFiles,
   eslintProjectFacts as untypedEslintProjectFacts,
+  loadTypeScriptApi as untypedLoadTypeScriptApi,
+  readEslintConfigFile,
 } from './project-config.mts';
+import { contextOf } from './config-paths.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 import { loadAllLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -14,6 +17,7 @@ await loadAllLanguages();
 
 type Files = Record<string, string>;
 
+const loadTypeScriptApi: (file: string) => unknown = untypedLoadTypeScriptApi;
 const eslintConfigFiles: (projectRoot: string) => string[] = untypedEslintConfigFiles;
 const eslintProjectFacts: (projectRoot: string) => {
   projectConfigFile?: string;
@@ -125,6 +129,61 @@ describe('the ESLint project config files', () => {
     );
     expect(() => eslintProjectFacts(path.join(repository, 'app'))).toThrow(
       'imports-out.mjs imports ../../outside-rules.mjs, outside the repository',
+    );
+  });
+});
+
+describe('the ESLint config walk edge cases', () => {
+  it('reports a config that is a link to a missing file', () => {
+    const root = project({});
+    linked(root, 'eslint.config.mjs', 'missing-config.mjs');
+
+    expect(() => eslintProjectFacts(root)).toThrow(
+      'eslint.config.mjs is a link to a missing file. Keep the config',
+    );
+  });
+
+  it('reads a file that two modules import once', () => {
+    const root = project({
+      'eslint.config.mjs': "import './a.mjs';\nimport './b.mjs';\nexport default [];\n",
+      'a.mjs': "import './shared.mjs';\n",
+      'b.mjs': "import './shared.mjs';\n",
+      'shared.mjs': 'export default 1;\n',
+    });
+
+    expect(eslintConfigFiles(root)).toEqual(['eslint.config.mjs', 'a.mjs', 'b.mjs', 'shared.mjs']);
+  });
+
+  it('records installed packages without a version and ignores a specifier that leaves node_modules', () => {
+    const root = project({
+      'eslint.config.mjs': "import a from 'plain';\nimport b from '..';\nexport default [];\n",
+      'node_modules/plain/package.json': '{ "name": "plain" }\n',
+    });
+    const withVersion = project({
+      'eslint.config.mjs': "import a from 'plain';\nimport b from '..';\nexport default [];\n",
+      'node_modules/plain/package.json': '{ "name": "plain", "version": "1.0.0" }\n',
+    });
+
+    expect(eslintProjectFacts(root).projectConfigDigest).not.toBe(
+      eslintProjectFacts(withVersion).projectConfigDigest,
+    );
+  });
+
+  it('fails when the selected TypeScript API does not load', () => {
+    const root = project({ 'api.cjs': 'module.exports = {};\n' });
+
+    expect(() => loadTypeScriptApi(path.join(root, 'api.cjs'))).toThrow(
+      'The selected TypeScript API does not load',
+    );
+  });
+
+  it('refuses to read a config file outside the repository', () => {
+    const root = project({ '.git/HEAD': 'ref: refs/heads/main\n', 'app/eslint.config.mjs': '' });
+    const context = contextOf(path.join(root, 'app'));
+
+    expect(readEslintConfigFile(context, 'eslint.config.mjs')).toBe('');
+    expect(() => readEslintConfigFile(context, '../../outside.mjs')).toThrow(
+      '../../outside.mjs is outside the repository',
     );
   });
 });

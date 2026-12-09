@@ -52,7 +52,9 @@ export async function reactProjectLint(root: string, react: ReactScope = {}): Pr
     ],
   });
   return async (code) => {
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
-    return (result?.messages ?? []).map(({ ruleId, message }) => ruleId ?? message);
+    const results = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
+    return results
+      .flatMap(({ messages }) => messages)
+      .map(({ ruleId, message }) => ruleId ?? message);
   };
 }

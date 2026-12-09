@@ -18,29 +18,26 @@ import {
   headToolConfigs,
   jscpdPolicy,
   matcherOf,
-  picked,
   readPolicyFile,
   readPolicySource,
 } from './typed/head-policy-views.mts';
 import { resolveHeadPolicy as resolveSharedPolicy } from '../../../shared/head-policy.mts';
-import { hasField, isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
-import { omitted } from '../../../shared/config.mts';
+import { isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import { projectConfigTools } from './project-tools/project-config-files.mts';
-import { headCapturedFacts, withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
+import { withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
+import { usesProjectConfig } from './head-policy/head-checkout-facts.mts';
 import { eslintProjectFacts } from './eslint-project/project-config.mts';
 import type {
   HeadConfig,
   HeadLayout,
   HeadPolicy,
   HeadPolicyFile,
-  ToolSettings,
   ToolSettingsMap,
 } from './typed/head-policy-types.mts';
 
-type ToolRecord = Record<string, ToolSettings | undefined>;
 type FileMatcher = (file: string) => boolean;
 
+export { withHeadCheckoutFacts } from './head-policy/head-checkout-facts.mts';
 export { headPolicyEnvironment, withHeadPolicyFile } from '../../../shared/head-policy.mts';
 
 export const defaultLayout = { sourceRoots, testRoots, excludedGlobs: builtInExcludedGlobs };
@@ -135,10 +132,10 @@ function withToolFacts(tools: ToolSettingsMap, projectRoot: string): ToolSetting
   const { prettier, eslint } = tools;
   return {
     ...tools,
-    ...(usesProjectConfig(prettier?.precedence ?? [])
+    ...(usesProjectConfig(prettier?.precedence)
       ? { prettier: { ...prettier, projectConfigDigest: projectFilesDigest(projectRoot) } }
       : {}),
-    ...(usesProjectConfig(eslint?.precedence ?? [])
+    ...(usesProjectConfig(eslint?.precedence)
       ? { eslint: { ...eslint, ...eslintProjectFacts(projectRoot) } }
       : {}),
   };
@@ -149,73 +146,6 @@ function excludedPathMatcher(policy: HeadPolicyFile): FileMatcher {
   return (file) => matchers.some((matcher) => matcher.test(file));
 }
 
-const HEAD_CHECKOUT_FACTS = [
-  'conventions',
-  'conventionPins',
-  'generatedFiles',
-  'frameworks',
-  'libraries',
-  'spring',
-  'featureFolders',
-  'kotlin',
-  'customRules',
-];
-const SCOPE_FACTS = [
-  ['react', ['enabled', 'iconPackage', 'major', 'styling', 'autoCleanup']],
-  ['i18n', ['enabled']],
-] as const;
-
-const HEAD_TOOL_FACTS = [
-  ['prettier', ['projectConfigDigest']],
-  ['eslint', ['projectConfigFile', 'projectConfigDigest', 'projectConfigMissing']],
-] as const;
-
-function headToolFacts(policy: HeadPolicyFile, headPolicy: HeadPolicyFile): HeadPolicyFile {
-  if (policy.tools === undefined) {
-    return {};
-  }
-  const tools: ToolRecord = { ...policy.tools };
-  for (const [tool, keys] of HEAD_TOOL_FACTS) {
-    const current = tools[tool];
-    if (current !== undefined && usesProjectConfig(current.precedence ?? [])) {
-      tools[tool] = {
-        ...omitted(current, keys),
-        ...picked(headPolicy.tools?.[tool] ?? {}, keys),
-      };
-    }
-  }
-  for (const tool of ['jscpd', 'stryker', 'typescript', 'tests', ...projectConfigTools()]) {
-    if (usesProjectConfig(tools[tool]?.precedence ?? [])) {
-      tools[tool] = headCapturedFacts(tools[tool], headPolicy.tools?.[tool]);
-    }
-  }
-  return { tools };
-}
-
-function headTestPlacement(policy: HeadPolicyFile, headPolicy: HeadPolicyFile): HeadPolicyFile {
-  return headPolicy.layout?.colocatedTests === true
-    ? { layout: { ...policy.layout, colocatedTests: true } }
-    : {};
-}
-
-export function withHeadCheckoutFacts(
-  policy: HeadPolicyFile,
-  headPolicy: HeadPolicyFile = {},
-): HeadPolicyFile {
-  return {
-    ...policy,
-    ...headTestPlacement(policy, headPolicy),
-    ...picked(headPolicy, HEAD_CHECKOUT_FACTS),
-    ...Object.fromEntries(
-      SCOPE_FACTS.filter(([scope]) => hasField(headPolicy, scope)).map(([scope, keys]) => [
-        scope,
-        { ...policy[scope], ...picked(headPolicy[scope] ?? {}, keys) },
-      ]),
-    ),
-    ...headToolFacts(policy, headPolicy),
-  };
-}
-
 function projectFilesDigest(projectRoot: string): string {
   const hash = createHash('sha256');
   for (const name of PRETTIER_PROJECT_FILES) {
@@ -223,10 +153,6 @@ function projectFilesDigest(projectRoot: string): string {
     hash.update(`${name}\0${existsSync(filePath) ? readFileSync(filePath, 'utf8') : ''}\0`);
   }
   return hash.digest('hex');
-}
-
-function usesProjectConfig(precedence: readonly string[]): boolean {
-  return precedence.includes('project');
 }
 
 export function typecheckEngine(environment: Environment = process.env): string {
@@ -240,30 +166,42 @@ export function prettierPrecedence(environment: Environment = process.env): read
 export function usesLayeredPrettier(environment: Environment = process.env): boolean {
   const policy = readHeadPolicy(environment);
   return (
-    usesProjectConfig(policy.tools.prettier?.precedence ?? []) ||
+    usesProjectConfig(policy.tools.prettier?.precedence) ||
     hasPrettierConventions(policy.conventions)
   );
+}
+
+function listDefaults(policy: HeadPolicyFile) {
+  return {
+    exclude: policy.exclude ?? [],
+    exceptions: policy.exceptions ?? [],
+    generatedFiles: policy.generatedFiles ?? [],
+  };
+}
+
+function sectionDefaults(policy: HeadPolicyFile) {
+  return {
+    thresholds: policy.thresholds ?? {},
+    react: policy.react ?? {},
+    i18n: policy.i18n ?? {},
+    duplicates: policy.duplicates ?? {},
+    testConsole: policy.testConsole ?? {},
+    history: policy.history ?? {},
+  };
 }
 
 export function readHeadPolicy(environment: Environment = process.env): HeadPolicy {
   const policy = readPolicyFile(environment);
   return {
-    exclude: policy.exclude ?? [],
+    ...listDefaults(policy),
+    ...sectionDefaults(policy),
     layout: { ...defaultLayout, ...policy.layout },
-    exceptions: policy.exceptions ?? [],
-    thresholds: policy.thresholds ?? {},
-    react: policy.react ?? {},
-    i18n: policy.i18n ?? {},
     preset: policy.preset,
     tools: policy.tools ?? {},
-    duplicates: policy.duplicates ?? {},
     conventions: policy.conventions,
-    testConsole: policy.testConsole ?? {},
     conventionPins: policy.conventionPins,
-    generatedFiles: policy.generatedFiles ?? [],
     libraries: policy.libraries,
     frameworks: { defaultExports: [], entryPoints: [], ...policy.frameworks },
-    history: policy.history ?? {},
     ...(policy.protocols === undefined ? {} : { protocols: policy.protocols }),
   };
 }

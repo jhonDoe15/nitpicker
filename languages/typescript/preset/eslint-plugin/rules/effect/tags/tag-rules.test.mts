@@ -14,6 +14,13 @@ ruleTester.run('effect-no-manual-error-tag', effectNoManualErrorTagRule(EFFECT),
     'program.pipe(Effect.map((value) => value._tag === "Some"));',
     'const isMissing = (error) => error._tag === "NotFound";',
     'Effect.catch(Effect.sync(() => state._tag === "Ready"), recover);',
+    'run((error) => error._tag === "NotFound");',
+    'Effect["catch"](program, (error) => error._tag === "NotFound");',
+    'service.effects.catchAll(program, (error) => error._tag === "NotFound");',
+    'program.pipe(Effect.catchAll((error) => error.kind === "NotFound"));',
+    `program.pipe(Effect.catchAll((error) => error._tag === \`Not\${suffix}\`));`,
+    'program.pipe(Effect.catchAll((error) => error._tag < "NotFound"));',
+    'program.pipe(Effect.catchAll((error) => { switch (error.kind) { default: return error; } }));',
   ]),
   invalid: [
     {

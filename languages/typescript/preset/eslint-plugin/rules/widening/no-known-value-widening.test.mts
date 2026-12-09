@@ -86,6 +86,27 @@ tester.run('no-known-value-widening with types', rule, {
       'function isUser(value: User | undefined): value is User { return value !== undefined; }',
       'export function e(user: User) { return isUser(user); }',
     ].join('\n'),
+    ...[
+      'function isUser(value: unknown, extra?: number): value is User { return extra === undefined; }',
+      'function isUser({ name }: { name: string }): value is User { return name === ""; }',
+      'function isUser(value: unknown): boolean { return value !== undefined; }',
+      'function isUser(value: unknown): asserts value is User { return; }',
+      'function isUser(value: unknown): other is User { return true; }',
+      'function isUser(value: unknown): this is User { return true; }',
+      'const isUser = makeGuard();',
+      'let isUser = (value: unknown): value is User => true;',
+      'declare const isUser: (value: unknown) => value is User;',
+      "import { isUser } from './none';",
+    ].map((guard) =>
+      [
+        'type User = { readonly name: string };',
+        guard,
+        'export function f(user: User) { return isUser(user); }',
+      ].join('\n'),
+    ),
+    'type User = { readonly name: string }; export function g(user: User) { return missing(user); }',
+    'type User = { readonly name: string }; declare const api: { isUser(v: unknown): v is User }; export function h(user: User) { return api.isUser(user); }',
+    'type User = { readonly name: string }; function isUser(value: unknown): value is User { return true; } export function i(user: User) { return isUser(user, 1); }',
   ].map((code) => typed(code)),
   invalid: [
     {
@@ -104,7 +125,8 @@ tester.run('no-known-value-widening with types', rule, {
           'type User = { readonly name: string };',
           'function isUser(value: unknown): value is User { return typeof value === "object" && value !== null; }',
           'const isNamed = (value: unknown): value is User => typeof value === "object";',
-          'export function c(user: User) { return isUser(user) && isNamed({ name: "a" }); }',
+          'const isShaped = function (value: unknown): value is User { return value !== null; };',
+          'export function c(user: User) { return isUser(user) && isNamed({ name: "a" }) && isShaped(user); }',
         ].join('\n'),
       ),
       errors: [
@@ -115,6 +137,10 @@ tester.run('no-known-value-widening with types', rule, {
         {
           messageId: 'knownPredicate',
           data: { predicate: 'isNamed', argument: '{ name: "a" }', type: 'User' },
+        },
+        {
+          messageId: 'knownPredicate',
+          data: { predicate: 'isShaped', argument: 'user', type: 'User' },
         },
       ],
     },

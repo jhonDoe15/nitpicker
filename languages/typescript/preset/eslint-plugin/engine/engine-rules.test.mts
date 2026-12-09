@@ -316,4 +316,38 @@ describe('conditions the engine asks about', () => {
       answerFor('export const cache = new MutationCache({ onError: report });'),
     ]).toEqual([true, false]);
   });
+
+  it('tells the use-promise rule whether the project renders on the client', () => {
+    const rendersOnClient = condition('react-no-uncached-use-promise', 'renders-on-client');
+    const answerFor = (files: Readonly<Record<string, string>>): boolean => {
+      const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-client-')));
+      mkdirSync(path.join(directory, 'src'));
+      for (const [name, text] of Object.entries(files)) {
+        writeFileSync(path.join(directory, name), text);
+      }
+      try {
+        return rendersOnClient('', path.join(directory, 'src/panel.tsx'));
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+
+    expect([
+      answerFor({ 'package.json': '{}' }),
+      answerFor({ 'package.json': '{"dependencies":{"next":"1.0.0"}}' }),
+      answerFor({ 'package.json': '{}', 'src/client.tsx': "'use client';\nexport const a = 1;\n" }),
+    ]).toEqual([true, false, false]);
+  });
+
+  it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {
+    const supports = ENGINE_PLUGIN_RULES.get('no-boolean-flag-parameter')?.supports;
+
+    expect([
+      supports?.([]),
+      supports?.([null]),
+      supports?.([{}]),
+      supports?.([{ jsdoc: false }]),
+      supports?.([{ jsdoc: true }]),
+    ]).toEqual([true, true, true, true, false]);
+  });
 });
