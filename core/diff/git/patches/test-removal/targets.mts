@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { aliasTestOf, importedTargets, type AliasTest } from './import-targets.mts';
+import { followsImports, sameLanguageTargetsOf } from './language-targets.mts';
 
 const TEST_DATA =
   /\.(?:json|jsonc|json5|snap|txt|md|ya?ml|csv|tsv|xml|html|svg|png|jpe?g|gif|sql)$/iu;
@@ -110,8 +111,16 @@ export function removedTestTargetsOf(
   testFiles: readonly string[],
   tree: BaseTree,
 ): ReadonlySet<string> | undefined {
-  const tests = new Set(testFiles.filter((file) => !TEST_DATA.test(file)));
-  const scope = { targets: new Set<string>(), visited: new Set(tests) };
+  const removed = testFiles.filter((file) => !TEST_DATA.test(file));
+  const tests = new Set(removed.filter(followsImports));
+  const otherLanguages = sameLanguageTargetsOf(
+    removed.filter((file) => !followsImports(file)),
+    tree,
+  );
+  if (otherLanguages === undefined) {
+    return undefined;
+  }
+  const scope = { targets: otherLanguages, visited: new Set(tests) };
   const configs = new Map<string, AliasTest>();
   const batches = tests.size === 0 ? [] : [[...tests]];
   const prefixLength = tree.project === '' ? 0 : tree.project.length + 1;

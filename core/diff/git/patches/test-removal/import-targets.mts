@@ -3,8 +3,10 @@ import { fieldOf, fieldsOf, textOf } from '../../../../../shared/values/readers.
 import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 import { normalizeGitPath } from '../../normalize.mts';
 
-const IMPORT_SPECIFIER =
-  /(?:\bfrom|\bimport|\brequire|\bmock|\bimportActual|\bdoMock)\s*(?:\(\s*)?(['"`])([^'"`\n]+)\1/gu;
+const STATIC_IMPORT = String.raw`(?:\bfrom|\bimport)\s*(['"])([^'"\n]+)\1`;
+const IMPORT_CALLS = String.raw`(?:\bimport|\brequire|\bmock|\bimportActual|\bdoMock)`;
+const CALLED_IMPORT = String.raw`${IMPORT_CALLS}\s*\(\s*(['"\x60])([^'"\x60\n]+)\3`;
+const IMPORT_SPECIFIER = new RegExp(`${STATIC_IMPORT}|${CALLED_IMPORT}`, 'gu');
 const RELATIVE_SPECIFIER = /^\.\.?\//u;
 const UNRESOLVABLE_SPECIFIER = /^(?:[#~/]|@\/)|\$\{|(?:^|\/)(?:\.\.?|index(?:\.[^/]*)?)\/?$/u;
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
@@ -87,8 +89,10 @@ export function importedTargets(
   context: ImportContext,
 ): string[] | undefined {
   const targets: string[] = [];
-  for (const [, , captured] of text.matchAll(IMPORT_SPECIFIER)) {
-    const specifier = textOf(captured).split('?', 1).join('');
+  for (const [, , staticSpecifier, , calledSpecifier] of text.matchAll(IMPORT_SPECIFIER)) {
+    const specifier = textOf(staticSpecifier ?? calledSpecifier)
+      .split('?', 1)
+      .join('');
     const matches = targetsForSpecifier(file, specifier, context);
     if (matches === undefined) {
       return undefined;
