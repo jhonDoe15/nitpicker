@@ -5,4 +5,6 @@ import java.lang.annotation.*;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 @RequestMapping
-public @interface GetMapping {}
+public @interface GetMapping {
+  String[] value() default {};
+}
