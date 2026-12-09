@@ -13,6 +13,20 @@ const SCOPE_BLOCKS: [&str; 13] = [
     "ForInStatement", "ForOfStatement", "CatchClause", "SwitchStatement", "StaticBlock", "Program",
 ];
 
+const LOOP_HEADS: [&str; 3] = ["ForStatement", "ForInStatement", "ForOfStatement"];
+
+/// A `for` loop has a scope of its own only when its head declares with `let`, `const` or `using`.
+fn declares_lexically(looped: Node) -> bool {
+    let head = looped.node(if looped.is("ForStatement") { "init" } else { "left" });
+    head.is_some_and(|head| head.is("VariableDeclaration") && head.text("kind").is_some_and(|kind| kind != "var"))
+}
+
+fn is_mapped_key(node: Node) -> bool {
+    node.parent().is_some_and(|parent| {
+        parent.is("TSMappedType") || (parent.is("TSTypeParameter") && parent.parent().is_some_and(|holder| holder.is("TSMappedType")))
+    })
+}
+
 fn is_plain_object(object: Node) -> bool {
     object.nodes("properties").iter().all(|property| property.is("Property") && !property.flag("computed"))
 }
@@ -22,7 +36,7 @@ fn scope_block(node: Node) -> Option<Node> {
     node.ancestors().find(|ancestor| {
         let function_body =
             ancestor.is("BlockStatement") && ancestor.parent().is_some_and(|parent| parent.node("body") == Some(*ancestor) && is_function(parent));
-        SCOPE_BLOCKS.contains(&ancestor.kind()) && !function_body
+        SCOPE_BLOCKS.contains(&ancestor.kind()) && !function_body && (!LOOP_HEADS.contains(&ancestor.kind()) || declares_lexically(*ancestor))
     })
 }
 
@@ -31,7 +45,8 @@ impl<'s> Facts<'_, '_, 's> {
         block.subtree().any(|node| {
             node.is("Identifier")
                 && node.name().is_some_and(|found| found == name)
-                && self.scopes.variable_named(node).is_some_and(|symbol| self.scopes.defs(symbol).iter().any(|definition| definition.name == node))
+                && (is_mapped_key(node)
+                    || self.scopes.variable_named(node).is_some_and(|symbol| self.scopes.defs(symbol).iter().any(|definition| definition.name == node)))
         })
     }
 

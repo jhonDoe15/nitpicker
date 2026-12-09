@@ -74,7 +74,10 @@ fn nearest_non_arrow_function(node: Node) -> Option<Node> {
 }
 
 fn has_own_arguments(scopes: &Scopes, callback: Node) -> bool {
-    callback.is("FunctionExpression") && scopes.through("arguments").into_iter().any(|use_| nearest_non_arrow_function(use_) == Some(callback))
+    let body = callback.node("body");
+    let in_body = |found: Node| body.is_some_and(|body| body.contains(found));
+    callback.is("FunctionExpression")
+        && scopes.through("arguments").into_iter().any(|found| in_body(found) && nearest_non_arrow_function(found) == Some(callback))
 }
 
 fn is_plain_callback(scopes: &Scopes, callback: Node) -> bool {
