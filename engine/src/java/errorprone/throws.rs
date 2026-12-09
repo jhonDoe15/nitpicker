@@ -155,6 +155,54 @@ impl Thrown<'_, '_> {
             }
         }
     }
+    /// A body `@SneakyThrows` wraps: each `catch` takes what it catches out of what the body throws, and its
+    /// `throw lombok.Lombok.sneakyThrow($ex)` throws a `RuntimeException`. False when Lombok leaves the body alone.
+    fn sneaky(&mut self, block: Node) -> bool {
+        let Some(owner) = super::lombok_wrapping::body_owner(block) else { return false };
+        let caught = super::lombok_wrapping::sneaky_throws(self.context, owner);
+        let wrapped = super::lombok_wrapping::sneaky_wrapped(block);
+        if caught.is_empty() || wrapped.is_empty() {
+            return false;
+        }
+        for part in children(block).into_iter().filter(|part| !wrapped.contains(part)) {
+            self.scan(part);
+        }
+        self.frames.push(Vec::new());
+        for part in wrapped {
+            self.scan(part);
+        }
+        for kind in caught {
+            let Some(kind) = kind else {
+                self.unknown = true;
+                continue;
+            };
+            let kept: Vec<String> = self.frames.last().expect("a frame").iter().filter(|thrown| !self.subtype(thrown, &kind)).cloned().collect();
+            *self.frames.last_mut().expect("a frame") = kept;
+            self.add("java.lang.RuntimeException".to_string());
+        }
+        let inner = self.frames.pop().expect("a frame");
+        inner.into_iter().for_each(|name| self.add(name));
+        true
+    }
+    /// The `finally` a `@Cleanup` declaration gets calls the named method without arguments on the variable.
+    fn cleanup(&mut self, declaration: Node) {
+        let Some(method) = super::lombok_wrapping::cleanup_method(self.context, declaration) else { return };
+        let resolver = self.context.resolver;
+        for declarator in children(declaration).into_iter().filter(|part| part.kind() == "variable_declarator") {
+            let Some(Type::Class(class, _)) = super::lombok_wrapping::cleanup_type(self.context, declaration, declarator) else {
+                self.unknown = true;
+                continue;
+            };
+            if !resolver.index.complete(&class) {
+                self.unknown = true;
+            }
+            let found = resolver.index.methods(&class, &method);
+            match found.iter().find(|(_, called)| called.parameters.is_empty()) {
+                Some((_, called)) => called.throws.clone().into_iter().for_each(|thrown| self.add_type(Some(thrown.erased()))),
+                None => self.unknown = true,
+            }
+        }
+    }
     fn scan(&mut self, node: Node) {
         match node.kind() {
             "lambda_expression" | "class_body" | "method_declaration" => return,
@@ -165,7 +213,9 @@ impl Thrown<'_, '_> {
                 self.initializers(node);
             }
             "try_statement" | "try_with_resources_statement" => return self.attempt(node),
+            "block" | "constructor_body" if self.sneaky(node) => return,
             "throw_statement" => self.throw(node),
+            "local_variable_declaration" => self.cleanup(node),
             _ => {}
         }
         for child in children(node) {

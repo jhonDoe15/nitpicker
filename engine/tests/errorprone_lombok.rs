@@ -5,10 +5,11 @@
 //! `fixtures/errorprone-lombok-members` comes with the class files javac and Lombok wrote for it
 //! (`errorprone-lombok-members-classes`): the engine reads the members Lombok added from them.
 //! `fixtures/errorprone-lombok-modelled` (with `errorprone-lombok-modelled-classes`) uses the rewrites the engine
-//! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters
-//! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
-//! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
-//! position with generated code. `Locals` declares `val` locals with modifiers and annotations; the folders below `shop`
+//! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters,
+//! the initializers `@Builder.Default` moves, and the code `@SneakyThrows`, `@Cleanup`, `@Synchronized` and `@Locked`
+//! wrap around written statements (`shop/wrapping`, with a `javax.annotation.concurrent.GuardedBy` source).
+//! `expected/errorprone-lombok-modelled.json` holds the rows of Error Prone 2.50.0 with Lombok 1.18.46 there, for the
+//! checks the engine ports, without findings inside or sharing a position with generated code. `Locals` declares `val` locals with modifiers and annotations; the folders below `shop`
 //! configure the other kinds of `@NonNull` check, with varargs and record components; the files that still have a
 //! `_LombokRewrite` row (a type-use `@NonNull`, a record writing its canonical constructor, a written
 //! `com.google.common.base.Preconditions`) go to Error Prone and are not compared.
@@ -17,6 +18,10 @@
 //! Error Prone 2.50.0 and NullAway 0.14.2 with Lombok 1.18.46 (`StringConcatToTextBlock` crashes on Lombok's
 //! `@NonNull` checks and was switched off, as Java runs do), without findings sharing a position with generated code.
 //! NullAway's findings at a constructor Lombok wrote stay, as in Java runs: they sit on the annotation that asked for it.
+//! `fixtures/errorprone-lombok-builders` (with `errorprone-lombok-builders-classes`) customizes builder classes
+//! Lombok fills in: a written class extending a `@SuperBuilder` builder Lombok wrote, and written builder classes
+//! Lombok adds fields to. `expected/errorprone-lombok-builders.json` holds Error Prone 2.50.0's and NullAway 0.14.2's
+//! rows with Lombok 1.18.46, without NullAway in the two files that hand it back to Error Prone.
 //! `fixtures/errorprone-lombok-rewrites` uses each Lombok feature that rewrites written code in a way the engine does
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
 //! `fixtures/errorprone-lombok-crashes` holds the code Lombok writes that Error Prone 2.50.0 crashes on with Lombok
@@ -59,7 +64,7 @@ fn rows_with(fixture: &str, with_classes: bool, variables: &[(&str, &str)]) -> B
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).envs(variables.iter().copied());
+    command.arg(&source).args(["--format", "legacy", "--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).envs(variables.iter().copied());
     if with_classes {
         command.arg("--classes").arg(fixtures.join(format!("{fixture}-classes")));
     }
@@ -143,13 +148,9 @@ fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed(
         (21, 3, "Getter(lazy)"),
         (22, 3, "onX"),
         (25, 3, "Javadoc"),
-        (27, 3, "SneakyThrows"),
-        (29, 5, "Cleanup"),
-        (33, 3, "Synchronized"),
-        (38, 3, "Locked"),
         (45, 5, "Helper"),
     ];
-    let on_demand = [(7, 1, "onX"), (15, 3, "Locked")];
+    let on_demand = [(7, 1, "onX")];
     let row = |file: &str, (line, column, feature): &(u64, u64, &str)| {
         (file.to_string(), *line, *column, feature.to_string())
     };
@@ -204,6 +205,15 @@ fn null_away_reads_the_accessors_and_constructors_lombok_wrote() {
     assert_eq!(compared, expected("errorprone-lombok-nullaway"));
 }
 
+#[test]
+fn written_builder_classes_lombok_fills_in_resolve_or_go_back_to_error_prone() {
+    let found = rows_with("errorprone-lombok-builders", true, &[("NP_NULLAWAY_PACKAGES", "kit")]);
+    let handed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == "_HandBack").map(|row| (row.0.as_str(), row.2)).collect();
+    assert_eq!(handed, [("kit/Existing.java", 1), ("kit/Tagged.java", 1)]);
+    let compared: BTreeMap<Row, usize> = found.into_iter().filter(|(row, _)| row.1 != "_HandBack").collect();
+    assert_eq!(compared, expected("errorprone-lombok-builders"));
+}
+
 fn crash_rows(variables: &[&str]) -> Vec<(String, String)> {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-lombok-crashes");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-lombok-crashes-{}-{}.json", std::process::id(), variables.len()));
@@ -237,6 +247,7 @@ fn every_file_error_prone_crashes_on_is_listed_with_the_check() {
         row("shop/Checked.java", "StringConcatToTextBlock"),
         row("shop/Point.java", "StringConcatToTextBlock"),
         row("shop/Qualified.java", "UnnecessarilyFullyQualified"),
+        row("shop/asserting/Failing.java", "AssertionFailureIgnored"),
         row("shop/quiet/Loud.java", "StringConcatToTextBlock"),
     ];
     assert_eq!(crash_rows(&[]), crashes);
@@ -245,6 +256,10 @@ fn every_file_error_prone_crashes_on_is_listed_with_the_check() {
 #[test]
 fn before_text_blocks_only_the_val_crash_is_listed() {
     let row = |file: &str, check: &str| (file.to_string(), check.to_string());
-    let crashes = [row("shop/Bare.java", "AnnotationPosition"), row("shop/Qualified.java", "UnnecessarilyFullyQualified")];
+    let crashes = [
+        row("shop/Bare.java", "AnnotationPosition"),
+        row("shop/Qualified.java", "UnnecessarilyFullyQualified"),
+        row("shop/asserting/Failing.java", "AssertionFailureIgnored"),
+    ];
     assert_eq!(crash_rows(&["--release", "11"]), crashes);
 }

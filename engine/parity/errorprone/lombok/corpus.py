@@ -104,7 +104,11 @@ def compare(work, checks):
         status['compared'] += 1
         crashed_path = os.path.join(folder, 'crashed.txt')
         off = set(open(crashed_path).read().strip().split(',')) if os.path.exists(crashed_path) else set()
-        checks_here = checks - off
+        handed = {rule for hand_back in engine.get('handBacks', []) if hand_back['reason'] == 'not-answered'
+                  for rule in hand_back['rules']}
+        if handed:
+            status['checks handed back to Error Prone'] += 1
+        checks_here = checks - off - handed
         key = lambda f: (f['check'], f['line'], f['col'], f['message'], f.get('suggest', ''))
         theirs = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here)
         generated = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here and inside_generated(f))

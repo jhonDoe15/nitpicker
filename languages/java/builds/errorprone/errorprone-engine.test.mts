@@ -171,7 +171,7 @@ describe('errorProneOnEngine', () => {
     const written: string[] = [];
     const findings = [
       rowIn(source, 'SystemOut'),
-      { file: source, rule: '_LombokRewrite', line: 1, column: 1, message: 'SneakyThrows' },
+      { file: source, rule: '_LombokRewrite', line: 1, column: 1, message: 'ExtensionMethod' },
       mayReportIn(source),
       mayReportIn(generated),
     ];
@@ -190,7 +190,7 @@ describe('errorProneOnEngine', () => {
     expect(argumentList).not.toContain('--errorprone-audit-classes');
     expect(runSetting(argumentList, 'errorprone-only')).toBe(ON_ENGINE.join(','));
     expect(written[0]).toBe(
-      'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (SneakyThrows)\n',
+      'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (ExtensionMethod)\n',
     );
     const lines = readFileSync(argumentFile, 'utf8').split('\n');
     expect(lines.slice(lines.indexOf('--narrowed'))).toStrictEqual([

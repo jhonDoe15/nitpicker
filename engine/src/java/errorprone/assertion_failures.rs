@@ -11,6 +11,7 @@ use tree_sitter::Node;
 
 const OWNERS: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 const ASSERTION_ERROR: &str = "java.lang.AssertionError";
+const MESSAGE: &str = "This assertion throws an AssertionError if it fails, which will be caught by an enclosing try block.";
 
 fn is_assertion(context: &Context, call: Node) -> bool {
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
@@ -113,13 +114,39 @@ pub fn assertion_failure_ignored(context: &Context, call: Node) {
     if call.kind() != "method_invocation" || !is_assertion(context, call) {
         return;
     }
-    let Some(tried) = enclosing_try(call) else { return };
+    let Some(tried) = enclosing_try(call) else {
+        if sneaky_catches_assertion(context, call) {
+            context.report_fixed("AssertionFailureIgnored", call, preferred(context, call), MESSAGE, &[]);
+        }
+        return;
+    };
     let Some(clause) = children(tried).into_iter().filter(|part| part.kind() == "catch_clause").find(|clause| catches_assertion_error(context, *clause)) else { return };
     let Some(parameter) = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return };
     if rethrows(context, clause, parameter) {
         return;
     }
     let fixes: Vec<Fix> = build_fix(context, tried, call).into_iter().collect();
-    let message = "This assertion throws an AssertionError if it fails, which will be caught by an enclosing try block.";
-    context.report_fixed("AssertionFailureIgnored", call, preferred(context, call), message, &fixes);
+    context.report_fixed("AssertionFailureIgnored", call, preferred(context, call), MESSAGE, &fixes);
+}
+
+/// An assertion `@SneakyThrows` wraps in a `try` whose one `catch`, of the first exception it lists, takes an
+/// `AssertionError` and throws it on through `Lombok.sneakyThrow`, which Error Prone does not count as rethrowing.
+fn sneaky_catches_assertion(context: &Context, call: Node) -> bool {
+    let Some((_, owner)) = super::lombok_wrapping::sneaky_try(context, call) else { return false };
+    let first = super::lombok_wrapping::sneaky_throws(context, owner).into_iter().next().flatten();
+    first.is_some_and(|name| name == ASSERTION_ERROR || context.resolver.index.is_subtype(ASSERTION_ERROR, &name))
+}
+
+/// A `fail()` that ends a body `@SneakyThrows` wraps, in a `catch` that takes its `AssertionError`: Error Prone builds
+/// the `assertThrows` fix from the positions of the `catch` Lombok writes at the annotation and throws.
+pub fn sneaky_fail_crashes(context: &Context, call: Node) -> bool {
+    if call.kind() != "method_invocation" || call.child_by_field_name("name").map(|name| context.text(name)) != Some("fail") {
+        return false;
+    }
+    if !is_assertion(context, call) || !sneaky_catches_assertion(context, call) {
+        return false;
+    }
+    let Some((block, _)) = super::lombok_wrapping::sneaky_try(context, call) else { return false };
+    let last = super::lombok_wrapping::sneaky_wrapped(block).last().copied();
+    last.is_some_and(|last| last.kind() == "expression_statement" && last.named_child(0) == Some(call))
 }

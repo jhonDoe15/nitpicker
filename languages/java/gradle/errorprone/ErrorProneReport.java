@@ -765,8 +765,7 @@ public final class ErrorProneReport {
     } catch (IOException unreadable) {
       return NOTHING_ADDED;
     }
-    PrimitiveIterator.OfInt free = IntStream.range(0, text.length()).filter(at -> Character.isWhitespace(text.charAt(at)))
-        .iterator();
+    PrimitiveIterator.OfInt free = freeOffsets(text);
     Set<Long> added = new HashSet<>();
     Set<Long> hand = new HashSet<>();
     Map<Long, Long> moved = new HashMap<>();
@@ -782,7 +781,7 @@ public final class ErrorProneReport {
             hand.add(position(tree, PREFERRED));
           }
         } else if (member && marked(tree, "lombok.Generated") && free.hasNext()
-            && move(tree, free.nextInt(), moved, undo)) {
+            && move(tree, free.nextInt(), moved, undo, written)) {
           added.add(position(tree, START));
         } else if (!quiet) {
           LongStream.of(position(tree, START), position(tree, PREFERRED)).filter(at -> at >= 0).forEach(added::add);
@@ -797,11 +796,15 @@ public final class ErrorProneReport {
 
   /**
    * Gives an added member its own position, unless its start position depends on it. Its start stays where it was and
-   * counts as added: Error Prone reports some findings, such as those on a copied doc comment, at the start.
+   * counts as added: Error Prone reports some findings, such as those on a copied doc comment, at the start. The added
+   * trees inside it that share its position, such as the parameters and statements of a generated method, move with
+   * it when their start stays: the parameters of a generated method.
    */
-  private static boolean move(Tree tree, int at, Map<Long, Long> moved, List<Map.Entry<Tree, Integer>> undo) {
+  private static boolean move(
+      Tree tree, int at, Map<Long, Long> moved, List<Map.Entry<Tree, Integer>> undo, Set<String> written) {
     long start = position(tree, START);
     int own = (int) position(tree, PREFERRED);
+    List<Tree> inside = sharing(tree, own, written);
     setPosition(tree, at);
     if (position(tree, START) != start) {
       setPosition(tree, own);
@@ -809,7 +812,89 @@ public final class ErrorProneReport {
     }
     moved.put((long) at, (long) own);
     undo.add(Map.entry(tree, own));
+    for (Tree child : inside) {
+      long childStart = position(child, START);
+      setPosition(child, at);
+      if (position(child, START) != childStart || position(tree, START) != start) {
+        setPosition(child, own);
+      } else {
+        undo.add(Map.entry(child, own));
+      }
+    }
     return true;
+  }
+
+  /**
+   * The added parameters of a generated method that share its position. Other trees inside it stay: Error Prone reads
+   * source ranges of statements and expressions from their position, so a moved one breaks its fixes.
+   */
+  private static List<Tree> sharing(Tree member, int own, Set<String> written) {
+    if (!(member instanceof MethodTree method)) {
+      return List.of();
+    }
+    return method.getParameters().stream()
+        .filter(parameter -> !written.contains(treeKey(parameter)) && pos(parameter) == own)
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  private static int pos(Tree tree) {
+    try {
+      return POSITION.getInt(tree);
+    } catch (ReflectiveOperationException unreachable) {
+      throw new IllegalStateException(unreachable);
+    }
+  }
+
+  /**
+   * The offsets a moved member can take, the last first: whitespace between tokens, outside comments and literals, so
+   * no finding on written code, not even one a doc comment check reports inside a comment, sits at one.
+   */
+  static PrimitiveIterator.OfInt freeOffsets(CharSequence source) {
+    String text = source.toString();
+    List<Integer> free = new ArrayList<>();
+    int length = text.length();
+    int at = 0;
+    while (at < length) {
+      char character = text.charAt(at);
+      char next = at + 1 < length ? text.charAt(at + 1) : 0;
+      if (character == '/' && next == '/') {
+        while (at < length && text.charAt(at) != '\n' && text.charAt(at) != '\r') {
+          at++;
+        }
+      } else if (character == '/' && next == '*') {
+        int end = text.indexOf("*/", at + 2);
+        at = end < 0 ? length : end + 2;
+      } else if (character == '"' || character == '\'') {
+        at = afterLiteral(text, at);
+      } else {
+        if (Character.isWhitespace(character) && at > 0 && Character.isWhitespace(text.charAt(at - 1))) {
+          free.add(at);
+        }
+        at++;
+      }
+    }
+    Collections.reverse(free);
+    return free.stream().mapToInt(Integer::intValue).iterator();
+  }
+
+  /** The offset after the string, character or text block literal that starts at {@code at}. */
+  private static int afterLiteral(CharSequence text, int at) {
+    char quote = text.charAt(at);
+    boolean block = quote == '"' && text.length() >= at + 3 && "\"\"\"".contentEquals(text.subSequence(at, at + 3));
+    int index = at + (block ? 3 : 1);
+    while (index < text.length()) {
+      char character = text.charAt(index);
+      if (character == '\\') {
+        index += 2;
+      } else if (block && "\"\"\"".contentEquals(text.subSequence(index, Math.min(text.length(), index + 3)))) {
+        return index + 3;
+      } else if (!block && (character == quote || character == '\n' || character == '\r')) {
+        return index + 1;
+      } else {
+        index++;
+      }
+    }
+    return text.length();
   }
 
   /**
@@ -920,6 +1005,10 @@ public final class ErrorProneReport {
       @Override public long getColumnNumber() { return column; }
       @Override public String getCode() { return diagnostic.getCode(); }
       @Override public String getMessage(Locale locale) { return diagnostic.getMessage(locale); }
+      @Override public String toString() {
+        return getSource().getName() + ":" + line + ": " + getKind().toString().toLowerCase(Locale.ROOT) + ": "
+            + getMessage(Locale.ROOT);
+      }
     };
   }
 

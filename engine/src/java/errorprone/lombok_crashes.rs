@@ -18,6 +18,9 @@ const TEXT_BLOCKS_FROM: u32 = 15;
 /// `UnnecessarilyFullyQualified` casts the name of a `@lombok.Builder` written in full, which Lombok's builder code
 /// copies as a plain name, and throws.
 const FULLY_QUALIFIED: &str = "UnnecessarilyFullyQualified";
+/// `AssertionFailureIgnored` builds its fix for a `fail()` that ends a `@SneakyThrows` body from the positions of the
+/// `catch` Lombok writes at the annotation, which come before the call, and throws.
+const ASSERTION_FAILURE: &str = "AssertionFailureIgnored";
 
 /// The checks Error Prone crashes on in this file, in a source set with Lombok on the processor path.
 pub fn crashes(context: &Context, root: Node) -> Vec<&'static str> {
@@ -35,6 +38,7 @@ pub fn crashes(context: &Context, root: Node) -> Vec<&'static str> {
     walk(root, |node| match node.kind() {
         "local_variable_declaration" | "enhanced_for_statement" | "resource" if bare_val(context, node) => crash(ANNOTATION_POSITION, node),
         "marker_annotation" | "annotation" if qualified_builder(context, node) => crash(FULLY_QUALIFIED, node),
+        "method_invocation" if super::assertion_failures::sneaky_fail_crashes(context, node) => crash(ASSERTION_FAILURE, node),
         "method_declaration" | "constructor_declaration" if text_blocks && !guarded_parameters(context, node).is_empty() => crash(TEXT_BLOCK, node),
         "record_declaration" if text_blocks && (unsuppressed || writes_canonical(node)) && non_null_component(context, node) => crash(TEXT_BLOCK, node),
         "field_declaration" if text_blocks && unsuppressed && non_null(context, node) => {
