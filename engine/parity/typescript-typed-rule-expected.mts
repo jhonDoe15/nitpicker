@@ -5,7 +5,8 @@
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
 // A `rule` with a `react-x/` prefix is the preset's React rule of that name; `settings` are ESLint's shared settings.
 // With NITPICKER_PARITY_FIXES=1, each row also carries the fix and suggestions ESLint gives, in the cells the engine
-// writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`.
+// writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`; `data` keeps its
+// text and number values only, the ones the engine replay passes on.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
@@ -32,11 +33,15 @@ const plugins = react
 const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
 const editCell = (edit: Linter.LintMessage['fix']) =>
   edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];
+const plainData = (data: unknown) =>
+  Object.fromEntries(
+    Object.entries(data ?? {}).filter(([, value]) => typeof value === 'string' || typeof value === 'number'),
+  );
 function fixCells(row: unknown[], message: Linter.LintMessage): unknown[] {
   const suggest = (message.suggestions ?? []).map((suggestion) => [
     suggestion.messageId,
     editCell(suggestion.fix),
-    'data' in suggestion ? suggestion.data : null,
+    'data' in suggestion ? plainData(suggestion.data) : null,
   ]);
   const cells = [...row.slice(5), null, null].slice(0, 2);
   const all = [
