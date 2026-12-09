@@ -935,9 +935,13 @@ impl<'a> Resolver<'a> {
                 let argument = unwrap(argument);
                 match argument.kind() {
                     "method_reference" => {
-                        let arities = self.reference_arities(argument);
+                        let forms = self.reference_forms(argument);
+                        let arities: Vec<usize> = forms.iter().map(|(count, _)| *count).collect();
                         let primitive = arities == [0] && matches!(self.reference_result(argument, &[]), Some(Type::Primitive(_)));
-                        Shape::Function(arities, true, true, primitive)
+                        // A reference to void methods only stands for a function without a result: javac picks
+                        // `submit(Runnable)` over `submit(Callable<T>)` for `submit(task::run)`.
+                        let valued = forms.is_empty() || forms.iter().any(|(_, void)| !void);
+                        Shape::Function(arities, true, valued, primitive)
                     }
                     "lambda_expression" => {
                         let (plain, valued) = lambda_results(argument);
@@ -1174,7 +1178,17 @@ impl<'a> Resolver<'a> {
                 own.retain(|name, _| !method.type_parameters.contains(name));
                 let made = method.generic_returns.substitute(&own);
                 self.unify(&made, &wanted, &method.type_parameters, &mut wider);
+                // A returned bare type variable (or an array of one) only gets an upper bound from the context: javac
+                // keeps the type the arguments give it, as in `Object o = into(builder)`.
+                let mut element = &method.generic_returns;
+                while let Type::Array(inner) = element {
+                    element = inner;
+                }
+                let upper_only = matches!(element, Type::Variable(_));
                 for (name, kind) in wider {
+                    if upper_only && map.contains_key(&name) {
+                        continue;
+                    }
                     let narrower = map.get(&name).is_none_or(|known| self.assignable(known, &kind, true));
                     if narrower && !kind.mentions_variable() && !matches!(kind, Type::Wildcard) {
                         map.insert(name, kind);
@@ -1673,8 +1687,13 @@ impl<'a> Resolver<'a> {
 
     /// The parameter counts a method reference can stand for: a method named through a type may also take its receiver.
     fn reference_arities(&self, reference: Node) -> Vec<usize> {
+        self.reference_forms(reference).into_iter().map(|(count, _)| count).collect()
+    }
+
+    /// The parameter counts of the methods a method reference can stand for, each with whether that method is void.
+    fn reference_forms(&self, reference: Node) -> Vec<(usize, bool)> {
         if self.file.text_of(reference).replace(' ', "").ends_with("[]::new") {
-            return vec![1];
+            return vec![(1, false)];
         }
         let parts = children(reference);
         let (Some(qualifier), Some(name)) = (parts.first(), parts.last().map(|name| self.file.text_of(*name))) else { return Vec::new() };
@@ -1700,7 +1719,7 @@ impl<'a> Resolver<'a> {
             if method.varargs {
                 return Vec::new();
             }
-            counts.push(method.parameters.len() + usize::from(!value && !method.is_static));
+            counts.push((method.parameters.len() + usize::from(!value && !method.is_static), method.returns == Type::Primitive("void")));
         }
         counts
     }

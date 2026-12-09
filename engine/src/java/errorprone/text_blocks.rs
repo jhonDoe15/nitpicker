@@ -7,6 +7,8 @@ use tree_sitter::Node;
 
 const MESSAGE: &str = "This string literal can be written more clearly as a text block";
 const DELIMITER: &str = "\"\"\"";
+/// The first language level with text blocks: Error Prone reports nothing below it.
+const TEXT_BLOCKS_FROM: u32 = 15;
 
 fn is_space(character: char) -> bool {
     super::doc::is_space(character)
@@ -222,6 +224,9 @@ fn method_form(context: &Context, call: Node) {
 }
 
 pub fn string_concat_to_text_block(context: &Context, node: Node) {
+    if context.resolver.index.source_level < TEXT_BLOCKS_FROM {
+        return;
+    }
     match node.kind() {
         "binary_expression" => literal_chain(context, node),
         "method_invocation" => {
