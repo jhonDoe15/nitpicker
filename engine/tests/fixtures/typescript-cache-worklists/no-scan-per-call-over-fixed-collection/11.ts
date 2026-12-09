@@ -1,0 +1,1 @@
+const names = new Map([["a", 1]]); function named(n) { for (const e of names.values()) { if (e === n) { return e; } } return 0; } export function all(list) { return list.map((c) => named(c)); }

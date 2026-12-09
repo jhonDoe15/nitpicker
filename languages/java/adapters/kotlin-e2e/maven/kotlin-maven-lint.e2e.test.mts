@@ -28,6 +28,9 @@ import {
 } from './__tests__/kotlin-maven-project.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import type { KotlinProject } from '../__tests__/kotlin-e2e-project.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const maven = process.env['NITPICKER_MAVEN'];
 const mavenDiffOf = mavenDiffRunner(maven);

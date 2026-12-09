@@ -139,7 +139,7 @@
           "minLength": 1
         },
         "xpath": {
-          "description": "java only: a PMD-dialect XPath query; the node matches when the query selects it.",
+          "description": "java only: a PMD-dialect XPath query, run from the file root; the node matches when the query selects it. Functions and elements must be ones the engine is proven on.",
           "type": "string"
         },
         "inside": {
@@ -178,6 +178,40 @@
         "ref": {
           "description": "A matcher named under `define`.",
           "type": "string"
+        },
+        "imports": {
+          "description": "typescript and javascript: the node is a name, a member, or a call or new of one, that resolves through the file's imports to an export of module (renamed, namespace and const aliases followed; a local of the same name does not match). name is the exported name, default, or * for the namespace; any name when left out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "module"
+          ],
+          "properties": {
+            "module": {
+              "description": "The module specifier as the import writes it, such as axios or ./db.",
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "type": {
+          "description": "java only: the node's static type is exactly this class, by fully qualified name (java.util.Date).",
+          "type": "string",
+          "minLength": 1
+        },
+        "subtypeOf": {
+          "description": "java only: the node's static type is this class or extends or implements it, by fully qualified name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "annotated": {
+          "description": "java only: the declaration carries an annotation of this type, by resolved fully qualified name.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -222,6 +256,18 @@
         },
         "ref": {
           "$ref": "#/definitions/matcher/properties/ref"
+        },
+        "imports": {
+          "$ref": "#/definitions/matcher/properties/imports"
+        },
+        "type": {
+          "$ref": "#/definitions/matcher/properties/type"
+        },
+        "subtypeOf": {
+          "$ref": "#/definitions/matcher/properties/subtypeOf"
+        },
+        "annotated": {
+          "$ref": "#/definitions/matcher/properties/annotated"
         },
         "stopBy": {
           "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",
@@ -284,6 +330,18 @@
         },
         "ref": {
           "$ref": "#/definitions/matcher/properties/ref"
+        },
+        "imports": {
+          "$ref": "#/definitions/matcher/properties/imports"
+        },
+        "type": {
+          "$ref": "#/definitions/matcher/properties/type"
+        },
+        "subtypeOf": {
+          "$ref": "#/definitions/matcher/properties/subtypeOf"
+        },
+        "annotated": {
+          "$ref": "#/definitions/matcher/properties/annotated"
         },
         "stopBy": {
           "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",

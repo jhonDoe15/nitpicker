@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import {
   KOTLIN_EFFECTS,
   KOTLIN_EFFECTS_FIXTURE,
@@ -18,6 +18,9 @@ import {
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';

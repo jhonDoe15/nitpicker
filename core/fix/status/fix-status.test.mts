@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_RECIPES } from '../engine/all-recipes.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
 import type { RecipeSpec } from '../test-support/engine-views.mts';
 import {
   DEFAULT_FIX_SOURCES,
+  EVERY_RECIPE,
   fixStatusFor as typedFixStatusFor,
   withFixStatus,
 } from './fix-status.mts';
@@ -90,7 +90,7 @@ describe('fixStatusFor', () => {
 
 describe('the registered fixers', () => {
   it('gives every recipe rule an automatic or review status in the reference', () => {
-    const rule = recipeListings(ALL_RECIPES)[0]?.rules[0];
+    const rule = recipeListings(EVERY_RECIPE)[0]?.rules[0];
     const found = withFixStatus(entry(textOf(rule?.tool), textOf(rule?.rule)), DEFAULT_FIX_SOURCES);
 
     expect(fieldOf(found, 'fix')).toEqual({ java: 'automatic', kotlin: 'none' });

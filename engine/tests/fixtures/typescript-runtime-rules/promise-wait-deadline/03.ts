@@ -1,0 +1,1 @@
+export function read(socket) { return new Promise((resolve, reject) => { socket.setTimeout(5000, () => reject(new Error("idle"))); socket.on("end", resolve); socket.on("error", reject); }); }

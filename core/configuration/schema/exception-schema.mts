@@ -12,18 +12,13 @@ import {
   NAME_EXCEPTION_RULES,
 } from '../../../shared/policy.mts';
 import { PACKAGE_EXCEPTION_RULES } from '../../../shared/project-rules/hygiene-rules.mts';
-import { PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../../languages/python/adapters/configuration/python-config.mts';
-import { JAVA_TOOLS } from '../../../languages/java/adapters/gradle-presets.mts';
-import { JAVA_EXCEPTION_RULES } from '../../../languages/java/adapters/java-policy.mts';
-import {
-  KOTLIN_DEPRECATED_RULES,
-  KOTLIN_EXCEPTION_RULES,
-} from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
-import { DETEKT_RULE } from '../../../languages/java/adapters/kotlin/rules/kotlin-messages.mts';
-import {
-  GO_EXCEPTION_RULES,
-  GO_LINT_TOOLS,
-} from '../../../languages/go/adapters/configuration/go-config.mts';
+import { PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../../languages/python/catalog/python-config.mts';
+import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
+import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-config.mts';
+import { KOTLIN_DEPRECATED_RULES } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
+import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
+import { DETEKT_RULE } from '../../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
+import { GO_EXCEPTION_RULES, GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
 import { i18nRuleIds } from '../../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 import { NITPICKER_RULES, RENAMED_TYPESCRIPT_RULES } from '../validate.mts';
 import {

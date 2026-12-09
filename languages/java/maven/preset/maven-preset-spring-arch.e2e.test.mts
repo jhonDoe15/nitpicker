@@ -6,13 +6,13 @@ import { parseFinding } from '../../../../core/diff/comparison/finding-schema.mt
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { collectJavaFindings } from '../../adapters/java-diff.mts';
-import { INIT_SCRIPT } from '../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import {
   SPRING_ARCH_FIXTURE,
   SPRING_ARCH_ROLES,
   SPRING_ARCH_VIOLATIONS,
 } from '../../adapters/spring/__tests__/spring-arch-project.mts';
-import { writeSpringRoles } from '../../adapters/spring-arch/spring-roles.mts';
+import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import {
   useMavenPresetProject,
   enabled,

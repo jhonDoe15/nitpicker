@@ -25,16 +25,10 @@ const START: &[(&str, usize, usize)] = &[
 /// Growing faster than linear, with the issue that tracks each. These run at the start size only, checked for
 /// crashes and output, until the issue is fixed.
 const KNOWN_SLOW: &[(&str, &str, u32)] = &[
-    ("typescript-lint", "plus chain", 3133),
-    ("typescript-lint", "parentheses", 3136),
-    ("typescript-lint", "braces", 3136),
-    ("typescript-structure", "braces", 3176),
     ("java", "parentheses", 3134),
     ("java", "methods", 3135),
     ("java", "big file", 3135),
     ("java", "plus chain", 3122),
-    ("java", "long line", 3146),
-    ("cpd", "big file", 3147),
 ];
 
 /// Time at four times the size may be at most eight times the time at the start, plus this much for start-up noise.
@@ -119,7 +113,7 @@ fn a_panic_on_one_file_hands_back_only_that_file() {
     for subcommand in SUBCOMMANDS {
         let marker = if subcommand.language == Language::TypeScript { "d.ts" } else { "A.java" };
         let ordinary = inputs::scalable(subcommand.language, "methods", 3);
-        let ran = workspace.run(subcommand, &ordinary, &[("NITPICKER_ENGINE_TEST_PANIC", marker)]);
+        let ran = workspace.run(subcommand, &ordinary, &["--debug", &format!("test-panic={marker}")]);
         assert_eq!(runs::problem(subcommand, &ran), None, "{}", subcommand.name);
         assert!(runs::kept_ordinary(subcommand, &ran), "{}: {}", subcommand.name, ran.output);
         assert!(runs::handed_back(subcommand, &ran), "{}: {}", subcommand.name, ran.output);
@@ -132,7 +126,7 @@ fn a_panic_on_one_file_hands_back_only_that_file() {
 fn a_fifty_megabyte_file_is_read() {
     let _one = lock();
     let workspace = Workspace::new("big");
-    for (language, names) in [(Language::TypeScript, &["typescript-structure", "typescript-import-extract"][..]), (Language::Java, &["java-structure"][..])] {
+    for (language, names) in [(Language::TypeScript, &["typescript-structure", "typescript-import-extract"][..]), (Language::Java, &["java-structure", "cpd"][..])] {
         let hostile = inputs::big_file(language, 50);
         for subcommand in of(language).filter(|subcommand| names.contains(&subcommand.name)) {
             let ran = workspace.run(subcommand, &hostile, &[]);

@@ -1,4 +1,11 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  DOM_GLOBAL_NAMES,
+  STUBBABLE_DOM_GLOBALS,
+} from '../../rules/test-runtime/environment/dom-globals.mts';
 import { TEST_ENGINE_RULES } from './test-rule-facts.mts';
 
 const project = { root: '/project', environment: {} };
@@ -89,6 +96,14 @@ describe('facts of the test rules on the engine', () => {
     expect(setup('vitest', '/project/test/setup.ts')).toBe(false);
   });
 
+  it('keeps a dropped callback only when its declaration is in a test helper', () => {
+    const inTests = conditionOf('no-dropped-test-callback', 'declared-in-tests');
+    expect(inTests('src/test-support/checks.ts', '/project/src/a.test.ts')).toBe(true);
+    expect(inTests('src/a.test.ts', '/project/src/a.test.ts')).toBe(true);
+    expect(inTests('src/library.ts', '/project/src/a.test.ts')).toBe(false);
+    expect(inTests('../shared/test/checks.ts', '/project/src/a.test.ts')).toBe(false);
+  });
+
   it.each(['bounded-container-teardown', 'container-pause-requires-finally-unpause'])(
     'skips the container teardown fixture module for %s',
     (rule) => {
@@ -98,4 +113,91 @@ describe('facts of the test rules on the engine', () => {
       expect(factsOf(rule, '/project/test/a.test.ts')).toEqual({ fixture: 'false' });
     },
   );
+
+  it('resolves the timeout ceilings of the test project for the file', () => {
+    expect(factsOf('no-raised-test-timeout', '/project/test/a.test.ts')).toEqual({
+      'test-ceiling': '10000',
+      'hook-ceiling': '10000',
+    });
+    expect(factsOf('no-raised-test-timeout', '/project/test/a.e2e.test.ts')).toEqual({
+      'test-ceiling': '180000',
+      'hook-ceiling': '300000',
+    });
+    expect(factsOf('require-test-process-timeout', '/project/test/a.e2e.test.ts')).toEqual({
+      timeout: '10000',
+    });
+  });
+
+  it('passes the stub options of fake-timers-require-restore on', () => {
+    expect(
+      factsOf('fake-timers-require-restore', '/project/a.test.ts', [{ globals: true }]),
+    ).toEqual({ globals: 'true', envs: 'false' });
+    expect(factsOf('fake-timers-require-restore', '/project/a.test.ts')).toEqual({
+      globals: 'false',
+      envs: 'false',
+    });
+  });
+
+  it('keeps the engine list of page globals as the plugin computes it', () => {
+    const listed = readFileSync(
+      new URL(
+        '../../../../../../engine/src/typescript/rules/test_dom/evidence/dom_globals.txt',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+      .split('\n')
+      .filter((name) => name !== '');
+    const expected = [...STUBBABLE_DOM_GLOBALS]
+      .sort()
+      .map((name) => (DOM_GLOBAL_NAMES.has(name) ? name : `?${name}`));
+    expect(listed).toEqual(expected);
+  });
+
+  it('gives the facts of the DOM environment rule for a runnable test file only', () => {
+    const rule = 'no-unused-dom-environment';
+    expect(factsOf(rule, '/project/src/a.ts')).toEqual({ runnable: 'false' });
+    expect(
+      factsOf(rule, '/project/test/a.test.ts', [
+        {
+          runner: 'mocha',
+          environment: 'jsdom',
+          globalDom: 'x/y',
+          aliases: [{ find: '@', replacement: 'src' }],
+        },
+      ]),
+    ).toEqual({
+      runnable: 'true',
+      runner: 'mocha',
+      environment: 'jsdom',
+      'global-dom': 'x/y',
+      aliases: '[{"find":"@","replacement":"src"}]',
+      setup: '',
+    });
+    const withSetup = factsOf(rule, '/project/test/a.test.ts', [
+      { environment: 'jsdom', setupFiles: ['./setup.ts'] },
+    ]);
+    expect(withSetup?.['setup']).toBe(
+      '{"environment":"jsdom","setupFiles":["./setup.ts"],"cwd":"/project"}',
+    );
+  });
+
+  it('answers the DOM environment questions from the files on disk', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dom-facts-'));
+    mkdirSync(path.join(root, 'src'));
+    writeFileSync(path.join(root, 'src/pure.ts'), 'export const one = 1;\n');
+    writeFileSync(path.join(root, 'src/dom.ts'), 'export const body = document.body;\n');
+    writeFileSync(path.join(root, 'src/setup-dom.ts'), "import '@testing-library/jest-dom';\n");
+    writeFileSync(path.join(root, 'src/setup-pure.ts'), 'export {};\n');
+    const test = path.join(root, 'src/a.test.ts');
+    const closure = conditionOf('no-unused-dom-environment', 'closure-without-dom');
+    const ask = (specifier: string) => JSON.stringify({ specifiers: [specifier], aliases: [] });
+    expect(closure(ask('./pure'), test)).toBe(true);
+    expect(closure(ask('./dom'), test)).toBe(false);
+    const setup = conditionOf('no-unused-dom-environment', 'setup-without-dom');
+    const asked = (file: string) =>
+      JSON.stringify({ environment: 'jsdom', setupFiles: [file], cwd: root });
+    expect(setup(asked('./src/setup-pure.ts'), test)).toBe(true);
+    expect(setup(asked('./src/setup-dom.ts'), test)).toBe(false);
+  });
 });

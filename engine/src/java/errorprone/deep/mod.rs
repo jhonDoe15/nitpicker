@@ -2,6 +2,7 @@
 //! unit at depth 0, and reports the tree whose child slot (a tree or an empty slot) sits deeper than `MaxDepth`. The
 //! scan keeps the last such tree. The engine builds the slots of javac's tree from the parse (see `tree`), with the
 //! trees javac adds: default constructors, `super()` calls, the inferred types of `var` and lambda parameters.
+pub(super) mod builder;
 mod exprs;
 mod tree;
 mod types;
@@ -45,7 +46,7 @@ enum Hit {
 }
 
 fn max_depth() -> usize {
-    std::env::var("NP_DEEPLY_NESTED_MAX_DEPTH").ok().and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
+    crate::engine::settings::text("--deeply-nested-max-depth").and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
 }
 
 /// The tree the scan reports, by the rule above: the slot at depth `max + 2` makes its parent the hit.
@@ -133,7 +134,7 @@ fn lombok_reaches(context: &Context, slots: &[Slot], max: usize) -> bool {
 }
 
 pub fn deeply_nested(context: &Context, root: Node) {
-    if let Ok(folder) = std::env::var("NP_JAVAC_TREE_OUT") {
+    if let Some(folder) = crate::engine::settings::debug_value("javac-tree-out") {
         dump(context, root, &folder);
     }
     let max = max_depth();
@@ -152,22 +153,24 @@ pub fn deeply_nested(context: &Context, root: Node) {
         context.hand_back(CHECK, root);
         return;
     }
-    match last_hit(&slots, max).0 {
+    let (hit, at) = last_hit(&slots, max);
+    let chained = at.is_some_and(|index| path_of(&slots, index).into_iter().find_map(|above| slots[above].node).is_some_and(|node| in_builder_chain(context, node)));
+    match hit {
         Hit::None => {}
-        Hit::Nowhere | Hit::Unsure => context.hand_back(CHECK, root),
-        Hit::At(pos, index) => {
-            let above = path_of(&slots, index).into_iter().find_map(|at| slots[at].node);
-            if above.is_some_and(|node| in_builder_chain(context, node)) {
-                context.hand_back(CHECK, root);
-            } else {
-                context.report_always(CHECK, pos, MESSAGE);
-            }
-        }
+        Hit::Unsure => context.hand_back(CHECK, root),
+        Hit::Nowhere if chained => context.hand_back(CHECK, root),
+        Hit::Nowhere => context.report_unplaced(CHECK, MESSAGE),
+        Hit::At(pos, _) if !chained => context.report_always(CHECK, pos, MESSAGE),
+        Hit::At(pos, index) => match builder::fix(context, &slots, path_of(&slots, index)) {
+            builder::Built::Plain => context.report_always(CHECK, pos, MESSAGE),
+            builder::Built::Fixed(fix) => context.report_always_fixed(CHECK, pos, MESSAGE, &[fix]),
+            builder::Built::Unknown => context.hand_back(CHECK, root),
+        },
     }
 }
 
 /// Error Prone's fix rewrites a chain of builder calls that ends in a `build...()` call returned or assigned to a
-/// static field. Where the reported tree may sit in such a chain the engine leaves the check to Error Prone.
+/// field. Outside such a call the fix is empty without looking at a type.
 fn in_builder_chain(context: &Context, node: Node) -> bool {
     let mut current = Some(node);
     while let Some(at) = current {

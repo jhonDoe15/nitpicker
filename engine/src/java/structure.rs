@@ -21,30 +21,20 @@ fn leave(reason: &str) -> ! {
 }
 
 pub fn run(args: &[String]) {
-    let mut structure = None;
-    let mut classes = None;
-    let mut project = None;
+    let mut arguments = crate::cli::Args::new("java-structure", args);
+    let (mut structure, mut classes, mut project) = (None, None, None);
     let mut roots = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        let slot = match args[index].as_str() {
-            "--structure" => Some(&mut structure),
-            "--classes" => Some(&mut classes),
-            "--project" => Some(&mut project),
-            _ => None,
-        };
-        match slot {
-            Some(slot) => {
-                index += 1;
-                *slot = Some(args.get(index).cloned().unwrap_or_else(|| leave("an option needs a value")));
-            }
-            None => roots.push(args[index].clone()),
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--structure" => structure = Some(arguments.value("--structure")),
+            "--classes" => classes = Some(arguments.value("--classes")),
+            "--project" => project = Some(arguments.value("--project")),
+            _ => roots.push(arguments.positional(argument)),
         }
-        index += 1;
     }
-    let (Some(structure), Some(classes), Some(project)) = (structure, classes, project) else {
-        leave("needs --structure, --classes and --project")
-    };
+    let structure = arguments.required(structure, "--structure");
+    let classes = arguments.required(classes, "--classes");
+    let project = arguments.required(project, "--project");
     let project = std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
     let files = java_files(&project, &roots);
     let mut entries = Vec::new();

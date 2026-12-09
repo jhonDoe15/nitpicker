@@ -3,13 +3,13 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../../catalog/java-build.mts';
 import {
   SPRING_ARCH_FIXTURE as fixture,
   SPRING_ARCH_ROLES,
   SPRING_ARCH_VIOLATIONS,
 } from '../../__tests__/spring-arch-project.mts';
-import { writeSpringRoles } from '../../../spring-arch/spring-roles.mts';
+import { writeSpringRoles } from '../../../../catalog/settings/spring-roles.mts';
 import {
   fieldOf,
   fieldsOf,

@@ -786,6 +786,7 @@
 ["e/inlineme/revA/RaE.java", 30, 66, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["e/inlineme/revA/RaE.java", 48, 66, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["e/inlineme/revA/RaE.java", 66, 17, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
+["e/inliner/inla/Api.java", 71, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["io/reactivex/Completable.java", 5, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["io/reactivex/Completable.java", 13, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],
 ["io/reactivex/Flowable.java", 5, 5, "[NullAway] returning @Nullable expression from method with @NonNull return type"],

@@ -1,0 +1,1 @@
+export const first = async (mirrors: string[]) => await Promise.any(mirrors.map((mirror) => fetch(mirror)));

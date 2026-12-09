@@ -14,7 +14,7 @@ import type { FixOutcome } from '../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { fixWorkingTree } from '../../../../../core/fix/run-fix.mts';
 import { patchChecks } from '../checks/error-prone-checks.mts';
-import { INIT_SCRIPT } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { fakeErrorPronePatch, patchChecksOf } from '../../test-support/fake-error-prone-patch.mts';
 import type { PatchHooks, Reply } from '../../test-support/fake-maven-patch.mts';
 import {
@@ -22,6 +22,9 @@ import {
   type FakeJvmTools,
   type PatchCall,
 } from '../../test-support/fake-jvm-tools.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 type PatchSpec = readonly [string, (file: string) => string];
 type Repository = ReturnType<typeof createGitRepository>;

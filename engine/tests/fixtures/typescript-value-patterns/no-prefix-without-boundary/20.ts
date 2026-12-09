@@ -1,0 +1,1 @@
+if (file.endsWith('.ts')) {}

@@ -1,0 +1,1 @@
+function f(name, count) { if (!name) throw new Error(`count must be set ${count}`); }

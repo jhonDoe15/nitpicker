@@ -18,7 +18,7 @@ function isLiteralText(node: TSESTree.Node): boolean {
   );
 }
 
-export function tagCheckOf(node: TSESTree.Node): TagCheck | undefined {
+function tagCheckOf(node: TSESTree.Node): TagCheck | undefined {
   if (node.type === AST_NODE_TYPES.SwitchStatement) {
     return isTagRead(node.discriminant) ? node : undefined;
   }

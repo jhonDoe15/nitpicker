@@ -1,4 +1,16 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
+import { untestedPairs } from '../../rules/round-trips/tested-names.mts';
+import { listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
+
+function isUntestedPair(value: string): boolean {
+  const [root = '', earlier = '', later = ''] = listOf(parseJson(value)).map(textOf);
+  return untestedPairs(root, [{ earlier: { name: earlier }, later: { name: later } }]).length > 0;
+}
+
+function withoutJsdoc(options: readonly unknown[]): boolean {
+  const [first] = options;
+  return typeof first !== 'object' || first === null || !('jsdoc' in first) || first.jsdoc !== true;
+}
 
 export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-host-port-colon-split', {}],
@@ -22,4 +34,32 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-subtree-search-per-ancestor', {}],
   ['no-read-all-before-pass', {}],
   ['no-work-before-early-exit', {}],
+  ['no-incomplete-cache-key', {}],
+  ['no-cache-per-inner-unit', {}],
+  ['no-scan-per-call-over-fixed-collection', {}],
+  ['no-per-item-cache-growth', {}],
+  ['no-overlapping-typescript-programs', {}],
+  ['no-depth-only-worklist', {}],
+  ['no-shrinking-worklist-join', {}],
+  ['no-type-lookup-per-node', {}],
+  ['reusable-object-per-call', {}],
+  ['no-index-bound-off-by-one', {}],
+  ['no-negative-count', {}],
+  ['no-nan-only-check', {}],
+  ['no-boolean-flag-parameter', { supports: withoutJsdoc }],
+  ['no-unhandled-url-parse', {}],
+  ['no-mismatched-precondition-message', {}],
+  ['no-prototype-key-access', {}],
+  ['no-null-branch-fall-through', {}],
+  ['no-shared-stateful-regex', {}],
+  ['no-prefix-without-boundary', {}],
+  ['no-unanchored-affix-replace', {}],
+  ['no-inconsistent-comparator', {}],
+  [
+    'untested-round-trip',
+    {
+      facts: (_filename, _options, { root }) => ({ root }),
+      conditions: { 'untested-pair': isUntestedPair },
+    },
+  ],
 ];

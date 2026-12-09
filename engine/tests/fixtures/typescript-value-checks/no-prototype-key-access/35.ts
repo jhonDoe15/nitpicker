@@ -1,0 +1,1 @@
+const combine = (a: Rec, b: Rec) => { Object.keys(b).forEach((key) => { a[key] = deepMerge(a[key], b[key]); }); };

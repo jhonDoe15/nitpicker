@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fieldOf, numberOr, parseJson } from '../../../../../shared/values/readers.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { HOST_PROGRAM } from '../../../maven/programs/tool-host-program.mts';
-import { readPinnedTools } from '../../java-build.mts';
+import { readPinnedTools } from '../../../catalog/java-build.mts';
 import { privateDirectory } from '../client/host-client.mts';
 import { HOST_CONFIG_FILE, readHostConfig } from '../config/host-config.mts';
 import { affordableHosts, compiledHost, stopAllHosts, warnOff } from '../session/host-session.mts';

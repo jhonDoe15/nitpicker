@@ -1,4 +1,5 @@
 //! How a use of a resource inside a region runs past the end of the region. Ported from `detached-forms.mts`.
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, keep_references};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -61,7 +62,7 @@ fn is_async_call(scopes: &Scopes, call: Node) -> bool {
     if !callee.is("Identifier") {
         return false;
     }
-    let definitions = scopes.variable_named(callee).map(|variable| scopes.defs(variable)).unwrap_or_default();
+    let definitions = scopes.variable_named(callee).map(|variable| defs_of(scopes, variable)).unwrap_or_default();
     match definitions.first() {
         Some(definition) if definition.kind == DefKind::FunctionName => definition.node.flag("async"),
         Some(definition) if definition.kind == DefKind::Variable => is_async_function(definition.node.node("init")),
@@ -70,9 +71,9 @@ fn is_async_call(scopes: &Scopes, call: Node) -> bool {
 }
 
 fn is_unread(scopes: &Scopes, declarator: Node) -> bool {
-    let Some(variable) = declarator.node("id").and_then(|id| scopes.variable_named(id)) else { return false };
-    let declared: Vec<Node> = scopes.defs(variable).into_iter().map(|definition| definition.name).collect();
-    scopes.references_with_types(variable).iter().all(|reference| reference.write && !reference.read && declared.contains(&reference.identifier))
+    let Some(variable) = declarator.node("id").and_then(|id| declared_symbol(scopes, id)) else { return false };
+    let declared: Vec<Node> = defs_of(scopes, variable).into_iter().map(|definition| definition.name).collect();
+    keep_references(scopes, variable, scopes.references_with_types(variable)).iter().all(|reference| reference.write && !reference.read && declared.contains(&reference.identifier))
 }
 
 fn stored(scopes: &Scopes, parent: Option<Node>) -> Option<Message> {

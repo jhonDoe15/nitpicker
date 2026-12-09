@@ -65,11 +65,11 @@ fn production_keeps_start_inputs_and_inputs_marked_production() {
 fn leaves_scripts_outside_the_supported_syntax_to_knip() {
     let answer = scripts(
         json!({
-            "a": "echo $HOME",
+            "a": "echo ${HOME:-x}",
             "b": "vite & tsc",
             "c": "if true; then x; fi",
             "d": "(cd x && y)",
-            "e": "a \\\n b",
+            "e": "a\\\nb",
             "f": 5,
             "g": "yarn --cwd packages/a build",
             "h": "eslint . > report.txt",
@@ -179,8 +179,46 @@ fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
         }),
         false,
     );
-    assert_eq!(answer["pending"], json!(["a", "b", "c", "d", "__proto__"]));
+    assert_eq!(answer["pending"], json!(["a", "b", "d", "__proto__"]));
+    let npm_bin = scripts(json!({ "c": "'$(npm bin)/tsc' -p x" }), false);
+    assert_eq!(specifiers(&npm_bin, "inputs"), ["binary:\"tsc\""]);
+    assert_eq!(specifiers(&npm_bin, "configs"), ["config:\"x/tsconfig.json\""]);
     let entries = scripts(json!({ "build": "tsdown --entry.2=a --entry.1=b --entry.x=c" }), false);
     let entries = specifiers(&entries, "inputs");
     assert_eq!(entries, ["binary:\"tsdown\"", "entry:\"b\"", "entry:\"a\"", "entry:\"c\""]);
+}
+
+#[test]
+fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
+    let lines = scripts(
+        json!({ "a": "tsc -p a.json \\\n  && vite build # done\n\n# next\neslint $DIR ${{ inputs.x }}" }),
+        false,
+    );
+    assert_eq!(lines["pending"], json!([]));
+    assert_eq!(specifiers(&lines, "inputs"), ["binary:\"tsc\"", "binary:\"vite\"", "binary:\"eslint\""]);
+    assert_eq!(specifiers(&lines, "configs"), ["config:\"a.json\""]);
+    let substituted = scripts(json!({ "a": "V=$(tsx gen.ts) node \"$(pwd)/x.js\" $(echo \"a b\")" }), false);
+    assert_eq!(
+        specifiers(&substituted, "inputs"),
+        [
+            "binary:\"node\"",
+            "entry:\"$(pwd)/x.js\"",
+            "binary:\"tsx\"",
+            "deferResolveEntry:\"gen.ts\"",
+            "binary:\"pwd\"",
+            "binary:\"echo\""
+        ]
+    );
+    for refused in [
+        "a\n;b",
+        "echo \"$(echo 'x')\"",
+        "echo $(a $(b))",
+        "echo ${X:-a}",
+        "echo $((1))",
+        "x\\\ny",
+        "eslint $( #)$(tsx a)",
+        "node ${{ a ' }} b",
+    ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
 }

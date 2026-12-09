@@ -1,0 +1,1 @@
+export function label(loud: boolean) { return loud ? "A" : "a"; }

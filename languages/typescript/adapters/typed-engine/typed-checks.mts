@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
@@ -86,6 +87,7 @@ function engineOutcome(
       '--checks',
       checks.join(','),
       ...inputArguments(folder, inputs),
+      ...traceArguments(environment),
       '--out',
       out,
       ...(server === undefined ? [] : ['--server', server]),

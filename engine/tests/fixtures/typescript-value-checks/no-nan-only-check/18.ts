@@ -1,0 +1,1 @@
+function f(text) { const n = Number(text); if (isNaN(n)) { return 0; } return Number.isInteger(n) ? n : 0; }

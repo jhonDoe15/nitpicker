@@ -14,6 +14,8 @@ import {
   generatedRoots,
   ownClasses,
   type ArgumentSet,
+  withSettings,
+  writeRunFile,
 } from './engine-arguments.mts';
 import {
   engineChecksFor,
@@ -32,7 +34,9 @@ import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
 import { excludedFile, quietInGeneratedCode } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
+import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
+  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -41,8 +45,9 @@ import {
   mayReportOf,
   recompiledHandBacks,
   rowsOf,
+  withoutCrashed,
 } from './skip/plan-rows.mts';
-import { auditEnvironment, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
+import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
   planRecord,
   wholeRecord,
@@ -56,6 +61,7 @@ import {
   sourceSetPlan,
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -103,25 +109,20 @@ function engineReport(
   if (lombok) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
-  const { status, stderr } = run(
-    engineArguments({ head, lombok }, { ...inputs, classes }, report),
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_EP_ONLY: checks.join(','),
-        NP_EP_MAY_REPORT: remaining.join(','),
-        ...(checks.includes(NULL_AWAY) ? { NP_NULLAWAY_PACKAGES: packages.join(',') } : {}),
-        ...(quiet === undefined ? {} : { NP_EP_QUIET_GENERATED: quiet }),
-        ...auditEnvironment(head, sources),
-        NITPICKER_JDK: javaHome,
-      },
-    },
-  );
+  const runFile = writeRunFile(file, checks, remaining);
+  const settings = [
+    ...['--run', runFile],
+    ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
+    ...(quiet === undefined ? [] : ['--errorprone-quiet-generated', quiet]),
+    ...auditArguments(head, sources),
+    ...['--jdk', javaHome],
+  ];
+  const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
+  const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  return parseJson(readFileSync(report, 'utf8'));
+  return javaReport(parseJson(readFileSync(report, 'utf8')));
 }
 
 type Planned = {
@@ -217,22 +218,28 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   if (changedClass(report, engineSet, setting)) {
     return [];
   }
-  const found = rowsOf(report, selected.checks, unreportedRoots(set));
+  const passes = {
+    unsuppressed: lombokUnsuppressed(set.sources),
+    lombokOff: lombokOff(set.head, true),
+    excluded: excludedFile(set.head),
+  };
+  const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
+  const found = withoutCrashed(
+    rowsOf(report, selected.checks, unreportedRoots(set)),
+    crashes,
+    passes.unsuppressed,
+  );
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
       joinedHandBacks(handBackOf(report), recompiledHandBacks(set, found)),
-      loggedRewrites(report, { name, checks: selected.checks }, setting),
+      joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
     ),
   });
-  const rows = keptRows(found, {
-    set,
-    plan,
-    lombokOff: lombokOff(set.head, true),
-    excluded: excludedFile(set.head),
-  });
   announcePlan(file, { set, plan, levels, name }, setting);
-  return engineDiagnostics(rows);
+  return engineDiagnostics(
+    keptRows(found, { set, plan, lombokOff: passes.lombokOff, excluded: passes.excluded }),
+  );
 }
 
 /**

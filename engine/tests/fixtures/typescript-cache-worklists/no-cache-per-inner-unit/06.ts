@@ -1,0 +1,1 @@
+export function f(file) { for (const decl of file.classes) { const names = new Map(); names.set(decl.name, decl); } }

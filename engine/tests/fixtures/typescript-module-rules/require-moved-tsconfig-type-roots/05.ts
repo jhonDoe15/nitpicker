@@ -1,0 +1,1 @@
+writeFileSync(path.join(projectRoot, 'tsconfig.json'), JSON.stringify({ extends: './base.json' }));

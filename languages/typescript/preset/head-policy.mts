@@ -12,6 +12,7 @@ import {
 import { detectLibraries } from './libraries/project-libraries.mts';
 import { hasPrettierConventions } from '../conventions/prettier-conventions.mts';
 import { withDetectedScopes } from './typed/detected-scopes.mts';
+import { customRulesFact } from '../../../shared/custom-rules/rule-files.mts';
 import { withTestRunnerFacts } from './test-runner/detect-runner.mts';
 import {
   headToolConfigs,
@@ -23,6 +24,7 @@ import {
 } from './typed/head-policy-views.mts';
 import { resolveHeadPolicy as resolveSharedPolicy } from '../../../shared/head-policy.mts';
 import { hasField, isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
+import { omitted } from '../../../shared/config.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { projectConfigTools } from './project-tools/project-config-files.mts';
 import { headCapturedFacts, withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
@@ -36,7 +38,6 @@ import type {
   ToolSettingsMap,
 } from './typed/head-policy-types.mts';
 
-type Fields = Readonly<Record<string, unknown>>;
 type ToolRecord = Record<string, ToolSettings | undefined>;
 type FileMatcher = (file: string) => boolean;
 
@@ -101,7 +102,8 @@ function withProjectFacts(
   config: HeadConfig,
   projectRoot: string,
 ): HeadPolicyFile {
-  const scoped = SCOPED_PRESETS.includes(optionalText(config['preset']));
+  const preset = optionalText(config['preset']);
+  const scoped = SCOPED_PRESETS.includes(preset);
   const disabled = config['disable'];
   const jscpd = jscpdPolicy(policy.tools?.jscpd, projectRoot);
   const tools = withProjectToolConfigs(
@@ -117,10 +119,11 @@ function withProjectFacts(
     ...policy,
     ...(scoped
       ? {
-          ...withDetectedScopes(policy, projectRoot, config.customRules),
+          ...withDetectedScopes(policy, projectRoot, { customRules: config.customRules, preset }),
           libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
         }
       : {}),
+    ...(preset === 'java' ? customRulesFact(projectRoot, config.customRules, preset) : {}),
     ...(tools === undefined ? {} : { tools: withToolFacts(tools, projectRoot) }),
   };
   return scoped
@@ -162,10 +165,6 @@ const SCOPE_FACTS = [
   ['i18n', ['enabled']],
 ] as const;
 
-function withoutKeys(source: ToolSettings, keys: readonly string[]): Fields {
-  return Object.fromEntries(Object.entries(source).filter(([key]) => !keys.includes(key)));
-}
-
 const HEAD_TOOL_FACTS = [
   ['prettier', ['projectConfigDigest']],
   ['eslint', ['projectConfigFile', 'projectConfigDigest', 'projectConfigMissing']],
@@ -180,7 +179,7 @@ function headToolFacts(policy: HeadPolicyFile, headPolicy: HeadPolicyFile): Head
     const current = tools[tool];
     if (current !== undefined && usesProjectConfig(current.precedence ?? [])) {
       tools[tool] = {
-        ...withoutKeys(current, keys),
+        ...omitted(current, keys),
         ...picked(headPolicy.tools?.[tool] ?? {}, keys),
       };
     }

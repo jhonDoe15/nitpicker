@@ -1,0 +1,1 @@
+const inside = filePath.startsWith(rootDir);

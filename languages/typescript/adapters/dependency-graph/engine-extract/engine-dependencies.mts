@@ -103,14 +103,14 @@ type Extraction = {
   readonly baseDirectory: string;
   readonly files: readonly string[];
   readonly extensions?: readonly string[];
-  /** tsconfig path mapping entries; when given, the engine resolves bare names too. */
   readonly paths?: readonly unknown[];
+  readonly transpile?: string;
 };
 
 function runIn(
   folder: string,
   binary: string,
-  { baseDirectory, files, extensions, paths }: Extraction,
+  { baseDirectory, files, extensions, paths, transpile = '' }: Extraction,
 ): string {
   const list = path.join(folder, 'files.tsv');
   const mapping = path.join(folder, 'paths.json');
@@ -132,6 +132,7 @@ function runIn(
       out,
       ...(extensions === undefined ? [] : ['--extensions', extensions.join(',')]),
       ...(paths === undefined ? [] : ['--paths', mapping]),
+      ...(transpile === '' ? [] : ['--transpile', transpile]),
     ],
     {
       binary,

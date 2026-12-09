@@ -1,0 +1,1 @@
+async function f(lines) { const parts = []; for await (const line of lines) { parts.push(line); } return parts.join("\n"); }

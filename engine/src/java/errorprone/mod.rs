@@ -177,6 +177,10 @@ mod deadlock;
 mod statement_switch;
 mod switch_cases;
 mod refactor_switch;
+mod refactor_switch_fix;
+mod switch_fixes;
+mod switch_hoist;
+mod switch_scope;
 mod returns_null_collection;
 mod switches;
 mod capital;
@@ -335,12 +339,20 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
-mod inline_me_gate;
+mod inliner;
 mod immutable_gate;
 mod null_argument;
+mod null_check_annotations;
 mod null_check_gate;
+mod null_check_places;
 mod redundant_null_check;
-mod deep;
+mod unsafe_wildcard;
+mod unsafe_wildcard_params;
+mod unsafe_wildcard_rule;
+mod unsafe_wildcard_targets;
+mod unsafe_wildcard_taint;
+mod unsafe_wildcard_world;
+pub(super) mod deep;
 mod restricted;
 mod reach;
 mod reach_checks;
@@ -359,12 +371,13 @@ pub(crate) mod processor_audit;
 mod processor_shapes;
 mod processor_values;
 mod lombok_config;
+mod lombok_crashes;
 mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
 mod generated;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -455,6 +468,17 @@ impl Context<'_> {
                 .then(|| self.class_annotations(offset))
                 .filter(|names| !names.is_empty()),
         });
+    }
+    /// Reports without a position, as Error Prone does for a tree javac made up: line and column 0 stand for none.
+    pub fn report_unplaced(&self, check: &'static str, message: &str) {
+        if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) || self.skipped(check) {
+            return;
+        }
+        if self.quiet_in_generated(check) && generated::whole_file(self) {
+            return;
+        }
+        let message = format!("[{check}] {message}");
+        self.out.borrow_mut().push(Finding { file: self.file.path.clone(), line: 0, column: 0, rule: check.to_string(), message, symbol: None, priority: None, arguments: None });
     }
     /// The annotations of the classes around an offset, innermost class first, each followed by the annotations on its
     /// own declaration, the way Error Prone's runner lists them: full names, without `java.lang.annotation`.
@@ -557,6 +581,16 @@ pub const DECLARATIONS: &[&str] = &[
 ];
 
 type Check = fn(&Context, Node);
+
+/// Every name a check of the engine reports under, the main name of each check first.
+pub fn check_names() -> impl Iterator<Item = &'static str> {
+    CHECKS.iter().chain(FILE_CHECKS).flat_map(|(names, _)| names.iter().copied())
+}
+
+/// The names of each check, its main name first.
+pub fn checks() -> impl Iterator<Item = &'static [&'static str]> {
+    CHECKS.iter().chain(FILE_CHECKS).map(|(names, _)| *names)
+}
 
 /// Each check with the names it reports under: a run that selects checks skips the others.
 const CHECKS: &[(&[&str], Check)] = &[
@@ -1104,6 +1138,7 @@ const CHECKS: &[(&[&str], Check)] = &[
 const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["FloggerRequiredModifiers"], flogger_modifiers::flogger_required_modifiers),
     (&["DeeplyNested"], deep::deeply_nested),
+    (&["InlineMeInliner"], inliner::inline_me_inliner),
     (&["StronglyTypeByteString"], strong_byte_string::strongly_type_byte_string),
     (&["UnnecessaryBoxedVariable"], boxed::unnecessary_boxed_variable),
     (&["UnusedMethod"], unused_methods::unused_method),
@@ -1138,6 +1173,7 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["MustBeClosedChecker", "MustBeClosed"], must_be_closed::must_be_closed),
     (&["GuardedBy"], guarded_by::guarded_by),
     (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
+    (&["UnsafeWildcard"], unsafe_wildcard::unsafe_wildcard),
     (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
     (&["ReferenceEquality"], operators::reference_equality_file),
 ];
@@ -1150,7 +1186,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
-/// the engine runs them only when `NP_EP_ONLY` names them.
+/// the engine runs them only when `--errorprone-only` or `--rules` names them.
 const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
@@ -1167,6 +1203,8 @@ const HAND_BACK: &str = "_HandBack";
 /// The row for a place where Lombok rewrites written code in a way the engine does not model (`lombok_rewrites`):
 /// Error Prone has to check that file.
 const LOMBOK_REWRITE: &str = "_LombokRewrite";
+/// The row that lists, for a file, the checks Error Prone crashes on there (`lombok_crashes`).
+const CRASH: &str = "_Crash";
 /// Checks whose findings nitpicker drops inside classes with certain annotations; their rows carry the annotations.
 const CLASS_EXEMPTED: &[&str] = &["IdentifierName", "PrivateConstructorForUtilityClass"];
 const CLASS_KINDS: &[&str] = &[
@@ -1210,23 +1248,23 @@ impl FileRule for ErrorProne {
     }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
-        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_ErrorProne");
         Self::check_selected(file, project, selected.as_deref(), out);
     }
 }
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
-        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+        Self::check_timed(file, project, selected, out, crate::engine::settings::debugging("errorprone-profile"));
     }
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if under_any(&file.path, &paths_of("NP_EP_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--errorprone-context-roots")) {
             return;
         }
         let scope = &FileScope::of(file);
-        let audited = paths_of("NP_EP_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--errorprone-audit-classes");
         if !audited.is_empty() {
             out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -1271,11 +1309,12 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
-        let may_report_answer = std::env::var("NP_EP_MAY_REPORT").ok().map(|asked| {
+        let may_report_answer = crate::engine::settings::text("--errorprone-may-report").map(|asked| {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
             may_report::may_report(&asked, &context)
         });
         let handed = context.handed.take();
+        let crashed = lombok_crashes::crashes(&context, file.tree.root_node());
         let mut found = context.out.into_inner();
         found.retain(|finding| !moved.iter().any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to));
         for (rewrite, (line, column)) in rewrites.into_iter().zip(places) {
@@ -1305,6 +1344,9 @@ impl ErrorProne {
                 priority: None,
                 arguments: None,
             });
+        }
+        if !crashed.is_empty() {
+            out.push(Finding { file: file.path.clone(), line: 1, column: 1, rule: CRASH.to_string(), message: crashed.join(","), symbol: None, priority: None, arguments: None });
         }
         if let Some(found) = may_report_answer {
             out.push(Finding {

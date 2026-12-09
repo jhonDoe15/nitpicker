@@ -1,0 +1,5 @@
+id: self-compare
+language: java
+message: "$X is compared with itself"
+match:
+  pattern: $X == $X

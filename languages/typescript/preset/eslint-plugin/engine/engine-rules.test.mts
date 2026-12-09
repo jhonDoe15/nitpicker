@@ -106,6 +106,8 @@ describe('facts the engine rules get from the project', () => {
       'integration-test-uses-approved-harness.integration=false',
       'integration-test-uses-approved-harness.approved-functions=null',
       'integration-test-uses-approved-harness.approved-subprocesses=null',
+      'fake-timers-require-restore.globals=false',
+      'fake-timers-require-restore.envs=false',
       'no-first-test-charged-setup.shared-setup-hook=beforeAll',
       'no-fixed-sleep-synchronization.wait-on-condition=vi.waitFor or expect.poll',
       'no-fixed-sleep-synchronization.advance-fake-time=vi.advanceTimersByTime',
@@ -120,7 +122,12 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.network=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
+      'no-unused-dom-environment.runnable=false',
       'no-worker-state-in-concurrent-tests.concurrent=false',
+      'no-raised-test-timeout.test-ceiling=10000',
+      'no-raised-test-timeout.hook-ceiling=10000',
+      'require-test-process-timeout.timeout=10000',
+      `untested-round-trip.root=${directory}`,
       'no-comments.jsdoc-types=false',
       'no-comments.suppressions-only=false',
       'no-comments.validation=zod',
@@ -140,6 +147,14 @@ describe('facts the engine rules get from the project', () => {
       'no-unknown-main-folder.react=false',
       expect.stringMatching(/^no-dropped-log-arguments\.loggers=\[/u),
       expect.stringMatching(/^no-interpolated-log-message\.loggers=\[/u),
+      'no-promise-chain.bans=[]',
+      'no-default-export.bans=[]',
+      'no-null.bans=[]',
+      'no-placeholder-implementation.production=true',
+      expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
+      'no-ui-framework-in-domain.through-shared={}',
+      'timeout-abandons-operation.fetch=',
+      'timeout-abandons-operation.node-fetch-timeout=',
     ]);
   });
 
@@ -224,6 +239,21 @@ describe('facts the engine rules get from the project', () => {
 });
 
 describe('conditions the engine asks about', () => {
+  it('asks whether a test runs an inverse pair on its own output', () => {
+    const untested = condition('untested-round-trip', 'untested-pair');
+    const directory = temporaryRoot('nitpicker-engine-round-trips-');
+    mkdirSync(path.join(directory, 'test'));
+    writeFileSync(
+      path.join(directory, 'test/codec.test.ts'),
+      "it('round-trips', () => { expect(decodeToken(encodeToken('a'))).toBe('a'); });",
+    );
+
+    expect([
+      untested(JSON.stringify([directory, 'encodeToken', 'decodeToken']), 'src/codec.ts'),
+      untested(JSON.stringify([directory, 'encodeName', 'decodeName']), 'src/codec.ts'),
+    ]).toEqual([false, true]);
+  });
+
   it('tells production sources from tests, fixtures and dependencies', () => {
     const production = condition('no-copied-constant', 'production-source');
     const other = condition('no-copied-constant', 'non-production-source');

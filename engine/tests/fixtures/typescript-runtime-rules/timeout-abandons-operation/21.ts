@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+export async function run(client) { try { return await Promise.race([client.send(), rejectAfter(10)]); } catch (error) { client.destroy(); throw error; } }

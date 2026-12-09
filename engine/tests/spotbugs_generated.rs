@@ -43,7 +43,7 @@ fn rows_of(roots: &[&str], context: Option<&str>, classes: Option<&str>) -> BTre
         command.args(["--lombok", "--classes"]).arg(fixtures().join(classes));
     }
     if let Some(context) = context {
-        command.env("NP_SB_CONTEXT_ROOTS", fixtures().join(context));
+        command.arg("--spotbugs-context-roots").arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");

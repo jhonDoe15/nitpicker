@@ -1,0 +1,1 @@
+export const Provider = memo(() => { const store = createStore(reducer); return <S store={store} />; });

@@ -1,0 +1,1 @@
+class Loader { constructor(limit) { this.limit = limit; } all(urls) { return Promise.all(urls.map((url) => this.limit(() => fetch(url)))); } }

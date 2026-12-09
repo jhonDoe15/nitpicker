@@ -1,0 +1,644 @@
+{
+ "classes": 17,
+ "skipped": 0,
+ "unreadableLibraries": 0,
+ "unresolved": {
+  "supertypes": 0,
+  "total": 2
+ },
+ "degraded": {
+  "oversizedMethods": 0,
+  "timeBudgetExceeded": false
+ },
+ "covered": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 61,
+   "firstLine": 61,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 43,
+   "firstLine": 43,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 53,
+   "firstLine": 53,
+   "kind": "remote",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 61,
+   "firstLine": 61,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 62,
+   "firstLine": 62,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 66,
+   "firstLine": 66,
+   "kind": "remote",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 69,
+   "firstLine": 69,
+   "kind": "remote",
+   "form": "concurrent",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 70,
+   "firstLine": 70,
+   "kind": "database",
+   "form": "concurrent",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 83,
+   "firstLine": 83,
+   "kind": "message",
+   "form": "loop",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 111,
+   "firstLine": 111,
+   "kind": "database",
+   "form": "later",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 122,
+   "firstLine": 122,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  }
+ ],
+ "violations": [
+  {
+   "rule": "CheckThenWriteWithoutLock",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 32,
+   "firstLine": 32,
+   "method": "Held.open",
+   "detail": "Held.open|OrderRepository.findById()|OrderRepository.save()",
+   "read": "OrderRepository.findById()",
+   "write": "OrderRepository.save()"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Customers.removeAll",
+   "detail": "Customers.removeAll|CustomerRepository.delete()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "CustomerRepository.delete()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.save()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.save()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 43,
+   "firstLine": 43,
+   "method": "Orders.loadEach",
+   "detail": "Orders.loadEach|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 50,
+   "firstLine": 50,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Lookup.load()>OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "Lookup.load()",
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 51,
+   "firstLine": 51,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Pricing.price()>RestOperations.getForObject()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "Pricing.price()",
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 53,
+   "firstLine": 53,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|PriceClient.price()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "PriceClient.price()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 56,
+   "firstLine": 56,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Mailer.notifyNow()>OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "Mailer.notifyNow()",
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 62,
+   "firstLine": 62,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|CrudRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "CrudRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 66,
+   "firstLine": 66,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|RestOperations.getForObject()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 70,
+   "firstLine": 70,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|OrderRepository.findById()",
+   "kind": "database",
+   "form": "concurrent",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 122,
+   "firstLine": 122,
+   "method": "Orders.remembered",
+   "detail": "Orders.remembered|OrderRepository.findAll()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findAll()"
+   ]
+  },
+  {
+   "rule": "AccumulatorCopyInLoop",
+   "className": "shop.Copies",
+   "fileName": "Copies.java",
+   "line": 12,
+   "firstLine": 12,
+   "method": "Copies.grown",
+   "detail": "Copies.grown|all",
+   "variable": "all",
+   "form": "loop"
+  },
+  {
+   "rule": "AccumulatorCopyInLoop",
+   "className": "shop.Copies",
+   "fileName": "Copies.java",
+   "line": 38,
+   "firstLine": 38,
+   "method": "Copies.reduced",
+   "detail": "Copies.reduced|sum",
+   "variable": "sum",
+   "form": "reduce"
+  },
+  {
+   "rule": "GraphqlFieldPerParent",
+   "className": "data.Resolvers",
+   "fileName": "Resolvers.java",
+   "line": 23,
+   "firstLine": 23,
+   "method": "Resolvers.purchases",
+   "detail": "Resolvers.purchases|PurchaseRepository.findByCustomer()",
+   "framework": "spring",
+   "parent": "Customer",
+   "kind": "database",
+   "path": [
+    "PurchaseRepository.findByCustomer()"
+   ]
+  },
+  {
+   "rule": "LazyRelationInLoop",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 19,
+   "firstLine": 19,
+   "method": "Customers.purchasesPerCustomer",
+   "detail": "Customers.purchasesPerCustomer|Customer.purchases",
+   "entity": "Customer",
+   "relation": "purchases",
+   "collection": true,
+   "origin": "CustomerRepository.findByName()"
+  },
+  {
+   "rule": "ReactiveLookupPerElement",
+   "className": "data.Resolvers",
+   "fileName": "Resolvers.java",
+   "line": 37,
+   "firstLine": 37,
+   "method": "Resolvers.lookups",
+   "detail": "Resolvers.lookups|CustomerRepository.findByEmail()",
+   "kind": "database",
+   "limited": false,
+   "path": [
+    "CustomerRepository.findByEmail()"
+   ]
+  },
+  {
+   "rule": "RemoteCallInTransaction",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 39,
+   "firstLine": 39,
+   "method": "Held.confirm",
+   "detail": "Held.confirm|@Transactional|RestOperations.getForObject()",
+   "scope": "@Transactional",
+   "holder": "Held.confirm",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "RemoteCallUnderLock",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 45,
+   "firstLine": 45,
+   "method": "Held.locked",
+   "detail": "Held.locked|ReentrantLock.lock()|RestOperations.getForObject()",
+   "scope": "ReentrantLock.lock()",
+   "holder": "Held.locked",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "RetryWithoutIdempotency",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 54,
+   "firstLine": 54,
+   "method": "Held.resend",
+   "detail": "Held.resend|@Retryable|KafkaOperations.send()",
+   "scope": "@Retryable",
+   "holder": "Held.resend",
+   "write": "message",
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "DualWriteWithoutOutbox",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 54,
+   "firstLine": 54,
+   "method": "Held.resend",
+   "detail": "Held.resend|OrderRepository.save()|KafkaOperations.send()",
+   "form": "inline",
+   "write": [
+    "OrderRepository.save()"
+   ],
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "DualWriteWithoutOutbox",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 83,
+   "firstLine": 83,
+   "method": "Orders.batched",
+   "detail": "Orders.batched|OrderRepository.saveAll()|KafkaOperations.send()",
+   "form": "inline",
+   "write": [
+    "OrderRepository.saveAll()"
+   ],
+   "path": [
+    "KafkaOperations.send()"
+   ]
+  },
+  {
+   "rule": "RowsChangedInMemory",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 43,
+   "firstLine": 43,
+   "method": "Customers.rename",
+   "detail": "Customers.rename|update|CustomerRepository.findByName()",
+   "form": "update",
+   "origin": "CustomerRepository.findByName()",
+   "entity": "Customer"
+  },
+  {
+   "rule": "RowsChangedInMemory",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 60,
+   "firstLine": 60,
+   "method": "Customers.removeAll",
+   "detail": "Customers.removeAll|delete|CustomerRepository.findByName()",
+   "form": "delete",
+   "origin": "CustomerRepository.findByName()",
+   "entity": "Customer"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 66,
+   "firstLine": 66,
+   "method": "Customers.emails",
+   "detail": "Customers.emails|CustomerRepository.findByName()|getEmail",
+   "entity": "Customer",
+   "property": "getEmail",
+   "origin": "CustomerRepository.findByName()"
+  },
+  {
+   "rule": "EntityLoadedForExistence",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 74,
+   "firstLine": 74,
+   "method": "Customers.known",
+   "detail": "Customers.known|CustomerRepository.countByEmail()",
+   "form": "count",
+   "origin": "CustomerRepository.countByEmail()"
+  },
+  {
+   "rule": "EntityLoadedForExistence",
+   "className": "data.Customers",
+   "fileName": "Customers.java",
+   "line": 78,
+   "firstLine": 78,
+   "method": "Customers.registered",
+   "detail": "Customers.registered|CustomerRepository.findByEmail()",
+   "form": "loaded",
+   "origin": "CustomerRepository.findByEmail()"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 35,
+   "firstLine": 35,
+   "method": "Tickets.count",
+   "detail": "Tickets.count|TicketRepository.findAll()|isDeleted",
+   "entity": "Ticket",
+   "property": "isDeleted",
+   "origin": "TicketRepository.findAll()"
+  },
+  {
+   "rule": "EntityLoadedForOneColumn",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 42,
+   "firstLine": 42,
+   "method": "Tickets.any",
+   "detail": "Tickets.any|TicketRepository.findAll()|isDeleted",
+   "entity": "Ticket",
+   "property": "isDeleted",
+   "origin": "TicketRepository.findAll()"
+  },
+  {
+   "rule": "RetryWithStaleObject",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 53,
+   "firstLine": 53,
+   "method": "Held.resend",
+   "detail": "Held.resend|@Retryable|order",
+   "scope": "@Retryable",
+   "object": "order",
+   "write": "OrderRepository.save()"
+  },
+  {
+   "rule": "AsyncMethodDoesBlockingWork",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 58,
+   "firstLine": 58,
+   "method": "Held.later",
+   "detail": "Held.later|OrderRepository.findById()",
+   "wrapper": "CompletableFuture.completedFuture()",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "WaitOnAsyncTwin",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 70,
+   "firstLine": 70,
+   "method": "Held.waits",
+   "detail": "Held.waits|shop/Held.findAsync",
+   "async": "Held.findAsync()",
+   "sync": "find()"
+  },
+  {
+   "rule": "JobLoopWithoutItemIsolation",
+   "className": "shop.Held",
+   "fileName": "Held.java",
+   "line": 76,
+   "firstLine": 76,
+   "method": "Held.closeAll",
+   "detail": "Held.closeAll|OrderRepository.findById()",
+   "job": "@Scheduled",
+   "kind": "database",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "SoftDeleteFilterMissing",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 16,
+   "firstLine": 16,
+   "method": "Tickets.titled",
+   "detail": "Tickets.titled|Ticket|TicketRepository.findAnyByTitle()",
+   "entity": "Ticket",
+   "column": "deleted",
+   "read": "TicketRepository.findAnyByTitle()",
+   "filtered": 4,
+   "total": 5
+  },
+  {
+   "rule": "DeletedItemInMemory",
+   "className": "data.Tickets",
+   "fileName": "Tickets.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Tickets.lengths",
+   "detail": "Tickets.lengths|Ticket",
+   "entity": "Ticket",
+   "flag": "deleted",
+   "source": "TicketRepository.findAll()",
+   "guarded": 4,
+   "units": 5
+  },
+  {
+   "rule": "HandlerWithoutAuth",
+   "className": "data.Handlers",
+   "fileName": "Handlers.java",
+   "line": 65,
+   "firstLine": 65,
+   "method": "Handlers.open",
+   "detail": "Handlers.open",
+   "shape": "@PreAuthorize",
+   "declared": 9,
+   "total": 10
+  }
+ ]
+}

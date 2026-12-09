@@ -1,0 +1,1 @@
+import PQueue from "p-queue"; class Loader { constructor(private readonly queue: PQueue) {} all(urls: string[]) { return Promise.all(urls.map((url) => this.queue.add(() => fetch(url)))); } }

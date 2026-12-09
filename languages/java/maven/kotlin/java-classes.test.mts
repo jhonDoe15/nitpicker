@@ -16,7 +16,7 @@ afterEach(trees.cleanup);
 describe('sourceFileOf', () => {
   it('reads the SourceFile attribute of a class file, with and without members', () => {
     expect(sourceFileOf(classFile({ sourceFile: 'Greeter.java' }))).toBe('Greeter.java');
-    expect(sourceFileOf(classFile({ sourceFile: 'Greeter.kt', withMember: false }))).toBe(
+    expect(sourceFileOf(classFile({ sourceFile: 'Greeter.kt', members: 'none' }))).toBe(
       'Greeter.kt',
     );
   });

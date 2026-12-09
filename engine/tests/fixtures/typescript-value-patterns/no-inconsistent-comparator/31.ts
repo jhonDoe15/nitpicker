@@ -1,0 +1,1 @@
+rows.sort((a, b) => (a[key] && b[key] ? a[key].localeCompare(b[key]) * direction : direction));

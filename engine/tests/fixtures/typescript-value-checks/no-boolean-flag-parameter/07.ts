@@ -1,0 +1,1 @@
+export function send(order: Order, options: { urgent: boolean }) { if (options.urgent) { run(); } }

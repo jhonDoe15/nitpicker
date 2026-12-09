@@ -1,0 +1,1 @@
+Object.entries(data).sort((a, b) => (a[0] < b[0] ? -1 : 1));

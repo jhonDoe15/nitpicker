@@ -1,0 +1,1 @@
+export async function all(urls: string[]) { const tasks = []; for (let i = 0; i < urls.length; i++) { tasks.push(fetch(urls[i])); } await Promise.all(tasks); }

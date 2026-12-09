@@ -1,0 +1,1 @@
+export function seen(el) { return new Promise((resolve) => { new IntersectionObserver(() => resolve()).observe(el); }); }

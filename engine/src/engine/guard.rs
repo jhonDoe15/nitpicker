@@ -21,24 +21,13 @@ pub const TOO_DEEP: &str = "too deeply nested";
 pub struct TooDeep;
 
 static SLOW: OnceLock<Option<Duration>> = OnceLock::new();
-static TEST_PANIC: OnceLock<Option<String>> = OnceLock::new();
 
-/// Takes `--slow-files <ms>` out of the arguments, quiets the panic hook for `TooDeep` and gives the worker pool the
-/// large stack. Returns the arguments the subcommand reads.
-pub fn start(args: Vec<String>) -> Result<Vec<String>, String> {
-    let mut rest = Vec::with_capacity(args.len());
-    let mut slow = None;
-    let mut index = 0;
-    while index < args.len() {
-        if args[index] == "--slow-files" {
-            index += 1;
-            let limit = args.get(index).and_then(|value| value.parse::<u64>().ok()).ok_or("--slow-files needs a number of milliseconds")?;
-            slow = Some(Duration::from_millis(limit));
-        } else {
-            rest.push(args[index].clone());
-        }
-        index += 1;
-    }
+/// Reads `--slow-files <ms>`, quiets the panic hook for `TooDeep` and gives the worker pool the large stack.
+pub fn start() -> Result<(), String> {
+    let slow = match super::settings::text("--slow-files") {
+        Some(limit) => Some(Duration::from_millis(limit.parse::<u64>().map_err(|_| "--slow-files needs a number of milliseconds")?)),
+        None => None,
+    };
     let _ = SLOW.set(slow);
     let earlier = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -46,8 +35,7 @@ pub fn start(args: Vec<String>) -> Result<Vec<String>, String> {
             earlier(info);
         }
     }));
-    rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global().map_err(|problem| format!("no worker threads: {problem}"))?;
-    Ok(rest)
+    rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global().map_err(|problem| format!("no worker threads: {problem}"))
 }
 
 /// Runs one pass over one file. A panic in `work` becomes the reason the caller is to analyze the file itself; the
@@ -110,7 +98,7 @@ fn reason(payload: &(dyn std::any::Any + Send)) -> String {
     format!("the engine failed: {message}")
 }
 
-/// `NITPICKER_ENGINE_TEST_PANIC=<text>`: every pass panics on files whose path holds the text. For tests only.
+/// `--debug test-panic=<text>`: every pass panics on files whose path holds the text. For tests only.
 fn test_panic() -> Option<&'static str> {
-    TEST_PANIC.get_or_init(|| std::env::var("NITPICKER_ENGINE_TEST_PANIC").ok().filter(|marker| !marker.is_empty())).as_deref()
+    super::settings::debug_value("test-panic").filter(|marker| !marker.is_empty())
 }

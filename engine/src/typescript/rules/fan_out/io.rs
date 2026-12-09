@@ -45,11 +45,13 @@ pub struct Worker<'v> {
     pub function: Option<Node<'v>>,
     /// A callee passed by name: the worker's only call.
     pub callee: Option<Node<'v>>,
+    /// The expression of a call that pushes into an array: the worker's body.
+    pub expression: Option<Node<'v>>,
 }
 
 impl<'v> Worker<'v> {
     pub fn of_function(function: Node<'v>) -> Worker<'v> {
-        Worker { root: function, function: Some(function), callee: None }
+        Worker { root: function, function: Some(function), callee: None, expression: None }
     }
 }
 
@@ -62,10 +64,10 @@ pub fn worker_of<'v>(env: &Env<'_, '_, 'v>, callback: Option<Node<'v>>) -> Optio
     if let Some(resolved) = env.resolve_function(Some(target)).filter(|resolved| is_function_node(*resolved)) {
         return Some(Worker::of_function(resolved));
     }
-    (target.is("Identifier") || target.is("MemberExpression")).then_some(Worker { root: target, function: None, callee: Some(target) })
+    (target.is("Identifier") || target.is("MemberExpression")).then_some(Worker { root: target, function: None, callee: Some(target), expression: None })
 }
 
-fn runs_inside(node: Node, root: Node) -> bool {
+pub fn runs_inside(node: Node, root: Node) -> bool {
     let path = path_up(node);
     let end = path.iter().position(|each| *each == root).unwrap_or(path.len());
     path.get(1..end.max(1)).unwrap_or_default().iter().all(|current| !is_function_node(*current) || current.parent().is_some_and(|parent| parent.is("CallExpression")))
@@ -76,13 +78,22 @@ pub fn calls_of<'v>(worker: &Worker<'v>) -> Vec<Invocation<'v>> {
     if let Some(callee) = worker.callee {
         return vec![Invocation::Callee(callee)];
     }
-    let Some(body) = worker.function.and_then(|function| function.node("body")) else { return Vec::new() };
+    let body = if worker.function.is_some() { worker.function.and_then(|function| function.node("body")) } else { worker.expression };
+    let Some(body) = body else { return Vec::new() };
     body.descendants().into_iter().filter(|node| node.is("CallExpression") && runs_inside(*node, body)).map(Invocation::Call).collect()
 }
 
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
 const FETCH: &str = "fetch";
 const MAX_HELPER_DEPTH: usize = 3;
+const MAX_TEXT: usize = 50;
+
+/// What `remoteIn` found: the call's client kind and its label, and the helper's label when a helper made it.
+pub struct Found {
+    pub kind: Kind,
+    pub operation: String,
+    pub via: Option<String>,
+}
 
 pub struct Io<'s, 'a, 'v> {
     origins: Origins<'s, 'a, 'v>,
@@ -170,7 +181,7 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
         helper.filter(|helper| is_function_node(*helper))
     }
 
-    fn inspect(&self, worker: &Worker<'v>, depth: usize) -> Result<Vec<Node<'v>>, ()> {
+    fn inspect(&self, worker: &Worker<'v>, depth: usize) -> Result<Vec<(Invocation<'v>, Node<'v>)>, (Invocation<'v>, Kind)> {
         let mut helpers = Vec::new();
         if worker.function.is_some_and(|function| self.bounds().acquires_in(function)) {
             return Ok(helpers);
@@ -179,31 +190,52 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
             if self.bounds().wraps_in_function(&call, worker.root) {
                 continue;
             }
-            if self.io_kind(&call).is_some() {
-                return Err(());
+            if let Some(kind) = self.io_kind(&call) {
+                return Err((call, kind));
             }
             if let Some(helper) = (depth < MAX_HELPER_DEPTH).then(|| self.helper_of(&call)).flatten() {
-                helpers.push(helper);
+                helpers.push((call, helper));
             }
         }
         Ok(helpers)
     }
 
-    /// Whether `remoteIn` finds a remote or broker call the worker makes outside a limiter, through helpers too.
-    pub fn reaches_remote(&self, worker: Worker<'v>) -> bool {
+    /// `labelOf`: the callee text and `()`, or `a call` when the text is long.
+    fn label_of(&self, call: &Invocation<'v>) -> String {
+        let text = call.callee().map(|callee| self.env().text(callee)).unwrap_or_default();
+        if text.encode_utf16().count() <= MAX_TEXT { format!("{text}()") } else { "a call".to_string() }
+    }
+
+    /// `remoteIn`: the first remote or broker call the worker makes outside a limiter, through helpers too.
+    pub fn remote_in(&self, worker: Worker<'v>) -> Option<Found> {
         let mut seen: Vec<Node<'v>> = Vec::new();
-        let mut pending = vec![(worker, 0)];
+        let mut pending: Vec<(Worker<'v>, usize, Option<Invocation<'v>>)> = vec![(worker, 0, None)];
         let mut at = 0;
         while at < pending.len() {
-            let (worker, depth) = pending[at];
+            let (worker, depth, origin) = pending[at];
             at += 1;
-            let Ok(helpers) = self.inspect(&worker, depth) else { return true };
-            let fresh: Vec<Node<'v>> = helpers.into_iter().filter(|helper| !seen.contains(helper)).collect();
-            for helper in fresh {
-                seen.push(helper);
-                pending.push((Worker::of_function(helper), depth + 1));
+            match self.inspect(&worker, depth) {
+                Err((call, kind)) => {
+                    let operation = self.label_of(&call);
+                    return Some(match origin.filter(|_| depth > 0) {
+                        Some(origin) => Found { kind, operation: self.label_of(&origin), via: Some(operation) },
+                        None => Found { kind, operation, via: None },
+                    });
+                }
+                Ok(helpers) => {
+                    let fresh: Vec<_> = helpers.into_iter().filter(|(_, helper)| !seen.contains(helper)).collect();
+                    for (call, helper) in fresh {
+                        seen.push(helper);
+                        pending.push((Worker::of_function(helper), depth + 1, if depth == 0 { Some(call) } else { origin }));
+                    }
+                }
             }
         }
-        false
+        None
+    }
+
+    /// Whether `remoteIn` finds a remote or broker call.
+    pub fn reaches_remote(&self, worker: Worker<'v>) -> bool {
+        self.remote_in(worker).is_some()
     }
 }

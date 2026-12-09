@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { runMavenPreset } from '../maven-build.mts';
 import { toolDependencies } from '../maven-tools.mts';
 import { withoutTestTools } from './maven-quick.mts';

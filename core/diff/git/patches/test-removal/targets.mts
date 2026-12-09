@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { aliasTestOf, importedTargets, type AliasTest } from './import-targets.mts';
+import { followsImports, sameLanguageTargetsOf } from './language-targets.mts';
 
 const TEST_DATA =
   /\.(?:json|jsonc|json5|snap|txt|md|ya?ml|csv|tsv|xml|html|svg|png|jpe?g|gif|sql)$/iu;
@@ -106,27 +107,53 @@ function nextBatch(
   return pending;
 }
 
+function startingScope(
+  testFiles: readonly string[],
+  tree: BaseTree,
+): { readonly tests: ReadonlySet<string>; readonly scope: CoverageScope } | undefined {
+  const removed = testFiles.filter((file) => !TEST_DATA.test(file));
+  const tests = new Set(removed.filter(followsImports));
+  const otherLanguages = sameLanguageTargetsOf(
+    removed.filter((file) => !followsImports(file)),
+    tree,
+  );
+  return otherLanguages === undefined
+    ? undefined
+    : { tests, scope: { targets: otherLanguages, visited: new Set(tests) } };
+}
+
 export function removedTestTargetsOf(
   testFiles: readonly string[],
   tree: BaseTree,
 ): ReadonlySet<string> | undefined {
-  const tests = new Set(testFiles.filter((file) => !TEST_DATA.test(file)));
-  const scope = { targets: new Set<string>(), visited: new Set(tests) };
+  const start = startingScope(testFiles, tree);
+  if (start === undefined) {
+    return undefined;
+  }
+  const { tests, scope } = start;
   const configs = new Map<string, AliasTest>();
   const batches = tests.size === 0 ? [] : [[...tests]];
   const prefixLength = tree.project === '' ? 0 : tree.project.length + 1;
   for (const files of batches) {
-    if (batches.length > MAX_DEPTH || scope.visited.size > MAX_FILES) {
+    const pending =
+      batches.length > MAX_DEPTH || scope.visited.size > MAX_FILES
+        ? undefined
+        : followedBatch({ files, tests, configs }, tree, { prefixLength, scope });
+    if (pending === undefined) {
       return undefined;
     }
-    const imports = importsForBatch({ files, tests, configs }, tree);
-    if (imports === undefined) {
-      return undefined;
-    }
-    const pending = nextBatch(imports, prefixLength, scope);
     if (pending.length > 0) {
       batches.push(pending);
     }
   }
   return scope.targets;
+}
+
+function followedBatch(
+  batch: ImportBatch,
+  tree: BaseTree,
+  { prefixLength, scope }: { readonly prefixLength: number; readonly scope: CoverageScope },
+): string[] | undefined {
+  const imports = importsForBatch(batch, tree);
+  return imports === undefined ? undefined : nextBatch(imports, prefixLength, scope);
 }

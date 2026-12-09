@@ -1,0 +1,1 @@
+export const configured = new URL(process.env.API_URL ?? "");

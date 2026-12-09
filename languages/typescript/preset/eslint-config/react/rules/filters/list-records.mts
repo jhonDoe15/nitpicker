@@ -218,12 +218,15 @@ function appendedList(context: SourceContext, callee: TSESTree.Expression): Node
   return declarationOf(context, callee.object);
 }
 
-function programOf(context: SourceContext): TSESTree.Program {
-  const program: unknown = context.sourceCode.ast;
+function programNode(program: unknown): TSESTree.Program {
   if (!isNode(program) || program.type !== AST_NODE_TYPES.Program) {
     throw new TypeError('The source has no program node.');
   }
   return program;
+}
+
+function programOf(context: SourceContext): TSESTree.Program {
+  return programNode(context.sourceCode.ast);
 }
 
 function declarationOf(context: SourceContext, name: TSESTree.Identifier): Node | undefined {
@@ -232,7 +235,7 @@ function declarationOf(context: SourceContext, name: TSESTree.Identifier): Node 
     (scope) => scope.upper ?? undefined,
   );
   const variable = scopes.map((scope) => scope.set.get(name.name)).find(Boolean);
-  const declaration: unknown = variable?.defs[0]?.node;
+  const declaration = variable?.defs[0]?.node;
   return isNode(declaration) ? declaration : undefined;
 }
 

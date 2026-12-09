@@ -1,0 +1,1 @@
+function f(text) { const n = Number(text); log(isNaN(n)); }

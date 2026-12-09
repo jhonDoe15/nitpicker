@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const style = { color: "red" }; return <div />; }

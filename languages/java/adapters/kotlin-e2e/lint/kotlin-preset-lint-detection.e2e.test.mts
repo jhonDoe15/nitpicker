@@ -15,6 +15,9 @@ import {
   BAD_KTLINT_RULES,
   LEGACY_FINDINGS,
 } from '../__tests__/kotlin-lint-project.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset detekt, ktlint and ktfmt end to end', () => {
   const fixture = useKotlinLintProject();

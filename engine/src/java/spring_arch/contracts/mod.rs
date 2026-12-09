@@ -139,7 +139,7 @@ fn directly_in_feature(package: &str, root: &str) -> bool {
 /// ArchUnit's simple name. A nested class has the name its `InnerClasses` entry gives: what follows its outer class
 /// and `$`, without a local class's number (an anonymous class has none). Any other class has the part after the last
 /// `.` and `$`, from its first identifier start on.
-fn simple_name<'a>(classes: &Classes, name: &'a str) -> &'a str {
+pub(super) fn simple_name<'a>(classes: &Classes, name: &'a str) -> &'a str {
     let outer = classes.main.get(name).filter(|class| class.nested.is_some()).and_then(|class| class.outer.as_deref());
     if let Some(rest) = outer.and_then(|outer| name.strip_prefix(outer)).and_then(|rest| rest.strip_prefix('$')) {
         return rest.trim_start_matches(|letter: char| letter.is_ascii_digit());

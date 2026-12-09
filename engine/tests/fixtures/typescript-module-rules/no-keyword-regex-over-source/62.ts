@@ -1,0 +1,1 @@
+function f(source) { return RegExp("\\bcase\\b").exec(source); }

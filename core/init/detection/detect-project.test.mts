@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import { useProjects } from '../test-support/projects.mts';
-import { detectProject } from './detect-project.mts';
+import { detectProject, detectProjectAs } from './detect-project.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const project = useProjects();
 const SOURCE = 'export const value = 1;\n';
@@ -447,5 +450,27 @@ describe('Python detection', () => {
     expect(detected({ 'pyproject.toml': '', 'src/index.ts': TYPED_SOURCE })).toEqual(
       python('Python, pip, unittest, mypy, ruff'),
     );
+  });
+});
+
+describe('detection as a named preset', () => {
+  const gradle = { 'build.gradle': '', gradlew: '', 'src/main/java/App.java': 'class App {}' };
+  const presetAs = (files: FileMap, preset: string) =>
+    detectProjectAs(project(files), preset).preset;
+
+  it('describes the project as the named preset when its marker fits', () => {
+    expect([
+      presetAs({ 'pyproject.toml': '', 'app.py': '' }, 'python'),
+      presetAs(gradle, 'kotlin'),
+      presetAs({ 'package.json': '{}', 'src/index.js': SOURCE }, 'typescript'),
+    ]).toEqual(['python', 'kotlin', 'typescript']);
+  });
+
+  it('detects the project when its marker names another preset or none', () => {
+    expect([
+      presetAs(gradle, 'python'),
+      presetAs({ 'package.json': '{}', 'src/index.ts': TYPED_SOURCE }, 'go'),
+      presetAs({ 'package.json': '{}', 'src/index.ts': TYPED_SOURCE }, 'java'),
+    ]).toEqual(['java', 'typescript', 'typescript']);
   });
 });

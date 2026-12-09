@@ -1,0 +1,1 @@
+function merge(target: Map<string, number>, source: Rec) { for (const key of Object.keys(source)) { target.set(key, source[key]); } }

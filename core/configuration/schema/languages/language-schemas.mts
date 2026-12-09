@@ -1,9 +1,10 @@
-import { JAVA_KEYS } from '../../../../languages/java/builds/build-tool/build-tool-setting.mts';
-import { JAVA_BUILD_TOOLS } from '../../../../languages/java/builds/java-build.mts';
+import { FORMATTERS as GO_FORMATTERS } from '../../../../languages/go/catalog/go-formatter-names.mts';
+import { JAVA_KEYS } from '../../../../languages/java/catalog/settings/build-tool-setting.mts';
+import { JAVA_BUILD_TOOLS } from '../../../../languages/java/catalog/java-build.mts';
 import {
   KOTLIN_FORMATTERS,
   KOTLIN_KEYS,
-} from '../../../../languages/java/adapters/kotlin/kotlin-options.mts';
+} from '../../../../languages/java/catalog/kotlin/kotlin-settings.mts';
 import {
   ENVIRONMENTS,
   FORMATTERS as PYTHON_FORMATTERS,
@@ -11,12 +12,9 @@ import {
   SETTING_KEYS,
   TYPE_CHECKERS,
   WINDOWS_ABSOLUTE,
-} from '../../../../languages/python/adapters/configuration/python-config.mts';
-import {
-  BUILD_TAG,
-  GO_SETTING_KEYS,
-} from '../../../../languages/go/adapters/configuration/go-config.mts';
-import { FORMATTERS as GO_FORMATTERS } from '../../../../languages/go/adapters/formatting/go-formatters.mts';
+} from '../../../../languages/python/catalog/python-config.mts';
+import { BUILD_TAG, GO_SETTING_KEYS } from '../../../../languages/go/catalog/go-config.mts';
+
 import { enumeration, nonEmptyString, projectPath, scope, stringArray } from '../schema-parts.mts';
 import {
   exceptionList,

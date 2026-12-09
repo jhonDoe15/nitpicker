@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
-import { JAVA_TOOLS } from '../../../languages/java/adapters/gradle-presets.mts';
+import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import {
   exceptionHint,
@@ -9,6 +9,9 @@ import {
   useGradleFixtures,
 } from './test-support/java-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const { kotlinRepository, run } = useGradleFixtures(nitpickerCli);
 

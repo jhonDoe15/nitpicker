@@ -1,23 +1,26 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { customRuleFiles, customRuleSources, customRulesFact } from './rule-files.mts';
-import { validateCustomRules } from './settings.mts';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  customRuleFiles,
+  customRuleSources,
+  customRulesFact,
+  missingFromSnapshot,
+  RULES_FOLDER,
+} from './rule-files.mts';
+import { ignoredRulesNotes, validateCustomRules } from './settings.mts';
 
-const roots: string[] = [];
+const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
 
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
+afterAll(() => {
+  rmSync(parent, { recursive: true, force: true });
 });
 
 function project(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
-  roots.push(root);
+  const root = mkdtempSync(path.join(parent, 'project-'));
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   }
   return root;
@@ -33,7 +36,7 @@ describe('custom rule files of a project', () => {
     });
 
     expect(customRuleSources(root, ['rules/c.json', './rules/c.json'])).toEqual([
-      '.nitpicker/rules',
+      RULES_FOLDER,
       'rules/c.json',
     ]);
     expect(customRuleFiles(root, customRuleSources(root, ['rules/c.json']))).toEqual([
@@ -47,7 +50,7 @@ describe('custom rule files of a project', () => {
     const root = project({ 'shared/rules/a.yaml': 'a', '.nitpicker/rules/own.yaml': 'b' });
     symlinkSync(path.join(root, 'shared/rules'), path.join(root, '.nitpicker/rules/linked'));
 
-    expect(customRuleFiles(root, ['.nitpicker/rules'])).toEqual([
+    expect(customRuleFiles(root, [RULES_FOLDER])).toEqual([
       '.nitpicker/rules/linked/a.yaml',
       '.nitpicker/rules/own.yaml',
     ]);
@@ -55,32 +58,70 @@ describe('custom rule files of a project', () => {
 
   it('puts a digest of the rule files in the head policy that changes with any of them', () => {
     const root = project({ '.nitpicker/rules/a.yaml': 'a' });
-    const before = customRulesFact(root, undefined);
+    const before = customRulesFact(root, undefined, 'typescript');
     writeFileSync(path.join(root, '.nitpicker/rules/a.yaml'), 'changed');
 
-    expect(before.customRules?.sources).toEqual(['.nitpicker/rules']);
-    expect(customRulesFact(root, undefined).customRules?.digest).not.toBe(
+    expect(before.customRules?.sources).toEqual([RULES_FOLDER]);
+    expect(before.customRules?.languages).toEqual(['typescript', 'javascript']);
+    expect(customRulesFact(root, undefined, 'java').customRules?.languages).toEqual(['java']);
+    expect(customRulesFact(root, undefined, 'kotlin')).toEqual({});
+    expect(customRulesFact(root, undefined, 'typescript').customRules?.digest).not.toBe(
       before.customRules?.digest,
     );
-    expect(customRulesFact(project({}), undefined)).toEqual({});
-    expect(customRulesFact(root, ['missing.yaml']).customRules?.sources).toEqual([
-      '.nitpicker/rules',
+    expect(customRulesFact(project({}), undefined, 'typescript')).toEqual({});
+    expect(customRulesFact(root, ['missing.yaml'], 'typescript').customRules?.sources).toEqual([
+      RULES_FOLDER,
       'missing.yaml',
     ]);
   });
 
-  it('takes customRules as rule files or folders inside the project, for TypeScript and JavaScript', () => {
-    expect(() => validateCustomRules(['rules'], 'customRules', undefined)).not.toThrow();
-    expect(() => validateCustomRules(['rules'], 'customRules', 'javascript')).not.toThrow();
-    expect(() => validateCustomRules([], 'customRules', 'typescript')).toThrow('non-empty array');
-    expect(() => validateCustomRules('rules', 'customRules', 'typescript')).toThrow(
-      'non-empty array',
-    );
-    expect(() => validateCustomRules(['../rules'], 'customRules', 'typescript')).toThrow(
-      'path inside the project',
-    );
-    expect(() => validateCustomRules(['rules'], 'customRules', 'java')).toThrow(
-      'typescript and javascript presets only',
-    );
+  it('names the rule files the working tree has and the judged snapshot does not', () => {
+    const live = project({
+      '.nitpicker/rules/a.yaml': 'a',
+      '.nitpicker/rules/b.yaml': 'b',
+      'more/c.yaml': 'c',
+    });
+    const snapshot = project({ '.nitpicker/rules/a.yaml': 'a' });
+
+    expect(missingFromSnapshot(live, snapshot, [RULES_FOLDER, 'more'])).toEqual([
+      '.nitpicker/rules/b.yaml',
+      'more/c.yaml',
+    ]);
+    expect(missingFromSnapshot(live, live, [RULES_FOLDER, 'more'])).toEqual([]);
+  });
+
+  it('says when a preset does not read the rule folder', () => {
+    const root = project({ '.nitpicker/rules/a.yaml': 'a' });
+
+    expect(ignoredRulesNotes('kotlin', root)).toEqual([
+      '.nitpicker/rules/ is not read with the kotlin preset: custom rule files run with the ' +
+        'typescript, javascript and java presets.',
+    ]);
+    expect(ignoredRulesNotes('java', root)).toEqual([]);
+    expect(ignoredRulesNotes('go', project({}))).toEqual([]);
+  });
+
+  it('takes customRules as rule files or folders inside the project, for TypeScript, JavaScript and Java', () => {
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', undefined);
+    }).not.toThrow();
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', 'javascript');
+    }).not.toThrow();
+    expect(() => {
+      validateCustomRules([], 'customRules', 'typescript');
+    }).toThrow('non-empty array');
+    expect(() => {
+      validateCustomRules('rules', 'customRules', 'typescript');
+    }).toThrow('non-empty array');
+    expect(() => {
+      validateCustomRules(['../rules'], 'customRules', 'typescript');
+    }).toThrow('path inside the project');
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', 'java');
+    }).not.toThrow();
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', 'kotlin');
+    }).toThrow('typescript, javascript and java presets only');
   });
 });

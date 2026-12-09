@@ -1,12 +1,27 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { appendAll } from '../lists/lists.mts';
+import { containedPath } from '../paths/contained-path.mts';
 
 export const RULES_FOLDER = '.nitpicker/rules';
 
 const EXTENSIONS = new Set(['.yaml', '.yml', '.json']);
 
-export type CustomRulesFact = { readonly sources: readonly string[]; readonly digest: string };
+export type CustomRulesFact = {
+  readonly sources: readonly string[];
+  readonly digest: string;
+  /** The rule languages the preset runs. */
+  readonly languages: readonly string[];
+};
+
+const DEFAULT_PRESET = 'typescript';
+
+const PRESET_RULE_LANGUAGES: Readonly<Record<string, readonly string[]>> = {
+  typescript: ['typescript', 'javascript'],
+  javascript: ['typescript', 'javascript'],
+  java: ['java'],
+};
 
 function slashed(entry: string): string {
   return path.posix.normalize(entry.replaceAll('\\', '/')).replace(/\/$/u, '');
@@ -17,41 +32,62 @@ export function customRuleSources(
   projectRoot: string,
   configured: readonly string[] = [],
 ): string[] {
-  const folder = existsSync(path.join(projectRoot, RULES_FOLDER)) ? [RULES_FOLDER] : [];
+  const folder = existsSync(inside(projectRoot, RULES_FOLDER)) ? [RULES_FOLDER] : [];
   return [...new Set([...folder, ...configured.map(slashed)])];
+}
+
+function inside(root: string, relative: string): string {
+  return containedPath(path.resolve(root), relative, {
+    includeRoot: true,
+    outside: (name) => `${name} is outside the project ${root}`,
+  });
 }
 
 function skipped(name: string): boolean {
   return name.startsWith('.') || name === 'node_modules';
 }
 
+type Listing = { readonly folders: string[]; readonly files: string[] };
+
+function listed(root: string, folder: string): Listing {
+  const listing: Listing = { folders: [], files: [] };
+  for (const entry of readdirSync(inside(root, folder), { withFileTypes: true })) {
+    const child = `${folder}/${entry.name}`;
+    if (statSync(inside(root, child)).isDirectory()) {
+      listing.folders.push(...(skipped(entry.name) ? [] : [child]));
+    } else if (EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      listing.files.push(child);
+    }
+  }
+  return listing;
+}
+
 function filesUnder(root: string, relative: string): string[] {
-  const absolute = path.join(root, relative);
-  if (!statSync(absolute).isDirectory()) {
+  if (!statSync(inside(root, relative)).isDirectory()) {
     return [relative];
   }
-  return readdirSync(absolute, { withFileTypes: true }).flatMap((entry) => {
-    const child = `${relative}/${entry.name}`;
-    if (statSync(path.join(absolute, entry.name)).isDirectory()) {
-      return skipped(entry.name) ? [] : filesUnder(root, child);
-    }
-    return EXTENSIONS.has(path.extname(entry.name).toLowerCase()) ? [child] : [];
-  });
+  const files: string[] = [];
+  const pending = [relative];
+  for (const folder of pending) {
+    const listing = listed(root, folder);
+    appendAll(pending, listing.folders);
+    appendAll(files, listing.files);
+  }
+  return files;
 }
 
 /** Every rule file the sources hold, as the engine reads them, sorted; a source that does not exist is kept as is. */
 export function customRuleFiles(projectRoot: string, sources: readonly string[]): string[] {
   const files = sources.flatMap((source) =>
-    existsSync(path.join(projectRoot, source)) ? filesUnder(projectRoot, source) : [source],
+    existsSync(inside(projectRoot, source)) ? filesUnder(projectRoot, source) : [source],
   );
   return [...new Set(files)].sort();
 }
 
-/** A hash of the rule files' paths and contents, so a changed rule changes the policy. */
-export function customRulesDigest(projectRoot: string, sources: readonly string[]): string {
+function customRulesDigest(projectRoot: string, sources: readonly string[]): string {
   const hash = createHash('sha256');
   for (const file of customRuleFiles(projectRoot, sources)) {
-    const absolute = path.join(projectRoot, file);
+    const absolute = inside(projectRoot, file);
     hash.update(`${file}\0`);
     hash.update(existsSync(absolute) ? readFileSync(absolute) : 'missing');
     hash.update('\0');
@@ -63,9 +99,28 @@ export function customRulesDigest(projectRoot: string, sources: readonly string[
 export function customRulesFact(
   projectRoot: string,
   configured: readonly string[] | undefined,
+  preset: string | undefined,
 ): { readonly customRules?: CustomRulesFact } {
   const sources = customRuleSources(projectRoot, configured);
-  return sources.length === 0
+  const languages = PRESET_RULE_LANGUAGES[preset ?? DEFAULT_PRESET] ?? [];
+  return sources.length === 0 || languages.length === 0
     ? {}
-    : { customRules: { sources, digest: customRulesDigest(projectRoot, sources) } };
+    : { customRules: { sources, digest: customRulesDigest(projectRoot, sources), languages } };
+}
+
+/**
+ * The rule files the working tree holds and the judged snapshot does not: the policy hash counts them, but the run
+ * reads rule files from the snapshot.
+ */
+export function missingFromSnapshot(
+  liveRoot: string,
+  snapshotRoot: string,
+  sources: readonly string[],
+): string[] {
+  if (path.resolve(liveRoot) === path.resolve(snapshotRoot)) {
+    return [];
+  }
+  return customRuleFiles(liveRoot, sources).filter(
+    (file) => existsSync(inside(liveRoot, file)) && !existsSync(inside(snapshotRoot, file)),
+  );
 }

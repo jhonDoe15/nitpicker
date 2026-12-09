@@ -57,9 +57,12 @@ function factsOf(ruleId: string): FileFacts | undefined {
 }
 
 export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boolean {
+  const options = optionsOf(setting);
+  const supports = ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.supports;
   return (
     pluginRuleName(ruleId) !== undefined &&
-    (optionsOf(setting).length === 0 || factsOf(ruleId) !== undefined)
+    (options.length === 0 || factsOf(ruleId) !== undefined) &&
+    (supports === undefined || supports(options))
   );
 }
 

@@ -1,0 +1,1 @@
+export const api = { send: (urgent: boolean) => { if (urgent) { run(); } } };

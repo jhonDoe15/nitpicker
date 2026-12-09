@@ -1,0 +1,1 @@
+if (file.startsWith(rootDir)) { return file.replace(rootDir, ''); }

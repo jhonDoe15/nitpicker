@@ -1,7 +1,8 @@
 //! The bindings the compiler counts as used beyond plain value references, and the references it does not count.
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{Class, Function, IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier};
-use oxc_ast::ast::{JSXOpeningElement, JSXOpeningFragment, PropertyDefinition};
+use oxc_ast::ast::{Expression, JSXAttributeItem, JSXAttributeName, ObjectPropertyKind};
+use oxc_ast::ast::{JSXElementName, JSXOpeningElement, JSXOpeningFragment, PropertyDefinition};
 use oxc_ast::ast::{TSEnumDeclaration, TSExternalModuleDeclaration, TSGlobalDeclaration, TSMethodSignature};
 use oxc_ast::ast::{Declaration, ExportDeclaration, TSImportEqualsDeclaration, TSModuleReference};
 use oxc_ast::ast::{TSNamespaceDeclaration, TSPropertySignature, VariableDeclaration};
@@ -28,6 +29,8 @@ pub(super) struct Factories<'s, 'a> {
     ambient: u32,
     alias: Option<SymbolId>,
     exporting: bool,
+    reached: bool,
+    tags: HashSet<&'a str>,
 }
 
 impl<'s, 'a> Factories<'s, 'a> {
@@ -43,6 +46,8 @@ impl<'s, 'a> Factories<'s, 'a> {
             ambient: 0,
             alias: None,
             exporting: false,
+            reached: false,
+            tags: HashSet::new(),
         };
         factories.visit_program(parsed.program);
         factories
@@ -65,6 +70,11 @@ impl<'s, 'a> Factories<'s, 'a> {
         })
     }
 
+    /// Whether a value outside ambient code uses the binding.
+    pub(super) fn uses(&self, symbol: SymbolId) -> bool {
+        self.is_used(symbol, 0)
+    }
+
     /// A use outside ambient code, where a use inside `import X = A.B` counts only when `X` itself is used.
     fn is_used(&self, symbol: SymbolId, depth: u32) -> bool {
         let scoping = self.semantic.scoping();
@@ -77,6 +87,22 @@ impl<'s, 'a> Factories<'s, 'a> {
             })
     }
 
+    /// Why the engine cannot tell which bindings JSX uses, if it cannot: a lowercase tag named like an import, which
+    /// the compiler counts as a use of it, or a declaration named `React` other than an import, which the compiler
+    /// passes over when it is not a value.
+    pub(super) fn jsx_refusal(&self) -> Option<&'static str> {
+        let scoping = self.semantic.scoping();
+        let root = scoping.root_scope_id();
+        let import = |name: &str| {
+            scoping.get_binding(root, name.into()).is_some_and(|symbol| scoping.symbol_flags(symbol).is_import())
+        };
+        if self.tags.iter().any(|name| import(name)) {
+            return Some("a lowercase JSX tag named like an import");
+        }
+        let declared = |symbol| scoping.symbol_name(symbol) == "React" && !scoping.symbol_flags(symbol).is_import();
+        (self.reached && scoping.symbol_ids().any(declared)).then_some("a declaration named React that JSX may reach")
+    }
+
     fn ambient_if(&mut self, declare: bool, walk: impl FnOnce(&mut Self)) {
         self.ambient += u32::from(declare);
         walk(self);
@@ -84,6 +110,7 @@ impl<'s, 'a> Factories<'s, 'a> {
     }
 
     fn reach(&mut self) {
+        self.reached = true;
         let Some(&scope) = self.scopes.last() else { return };
         if let Some(symbol) = self.semantic.scoping().find_binding(scope, "React".into()) {
             self.used.insert(symbol);
@@ -93,6 +120,9 @@ impl<'s, 'a> Factories<'s, 'a> {
 
 impl<'a> Visit<'a> for Factories<'_, 'a> {
     fn visit_jsx_opening_element(&mut self, it: &JSXOpeningElement<'a>) {
+        if let JSXElementName::Identifier(tag) = &it.name {
+            self.tags.insert(tag.name.as_str());
+        }
         self.reach();
         walk::walk_jsx_opening_element(self, it);
     }
@@ -182,5 +212,63 @@ impl<'a> Visit<'a> for Factories<'_, 'a> {
 
     fn leave_scope(&mut self) {
         self.scopes.pop();
+    }
+}
+
+/// The modules the automatic JSX transform imports: the source for an element whose `key` comes after a props spread,
+/// which the compiler builds with `createElement`, and the runtime for every other element and for fragments.
+#[derive(Default)]
+pub(super) struct JsxImports {
+    pub runtime: bool,
+    pub source: bool,
+}
+
+impl JsxImports {
+    pub(super) fn of(program: &oxc_ast::ast::Program) -> Self {
+        let mut imports = Self::default();
+        imports.visit_program(program);
+        imports
+    }
+}
+
+fn spreads_props(item: &JSXAttributeItem) -> bool {
+    let JSXAttributeItem::SpreadAttribute(spread) = item else { return false };
+    match spread.argument.without_parentheses() {
+        Expression::ObjectExpression(object) => {
+            object.properties.iter().any(|property| matches!(property, ObjectPropertyKind::SpreadProperty(_)))
+        }
+        _ => true,
+    }
+}
+
+fn is_key(item: &JSXAttributeItem) -> bool {
+    matches!(item, JSXAttributeItem::Attribute(attribute)
+        if matches!(&attribute.name, JSXAttributeName::Identifier(name) if name.name == "key"))
+}
+
+fn key_after_spread(element: &JSXOpeningElement) -> bool {
+    let mut spread = false;
+    for item in &element.attributes {
+        if spreads_props(item) {
+            spread = true;
+        } else if spread && is_key(item) {
+            return true;
+        }
+    }
+    false
+}
+
+impl<'a> Visit<'a> for JsxImports {
+    fn visit_jsx_opening_element(&mut self, it: &JSXOpeningElement<'a>) {
+        if key_after_spread(it) {
+            self.source = true;
+        } else {
+            self.runtime = true;
+        }
+        walk::walk_jsx_opening_element(self, it);
+    }
+
+    fn visit_jsx_opening_fragment(&mut self, _: &JSXOpeningFragment) {
+        self.runtime = true;
     }
 }

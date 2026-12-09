@@ -1,61 +1,81 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { readLayout } from '../../../typed/head-policy.mts';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
-import { customRuleFiles } from '../../../../../../shared/custom-rules/rule-files.mts';
+import {
+  customRuleFiles,
+  missingFromSnapshot,
+} from '../../../../../../shared/custom-rules/rule-files.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { readEngineFindings } from '../../../../../../shared/engine/engine-rows.mts';
-import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { CUSTOM_PREFIX, customFindings } from './findings.mts';
+import { customFindings } from './findings.mts';
 import { listRules } from './rule-list.mts';
+import { javaRows, typescriptRows, type Pass } from './engine-passes.mts';
 
-/**
- * Runs the project's own rule files (`.nitpicker/rules/` and `customRules`) on its code files in one engine pass.
- * The rules come from the head's policy root, so the base is measured with the same rules.
- */
-export function runCustomRules(options: QualityAreaOptions): Finding[] {
-  const sources = textsOf(
-    fieldOf(fieldOf(readHeadPolicyFile(options.environment), 'customRules'), 'sources'),
-  );
-  if (sources.length === 0) {
-    return [];
+const TYPESCRIPT_LANGUAGES = ['typescript', 'javascript'];
+
+function checkSnapshot(options: QualityAreaOptions, sources: readonly string[]): void {
+  const missing = missingFromSnapshot(options.liveProjectRoot, options.projectPolicyRoot, sources);
+  if (missing.length > 0) {
+    throw new Error(
+      `these custom rule files are in the working tree but not in the snapshot being judged: ` +
+        `${missing.join(', ')}. nitpicker reads rule files from the judged snapshot (the index ` +
+        'with --staged); stage or commit them, or move them away.',
+    );
   }
-  const rulesRoot = options.projectPolicyRoot;
+}
+
+function requiredEngine(options: QualityAreaOptions, sources: readonly string[]): string {
   const binary = findEngine(options.environment);
   if (binary === undefined) {
-    const files = customRuleFiles(rulesRoot, sources).join(', ');
+    const files = customRuleFiles(options.projectPolicyRoot, sources).join(', ');
     throw new Error(
       `nitpicker-engine is not available for ${process.platform}-${process.arch}, ` +
         `so these rule files did not run: ${files}`,
     );
   }
-  const rules = listRules(binary, rulesRoot, sources);
-  const files = readLayout().projectCodeFiles(options.projectRoot);
-  if (rules.length === 0 || files.length === 0) {
+  return binary;
+}
+
+/**
+ * Runs the project's own rule files (`.nitpicker/rules/` and `customRules`) on its code files: the `typescript`
+ * and `javascript` rules in one `typescript-lint` pass, the `java` rules in one Java pass. The rules come from the
+ * head's policy root, so the base is measured with the same rules.
+ */
+export function runCustomRules(options: QualityAreaOptions): Finding[] {
+  const facts = fieldOf(readHeadPolicyFile(options.environment), 'customRules');
+  const sources = textsOf(fieldOf(facts, 'sources'));
+  if (sources.length === 0) {
     return [];
   }
+  const languages = textsOf(fieldOf(facts, 'languages'));
+  const rulesRoot = options.projectPolicyRoot;
+  const binary = requiredEngine(options, sources);
+  checkSnapshot(options, sources);
+  const rules = listRules({
+    binary,
+    root: rulesRoot,
+    sources,
+    languages: languages.length === 0 ? TYPESCRIPT_LANGUAGES : languages,
+  });
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
   try {
-    const list = path.join(directory, 'files.tsv');
-    const out = path.join(directory, 'findings.json');
-    writeFileSync(
-      list,
-      files.map((file) => `${path.join(options.projectRoot, file)}\t${file}\n`).join(''),
-    );
-    const ids = rules.map(({ id }) => `${CUSTOM_PREFIX}${id}`).join(',');
-    const custom = sources.flatMap((source) => ['--custom-rules', path.join(rulesRoot, source)]);
-    const run = runEngineSync(
-      ['typescript-lint', '--files', list, ...custom, '--rules', ids, '--out', out],
-      { binary, cwd: options.projectRoot },
-    );
-    if (run.status !== 0) {
-      throw new Error(`nitpicker-engine failed on the custom rules: ${run.stderr.trim()}`);
+    function pass(java: boolean): Pass {
+      return {
+        binary,
+        projectRoot: options.projectRoot,
+        directory,
+        ruleSources: sources.map((source) => path.join(rulesRoot, source)),
+        rules: rules.filter(({ language }) => (language === 'java') === java),
+      };
     }
-    const rows = readEngineFindings(out);
+    const rows = [
+      ...typescriptRows(pass(false), () => readLayout().projectCodeFiles(options.projectRoot)),
+      ...javaRows(pass(true)),
+    ];
     return customFindings(options.analyzerName, { root: options.projectRoot, rows, rules });
   } finally {
     rmSync(directory, { recursive: true, force: true });

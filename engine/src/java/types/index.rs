@@ -43,9 +43,10 @@ pub struct TypeIndex {
     guarded: OnceLock<HashSet<String>>,
     /// The names that calls to methods with annotations some checks look for spell.
     marked: OnceLock<Marked>,
-    /// Whether some `? super` argument in a class file of the run, the JDK's included, can break a bound; see
-    /// `super_wildcards`. Read once, on the first ask.
-    class_super_wildcards: OnceLock<bool>,
+    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
+    /// break a bound reach the sources; `None` when one cannot be placed. See `super_wildcards`. Read once, on the
+    /// first ask.
+    class_super_wildcards: OnceLock<Option<std::sync::Arc<HashSet<String>>>>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
@@ -55,6 +56,9 @@ pub struct TypeIndex {
     /// Some `? super` argument written in the sources can break a bound, or a unicode escape could spell one; see
     /// `super_wildcards`. Set by `project::build`.
     pub source_super_wildcards: bool,
+    /// The names through which the sources' unsafe `? super` arguments reach other files; `None` when one cannot be
+    /// placed. See `wildcard_names`. Set by `project::build`.
+    pub source_wildcard_names: Option<super::wildcard_names::WildcardNames>,
     settled: bool,
     /// The classes of the source files that the class path holds too.
     compiled: HashSet<String>,
@@ -267,7 +271,7 @@ impl Marked {
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {
                 self.restricted.insert(if method.name == "<init>" { format!("new {}", simple_name(&class.name)) } else { method.name.clone() });
             }
-            if !method.detail.annotations.iter().any(|name| name == "InlineMe" || name.ends_with(".InlineMe")) {
+            if !method.detail.annotations.iter().any(|name| name.rsplit(['.', '$']).next() == Some("InlineMe")) {
                 continue;
             }
             if method.name != "<init>" {
@@ -714,6 +718,13 @@ impl TypeIndex {
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.
+    /// `member_map` without the type parameters of the classes around `declaring`: for an interface, which never sees
+    /// them, so a variable in the receiver's arguments stays the caller's own.
+    pub fn interface_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+        let Some(info) = self.get(declaring) else { return HashMap::new() };
+        self.bindings(info, &self.arguments_as(receiver, declaring).unwrap_or_default())
+    }
+
     pub fn member_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
         let Some(info) = self.get(declaring) else { return HashMap::new() };
         let arguments = self.arguments_as(receiver, declaring).unwrap_or_default();
@@ -889,7 +900,38 @@ impl TypeIndex {
     /// break a bound, or the class path names more entries the index does not read. The class files are read once, and
     /// only when the sources and the manifests leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
-        self.manifest_paths || self.source_super_wildcards || *self.class_super_wildcards.get_or_init(|| super::super_wildcards::class_files_unsafe(self))
+        self.manifest_paths || self.source_super_wildcards || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
+    }
+
+    /// The first ask comes from a file's checks on a worker of the global pool, which must not steal another file's
+    /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
+    /// of their own, from a thread outside both pools.
+    fn class_wildcard_names(&self) -> Option<&std::sync::Arc<HashSet<String>>> {
+        self.class_super_wildcards
+            .get_or_init(|| {
+                let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
+                let threads = rayon::current_num_threads();
+                std::thread::scope(|scope| {
+                    scope
+                        .spawn(|| match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
+                            Ok(pool) => pool.install(read),
+                            Err(_) => None,
+                        })
+                        .join()
+                        .ok()
+                        .flatten()
+                })
+            })
+            .as_ref()
+    }
+
+    /// The names through which an unsafe `? super` argument of another file or a class file can reach a file: those of
+    /// the sources and those of the class files. `None` when the engine cannot tell.
+    pub fn unsafe_wildcard_names(&self) -> Option<(&super::wildcard_names::WildcardNames, &HashSet<String>)> {
+        if self.manifest_paths {
+            return None;
+        }
+        Some((self.source_wildcard_names.as_ref()?, self.class_wildcard_names()?))
     }
 
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the

@@ -74,7 +74,7 @@ impl Types {
 
     pub(crate) fn answered<T: Default>(&mut self, answer: Result<T, String>) -> T {
         answer.unwrap_or_else(|error| {
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("{}: {}", self.file, error.lines().next().unwrap_or_default());
             }
             self.refused.get_or_insert(error);

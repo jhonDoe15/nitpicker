@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { cacheDirectory, publishDirectory } from '../../../maven/maven-tools.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';

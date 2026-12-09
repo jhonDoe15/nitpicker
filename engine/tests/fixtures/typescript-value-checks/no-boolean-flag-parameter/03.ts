@@ -1,0 +1,1 @@
+export class Mailer { static create(urgent: boolean) { if (urgent) { run(); } } }

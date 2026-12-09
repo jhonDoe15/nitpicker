@@ -1,0 +1,1 @@
+const name = `${id}.json`; const key = name.replace('.json', '');

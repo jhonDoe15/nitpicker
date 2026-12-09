@@ -1,0 +1,1 @@
+function bar(w, p) { const filled = Math.round(w * p); return "-".repeat(w - filled); }

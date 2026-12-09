@@ -1,0 +1,1 @@
+export function exists(fs, p) { return new Promise((resolve) => fs.access(p, (err) => resolve(!err))); }

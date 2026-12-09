@@ -1,0 +1,1 @@
+const HOSTS = { a: "x", b: "y" } as const; await Promise.all(Object.entries(HOSTS).map(([, host]) => fetch(host)));

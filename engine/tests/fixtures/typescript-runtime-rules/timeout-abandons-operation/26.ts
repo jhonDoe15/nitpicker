@@ -1,0 +1,1 @@
+export const run = (a, b) => Promise.all([sendPayment(), sleep(b)]);

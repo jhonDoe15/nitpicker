@@ -1,5 +1,5 @@
 //! What a rule file may name for each language: node kinds, their fields, and the snippets a `pattern` holds.
-mod java;
+pub(crate) mod java;
 pub(crate) mod typescript;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +59,7 @@ impl Language {
     /// The kind of the node a pattern stands for, when the language can tell, or why the snippet does not parse.
     pub fn pattern(self, snippet: &str) -> Result<Option<String>, String> {
         match self {
-            Language::Java => java::pattern(snippet).map(|_| None),
+            Language::Java => java::pattern(snippet),
             Language::TypeScript => typescript::pattern(snippet, true).map(Some),
             Language::JavaScript => typescript::pattern(snippet, false).map(Some),
         }
@@ -68,7 +68,7 @@ impl Language {
     /// Why a Java XPath query cannot be read, if it cannot.
     pub fn xpath(self, query: &str) -> Result<(), String> {
         match java::unknown_names(query)?.as_slice() {
-            [] => Ok(()),
+            [] => java::unproven(query).map_or(Ok(()), |what| Err(format!("the engine is not proven on {what}, and a custom rule has no PMD to fall back on"))),
             names => Err(format!("{} is no PMD 7 Java node kind", names.join(", "))),
         }
     }

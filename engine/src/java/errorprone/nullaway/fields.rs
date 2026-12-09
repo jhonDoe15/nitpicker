@@ -296,7 +296,8 @@ impl<'c, 't> Entities<'c, 't> {
                     let last = has_modifier(member, "final");
                     for declarator in crate::java::helpers::declarators(member) {
                         let Some(written) = declarator.child_by_field_name("name") else { continue };
-                        if declarator.child_by_field_name("value").is_some() || primitive(member, declarator) {
+                        let initialized = declarator.child_by_field_name("value").is_some() && !super::super::lombok_rewrites::moves_initializer(context, member);
+                        if initialized || primitive(member, declarator) {
                             continue;
                         }
                         let slot = Slot { name: context.text(written).to_string(), declarator, declaration: member, last };
@@ -420,18 +421,57 @@ impl<'c, 't> Entities<'c, 't> {
             return;
         }
         let Some(written) = method.child_by_field_name("name") else { return };
+        self.report_lacking(method, written.start_byte(), lacking);
+    }
+
+    /// A constructor Lombok wrote leaves fields without a value: Error Prone places the finding at the class annotation
+    /// that asked for it, on the line javac gave the constructor. Where the engine cannot tell which annotation that
+    /// is, the file goes back to Error Prone for NullAway.
+    fn report_generated(&self, line: Option<usize>, lacking: &[usize]) {
+        const WRITERS: &[&str] = &["NoArgsConstructor", "AllArgsConstructor", "RequiredArgsConstructor", "Data", "Value", "Builder", "SuperBuilder"];
+        let annotations = crate::java::helpers::modifiers(self.owner).map(children).unwrap_or_default();
+        let on_line = |annotation: &Node| Some(self.context.file.line(*annotation)) == line && matches!(annotation.kind(), "marker_annotation" | "annotation");
+        let writes = |annotation: &Node| {
+            let name = annotation.child_by_field_name("name").map_or("", |name| self.context.text(name));
+            WRITERS.contains(&name.rsplit('.').next().unwrap_or_default())
+        };
+        let found: Vec<Node> = annotations.into_iter().filter(on_line).filter(writes).collect();
+        match found[..] {
+            [annotation] if !self.quiet(self.owner) => self.report_lacking(annotation, annotation.start_byte(), lacking),
+            [_] => {}
+            _ => self.context.hand_back("NullAway", self.owner),
+        }
+    }
+
+    fn report_lacking(&self, node: Node, at: usize, lacking: &[usize]) {
         let shown: Vec<String> = lacking.iter().map(|at| format!("'{}' (line {})", self.instance[*at].name, self.context.file.line(self.instance[*at].declaration))).collect();
         let listed = if shown.len() == 1 { format!("field {} is initialized", shown[0]) } else { format!("fields {} are initialized", shown.join(", ")) };
         let message = format!("initializer method does not guarantee @NonNull {listed} along all control-flow paths (remember to check for exceptions or early returns).");
-        self.context.report("NullAway", method, written.start_byte(), &message);
+        self.context.report("NullAway", node, at, &message);
     }
 
     /// Reports the instance fields left without a value. Gives back the fields some constructor leaves open.
     fn instance(&self) -> Vec<usize> {
-        let tracked = !self.constructors.is_empty();
+        let written = super::super::compiled::written_constructors(self.context, &self.name);
+        let tracked = !self.constructors.is_empty() || !written.is_empty();
         let class_external = self.external(self.owner);
         let mut missing: Vec<(Node, Vec<usize>)> = Vec::new();
         let mut open: Vec<usize> = Vec::new();
+        let mut generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
+        for constructor in &written {
+            if constructor.bare && class_external {
+                continue;
+            }
+            let lacking: Vec<usize> = (0..self.instance.len()).filter(|at| !constructor.stored.contains(&self.instance[*at].name)).collect();
+            for at in &lacking {
+                if !open.contains(at) {
+                    open.push(*at);
+                }
+            }
+            if !lacking.is_empty() {
+                generated.push((constructor.line, lacking));
+            }
+        }
         if tracked {
             for constructor in &self.constructors {
                 let bare = hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
@@ -459,6 +499,7 @@ impl<'c, 't> Entities<'c, 't> {
         }
         let single = (self.starters.len() == 1).then(|| self.starters[0]);
         let mut blamed: Vec<(Node, Vec<usize>)> = Vec::new();
+        let mut blamed_generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
         let mut blame = |method: Node<'t>, at: usize| match blamed.iter_mut().find(|entry| entry.0 == method) {
             Some(entry) => entry.1.push(at),
             None => blamed.push((method, vec![at])),
@@ -480,10 +521,19 @@ impl<'c, 't> Entities<'c, 't> {
                         blame(*constructor, at);
                     }
                 }
+                for (line, lacking) in generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                    match blamed_generated.iter_mut().find(|entry| entry.0 == *line) {
+                        Some(entry) => entry.1.push(at),
+                        None => blamed_generated.push((*line, vec![at])),
+                    }
+                }
             }
         }
         for (method, lacking) in &blamed {
             self.report_method(*method, lacking);
+        }
+        for (line, lacking) in &blamed_generated {
+            self.report_generated(*line, lacking);
         }
         open
     }

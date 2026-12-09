@@ -8,6 +8,9 @@ import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-h
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { enforceableFindings, linkSentence, pickFields } from '../test-support/report-readers.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
 

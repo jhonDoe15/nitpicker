@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; export async function load(emitter) { emitter.on("x", () => readFileSync("a")); }

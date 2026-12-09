@@ -1,0 +1,1 @@
+export async function f() { const { parser } = await import('typescript-eslint'); return parser; }

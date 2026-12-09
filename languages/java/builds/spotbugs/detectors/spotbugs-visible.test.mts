@@ -40,6 +40,8 @@ function argumentsWith(plan: SpotbugsEnginePlan, view: readonly string[]): reado
     '--classpath',
     path.join(plan.reportDir, 'spotbugs-engine-classpath.txt'),
     ...view,
+    ...['--jdk', plan.javaHome],
+    ...['--run', path.join(plan.reportDir, 'spotbugs-engine-run.json')],
     '--out',
     path.join(plan.reportDir, 'spotbugs-engine-report.json'),
   ];

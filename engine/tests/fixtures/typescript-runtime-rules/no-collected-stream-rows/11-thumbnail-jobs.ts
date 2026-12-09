@@ -1,0 +1,1 @@
+async function f(ids) { const out = []; for await (const row of ids.map(load)) { out.push(row); } return out; }

@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { let doc = document; doc = other; doc.querySelector("a"); return <div />; }

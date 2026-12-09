@@ -75,7 +75,7 @@ function run({
     pinned: { archunit: '1.0' },
     archRules,
     rules,
-    environment: process.env,
+    environment: { ...process.env, NITPICKER_ENGINE: 'off' },
   };
   runSpringArch(options);
   return { module, reportDir };

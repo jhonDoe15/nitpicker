@@ -43,19 +43,34 @@ pub struct Answer {
     pub pending: Vec<String>,
 }
 
-pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool) -> Answer {
+/// One `runPlugin` call: with `given` empty, the plugin's config patterns; otherwise also the config files stored
+/// for it (workspace-relative), alone when `resolved` (knip's second pass). `seen` holds the plugin's config files
+/// already read.
+pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, given: Given) -> Answer {
     let mut answer = Answer { inputs: Vec::new(), configs: Vec::new(), pending: Vec::new() };
     let overridden = workspace.config.get(&plugin.name).and_then(override_of);
-    let patterns = overridden.as_ref().and_then(|value| value.config.clone()).unwrap_or_else(|| plugin.config.clone());
-    let patterns: Vec<String> = patterns.into_iter().filter(|pattern| !pattern.is_empty()).collect();
+    let mut patterns = Vec::new();
+    if !given.resolved {
+        let own = overridden.as_ref().and_then(|value| value.config.clone()).unwrap_or_else(|| plugin.config.clone());
+        patterns.extend(own.into_iter().filter(|pattern| !pattern.is_empty()));
+    }
     if patterns.iter().any(|pattern| pattern == FUNCTION) {
         answer.pending.push("config patterns from a function".to_string());
         return answer;
     }
+    if given.files.iter().any(|file| file.contains(GLOB_CHARACTERS)) {
+        answer.pending.push("stored config file with glob characters".to_string());
+        return answer;
+    }
+    patterns.extend(given.files.iter().cloned());
     let Some(files) = find_files(workspace.dir, &patterns) else {
         answer.pending.push("config patterns this glob cannot read".to_string());
         return answer;
     };
+    let seen = given.seen;
+    if given.resolved {
+        seen.extend(given.files.iter().filter(|file| !files.contains(file)).cloned());
+    }
     let reads_config = plugin.resolve_config || plugin.resolve_from_ast;
     if let Some(entry) = overridden.as_ref().and_then(|value| value.entry.as_ref()) {
         let as_production = production && !plugin.production.is_empty();
@@ -65,6 +80,9 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool) -> A
         answer.inputs.extend(plugin.production.iter().map(|id| entry_input(id, true, None)));
     }
     for file in &files {
+        if !seen.insert(file.clone()) {
+            continue;
+        }
         if is_manifest(file) {
             manifest_config(plugin, workspace, production, &mut answer);
             continue;
@@ -88,11 +106,20 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool) -> A
     answer
 }
 
+/// Characters a stored config file path may not hold: knip globs the path, so they would not read literally.
+const GLOB_CHARACTERS: [char; 12] = ['*', '?', '[', ']', '{', '}', '(', ')', '!', '+', '@', '\\'];
+
+pub struct Given<'a> {
+    pub files: Vec<String>,
+    pub resolved: bool,
+    pub seen: &'a mut std::collections::BTreeSet<String>,
+}
+
 fn is_manifest(file: &str) -> bool {
     file.rsplit('/').next() == Some("package.json")
 }
 
-fn entry_input(specifier: &str, production: bool, containing: Option<&str>) -> Value {
+pub fn entry_input(specifier: &str, production: bool, containing: Option<&str>) -> Value {
     let mut input = json!({ "type": "entry", "specifier": specifier });
     if production {
         input["production"] = json!(true);

@@ -1,0 +1,1 @@
+function f(timeUnit, ttl) { if (ttl === undefined) throw new Error('TimeUnit must not be null'); }

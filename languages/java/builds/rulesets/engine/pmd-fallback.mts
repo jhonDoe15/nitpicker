@@ -92,7 +92,11 @@ export function stopBeforeEngine({
 /** The rules the engine handed back, as one log reason; undefined when it answered every rule. */
 export function handBackReason(rows: readonly EngineFinding[]): string | undefined {
   const names = [
-    ...new Set(rows.filter(({ rule }) => rule === HAND_BACK_RULE).map(({ message }) => message)),
+    ...new Set(
+      rows
+        .filter(({ rule }) => rule === HAND_BACK_RULE)
+        .flatMap(({ message }) => message.split(',').filter((name) => name !== '')),
+    ),
   ];
   const shown = names.slice(0, SHOWN_HAND_BACKS).join(', ');
   return names.length === 0

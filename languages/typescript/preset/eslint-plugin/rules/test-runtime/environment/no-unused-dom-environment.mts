@@ -20,7 +20,7 @@ type MessageId =
   | 'unusedGlobalDom'
   | 'unusedRegisteredEnvironment';
 type AliasFind = string | { readonly pattern: string; readonly flags?: string };
-type EnvironmentOptions = {
+export type EnvironmentOptions = {
   readonly runner?: string;
   readonly environment?: string;
   readonly globalDom?: string;
@@ -43,7 +43,7 @@ type Reported = {
 };
 
 const layout = readLayout();
-const DOM_ENVIRONMENTS = new Set(['jsdom', 'happy-dom']);
+export const DOM_ENVIRONMENTS: ReadonlySet<string> = new Set(['jsdom', 'happy-dom']);
 const ENVIRONMENT_DIRECTIVE = /@(vitest|jest)-environment\s+([\w-]+)\b/u;
 const RUNNER_DIRECTIVES: Readonly<Record<string, string>> = {
   vitest: '@vitest-environment',
@@ -127,7 +127,7 @@ function declaredEnvironment(sourceCode: SourceCode, runner: string): Declared |
   };
 }
 
-function bundlerAliases(options: EnvironmentOptions | undefined): ModuleAlias[] {
+export function bundlerAliases(options: EnvironmentOptions | undefined): ModuleAlias[] {
   return (options?.aliases ?? []).map(({ find, replacement }) => ({
     find: typeof find === 'string' ? find : new RegExp(find.pattern, find.flags),
     replacement,
@@ -143,7 +143,7 @@ function mayUseDom(filename: string, text: string, aliases: readonly ModuleAlias
   );
 }
 
-function projectSetupUsesDom(
+export function projectSetupUsesDom(
   options: EnvironmentOptions | undefined,
   cwd: string,
   aliases: readonly ModuleAlias[],

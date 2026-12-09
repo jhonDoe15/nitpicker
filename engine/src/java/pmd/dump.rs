@@ -68,14 +68,14 @@ impl FileRule for TreeDump {
     fn check_in(&self, file: &SourceFile, project: &Project, _out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         let scope = &crate::java::types::scope::FileScope::of(file);
-        let Ok(target) = std::env::var("NP_TREE_OUT") else { return };
-        if std::env::var("NP_SEXP").is_ok() {
+        let Some(target) = crate::engine::settings::debug_value("tree-out") else { return };
+        if crate::engine::settings::debugging("tree-sexp") {
             eprintln!("{}", file.tree.root_node().to_sexp());
         }
         let resolver = Resolver::new(&project.index, file, scope);
         let tree = PmdTree::build(file, file.tree.root_node(), &resolver);
         let machine = Machine::new(&tree, file, &resolver);
-        let typed = std::env::var("NP_TYPES").is_ok();
+        let typed = crate::engine::settings::debugging("tree-types");
         let mut out = String::new();
         for (id, node) in tree.nodes.iter().enumerate() {
             if node.parent == ROOT {

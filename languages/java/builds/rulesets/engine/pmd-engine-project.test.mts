@@ -178,9 +178,8 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     const { plan, environment } = projectSetup(queryRule('Theirs'));
     const [, project = ''] = plan.rulesets;
     const root = path.dirname(plan.reportDir);
-    const [parsed, broken] = ['src/main/A.java', 'src/main/Broken.java'].map((file) =>
-      path.join(root, file),
-    );
+    const parsed = path.join(root, 'src/main/A.java');
+    const broken = path.join(root, 'src/main/Broken.java');
     const findings = [
       { file: parsed, rule: 'Theirs', line: 2, column: 3, message: 'Theirs' },
       { file: broken, rule: '_HandBack', line: 0, column: 0, message: 'Theirs' },
@@ -196,10 +195,43 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     expect(rulesets).toEqual(
       ['pmd-0-unparsed.xml', 'pmd-1-unparsed.xml'].map((file) => path.join(plan.reportDir, file)),
     );
-    expect(readFileSync(rulesets[1] ?? '', 'utf8')).toContain(`<rule ref="${project}/Theirs"/>`);
+    expect(readFileSync(rulesets[1] ?? '', 'utf8')).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<ruleset name="demo-unparsed" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">',
+        '  <description>demo-unparsed</description>',
+        '  <exclude-pattern>.*</exclude-pattern>',
+        `  <include-pattern>\\Q${broken}\\E</include-pattern>`,
+        `  <rule ref="${project}/Theirs"/>`,
+        '</ruleset>',
+        '',
+      ].join('\n'),
+    );
     const sarif = readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8');
-    expect(sarif).toContain(`"uri":"file://${parsed}"`);
-    expect(sarif).not.toContain('Broken.java');
+    const location = {
+      physicalLocation: {
+        artifactLocation: { uri: `file://${parsed}` },
+        region: { startLine: 2, startColumn: 3 },
+      },
+    };
+    expect(sarif).toBe(
+      JSON.stringify({
+        version: '2.1.0',
+        runs: [
+          {
+            tool: { driver: { name: 'PMD', rules: [] } },
+            results: [
+              {
+                ruleId: 'Theirs',
+                message: { text: 'Theirs' },
+                level: 'error',
+                locations: [location],
+              },
+            ],
+          },
+        ],
+      }),
+    );
     expect(lines).toEqual([]);
   });
 });

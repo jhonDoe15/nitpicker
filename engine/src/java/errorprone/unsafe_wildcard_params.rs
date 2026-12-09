@@ -1,0 +1,96 @@
+//! The parameter type a `null` argument meets, where the source of this file writes it: a method of a class around
+//! the call (the class's type variables are the same at the call), or a constructor of a class of this file, whose
+//! type variables stand for the type arguments `new` writes (a raw `new` erases them).
+use super::unsafe_wildcard_targets::{Target, Targets};
+use crate::engine::source::{children, named_children, walk};
+use crate::java::types::model::Type;
+use crate::java::types::scope::TYPE_DECLARATIONS;
+use std::collections::HashMap;
+use tree_sitter::Node;
+
+fn declaration_of<'t>(targets: &Targets<'t>, class: &str) -> Option<Node<'t>> {
+    let scope = targets.context.resolver.scope;
+    let mut found = None;
+    walk(targets.context.file.tree.root_node(), |node| {
+        if found.is_none() && TYPE_DECLARATIONS.contains(&node.kind()) && scope.names.get(&node.id()).is_some_and(|name| name == class) {
+            found = Some(node);
+        }
+    });
+    found
+}
+
+/// The written parameters of a method or constructor: each node and whether it is the variable arity one.
+fn parameters(member: Node) -> Vec<(Node, bool)> {
+    let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    list.into_iter().filter_map(|part| match part.kind() {
+        "formal_parameter" => Some((part, false)),
+        "spread_parameter" => Some((part, true)),
+        _ => None,
+    }).collect()
+}
+
+fn written_type(targets: &Targets, parameter: Node, spread: bool) -> Option<Type> {
+    if !spread {
+        return targets.printing.generic_declared_type(parameter, None);
+    }
+    let element = named_children(parameter).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))?;
+    Some(Type::Array(Box::new(targets.printing.generic_type_node(element)?)))
+}
+
+/// The parameter at `position` (the last one for the arguments past it) of the one member of the class that the
+/// resolver's choice can be, with the class's type variables replaced by `arguments`.
+pub fn parameter<'t>(targets: &Targets<'t>, class: &str, name: &str, arguments: Option<Vec<Type>>, position: usize, call: Node<'t>) -> Target<'t> {
+    let index = targets.context.resolver.index;
+    let resolver = targets.context.resolver;
+    let outer = class.rsplit_once('.').and_then(|(outer, _)| index.get(outer));
+    if outer.is_some_and(|outer| !outer.type_parameters.is_empty()) {
+        return Target::Unknown;
+    }
+    let Some(declaration) = declaration_of(targets, class) else { return Target::Unknown };
+    let chosen = if name == "<init>" { resolver.resolve_constructor(call) } else { resolver.resolve_call(call) };
+    let Some(chosen) = chosen else { return Target::Unknown };
+    let (count, varargs) = (chosen.method.parameters.len(), chosen.method.varargs);
+    let file = targets.context.file;
+    let body = declaration.child_by_field_name("body").map(children).unwrap_or_default();
+    let kind = if name == "<init>" { "constructor_declaration" } else { "method_declaration" };
+    let mut members: Vec<Node> = body
+        .into_iter()
+        .filter(|member| member.kind() == kind)
+        .filter(|member| name == "<init>" || member.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name))
+        .filter(|member| {
+            let written = parameters(*member);
+            written.len() == count && written.last().is_some_and(|last| last.1) == varargs
+        })
+        .collect();
+    let canonical = declaration.kind() == "record_declaration" && members.is_empty() && name == "<init>";
+    if canonical {
+        members.push(declaration);
+    }
+    let [member] = members.as_slice() else { return Target::Unknown };
+    let generic = member.child_by_field_name("type_parameters").or_else(|| children(*member).into_iter().find(|part| part.kind() == "type_parameters"));
+    if generic.is_some() && !canonical {
+        return Target::Unknown;
+    }
+    let written = parameters(*member);
+    let Some((parameter, spread)) = written.get(position.min(written.len().saturating_sub(1))).copied() else { return Target::Unknown };
+    let Some(mut kind) = written_type(targets, parameter, spread) else { return Target::Unknown };
+    if let Some(arguments) = arguments {
+        let names: Vec<String> = declaration
+            .child_by_field_name("type_parameters")
+            .map(named_children)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|parameter| children(parameter).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+            .map(|name| file.text_of(name).to_string())
+            .collect();
+        if arguments.is_empty() && !names.is_empty() {
+            kind = kind.erased();
+        } else if arguments.len() == names.len() {
+            let map: HashMap<String, Type> = names.into_iter().zip(arguments).collect();
+            kind = kind.substitute(&map);
+        } else {
+            return Target::Unknown;
+        }
+    }
+    Target::Known(kind, super::unsafe_wildcard_targets::heads(parameter))
+}

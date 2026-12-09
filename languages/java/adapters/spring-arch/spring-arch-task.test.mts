@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { reportOf } from '../effects/effects-types.mts';
 

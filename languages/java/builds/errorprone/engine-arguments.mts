@@ -1,9 +1,11 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
 import { entriesRunProcessors, entryHolds } from '../spotbugs/processors/processor-entries.mts';
 
 export { entryHolds };
+
+const OUTPUT_ARGUMENTS = 2;
 
 export type ArgumentSet = {
   readonly head: readonly string[];
@@ -159,4 +161,25 @@ export function withProjectFlags(text: string, flags: readonly string[]): string
   const separator = lines.indexOf(SOURCES);
   const added = flags.map((flag) => `${PROJECT_FLAG}${flag}`);
   return [...lines.slice(0, separator), ...added, ...lines.slice(separator)].join('\n');
+}
+
+export function writeRunFile(
+  file: string,
+  checks: readonly string[],
+  remaining: readonly string[],
+): string {
+  const runFile = `${file}.engine-run.json`;
+  writeFileSync(
+    runFile,
+    JSON.stringify({
+      'errorprone-only': checks.join(','),
+      'errorprone-may-report': remaining.join(','),
+    }),
+  );
+  return runFile;
+}
+
+export function withSettings(listed: readonly string[], settings: readonly string[]): string[] {
+  const split = listed.length - OUTPUT_ARGUMENTS;
+  return [...listed.slice(0, split), ...settings, ...listed.slice(split)];
 }

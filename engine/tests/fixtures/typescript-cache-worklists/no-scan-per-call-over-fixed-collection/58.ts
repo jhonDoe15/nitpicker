@@ -1,0 +1,1 @@
+const codes = load(); function indexOf(code) { return codes.findIndex((known) => known === code); } export const a = indexOf("a"); export const b = indexOf("b"); export const c = indexOf("c");

@@ -8,8 +8,9 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const OPTION_RULES: [&str; 3] = ["no-check-then-write", "no-unatomic-writes", "no-unfiltered-soft-delete-read"];
-const RULES: [&str; 10] = [
+const RULES: [&str; 11] = [
     "no-cache-write-in-transaction",
+    "no-dataloader-batch-mismatch",
     "no-eager-relation",
     "no-in-memory-query",
     "no-malformed-query-text",
@@ -43,7 +44,7 @@ fn data_rules_report_what_the_eslint_rules_report() {
     let fixtures = root.join("fixtures").join("typescript-data-rules");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-data-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
@@ -56,7 +57,7 @@ fn data_rules_report_what_the_eslint_rules_report() {
 fn engine_rows(list_lines: &[String], rules: &str) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-data-options-{rules}-{}.tsv", std::process::id()));
     std::fs::write(&list, list_lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     serde_json::from_slice(&output.stdout).expect("json")

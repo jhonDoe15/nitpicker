@@ -1,5 +1,122 @@
 [
  [
+  "no-all-or-nothing-batch/22.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  134
+ ],
+ [
+  "no-all-or-nothing-batch/23.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  66,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  128
+ ],
+ [
+  "no-all-or-nothing-batch/24.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  84,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  159
+ ],
+ [
+  "no-all-or-nothing-batch/25.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  50,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  127
+ ],
+ [
+  "no-all-or-nothing-batch/26.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  141,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  176
+ ],
+ [
+  "no-all-or-nothing-batch/27.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  152
+ ],
+ [
+  "no-all-or-nothing-batch/28.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  79,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  135
+ ],
+ [
+  "no-all-or-nothing-batch/29.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  102,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  157
+ ],
+ [
+  "no-all-or-nothing-batch/30.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  86,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  166
+ ],
+ [
+  "no-all-or-nothing-batch/31.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  56,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  151
+ ],
+ [
+  "no-all-or-nothing-batch/32.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  94,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  144
+ ],
+ [
+  "no-all-or-nothing-batch/33.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  54,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  136
+ ],
+ [
+  "no-all-or-nothing-batch/34.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  42,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  98
+ ],
+ [
   "no-buffered-growing-output/01.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -513,6 +630,15 @@
   136
  ],
  [
+  "no-child-exit-event/01.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  95,
+  "This promise settles only from `child.once('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  102
+ ],
+ [
   "no-child-exit-event/11.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -1015,6 +1141,33 @@
   "a.close() can reject, so b.close() never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
   1,
   47
+ ],
+ [
+  "no-collected-stream-rows/17-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  129,
+  "`all` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  132
+ ],
+ [
+  "no-collected-stream-rows/18-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  92,
+  "`jobs` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  96
+ ],
+ [
+  "no-collected-stream-rows/19-thumbnail-jobs.ts",
+  "nitpicker/no-collected-stream-rows",
+  1,
+  116,
+  "`files` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small.",
+  1,
+  121
  ],
  [
   "no-growing-process-arguments/02.ts",
@@ -2223,6 +2376,411 @@
   112
  ],
  [
+  "no-sync-node-api-in-async/14.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  124,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  149
+ ],
+ [
+  "no-sync-node-api-in-async/27.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  98,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  127
+ ],
+ [
+  "no-sync-node-api-in-async/28.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  71,
+  "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
+  1,
+  102
+ ],
+ [
+  "no-sync-node-api-in-async/29.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  69,
+  "`statSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await stat()` from \"node:fs/promises\".",
+  1,
+  86
+ ],
+ [
+  "no-sync-node-api-in-async/30.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  91,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  104
+ ],
+ [
+  "no-sync-node-api-in-async/31.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  73,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  97
+ ],
+ [
+  "no-sync-node-api-in-async/32.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  77,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  95
+ ],
+ [
+  "no-sync-node-api-in-async/33.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  93,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  111
+ ],
+ [
+  "no-sync-node-api-in-async/34.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  63,
+  "`copySync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await copy()` from \"fs-extra\".",
+  1,
+  80
+ ],
+ [
+  "no-sync-node-api-in-async/35.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  82,
+  "`execSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(exec)(command)` with `exec` from \"node:child_process\" and `promisify` from \"node:util\", which keeps the shell that `execSync` runs the command in (`execFile` runs none, so `&&`, pipes and globs would fail). The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both.",
+  1,
+  98
+ ],
+ [
+  "no-sync-node-api-in-async/35.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  82,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  98
+ ],
+ [
+  "no-sync-node-api-in-async/36.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  77,
+  "`spawnSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(execFile)(file, args)` with `execFile` from \"node:child_process\" and `promisify` from \"node:util\", which runs the file without a shell. The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both.",
+  1,
+  97
+ ],
+ [
+  "no-sync-node-api-in-async/36.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  77,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  97
+ ],
+ [
+  "no-sync-node-api-in-async/37.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  74,
+  "`pbkdf2Sync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(pbkdf2)(...)` with `promisify` from \"node:util\".",
+  1,
+  121
+ ],
+ [
+  "no-sync-node-api-in-async/38.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  77,
+  "`scryptSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(scrypt)(...)` with `promisify` from \"node:util\".",
+  1,
+  99
+ ],
+ [
+  "no-sync-node-api-in-async/39.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  70,
+  "`gzipSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(gzip)(...)` with `promisify` from \"node:util\", or the stream `pipeline` API.",
+  1,
+  86
+ ],
+ [
+  "no-sync-node-api-in-async/40.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  73,
+  "`execaSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await execa()`.",
+  1,
+  88
+ ],
+ [
+  "no-sync-node-api-in-async/40.ts",
+  "nitpicker/require-process-timeout",
+  1,
+  73,
+  "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  1,
+  88
+ ],
+ [
+  "no-sync-node-api-in-async/41.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  119,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `await readFile()` from \"node:fs/promises\".",
+  1,
+  145
+ ],
+ [
+  "no-sync-node-api-in-async/42.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  105,
+  "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `access` or `stat` from \"node:fs/promises\" (`await access(path)` rejects when the path is missing).",
+  1,
+  121
+ ],
+ [
+  "no-sync-node-api-in-async/43.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  97,
+  "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `access` or `stat` from \"node:fs/promises\" (`await access(path)` rejects when the path is missing).",
+  1,
+  123
+ ],
+ [
+  "no-sync-node-api-in-async/44.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  127,
+  "`statSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `await stat()` from \"node:fs/promises\".",
+  1,
+  148
+ ],
+ [
+  "no-sync-node-api-in-async/44.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  92,
+  "`readdirSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readdir()` from \"node:fs/promises\".",
+  1,
+  109
+ ],
+ [
+  "no-sync-node-api-in-async/45.ts",
+  "nitpicker/no-all-or-nothing-batch",
+  1,
+  69,
+  "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`.",
+  1,
+  133
+ ],
+ [
+  "no-sync-node-api-in-async/45.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  107,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  131
+ ],
+ [
+  "no-sync-node-api-in-async/46.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  98,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `await readFile()` from \"node:fs/promises\".",
+  1,
+  119
+ ],
+ [
+  "no-sync-node-api-in-async/47.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  103,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  124
+ ],
+ [
+  "no-sync-node-api-in-async/48.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  80,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  97
+ ],
+ [
+  "no-sync-node-api-in-async/49.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  87,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  104
+ ],
+ [
+  "no-sync-node-api-in-async/50.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  164,
+  "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
+  1,
+  190
+ ],
+ [
+  "no-sync-node-api-in-async/51.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  133,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  150
+ ],
+ [
+  "no-sync-node-api-in-async/52.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  130,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  147
+ ],
+ [
+  "no-sync-node-api-in-async/53.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  152,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  169
+ ],
+ [
+  "no-sync-node-api-in-async/54.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  134,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  151
+ ],
+ [
+  "no-sync-node-api-in-async/55.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  155,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  172
+ ],
+ [
+  "no-sync-node-api-in-async/56.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  102,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  119
+ ],
+ [
+  "no-sync-node-api-in-async/57.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  66,
+  "`realpathSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await realpath()` from \"node:fs/promises\".",
+  1,
+  91
+ ],
+ [
+  "no-sync-node-api-in-async/58.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  66,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  87
+ ],
+ [
+  "no-sync-node-api-in-async/59.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  77,
+  "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `access` or `stat` from \"node:fs/promises\" (`await access(path)` rejects when the path is missing).",
+  1,
+  90
+ ],
+ [
+  "no-sync-node-api-in-async/60.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  72,
+  "`closeSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use a `FileHandle` from `open()` of \"node:fs/promises\" (`await handle.read()`, `await handle.close()`).",
+  1,
+  85
+ ],
+ [
+  "no-sync-node-api-in-async/61.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  66,
+  "`pathExistsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
+  1,
+  86
+ ],
+ [
+  "no-sync-node-api-in-async/61.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  90,
+  "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
+  1,
+  106
+ ],
+ [
+  "no-sync-node-api-in-async/62.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  82,
+  "`hkdfSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await promisify(hkdf)(...)` with `promisify` from \"node:util\".",
+  1,
+  115
+ ],
+ [
+  "no-sync-node-api-in-async/63.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  158,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  175
+ ],
+ [
+  "no-sync-node-api-in-async/64.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  1,
+  156,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  1,
+  173
+ ],
+ [
   "no-task-outliving-resource/26-x.ts",
   "nitpicker/no-task-outliving-resource",
   1,
@@ -2655,6 +3213,15 @@
   166
  ],
  [
+  "no-uncleared-timeout/05-login.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  40,
+  "This promise settles only from `server.on('request')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  46
+ ],
+ [
   "no-uncleared-timeout/18-login.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -2689,6 +3256,15 @@
   "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
   3,
   56
+ ],
+ [
+  "no-uncleared-timeout/21-login.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  40,
+  "This promise settles only from `server.on('request')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  46
  ],
  [
   "no-uncleared-timeout/22-Copy.tsx",
@@ -3384,6 +3960,87 @@
   53
  ],
  [
+  "no-wall-clock-elapsed/30.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  44,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  62
+ ],
+ [
+  "no-wall-clock-elapsed/31.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/32.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/33.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`started` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  58
+ ],
+ [
+  "no-wall-clock-elapsed/34.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`t0` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  44
+ ],
+ [
+  "no-wall-clock-elapsed/35.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  32,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  50
+ ],
+ [
+  "no-wall-clock-elapsed/36.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  28,
+  "`start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  46
+ ],
+ [
+  "no-wall-clock-elapsed/37.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  72,
+  "`this.start` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  95
+ ],
+ [
+  "no-wall-clock-elapsed/38.ts",
+  "nitpicker/no-wall-clock-elapsed",
+  1,
+  34,
+  "`s` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`.",
+  1,
+  48
+ ],
+ [
   "no-wrapper-only-timeout/05.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -3528,6 +4185,33 @@
   88
  ],
  [
+  "promise-wait-deadline/07.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  49,
+  "This promise settles only from `res.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  56
+ ],
+ [
+  "promise-wait-deadline/08.ts",
+  "nitpicker/promise-wait-deadline",
+  1,
+  137,
+  "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `res`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.",
+  1,
+  173
+ ],
+ [
+  "promise-wait-deadline/09.ts",
+  "nitpicker/promise-wait-deadline",
+  1,
+  73,
+  "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `socket`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.",
+  1,
+  104
+ ],
+ [
   "release-listeners-on-close/26-x.ts",
   "nitpicker/release-listeners-on-close",
   1,
@@ -3616,6 +4300,24 @@
   "arguments.on('x') adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after dispose(). Keep the handler in a variable and remove it with off() in dispose, register it with once, or pass { signal } that dispose aborts. An exception fits only when the emitter or timer dies with this scope.",
   1,
   76
+ ],
+ [
+  "require-abort-signal-forwarding/33.ts",
+  "nitpicker/require-abort-signal-forwarding",
+  1,
+  28,
+  "This endless loop awaits but never reads the AbortSignal `signal` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `signal.aborted` in the loop condition (or call `signal.throwIfAborted()`).",
+  1,
+  57
+ ],
+ [
+  "require-abort-signal-forwarding/34.ts",
+  "nitpicker/require-abort-signal-forwarding",
+  1,
+  35,
+  "This endless loop awaits but never reads the AbortSignal `signal` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `signal.aborted` in the loop condition (or call `signal.throwIfAborted()`).",
+  1,
+  60
  ],
  [
   "require-go-collector-setting/13.ts",
@@ -3834,6 +4536,42 @@
   165
  ],
  [
+  "require-process-timeout/10.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/11.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/12.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
+  "require-process-timeout/13.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  146,
+  "This promise settles only from `child.stdout.on('close')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  153
+ ],
+ [
   "require-process-timeout/31.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -4030,5 +4768,1229 @@
   "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
   1,
   93
+ ],
+ [
+  "require-promise-reject/33.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  66,
+  "This promise settles only from `s.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  73
+ ],
+ [
+  "require-promise-reject/34.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from `body.pipe(...)`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/35.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  56,
+  "This promise settles only from the callback passed to `form.parse`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  63
+ ],
+ [
+  "require-promise-reject/36.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  61,
+  "This promise settles only from `stream.on('end')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  68
+ ],
+ [
+  "require-promise-reject/37.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  64,
+  "This promise settles only from `socket.addEventListener('open')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  71
+ ],
+ [
+  "require-promise-reject/38.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  76,
+  "This promise settles only from `worker.once('ready')`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  83
+ ],
+ [
+  "require-promise-reject/39.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from the callback passed to `server.close`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/40.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  60,
+  "This promise settles only from the callback passed to `server.listen`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  67
+ ],
+ [
+  "require-promise-reject/41.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  51,
+  "This promise settles only from the callback passed to `task.then`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  58
+ ],
+ [
+  "require-promise-reject/42.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  53,
+  "This promise settles only from the callback passed to `Watcher`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  60
+ ],
+ [
+  "require-promise-reject/43.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  125,
+  "This callback resolves the promise without checking its error argument `error`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (error) { reject(error); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  130
+ ],
+ [
+  "require-promise-reject/44.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  125,
+  "This callback resolves the promise without checking its error argument `_err`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (_err) { reject(_err); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  129
+ ],
+ [
+  "require-promise-reject/45.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  134,
+  "This callback resolves the promise without checking its error argument `parseError`, so a failed `form.parse` resolves with missing data instead of rejecting. Branch on it first: `if (parseError) { reject(parseError); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+  1,
+  144
+ ],
+ [
+  "require-promise-reject/46.ts",
+  "nitpicker/require-promise-reject",
+  1,
+  14,
+  "This promise settles only from the callback passed to `fs.readFile`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  1,
+  21
+ ],
+ [
+  "timeout-abandons-operation/38.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  64
+ ],
+ [
+  "timeout-abandons-operation/39.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/40.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  42,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  55
+ ],
+ [
+  "timeout-abandons-operation/41.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  45,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `paymentGateway.charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  73
+ ],
+ [
+  "timeout-abandons-operation/42.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  86,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  99
+ ],
+ [
+  "timeout-abandons-operation/43.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  57
+ ],
+ [
+  "timeout-abandons-operation/44.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/45.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  53,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  61
+ ],
+ [
+  "timeout-abandons-operation/45.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  63,
+  "`Promise.race` with `rejectAfter(...)` does not stop `notify`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  71
+ ],
+ [
+  "timeout-abandons-operation/46.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  44,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/46.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  55,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  64
+ ],
+ [
+  "timeout-abandons-operation/47.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  73,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  86
+ ],
+ [
+  "timeout-abandons-operation/48.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/49.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  83,
+  "`Promise.race` with `setTimeout` from `node:timers/promises` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  96
+ ],
+ [
+  "timeout-abandons-operation/50.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  78,
+  "`Promise.race` with `once(AbortSignal.timeout(...), \"abort\")` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  91
+ ],
+ [
+  "timeout-abandons-operation/51.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  83,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  96
+ ],
+ [
+  "timeout-abandons-operation/52.ts",
+  "nitpicker/timeout-abandons-operation",
+  3,
+  45,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`, and this call leaves out its `signal` parameter, so it keeps running after the timeout wins and a retry overlaps it. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  3,
+  58
+ ],
+ [
+  "timeout-abandons-operation/53.ts",
+  "nitpicker/timeout-abandons-operation",
+  3,
+  45,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`, and this call leaves out its `abort` parameter, so it keeps running after the timeout wins and a retry overlaps it. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  3,
+  58
+ ],
+ [
+  "timeout-abandons-operation/54.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  74
+ ],
+ [
+  "timeout-abandons-operation/55.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/56.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  67
+ ],
+ [
+  "timeout-abandons-operation/57.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  52,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  72
+ ],
+ [
+  "timeout-abandons-operation/58.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  52,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  72
+ ],
+ [
+  "timeout-abandons-operation/59.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  43,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  54
+ ],
+ [
+  "timeout-abandons-operation/60.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  47,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  62
+ ],
+ [
+  "timeout-abandons-operation/61.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  43,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  54
+ ],
+ [
+  "timeout-abandons-operation/62.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  47,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  62
+ ],
+ [
+  "timeout-abandons-operation/63.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  46,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/64.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  46,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/65.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  68,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  81
+ ],
+ [
+  "timeout-abandons-operation/66.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  53,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  66
+ ],
+ [
+  "timeout-abandons-operation/67.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  53,
+  "`Promise.race` with a `new Promise` around `setTimeout` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  66
+ ],
+ [
+  "timeout-abandons-operation/68.ts",
+  "nitpicker/require-promise-reject",
+  2,
+  53,
+  "This promise settles only from the callback passed to `sendPayment`, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+  2,
+  60
+ ],
+ [
+  "timeout-abandons-operation/68.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  65,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  85
+ ],
+ [
+  "timeout-abandons-operation/69.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  69,
+  "`Promise.race` with `rejectAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  82
+ ],
+ [
+  "timeout-abandons-operation/70.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  51,
+  "`Promise.race` with `rejectAfter(...)` does not stop `charge`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  59
+ ],
+ [
+  "timeout-abandons-operation/70.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  62,
+  "`Promise.race` with `rejectAfter(...)` does not stop `invoice`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  71
+ ],
+ [
+  "timeout-abandons-operation/71.ts",
+  "nitpicker/timeout-abandons-operation",
+  1,
+  100,
+  "`Promise.race` with `setTimeout` from `node:timers/promises` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  1,
+  113
+ ],
+ [
+  "timeout-abandons-operation/72.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `timeoutAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "timeout-abandons-operation/73.ts",
+  "nitpicker/timeout-abandons-operation",
+  2,
+  40,
+  "`Promise.race` with `failAfter(...)` does not stop `sendPayment`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/100.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  57
+ ],
+ [
+  "unbounded-fan-out/101.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Object.keys(table)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  63
+ ],
+ [
+  "unbounded-fan-out/102.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  62,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  104
+ ],
+ [
+  "unbounded-fan-out/103.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  65,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  124
+ ],
+ [
+  "unbounded-fan-out/104.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  37,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  96
+ ],
+ [
+  "unbounded-fan-out/105.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls.slice(0, urls.length - 1)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  75
+ ],
+ [
+  "unbounded-fan-out/106.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `limit ? urls.slice(0, limit) : urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  82
+ ],
+ [
+  "unbounded-fan-out/107.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  33,
+  "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  64
+ ],
+ [
+  "unbounded-fan-out/108.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  33,
+  "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  97
+ ],
+ [
+  "unbounded-fan-out/109.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  30,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  72
+ ],
+ [
+  "unbounded-fan-out/110.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  45,
+  "Promise.all starts fetch() for every element of `page.urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  92
+ ],
+ [
+  "unbounded-fan-out/110.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `pages` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/60.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  61,
+  "Promise.all starts ai.chat.completions.create() for every element of `prompts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  137
+ ],
+ [
+  "unbounded-fan-out/61.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  52,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/62.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls.slice()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  57
+ ],
+ [
+  "unbounded-fan-out/63.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  37,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  97
+ ],
+ [
+  "unbounded-fan-out/64.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  35,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  94
+ ],
+ [
+  "unbounded-fan-out/65.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Array.from(urls)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  61
+ ],
+ [
+  "unbounded-fan-out/66.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  84,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  166
+ ],
+ [
+  "unbounded-fan-out/67.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  40,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  93
+ ],
+ [
+  "unbounded-fan-out/68.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  51,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  125
+ ],
+ [
+  "unbounded-fan-out/69.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  78,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  146
+ ],
+ [
+  "unbounded-fan-out/70.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  139,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  157
+ ],
+ [
+  "unbounded-fan-out/71.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  26,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  62
+ ],
+ [
+  "unbounded-fan-out/72.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  63,
+  "Promise.all starts redis.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  129
+ ],
+ [
+  "unbounded-fan-out/73.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  106,
+  "Promise.all starts redis.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  172
+ ],
+ [
+  "unbounded-fan-out/74.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  76,
+  "Promise.all starts client.publish() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  143
+ ],
+ [
+  "unbounded-fan-out/75.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  36,
+  "Promise.all starts fetchy() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  79
+ ],
+ [
+  "unbounded-fan-out/76.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  49
+ ],
+ [
+  "unbounded-fan-out/77.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.allSettled starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  114
+ ],
+ [
+  "unbounded-fan-out/78.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  34,
+  "Promise.all starts axios.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  90
+ ],
+ [
+  "unbounded-fan-out/79.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  80,
+  "Promise.all starts api.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  121
+ ],
+ [
+  "unbounded-fan-out/80.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  35,
+  "Promise.all starts web.default() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  83
+ ],
+ [
+  "unbounded-fan-out/81.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  30,
+  "Promise.all starts got() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  77
+ ],
+ [
+  "unbounded-fan-out/82.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  39,
+  "Promise.all starts axios.get() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  85
+ ],
+ [
+  "unbounded-fan-out/83.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  41,
+  "Promise.all starts request() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  85
+ ],
+ [
+  "unbounded-fan-out/84.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  43,
+  "Promise.all starts fetchJson() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  89
+ ],
+ [
+  "unbounded-fan-out/85.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  101,
+  "Promise.all starts s3.send() for every element of `keys` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  176
+ ],
+ [
+  "unbounded-fan-out/86.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  87,
+  "Promise.all starts sqs.send() for every element of `jobs` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  132
+ ],
+ [
+  "unbounded-fan-out/87.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  83,
+  "Promise.all starts producer.send() for every element of `events` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  167
+ ],
+ [
+  "unbounded-fan-out/88.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  100,
+  "Promise.all starts channel.sendToQueue() for every element of `jobs` at once, so a large collection exhausts the broker's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  161
+ ],
+ [
+  "unbounded-fan-out/89.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  61,
+  "Promise.all starts ai.chat.completions.create() for every element of `prompts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  151
+ ],
+ [
+  "unbounded-fan-out/90.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  95,
+  "Promise.all starts load() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  136
+ ],
+ [
+  "unbounded-fan-out/91.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  101,
+  "Promise.all starts leaf() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  127
+ ],
+ [
+  "unbounded-fan-out/92.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  79,
+  "Promise.all starts this.one() (which calls `fetch()`) for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  124
+ ],
+ [
+  "unbounded-fan-out/93.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  108,
+  "Promise.all starts this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  155
+ ],
+ [
+  "unbounded-fan-out/94.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  120,
+  "Promise.all starts this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  167
+ ],
+ [
+  "unbounded-fan-out/95.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  109,
+  "Promise.all starts api.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  150
+ ],
+ [
+  "unbounded-fan-out/96.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  52,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  70
+ ],
+ [
+  "unbounded-fan-out/97.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  77,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  95
+ ],
+ [
+  "unbounded-fan-out/98.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  77,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  95
+ ],
+ [
+  "unbounded-fan-out/99.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  54
+ ],
+ [
+  "unbounded-reactive-fan-out/38.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  49
+ ],
+ [
+  "unbounded-reactive-fan-out/39.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/40.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/41.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  41,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  74
+ ],
+ [
+  "unbounded-reactive-fan-out/42.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  35,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-reactive-fan-out/43.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  45,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/44.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  3,
+  108,
+  "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  3,
+  143
+ ],
+ [
+  "unbounded-reactive-fan-out/45.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  50,
+  "`mergeMap` without a concurrency argument subscribes to ajax.getJSON() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  84
+ ],
+ [
+  "unbounded-reactive-fan-out/46.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  54,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-reactive-fan-out/47.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  47,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  86
+ ],
+ [
+  "unbounded-reactive-fan-out/48.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  63,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  96
+ ],
+ [
+  "unbounded-reactive-fan-out/49.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  56
+ ],
+ [
+  "unbounded-reactive-fan-out/50.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  3,
+  142,
+  "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  3,
+  177
+ ],
+ [
+  "unbounded-reactive-fan-out/51.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-reactive-fan-out/52.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  63,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  102
+ ],
+ [
+  "unbounded-reactive-fan-out/53.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  71,
+  "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  109
+ ],
+ [
+  "unbounded-reactive-fan-out/54.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  60
+ ],
+ [
+  "unbounded-reactive-fan-out/55.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  55,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  94
+ ],
+ [
+  "unbounded-reactive-fan-out/56.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  45,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  63
+ ],
+ [
+  "unbounded-reactive-fan-out/57.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  80
+ ],
+ [
+  "unbounded-reactive-fan-out/58.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  46,
+  "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  65
+ ],
+ [
+  "unbounded-reactive-fan-out/59.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/60.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/61.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-reactive-fan-out/62.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`forkJoin` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Bound it with `from(items).pipe(mergeMap((item, index) => load(item).pipe(last(), map((value) => [index, value])), 8), toArray())` and sort the pairs by index to keep the input order. That form differs from `forkJoin`: an empty collection emits `[]` where `forkJoin([])` completes without a value, and a source that emits nothing errors in `last()` where `forkJoin` completes without a value. Or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  43
+ ],
+ [
+  "unbounded-reactive-fan-out/63.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  1,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  43
+ ],
+ [
+  "unbounded-reactive-fan-out/64.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  49,
+  "`forkJoin` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Bound it with `from(items).pipe(mergeMap((item, index) => load(item).pipe(last(), map((value) => [index, value])), 8), toArray())` and sort the pairs by index to keep the input order. That form differs from `forkJoin`: an empty collection emits `[]` where `forkJoin([])` completes without a value, and a source that emits nothing errors in `last()` where `forkJoin` completes without a value. Or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  64
+ ],
+ [
+  "unbounded-reactive-fan-out/65.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  22,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `batch.ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-reactive-fan-out/66.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  59
+ ],
+ [
+  "unbounded-reactive-fan-out/67.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  16,
+  "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+  2,
+  60
  ]
 ]

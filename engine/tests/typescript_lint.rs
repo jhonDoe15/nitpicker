@@ -27,7 +27,7 @@ fn testing_library_findings_match_the_plugin() {
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .arg("typescript-lint")
+        .args(["typescript-lint", "--format", "legacy"])
         .arg("--files")
         .arg(&list)
         .arg("--out")
@@ -70,9 +70,9 @@ fn testing_library(found: Vec<Row>) -> Vec<Row> {
 #[test]
 fn a_test_file_takes_its_utilities_from_the_helper_its_imports_reach() {
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("typescript-scope.json");
-    let found: Vec<Row> = serde_json::from_str(&engine_on_scope_fixtures(&["typescript-lint", "--testing-library-scope"])).expect("json");
+    let found: Vec<Row> = serde_json::from_str(&engine_on_scope_fixtures(&["typescript-lint", "--format", "legacy", "--testing-library-scope"])).expect("json");
     assert_eq!(sorted(testing_library(found)), rows(&expected));
-    let unscoped: Vec<Row> = testing_library(serde_json::from_str(&engine_on_scope_fixtures(&["typescript-lint"])).expect("json"));
+    let unscoped: Vec<Row> = testing_library(serde_json::from_str(&engine_on_scope_fixtures(&["typescript-lint", "--format", "legacy"])).expect("json"));
     assert_eq!(unscoped.len(), 1, "without the scope only the direct import counts");
 }
 
@@ -86,7 +86,7 @@ fn react_test_rules_report_what_the_eslint_rules_report() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-tests-{}.tsv", std::process::id()));
     let lines: Vec<String> = REACT_TESTS.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", REACT_TEST_RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", REACT_TEST_RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
@@ -99,7 +99,7 @@ fn own_render_rows(setting: Option<&str>) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-own-render-{}-{}.tsv", setting.is_some(), std::process::id()));
     let extra = setting.map(|value| format!("\ttesting-library/fallback-utils-module={value}")).unwrap_or_default();
     std::fs::write(&list, format!("{}\t{name}{extra}", project.join(name).display())).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--testing-library-scope"]).arg("--files").arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--testing-library-scope"]).arg("--files").arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     testing_library(serde_json::from_slice(&output.stdout).expect("json"))

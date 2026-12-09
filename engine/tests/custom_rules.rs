@@ -56,7 +56,7 @@ fn lint(rules: &str) -> Output {
         format!("custom/{name}")
     }).collect();
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
         .arg(&file)
         .current_dir(root)
         .output()

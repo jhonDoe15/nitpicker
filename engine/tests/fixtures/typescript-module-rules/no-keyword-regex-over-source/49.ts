@@ -1,0 +1,1 @@
+function f(sourceCode) { return /\bimport\b/.test(sourceCode); }

@@ -7,7 +7,7 @@ import {
   KOTLIN_LINE_LENGTH,
   KOTLIN_TRAILING_COMMAS,
   KOTLIN_WILDCARD_IMPORTS,
-} from '../../../conventions/kotlin-conventions.mts';
+} from '../../../catalog/conventions/kotlin-conventions.mts';
 
 type LayerFlags = { nitpickerFirst: boolean; always: boolean };
 export type Conventions = Readonly<Record<string, string | undefined>>;

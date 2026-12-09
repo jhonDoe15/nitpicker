@@ -1,0 +1,1 @@
+export function safe(texts: string[]) { try { return texts.map((text) => decodeURI(text)); } catch { return texts; } }

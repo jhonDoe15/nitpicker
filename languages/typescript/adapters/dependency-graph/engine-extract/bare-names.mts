@@ -117,6 +117,31 @@ function pluginLikeEngine(plugin: unknown, options: CruiseOptions, names: BareNa
   );
 }
 
+function isTsconfigPathsPlugin(plugin: unknown): boolean {
+  return plugin instanceof Object && plugin.constructor.name === RESOLVE_PLUGIN;
+}
+
+function plainFileOptions(options: CruiseOptions): boolean {
+  const mainFiles = listOf(options['mainFiles']);
+
+  return (
+    ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
+      (name) => Object.keys(fieldsOf(options[name])).length === 0,
+    ) &&
+    (options['mainFiles'] === undefined || isDeepStrictEqual(mainFiles, ['index'])) &&
+    (options['tsconfig'] === undefined || options['tsconfig'] === false) &&
+    options['byDependency'] === undefined &&
+    options['mainFields'] === undefined &&
+    options['descriptionFiles'] === undefined &&
+    !options['enforceExtension'] &&
+    !options['fullySpecified']
+  );
+}
+
+export function resolvesPlainFiles(options: CruiseOptions): boolean {
+  return plainFileOptions(options) && listOf(options['plugins']).every(isTsconfigPathsPlugin);
+}
+
 /** Whether enhanced-resolve, as these options configure it, looks bare names up the way the engine did. */
 export function bareLookupLikeEngine(
   options: CruiseOptions,

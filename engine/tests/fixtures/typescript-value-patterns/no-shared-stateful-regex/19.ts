@@ -1,0 +1,1 @@
+export function pick(text: string, kind: number) { const word = /\w+/g; switch (kind) { case 1: return word.test(text); default: return word.test(`${text}!`); } }

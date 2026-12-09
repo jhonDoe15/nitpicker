@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { POM } from '../../builds/pom-file.mts';
 
-export const POM = 'pom.xml';
+export { POM };
 const REPOSITORY = '<repository>';
 
 export function toolPath(directory: string, ...parts: readonly string[]): string {

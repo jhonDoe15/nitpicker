@@ -12,7 +12,7 @@ import {
 } from './maven-tests.mts';
 import { javaArgumentFile, runPit } from './pit/maven-pit.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { readPitMutators as untypedPitMutators } from '../builds/java-build.mts';
+import { readPitMutators as untypedPitMutators } from '../catalog/java-build.mts';
 import { pitTargets } from './module/pit-scope.mts';
 import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
 

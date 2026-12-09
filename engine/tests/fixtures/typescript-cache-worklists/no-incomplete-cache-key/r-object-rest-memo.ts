@@ -1,0 +1,7 @@
+declare const merge: any, x: any, f: any, k: any, logger: any, log: any, LOG: any, Logger: any;
+const cache = new Map();
+function build(base, table) {
+  const key = `${base}`; const hit = cache.get(key); if (hit) return hit;
+  const { ...v } = table;
+  const m = merge(v); cache.set(key, m); return m;
+}

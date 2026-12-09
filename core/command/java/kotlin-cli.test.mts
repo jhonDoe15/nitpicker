@@ -10,6 +10,9 @@ import {
   useGradleFixtures,
 } from './test-support/java-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const { kotlinRepository, run } = useGradleFixtures(nitpickerCli);
 

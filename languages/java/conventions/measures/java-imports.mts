@@ -1,11 +1,5 @@
+import { TEST_SET_NAMES, TEST_SET_SUFFIXES } from '../../catalog/conventions/convention-files.mts';
 const IMPORT = /^import\s+(static\s+)?[\w.$]+?(\.\*)?\s*;/gm;
-const TEST_SET_NAMES = new Set(['test', 'tests', 'testFixtures']);
-const TEST_SET_SUFFIXES = ['Test', 'Tests'];
-
-export const TEST_SOURCE_GLOB = `**/src/{${[
-  ...TEST_SET_NAMES,
-  ...TEST_SET_SUFFIXES.map((suffix) => `*${suffix}`),
-].join(',')}}/**/`;
 
 function isTestSet(segment = ''): boolean {
   return (

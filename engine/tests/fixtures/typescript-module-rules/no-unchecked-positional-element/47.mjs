@@ -1,0 +1,1 @@
+const f = (tree) => { const types = [tree.head, ...tree.children.map(({ children: [type] }) => type)]; return types.map((type) => keyOf(type)); };

@@ -145,8 +145,13 @@ fn emit(
             while next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) < offset {
                 next_line += 1;
             }
+            let mut lined = false;
             while !options.skip_debug && next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) == offset {
-                code.nodes.push(Node::Line { line: tables.lines[next_line].1, start: label });
+                let line = tables.lines[next_line].1;
+                lined |= line != 0;
+                if lined {
+                    code.nodes.push(Node::Line { line, start: label });
+                }
                 next_line += 1;
             }
         }

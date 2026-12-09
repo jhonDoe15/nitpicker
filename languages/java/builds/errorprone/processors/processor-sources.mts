@@ -35,34 +35,31 @@ export function contextFiles(head: readonly string[], sources: readonly string[]
 }
 
 /**
- * The environment that has the engine skip the processors' sources and, unless Lombok runs, compare each class with its
+ * The engine flags that have it skip the processors' sources and, unless Lombok runs, compare each class with its
  * class file. Lombok sets get no comparison: it would flag every member Lombok writes, which `--lombok --classes` models.
- * The prefix names the engine rule that reads it: `NP_EP` for Error Prone, `NP_SB` for SpotBugs.
+ * The tool names the engine rule that reads them.
  */
-export function processorEnvironment(
-  prefix: 'NP_EP' | 'NP_SB',
+export function processorArguments(
+  tool: 'errorprone' | 'spotbugs',
   facts: {
     readonly runs: boolean;
     readonly lombok: boolean;
     readonly ownClasses: readonly string[];
     readonly contextRoots: readonly string[];
   },
-): Readonly<Record<string, string>> {
+): string[] {
   if (!facts.runs) {
-    return {};
+    return [];
   }
-  const roots = { [`${prefix}_CONTEXT_ROOTS`]: facts.contextRoots.join(path.delimiter) };
+  const roots = [`--${tool}-context-roots`, facts.contextRoots.join(path.delimiter)];
   return facts.lombok
     ? roots
-    : { [`${prefix}_AUDIT_CLASSES`]: facts.ownClasses.join(path.delimiter), ...roots };
+    : [`--${tool}-audit-classes`, facts.ownClasses.join(path.delimiter), ...roots];
 }
 
-/** Error Prone's environment: the processors' sources the source set does not list are context, the rest is audited. */
-export function auditEnvironment(
-  head: readonly string[],
-  sources: readonly string[],
-): Readonly<Record<string, string>> {
-  return processorEnvironment('NP_EP', {
+/** Error Prone's flags: the processors' sources the source set does not list are context, the rest is audited. */
+export function auditArguments(head: readonly string[], sources: readonly string[]): string[] {
+  return processorArguments('errorprone', {
     runs: runsProcessors(head),
     lombok: runsLombok(head),
     ownClasses: ownClasses(head),

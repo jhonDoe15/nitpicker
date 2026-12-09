@@ -1,0 +1,1 @@
+for (const key of ["a", "b"]) { target[key] = target[key] + 1; }

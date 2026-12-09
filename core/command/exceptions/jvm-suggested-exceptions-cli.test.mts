@@ -8,6 +8,9 @@ import { useGradleFixtures, useMavenFixtures } from '../java/test-support/java-c
 import type { GradleFixtures, MavenFixtures } from '../java/test-support/java-cli-harness.mts';
 import type { PresetRun, RunNitpickerCli } from '../test-support/fixture-types.mts';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const EXCEPTION_ENTRY = /\{"rule":"[^"]+","paths":\[[^\]]+\],"reason":"\.\.\."\}/u;
 const TEST_SOURCE = { 'src/test/java/demo/ATest.java': 'package demo;\n\nfinal class ATest {}\n' };

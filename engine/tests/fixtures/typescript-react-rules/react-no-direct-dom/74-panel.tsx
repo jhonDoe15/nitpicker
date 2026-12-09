@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { ref.current?.ownerDocument.querySelector('.x')?.remove(); return <div />; }

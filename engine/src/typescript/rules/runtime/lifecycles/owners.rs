@@ -1,5 +1,6 @@
 //! Ported from `closeScope` of `scope/close-owners.mts`: the long-lived scope a field or a variable belongs to, when
 //! it has a close function.
+use crate::typescript::rules::runtime::catch_names::defs_of;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use super::close::{closers_of, unwrap_expression};
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
@@ -59,7 +60,7 @@ fn container_of<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Option<Nod
         return implicit_container(identifier, &name);
     };
     let (kind, block) = scopes.scope_of(variable)?;
-    let declared = scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Variable);
+    let declared = defs_of(scopes, variable).iter().all(|definition| definition.kind == DefKind::Variable);
     (declared && matches!(kind, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global)).then_some(block)
 }
 

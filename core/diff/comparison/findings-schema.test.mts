@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { parseAnalyzerReport, parseFinding } from './test-support/parsed-findings.mts';
 import { sampleFindings } from './test-support/sample-findings.mts';
+import { LABELS } from '../../labels/taxonomy.mts';
 import { compactMetricFindings as untypedCompactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
 
 const compactMetricFindings: (findings: readonly unknown[]) => readonly unknown[] =
@@ -315,7 +316,9 @@ describe('spec/findings.schema.json', () => {
     expect(parseFinding(finding)).toEqual(finding);
     expect(validate({ findings: [finding] })).toEqual([]);
     expect(() => parseFinding(unknown)).toThrow('has "reliable", which is no label');
-    expect(validate({ findings: [unknown] })).not.toEqual([]);
+    expect(validate({ findings: [unknown] })).toEqual([
+      `$.findings[0].labels[0] must be one of ${LABELS.join(', ')}`,
+    ]);
   });
 
   it('accepts a ratchet with growth advice and rejects an empty one', () => {

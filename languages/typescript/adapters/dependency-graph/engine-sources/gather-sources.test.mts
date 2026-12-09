@@ -5,15 +5,22 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
 import { scannableExtensions } from '../engine-extract/engine-hooks.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { type SourceOptions, engineSources } from './gather-sources.mts';
-
-type Gather = (inputs: readonly string[], options: SourceOptions) => string[];
 
 const hasEngine = findEngine(process.env) !== undefined;
 const gatherModule: unknown = await import(
   new URL('../extract/gather-initial-sources.mjs', import.meta.resolve('dependency-cruiser')).href
 );
-const gather = (gatherModule as { readonly default: Gather }).default;
+const gatherDefault = fieldOf(gatherModule, 'default');
+
+function gather(inputs: readonly string[], options: SourceOptions): string[] {
+  if (typeof gatherDefault !== 'function') {
+    throw new TypeError('gather-initial-sources has no default export');
+  }
+
+  return listOf(Reflect.apply(gatherDefault, undefined, [inputs, options])).map(String);
+}
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-sources-')));
 
 const FILES = [
@@ -62,8 +69,21 @@ const INPUTS: readonly (readonly string[])[] = [
 ];
 
 function engineGather(inputs: readonly string[], options: SourceOptions): string[] | undefined {
-  return engineSources(inputs, { baseDir: root, ...options }, scannableExtensions, process.env);
+  return engineSources(
+    {
+      fileAndDirectoryArray: inputs,
+      options: { baseDir: root, ...options },
+      extensions: scannableExtensions,
+    },
+    process.env,
+  );
 }
+
+const srcInputs = {
+  fileAndDirectoryArray: ['src'],
+  options: { baseDir: root },
+  extensions: scannableExtensions,
+};
 
 describe('engine source gathering', () => {
   for (const [name, options] of Object.entries(OPTIONS)) {
@@ -94,14 +114,14 @@ describe('engine source gathering', () => {
   it('stays out of the way when the switch is off', () => {
     const off = { ...process.env, [ENGINE_SWITCH]: 'off' };
 
-    expect(engineSources(['src'], { baseDir: root }, scannableExtensions, off)).toBeUndefined();
+    expect(engineSources(srcInputs, off)).toBeUndefined();
   });
 
   it('fails when the engine is required but missing', () => {
     const environment = { ...process.env, NITPICKER_ENGINE: 'off', [ENGINE_SWITCH]: 'required' };
 
-    expect(() =>
-      engineSources(['src'], { baseDir: root }, scannableExtensions, environment),
-    ).toThrow(/required, but there is no engine binary/u);
+    expect(() => engineSources(srcInputs, environment)).toThrow(
+      /required, but there is no engine binary/u,
+    );
   });
 });

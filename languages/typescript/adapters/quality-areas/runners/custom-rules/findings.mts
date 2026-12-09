@@ -6,10 +6,15 @@ import type { Finding } from '../../../static-checks/shared.mts';
 import type { RuleHeader } from './rule-list.mts';
 
 export const CUSTOM_PREFIX = 'custom/';
+const IDENTITY_HASH_LENGTH = 16;
+const LINE_BREAKS = /\r\n|\r|\n/u;
 
-/** The code a row reports, from its start to its end; engine columns count UTF-16 units, as JavaScript strings do. */
+/** The note for a file the custom rules did not read, or that one rule could not run on. */
+export const FILE_NOT_READ_RULE = 'custom-rules/file-not-read';
+const UNREAD_RULES = new Set(['!parse', '!types']);
+
 function reportedText(lines: readonly string[], row: EngineFinding): string {
-  const end = row.end ?? { line: row.line, column: row.column };
+  const end = row.end ?? { line: row.line, column: (lines[row.line - 1] ?? '').length + 1 };
   if (end.line === row.line) {
     return (lines[row.line - 1] ?? '').slice(row.column - 1, end.column - 1);
   }
@@ -19,10 +24,9 @@ function reportedText(lines: readonly string[], row: EngineFinding): string {
   return [first, ...middle, last].join('\n');
 }
 
-/** The finding's identity leaves its line out, so code moving inside the file keeps it: the reported code's hash. */
 function identityOf(lines: readonly string[], row: EngineFinding): string {
   const code = reportedText(lines, row).split(/\s+/u).filter(Boolean).join(' ');
-  return `code:${createHash('sha256').update(code).digest('hex').slice(0, 16)}`;
+  return `code:${createHash('sha256').update(code).digest('hex').slice(0, IDENTITY_HASH_LENGTH)}`;
 }
 
 function byPosition(left: EngineFinding, right: EngineFinding): number {
@@ -31,7 +35,63 @@ function byPosition(left: EngineFinding, right: EngineFinding): number {
   );
 }
 
-/** The engine's rows as findings of the analyzer: one per row of a known rule, `warning` rules report-only. */
+type FileLines = (file: string) => readonly string[];
+
+function fileLines(root: string): FileLines {
+  const texts = new Map<string, readonly string[]>();
+  return function linesOf(file: string): readonly string[] {
+    const known = texts.get(file);
+    if (known !== undefined) {
+      return known;
+    }
+    const full = path.resolve(root, file);
+    if (!full.startsWith(path.resolve(root) + path.sep)) {
+      throw new Error(`the engine reported ${file}, which is outside the project ${root}`);
+    }
+    const lines = readFileSync(full, 'utf8').split(LINE_BREAKS);
+    texts.set(file, lines);
+    return lines;
+  };
+}
+
+function occurrences(): (row: EngineFinding, identity: string) => string {
+  const seen = new Map<string, number>();
+  return function occurrence(row: EngineFinding, identity: string): string {
+    const key = `${row.rule}\n${row.file}\n${identity}`;
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    return count === 0 ? identity : `${identity}#${String(count)}`;
+  };
+}
+
+function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefined {
+  const rule = row.rule.startsWith(`!${CUSTOM_PREFIX}`) ? row.rule.slice(1) : undefined;
+  if (rule === undefined && !UNREAD_RULES.has(row.rule)) {
+    return undefined;
+  }
+  const what =
+    rule === undefined
+      ? 'The custom rules did not run on this file'
+      : `${rule} did not run on this file`;
+  return {
+    tool: analyzerName,
+    rule: FILE_NOT_READ_RULE,
+    path: row.file,
+    identity: `${FILE_NOT_READ_RULE}:${rule ?? 'all'}`,
+    message: `${what} (${row.message}); the other files were checked.`,
+    classification: 'descriptive',
+  };
+}
+
+function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): Finding[] {
+  const notes = rows.flatMap((row) => unreadNote(analyzerName, row) ?? []);
+  return [...new Map(notes.map((note) => [`${note.path}\n${note.identity}`, note])).values()];
+}
+
+/**
+ * The engine's rows as findings of the analyzer: one per row of a known rule, `warning` rules report-only, and a
+ * report-only note per file a rule could not read.
+ */
 export function customFindings(
   analyzerName: string,
   {
@@ -41,24 +101,9 @@ export function customFindings(
   }: { root: string; rows: readonly EngineFinding[]; rules: readonly RuleHeader[] },
 ): Finding[] {
   const byId = new Map(rules.map((rule) => [`${CUSTOM_PREFIX}${rule.id}`, rule]));
-  const texts = new Map<string, readonly string[]>();
-  const linesOf = (file: string): readonly string[] => {
-    const known = texts.get(file);
-    if (known !== undefined) {
-      return known;
-    }
-    const lines = readFileSync(path.join(root, file), 'utf8').split('\n');
-    texts.set(file, lines);
-    return lines;
-  };
-  const seen = new Map<string, number>();
-  const occurrence = (row: EngineFinding, identity: string): string => {
-    const key = `${row.rule}\n${row.file}\n${identity}`;
-    const count = seen.get(key) ?? 0;
-    seen.set(key, count + 1);
-    return count === 0 ? identity : `${identity}#${String(count)}`;
-  };
-  return [...rows].sort(byPosition).flatMap((row) => {
+  const linesOf = fileLines(root);
+  const occurrence = occurrences();
+  const found = [...rows].sort(byPosition).flatMap((row) => {
     const rule = byId.get(row.rule);
     if (rule === undefined) {
       return [];
@@ -78,4 +123,5 @@ export function customFindings(
     };
     return rule.labels.length === 0 ? [finding] : [{ ...finding, labels: [...rule.labels] }];
   });
+  return [...found, ...unreadNotes(analyzerName, rows)];
 }

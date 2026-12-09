@@ -196,7 +196,7 @@ impl Known {
     pub fn settle(&self, index: &TypeIndex, out: &mut Vec<Finding>) {
         let facts = self.facts.lock().expect("facts");
         let calls = self.calls.lock().expect("calls");
-        if let Ok(path) = std::env::var("NP_SB_CALLS") {
+        if let Some(path) = crate::engine::settings::debug_value("spotbugs-calls") {
             let mut lines: Vec<String> = calls.iter().flat_map(|(class, callees)| callees.iter().map(move |callee| format!("{class}\t{callee}"))).collect();
             lines.sort();
             if let Err(error) = std::fs::write(&path, lines.join("\n")) {

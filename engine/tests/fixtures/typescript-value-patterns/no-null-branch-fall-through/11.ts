@@ -1,0 +1,1 @@
+function f(x) { for (const a of items) { if (x == null) { log("none"); continue; } use(x.name); } }

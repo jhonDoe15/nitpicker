@@ -1,14 +1,20 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { type BareNames, bareLookupLikeEngine, bareNamesFor } from './bare-names.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import {
+  type BareNames,
+  bareLookupLikeEngine,
+  bareNamesFor,
+  resolvesPlainFiles,
+} from './bare-names.mts';
 import {
   type EngineExtraction,
   type ExtractedDependency,
   type KeptDependency,
   engineExtraction,
 } from './engine-dependencies.mts';
+import { transpileProfile } from './transpile/transpile-profile.mts';
 
 type CruiseOptions = Record<string, unknown>;
 type Gather = (fileAndDirectoryArray: unknown, options: CruiseOptions) => string[];
@@ -16,20 +22,6 @@ type Extract = (options: CruiseOptions, fileName: string, transpileOptions: unkn
 
 const ENGINE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs']);
 const MODULE_SYSTEMS = ['es6', 'cjs', 'tsd', 'amd'];
-const ES_NEXT_MODULE = 99;
-
-const ELISION_OPTIONS = [
-  'jsx',
-  'jsxFactory',
-  'jsxFragmentFactory',
-  'reactNamespace',
-  'verbatimModuleSyntax',
-  'preserveValueImports',
-  'importsNotUsedAsValues',
-  'experimentalDecorators',
-  'emitDecoratorMetadata',
-];
-
 const extractionMetadata = pathToFileURL(
   path.resolve(
     path.dirname(fileURLToPath(import.meta.resolve('dependency-cruiser'))),
@@ -44,7 +36,9 @@ function stringExtensions(value: unknown): string[] {
 }
 
 export const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
-const extracted = new Map<string, EngineExtraction>();
+type Remembered = { readonly extraction: EngineExtraction; readonly profile: string | undefined };
+
+const extracted = new Map<string, Remembered>();
 const resolvedByDirectory = new Map<string, string>();
 const missingByDirectory = new Set<string>();
 
@@ -52,8 +46,6 @@ const resolution: { extensions: readonly string[]; bare: BareNames | undefined }
   extensions: scannableExtensions,
   bare: undefined,
 };
-
-const RESOLVE_PLUGIN = 'TsconfigPathsPlugin';
 
 function isEngineFile(fileName: string): boolean {
   return ENGINE_EXTENSIONS.has(path.extname(fileName)) && !/\.d\.[mc]?ts$/u.test(fileName);
@@ -70,42 +62,10 @@ export function readsLikeEngine(options: CruiseOptions): boolean {
   );
 }
 
-export function transpilesLikeEngine(transpileOptions: unknown): boolean {
-  const babel = fieldOf(transpileOptions, 'babelConfig');
-  const compilerOptions = fieldOf(fieldOf(transpileOptions, 'tsConfig'), 'options');
-
-  return (
-    Object.keys(fieldsOf(babel)).length === 0 &&
-    fieldOf(compilerOptions, 'module') === ES_NEXT_MODULE &&
-    ELISION_OPTIONS.every((option) => fieldOf(compilerOptions, option) === undefined)
-  );
-}
-
 function resolveExtensionsOf(options: CruiseOptions): readonly string[] {
   const configured = listOf(fieldOf(options['enhancedResolveOptions'], 'extensions'));
 
   return configured.length > 0 ? stringExtensions(configured) : scannableExtensions;
-}
-
-function isTsconfigPathsPlugin(plugin: unknown): boolean {
-  return plugin instanceof Object && plugin.constructor.name === RESOLVE_PLUGIN;
-}
-
-function resolvesPlainFiles(options: CruiseOptions): boolean {
-  const mainFiles = listOf(options['mainFiles']);
-
-  return (
-    ['alias', 'aliasFields', 'extensionAlias', 'restrictions'].every(
-      (name) => Object.keys(fieldsOf(options[name])).length === 0,
-    ) &&
-    (options['mainFiles'] === undefined || isDeepStrictEqual(mainFiles, ['index'])) &&
-    (options['tsconfig'] === undefined || options['tsconfig'] === false) &&
-    options['byDependency'] === undefined &&
-    options['mainFields'] === undefined &&
-    options['descriptionFiles'] === undefined &&
-    !options['enforceExtension'] &&
-    !options['fullySpecified']
-  );
 }
 
 function isRelative(moduleName: string): boolean {
@@ -119,8 +79,7 @@ export function resolvesLikeEngine(options: CruiseOptions, cachingContext: unkno
     (cachingContext === undefined || cachingContext === 'cruise') &&
     options['symlinks'] === false &&
     isDeepStrictEqual(options['extensions'], resolution.extensions) &&
-    resolvesPlainFiles(options) &&
-    listOf(options['plugins']).every(isTsconfigPathsPlugin)
+    resolvesPlainFiles(options)
   );
 }
 
@@ -141,6 +100,7 @@ export type EngineQuestion = {
 };
 
 export function engineAnswer(question: EngineQuestion): EngineAnswer {
+  extractPending(undefined);
   const { moduleName, fileDirectory, resolveOptions, cachingContext } = question;
 
   const usable =
@@ -183,10 +143,10 @@ export function withEngineResolve(resolve: Resolve): Resolve {
 
 function rememberExtraction(
   file: string,
-  extraction: EngineExtraction,
+  { extraction, profile }: Remembered,
   baseDirectory: string,
 ): void {
-  extracted.set(file, extraction);
+  extracted.set(file, { extraction, profile });
   const directory = path.dirname(path.resolve(baseDirectory, file));
 
   for (const [specifier, resolved] of extraction.resolved) {
@@ -204,20 +164,27 @@ function baseDirectoryOf(options: CruiseOptions): string {
   return typeof baseDir === 'string' ? baseDir : process.cwd();
 }
 
+export type EngineBatch = {
+  readonly sources: readonly string[];
+  readonly options: CruiseOptions;
+  readonly transpileOptions?: unknown;
+};
+
 export function extractWithEngine(
-  sources: readonly string[],
-  options: CruiseOptions,
+  { sources, options, transpileOptions }: EngineBatch,
   extract: typeof engineExtraction = engineExtraction,
 ): void {
   const baseDirectory = baseDirectoryOf(options);
   const extensions = resolveExtensionsOf(options);
   const bare = bareNamesFor(options);
+  const profile = transpileOptions === undefined ? '' : transpileProfile(transpileOptions);
 
   const found = extract(
     {
       baseDirectory,
       files: sources.filter((file) => isEngineFile(file) && !extracted.has(file)),
       extensions,
+      transpile: profile ?? '',
       ...(bare === undefined ? {} : { paths: bare.entries }),
     },
     process.env,
@@ -227,11 +194,26 @@ export function extractWithEngine(
   resolution.bare = bare;
 
   for (const [file, extraction] of found) {
-    rememberExtraction(file, extraction, baseDirectory);
+    rememberExtraction(file, { extraction, profile }, baseDirectory);
+  }
+}
+
+const pending: { batch: EngineBatch | undefined; extract: typeof engineExtraction } = {
+  batch: undefined,
+  extract: engineExtraction,
+};
+
+function extractPending(transpileOptions: unknown): void {
+  const { batch, extract } = pending;
+  pending.batch = undefined;
+
+  if (batch !== undefined) {
+    extractWithEngine({ ...batch, transpileOptions }, extract);
   }
 }
 
 export function forgetEngineExtraction(): void {
+  pending.batch = undefined;
   extracted.clear();
   resolvedByDirectory.clear();
   missingByDirectory.clear();
@@ -246,7 +228,8 @@ export function withEngineSources(
     forgetEngineExtraction();
 
     if (readsLikeEngine(options)) {
-      extractWithEngine(sources, options, extract);
+      pending.batch = { sources, options };
+      pending.extract = extract;
     }
 
     return sources;
@@ -258,10 +241,15 @@ export function engineFile(
   fileName: string,
   transpileOptions: unknown,
 ): EngineExtraction | undefined {
+  extractPending(transpileOptions);
   const found = extracted.get(fileName);
+  const profile = transpileProfile(transpileOptions);
 
-  return found !== undefined && readsLikeEngine(options) && transpilesLikeEngine(transpileOptions)
-    ? found
+  return found !== undefined &&
+    readsLikeEngine(options) &&
+    profile !== undefined &&
+    found.profile === profile
+    ? found.extraction
     : undefined;
 }
 

@@ -8,9 +8,20 @@
 //! models: doc comments Lombok strips on fields it writes accessors from, the null checks of `@NonNull` parameters
 //! and the initializers `@Builder.Default` moves. `expected/errorprone-lombok-modelled.json` holds the rows of
 //! Error Prone 2.50.0 with Lombok 1.18.46 there, for the checks the engine ports, without findings inside or sharing a
-//! position with generated code; `shop/jdk` configures `@NonNull` to call `Objects.requireNonNull`, which is not modelled.
+//! position with generated code. `Locals` declares `val` locals with modifiers and annotations; the folders below `shop`
+//! configure the other kinds of `@NonNull` check, with varargs and record components; the files that still have a
+//! `_LombokRewrite` row (a type-use `@NonNull`, a record writing its canonical constructor, a written
+//! `com.google.common.base.Preconditions`) go to Error Prone and are not compared.
+//! `fixtures/errorprone-lombok-nullaway` (with `errorprone-lombok-nullaway-classes`) runs NullAway on classes whose
+//! accessors, builders and constructors Lombok wrote: `expected/errorprone-lombok-nullaway.json` holds the rows of
+//! Error Prone 2.50.0 and NullAway 0.14.2 with Lombok 1.18.46 (`StringConcatToTextBlock` crashes on Lombok's
+//! `@NonNull` checks and was switched off, as Java runs do), without findings sharing a position with generated code.
+//! NullAway's findings at a constructor Lombok wrote stay, as in Java runs: they sit on the annotation that asked for it.
 //! `fixtures/errorprone-lombok-rewrites` uses each Lombok feature that rewrites written code in a way the engine does
 //! not model: the engine lists those places as `_LombokRewrite` rows, so a run leaves the file to Error Prone.
+//! `fixtures/errorprone-lombok-crashes` holds the code Lombok writes that Error Prone 2.50.0 crashes on with Lombok
+//! 1.18.46 (checked one file at a time): `_Crash` rows name the check per file, so a run leaves it to Error Prone.
+//! The other tests leave `_Crash` rows out.
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -31,19 +42,24 @@ fn expected(name: &str) -> BTreeMap<Row, usize> {
 }
 
 const LOMBOK_REWRITE: &str = "_LombokRewrite";
+const CRASH: &str = "_Crash";
 
 fn engine_rows() -> BTreeMap<Row, usize> {
     rows_of("errorprone-lombok", false).into_iter().filter(|(row, _)| row.1 != LOMBOK_REWRITE).collect()
 }
 
 fn rows_of(fixture: &str, with_classes: bool) -> BTreeMap<Row, usize> {
+    rows_with(fixture, with_classes, &[])
+}
+
+fn rows_with(fixture: &str, with_classes: bool, variables: &[(&str, &str)]) -> BTreeMap<Row, usize> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join(fixture);
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out);
+    command.arg(&source).args(["--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).envs(variables.iter().copied());
     if with_classes {
         command.arg("--classes").arg(fixtures.join(format!("{fixture}-classes")));
     }
@@ -52,7 +68,8 @@ fn rows_of(fixture: &str, with_classes: bool) -> BTreeMap<Row, usize> {
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
-    counted(report["findings"].as_array().expect("findings").iter().map(|finding| {
+    let findings = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] != CRASH);
+    counted(findings.map(|finding| {
         let file = finding["file"].as_str().expect("file");
         (
             file.strip_prefix(&prefix).unwrap_or(file).to_string(),
@@ -81,9 +98,8 @@ fn nothing_is_reported_where_only_lombok_generated_code_sits() {
 
 #[test]
 fn error_prone_checks_see_the_members_lombok_wrote_into_the_class_files() {
-    let found: BTreeMap<Row, usize> = rows_of("errorprone-lombok-members", true).into_iter().filter(|(row, _)| row.1 != "NullAway").collect();
-    let wanted: BTreeMap<Row, usize> = expected("errorprone-lombok-members").into_iter().filter(|(row, _)| row.1 != "NullAway").collect();
-    assert_eq!(found, wanted);
+    let found = rows_with("errorprone-lombok-members", true, &[("NP_NULLAWAY_PACKAGES", "crew")]);
+    assert_eq!(found, expected("errorprone-lombok-members"));
 }
 
 #[test]
@@ -131,7 +147,6 @@ fn every_place_lombok_rewrites_written_code_the_engine_does_not_model_is_listed(
         (29, 5, "Cleanup"),
         (33, 3, "Synchronized"),
         (38, 3, "Locked"),
-        (44, 5, "val"),
         (45, 5, "Helper"),
     ];
     let on_demand = [(7, 1, "onX"), (15, 3, "Locked")];
@@ -167,15 +182,69 @@ fn without_lombok_nothing_is_listed_as_rewritten() {
 #[test]
 fn error_prone_checks_see_the_rewrites_the_engine_models() {
     let found = rows_of("errorprone-lombok-modelled", true);
-    let compared: BTreeMap<Row, usize> = found.iter().filter(|(row, _)| row.1 != LOMBOK_REWRITE && row.1 != "NullAway" && !row.0.starts_with("shop/jdk/")).map(|(row, count)| (row.clone(), *count)).collect();
+    let listed: Vec<(&str, u64, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2, row.3)).collect();
+    assert_eq!(listed, [("shop/guava/Qualified.java", 6, 32), ("shop/nullpointerexception/Checks.java", 21, 34), ("shop/nullpointerexception/Checks.java", 45, 23)]);
+    let handed = |row: &Row| listed.iter().any(|(file, _, _)| *file == row.0);
+    let compared: BTreeMap<Row, usize> = found.iter().filter(|(row, _)| row.1 != "NullAway" && !handed(row)).map(|(row, count)| (row.clone(), *count)).collect();
     assert_eq!(compared, expected("errorprone-lombok-modelled"));
-    let listed: Vec<&Row> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).collect();
-    assert_eq!(listed, [&("shop/jdk/Ticket.java".to_string(), LOMBOK_REWRITE.to_string(), 6, 30)]);
 }
 
 #[test]
 fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
     let found = rows_of("errorprone-lombok-modelled", false);
     let listed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == LOMBOK_REWRITE).map(|row| (row.0.as_str(), row.2)).collect();
-    assert_eq!(listed, [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/jdk/Ticket.java", 6)]);
+    let wanted = [("shop/Order.java", 18), ("shop/Order.java", 27), ("shop/Single.java", 17), ("shop/Single.java", 25), ("shop/guava/Qualified.java", 6)];
+    assert_eq!(listed, [&wanted[..], &[("shop/nullpointerexception/Checks.java", 21), ("shop/nullpointerexception/Checks.java", 45)]].concat());
+}
+
+#[test]
+fn null_away_reads_the_accessors_and_constructors_lombok_wrote() {
+    let found = rows_with("errorprone-lombok-nullaway", true, &[("NP_NULLAWAY_PACKAGES", "shop")]);
+    let compared: BTreeMap<Row, usize> = found.into_iter().filter(|(row, _)| row.1 != "StringConcatToTextBlock").collect();
+    assert_eq!(compared, expected("errorprone-lombok-nullaway"));
+}
+
+fn crash_rows(variables: &[&str]) -> Vec<(String, String)> {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-lombok-crashes");
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-lombok-crashes-{}-{}.json", std::process::id(), variables.len()));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&fixture)
+        .args(["--rules", "_ErrorProne", "--lombok", "--out"])
+        .arg(&out)
+        .args(variables)
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let prefix = format!("{}/", fixture.display());
+    let findings = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == CRASH);
+    let mut rows: Vec<(String, String)> = findings
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), finding["message"].as_str().expect("message").to_string())
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[test]
+fn every_file_error_prone_crashes_on_is_listed_with_the_check() {
+    let row = |file: &str, check: &str| (file.to_string(), check.to_string());
+    let crashes = [
+        row("shop/Bare.java", "AnnotationPosition"),
+        row("shop/Checked.java", "StringConcatToTextBlock"),
+        row("shop/Point.java", "StringConcatToTextBlock"),
+        row("shop/Qualified.java", "UnnecessarilyFullyQualified"),
+        row("shop/quiet/Loud.java", "StringConcatToTextBlock"),
+    ];
+    assert_eq!(crash_rows(&[]), crashes);
+}
+
+#[test]
+fn before_text_blocks_only_the_val_crash_is_listed() {
+    let row = |file: &str, check: &str| (file.to_string(), check.to_string());
+    let crashes = [row("shop/Bare.java", "AnnotationPosition"), row("shop/Qualified.java", "UnnecessarilyFullyQualified")];
+    assert_eq!(crash_rows(&["--release", "11"]), crashes);
 }

@@ -1,5 +1,6 @@
 //! `no-unclosed-file-descriptor`: a file descriptor or `FileHandle` from an open call that is dropped or never
 //! closed. Ported from `no-unclosed-file-descriptor.mts`.
+use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use super::calls::{descriptor_bindings, descriptor_use, handle_use, is_file_handle_open, is_open_sync, DescriptorBindings, Use};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::Scopes;
@@ -10,9 +11,8 @@ const RULE: &str = "no-unclosed-file-descriptor";
 const FORM: &str = " An exception fits only a descriptor that must stay open for the life of the process.";
 
 fn never_closed(scopes: &Scopes, declarator: Node, check: impl Fn(Node) -> Use) -> bool {
-    let Some(variable) = declarator.node("id").and_then(|id| scopes.variable_named(id)) else { return false };
-    let kinds: Vec<Use> = scopes
-        .references_with_types(variable)
+    let Some(variable) = declarator.node("id").and_then(|id| declared_symbol(scopes, id)) else { return false };
+    let kinds: Vec<Use> = keep_references(scopes, variable, scopes.references_with_types(variable))
         .iter()
         .map(|reference| reference.identifier)
         .filter(|identifier| !identifier.parent().is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(*identifier)))

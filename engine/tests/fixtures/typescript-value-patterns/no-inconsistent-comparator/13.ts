@@ -1,0 +1,1 @@
+items.sort((a, b) => { log(a); });

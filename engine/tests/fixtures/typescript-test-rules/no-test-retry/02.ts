@@ -1,0 +1,34 @@
+import { test, vi as v, describe as d } from 'vitest';
+import * as ns from 'vitest';
+v.setConfig({ retry: 2 });
+ns.vi.setConfig({ retry: 2 });
+d('x', { retry: 1 }, () => {});
+vi.setConfig({ retry: 2 });
+test.describe.configure({ retries: 2 });
+test.describe.serial.configure({ retries: 2 });
+test.describe.parallel.configure({ retries: 2, mode: 'x' });
+test.describe.default.configure({ retries: 2 });
+test.describe.configure({ retries: 0 });
+test.describe['configure']({ retries: 2 });
+test['describe'].configure({ retries: 2 });
+test.describe.configure({ retries: 2 }, 1);
+test.describe.configure();
+vi.setConfig();
+vi['setConfig']({ retry: 4 });
+vi?.setConfig({ retry: 4 });
+vi.setConfig?.({ retry: 4 });
+(vi).setConfig({ retry: 4 });
+foo(vi.setConfig)({ retry: 3 });
+jest.retryTimes(3);
+jest.retryTimes(0);
+jest.retryTimes(3, { logErrorsBeforeRetry: true });
+{ jest.retryTimes(1) }
+const x = jest.retryTimes(2);
+foo(jest.retryTimes(2));
+jest.retryTimes(2), 4;
+if (a) jest.retryTimes(2);
+jest.retryTimes(retryCount);
+jest.retryTimes(...args);
+jest.retryTimes(1 * 3);
+jest.retryTimes(1 /* c */);
+jest.retryTimes(1); // trailing

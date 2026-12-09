@@ -1,3 +1,4 @@
+use crate::typescript::rules::runtime::catch_names::defs_of;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -14,8 +15,8 @@ fn is_library(source: &str) -> bool {
     lodash || toolkit || matches!(source, "throttle-debounce" | "just-debounce-it" | "just-throttle" | "underscore")
 }
 
-fn definitions_of<'v>(scopes: &Scopes<'_, 'v>, at: Node, name: &str) -> Vec<crate::typescript::rules::support::scope::Def<'v>> {
-    scopes.variable_by_name(name, at.start()).map(|variable| scopes.defs(variable)).unwrap_or_default()
+fn definitions_of<'v>(scopes: &Scopes<'_, 'v>, at: Node<'v>, name: &str) -> Vec<crate::typescript::rules::support::scope::Def<'v>> {
+    scopes.variable_by_name(name, at.start()).map(|variable| defs_of(scopes, variable)).unwrap_or_default()
 }
 
 fn from_library(definition: &crate::typescript::rules::support::scope::Def) -> bool {

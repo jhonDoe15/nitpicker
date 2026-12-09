@@ -1,0 +1,1 @@
+function insert(list, index, item) { if (index > list.length) { throw new RangeError("x"); } list.splice(index, 0, item); }

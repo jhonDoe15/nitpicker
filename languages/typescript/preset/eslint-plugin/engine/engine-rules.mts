@@ -3,6 +3,7 @@ import { loggerShapesFact } from './library-facts/logger-shapes-fact.mts';
 import { validationPhraseFact } from './library-facts/validation-phrase-fact.mts';
 import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
 import { MODULE_ENGINE_RULES } from './module-rules/module-rule-facts.mts';
+import { REACT_ENGINE_RULES } from './react-rules/react-engine-rules.mts';
 import { RUNTIME_ENGINE_RULES } from './runtime-rules.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';
@@ -87,6 +88,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-directory-passing-existence-check', {}],
   ['no-double-decode', {}],
   ['no-dropped-delegate-result', TYPED],
+  ['no-dataloader-batch-mismatch', {}],
   ['no-dynamic-import-of-path', {}],
   ['no-eager-relation', {}],
   ['no-error-response-without-status', {}],
@@ -174,6 +176,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ],
   ['no-switched-off-tests', {}],
   ['no-unhandled-void-promise', { needs: 'types', facts: jsonFacts('runners') }],
+  ['no-unindexed-foreign-key', {}],
   ['no-unfiltered-soft-delete-read', { facts: jsonFacts('orms', 'filters') }],
   ['no-unguarded-json-parse', {}],
   ['no-unguarded-recursion-entry', {}],
@@ -279,6 +282,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ...VALUE_ENGINE_RULES,
   ...MODULE_ENGINE_RULES,
   ...RUNTIME_ENGINE_RULES,
+  ...REACT_ENGINE_RULES,
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';

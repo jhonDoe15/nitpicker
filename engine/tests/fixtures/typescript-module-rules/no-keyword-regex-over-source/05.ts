@@ -1,0 +1,1 @@
+function f(source) { const tokens = tokenize(source); return source.match(/\bcase\b/g); }

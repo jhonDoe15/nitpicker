@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+const timeout = rejectAfter(10); export const run = () => Promise.race([sendPayment(), timeout]);

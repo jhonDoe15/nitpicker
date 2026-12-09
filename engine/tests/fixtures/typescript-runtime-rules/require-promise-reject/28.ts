@@ -1,0 +1,1 @@
+export function grouped(items) { return new Promise((resolve) => { const groups = groupBy(items, (item) => item.kind); resolve(groups); }); }

@@ -1,7 +1,8 @@
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
-import { configureJavaAnalyzer, validateJavaConfig } from '../java-policy.mts';
+import { configureJavaAnalyzer } from '../java-policy.mts';
+import { validateJavaConfig } from '../../catalog/java-config.mts';
 import { parseJavaRunnerArguments } from '../java-policy.mts';
 
 const ALLOW = [{ contains: 'deprecated driver', paths: ['src/test/**'], reason: 'vendor' }];

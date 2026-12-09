@@ -11,6 +11,9 @@ import {
 } from '../test-support/report-readers.mts';
 import type { PresetRun } from '../test-support/fixture-types.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { callsLog, pythonRepository, run } = usePythonFixtures(nitpickerCli);
 

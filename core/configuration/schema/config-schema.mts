@@ -1,7 +1,7 @@
 import { SCHEMA_KEY, THRESHOLD_KEYS, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
 import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
-import { GRADLE_PRESETS } from '../../../languages/java/adapters/gradle-presets.mts';
-import { NATIVE_LINE_LENGTH } from '../../../languages/java/adapters/java-policy.mts';
+import { GRADLE_PRESETS } from '../../../languages/java/catalog/gradle-presets.mts';
+import { NATIVE_LINE_LENGTH } from '../../../languages/java/catalog/java-config.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { KEYS, NITPICKER_RULES, SUPPORTED_PRESETS } from '../validate.mts';
 import { HEAD_NAMES } from '../project-checks/project-config.mts';
@@ -70,7 +70,7 @@ const TOP_LEVEL: SchemaTable = {
   customRules: {
     description:
       'Rule files (YAML or JSON) or folders of them, inside the project, run with the ones in ' +
-      '.nitpicker/rules/. TypeScript and JavaScript presets.',
+      '.nitpicker/rules/. TypeScript, JavaScript and Java presets.',
     type: 'array',
     minItems: 1,
     items: projectPath,

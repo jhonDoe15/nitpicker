@@ -9,6 +9,7 @@ import {
   fallbackLines,
   readEngineFindings,
   type Trace,
+  traceArguments,
   traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
@@ -215,6 +216,7 @@ function engineArguments(
       ...scope,
       ...endToEnd,
       ...types,
+      ...traceArguments(pass.environment),
       '--out',
       out,
     ],

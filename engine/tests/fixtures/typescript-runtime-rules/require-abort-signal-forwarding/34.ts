@@ -1,0 +1,1 @@
+const f = async ({ signal }) => { for (;;) { await run(); } };

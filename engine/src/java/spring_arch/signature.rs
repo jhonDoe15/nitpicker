@@ -4,7 +4,8 @@
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum JType {
     Primitive(char),
-    /// A class type with the type arguments of its last segment (`Outer<A>.Inner<B>` keeps `B`).
+    /// A class type with the type arguments of its last segment (`Outer<A>.Inner<B>` keeps `B`); inside type
+    /// arguments the inner segment is dropped, as ArchUnit reads it.
     Class(String, Vec<JType>),
     Variable(String),
     /// A wildcard argument: its upper and lower bounds as written (`?` has neither).
@@ -30,6 +31,8 @@ pub struct MethodSignature {
 struct Reader<'a> {
     text: &'a [u8],
     at: usize,
+    /// Inside type arguments ArchUnit drops an inner class segment (`Outer<A>.Inner<B>` reads as `Outer<A, B>`).
+    in_arguments: bool,
 }
 
 impl Reader<'_> {
@@ -70,9 +73,14 @@ impl Reader<'_> {
         let mut name = self.until(b"<;.").replace('/', ".");
         let mut arguments = self.arguments()?;
         while self.eat(b'.') {
-            name.push('$');
-            name.push_str(&self.until(b"<;."));
-            arguments = self.arguments()?;
+            let inner = self.until(b"<;.");
+            if self.in_arguments {
+                arguments.extend(self.arguments()?);
+            } else {
+                name.push('$');
+                name.push_str(&inner);
+                arguments = self.arguments()?;
+            }
         }
         self.eat(b';').then_some(JType::Class(name, arguments))
     }
@@ -82,6 +90,7 @@ impl Reader<'_> {
         if !self.eat(b'<') {
             return Some(arguments);
         }
+        let outer = std::mem::replace(&mut self.in_arguments, true);
         while !self.eat(b'>') {
             arguments.push(match self.peek()? {
                 b'*' => {
@@ -99,6 +108,7 @@ impl Reader<'_> {
                 _ => self.kind()?,
             });
         }
+        self.in_arguments = outer;
         Some(arguments)
     }
 
@@ -125,11 +135,11 @@ impl Reader<'_> {
 }
 
 pub fn field(text: &str) -> Option<JType> {
-    Reader { text: text.as_bytes(), at: 0 }.kind()
+    Reader { text: text.as_bytes(), at: 0, in_arguments: false }.kind()
 }
 
 pub fn class(text: &str) -> Option<ClassSignature> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0 };
+    let mut reader = Reader { text: text.as_bytes(), at: 0, in_arguments: false };
     let parameters = reader.parameters()?;
     let superclass = reader.kind()?;
     let mut interfaces = Vec::new();
@@ -141,7 +151,7 @@ pub fn class(text: &str) -> Option<ClassSignature> {
 
 /// A method descriptor or signature. A `throws` part after the return type is not read.
 pub fn method(text: &str) -> Option<MethodSignature> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0 };
+    let mut reader = Reader { text: text.as_bytes(), at: 0, in_arguments: false };
     let parameters = reader.parameters()?;
     if !reader.eat(b'(') {
         return None;
@@ -169,6 +179,9 @@ mod tests {
             ],
         );
         assert_eq!(found, expected);
+        let argument = field("Ljava/util/List<Lp/Outer<TT;>.Inner<Lp/B;>;>;").expect("type");
+        let outer = JType::Class("p.Outer".into(), vec![JType::Variable("T".into()), JType::Class("p.B".into(), vec![])]);
+        assert_eq!(argument, JType::Class("java.util.List".into(), vec![outer]));
     }
 
     #[test]

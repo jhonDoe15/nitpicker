@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isPlainObject, listOf } from '../../shared/values/readers.mts';
 
 type PluginArgsRow = {
   readonly plugin: string;
@@ -26,6 +28,7 @@ export type ScriptTable = {
 
 type KnipArgs = Readonly<Record<string, unknown>>;
 
+const DIGEST_LENGTH = 16;
 const MANAGERS = ['pnpm', 'yarn', 'bun', 'nub'];
 const SOURCES = [
   'binaries/bash-parser.js',
@@ -70,7 +73,7 @@ const SOURCES = [
 ];
 
 function digest(text: string): string {
-  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+  return createHash('sha256').update(text).digest('hex').slice(0, DIGEST_LENGTH);
 }
 
 function functionDigest(value: unknown): string | null {
@@ -121,7 +124,9 @@ const KNOWN_KEYS = new Set([
 function rowOf(plugin: string, args: KnipArgs): PluginArgsRow {
   const unknown = Object.keys(args).filter((key) => !KNOWN_KEYS.has(key));
   if (unknown.length > 0) {
-    throw new Error(`knip plugin ${plugin} has script args this table does not read: ${unknown.join(', ')}`);
+    throw new Error(
+      `knip plugin ${plugin} has script args this table does not read: ${unknown.join(', ')}`,
+    );
   }
   return {
     plugin,
@@ -138,26 +143,57 @@ function rowOf(plugin: string, args: KnipArgs): PluginArgsRow {
   };
 }
 
+function knipFile(distDir: string, relative: string): string {
+  const full = path.resolve(distDir, relative);
+  if (!full.startsWith(distDir + path.sep)) {
+    throw new Error(`${relative} is outside the knip package`);
+  }
+  return full;
+}
+
 function managerCommands(distDir: string, manager: string): string[] {
-  const source = readFileSync(path.join(distDir, 'binaries', 'resolvers', `${manager}.js`), 'utf8');
+  const source = readFileSync(knipFile(distDir, `binaries/resolvers/${manager}.js`), 'utf8');
   const list = /const commands = (?:new Set\()?\[([^\]]*)\]/.exec(source)?.[1] ?? '';
   return [...list.matchAll(/'([^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
+  const map = isPlainObject(loaded) ? loaded['pluginArgsMap'] : undefined;
+  if (!(map instanceof Map)) {
+    throw new Error('knip exports no pluginArgsMap');
+  }
+  const entries: Iterable<[unknown, unknown]> = map;
+  return [...entries].map(([binary, value]) => {
+    const [plugin, args] = listOf(value);
+    if (typeof binary !== 'string' || typeof plugin !== 'string' || !isPlainObject(args)) {
+      throw new Error(`knip has a malformed script args entry for ${String(binary)}`);
+    }
+    return [binary, plugin, args];
+  });
+}
+
+async function sourceDigests(distDir: string): Promise<Record<string, string>> {
+  const digests = await Promise.all(
+    SOURCES.map(async (file) => digest(await readFile(knipFile(distDir, file), 'utf8'))),
+  );
+  const table: Record<string, string> = {};
+  for (const [index, file] of SOURCES.entries()) {
+    table[file] = digests[index] ?? '';
+  }
+  return table;
 }
 
 export async function scriptTable(): Promise<ScriptTable> {
   const distDir = path.dirname(createRequire(import.meta.url).resolve('knip'));
   const pluginsModule = pathToFileURL(path.join(distDir, 'plugins.js')).href;
-  const loaded: { readonly pluginArgsMap: ReadonlyMap<string, readonly [string, KnipArgs]> } = await import(
-    pluginsModule
-  );
+  const loaded: unknown = await import(pluginsModule);
   const binaries = Object.fromEntries(
-    [...loaded.pluginArgsMap].map(([binary, [plugin, args]]) => [binary, rowOf(plugin, args)]),
+    pluginArgsEntries(loaded).map(([binary, plugin, args]) => [binary, rowOf(plugin, args)]),
   );
-  const commands = Object.fromEntries(MANAGERS.map((manager) => [manager, managerCommands(distDir, manager)]));
-  const sources = Object.fromEntries(
-    SOURCES.map((file) => [file, digest(readFileSync(path.join(distDir, file), 'utf8'))]),
+  const commands = Object.fromEntries(
+    MANAGERS.map((manager) => [manager, managerCommands(distDir, manager)]),
   );
-  return { binaries, managerCommands: commands, sources };
+  return { binaries, managerCommands: commands, sources: await sourceDigests(distDir) };
 }
 
 export const SCRIPT_TABLE_FILE = path.resolve(
@@ -165,11 +201,13 @@ export const SCRIPT_TABLE_FILE = path.resolve(
   '../../engine/src/typescript/knip/scripts/table/args.json',
 );
 
+function lines(record: Readonly<Record<string, unknown>>): string {
+  return Object.entries(record)
+    .map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`)
+    .join(',\n');
+}
+
 export function scriptTableText(table: ScriptTable): string {
-  const lines = (record: Readonly<Record<string, unknown>>) =>
-    Object.entries(record)
-      .map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`)
-      .join(',\n');
   return [
     `{"binaries":{\n${lines(table.binaries)}\n},`,
     `"managerCommands":{\n${lines(table.managerCommands)}\n},`,

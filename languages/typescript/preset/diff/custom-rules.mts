@@ -2,11 +2,17 @@ import type { QualityCheck } from '../checks/typed/check-types.mts';
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 import type { PackageAnalyzer } from './typed/analyzer-types.mts';
 import { createQualityAreaCheckAnalyzer, SOURCE_INPUTS } from './configured-analyzers.mts';
+import { sourceInputs } from '../../../../shared/input-sets/inputs.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
 
+const RULE_INPUTS = sourceInputs([...textsOf(fieldOf(SOURCE_INPUTS, 'extensions')), 'java']);
+
 const RUNNER_FILES = [
   'languages/typescript/adapters/quality-areas/runners/custom-rules/custom-rules.mjs',
+  'languages/typescript/adapters/quality-areas/runners/custom-rules/engine-passes.mjs',
+  'languages/typescript/adapters/quality-areas/runners/custom-rules/findings.mjs',
+  'languages/typescript/adapters/quality-areas/runners/custom-rules/rule-list.mjs',
   'shared/custom-rules/rule-files.mjs',
   'shared/engine/engine-binary.mjs',
 ];
@@ -34,7 +40,7 @@ export function applyCustomRules(
   const analyzer: PackageAnalyzer = {
     ...createQualityAreaCheckAnalyzer(CUSTOM_RULES_CHECK, ['--rules-digest', digest]),
     requiresDependencies: false,
-    inputs: SOURCE_INPUTS,
+    inputs: RULE_INPUTS,
     resolveVersion: () => CUSTOM_RULES_CHECK.version,
   };
   return [...analyzers, analyzer];

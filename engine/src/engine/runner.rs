@@ -81,7 +81,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let rules: Vec<_> = language
         .rules()
         .into_iter()
-        .filter(|rule| only.map_or(!rule.id().starts_with('_'), |ids| ids.iter().any(|id| id == rule.id())))
+        .filter(|rule| rule.selected(only))
         .collect();
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
@@ -112,6 +112,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
                     return Some((Vec::new(), FileFacts::default(), lines, true, file.path));
                 }
                 let mut findings = Vec::new();
+                let parents = super::source::ParentTable::of(file.tree.root_node());
                 for rule in &rules {
                     rule.check_in(&file, project.as_ref(), &mut findings);
                 }
@@ -120,6 +121,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
                     facts.tokens = Vec::new();
                 }
                 let broken = language.broken(&file);
+                drop(parents);
                 Some((findings, facts, lines, broken, file.path))
             };
             let shown = path.to_string_lossy();

@@ -10,9 +10,19 @@ tests/fixtures/custom-rules/broken/bad-xpath.yaml:5:10: in the XPath query: unex
 tests/fixtures/custom-rules/broken/captured-under-not.yaml:3:10: `$Y` in `message` is captured by no pattern
 tests/fixtures/custom-rules/broken/closing-pattern.yaml:5:12: the pattern does not parse as java: it is no Java expression, statement, member, annotation or compilation unit
 tests/fixtures/custom-rules/broken/cycle.yaml:4:1: `define` refers to itself: a -> b -> a
+tests/fixtures/custom-rules/broken/dotted-metavariable.yaml:5:12: the pattern does not parse as java: a metavariable inside a dotted name cannot match; write `$A.name` with one metavariable before the last dot
 tests/fixtures/custom-rules/broken/duplicate-b.yaml:1:1: rule id `same-id` is also used by tests/fixtures/custom-rules/broken/duplicate-a.yaml:1:1
 tests/fixtures/custom-rules/broken/java-field.yaml:6:10: PMD 7 Java trees have no named fields; match the child with `has` and `kind`
 tests/fixtures/custom-rules/broken/missing-ref.yaml:7:8: `ref: cal` names no matcher under `define`
+tests/fixtures/custom-rules/broken/semantic-java.yaml:6:7: `imports` is for typescript and javascript rules; a java rule matches the class with `type`
+tests/fixtures/custom-rules/broken/semantic-java.yaml:7:13: `type` is a fully qualified name like `java.util.Date`, not `java.util.List<String>`
+tests/fixtures/custom-rules/broken/semantic-java.yaml:8:18: `subtypeOf` is a fully qualified name like `java.util.Date`, not ``
+tests/fixtures/custom-rules/broken/semantic-java.yaml:9:18: `annotated` is a fully qualified name like `java.util.Date`, not `Transactional`
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:6:7: `type` is for java rules only: custom typescript and javascript rules run without the compiler's types
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:7:7: `annotated` is for java rules only
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:8:18: `imports` needs `module`, the module specifier as the import writes it
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:9:33: unknown key `nam` in `imports`; use module, name
+tests/fixtures/custom-rules/broken/semantic-typescript.yaml:10:16: `imports` is a map with `module` and an optional `name`, not a text
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:1:5: `id` must be a text, not a number (quote it to make it a text)
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:3:10: `message` must be a text, not true or false (quote it to make it a text)
 tests/fixtures/custom-rules/broken/typed-scalars.yaml:4:23: `labels` must be a text, not a number (quote it to make it a text)
@@ -25,3 +35,4 @@ tests/fixtures/custom-rules/broken/unknown-key.yaml:1:1: the rule needs `message
 tests/fixtures/custom-rules/broken/unknown-key.yaml:3:1: unknown key `mesage`; a rule has id, language, message, severity, labels, files, match, define, where, report, examples
 tests/fixtures/custom-rules/broken/unknown-kind.yaml:5:9: `CallExpresion` is no ESTree (typescript-eslint) node kind (did you mean CallExpression?)
 tests/fixtures/custom-rules/broken/xpath-in-typescript.yaml:5:3: `xpath` is for java rules only
+tests/fixtures/custom-rules/broken/xpath-unproven.yaml:5:10: in the XPath query: the engine is not proven on function sum/1, and a custom rule has no PMD to fall back on

@@ -15,6 +15,9 @@ import {
   generatedBranchChecks,
 } from './__tests__/kotlin-coverage-expectations.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset coverage and structure end to end', () => {
   const fixture = useKotlinCoverageProject();

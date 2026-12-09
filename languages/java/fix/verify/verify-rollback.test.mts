@@ -8,6 +8,9 @@ import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { fakeJvmTools } from '../test-support/fake-jvm-tools.mts';
 import { javaFixOptions } from '../test-support/fix-options.mts';
 import { fixCache, topic } from '../test-support/jvm-fix-harness.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const JAVA = 'src/main/java/demo';
 const KT = 'src/main/kotlin/demo';

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../diff/git/test-support/fixture-files.mts';
 import { projectFiles, useMonorepoFixtures } from '../../test-support/monorepo-harness.mts';
 import { manifest } from '../../test-support/package-manifest.mts';
+import { loadLanguages } from '../../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { repository, run } = useMonorepoFixtures();
 

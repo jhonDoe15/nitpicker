@@ -17,12 +17,12 @@ fn method_type_parameters_are_inferred_for_plain_calls() {
     let sources = ["Methods.java", "Undecided.java"].map(|name| base.join("inf").join(name).display().to_string());
     std::fs::write(&list, format!("{}\n{}\n{}\n", sources[0], sources[1], annotation.display())).expect("list");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg("--files")
         .arg(&list)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .env("NP_EP_ONLY", "IncompatibleArgumentType")
+        .arg("--errorprone-only").arg("IncompatibleArgumentType")
         .status()
         .expect("engine runs");
     assert!(status.success());

@@ -5,4 +5,4 @@ export type { FixPolicy, ProbeInvocation } from '../python-fix-session.mts';
 
 export { blackForceExclude, formatStdinCommand, lintFixCommands } from '../python-fix-commands.mts';
 export { withPythonFixContext } from '../python-fix-session.mts';
-export { reviewCodesSelected } from '../review/review-rules.mts';
+export { reviewCodesSelected } from '../../catalog/rules/review-rules.mts';

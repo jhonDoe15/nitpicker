@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../../../../../core/cli.mts';
 import { captureOutput } from '../../../../../../core/diff/reporting/test-support/output-capture.mts';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
+import { fixtureGit } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { useCliFixtures } from '../../../../../../core/command/test-support/cli-harness.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { FILE_NOT_READ_RULE } from './findings.mts';
 
 const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli);
 
@@ -27,6 +29,16 @@ const DEBUGGER_RULE = [
   'message: "a debugger statement is left in"',
   'severity: warning',
   'match: { kind: DebuggerStatement }',
+  '',
+].join('\n');
+
+const JAVA_RULE = [
+  'id: sleep-in-loop',
+  'language: java',
+  'message: "sleeps in a loop"',
+  'match: { pattern: Thread.sleep($MS), inside: { kind: WhileStatement } }',
+  'examples:',
+  '  invalid: ["while (true) { Thread.sleep(1); }"]',
   '',
 ].join('\n');
 
@@ -58,11 +70,18 @@ const added = {
   'src/debug.ts': 'export function stop(): void {\n  debugger;\n}\n',
 };
 
-function analyze(repository: ReturnType<typeof createRepository>) {
+function summaryOf(stdout: string): string[] {
+  const lines = stdout.split('\n');
+  const start = lines.indexOf('Quality gate summary');
+  const end = lines.findIndex((line) => line.startsWith('Full diagnostics: '));
+  return lines.slice(start, end).map((line) => line.split(' See https://', 1).join(''));
+}
+
+function analyze(repository: ReturnType<typeof createRepository>, extra: readonly string[] = []) {
   const outputRoot = makeOutputRoot();
   const output = captureOutput();
   const exitCode = runCli({
-    arguments_: ['--base', repository.baseRef, '--output', outputRoot],
+    arguments_: ['--base', repository.baseRef, '--output', outputRoot, ...extra],
     environment: process.env,
     currentProjectRoot: repository.root,
     analyzers: [],
@@ -108,8 +127,89 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
         labels: undefined,
       },
     ]);
-    expect(textOf(fieldOf(findings[0], 'message'))).toContain(
-      "axios.create({ baseURL: '/b' }) has no timeout",
+    expect(textOf(fieldOf(findings[0], 'message'))).toBe(
+      "axios.create({ baseURL: '/b' }) has no timeout, so a request can hang forever.",
+    );
+  });
+
+  it('stops the run when a rule no longer matches its own example', () => {
+    const repository = createRepository(initialFiles);
+    writeFiles(repository.root, {
+      ...added,
+      'rules/debugger.yaml': `${DEBUGGER_RULE}examples:\n  invalid: ["const kept = 1;"]\n`,
+    });
+    const { exitCode, output } = analyze(repository);
+    expect(exitCode).not.toBe(0);
+    expect(summaryOf(output.stdoutText)).toEqual([
+      'Quality gate summary',
+      'No new enforceable violations, but the run is incomplete:',
+      '✖ 2 tool errors (1 distinct)',
+      '  custom-rules (base and head): custom-rules crashed with exit 2: Quality area adapter failed: ' +
+        'the custom rule examples do not hold: ' +
+        'rules/debugger.yaml: no-debugger: invalid example 1: gives no finding',
+    ]);
+  });
+
+  it('stops a staged run whose rule files are not staged, naming them', () => {
+    const repository = createRepository(initialFiles);
+    writeFiles(repository.root, {
+      ...added,
+      '.nitpicker/rules/extra.yaml': DEBUGGER_RULE.replace('no-debugger', 'no-debugger-two'),
+      'more/extra.yaml': DEBUGGER_RULE.replace('no-debugger', 'no-debugger-three'),
+      'nitpicker.config.json': `${JSON.stringify({ ...CONFIG, customRules: ['rules', 'more'] })}\n`,
+    });
+    fixtureGit(repository.root, ['add', 'nitpicker.config.json', 'src']);
+    const { output } = analyze(repository, ['--staged']);
+    expect(output.stderrText).toBe(
+      'nitpicker: --staged judges the index but reads the config from the working tree, and these files ' +
+        'differ from the index: .nitpicker/rules/extra.yaml. Stage them, or run nitpicker without --staged.\n',
+    );
+    expect(summaryOf(output.stdoutText)).toEqual([
+      'Quality gate summary',
+      'No new enforceable violations, but the run is incomplete:',
+      '✖ 2 tool errors (1 distinct)',
+      '  custom-rules (base and head): custom-rules crashed with exit 2: Quality area adapter failed: ' +
+        'these custom rule files are in the working tree but not in the snapshot being judged: ' +
+        '.nitpicker/rules/extra.yaml, more/extra.yaml. nitpicker reads rule files from the judged snapshot ' +
+        '(the index with --staged); stage or commit them, or m… (full text in the diagnostics file)',
+    ]);
+  });
+
+  it('notes a file the rules could not read instead of passing it as clean', () => {
+    const repository = createRepository(initialFiles);
+    writeFiles(repository.root, { ...added, 'src/broken.ts': 'export const = ;\n' });
+    const { findings } = analyze(repository);
+    const notes = findings.filter((finding) => fieldOf(finding, 'rule') === FILE_NOT_READ_RULE);
+    expect(notes.map((note) => [fieldOf(note, 'path'), fieldOf(note, 'classification')])).toEqual([
+      ['src/broken.ts', 'descriptive'],
+    ]);
+  });
+
+  it('runs java rules on the Java preset, from .nitpicker/rules/', () => {
+    const repository = createRepository({
+      'nitpicker.config.json': `${JSON.stringify({ preset: 'java' })}\n`,
+      '.nitpicker/rules/sleep.yaml': JAVA_RULE,
+      'settings.gradle': "rootProject.name = 'poller'\n",
+      'src/main/java/app/Poller.java': 'package app;\n\nclass Poller {\n}\n',
+    });
+    writeFiles(repository.root, {
+      'src/main/java/app/Poller.java': [
+        'package app;',
+        '',
+        'class Poller {',
+        '    void poll() throws InterruptedException {',
+        '        while (true) {',
+        '            Thread.sleep(10);',
+        '        }',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    const { findings, output } = analyze(repository, ['--analyzer', 'custom-rules', '--no-cache']);
+    expect(output.stdoutText).not.toContain('tool error');
+    expect(findings.map((finding) => [fieldOf(finding, 'rule'), fieldOf(finding, 'path')])).toEqual(
+      [['custom/sleep-in-loop', 'src/main/java/app/Poller.java']],
     );
   });
 

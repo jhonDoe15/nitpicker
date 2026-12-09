@@ -131,13 +131,13 @@ impl<'v> Check<'_, '_, '_, 'v> {
     }
 
     fn finding(&mut self, node: Node<'v>) -> Option<String> {
-        let rxjs = Rxjs { env: &self.env, types: self.types };
+        let rxjs = Rxjs { env: &self.env, types: Some(self.types) };
         let name = node.node("callee").and_then(|callee| rxjs.name(callee)).filter(|name| OPERATORS.contains(&name.as_str()))?;
         let arguments = node.list("arguments");
         let worker = worker_of(&self.env, arguments.first().copied().flatten())?;
         let collection = rxjs.pipe_source(node)?;
         let effect = self.per_element_lookup(&worker)??;
-        let rxjs = Rxjs { env: &self.env, types: self.types };
+        let rxjs = Rxjs { env: &self.env, types: Some(self.types) };
         let limited = arguments.iter().skip(1).flatten().any(|argument| !rxjs.is_unlimited(*argument));
         let fixed = Fixed { env: &self.env };
         let covered = || UNLIMITED_OPERATORS.contains(&name.as_str()) && !limited && effect.kind == "remote" && self.io.reaches_remote(worker);

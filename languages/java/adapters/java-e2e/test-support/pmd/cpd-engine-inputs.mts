@@ -6,7 +6,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaFindings } from '../../../java-diff.mts';
 
@@ -30,10 +29,13 @@ const GRADLE = `plugins { id 'java' }
 repositories { mavenCentral() }
 `;
 
+const FIRST_FACTOR = 3;
+
 function copyOf(name: string, pkg: string): string {
   const steps = Array.from(
     { length: 8 },
-    (_, index) => `        total = total * ${String(index + 3)} + values[${String(index)}] % 7;`,
+    (_, index) =>
+      `        total = total * ${String(index + FIRST_FACTOR)} + values[${String(index)}] % 7;`,
   );
   return [
     `package ${pkg};`,
@@ -59,9 +61,14 @@ function writeSources(root: string): void {
   symlinkSync(outside, path.join(demo, 'more'), 'dir');
 }
 
-function projectOf(build: Build, temporary: string[]): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-'));
-  temporary.push(root);
+type Folders = { readonly root: string; readonly reports: string };
+
+function projectOf(build: Build, workspace: string): Folders {
+  const parent = mkdtempSync(path.join(workspace, 'run-'));
+  const root = path.join(parent, 'project');
+  const reports = path.join(parent, 'reports');
+  mkdirSync(root);
+  mkdirSync(reports);
   if (build === MAVEN) {
     writeFileSync(path.join(root, 'pom.xml'), POM);
   } else {
@@ -69,7 +76,7 @@ function projectOf(build: Build, temporary: string[]): string {
     writeFileSync(path.join(root, 'build.gradle'), GRADLE);
   }
   writeSources(root);
-  return root;
+  return { root, reports };
 }
 
 function logsUnder(directory: string): string[] {
@@ -81,12 +88,10 @@ function logsUnder(directory: string): string[] {
 export function runCpd(
   build: Build,
   command: string,
-  temporary: string[],
+  workspace: string,
   environment: Record<string, string | undefined>,
 ): CpdRun {
-  const reports = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-reports-'));
-  temporary.push(reports);
-  const project = projectOf(build, temporary);
+  const { root: project, reports } = projectOf(build, workspace);
   const findings = collectJavaFindings(project, {
     ...(build === MAVEN ? { maven: command } : { gradle: command }),
     policy: { javaStyle: 'none' },

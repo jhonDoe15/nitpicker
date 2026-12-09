@@ -31,10 +31,11 @@ import { runnerOptions } from './command/comparison/runner-options.mts';
 import { applyRunProfile } from './quick/profile.mts';
 import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
+import { ignoredRulesNotes } from '../shared/custom-rules/settings.mts';
 import { writeComparisonOutcome } from './command/comparison/outcome.mts';
 import { baseSetupResolver } from './command/policy-review/base-setup.mts';
 import { printedInformation } from './command/information/printed-information.mts';
-import { GO_ANALYZER_COMMAND, runGoCli } from '../languages/go/adapters/go-runner.mts';
+import { languageCommand } from './languages/language-commands.mts';
 import { runMonorepo } from './projects/run/monorepo.mts';
 import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
@@ -50,7 +51,6 @@ import {
   writePresetHint,
 } from './command/comparison/run-context.mts';
 import type {
-  CheckCli,
   Cli,
   CliInput,
   CliOptions,
@@ -61,16 +61,14 @@ import type {
 import type { NitpickerConfig } from '../shared/values/config-types.mts';
 import { emptySourcesErrors } from '../languages/typescript/preset/notices/empty-sources.mts';
 import { describeFailure } from '../shared/messages/crashes/internal-error.mts';
-
-const CHECK_COMMANDS: Readonly<Record<string, (cli: CheckCli) => ExitCode>> = {
-  [GO_ANALYZER_COMMAND]: runGoCli,
-};
+import { withLanguages } from './languages/language-table.mts';
+import { withProjectLanguage } from './configuration/project-language/project-languages.mts';
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
   const cli = withIndexFile(withCliDefaults(options, process), detached);
   const [name = ''] = cli.arguments_;
-  const checkCommand = checkCommandOf(name) ?? CHECK_COMMANDS[name];
+  const checkCommand = checkCommandOf(name) ?? languageCommand(name);
   if (checkCommand !== undefined) {
     return checkCommand({
       commandArguments: cli.arguments_.slice(1),
@@ -81,27 +79,38 @@ export function runCli(options: CliInput = {}): ExitCode {
   }
   if (name === 'aggregate') {
     return runScoped(cli, 'aggregate', (scope) =>
-      runAggregateCli({
-        arguments_: cli.arguments_.slice(1),
-        ...scope,
-        analyzers: cli.analyzers,
-        stdout: cli.stdout,
-        stderr: cli.stderr,
-        environment: cli.environment,
-      }),
+      withProjectLanguage(scope, () =>
+        runAggregateCli({
+          arguments_: cli.arguments_.slice(1),
+          ...scope,
+          analyzers: cli.analyzers,
+          stdout: cli.stdout,
+          stderr: cli.stderr,
+          environment: cli.environment,
+        }),
+      ),
     );
   }
   try {
     if (name !== 'changelog') {
       Object.assign(cli.environment, redirectToBundledTypeScriptApi(cli.environment));
     }
-    return runCommand(cli);
+    const exitCode = runCommand(cli);
+    return exitCode instanceof Promise ? reportedAfterLoading(cli, exitCode) : exitCode;
   } catch (error) {
     return reportedFailure(cli, error);
   }
 }
 
-function reportedFailure(cli: Cli, error: unknown): ExitCode {
+async function reportedAfterLoading(cli: Cli, exitCode: Promise<number>): Promise<number> {
+  try {
+    return await exitCode;
+  } catch (error) {
+    return reportedFailure(cli, error);
+  }
+}
+
+function reportedFailure(cli: Cli, error: unknown): number {
   const description = describeFailure(error) || 'unknown error';
   cli.stderr.write(`nitpicker failed: ${description}\n`);
   if (wantsJson(cli.arguments_)) {
@@ -125,8 +134,9 @@ function runCommand(cli: Cli): ExitCode {
     return subcommand(cli, rest);
   }
   const options: CliOptions = parseArguments(cli.arguments_);
-  if (printedInformation(options, cli)) {
-    return 0;
+  const printed = printedInformation(options, cli);
+  if (printed !== undefined) {
+    return printed;
   }
   return runConfigured(
     options.json
@@ -159,8 +169,15 @@ function runConfigured(cli: ConfiguredCli): ExitCode {
 }
 
 function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
-  const { options } = cli;
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: cli.configOverlay });
+  return withLanguages([config.preset], () => runLoaded(cli, { currentProjectRoot, config }));
+}
+
+function runLoaded(
+  cli: ConfiguredCli,
+  { currentProjectRoot, config }: Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>,
+): ExitCode {
+  const { options } = cli;
   writePresetHint(cli.stderr, config, currentProjectRoot);
   const { presetSet, headPolicy, analyzers } = configuredWithTestFiles(cli, {
     config,
@@ -173,6 +190,7 @@ function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
     setupErrors: emptySourcesErrors(config, currentProjectRoot, { headPolicy, ...options }),
   };
   writeNotes(cli.stderr, describeDisableCascade(presetSet, config));
+  writeNotes(cli.stderr, ignoredRulesNotes(config.preset, currentProjectRoot));
   const selected = selectAnalyzers(setup.analyzers, options.analyzerNames);
   assertProjectPeers({
     projectRoot: currentProjectRoot,

@@ -12,6 +12,9 @@ import {
 } from '../test-support/python-e2e-support.mts';
 import type { GateResult, Files } from '../test-support/python-e2e-types.mts';
 import { linkSentence } from '../test-support/python-gate-support.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 

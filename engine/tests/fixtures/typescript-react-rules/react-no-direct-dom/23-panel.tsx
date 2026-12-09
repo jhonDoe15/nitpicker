@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.documentElement.setAttribute("data-theme", theme); return <div />; }

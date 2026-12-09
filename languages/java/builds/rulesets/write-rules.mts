@@ -21,6 +21,7 @@ import {
 } from '../spotbugs/spotbugs-engine.mts';
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
+import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { mergeReports } from '../checkstyle/checkstyle-xml.mts';
 
 export const PMD_RULESETS_LIST = 'pmd-rulesets.txt';
@@ -96,6 +97,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     },
   ],
   ['spotbugs-engine', writeSpotbugsEngine],
+  [
+    'spring-arch-engine',
+    (plan) => {
+      springArchOnEngine(springArchEnginePlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
   ['checkstyle-config', writeCheckstyleConfig],
   ['checkstyle-guards', writeCheckstyleGuards],
   [

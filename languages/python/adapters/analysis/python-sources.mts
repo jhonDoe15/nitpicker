@@ -14,7 +14,7 @@ import {
   NON_SOURCE_DIRECTORIES,
   NON_SOURCE_FILES,
   TOP_LEVEL_TEST_DIRECTORIES,
-} from '../execution/python-project.mts';
+} from '../../catalog/python-project.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
 import { isBuildManifest } from '../../../../shared/hygiene/files/build-output.mts';
 import { bddFeatureMatcher, isDirectory } from '../configuration/pytest/bdd-features.mts';

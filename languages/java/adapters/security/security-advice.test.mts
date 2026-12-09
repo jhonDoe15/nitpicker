@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { SarifResult } from '../jpa/jpa-types.mts';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { ADVICE_GROUPS } from './advice-groups.mts';
 import {
   enclosingMethod,

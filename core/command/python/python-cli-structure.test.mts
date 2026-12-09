@@ -8,6 +8,9 @@ import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { newFindings, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { pythonRepository, run } = usePythonFixtures(nitpickerCli);
 

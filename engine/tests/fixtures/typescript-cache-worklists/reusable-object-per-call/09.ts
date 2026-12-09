@@ -1,0 +1,1 @@
+export function moneyFormat() { return new Intl.NumberFormat("en-US"); }

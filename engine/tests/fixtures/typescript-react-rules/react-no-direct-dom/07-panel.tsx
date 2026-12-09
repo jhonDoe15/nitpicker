@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const list = classList.add(1); return <div />; }

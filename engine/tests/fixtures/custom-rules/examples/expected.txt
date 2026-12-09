@@ -1,0 +1,5 @@
+tests/fixtures/custom-rules/examples/failing/date-type.yaml: date-type: invalid example 2: gives no finding
+tests/fixtures/custom-rules/examples/failing/no-debugger.yaml: no-debugger: invalid example 2: gives no finding
+tests/fixtures/custom-rules/examples/failing/no-debugger.yaml: no-debugger: invalid example 3: gives no finding at the marker at 2:6 (found at 2:13)
+tests/fixtures/custom-rules/examples/failing/no-debugger.yaml: no-debugger: invalid example 4: does not parse (!parse): the parser gave up
+tests/fixtures/custom-rules/examples/failing/no-debugger.yaml: no-debugger: valid example 1: gives a finding at 1:1: debugger left in

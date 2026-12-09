@@ -1,4 +1,4 @@
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import {

@@ -20,7 +20,7 @@ fn operand_rules_report_what_the_eslint_rules_report() {
     let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-operands-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found = sorted(serde_json::from_slice(&output.stdout).expect("json"));
@@ -44,7 +44,7 @@ fn extremely_deep_operator_nesting_is_skipped_in_bounded_time() {
     let list = dir.join("list.tsv");
     std::fs::write(&list, format!("{}\tdeep.ts", file.display())).expect("list");
     let started = std::time::Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(output.status.success());
     assert!(started.elapsed().as_secs() < 20, "took {:?}", started.elapsed());

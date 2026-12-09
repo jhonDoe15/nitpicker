@@ -11,6 +11,9 @@ import {
   writeSources,
 } from '../test-support/views/kotlin-psi-views.mts';
 import type { PsiCompiler } from '../test-support/views/kotlin-psi-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';

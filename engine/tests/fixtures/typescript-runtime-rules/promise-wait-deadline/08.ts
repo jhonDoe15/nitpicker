@@ -1,0 +1,1 @@
+export function body(res) { return new Promise((resolve, reject) => { const chunks = []; res.on("data", (chunk) => chunks.push(chunk)); res.on("end", () => resolve(chunks)); res.on("error", reject); }); }

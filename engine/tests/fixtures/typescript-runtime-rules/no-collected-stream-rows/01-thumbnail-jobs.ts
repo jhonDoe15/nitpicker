@@ -1,0 +1,1 @@
+async function f(cursor) { let paths = []; for await (const row of cursor) { paths = [...paths, row.path]; } return paths; }

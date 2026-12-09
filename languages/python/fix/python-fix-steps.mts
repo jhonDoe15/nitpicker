@@ -18,7 +18,7 @@ import {
   lintFixCommands,
   reviewFixCommands,
 } from './python-fix-commands.mts';
-import { reviewCodesSelected, selectedRuffCodes } from './review/review-rules.mts';
+import { reviewCodesSelected, selectedRuffCodes } from '../catalog/rules/review-rules.mts';
 import type { commandRunner } from './python-fix-session.mts';
 
 type Run = ReturnType<typeof commandRunner>;

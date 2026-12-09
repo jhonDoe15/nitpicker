@@ -1,0 +1,1 @@
+function f(x) { if (!x) { log("none"); } return x.name; }

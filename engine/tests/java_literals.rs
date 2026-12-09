@@ -13,6 +13,7 @@ fn folder(name: &str, sources: &[(&str, &str)]) -> PathBuf {
 
 fn engine(folder: &Path, rules: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(folder).args(["--rules", rules]);
     command
 }
@@ -47,7 +48,7 @@ fn literals_java_rejects_break_the_file() {
     ];
     let folder = folder("literals", &sources);
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = engine(&folder, "_XPath").env("NP_XPATH_RULES", rules).env("NP_XPATH_ONLY", "Field").output().expect("engine runs");
+    let output = engine(&folder, "_XPath").arg("--xpath-rules").arg(rules).arg("--xpath-only").arg("Field").output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
@@ -74,7 +75,7 @@ fn literal_attributes_match_pmd() {
     let folder = folder("literal-tree", &sources);
     let out = folder.join("tree");
     std::fs::create_dir_all(&out).expect("out");
-    let output = engine(&folder, "_PmdTree").env("NP_TREE_OUT", &out).output().expect("engine runs");
+    let output = engine(&folder, "_PmdTree").arg("--debug").arg(format!("tree-out={}", out.display())).output().expect("engine runs");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
     assert_eq!(report["syntaxErrorFiles"].as_array().map(Vec::len), Some(0));

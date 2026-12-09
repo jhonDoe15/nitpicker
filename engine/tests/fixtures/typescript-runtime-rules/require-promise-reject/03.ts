@@ -1,0 +1,1 @@
+export const later = () => new Promise((resolve) => globalThis.setTimeout(() => resolve(1), 5));

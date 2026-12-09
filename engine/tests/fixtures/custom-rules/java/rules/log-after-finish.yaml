@@ -1,0 +1,9 @@
+id: log-after-finish
+language: java
+message: "logs $V after finish()"
+match:
+  pattern: |
+    log(
+        $V
+    )
+  follows: { pattern: finish() }

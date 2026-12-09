@@ -1,0 +1,1 @@
+if (url.pathname.startsWith(`/repos/${owner}/${name}`)) {}

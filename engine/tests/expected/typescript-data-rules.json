@@ -126,6 +126,105 @@
   18
  ],
  [
+  "no-dataloader-batch-mismatch/19.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  131,
+  "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  158
+ ],
+ [
+  "no-dataloader-batch-mismatch/20.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  3,
+  107,
+  "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  3,
+  120
+ ],
+ [
+  "no-dataloader-batch-mismatch/21.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  53,
+  "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  102
+ ],
+ [
+  "no-dataloader-batch-mismatch/22.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  32,
+  "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  81
+ ],
+ [
+  "no-dataloader-batch-mismatch/23.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  82,
+  "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  111
+ ],
+ [
+  "no-dataloader-batch-mismatch/24.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  80,
+  "This batch function returns an empty array: a DataLoader needs exactly one entry per key, so callers get nothing (or the batch fails) when no row matched. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  82
+ ],
+ [
+  "no-dataloader-batch-mismatch/25.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  90,
+  "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  104
+ ],
+ [
+  "no-dataloader-batch-mismatch/26.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  107,
+  "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  141
+ ],
+ [
+  "no-dataloader-batch-mismatch/27.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  92,
+  "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  105
+ ],
+ [
+  "no-dataloader-batch-mismatch/28.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  53,
+  "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  71
+ ],
+ [
+  "no-dataloader-batch-mismatch/29.ts",
+  "nitpicker/no-dataloader-batch-mismatch",
+  2,
+  82,
+  "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+  2,
+  100
+ ],
+ [
   "no-eager-relation/17.ts",
   "nitpicker/no-eager-relation",
   3,

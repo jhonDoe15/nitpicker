@@ -1,0 +1,1 @@
+const codes = []; function f(c) { return codes.find((k) => { const x = 1; }); } export const a = [f(1), f(2), f(3)];

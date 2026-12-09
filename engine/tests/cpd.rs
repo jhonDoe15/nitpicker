@@ -49,7 +49,7 @@ fn compare(fixture: &str) {
     let report = folder.join("cpd.xml");
     let tokens = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}.txt", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .env("NP_CPD_TOKENS", &tokens)
+        .arg("--debug").arg(format!("cpd-tokens={}", tokens.display()))
         .args(["cpd", "--report"])
         .arg(&report)
         .arg(&fixtures)

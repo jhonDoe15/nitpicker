@@ -25,6 +25,9 @@ import {
   STOCK_TEST,
   TOKEN,
 } from './test-support/go-lint-fixtures.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['go']);
 
 const goE2eEnabled = process.env['NITPICKER_GO_E2E'] === '1';
 

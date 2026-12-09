@@ -1,0 +1,1 @@
+class A { f() { if (this.item == null) { log("none"); return; } return this.item.name; } }

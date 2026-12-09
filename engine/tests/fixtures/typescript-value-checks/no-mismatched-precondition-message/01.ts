@@ -1,0 +1,1 @@
+function f(name, value) { if (!name) throw new Error('name must not be empty'); }

@@ -115,27 +115,3 @@ pub fn is_diagnostic_text(node: Node) -> bool {
     let name = holder.node("callee").and_then(callee_name_of).unwrap_or_default();
     holder.nodes("arguments").contains(&node) && (name.ends_with("Error") || DIAGNOSTIC_CALLS.contains(&name.as_str()))
 }
-
-fn is_plain_run(text: &str) -> bool {
-    !js_trim(text).contains(['\n', '=', ';', '{', '}'])
-}
-
-fn literal_text(parts: &[Part]) -> String {
-    parts.iter().map(|part| if let Part::Text(text) = part { text.as_str() } else { "" }).collect()
-}
-
-/// `isPlacedInMarkup`.
-pub fn is_placed_in_markup(fragment: &Fragment, value: Node) -> bool {
-    let at = fragment.parts.iter().position(|part| matches!(part, Part::Value(node) if *node == value));
-    let (before, after) = match at {
-        Some(at) => (literal_text(&fragment.parts[..at]), literal_text(&fragment.parts[at + 1..])),
-        None => (literal_text(&fragment.parts[..fragment.parts.len().saturating_sub(1)]), literal_text(&fragment.parts)),
-    };
-    let close = before.rfind('>');
-    if before.rfind('<').is_some_and(|open| close.is_none_or(|close| open > close)) {
-        return true;
-    }
-    let run = close.map_or(before.as_str(), |close| &before[close + 1..]);
-    let next = after.find('<');
-    is_plain_run(run) && next.map_or(js_trim(&after).is_empty(), |next| is_plain_run(&after[..next]))
-}

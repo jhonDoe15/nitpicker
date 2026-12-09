@@ -7,6 +7,9 @@ import type { PresetRun } from '../../test-support/fixture-types.mts';
 import { fieldAt } from '../../../../scripts/json/fields.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { useGradleFixtures, useMavenFixtures } from '../test-support/java-cli-harness.mts';
+import { loadLanguages } from '../../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const EMPTY_JDEPS = { 'jdeps/jdeps.txt': '', 'jdeps/jdeps-classes.txt': '' };
 const HINT = 'The code does not compile; fix it before anything else is checked.';

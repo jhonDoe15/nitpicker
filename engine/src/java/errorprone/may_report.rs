@@ -7,7 +7,6 @@
 //! annotation even when its class is not on the class path, so such checks can report in any file.
 use super::Context;
 use super::immutable_gate::immutable;
-use super::inline_me_gate::inlined;
 
 pub enum Gate {
     /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
@@ -17,24 +16,12 @@ pub enum Gate {
     Immutable,
     /// One of the classes is on the class path or in the sources.
     Types(&'static [&'static str]),
-    /// A call, `new` or method reference in the file uses a method or constructor with an annotation named `InlineMe`,
-    /// or one that spells such a name does not resolve (see `inline_me_gate`).
-    Inlined,
-    /// Some `? super` type argument of the run can break the bound of its class's type parameter. Error Prone's
-    /// `UnsafeWildcard` reports a `? super L` argument of a class type `G<..>` when G's parameter is bounded by something
-    /// other than `Object` and L, a type variable, is no subtype of the bound, or the bound is a proper subtype of L.
-    /// A wildcard reaches a type only through a declaration, and a class path method can hand one to a file that never
-    /// writes `super`, so the answer is the same for every file: it is read from the sources and from every class file
-    /// of the run (see `types::super_wildcards`), and holds when the class path names entries the index does not read.
-    SuperWildcards,
 }
 
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("UnsafeWildcard", Gate::SuperWildcards),
-    ("InlineMeInliner", Gate::Inlined),
     ("Immutable", Gate::Immutable),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
     (
@@ -61,9 +48,7 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
 fn holds(gate: &Gate, context: &Context) -> bool {
     let index = context.resolver.index;
     match gate {
-        Gate::Inlined => inlined(context),
         Gate::Immutable => immutable(context),
-        Gate::SuperWildcards => index.super_wildcards_may_report(),
         Gate::Android => index.android_compatible,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
     }

@@ -1,5 +1,5 @@
 //! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
-use super::annotation_values::{Element, KEPT, Kept, modified_utf8};
+use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
 use super::model::{ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
@@ -243,7 +243,8 @@ fn starter(descriptor: &[u8]) -> bool {
 /// Whether an annotation descriptor names one of `annotation_values::KEPT`.
 fn kept_kind(descriptor: &[u8]) -> bool {
     let named = descriptor.strip_prefix(b"L").and_then(|rest| rest.strip_suffix(b";"));
-    named.is_some_and(|named| KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
+    let simple = |named: &[u8]| named.rsplit(|byte| *byte == b'/' || *byte == b'$').next().is_some_and(|last| KEPT_SIMPLE.iter().any(|known| known.as_bytes() == last));
+    named.is_some_and(|named| simple(named) || KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
 }
 
 fn skip_element(reader: &mut Reader) -> Option<()> {
@@ -872,6 +873,9 @@ pub(super) enum Member {
 pub(super) struct Signatures {
     pub name: String,
     pub signatures: Vec<(Member, String)>,
+    /// The name of the member each signature belongs to, in the same order; the class's own name for its signature.
+    pub members: Vec<String>,
+    pub interface: bool,
 }
 
 /// The `Signature` attribute among the attributes at the reader, if any; the reader ends after all of them.
@@ -902,7 +906,7 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
         Constant::Utf8(bytes) => Some(*bytes),
         _ => None,
     };
-    reader.skip(2)?;
+    let access = reader.u2()?;
     let name = match pool.get(reader.u2()? as usize)? {
         Constant::Class(index) => modified_utf8(utf8(*index)?)?,
         _ => return None,
@@ -911,14 +915,23 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
     let interfaces = usize::from(reader.u2()?);
     reader.skip(interfaces * 2)?;
     let mut signatures = Vec::new();
+    let mut members = Vec::new();
     for member in [Member::Field, Member::Method] {
         for _ in 0..reader.u2()? {
-            reader.skip(6)?;
-            signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (member, text)));
+            reader.skip(2)?;
+            let named = reader.u2()?;
+            reader.skip(2)?;
+            if let Some(text) = signature_attribute(&mut reader, &utf8)? {
+                signatures.push((member, text));
+                members.push(modified_utf8(utf8(named)?)?);
+            }
         }
     }
-    signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (Member::Class, text)));
-    Some(Signatures { name, signatures })
+    if let Some(text) = signature_attribute(&mut reader, &utf8)? {
+        signatures.push((Member::Class, text));
+        members.push(name.clone());
+    }
+    Some(Signatures { name, signatures, members, interface: access & ACC_INTERFACE != 0 })
 }
 
 pub fn parse(data: &[u8]) -> Option<ClassInfo> {

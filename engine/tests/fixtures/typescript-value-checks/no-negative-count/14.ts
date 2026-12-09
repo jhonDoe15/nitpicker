@@ -1,0 +1,1 @@
+function pad(s, maxLen) { return " ".repeat(maxLen - s.length) + s; }

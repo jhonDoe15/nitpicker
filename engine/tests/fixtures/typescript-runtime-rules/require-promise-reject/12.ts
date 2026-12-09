@@ -1,0 +1,1 @@
+export function read(stream) { return new Promise((resolve, fail) => stream.on("end", resolve).on("error", fail)); }

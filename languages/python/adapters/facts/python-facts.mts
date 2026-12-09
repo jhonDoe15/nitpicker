@@ -7,7 +7,7 @@ import {
   testFileMatcher,
 } from '../analysis/python-sources.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
-import { ROOT_TEST_DIRECTORIES } from '../execution/python-project.mts';
+import { ROOT_TEST_DIRECTORIES } from '../../catalog/python-project.mts';
 import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
 import { factsBundle } from './facts-bundle.mts';
 import { withEntryPoints } from '../entry-points/python-entry-points.mts';

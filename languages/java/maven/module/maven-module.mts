@@ -11,11 +11,15 @@ import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
-import { readTestRuns } from '../quick/maven-test-phase.mts';
+import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import type { Classpaths, MavenModule } from '../typed/maven-values.mts';
+import {
+  MAVEN_REPORT_DIRECTORY,
+  type Classpaths,
+  type MavenModule,
+} from '../typed/maven-values.mts';
 import type { SpotbugsEngineInput } from '../security/spotbugs-engine-plan.mts';
 
 type ModuleOptions = Readonly<Record<string, unknown>>;
@@ -31,7 +35,6 @@ type SourceTask = {
   readonly options: ModuleOptions;
 };
 
-export const MAVEN_REPORT_DIRECTORY = 'target/nitpicker';
 const LINT_URL = textOf(checkoutModuleUrl(new URL('../maven-lint.mjs', import.meta.url)).href);
 const FORMAT_URL = textOf(
   checkoutModuleUrl(new URL('../format/maven-format.mjs', import.meta.url)).href,
@@ -160,6 +163,15 @@ function moduleManifestOf({ module, classpaths, pinned, ...options }: ModuleRequ
     ),
     options['featureFolders'],
   );
+}
+
+export function staleOutputs(module: MavenModule): string[] {
+  return [
+    path.join(module.basedir, MAVEN_REPORT_DIRECTORY),
+    ...textsOf(callUntyped(jacocoExecFiles, module)).filter((file) =>
+      file.startsWith(`${module.buildDirectory}${path.sep}`),
+    ),
+  ];
 }
 
 export function analyzeModule(options: ModuleRequest): unknown {
