@@ -34,13 +34,13 @@ thread_local! {
 
 fn main_pattern(roots: &[String]) -> Option<Regex> {
     PATTERNS.with_borrow_mut(|known| {
-        known
-            .entry(roots.to_vec())
-            .or_insert_with(|| {
-                let alternatives: Vec<String> = roots.iter().map(|root| regex::escape(root)).collect();
-                Regex::new(&format!("(?:^|/)(?:{})/main/([^/]+)(/?)({ANY}*)$", alternatives.join("|"))).ok()
-            })
-            .clone()
+        if let Some(pattern) = known.get(roots) {
+            return pattern.clone();
+        }
+        let alternatives: Vec<String> = roots.iter().map(|root| regex::escape(root)).collect();
+        let pattern = Regex::new(&format!("(?:^|/)(?:{})/main/([^/]+)(/?)({ANY}*)$", alternatives.join("|"))).ok();
+        known.insert(roots.to_vec(), pattern.clone());
+        pattern
     })
 }
 
