@@ -473,7 +473,7 @@ whole project. Class files are listed at start and read on first use.
 [--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
-(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `NITPICKER_JDK`) and
+(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `--jdk`) and
 run ArchRules on ArchUnit only when the engine is off, cannot read that JDK, or fails; `spring-arch-engine-log.txt` in
 the module's report directory says which one ran. Directory lists are joined with the platform's path separator, and
 the `--classpath` file holds one entry per line.

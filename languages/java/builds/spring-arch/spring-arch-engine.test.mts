@@ -42,7 +42,7 @@ const writing: EngineStart = (argumentList) => {
 };
 
 describe('springArchOnEngine', () => {
-  it('runs the spring-arch subcommand with the directories, class path, roles and JDK', () => {
+  it('runs the spring-arch subcommand with the directories, class path, roles and --jdk, not NITPICKER_JDK', () => {
     const { plan, environment, log } = setup();
     const calls: { argumentList: readonly string[]; jdk: string | undefined; listed: string }[] =
       [];
@@ -66,8 +66,10 @@ describe('springArchOnEngine', () => {
           classpathFile,
           '--roles',
           plan.roles,
+          '--jdk',
+          plan.javaHome,
         ],
-        jdk: plan.javaHome,
+        jdk: undefined,
         listed: '/libs/spring-context.jar\n/libs/spring-web.jar\n',
       },
     ]);
@@ -136,7 +138,7 @@ describe('springArchOnEngine', () => {
       '',
       '--classpath',
     ]);
-    expect(args).toHaveLength(5);
+    expect(args.slice(5)).toEqual(['--jdk', plan.javaHome]);
     expect(readFileSync(log, 'utf8')).toBe('the engine ran the Spring architecture rules\n');
   });
 

@@ -100,12 +100,9 @@ function runInScratch(
         '--classpath',
         classpath,
         ...(plan.roles === undefined ? [] : ['--roles', plan.roles]),
+        ...['--jdk', plan.javaHome],
       ],
-      {
-        binary,
-        timeoutMs: plan.timeoutMs,
-        environment: { ...environment, NITPICKER_JDK: plan.javaHome },
-      },
+      { binary, timeoutMs: plan.timeoutMs, environment },
     );
   } finally {
     rmSync(scratch, { recursive: true, force: true });
