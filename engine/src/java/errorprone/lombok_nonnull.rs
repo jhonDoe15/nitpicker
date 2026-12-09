@@ -44,7 +44,7 @@ pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
 }
 
 /// Whether a record writes its canonical constructor: a compact one, or one with a parameter per component.
-fn writes_canonical(record: Node) -> bool {
+pub(super) fn writes_canonical(record: Node) -> bool {
     let components = record.child_by_field_name("parameters").map(named_children).unwrap_or_default();
     let components = components.iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count();
     let body = record.child_by_field_name("body").map(named_children).unwrap_or_default();
@@ -152,15 +152,21 @@ fn already_checked(context: &Context, body: Node, name: &str) -> bool {
 /// unreadable configuration). The other kinds of check (`assert`, `Objects.requireNonNull`,
 /// `Preconditions.checkNotNull`) leave nothing Error Prone's checks take as checked.
 pub fn checked_parameters<'t>(context: &Context, method: Node<'t>) -> Option<Vec<Node<'t>>> {
-    let Some(body) = method.child_by_field_name("body") else { return Some(Vec::new()) };
-    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let annotated: Vec<Node> = list.into_iter().filter(|parameter| super::lombok_rewrites::non_null(context, *parameter)).collect();
-    if annotated.is_empty() || null_check(&context.file.path)? != NullCheck::Throw {
+    let guarded = guarded_parameters(context, method);
+    if guarded.is_empty() || null_check(&context.file.path)? != NullCheck::Throw {
         return Some(Vec::new());
     }
+    Some(guarded)
+}
+
+/// The parameters of a method Lombok writes a null check of any kind for, whatever the configuration says.
+pub fn guarded_parameters<'t>(context: &Context, method: Node<'t>) -> Vec<Node<'t>> {
+    let Some(body) = method.child_by_field_name("body") else { return Vec::new() };
+    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let annotated = list.into_iter().filter(|parameter| super::lombok_rewrites::non_null(context, *parameter));
     let reference = |parameter: &Node| parameter.kind() == "spread_parameter" || parameter.child_by_field_name("type").is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
     let unchecked = |parameter: &Node| name_of(context, *parameter).is_some_and(|name| !already_checked(context, body, name));
-    Some(annotated.into_iter().filter(reference).filter(unchecked).collect())
+    annotated.filter(reference).filter(unchecked).collect()
 }
 
 /// Whether the file writes the class Lombok's configured null check calls by its full name (`java.util.Objects`,

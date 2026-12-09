@@ -107,7 +107,7 @@ fn annotations(node: Node) -> Vec<Node> {
 }
 
 /// Whether the annotation names one of `names`.
-fn named(context: &Context, annotation: Node, names: &[&str]) -> bool {
+pub(super) fn named(context: &Context, annotation: Node, names: &[&str]) -> bool {
     full_name(context, annotation).is_some_and(|name| names.contains(&name.as_str()))
 }
 

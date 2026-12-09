@@ -216,10 +216,13 @@ Part of the [Java preset guide](../java-preset.md).
 - **Lombok.** Lombok runs as an annotation processor of the second compile (Gradle's
   `annotationProcessor` path, Maven's `annotationProcessorPaths` or classpath), so `@Data`,
   `@Builder`, `@RequiredArgsConstructor`, `@Slf4j` and the rest compile. Lombok gives generated
-  members the position of the annotation that asked for them. With Lombok on the processor path,
+  members the position of the annotation or field that asked for them. With Lombok on the processor path,
   `ErrorProneReport.java` parses each file once more without processors and leaves out every Error Prone
   finding whose position only trees the plain parse does not give hold (the trees Lombok added); a
-  position a written tree shares, such as a class annotation, keeps its findings. Over Lombok 1.18.46's
+  position a written tree shares, such as a class annotation, keeps its findings. While Error Prone checks a
+  file, each member Lombok added and marked (`@lombok.Generated` or `@SuppressWarnings("all")`) sits at a
+  whitespace offset of its own, so a finding on it is left out even where it shares a position with a
+  written field (NullAway's stay, at the member's own position). Over Lombok 1.18.46's
   own transformation tests this drops 536 findings of 10 checks and none on written code: the 533 the
   parity runner marks generated, and 3 `ReturnValueIgnored` on the calls `@Cleanup` and `@ExtensionMethod`
   write.

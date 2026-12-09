@@ -365,6 +365,7 @@ pub(crate) mod processor_audit;
 mod processor_shapes;
 mod processor_values;
 mod lombok_config;
+mod lombok_crashes;
 mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
@@ -1184,6 +1185,8 @@ const HAND_BACK: &str = "_HandBack";
 /// The row for a place where Lombok rewrites written code in a way the engine does not model (`lombok_rewrites`):
 /// Error Prone has to check that file.
 const LOMBOK_REWRITE: &str = "_LombokRewrite";
+/// The row that lists, for a file, the checks Error Prone crashes on there (`lombok_crashes`).
+const CRASH: &str = "_Crash";
 /// Checks whose findings nitpicker drops inside classes with certain annotations; their rows carry the annotations.
 const CLASS_EXEMPTED: &[&str] = &["IdentifierName", "PrivateConstructorForUtilityClass"];
 const CLASS_KINDS: &[&str] = &[
@@ -1293,6 +1296,7 @@ impl ErrorProne {
             may_report::may_report(&asked, &context)
         });
         let handed = context.handed.take();
+        let crashed = lombok_crashes::crashes(&context, file.tree.root_node());
         let mut found = context.out.into_inner();
         found.retain(|finding| !moved.iter().any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to));
         for (rewrite, (line, column)) in rewrites.into_iter().zip(places) {
@@ -1322,6 +1326,9 @@ impl ErrorProne {
                 priority: None,
                 arguments: None,
             });
+        }
+        if !crashed.is_empty() {
+            out.push(Finding { file: file.path.clone(), line: 1, column: 1, rule: CRASH.to_string(), message: crashed.join(","), symbol: None, priority: None, arguments: None });
         }
         if let Some(found) = may_report_answer {
             out.push(Finding {

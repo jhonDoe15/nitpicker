@@ -32,7 +32,9 @@ import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
 import { excludedFile, quietInGeneratedCode } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
+import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
+  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -41,6 +43,7 @@ import {
   mayReportOf,
   recompiledHandBacks,
   rowsOf,
+  withoutCrashed,
 } from './skip/plan-rows.mts';
 import { auditEnvironment, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
@@ -217,19 +220,26 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   if (changedClass(report, engineSet, setting)) {
     return [];
   }
-  const found = rowsOf(report, selected.checks, unreportedRoots(set));
+  const passes = {
+    unsuppressed: lombokUnsuppressed(set.sources),
+    lombokOff: lombokOff(set.head, true),
+    excluded: excludedFile(set.head),
+  };
+  const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
+  const reported = rowsOf(report, selected.checks, unreportedRoots(set));
+  const found = withoutCrashed(reported, crashes, passes.unsuppressed);
   const plan = sourceSetPlan(set, remaining, {
     mayReport: mayReportOf(report),
     handedBack: joinedHandBacks(
       joinedHandBacks(handBackOf(report), recompiledHandBacks(set, found)),
-      loggedRewrites(report, { name, checks: selected.checks }, setting),
+      joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
     ),
   });
   const rows = keptRows(found, {
     set,
     plan,
-    lombokOff: lombokOff(set.head, true),
-    excluded: excludedFile(set.head),
+    lombokOff: passes.lombokOff,
+    excluded: passes.excluded,
   });
   announcePlan(file, { set, plan, levels, name }, setting);
   return engineDiagnostics(rows);

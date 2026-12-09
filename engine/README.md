@@ -710,8 +710,15 @@ known differences, which the engine never reports: nobody can fix them, and chec
 file get past the `@SuppressWarnings("all")` Lombok puts on what it writes (the maintainers decided this in #2585).
 A finding is inside generated code when only trees a plain parse of the file does not give sit at its position
 (`parity/errorprone/ErrorProneRun.java` marks it `generated`; `shared` when a written tree has its preferred
-position there too, which the comparison keeps). Lombok places what it writes at the annotation that asks for
-it, so a finding on a written Lombok annotation itself (none in the corpus) counts as generated. The kinds; the
+position there too, which the comparison keeps). Lombok places what it writes at the annotation or field that asks
+for it, so while Error Prone checks a file, the runner gives each member Lombok added and marked
+(`@lombok.Generated` or `@SuppressWarnings("all")`) a position of its own, a whitespace offset, and puts the member's
+own position back afterwards: a finding on such a member is inside generated code even where it shares a position
+with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
+stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
+member marked `@SuppressWarnings("all")` do not count. Both runners share this code
+(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:
 
@@ -752,7 +759,7 @@ Prone's rows for them:
   canonical constructor Lombok writes with `@SuppressWarnings("all")`, which `InconsistentOverloads` then skips.
 - `val` with modifiers or annotations: Lombok adds a `@val` annotation after the modifiers, written where the type
   was, so `AnnotationPosition` reports it after `final` (`annotated.rs`). Error Prone crashes in `AnnotationPosition`
-  on a `val` without modifiers, so a Java run switches the check off for that compile (#3210).
+  on a `val` without modifiers, so a Java run switches the check off for that compile (`_Crash` rows, #3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
 
@@ -780,6 +787,22 @@ that file to Error Prone instead of guessing (#2584):
   `@Setter`, and initialized final fields for `@With` and `@Builder`.
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
+
+Some Error Prone checks crash on code Lombok writes, and a Java run then turns the check off and compiles the whole
+source set again, so the check reports nothing anywhere in that set (#3210). With `--lombok` the engine lists such a
+file with a `_Crash` row whose message names the checks (`src/java/errorprone/lombok_crashes.rs`); a run sends the file
+to Error Prone with those checks, where they crash the same way and the crash is reported as in a run without the
+engine, and drops the engine's findings of those checks in the whole source set. Measured with Error Prone 2.50.0
+and Lombok 1.18.30 to 1.18.46:
+
+- `AnnotationPosition` on a `val` local (also a `for` variable or a resource) written without a modifier or annotation.
+- `StringConcatToTextBlock`, from Java 15 on, on the message of a null check Lombok writes for `@NonNull`: a parameter
+  of a written method or constructor (any `lombok.nonNull.exceptionType`), a component of a record that writes its
+  canonical constructor, and under `lombok.addSuppressWarnings = false` any `@NonNull` field or record component
+  (that pass has the check off).
+- `UnnecessarilyFullyQualified` on `@lombok.Builder` written with its package, on a class, constructor or method.
+
+`tests/fixtures/errorprone-lombok-crashes` holds each case and the forms that do not crash.
 
 `parity/errorprone/lombok/corpus.sh <work folder> <Lombok version>...` compares the engine with Error Prone on
 Lombok's own transformation test sources (`test/transform/resource/before`, fetched with the release, not kept

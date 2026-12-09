@@ -9,6 +9,7 @@ import type { SourceSetPlan } from './source-set-plan.mts';
 
 const MAY_REPORT = '_MayReport';
 const LOMBOK_REWRITE = '_LombokRewrite';
+const CRASH = '_Crash';
 const FINDINGS = 'findings';
 const CHECKS_SUGGESTING_ONLY_IF_FIX_RECOMPILES = new Set([
   'MutableGuiceModule',
@@ -34,6 +35,59 @@ export function mayReportOf(report: unknown): ReadonlyMap<string, readonly strin
 /** For each file, the engine's checks that it cannot answer there and leaves to Error Prone. */
 export function handBackOf(report: unknown): ReadonlyMap<string, readonly string[]> {
   return checksByFile(report, HAND_BACK_RULE);
+}
+
+/**
+ * The files compiled in a pass of their own under `lombok.addSuppressWarnings = false`, the checks off there, and the
+ * files Error Prone skips by the project's excluded paths.
+ */
+export type LombokPasses = {
+  readonly unsuppressed: ReadonlySet<string>;
+  readonly lombokOff: readonly string[];
+  readonly excluded: (file: string) => boolean;
+};
+
+/**
+ * For each file, the checks among `run` that Error Prone crashes on there, leaving out files it skips and checks
+ * their compile pass turns off. A run turns a crashed check off for the whole pass, so the file goes to Error Prone
+ * with the check, which crashes the same way, and the engine's findings of the check are dropped in every file of the
+ * pass (`withoutCrashed`).
+ */
+export function crashesOf(
+  report: unknown,
+  run: readonly string[],
+  { unsuppressed, lombokOff, excluded }: LombokPasses,
+): ReadonlyMap<string, readonly string[]> {
+  const wanted = new Set(run);
+  const crashes = [...checksByFile(report, CRASH)]
+    .filter(([file]) => !excluded(file))
+    .map(
+      ([file, checks]) =>
+        [
+          file,
+          checks.filter(
+            (check) => wanted.has(check) && !(unsuppressed.has(file) && lombokOff.includes(check)),
+          ),
+        ] as const,
+    );
+  return new Map(crashes.filter(([, checks]) => checks.length > 0));
+}
+
+/** The rows without those of a check Error Prone crashes on somewhere in the same compile pass. */
+export function withoutCrashed<Row extends { readonly rule: string; readonly file: string }>(
+  rows: readonly Row[],
+  crashes: ReadonlyMap<string, readonly string[]>,
+  unsuppressed: ReadonlySet<string>,
+): Row[] {
+  const crashedIn = (quiet: boolean) =>
+    new Set(
+      [...crashes]
+        .filter(([file]) => unsuppressed.has(file) === quiet)
+        .flatMap(([, checks]) => checks),
+    );
+  const main = crashedIn(false);
+  const quiet = crashedIn(true);
+  return rows.filter(({ rule, file }) => !(unsuppressed.has(file) ? quiet : main).has(rule));
 }
 
 /** The messages of the `_LombokRewrite` rows: each names the Lombok feature that rewrites written code in a file. */

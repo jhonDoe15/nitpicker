@@ -7,7 +7,7 @@ work=$(realpath -m "$1"); shift
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../../.." && pwd)
 engine=${ENGINE:-$repo/engine/target/release/nitpicker-engine}
 jobs=${JOBS:-$(nproc)}
-central=https://repo1.maven.org/maven2
+central=${CENTRAL:-https://repo1.maven.org/maven2}
 mkdir -p "$work/tools/lib" "$work/tools/stubs"
 fetch() {
   [ -s "$2" ] && return 0
@@ -45,7 +45,8 @@ for p in api file main model parser processing tree util code comp; do
 done
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED"
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED"
-javac $opens -cp "$ep" -d "$work/tools" "$repo/engine/parity/errorprone/ErrorProneRun.java"
+javac $opens -cp "$ep" -d "$work/tools" "$repo/engine/parity/errorprone/ErrorProneRun.java" \
+  "$repo/languages/java/gradle/errorprone/ErrorProneReport.java"
 export work ep opens engine repo NULLAWAY
 run_one() {
   local folder=$1 off=NullAway lombok=$2
