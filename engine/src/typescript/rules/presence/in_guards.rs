@@ -21,7 +21,7 @@ fn member_key(node: Node) -> Option<String> {
 
 pub fn is_absent(node: Node) -> bool {
     (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
-        || (node.is("Literal") && node.get("value") == crate::typescript::rules::support::view::Value::Null && node.text("raw").as_deref() == Some("null"))
+        || node.is_null_value()
 }
 
 pub fn ends_with_throw(branch: Node) -> bool {

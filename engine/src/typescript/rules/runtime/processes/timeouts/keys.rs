@@ -37,9 +37,9 @@ pub fn member_name(member: Node) -> Option<String> {
     if text { property.text("value").map(|value| value.into_owned()) } else { None }
 }
 
-/// Whether a node is the literal `null`.
+/// Whether a node's value is `null`.
 pub fn is_null_literal(node: Node) -> bool {
-    node.is("Literal") && node.get("value") == Value::Null && node.text("raw").as_deref() == Some("null")
+    node.is_null_value()
 }
 
 /// The function, static block, field initializer, namespace or program whose scope holds a node's variables.

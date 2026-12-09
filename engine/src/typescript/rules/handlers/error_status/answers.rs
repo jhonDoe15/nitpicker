@@ -1,7 +1,6 @@
 //! `error-answers.mts`: the response a call sends when its chain gives no status, whether its body only reports a
 //! failure, and whether a status is set around the `catch` it sits in.
 use super::super::walk::{any_inside, chain_of, first_def, is_function, name_of, named_member};
-use crate::typescript::rules::escaping::is_valid_regex;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -98,17 +97,8 @@ fn key_name(property: Node) -> Option<String> {
     Some(key.text("value").map_or_else(|| key.text("raw").unwrap_or_default().into_owned(), |text| text.into_owned()))
 }
 
-/// A regular expression literal Node cannot build has the value `null`.
-fn is_unbuilt_regex(value: Node) -> bool {
-    let Value::Node(at) = value.get("regex") else { return false };
-    let regex = value.view.at(at);
-    let (pattern, flags) = (regex.text("pattern").unwrap_or_default(), regex.text("flags").unwrap_or_default());
-    !is_valid_regex(&pattern, &flags)
-}
-
 fn is_absent(value: Node) -> bool {
-    let null = value.text("raw").as_deref() == Some("null") || is_unbuilt_regex(value);
-    let literal = value.is("Literal") && (value.get("value") == Value::Bool(false) || null);
+    let literal = value.is_null_value() || (value.is("Literal") && value.get("value") == Value::Bool(false));
     literal
         || (value.is("Identifier") && name_of(Some(value)).as_deref() == Some("undefined"))
         || (value.is("ArrayExpression") && value.list("elements").is_empty())

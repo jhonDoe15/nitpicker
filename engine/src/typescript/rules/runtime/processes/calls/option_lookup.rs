@@ -19,9 +19,9 @@ pub fn property_key_name(property: Node) -> Option<String> {
     if key.is("Identifier") || key.is("Literal") { static_key(property) } else { None }
 }
 
-/// Whether a literal is `null`: its value is null and it is neither a regular expression nor a bigint.
+/// Whether a literal's value is `null`.
 pub fn is_null_literal(node: Node) -> bool {
-    node.is("Literal") && node.get("value") == Value::Null && !node.has("regex") && !node.has("bigint")
+    node.is_null_value()
 }
 
 /// `resolvedThrough` with the assertion forms: constants followed, then `as`, `satisfies` and `!` looked through.

@@ -2,7 +2,7 @@
 use super::{is_costly_pure_looking, is_fs_call, is_settled, Tokens};
 use crate::typescript::rules::repeated_work::plain;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 
 const SPINE_UNARY: &[&str] = &["!", "typeof", "-", "+", "void"];
 const EQUALITY: &[&str] = &["===", "!==", "==", "!="];
@@ -73,7 +73,7 @@ fn uses_of(node: Node) -> Option<(Node, Vec<Option<Node>>)> {
 
 fn is_nullish(node: Node) -> bool {
     let value = plain(node);
-    (value.is("Literal") && value.get("value") == Value::Null && !value.has("regex") && !value.has("bigint") && value.text("raw").as_deref() == Some("null"))
+    value.is_null_value()
         || (value.is("Identifier") && value.name().as_deref() == Some("undefined"))
         || (value.is("UnaryExpression") && value.text("operator").as_deref() == Some("void"))
 }
