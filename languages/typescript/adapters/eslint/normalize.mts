@@ -22,6 +22,7 @@ import {
 } from './typed/engine.mts';
 import { routedEslintFields, withoutFatalDirectives } from '../hints/eslint-hints.mts';
 import { nonRuleDiagnosticId } from './messages/non-rule-diagnostics.mts';
+import { carriesUpgradeNote } from '../../preset/dependency-versions/upgrade-note.mts';
 import { withoutSupersededMessages } from '../lint-engine/overlapping-reports.mts';
 import {
   type RatchetPlan,
@@ -191,7 +192,10 @@ function normalizeMessage({
       sourceFile,
     }),
     location: { line: positions.line, column: positions.column },
-    classification: REPORT_ONLY_RULES.has(ruleId) ? 'descriptive' : 'enforceable',
+    classification:
+      REPORT_ONLY_RULES.has(ruleId) || carriesUpgradeNote(ruleId, messageText)
+        ? 'descriptive'
+        : 'enforceable',
   };
   if (symbol !== undefined) {
     finding.symbol = symbol;

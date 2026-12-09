@@ -22,7 +22,6 @@ import { stylingApproachFor as untypedStylingApproachFor } from './react-styling
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
   REACT_PLATFORM_SETTING,
-  appliesToReact,
   thirdPartyReactRuleIds,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
@@ -45,10 +44,6 @@ const stylingApproachFor: (input: {
   react: ReactScope;
   layout: ResolvedLayout | undefined;
 }) => unknown = untypedStylingApproachFor;
-
-function ruleIdsForReact(major: number | undefined) {
-  return untypedThirdPartyRuleIds.filter((id) => appliesToReact(id, major));
-}
 
 function scannableLayout(layout: ResolvedLayout) {
   return typeof layout.projectCodeFiles === 'function' ? layout : undefined;
@@ -105,7 +100,7 @@ export async function reactSyntaxConfigFor(
         'react-hooks/rules-of-hooks': 'error',
         'react-hooks/exhaustive-deps': 'error',
         ...Object.fromEntries(
-          [...nitpickerReactRuleIds, ...ruleIdsForReact(react.major)].map((id) => [id, 'error']),
+          [...nitpickerReactRuleIds, ...untypedThirdPartyRuleIds].map((id) => [id, 'error']),
         ),
         ...accessibilityRuleOptions,
         'nitpicker/no-runtime-exclusive-props-check': 'error',

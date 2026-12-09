@@ -154,7 +154,7 @@ describe('nitpicker explain', () => {
     const { stdout } = run(['explain', 'react-x/refs']);
 
     expect(lineOf(stdout, 'Scope')).toBe(
-      'Scope: A TypeScript or JavaScript project with React: react in package.json or react.enabled. Only from React 18: off when the installed react (or, when none is installed, the declared range) is older.',
+      'Scope: A TypeScript or JavaScript project with React: react in package.json or react.enabled. Only from React 18: on an older React (installed, then lockfile, then the declared range) its findings are descriptive and say they apply when you upgrade.',
     );
   });
 

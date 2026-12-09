@@ -13,12 +13,12 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function classificationOf(ruleId: string): string | undefined {
+function classificationOf(ruleId: string, message = 'x'): string | undefined {
   const [finding] = normalizeEslintResults({
     value: [
       {
         filePath: file,
-        messages: [{ ruleId, severity: 2, message: 'x', line: 1, column: 1 }],
+        messages: [{ ruleId, severity: 2, message, line: 1, column: 1 }],
       },
     ],
     projectRoot: root,
@@ -34,6 +34,16 @@ describe('report-only ESLint rules', () => {
     ['nitpicker/no-decided-condition', 'enforceable'],
   ])('classifies %s as %s', (ruleId, expected) => {
     expect(classificationOf(ruleId)).toBe(expected);
+  });
+
+  it('classifies a finding of a rule for a later dependency major as descriptive', () => {
+    const upgrade = 'Use ref as a prop. Applies when you upgrade react to 19 or later.';
+
+    expect(classificationOf('react-x/no-forward-ref', upgrade)).toBe('descriptive');
+    expect(classificationOf('react-x/no-forward-ref', 'Use ref as a prop.')).toBe('enforceable');
+    expect(
+      classificationOf('no-warning-comments', `Unexpected 'todo' comment: '${upgrade}'.`),
+    ).toBe('enforceable');
   });
 });
 
