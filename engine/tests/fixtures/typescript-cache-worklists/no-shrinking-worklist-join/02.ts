@@ -1,0 +1,2 @@
+function transfer(node, input) { const out = new Map(input); for (const [name, fact] of out) { if (input.has(node.weakens(name, fact))) out.delete(name); } return out; }
+export function solve(entry, sent) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, inputOf(node, sent)); for (const next of node.successors) { if (changed(sent, node, next, out)) work.push(next); } } }

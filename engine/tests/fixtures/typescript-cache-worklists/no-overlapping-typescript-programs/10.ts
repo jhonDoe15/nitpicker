@@ -1,0 +1,1 @@
+import { "createProgram" as make } from 'typescript'; export function f(a, b) { const p = make(a); const q = make(b); return [p, q]; }

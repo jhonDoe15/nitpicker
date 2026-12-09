@@ -1,0 +1,1 @@
+export class Prices { static readonly MONEY = new Intl.NumberFormat("en-US"); }

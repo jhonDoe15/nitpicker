@@ -1,0 +1,1 @@
+export function words(text: string) { return [...new Intl.Segmenter().segment(text)]; }

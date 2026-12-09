@@ -22,4 +22,13 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-subtree-search-per-ancestor', {}],
   ['no-read-all-before-pass', {}],
   ['no-work-before-early-exit', {}],
+  ['no-incomplete-cache-key', {}],
+  ['no-cache-per-inner-unit', {}],
+  ['no-scan-per-call-over-fixed-collection', {}],
+  ['no-per-item-cache-growth', {}],
+  ['no-overlapping-typescript-programs', {}],
+  ['no-depth-only-worklist', {}],
+  ['no-shrinking-worklist-join', {}],
+  ['no-type-lookup-per-node', {}],
+  ['reusable-object-per-call', {}],
 ];

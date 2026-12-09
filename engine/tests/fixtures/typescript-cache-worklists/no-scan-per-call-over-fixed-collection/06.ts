@@ -1,0 +1,1 @@
+export class Routes { private readonly routes = []; find(path) { return this.routes.find((route) => route.path === "/"); } all(paths) { return paths.map((p) => this.find(p)); } }

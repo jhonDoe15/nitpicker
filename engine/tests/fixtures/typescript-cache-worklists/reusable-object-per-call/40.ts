@@ -1,0 +1,1 @@
+export function show(value: number) { return { text: new Intl.NumberFormat("en-US").format(value) }; }

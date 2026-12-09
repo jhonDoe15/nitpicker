@@ -1,0 +1,2 @@
+function transfer(node, input) { const out = new Set(input); for (const name of node.assigned) out.delete(name); for (const name of node.read) out.add(name); return out; }
+export function solve(entry, input) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, input.get(node)); for (const next of node.successors) { if (union(input.get(next), out)) work.push(next); } } }

@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(roots, otherRoots, options) { const program = ts.createProgram(roots, options); const unused = findUnused(program); const second = ts.createProgram(otherRoots, options); const facts = readFacts(second); return { unused, facts, files: program.getSourceFiles().length }; }

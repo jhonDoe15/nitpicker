@@ -100,6 +100,7 @@ mod whole_lists;
 mod repeated_runs;
 mod collection_merges;
 mod repeated_work;
+mod value_caches;
 pub mod testing_library;
 mod time;
 mod timeouts;
@@ -392,7 +393,7 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
 }
 
 
@@ -417,7 +418,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().any(|(rule, _)| rule == name) || name.starts_with("testing-library/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 

@@ -1,0 +1,1 @@
+export function zone() { return new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone; }
