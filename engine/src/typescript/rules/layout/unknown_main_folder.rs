@@ -3,6 +3,8 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::comments::api_node::token_after;
 use regex::Regex;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unknown-main-folder";
@@ -26,9 +28,27 @@ struct Place {
     entry_separator: String,
 }
 
+thread_local! {
+    static PATTERNS: RefCell<HashMap<Vec<String>, Option<Regex>>> = RefCell::new(HashMap::new());
+}
+
+fn main_pattern(roots: &[String]) -> Option<Regex> {
+    PATTERNS.with_borrow_mut(|known| {
+        known
+            .entry(roots.to_vec())
+            .or_insert_with(|| {
+                let alternatives: Vec<String> = roots.iter().map(|root| regex::escape(root)).collect();
+                Regex::new(&format!("(?:^|/)(?:{})/main/([^/]+)(/?)({ANY}*)$", alternatives.join("|"))).ok()
+            })
+            .clone()
+    })
+}
+
 fn place_of(filename: &str, roots: &[String]) -> Option<Place> {
-    let alternatives: Vec<String> = roots.iter().map(|root| regex::escape(root)).collect();
-    let main = Regex::new(&format!("(?:^|/)(?:{})/main/([^/]+)(/?)({ANY}*)$", alternatives.join("|"))).ok()?;
+    if !filename.contains("/main/") {
+        return None;
+    }
+    let main = main_pattern(roots)?;
     let captures = main.captures(filename)?;
     let folder = captures.get(1)?.as_str().to_string();
     let separator = captures.get(2).map_or("", |found| found.as_str()).to_string();
