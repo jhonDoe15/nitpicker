@@ -139,13 +139,16 @@ fn every_data_rule_reports_one_fixture_and_leaves_its_twin_alone() {
 }
 
 #[test]
-fn a_method_with_jsr_gets_no_frames() {
+fn methods_with_jsr_are_analysed_like_the_java_pass() {
     let folder = work("old");
     let (input, output, dump) = (folder.join("input.txt"), folder.join("effects.json"), folder.join("dump.txt"));
-    let made = root().join("tests/fixtures/bytecode/classes/made");
-    std::fs::write(&input, format!("main {}\n", made.display())).expect("input");
+    let classes = root().join("tests/fixtures/bytecode/classes");
+    std::fs::write(&input, format!("main {}\nclasspath {}\n", classes.join("made").display(), classes.display()))
+        .expect("input");
     let text = |path: &Path| path.to_str().unwrap().to_string();
     engine(&["--input", &text(&input), "--output", &text(&output), "--dump", &text(&dump)]);
     let facts = std::fs::read_to_string(&dump).expect("dump");
-    assert!(facts.lines().any(|line| line.contains("cleanup(I)I") && line.ends_with("analyzed=0")), "{facts}");
+    assert!(facts.lines().any(|line| line.contains("cleanup(I)I") && line.ends_with("analyzed=1")), "{facts}");
+    let report = std::fs::read_to_string(&output).expect("report");
+    assert!(report.contains(r#""detail":"Subroutines.load|Items.findById()""#), "{report}");
 }

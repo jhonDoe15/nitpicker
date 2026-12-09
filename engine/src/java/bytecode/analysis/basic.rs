@@ -15,6 +15,8 @@ pub enum BasicValue {
     Long,
     Double,
     Reference,
+    /// `RETURNADDRESS_VALUE`: what a `jsr` pushes.
+    ReturnAddress,
 }
 
 impl Value for BasicValue {
@@ -66,6 +68,7 @@ impl Interpreter for BasicInterpreter {
                 _ => BasicValue::Reference,
             },
             (GETSTATIC, _) => field(insn),
+            (JSR, _) => BasicValue::ReturnAddress,
             _ => return Err(Unanalyzable("Illegal opcode")),
         })
     }

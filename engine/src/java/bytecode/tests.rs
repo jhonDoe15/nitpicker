@@ -1,5 +1,5 @@
 use super::analysis::source::SourceInterpreter;
-use super::analysis::{self, Analysed, Interpreter, SUBROUTINES, Value};
+use super::analysis::{self, Analysed, Interpreter, Value};
 use super::class::{ClassFile, Options};
 use super::code::opcodes::{BIPUSH, IADD, ICONST_0, ICONST_5, IINC, SIPUSH};
 use super::code::{Insn, Node, Operand};
@@ -83,14 +83,15 @@ fn a_third_interpreter_runs_on_the_same_analyser() {
 }
 
 #[test]
-fn subroutines_are_refused_and_the_rest_of_the_class_is_analysed() {
+fn a_ret_returns_to_the_node_after_the_jsr_with_the_callers_values_in_unused_locals() {
     let class = read("made/Old.class");
-    let frames = |name: &str| {
-        let method = class.methods.iter().find(|method| &*method.name == name).expect("method");
-        analysis::analyze(&class.name, method, &mut SourceInterpreter)
-    };
-    assert_eq!(frames("cleanup").err(), Some(SUBROUTINES));
-    assert_eq!(frames("plain").map(|frames| frames.len()), Ok(2));
+    let method = class.methods.iter().find(|method| &*method.name == "cleanup").expect("method");
+    let frames = analysis::analyze(&class.name, method, &mut SourceInterpreter).expect("analysable");
+    let after_jsr = frames[3].as_ref().expect("reached");
+    let producers: Vec<&[u32]> = after_jsr.locals().iter().map(|value| value.producers()).collect();
+    assert_eq!(producers, [&[][..], &[7], &[6]]);
+    let ret = frames[8].as_ref().expect("reached");
+    assert_eq!(ret.locals()[2].producers(), [6]);
 }
 
 #[test]

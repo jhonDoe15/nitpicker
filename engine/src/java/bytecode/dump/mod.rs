@@ -1,14 +1,13 @@
 //! `bytecode-dump [--digest] [--stats] [--interpreter source|basic|none] [--skip-frames] [--only <text>] <jar,
 //! folder or class file>...`: prints what the reader and the frame analysis give for every class, as text that
 //! `engine/parity/bytecode/Dump.java` prints from ASM for the same input. With `--digest` each class is one line
-//! with the SHA-256 of its text; with `--stats` only totals are printed. Methods the analysis refuses or cannot
-//! analyse say `unanalyzable`; the refused ones (`jsr`/`ret`) are also listed on stderr as
-//! `<entry> refused <method>`.
+//! with the SHA-256 of its text; with `--stats` only totals are printed. Methods the analysis cannot analyse say
+//! `unanalyzable`.
 mod text;
 
 use super::analysis::basic::{BasicInterpreter, BasicValue};
 use super::analysis::source::{SourceInterpreter, SourceValue};
-use super::analysis::{self, Frame, Interpreter, SUBROUTINES};
+use super::analysis::{self, Frame, Interpreter};
 use super::class::{ClassFile, Method, Options};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
@@ -23,12 +22,12 @@ enum Values {
     None,
 }
 
-fn frames<I: Interpreter>(out: &mut String, owner: &str, method: &Method, mut interpreter: I, show: impl Fn(&I::Value) -> String) -> bool {
+fn frames<I: Interpreter>(out: &mut String, owner: &str, method: &Method, mut interpreter: I, show: impl Fn(&I::Value) -> String) {
     let found: Vec<Option<Frame<I::Value>>> = match analysis::analyze(owner, method, &mut interpreter) {
         Ok(found) => found,
-        Err(reason) => {
+        Err(_) => {
             out.push_str(" unanalyzable\n");
-            return reason == SUBROUTINES;
+            return;
         }
     };
     for (index, frame) in found.iter().enumerate() {
@@ -39,7 +38,6 @@ fn frames<I: Interpreter>(out: &mut String, owner: &str, method: &Method, mut in
         let side = |values: &[I::Value]| values.iter().map(&show).collect::<Vec<_>>().join(" ");
         writeln!(out, " @{index} {}|{}", side(frame.locals()), side(frame.stack())).unwrap();
     }
-    false
 }
 
 fn source(value: &SourceValue) -> String {
@@ -55,31 +53,28 @@ fn basic(value: &BasicValue) -> String {
         BasicValue::Long => "J",
         BasicValue::Double => "D",
         BasicValue::Reference => "R",
+        BasicValue::ReturnAddress => "V",
     };
     letter.to_string()
 }
 
-/// The text of a class, and notes for stderr: the methods refused for `jsr`/`ret`, or why the class is unreadable.
+/// The text of a class, and notes for stderr: why the class is unreadable.
 fn class_text(data: &[u8], options: Options, values: Values) -> (String, Vec<String>) {
     let class = match ClassFile::read(data, options) {
         Ok(class) => class,
         Err(reason) => return ("unreadable\n".to_string(), vec![format!("unreadable: {}", reason.0)]),
     };
     let mut out = String::new();
-    let mut refused = Vec::new();
     text::header(&mut out, &class);
     for method in &class.methods {
         text::method(&mut out, method);
-        let subroutines = match values {
+        match values {
             Values::Source => frames(&mut out, &class.name, method, SourceInterpreter, source),
             Values::Basic => frames(&mut out, &class.name, method, BasicInterpreter, basic),
-            Values::None => false,
-        };
-        if subroutines {
-            refused.push(format!("refused {}", text::escaped(&format!("{}{}", method.name, method.desc))));
+            Values::None => {}
         }
     }
-    (out, refused)
+    (out, Vec::new())
 }
 
 fn fail(message: &str) -> ! {
