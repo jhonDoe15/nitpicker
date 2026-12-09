@@ -1,5 +1,5 @@
 import { reactRuleIds, reactTestRuleIds } from '../preset/eslint-config/react/react-rules.mts';
-import { reactMajorFrom } from '../preset/eslint-config/react/rules/third-party-rules.mts';
+import { reactMajorFrom } from '../preset/dependency-versions/upgrade-note.mts';
 import { i18nRuleIds } from '../preset/eslint-config/i18n/i18n-rules.mts';
 import { readEslintInventory } from './eslint-inventory.mts';
 import { fixerRuns, suggestionApplies } from './fixer-options.mts';

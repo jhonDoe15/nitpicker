@@ -14,10 +14,10 @@ import { accessibilityHints, accessibilityOptionOverrides } from './rules/access
 import {
   reactDomHints,
   reactWebApiHints,
-  reactMajorFrom,
   reactXHints,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
