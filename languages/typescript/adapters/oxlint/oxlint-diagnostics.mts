@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { ownedNativeChecker, ownedNativeMessage } from './native/owned-native-rules.mts';
 import { reportedRuleKey } from './oxlint-translation.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { troubleshootingError } from '../lint-engine/typed/tools.mts';
@@ -10,14 +9,10 @@ import type {
   Naming,
   OxlintDiagnostic,
   Position,
-  SpreadCheck,
 } from './plan/oxlint-shapes.mts';
 
 type Locate = (offset: number) => Position;
 
-type ReportedFile = { readonly filePath: string; readonly locate: Locate };
-
-type ConvertedMessage = { readonly message: LintMessage; readonly check?: SpreadCheck };
 
 type ReportedPosition = Position & { readonly endLine: number; readonly endColumn: number };
 
@@ -72,20 +67,10 @@ function fileResult({
   const bytes = readFileSync(full);
   const locate = byteLocator(bytes);
   const neutralized = naming.neutralized.get(filePath) ?? new Set<string>();
-  const converted = fileDiagnostics.map((diagnostic) =>
-    eslintMessage(diagnostic, naming, { filePath, locate }),
-  );
-  const keeps = converted.some(({ check }) => check !== undefined)
-    ? ownedNativeChecker(filePath, bytes.toString('utf8'))
-    : undefined;
   return {
     filePath,
-    messages: converted
-      .flatMap(({ message, check }) =>
-        check === undefined
-          ? [message]
-          : (keeps?.(check) ?? []).map((span) => ({ ...message, ...span })),
-      )
+    messages: fileDiagnostics
+      .map((diagnostic) => eslintMessage(diagnostic, naming, locate))
       .filter((message) => !isNeutralizerWhitespace(message, neutralized)),
   };
 }
@@ -154,61 +139,32 @@ function reportedPosition(diagnostic: OxlintDiagnostic, locate: Locate): Reporte
   return { line: start.line, column: start.column, endLine: end.line, endColumn: end.column };
 }
 
-function eslintMessage(
-  diagnostic: OxlintDiagnostic,
-  naming: Naming,
-  file: ReportedFile,
-): ConvertedMessage {
-  const position = reportedPosition(diagnostic, file.locate);
+function eslintMessage(diagnostic: OxlintDiagnostic, naming: Naming, locate: Locate): LintMessage {
+  const position = reportedPosition(diagnostic, locate);
   const key = reportedRuleKey(diagnostic.code);
   if (isUnusedEslintDirective(diagnostic)) {
-    return {
-      message: { ruleId: undefined, message: diagnostic.message, severity: 1, ...position },
-    };
+    return { ruleId: undefined, message: diagnostic.message, severity: 1, ...position };
   }
   if (key === undefined) {
-    return { message: { fatal: true, message: diagnostic.message, severity: 2, ...position } };
+    return { fatal: true, message: diagnostic.message, severity: 2, ...position };
   }
   const ruleId = naming.ruleNames.get(key);
   if (ruleId === undefined && COMPILER_ERROR_CODE.test(String(diagnostic.code))) {
     const message = `${String(diagnostic.code)}: ${diagnostic.message}`;
-    return { message: { fatal: true, message, severity: 2, ...position } };
+    return { fatal: true, message, severity: 2, ...position };
   }
   if (ruleId === undefined) {
     throw new UnmappedDiagnosticError(
       `oxlint reported ${String(diagnostic.code)}: ${diagnostic.message} ${diagnostic.help ?? ''}`.trim(),
     );
   }
-  return ruleMessage({ diagnostic, ruleId, naming, position, file });
-}
-
-function ruleMessage({
-  diagnostic,
-  ruleId,
-  naming,
-  position,
-  file,
-}: {
-  readonly diagnostic: OxlintDiagnostic;
-  readonly ruleId: string;
-  readonly naming: Naming;
-  readonly position: ReportedPosition;
-  readonly file: ReportedFile;
-}): ConvertedMessage {
-  const { messageIdOf, ruleMessages } = naming;
-  const { filePath, locate } = file;
-  const owned = ownedNativeMessage({ ruleId, diagnostic, ruleMessages, filePath });
-  if (owned !== undefined) {
-    const { messageId, message, check } = owned;
-    const { spreadOffset, ...rest } = check;
-    return {
-      message: { ruleId, messageId, message, severity: 2, ...position },
-      check: { ...rest, spread: locate(spreadOffset) },
-    };
-  }
   const message = withoutSentinelHint(configuredMessage(diagnostic, ruleId));
   return {
-    message: { ruleId, messageId: messageIdOf(ruleId, message), message, severity: 2, ...position },
+    ruleId,
+    messageId: naming.messageIdOf(ruleId, message),
+    message,
+    severity: 2,
+    ...position,
   };
 }
 

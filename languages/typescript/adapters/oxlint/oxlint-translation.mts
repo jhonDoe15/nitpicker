@@ -1,4 +1,3 @@
-import { ownedNativeName } from './native/owned-native-rules.mts';
 import { fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import type {
   BridgedPlugin,
@@ -98,11 +97,8 @@ export function translateRule(
     ? []
     : [
         ...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`),
-        ownedNativeName(ruleId),
       ];
-  const nativeName = candidates.find(
-    (candidate) => candidate !== undefined && nativeRules.has(candidate),
-  );
+  const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {
     return { name: nativeName, typeAware: native.typeAware };
