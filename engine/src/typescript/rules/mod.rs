@@ -539,7 +539,7 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
                     }
                 }
             }
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
             }
         }

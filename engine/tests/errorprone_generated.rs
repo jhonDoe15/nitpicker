@@ -12,7 +12,7 @@ fn engine_rows(quiet: bool) -> (Vec<Row>, BTreeSet<(String, String)>) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.arg(&base).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env_remove("NP_EP_QUIET_GENERATED");
     if quiet {
-        command.env("NP_EP_QUIET_GENERATED", "");
+        command.arg("--errorprone-quiet-generated").arg("");
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");

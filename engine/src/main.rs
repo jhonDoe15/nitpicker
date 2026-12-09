@@ -13,7 +13,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
-    let rest = engine::guard::start(rest).unwrap_or_else(|problem| cli::fail(&problem));
+    engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
     let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(command, &rest));
     if work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()).is_err() {
         std::process::exit(101);

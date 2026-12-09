@@ -84,7 +84,7 @@ fn join(target: &mut Option<Store>, from: &Store) -> bool {
 
 fn annotated_packages() -> &'static [String] {
     static PACKAGES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    PACKAGES.get_or_init(|| std::env::var("NP_NULLAWAY_PACKAGES").map(|list| list.split(',').map(str::trim).filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default())
+    PACKAGES.get_or_init(|| crate::engine::settings::names("--nullaway-packages").unwrap_or_default())
 }
 
 /// Whether a debug switch (`NP_DBG` for call resolution, `NP_TRACE` for step values) names the line of a node,
@@ -92,8 +92,8 @@ fn annotated_packages() -> &'static [String] {
 fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
     static WANTED: std::sync::OnceLock<HashMap<&'static str, Vec<String>>> = std::sync::OnceLock::new();
     let wanted = WANTED.get_or_init(|| {
-        let listed = |name: &'static str| (name, std::env::var(name).map(|list| list.split(',').map(String::from).collect()).unwrap_or_default());
-        HashMap::from([listed("NP_DBG"), listed("NP_TRACE")])
+        let listed = |name: &'static str, switch: &'static str| (name, crate::engine::settings::debug_value(switch).map(|list| list.split(',').filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default());
+        HashMap::from([listed("NP_DBG", "resolver"), listed("NP_TRACE", "steps")])
     });
     let lines = &wanted[switch];
     !lines.is_empty() && {

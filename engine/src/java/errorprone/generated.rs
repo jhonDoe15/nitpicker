@@ -9,7 +9,7 @@ use tree_sitter::Node;
 
 /// The checks at error level when the option is on (`NP_EP_QUIET_GENERATED`, comma separated); `None` when it is off.
 pub fn quiet_checks() -> Option<Vec<String>> {
-    let listed = std::env::var("NP_EP_QUIET_GENERATED").ok()?;
+    let listed = crate::engine::settings::text("--errorprone-quiet-generated")?;
     Some(listed.split(',').filter(|name| !name.is_empty()).map(String::from).collect())
 }
 

@@ -46,7 +46,7 @@ enum Hit {
 }
 
 fn max_depth() -> usize {
-    std::env::var("NP_DEEPLY_NESTED_MAX_DEPTH").ok().and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
+    crate::engine::settings::text("--deeply-nested-max-depth").and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
 }
 
 /// The tree the scan reports, by the rule above: the slot at depth `max + 2` makes its parent the hit.
@@ -134,7 +134,7 @@ fn lombok_reaches(context: &Context, slots: &[Slot], max: usize) -> bool {
 }
 
 pub fn deeply_nested(context: &Context, root: Node) {
-    if let Ok(folder) = std::env::var("NP_JAVAC_TREE_OUT") {
+    if let Some(folder) = crate::engine::settings::debug_value("javac-tree-out") {
         dump(context, root, &folder);
     }
     let max = max_depth();

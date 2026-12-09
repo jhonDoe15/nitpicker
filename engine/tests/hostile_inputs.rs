@@ -113,7 +113,7 @@ fn a_panic_on_one_file_hands_back_only_that_file() {
     for subcommand in SUBCOMMANDS {
         let marker = if subcommand.language == Language::TypeScript { "d.ts" } else { "A.java" };
         let ordinary = inputs::scalable(subcommand.language, "methods", 3);
-        let ran = workspace.run(subcommand, &ordinary, &[("NITPICKER_ENGINE_TEST_PANIC", marker)]);
+        let ran = workspace.run(subcommand, &ordinary, &["--debug", &format!("test-panic={marker}")]);
         assert_eq!(runs::problem(subcommand, &ran), None, "{}", subcommand.name);
         assert!(runs::kept_ordinary(subcommand, &ran), "{}: {}", subcommand.name, ran.output);
         assert!(runs::handed_back(subcommand, &ran), "{}: {}", subcommand.name, ran.output);

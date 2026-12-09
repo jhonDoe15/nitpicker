@@ -22,6 +22,7 @@ import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
 import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
+import { flagValue } from '../test-support/engine-flags.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-engine-');
 const LEFT = ENABLED_CHECKS.filter(
@@ -118,18 +119,14 @@ describe('errorProneOnEngine', () => {
     expect(argumentList).toStrictEqual([
       ...['--files', `${argumentFile}.engine-sources.txt`, '--rules', '_ErrorProne'],
       ...['--classpath', `${argumentFile}.engine-classpath.txt`, '--release', '17'],
+      ...['--errorprone-may-report', LEFT.join(','), '--nullaway-packages', 'demo'],
+      ...['--jdk', plan.javaHome],
       ...['--out', `${argumentFile}.engine-report.json`],
     ]);
     expect(readFileSync(`${argumentFile}.engine-classpath.txt`, 'utf8').split('\n')[0]).toBe(
       '/lib.jar',
     );
-    expect(passed).toStrictEqual({
-      ...environment,
-      NP_EP_ONLY: ON_ENGINE.join(','),
-      NP_EP_MAY_REPORT: LEFT.join(','),
-      NP_NULLAWAY_PACKAGES: 'demo',
-      NITPICKER_JDK: plan.javaHome,
-    });
+    expect(passed).toStrictEqual({ ...environment, NP_EP_ONLY: ON_ENGINE.join(',') });
     const lines = readFileSync(argumentFile, 'utf8').split('\n');
     expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', '']);
     expect(lines.filter((line) => line.startsWith('--errorprone-flag='))).toStrictEqual([]);
@@ -188,7 +185,7 @@ describe('errorProneOnEngine', () => {
       argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
     ).toStrictEqual(['--lombok', '--classes', classes]);
     expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
-    expect(passed).not.toHaveProperty('NP_EP_AUDIT_CLASSES');
+    expect(argumentList).not.toContain('--errorprone-audit-classes');
     expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(ON_ENGINE.join(','));
     expect(written[0]).toBe(
       'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (SneakyThrows)\n',
@@ -264,8 +261,8 @@ describe('errorProneOnEngine', () => {
     errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
 
     const [{ argumentList } = { argumentList: [] }] = started;
-    expect(argumentList.slice(-4)).toStrictEqual([
-      ...['--encoding', 'ISO-8859-1'],
+    expect(flagValue(argumentList, '--encoding')).toBe('ISO-8859-1');
+    expect(argumentList.slice(-2)).toStrictEqual([
       ...['--out', `${plan.argumentFiles[0] ?? ''}.engine-report.json`],
     ]);
   });
@@ -284,7 +281,7 @@ describe('errorProneOnEngine', () => {
     const [patched, unset] = started.map(({ argumentList }) => argumentList);
     expect(started).toHaveLength(2);
     expect(patched).not.toContain('--release');
-    expect(patched?.slice(-4, -2)).toStrictEqual(['--source', '17']);
+    expect(flagValue(patched, '--source')).toBe('17');
     expect(unset).not.toContain('--release');
     expect(unset).not.toContain('--source');
   });
@@ -311,14 +308,14 @@ describe('errorProneOnEngine', () => {
 
     errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
 
-    const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
+    const [{ argumentList } = { argumentList: [] }] = started;
     const listed = `${plan.argumentFiles[0] ?? ''}.engine-modulepath.txt`;
     expect(argumentList.slice(4, 8)).toStrictEqual([
       ...['--classpath', `${plan.argumentFiles[0] ?? ''}.engine-classpath.txt`],
       ...['--module-path', listed],
     ]);
     expect(readFileSync(listed, 'utf8')).toBe('/mods/a.jar');
-    expect(fieldOf(passed, 'NP_NULLAWAY_PACKAGES')).toBe('demo');
+    expect(flagValue(argumentList, '--nullaway-packages')).toBe('demo');
   });
 
   it('runs test sources in the test-only mode of the engine, without NullAway', () => {
@@ -332,7 +329,7 @@ describe('errorProneOnEngine', () => {
     expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
     );
-    expect(passed).not.toHaveProperty('NP_NULLAWAY_PACKAGES');
+    expect(argumentList).not.toContain('--nullaway-packages');
   });
 
   it.each([

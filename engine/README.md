@@ -25,7 +25,7 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 
 ```
 cargo build --release
-NP_XPATH_RULES=tests/rules/all.json JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> \
+JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> --xpath-rules tests/rules/all.json \
   --rules _XPath --classpath <file with one jar or class folder per line, absolute paths> --out report.json
 ```
 
@@ -38,9 +38,31 @@ PMD selects nothing for an element name it has no node type for, without an erro
 query of the Java rulesets and fails on a name missing from `tests/rules/pmd-node-names.txt`, the concrete
 node types of PMD 7.16.0's Java tree.
 
-Other switches: `NP_XPATH_ONLY=<rule,rule>` runs some rules, `NP_XPATH_STATS=<file>` writes time
-and findings per rule, `NP_SLOW=<ms>` prints the files slower than that, `NP_DBG=1` prints each type question
-the resolver gave up on.
+Other switches: `NP_XPATH_ONLY=<rule,rule>` runs some rules, `--debug xpath-stats=<file>` writes time
+and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each
+type question the resolver gave up on.
+
+### Run settings and debug switches
+
+What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
+`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`,
+`--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
+`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`
+and `--deeply-nested-max-depth`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
+`xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
+`custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
+
+`--run <file.json>` gives flags as one JSON object, keys without their `--`: `true` turns a switch on, `false` and
+`null` leave the flag out, a text or number is its value and a list repeats the flag per item
+(`{"xpath-rules": "rules.json", "lombok": true, "custom-rules": ["a.yaml", "b.yaml"]}`); it may stand anywhere among
+the flags (`src/engine/run_file.rs`).
+
+The environment variables that carried these settings (`NP_XPATH_RULES`, `NP_SUPPRESS_MARKER`, `NITPICKER_JDK`,
+`NP_EP_MAY_REPORT`, `NP_DBG`, `NITPICKER_ENGINE_TRACE`, ...) are still read for one release when no flag gives the
+setting, each with a line `nitpicker-engine: <variable> is deprecated; use <flag>` on stderr. `JAVA_HOME` stays the
+default of `--jdk`. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...) are not run
+settings and stay.
 
 ## Command line
 
@@ -100,7 +122,7 @@ ESTree view: each rule is compiled once, rules are indexed by the node kinds the
 file's nodes are walked once for all of them, each node offered only to the rules for its kind. Findings are rows like
 the built-in ones, rule `custom/<id>`. `--rules` takes `custom/<id>` names too; when it names none, every custom rule
 runs; an unknown `custom/<id>`, or one named without `--custom-rules`, exits 2. A bad rule file stops the run with exit
-2 and the problems on stderr. Globs know `**`, `*`, `?`, `{a,b}` and `[...]`; a leading `./` of the path is dropped. `NP_CUSTOM_STATS=<file>` writes time and
+2 and the problems on stderr. Globs know `**`, `*`, `?`, `{a,b}` and `[...]`; a leading `./` of the path is dropped. `--debug custom-stats=<file>` writes time and
 findings per custom rule.
 
 A pattern matches a node of the same kind whose fields match the pattern's (parentheses and comments are not in the
@@ -114,12 +136,12 @@ same code (spacing, quotes and parentheses aside). `$X: string` takes a name wit
 The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
 rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
 custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
-without `NP_XPATH_RULES` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
+without `--xpath-rules` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
 its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
 works as for `typescript-lint`; `--rules custom/<id>` alone runs no built-in rule. Rows are the usual findings,
 placed where PMD places a finding on the node, rule `custom/<id>`. `files` globs are matched against the path
 as given, made relative to the working folder when it is inside it, so run the engine from the project root.
-`--custom-rules` does not go with `--audit-calls`. `NP_CUSTOM_STATS=<file>` writes time and findings per rule.
+`--custom-rules` does not go with `--audit-calls`. `--debug custom-stats=<file>` writes time and findings per rule.
 
 A Java pattern is tried as an expression, a statement (with or without its `;`), a class member and a compilation
 unit, and must be one whole node; a snippet that starts with a member modifier (`public`, `static`, ...) is not
@@ -201,7 +223,7 @@ The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD doe
 (`languages/java/builds/rulesets/engine/`): each rule whose class is `XPathRule` goes to the engine with the
 include and exclude patterns of the ruleset it runs in, and the rules PMD implements in Java go to PMD in
 generated rulesets. The engine reads the same source folders and class path file as PMD and the JDK PMD runs
-on (`NITPICKER_JDK`), and takes PMD's `--suppress-marker` from `NP_SUPPRESS_MARKER`. Its findings are written
+on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -211,7 +233,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) gets one `_HandBack` row per file in its scope (message =
   the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
   behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
-  parity case changes; `NP_XPATH_VOUCHED_OUT=<file>` writes what one run's rules used. Parity compares file, rule,
+  parity case changes; `--debug xpath-vouched-out=<file>` writes what one run's rules used. Parity compares file, rule,
   line and column only; message text is not compared.
 - A file the grammar cannot read in full (`syntaxErrorFiles` in the report) goes back to PMD with the XPath
   rules that cover it, and the engine's findings in it are dropped. Grammar gaps in valid Java are masked before
@@ -271,7 +293,7 @@ shows the type annotations the way javac prints them.
   engine, and Error Prone keeps the checks of that source set.
 - A check the project switched off is not run. Findings in generated source folders are dropped, as the Error
   Prone run excludes those paths.
-- With `-XepDisableWarningsInGeneratedCode`, the step sets `NP_EP_QUIET_GENERATED` to the checks at error level
+- With `-XepDisableWarningsInGeneratedCode`, the step passes `--errorprone-quiet-generated` with the checks at error level
   (`src/java/errorprone/generated.rs`). The engine then drops the other checks' findings inside a declaration that
   carries an annotation named `Generated`, and in a whole file when a top-level type carries one, as Error Prone
   does. An annotation whose `value` is an empty array does not count. A finding a check reports without its matched
@@ -626,7 +648,7 @@ function, standard library versions).
 `JavaUtilDate`, `StringCaseLocaleUsage`, `MissingOverride`, `ReferenceEquality`, `PrivateConstructorForUtilityClass`
 and `InconsistentOverloads`, and the ones added since: `parity/errorprone/ported.json` lists every check. A finding carries the check, the line and column javac reports for it, and the
 message; `@SuppressWarnings` with the check name or `all` hides it. `NP_EP_ONLY=<check>` runs one check.
-`NP_EP_PROFILE=1` times every check on every node and prints the checks by total time (CPU of all threads) to stderr when the run ends.
+`--debug errorprone-profile` times every check on every node and prints the checks by total time (CPU of all threads) to stderr when the run ends.
 
 `tests/expected/errorprone.json` holds what Error Prone reported for `tests/fixtures/errorprone`. For a real
 project, `parity/errorprone/ErrorProneRun.java` compiles a source list with Error Prone and writes its findings
@@ -649,7 +671,7 @@ back. Unsure: the result of a call returning a type variable where Error Prone's
 or a target that is a literal, `null`, `new`, annotated, or not a plain unannotated name), a type-use annotation on the
 result of a class-file method (javac before 22 does not read those), a `?:` of `null` and a primitive, a method with a
 `try`-with-resources that has `catch` or `finally`, the lock of `synchronized`, and a path the engine cannot name.
-`NP_EP_NULLNESS=<file>` writes the engine's answer for every expression (path, line, start byte, end byte, kind, answer)
+`--debug nullness=<file>` writes the engine's answer for every expression (path, line, start byte, end byte, kind, answer)
 to compare with a javac plugin that prints Error Prone's. On the fixtures and on Error Prone's own `check_api` and
 `core` sources every sure answer matched but four (array dimension annotations in a cast, a capture-typed call that
 unboxes), and 147,000 answers were sure. A unicode escape that changes how javac reads the file, or a syntax error,
@@ -693,10 +715,10 @@ it was measured.
 Most annotation processors (AutoValue, MapStruct, Dagger, Immutables, JMH, metamodel generators) only write new
 files, so a source set that runs them keeps its checks on the engine. The Java run lists the sources the build's
 processors wrote (`--processor-output=` in the arguments file) after the source set's own and sets
-`NP_EP_CONTEXT_ROOTS` to their folders: the engine types code against them and reports nothing there. Error Prone
+`--errorprone-context-roots` to their folders: the engine types code against them and reports nothing there. Error Prone
 checks such as `AutoValueConstructorOrderChecker` need them, since class files keep no parameter names.
 
-With `NP_EP_AUDIT_CLASSES` (the build's class folders), the engine compares every class of the source, local and
+With `--errorprone-audit-classes` (the build's class folders), the engine compares every class of the source, local and
 anonymous ones by javac's numbering (`Outer$1`, `Outer$1Local`), with its class file
 (`src/java/errorprone/processor_audit.rs`): fields by name and `static`, methods by name, parameter count and
 `static`, constructors by count and member classes by name, leaving out what javac adds itself (synthetic and bridge
@@ -850,7 +872,7 @@ the reason in the log when the version is outside the range compared (`TESTED_LO
 engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
-`NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
+`--errorprone-audit-classes`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
 check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
 which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
 NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
@@ -1013,7 +1035,7 @@ not rebuild. Of the visiting order: two classes in the same `HashMap` slot are t
 classes the compiler adds for a `switch` over an enum, the bodies of enum constants, and the calls the compiler adds
 (the iterator of a `for` over a collection, the constructor call of an inner superclass) are not counted, and neither
 is a call on a lambda parameter without a declared type inside nested call arguments, which costs seconds per file to
-resolve. `NP_SB_CALLS=<file>` writes the calls the order is built from; `parity/spotbugs/calls.py` reads the same from
+resolve. `--debug spotbugs-calls=<file>` writes the calls the order is built from; `parity/spotbugs/calls.py` reads the same from
 class files and compares (Nacos: 10,350 same, 76 only in class files, 2 only in the engine).
 
 A stored value also carries the variable SpotBugs names as the place of the finding (`symbol` in the report,
@@ -1245,7 +1267,7 @@ Not yet compared on the seven code bases.
 `DLS_DEAD_LOCAL_INCREMENT_IN_RETURN` and `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN`. On the seven code bases all 71
 findings SpotBugs reports are the same (Elasticsearch `server` 17, Guava 20, javaparser-core 21, Nacos 12,
 jackson-databind 1). They run on the engine in real runs, with SpotBugs' priority and SARIF place (the variable);
-SpotBugs no longer runs FindDeadLocalStores, except in modules where Lombok runs. `NP_SB_LOW=1` also reports
+SpotBugs no longer runs FindDeadLocalStores, except in modules where Lombok runs. `--spotbugs-low-priority` also reports
 priority 3, which SpotBugs shows with `-low`, for comparing with lab runs.
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/dead_stores*`, all priorities):
@@ -1958,7 +1980,7 @@ The orchestrator applies the same conditions as for Error Prone, from one shared
 1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
 folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
 Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only
-the hand-written classes next to them (`NP_SB_CONTEXT_ROOTS`), unless `analyzeGenerated` is on and they are checked
+the hand-written classes next to them (`--spotbugs-context-roots`), unless `analyzeGenerated` is on and they are checked
 like any other source.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 

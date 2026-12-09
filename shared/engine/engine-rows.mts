@@ -107,6 +107,11 @@ export function engineTrace(
   return environment['NITPICKER_ENGINE_TRACE'] ? write : undefined;
 }
 
+/** The engine flag that has it trace its passes, when the environment asks nitpicker to trace the engine. */
+export function traceArguments(environment: Readonly<Record<string, string | undefined>>): string[] {
+  return environment['NITPICKER_ENGINE_TRACE'] ? ['--debug', 'trace'] : [];
+}
+
 export function traceLines(trace: Trace | undefined, lines: readonly string[]): void {
   if (trace === undefined) {
     return;

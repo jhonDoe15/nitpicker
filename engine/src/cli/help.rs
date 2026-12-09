@@ -103,6 +103,22 @@ pub fn command(name: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|command| command.name == name)
 }
 
+/// The run settings and debug switches every command takes.
+fn settings() -> String {
+    use crate::engine::settings::{DEBUG, SETTINGS};
+    let flags: Vec<(String, &str)> = SETTINGS.iter().map(|setting| (format!("{} {}", setting.flag, setting.value.unwrap_or("")).trim_end().to_string(), setting.help)).collect();
+    let width = flags.iter().map(|(flag, _)| flag.len()).max().unwrap_or(0);
+    let mut text = String::from("Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n");
+    for (flag, help) in &flags {
+        text.push_str(&format!("  {flag:width$}  {help}\n"));
+    }
+    text.push_str("\nDebug switches: --debug <name>[=<value>],...\n");
+    for switch in DEBUG {
+        text.push_str(&format!("  {}{}\n", switch.name, switch.help));
+    }
+    text
+}
+
 /// The text of `nitpicker-engine --help`.
 pub fn overview() -> String {
     let width = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
@@ -110,12 +126,12 @@ pub fn overview() -> String {
         COMMANDS.iter().filter(|command| command.internal == internal).map(|command| format!("  {:width$}  {}\n", command.name, command.summary)).collect()
     };
     format!(
-        "{}\n\nUsage: nitpicker-engine <command> [flags]   (`nitpicker-engine <command> --help` for its flags)\n\nCommands:\n{}\nSteps of nitpicker's own runs:\n{}\n{}\n",
-        version(), listed(false), listed(true), EXIT_STATUSES
+        "{}\n\nUsage: nitpicker-engine <command> [flags]   (`nitpicker-engine <command> --help` for its flags)\n\nCommands:\n{}\nSteps of nitpicker's own runs:\n{}\n{}\n{}\n",
+        version(), listed(false), listed(true), settings(), EXIT_STATUSES
     )
 }
 
 /// The text of `nitpicker-engine <command> --help`.
 pub fn of(command: &Command) -> String {
-    format!("{}: {}\n\nUsage: {}\n\n{}\n", command.name, command.summary, command.usage, EXIT_STATUSES)
+    format!("{}: {}\n\nUsage: {}\n\nRun settings, --run <file.json> and --debug: `nitpicker-engine --help`.\n\n{}\n", command.name, command.summary, command.usage, EXIT_STATUSES)
 }

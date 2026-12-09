@@ -17,7 +17,7 @@ pub fn run(rest: &[String]) {
     let mut custom_paths = Vec::new();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
-            "--rules" => only = Some(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from).collect()),
+            "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
             "--out" => out = Some(arguments.value("--out")),
             "--duplicates" => min_tokens = arguments.number("--duplicates"),
             "--files" => file_list = Some(arguments.value("--files")),

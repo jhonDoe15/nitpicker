@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { engineFolders, engineWriting, type Started } from '../test-support/engine-writing.mts';
+import { flagValue } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
@@ -119,7 +120,7 @@ describe('spotbugsOnEngine', () => {
       path.join(plan.reportDir, 'spotbugs-engine-classpath.txt'),
     ]);
     expect(fieldOf(start?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
-    expect(fieldOf(start?.environment, 'NITPICKER_JDK')).toBe(plan.javaHome);
+    expect(flagValue(start?.argumentList, '--jdk')).toBe(plan.javaHome);
     expect(readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
       `${plan.sources[0] ?? ''}\n`,
     );
@@ -335,10 +336,10 @@ describe('spotbugsOnEngine', () => {
 
     expect(left).toHaveLength(4);
     expect(started).toHaveLength(1);
-    expect(fieldOf(started[0]?.environment, 'NP_SB_AUDIT_CLASSES')).toBe(
+    expect(flagValue(started[0]?.argumentList, '--spotbugs-audit-classes')).toBe(
       plan.classes?.join(path.delimiter),
     );
-    expect(fieldOf(started[0]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBe('');
+    expect(flagValue(started[0]?.argumentList, '--spotbugs-context-roots')).toBe('');
     expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
   });
 

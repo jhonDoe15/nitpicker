@@ -100,7 +100,7 @@ pub fn lint(rest: &[String]) {
             "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
             "--project" => project = Some(arguments.value("--project")),
             "--out" => out = Some(arguments.value("--out")),
-            "--rules" => only = Some(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from).collect()),
+            "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
             "--testing-library-utils-module" => {
                 let module = arguments.value("--testing-library-utils-module");
                 typescript::rules::testing_library::set_utils_module(Some(module).filter(|module| !module.is_empty()));

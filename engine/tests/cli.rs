@@ -57,3 +57,28 @@ fn version_prints_the_crate_version() {
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), format!("nitpicker-engine {}\n", env!("CARGO_PKG_VERSION")));
 }
+
+#[test]
+fn run_settings_come_from_flags_a_run_file_or_deprecated_variables() {
+    let scratch = std::env::temp_dir().join(format!("nitpicker-engine-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).expect("scratch");
+    let source = scratch.join("a.ts");
+    std::fs::write(&source, "let a = 1;\n").expect("source");
+    let run = scratch.join("run.json");
+    std::fs::write(&run, r#"{"language": "typescript", "debug": "trace"}"#).expect("run file");
+    let from_file = engine(&["tree", "--run", run.to_str().expect("path"), source.to_str().expect("path")]);
+    assert!(from_file.status.success(), "{}", String::from_utf8_lossy(&from_file.stderr));
+    assert!(String::from_utf8_lossy(&from_file.stdout).contains("VariableDeclaration"));
+    std::fs::write(&run, r#"{"no-such-flag": true}"#).expect("run file");
+    assert!(refused(&["tree", "--run", run.to_str().expect("path"), source.to_str().expect("path")]).contains("unknown argument --no-such-flag"));
+    std::fs::write(&run, r#"{"language": {"nested": 1}}"#).expect("run file");
+    assert!(refused(&["tree", "--run", run.to_str().expect("path")]).contains("language: a value is"));
+    assert!(refused(&["tree", "--debug", "nope", "x.ts"]).contains("unknown --debug switch nope"));
+    assert!(refused(&["tree", "--slow-files", "soon", "x.ts"]).contains("--slow-files needs a number"));
+    let legacy = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["tree"]).arg(&source).env("NP_SUPPRESS_MARKER", "X").output().expect("engine runs");
+    assert!(legacy.status.success());
+    assert_eq!(String::from_utf8_lossy(&legacy.stderr), "nitpicker-engine: NP_SUPPRESS_MARKER is deprecated; use --suppress-marker\n");
+    let flagged = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["tree", "--suppress-marker", "Y"]).arg(&source).env("NP_SUPPRESS_MARKER", "X").output().expect("engine runs");
+    assert_eq!(String::from_utf8_lossy(&flagged.stderr), "", "a flag wins over the variable, without a note");
+    let _ = std::fs::remove_dir_all(&scratch);
+}

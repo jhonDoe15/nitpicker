@@ -67,7 +67,7 @@ impl<'a, 't> Flow<'a, 't> {
         Flow { context, cfg, paths: HashMap::new(), values: HashMap::new(), copy: 0, lost: false, split: None, before: None }
     }
     pub fn lose(&mut self, why: &str) {
-        if std::env::var("NP_LOST").is_ok() {
+        if crate::engine::settings::debugging("nullness-lost") {
             eprintln!("LOST {why} in {}", self.context.file.path);
         }
         self.lost = true;

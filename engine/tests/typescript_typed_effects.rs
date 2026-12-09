@@ -177,7 +177,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
         .arg(&compiler)
         .arg("--project")
         .arg(root.join("tsconfig.json"))
-        .env("NITPICKER_ENGINE_TRACE", "1")
+        .args(["--debug", "trace"])
         .current_dir(&root)
         .output()
         .expect("engine runs");

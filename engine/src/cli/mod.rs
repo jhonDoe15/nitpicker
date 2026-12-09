@@ -8,7 +8,10 @@ pub use args::{Args, fail};
 
 /// The subcommand the arguments name and the arguments it reads. `--help` and `--version` print and exit here.
 pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
+    let leading = leading_settings(&args);
+    let (settings, args) = (args[..leading].to_vec(), args[leading..].to_vec());
     let (name, rest) = match args.first().map(String::as_str) {
+        None if !settings.is_empty() => ("java", args),
         None => {
             eprint!("{}", help::overview());
             std::process::exit(args::USAGE);
@@ -34,7 +37,23 @@ pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
         print!("{}", help::of(help::command(name).expect("listed")));
         std::process::exit(args::DONE);
     }
+    let rest = crate::engine::settings::take(name, [settings, rest].concat()).unwrap_or_else(|problem| fail(&problem));
     (name, rest)
+}
+
+/// How many of the first arguments are run settings, `--debug` or `--run` with their values: they may come before the
+/// command's name.
+fn leading_settings(args: &[String]) -> usize {
+    let mut at = 0;
+    while let Some(arg) = args.get(at) {
+        let takes_value = match crate::engine::settings::SETTINGS.iter().find(|setting| setting.flag == arg) {
+            Some(setting) => setting.value.is_some(),
+            None if arg == "--debug" || arg == "--run" => true,
+            None => return at,
+        };
+        at += if takes_value { 2 } else { 1 };
+    }
+    args.len()
 }
 
 /// A first word that is not a flag, has no path separator or extension and names nothing on disk: a mistyped

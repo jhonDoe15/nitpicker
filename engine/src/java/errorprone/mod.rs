@@ -377,7 +377,7 @@ mod lombok_nonnull;
 mod lombok_rewrites;
 mod generated;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -1245,16 +1245,16 @@ impl FileRule for ErrorProne {
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
-        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+        Self::check_timed(file, project, selected, out, crate::engine::settings::debugging("errorprone-profile"));
     }
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if under_any(&file.path, &paths_of("NP_EP_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--errorprone-context-roots")) {
             return;
         }
         let scope = &FileScope::of(file);
-        let audited = paths_of("NP_EP_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--errorprone-audit-classes");
         if !audited.is_empty() {
             out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -1299,7 +1299,7 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
-        let may_report_answer = std::env::var("NP_EP_MAY_REPORT").ok().map(|asked| {
+        let may_report_answer = crate::engine::settings::text("--errorprone-may-report").map(|asked| {
             let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
             may_report::may_report(&asked, &context)
         });

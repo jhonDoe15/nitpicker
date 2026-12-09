@@ -47,7 +47,7 @@ fn rows_with(case: &str, rule: &str, rules: &str, only: Option<&str>, options: &
         .args(["--rules", rule, "--out"])
         .arg(&out)
         .args(options)
-        .env("NP_XPATH_RULES", root.join("rules").join(format!("{rules}.json")))
+        .arg("--xpath-rules").arg(root.join("rules").join(format!("{rules}.json")))
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -272,7 +272,7 @@ fn a_nul_character_breaks_a_file_only_in_code() {
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&folder)
         .args(["--rules", "_XPath"])
-        .env("NP_XPATH_RULES", rules)
+        .arg("--xpath-rules").arg(rules)
         .env("NP_XPATH_ONLY", "Field")
         .output()
         .expect("engine runs");
@@ -300,7 +300,7 @@ fn one_deeply_nested_file_is_analysed() {
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&folder)
         .args(["--rules", "_XPath"])
-        .env("NP_XPATH_RULES", rules)
+        .arg("--xpath-rules").arg(rules)
         .env("NP_XPATH_ONLY", "Field")
         .output()
         .expect("engine runs");
@@ -355,7 +355,7 @@ type Told = (String, u64, u64, String);
 fn null_away_differences(source: &Path, base: &Path, packages: &str, lookup: Option<(&str, &Path)>, expected: &str) -> (Vec<Told>, Vec<Told>, usize) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-nullaway-{}-{}.json", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", "NullAway").env("NP_NULLAWAY_PACKAGES", packages);
+    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_ONLY", "NullAway").arg("--nullaway-packages").arg(packages);
     if let Some((option, entries)) = lookup {
         command.arg(option).arg(entries);
     }
@@ -522,7 +522,7 @@ fn ported_rules_report_what_pmd_reports_with_its_messages() {
         .arg(&source)
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", root.join("rules").join("coded.json"))
+        .arg("--xpath-rules").arg(root.join("rules").join("coded.json"))
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -575,7 +575,7 @@ fn a_batch_whose_helper_rethrows_a_per_input_failure_is_reported() {
         .arg(root.join("fixtures").join("batches"))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", root.join("rules").join("all.json"))
+        .arg("--xpath-rules").arg(root.join("rules").join("all.json"))
         .env("NP_XPATH_ONLY", "AllOrNothingBatch")
         .status()
         .expect("engine runs");

@@ -137,7 +137,7 @@ pub fn run(args: &[String]) {
             tokens::Read::Skipped(line) => skipped.push(line),
         }
     }
-    if let Ok(dump) = std::env::var("NP_CPD_TOKENS") {
+    if let Some(dump) = crate::engine::settings::debug_value("cpd-tokens") {
         dump_tokens(&dump, &files, &tokenized);
     }
     let mut ids: HashMap<String, i32> = HashMap::new();

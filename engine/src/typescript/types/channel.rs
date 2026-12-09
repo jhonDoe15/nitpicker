@@ -10,7 +10,6 @@ const RESPONSE: u8 = 4;
 const ERROR: u8 = 5;
 const GOGC_NAME: &str = "GOGC";
 const GOGC_DEFAULT: &str = "50";
-const TRACE: &str = "NITPICKER_ENGINE_TRACE";
 
 fn collector_setting(current: Option<std::ffi::OsString>) -> Option<(&'static str, &'static str)> {
     current.is_none().then_some((GOGC_NAME, GOGC_DEFAULT))
@@ -165,7 +164,7 @@ fn read_answer(output: &mut impl Read) -> std::io::Result<(u8, Vec<u8>)> {
 
 impl Drop for Channel {
     fn drop(&mut self) {
-        if std::env::var_os(TRACE).is_some() {
+        if crate::engine::settings::debugging("trace") {
             let mut error = std::io::stderr();
             for line in method_lines(&self.by_method) {
                 let _ = writeln!(error, "compiler questions\t{line}");

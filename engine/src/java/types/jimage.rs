@@ -141,7 +141,7 @@ mod tests {
     const LINKED: &[&str] = &["java.lang.invoke.", "jdk.internal.module.SystemModules"];
 
     fn jdk() -> PathBuf {
-        PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).expect("a JDK"))
+        PathBuf::from(crate::engine::settings::text("--jdk").map(String::from).or_else(|| std::env::var("JAVA_HOME").ok()).expect("a JDK"))
     }
 
     #[test]

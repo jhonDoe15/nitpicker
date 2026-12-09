@@ -74,12 +74,12 @@ impl Workspace {
     }
 
     /// Runs `subcommand` over the hostile file and the ordinary one, with `environment` added.
-    pub fn run(&self, subcommand: &Subcommand, hostile: &[u8], environment: &[(&str, &str)]) -> Ran {
+    pub fn run(&self, subcommand: &Subcommand, hostile: &[u8], settings: &[&str]) -> Ran {
         let input = self.write(subcommand.language, hostile);
         let out = self.root.join("out");
         let _ = std::fs::remove_file(&out);
         let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-        command.envs(environment.iter().copied());
+        command.args(settings);
         match subcommand.name {
             "java" => command.arg(&input).args(["--rules", JAVA_PASSES, "--out"]).arg(&out),
             "java-structure" => command.args(["java-structure", "--structure"]).arg(&out).arg("--classes").arg(self.root.join("classes")).arg("--project").arg(&self.root).arg("src"),

@@ -49,7 +49,7 @@ mod tls;
 mod values;
 mod xml;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -290,12 +290,12 @@ impl FileRule for SpotBugs {
         let _parents = ParentTable::of(file.tree.root_node());
         let selected = std::env::var("NP_SB_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
-        if under_any(&file.path, &paths_of("NP_SB_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
             return;
         }
-        let audited = paths_of("NP_SB_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
             out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }

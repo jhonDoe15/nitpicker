@@ -20,11 +20,11 @@ import {
   type ProcessorPlan,
   spotbugsWholeReason,
 } from './processors/spotbugs-processors.mts';
-import { processorEnvironment, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
+import { processorArguments, rewrittenOf } from '../errorprone/processors/processor-sources.mts';
 import { levelArguments, levelOf } from './processors/spotbugs-level.mts';
 import { entriesRunProcessors } from './processors/processor-entries.mts';
 import {
-  contextEnvironment,
+  contextArguments,
   contextRootsOf,
   listedSources,
   reportedSources,
@@ -129,20 +129,19 @@ function startReport(
 ): () => unknown {
   const report = path.join(plan.reportDir, REPORT_FILE);
   rmSync(report, { force: true });
-  const wait = launch([...inputArguments(plan, lombok), '--out', report], {
+  const settings = [
+    ...contextArguments(plan),
+    ...processorArguments('spotbugs', {
+      runs: plan.runsProcessors,
+      lombok,
+      ownClasses: plan.classes ?? [],
+      contextRoots: contextRootsOf(plan),
+    }),
+    ...['--jdk', plan.javaHome],
+  ];
+  const wait = launch([...inputArguments(plan, lombok), ...settings, '--out', report], {
     binary,
-    environment: {
-      ...environment,
-      ...contextEnvironment(plan),
-      ...processorEnvironment('NP_SB', {
-        runs: plan.runsProcessors,
-        lombok,
-        ownClasses: plan.classes ?? [],
-        contextRoots: contextRootsOf(plan),
-      }),
-      NP_SB_ONLY: ON_ENGINE.join(','),
-      NITPICKER_JDK: plan.javaHome,
-    },
+    environment: { ...environment, NP_SB_ONLY: ON_ENGINE.join(',') },
   });
   return () => collected(wait, report);
 }

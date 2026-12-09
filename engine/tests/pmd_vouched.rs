@@ -17,15 +17,15 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("nitpicker-vouched-{}-{run}-{name}", std::process::id()))
 }
 
-/// The findings of the engine on a fixture with a rule list, and the facts it recorded for `NP_XPATH_VOUCHED_OUT`.
+/// The findings of the engine on a fixture with a rule list, and the facts it recorded for `--debug xpath-vouched-out`.
 fn run(case: &str, rules: &Path) -> (Vec<serde_json::Value>, String) {
     let (out, recorded) = (scratch("out.json"), scratch("recorded.txt"));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root().join("tests/fixtures").join(case))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", rules)
-        .env("NP_XPATH_VOUCHED_OUT", &recorded)
+        .arg("--xpath-rules").arg(rules)
+        .arg("--debug").arg(format!("xpath-vouched-out={}", recorded.display()))
         .status()
         .expect("engine runs");
     assert!(status.success());

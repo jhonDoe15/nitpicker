@@ -20,7 +20,7 @@ fn deeply_nested_builder_chains_get_error_prones_fix() {
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)
             .env("NP_EP_ONLY", "DeeplyNested")
-            .env("NP_DEEPLY_NESTED_MAX_DEPTH", &depth)
+            .arg("--deeply-nested-max-depth").arg(&depth)
             .status()
             .expect("engine runs");
         assert!(status.success());
