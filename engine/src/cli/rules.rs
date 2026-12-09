@@ -1,4 +1,4 @@
-//! `list-rules [--language java|typescript] [--json] [--custom-rules <path>]...`: every rule `--rules` can name, with
+//! `list-rules [--language java|typescript|rust] [--json] [--custom-rules <path>]...`: every rule `--rules` can name, with
 //! its language, the group it runs in and what it needs besides the source text.
 use super::args::{self, Args};
 use crate::{custom, java, typescript};

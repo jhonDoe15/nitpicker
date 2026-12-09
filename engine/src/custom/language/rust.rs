@@ -61,7 +61,8 @@ pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
         let (start, end) = (before.len(), before.len() + trimmed.len());
         !root.has_error() && root.descendant_for_byte_range(start, end).is_some_and(|holder| whole(holder, start, end))
     };
-    for trimmed in [spelled.clone(), as_items(&spelled)] {
+    let variants = [spelled.clone(), alone(&spelled, "{ $1!{} }"), alone(&spelled, "{ $1: __NpAny }"), alone(&spelled, "{ $1 => __NpAny }")];
+    for trimmed in variants {
         if let Some((before, after)) = PLACES.iter().find(|place| fits(&trimmed, place)) {
             return Ok((format!("{before}{trimmed}{after}"), before.len(), before.len() + trimmed.len()));
         }
@@ -78,11 +79,12 @@ fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
     !touching.is_empty() && touching.iter().all(|child| child.start_byte() >= start && child.end_byte() <= end)
 }
 
-/// The snippet with each metavariable that stands alone in braces written as a macro call (`{ $$$BODY }` as
-/// `{ __np_many_BODY!{} }`), so it reads where only items may stand: the body of an `impl`, `trait` or `mod`.
-fn as_items(snippet: &str) -> String {
+/// The snippet with each metavariable that stands alone in braces written as `by` says, so it reads where a bare
+/// name may not stand: as an item (`{ $1!{} }`, the body of an `impl`, `trait` or `mod`), a struct field
+/// (`{ $1: __NpAny }`) or a match arm (`{ $1 => __NpAny }`). The pattern reads each back as the metavariable.
+fn alone(snippet: &str, by: &str) -> String {
     static ALONE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"\{\s*(__np_(?:one|many)_[A-Z0-9_]+)\s*\}").expect("regex"));
-    ALONE.replace_all(snippet, "{ $1!{} }").into_owned()
+    ALONE.replace_all(snippet, by).into_owned()
 }
 
 /// The kind of node a snippet stands for, none for a lone metavariable, or why it cannot be a pattern.

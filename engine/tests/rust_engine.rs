@@ -49,7 +49,7 @@ fn custom_rules_report_where_their_patterns_match() {
         "rust", "tests/fixtures/rust/rules/sample.rs", "--custom-rules", "tests/fixtures/rust/rules", "--custom-rules", "../docs/custom-rules/cookbook",
     ]));
     let rows: Vec<(String, u64, u64)> = report["findings"].as_array().expect("findings").iter().map(|found| (found["rule"].as_str().unwrap_or_default().to_string(), found["line"].as_u64().unwrap_or(0), found["column"].as_u64().unwrap_or(0))).collect();
-    let expected = [("custom/no-unwrap-outside-tests", 4, 17), ("custom/rust-push-str-format", 6, 5)];
+    let expected = [("custom/no-unwrap-outside-tests", 4, 17), ("custom/rust-push-str-format", 6, 5), ("custom/unwrap-in-macro-arguments", 15, 39)];
     assert_eq!(rows, expected.map(|(rule, line, column)| (rule.to_string(), line, column)));
     let examples = engine(&["test-rules", "tests/fixtures/rust/rules"]);
     assert_eq!(String::from_utf8_lossy(&examples.stdout), "");
@@ -58,6 +58,8 @@ fn custom_rules_report_where_their_patterns_match() {
 
 #[test]
 fn only_custom_rules_can_be_named() {
+    let legacy = engine(&["rust", "tests/fixtures/rust/rules/sample.rs", "--format", "legacy"]);
+    assert_eq!(legacy.status.code(), Some(2));
     let output = engine(&["rust", "tests/fixtures/rust/rules/sample.rs", "--rules", "MagicNumber"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("rust runs custom rules only"));

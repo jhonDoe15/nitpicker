@@ -231,8 +231,7 @@ pub fn units(file: &SourceFile, display: &str) -> Vec<Unit> {
     });
     let names = structure::functions(file);
     for node in functions {
-        let start = node.start_position().row as u32 + 1;
-        let label = names.iter().find(|function| function.start == start).map_or_else(|| "fn".to_string(), |function| function.function.clone());
+        let label = names.iter().find(|function| function.at == node.start_byte()).map_or_else(|| "fn".to_string(), |function| function.function.clone());
         let mut bound = HashSet::new();
         declared(file, node, &mut bound);
         let trees = Trees { file, bound };

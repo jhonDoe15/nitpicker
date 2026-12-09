@@ -112,19 +112,53 @@ pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
 }
 
 /// Whether the attributes mark the item as test code: `#[test]` and test macros like `#[tokio::test]`, or
-/// `#[cfg(test)]` and conditions that need `test` (`cfg(all(test, ..))`), but not `cfg(not(test))`.
+/// `#[cfg(test)]` (`#![cfg(test)]` inside) and conditions that need `test` (`cfg(all(test, not(windows)))`), but
+/// not `cfg(not(test))` or `cfg(any(test, ..))`.
 pub fn is_test(attributes: &[&str]) -> bool {
     attributes.iter().any(|attribute| {
         let flat: String = attribute.chars().filter(|letter| !letter.is_whitespace()).collect();
-        let inner = flat.trim_start_matches("#[").trim_end_matches(']');
+        let inner = flat.trim_start_matches('#').trim_start_matches('!').trim_start_matches('[').trim_end_matches(']');
         let path = inner.split('(').next().unwrap_or_default();
         path == "test" || path.ends_with("::test") || (path == "cfg" && needs_test(inner))
     })
 }
 
+/// Whether a `cfg(..)` condition holds only when `test` is set: `test` itself, an `all` with such a part, or an
+/// `any` whose every part is one.
 fn needs_test(condition: &str) -> bool {
     static QUOTED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r#""[^"]*""#).expect("regex"));
-    let condition = &QUOTED.replace_all(condition, "\"\"");
-    let words: Vec<&str> = condition.split(|letter: char| !(letter.is_alphanumeric() || letter == '_')).filter(|word| !word.is_empty()).collect();
-    !condition.contains("not(") && !condition.contains("any(") && words.contains(&"test")
+    let condition = QUOTED.replace_all(condition, "\"\"");
+    let inside = condition.strip_prefix("cfg(").and_then(|rest| rest.strip_suffix(')')).unwrap_or_default();
+    parts(inside).iter().any(|part| requires(part))
+}
+
+/// The comma-separated parts of a condition list, nested parentheses kept whole.
+fn parts(list: &str) -> Vec<&str> {
+    let (mut found, mut depth, mut start) = (Vec::new(), 0usize, 0);
+    for (at, letter) in list.char_indices() {
+        match letter {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                found.push(&list[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    found.push(&list[start..]);
+    found.into_iter().filter(|part| !part.is_empty()).collect()
+}
+
+fn requires(part: &str) -> bool {
+    let (name, inner) = match part.split_once('(') {
+        Some((name, rest)) => (name, rest.strip_suffix(')').unwrap_or(rest)),
+        None => (part, ""),
+    };
+    match name {
+        "test" => inner.is_empty(),
+        "all" => parts(inner).iter().any(|part| requires(part)),
+        "any" => !parts(inner).is_empty() && parts(inner).iter().all(|part| requires(part)),
+        _ => false,
+    }
 }

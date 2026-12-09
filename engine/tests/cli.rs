@@ -115,7 +115,7 @@ fn list_rules_names_every_rule_with_its_language_group_and_needs() {
     assert_eq!(entry(&custom, "custom/kind-synchronized", "custom")["language"], "java");
     let text = String::from_utf8_lossy(&engine(&["list-rules", "--language", "java"]).stdout).into_owned();
     assert!(text.lines().any(|line| line == "NeedBraces\tjava\tengine\t\t"), "{text}");
-    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java or typescript"));
+    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java, typescript or rust"));
 }
 
 #[test]

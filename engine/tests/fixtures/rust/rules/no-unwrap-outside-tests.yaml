@@ -14,3 +14,4 @@ examples:
     - "fn read() -> u8 {\n    /*^*/input().unwrap()\n}"
   valid:
     - "#[cfg(test)]\nmod tests {\n    fn read() -> u8 {\n        input().unwrap()\n    }\n}"
+    - "fn read() -> u8 {\n    input().expect(\"the input is a number\")\n}"

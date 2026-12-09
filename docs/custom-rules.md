@@ -63,8 +63,8 @@ member, type or match arm).
 
 `inside` and `has` look any distance away; `stopBy: neighbor` looks only at the parent or the
 children, and `stopBy: <matcher>` stops at the first node that matcher matches. In TypeScript, JavaScript
-and Rust, `field: callee` inside `has` looks only at the child in that field, and inside `inside`
-at the field of the ancestor the node sits in.
+and Rust, `field: callee` (`field: function` in Rust) inside `has` looks only at the child in that field,
+and inside `inside` at the field of the ancestor the node sits in.
 
 `where: { $ARG: <matcher> }` constrains what a metavariable took. `report: $ARG` places the
 finding on that node instead of the whole match. `$ARG` in `message` is replaced by its code, cut

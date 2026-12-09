@@ -125,7 +125,7 @@ fn rust(path: &str, text: &str) -> Result<String, String> {
     let mut stack: Vec<(u32, usize)> = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| (id as u32, 0)).rev().collect();
     while let Some((id, depth)) = stack.pop() {
         let node = &built.nodes[id as usize];
-        let (line, column) = built.place(node.start);
+        let (line, column) = built.place(text, node.start);
         let field = node.field.map_or_else(String::new, |field| format!("{field}: "));
         let _ = write!(out, "{}{field}{} {line}:{column}", "  ".repeat(depth), node.kind);
         if !node.marks.is_empty() {

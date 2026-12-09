@@ -8,7 +8,7 @@ fn file(text: &str) -> SourceFile {
 
 #[test]
 fn test_attributes_are_read_from_their_paths_and_conditions() {
-    let marked = ["#[test]", "#[tokio::test(flavor = \"multi_thread\")]", "#[cfg(test)]", "#[cfg(all(test, feature = \"x\"))]", "#[ cfg ( test ) ]"];
+    let marked = ["#![cfg(test)]", "#[cfg(all(test, not(windows)))]", "#[test]", "#[tokio::test(flavor = \"multi_thread\")]", "#[cfg(test)]", "#[cfg(all(test, feature = \"x\"))]", "#[ cfg ( test ) ]"];
     for attribute in marked {
         assert!(super::is_test(&[attribute]), "{attribute}");
     }
@@ -30,7 +30,11 @@ fn macro_arguments_read_as_expressions_and_macro_rules_bodies_are_left_out() {
     assert_eq!(token_trees, [("", 2), ("repeat", 2), ("", 2)]);
     let call = tree.nodes.iter().position(|node| node.kind == "call_expression").expect("call");
     assert_eq!(tree.source(&source.text, call as u32), "a.b()");
-    assert_eq!(tree.place(tree.nodes[call].start), (2, 25));
+    assert_eq!(tree.place(&source.text, tree.nodes[call].start), (2, 25));
+    let wide = file("fn f() { let é = \"日本\"; x.unwrap(); }\n");
+    let built = RustTree::of(&wide);
+    let call = built.nodes.iter().position(|node| node.kind == "call_expression").expect("call");
+    assert_eq!(built.place(&wide.text, built.nodes[call].start), (1, 24));
 }
 
 #[test]

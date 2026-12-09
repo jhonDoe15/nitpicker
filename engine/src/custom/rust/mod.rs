@@ -117,21 +117,14 @@ fn compiled(rules: &[Rule]) -> std::rc::Rc<Vec<Compiled>> {
 }
 
 fn applies(rule: &Compiled, path: &str) -> bool {
-    (rule.include.is_empty() || rule.include.iter().any(|pattern| pattern.is_match(path))) && !rule.exclude.iter().any(|pattern| pattern.is_match(path))
-}
-
-/// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
-fn shown(path: &str) -> String {
-    static HERE: std::sync::LazyLock<Option<std::path::PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
-    let relative = HERE.as_ref().and_then(|here| std::path::Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
-    relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
+    super::applies(&rule.include, &rule.exclude, path)
 }
 
 /// Runs every Rust custom rule that applies to the file.
 pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
     let Some(rules) = ACTIVE.get().filter(|rules| !rules.is_empty()) else { return };
     let compiled = compiled(rules);
-    let path = shown(&file.path);
+    let path = super::shown(&file.path);
     let wanted: Vec<&Compiled> = compiled.iter().filter(|rule| applies(rule, &path)).collect();
     if wanted.is_empty() {
         return;
@@ -144,7 +137,7 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
                 continue;
             }
             let Some((at, message)) = eval.report(id as u32) else { continue };
-            let (line, column) = tree.place(tree.nodes[at as usize].start);
+            let (line, column) = tree.place(&file.text, tree.nodes[at as usize].start);
             out.push(Finding { file: file.path.clone(), line, column, rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None });
         }
     }

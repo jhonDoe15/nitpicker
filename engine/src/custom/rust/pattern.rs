@@ -41,21 +41,19 @@ fn meta_of(text: &str) -> Option<Meta> {
     text.strip_prefix(ONE).filter(|rest| valid(rest)).map(|rest| Meta::One(rest.to_string()))
 }
 
+/// The metavariable a node's whole text is, as written or in a form `language::rust::placed` gave it so it reads in
+/// its place (`$X;`, `$X,`, `$X!{}`, `$X: __NpAny`, `$X => __NpAny`).
+fn standing(written: &str) -> Option<Meta> {
+    let bare = written.trim_end_matches([';', ',']);
+    let bare = bare.strip_suffix("!{}").or_else(|| bare.strip_suffix(":__NpAny")).or_else(|| bare.strip_suffix("=>__NpAny")).unwrap_or(bare);
+    meta_of(bare)
+}
+
 fn own(tree: &RustTree, text: &str, id: u32) -> Pat {
     let node = &tree.nodes[id as usize];
     let kids: Vec<Pat> = node.children.iter().map(|kid| own(tree, text, *kid)).collect();
     let written = evened(tree.source(text, id));
-    let called = written.trim_end_matches(';').strip_suffix("!{}").filter(|_| matches!(node.kind, "macro_invocation" | "expression_statement"));
-    let meta = match kids.as_slice() {
-        [] => meta_of(&written),
-        _ if called.is_some_and(|name| meta_of(name).is_some()) => called.and_then(meta_of),
-        [only] if node.kind == "expression_statement" && written.trim_end_matches(';') == only.text => match &only.meta {
-            Some(Meta::One(name)) => Some(Meta::One(name.clone())),
-            Some(Meta::Many(name)) => Some(Meta::Many(name.clone())),
-            None => None,
-        },
-        _ => None,
-    };
+    let meta = standing(&written);
     Pat { kind: node.kind, field: node.field, marks: node.marks.clone(), text: written, meta, kids }
 }
 
@@ -70,7 +68,15 @@ pub fn compile(snippet: &str) -> Result<Pat, String> {
     let Some(root) = built.nodes.iter().position(fits) else {
         return Err("it is more than one Rust node; write one expression, statement, item or type".into());
     };
-    Ok(own(&built, &text, root as u32))
+    let mut pattern = own(&built, &text, root as u32);
+    if meta_of(&spelled_alone(snippet)).is_none() {
+        pattern.meta = None;
+    }
+    Ok(pattern)
+}
+
+fn spelled_alone(snippet: &str) -> String {
+    crate::custom::language::rust::spelled(snippet.trim().trim_end_matches(';').trim())
 }
 
 impl Pat {

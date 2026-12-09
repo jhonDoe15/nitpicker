@@ -37,14 +37,14 @@ pub fn kind(node: TsNode) -> &'static str {
 const PREFIX: &str = "fn __np() { [";
 const SUFFIX: &str = "]; }";
 
-/// The arguments of a macro call as the elements of an array expression, if they read as one: its tree and how far
-/// the snippet's offsets lie from the file's.
-fn macro_arguments(text: &str, tokens: TsNode) -> Option<(tree_sitter::Tree, isize)> {
-    let open = text.get(tokens.start_byte()..tokens.start_byte() + 1)?;
-    if !matches!(open, "(" | "[") || tokens.end_byte() < tokens.start_byte() + 2 {
+/// The arguments of a macro call, whose token tree spans `start..end` of the file, as the elements of an array
+/// expression, if they read as one: its tree and how far the snippet's offsets lie from the file's.
+pub fn macro_arguments(text: &str, start: usize, end: usize) -> Option<(tree_sitter::Tree, isize)> {
+    let open = text.get(start..start + 1)?;
+    if !matches!(open, "(" | "[") || end < start + 2 {
         return None;
     }
-    let inner = text.get(tokens.start_byte() + 1..tokens.end_byte() - 1)?;
+    let inner = text.get(start + 1..end - 1)?;
     if inner.trim().is_empty() {
         return None;
     }
@@ -52,10 +52,11 @@ fn macro_arguments(text: &str, tokens: TsNode) -> Option<(tree_sitter::Tree, isi
     if tree.root_node().has_error() {
         return None;
     }
-    Some((tree, (tokens.start_byte() + 1) as isize - PREFIX.len() as isize))
+    Some((tree, (start + 1) as isize - PREFIX.len() as isize))
 }
 
-fn array_of(tree: &tree_sitter::Tree) -> Option<TsNode<'_>> {
+/// The array expression of a tree `macro_arguments` gave.
+pub fn array_of(tree: &tree_sitter::Tree) -> Option<TsNode<'_>> {
     let function = tree.root_node().named_child(0)?;
     let body = function.child_by_field_name("body")?;
     let statement = body.named_child(0)?;
@@ -92,8 +93,8 @@ impl Builder<'_> {
             loop {
                 let child = cursor.node();
                 let field = cursor.field_id().and_then(|id| GRAMMAR.field_name_for_id(id.get()));
-                if child.kind() == "token_tree" && node.kind() == "macro_invocation" && shift == 0 {
-                    self.arguments(child, field, id);
+                if child.kind() == "token_tree" && node.kind() == "macro_invocation" {
+                    self.arguments(child, field, id, shift);
                 } else if child.is_named() && !DROPPED.contains(&child.kind()) {
                     self.visit(child, field, id, shift);
                 } else if !child.is_named() && !PUNCTUATION.contains(&child.kind()) {
@@ -109,16 +110,17 @@ impl Builder<'_> {
     }
 
     /// A macro's token tree, holding the expressions its arguments read as when they do.
-    fn arguments(&mut self, tokens: TsNode, field: Option<&'static str>, parent: u32) {
-        let Some((tree, shift)) = macro_arguments(self.text, tokens) else {
-            self.visit(tokens, field, parent, 0);
+    fn arguments(&mut self, tokens: TsNode, field: Option<&'static str>, parent: u32, outer: isize) {
+        let at = |byte: usize| (byte as isize + outer).max(0) as usize;
+        let Some((tree, shift)) = macro_arguments(self.text, at(tokens.start_byte()), at(tokens.end_byte())) else {
+            self.visit(tokens, field, parent, outer);
             return;
         };
         let Some(array) = array_of(&tree) else {
-            self.visit(tokens, field, parent, 0);
+            self.visit(tokens, field, parent, outer);
             return;
         };
-        let id = self.add(tokens, field, parent, 0);
+        let id = self.add(tokens, field, parent, outer);
         if crate::engine::source::children(array).iter().any(|child| child.kind() == ";") {
             self.nodes[id as usize].marks = "repeat".into();
         }
@@ -138,10 +140,11 @@ impl RustTree {
         RustTree { nodes: builder.nodes, last: builder.last, lines }
     }
 
-    /// Line and column, both from 1, of a byte offset; the column counts bytes, as tree-sitter's do.
-    pub fn place(&self, byte: usize) -> (usize, usize) {
+    /// Line and column, both from 1, of a byte offset; the column counts UTF-16 units, as findings give them.
+    pub fn place(&self, text: &str, byte: usize) -> (usize, usize) {
         let line = self.lines.partition_point(|start| *start <= byte);
-        (line, byte - self.lines[line - 1] + 1)
+        let before = text.get(self.lines[line - 1]..byte).unwrap_or_default();
+        (line, before.encode_utf16().count() + 1)
     }
 
     pub fn source<'t>(&self, text: &'t str, id: u32) -> &'t str {

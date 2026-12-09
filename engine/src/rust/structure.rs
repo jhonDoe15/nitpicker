@@ -1,7 +1,8 @@
 //! The structure facts of each Rust `fn` (free functions, and methods in `impl` and `trait` blocks): size,
 //! parameters, statements, control nesting, cyclomatic and cognitive complexity. A closure counts in the function
 //! it is written in; a `fn` written inside another is a function of its own, named after the one around it.
-//! Functions in a `#[cfg(test)]` module or marked as tests are test code.
+//! Functions in a `#[cfg(test)]` module or file (`#![cfg(test)]`) or marked as tests are test code. Branches and
+//! closures inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as expressions.
 use crate::engine::source::{SourceFile, named_children};
 use serde::Serialize;
 use tree_sitter::Node;
@@ -20,6 +21,9 @@ pub struct Function {
     pub cyclomatic: u32,
     pub cognitive: u32,
     pub test: bool,
+    /// The byte the `fn` starts at.
+    #[serde(skip)]
+    pub at: usize,
 }
 
 const SKIPPED: &[&str] = &["line_comment", "block_comment", "attribute_item", "inner_attribute_item"];
@@ -34,7 +38,8 @@ pub fn functions(file: &SourceFile) -> Vec<Function> {
 /// Every function of a file, all of them test code when the file is (see `TestModules`).
 pub fn functions_in(file: &SourceFile, test_file: bool) -> Vec<Function> {
     let mut found = Vec::new();
-    items(file, file.tree.root_node(), "", test_file, &mut found);
+    let root = file.tree.root_node();
+    items(file, root, "", test_file || inner_test(file, root), &mut found);
     found.sort_by_key(|function| (function.start, function.end));
     found
 }
@@ -43,11 +48,21 @@ fn joined(prefix: &str, name: &str) -> String {
     if prefix.is_empty() { name.to_string() } else { format!("{prefix}::{name}") }
 }
 
-/// The type an `impl` block is for, without its generic arguments: `Cache` for `impl<T> Cache<T>`.
+/// Whether the module or file whose items `holder` holds is marked as test code by an inner attribute.
+fn inner_test(file: &SourceFile, holder: Node) -> bool {
+    let inner: Vec<&str> = named_children(holder).into_iter().filter(|item| item.kind() == "inner_attribute_item").map(|item| file.text_of(item)).collect();
+    super::is_test(&inner)
+}
+
+/// The type an `impl` block is for, without the generic arguments of a plain path: `Cache` for `impl<T> Cache<T>`,
+/// `dyn Shape` for `impl dyn Shape`.
 fn impl_name(file: &SourceFile, item: Node) -> String {
     let written = item.child_by_field_name("type").map_or("impl", |kind| file.text_of(kind));
-    let plain = written.split('<').next().unwrap_or(written);
-    plain.chars().filter(|letter| !letter.is_whitespace()).collect()
+    let flat = written.split_whitespace().collect::<Vec<_>>().join(" ");
+    match flat.split('<').next() {
+        Some(plain) if !plain.trim().is_empty() => plain.trim().to_string(),
+        _ => flat,
+    }
 }
 
 /// The functions of the items directly under `holder` and below them.
@@ -65,7 +80,7 @@ fn item_functions(file: &SourceFile, item: Node, prefix: &str, test: bool, found
         "function_item" => function(file, item, &joined(prefix, &name("name")), test, found),
         "mod_item" | "trait_item" => {
             if let Some(body) = body {
-                items(file, body, &joined(prefix, &name("name")), test, found);
+                items(file, body, &joined(prefix, &name("name")), test || inner_test(file, body), found);
             }
         }
         "impl_item" => {
@@ -79,7 +94,7 @@ fn item_functions(file: &SourceFile, item: Node, prefix: &str, test: bool, found
 
 fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut Vec<Function>) {
     let parameters = item.child_by_field_name("parameters").map_or(0, |list| named_children(list).iter().filter(|node| !SKIPPED.contains(&node.kind())).count() as u32);
-    let mut counter = Counter { nested: Vec::new(), cyclomatic: 1, cognitive: 0, statements: 0, max_control: 0 };
+    let mut counter = Counter { text: &file.text, shift: 0, nested: Vec::new(), cyclomatic: 1, cognitive: 0, statements: 0, max_control: 0 };
     if let Some(body) = item.child_by_field_name("body") {
         counter.visit(body, 0, 0, None);
     }
@@ -96,6 +111,7 @@ fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut V
         cyclomatic: counter.cyclomatic,
         cognitive: counter.cognitive,
         test,
+        at: item.start_byte(),
     });
     let nested = std::mem::take(&mut counter.nested);
     for item in nested {
@@ -104,6 +120,9 @@ fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut V
 }
 
 struct Counter<'t> {
+    text: &'t str,
+    /// How far the offsets of the tree being counted lie from the file's: not zero inside macro arguments.
+    shift: isize,
     nested: Vec<Node<'t>>,
     cyclomatic: u32,
     cognitive: u32,
@@ -166,6 +185,20 @@ impl<'t> Counter<'t> {
                 }
             }
             "closure_expression" => self.children(node, nesting + 1, control),
+            "parenthesized_expression" => {
+                for child in named_children(node) {
+                    self.visit(child, nesting, control, parent);
+                }
+            }
+            "macro_invocation" => self.arguments(node, nesting, control),
+            "let_declaration" if node.child_by_field_name("alternative").is_some() => {
+                self.cyclomatic += 1;
+                self.cognitive += 1;
+                for child in named_children(node) {
+                    let inner = if child.kind() == "block" { nesting + 1 } else { nesting };
+                    self.visit(child, inner, control, None);
+                }
+            }
             "break_expression" | "continue_expression" => {
                 self.cognitive += u32::from(named_children(node).iter().any(|child| child.kind() == "label"));
                 self.children(node, nesting, control);
@@ -184,6 +217,20 @@ impl<'t> Counter<'t> {
                 self.children(node, nesting, control);
             }
         }
+    }
+
+    /// The branches inside a macro's arguments, when they read as expressions.
+    fn arguments(&mut self, node: Node<'t>, nesting: u32, control: u32) {
+        let Some(tokens) = named_children(node).into_iter().find(|kid| kid.kind() == "token_tree") else { return };
+        let at = |byte: usize| (byte as isize + self.shift).max(0) as usize;
+        let Some((tree, shift)) = super::tree::macro_arguments(self.text, at(tokens.start_byte()), at(tokens.end_byte())) else { return };
+        let Some(array) = super::tree::array_of(&tree) else { return };
+        let mut inner = Counter { text: self.text, shift, nested: Vec::new(), cyclomatic: 0, cognitive: 0, statements: 0, max_control: self.max_control };
+        inner.children(array, nesting, control);
+        self.cyclomatic += inner.cyclomatic;
+        self.cognitive += inner.cognitive;
+        self.statements += inner.statements;
+        self.max_control = inner.max_control;
     }
 
     /// An `if`, or an `else if` (`chained`): the `else if` and `else` add one each without nesting.
