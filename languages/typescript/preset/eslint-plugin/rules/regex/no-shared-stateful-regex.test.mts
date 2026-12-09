@@ -9,6 +9,7 @@ function shared(name: string, method: string, flag = 'g') {
 
 tester.run('no-shared-stateful-regex', rule, {
   valid: [
+    "export const rel = file.replace(this.baseDir, '');\nexport const ok = this.pattern.test(file);",
     'const ROUTE = /^\\/api\\//;\nexport function isApi(path: string) { return ROUTE.test(path); }',
     'export function isApi(path: string) { const route = /^\\/api\\//g; return route.test(path); }',
     'export function count(text: string) { const word = /\\w+/g; let total = 0; while (word.exec(text) !== null) { total += 1; } return total; }',

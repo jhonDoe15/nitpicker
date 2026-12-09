@@ -182,7 +182,7 @@ function objectPropertyValue(
 function thisMemberValue(member: TSESTree.MemberExpression, name: string): Node | undefined {
   const classNode = enclosingClass(member);
   const holder = enclosingScope(member)?.parent;
-  const isStatic = holder !== undefined && 'static' in holder && holder.static;
+  const isStatic = holder !== undefined && holder !== null && 'static' in holder && holder.static;
   return classNode === undefined ? undefined : classMemberValue(classNode, name, isStatic);
 }
 
