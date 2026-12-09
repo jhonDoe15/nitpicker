@@ -15,6 +15,7 @@ pub(super) struct Member {
 fn lookup(context: &Context, class: &str, name: &str, package: &str, out: &mut Vec<Member>) {
     let index = context.resolver.index;
     let Some(info) = index.get(class) else { return };
+    let inherited = out.len();
     if let Some(parent) = &info.superclass {
         lookup(context, parent, name, package, out);
     }
@@ -29,6 +30,15 @@ fn lookup(context: &Context, class: &str, name: &str, package: &str, out: &mut V
     }
     let nested = format!("{class}.{name}");
     if let Some(inner) = index.get(&nested) {
+        // A member class hides the member classes of that name it would inherit, private or not.
+        let mut at = inherited;
+        while at < out.len() {
+            if out[at].class {
+                out.remove(at);
+            } else {
+                at += 1;
+            }
+        }
         if inner.flags & flag::PRIVATE == 0 {
             out.push(Member { owner: nested, class: true });
         }
@@ -53,6 +63,9 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
     context.resolver.index.get(&owner)?;
     let mut members = Vec::new();
     lookup(context, &owner, name, &context.resolver.scope.package, &mut members);
+    // A member reached along two paths (an interface both a class and its superclass implement) is one member.
+    let mut seen = std::collections::HashSet::new();
+    members.retain(|member| seen.insert((member.owner.clone(), member.class)));
     (!members.is_empty()).then(|| StaticImport { owner, name: name.to_string(), members, declaration })
 }
 

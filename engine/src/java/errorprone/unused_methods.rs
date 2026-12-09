@@ -142,7 +142,12 @@ fn mark_named(found: &mut [Candidate], name: &str, count: Option<usize>) {
 }
 
 fn method_sources(context: &Context, method: Node, found: &mut [Candidate]) {
-    for annotation in annotation_nodes(method).into_iter().filter(|annotation| annotation_named(context, *annotation, "org.junit.jupiter.params.provider.MethodSource")) {
+    let sources: Vec<Node> = annotation_nodes(method).into_iter().filter(|annotation| annotation_named(context, *annotation, "org.junit.jupiter.params.provider.MethodSource")).collect();
+    // javac keeps a repeated annotation only inside its container (`@MethodSources`), where Error Prone does not look.
+    if sources.len() > 1 {
+        return;
+    }
+    for annotation in sources {
         let mut names = Vec::new();
         if let Some(arguments) = annotation.child_by_field_name("arguments") {
             let keyed: Vec<Node> = named_children(arguments).into_iter().filter(|part| part.kind() == "element_value_pair").collect();
