@@ -75,7 +75,12 @@ function readable(reportRoot: string): Deferred | undefined {
 function byJdk(modules: readonly Deferred[]): Deferred[][] {
   const groups = new Map<string, Deferred[]>();
   for (const module of modules) {
-    groups.set(module.javaHome, [...(groups.get(module.javaHome) ?? []), module]);
+    const group = groups.get(module.javaHome);
+    if (group) {
+      group.push(module);
+    } else {
+      groups.set(module.javaHome, [module]);
+    }
   }
   return [...groups.values()];
 }
@@ -88,6 +93,21 @@ function passed(module: Deferred, { environment, asmPass = runAsmPass }: Finish)
   }
 }
 
+function finishGroup(group: readonly Deferred[], finish: Finish): void {
+  const [first] = group;
+  const engine = effectsOnEngine(
+    group,
+    { javaHome: first?.javaHome ?? '', environment: finish.environment },
+    { ...(finish.run === undefined ? {} : { run: finish.run }), log: finish.log },
+  );
+  if (engine) {
+    return;
+  }
+  for (const module of group) {
+    passed(module, finish);
+  }
+}
+
 /**
  * Runs the effects rules that the Gradle tasks left to one engine process for the whole build:
  * each task wrote its input lines and `effects-engine.json` in its report folder in place of
@@ -97,17 +117,7 @@ function passed(module: Deferred, { environment, asmPass = runAsmPass }: Finish)
 export function finishGradleEffects(reportRoots: readonly string[], finish: Finish): void {
   const deferred = reportRoots.map(readable).filter((module) => module !== undefined);
   for (const group of byJdk(deferred)) {
-    const [first] = group;
-    const engine = effectsOnEngine(
-      group,
-      { javaHome: first?.javaHome ?? '', environment: finish.environment },
-      { ...(finish.run === undefined ? {} : { run: finish.run }), log: finish.log },
-    );
-    if (!engine) {
-      for (const module of group) {
-        passed(module, finish);
-      }
-    }
+    finishGroup(group, finish);
   }
   for (const module of deferred) {
     rmSync(module.request, { force: true });

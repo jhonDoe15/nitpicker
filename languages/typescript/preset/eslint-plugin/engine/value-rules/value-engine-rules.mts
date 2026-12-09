@@ -1,8 +1,9 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
 import { untestedPairs } from '../../rules/round-trips/tested-names.mts';
+import { listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
 function isUntestedPair(value: string): boolean {
-  const [root, earlier, later] = JSON.parse(value) as [string, string, string];
+  const [root = '', earlier = '', later = ''] = listOf(parseJson(value)).map(textOf);
   return untestedPairs(root, [{ earlier: { name: earlier }, later: { name: later } }]).length > 0;
 }
 

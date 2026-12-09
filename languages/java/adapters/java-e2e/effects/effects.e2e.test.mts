@@ -36,6 +36,7 @@ function reportIn(work: string): unknown {
 
 describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
   let work: string;
+  let off: string;
   let findings: readonly JavaFinding[];
   let warnings: readonly string[];
 
@@ -44,8 +45,14 @@ describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
     ({ findings, warnings } = runIn(work, { ...process.env }));
   }, 300_000);
 
+  beforeAll(() => {
+    off = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-off-'));
+    runIn(off, { ...process.env, NITPICKER_ENGINE: 'off' });
+  }, 300_000);
+
   afterAll(() => {
     rmSync(work, { recursive: true, force: true });
+    rmSync(off, { recursive: true, force: true });
   });
 
   it.skipIf(findEngine(process.env) === undefined)(
@@ -57,15 +64,8 @@ describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
   );
 
   it('writes the same report with the engine off, where the ASM pass runs in the Gradle task', () => {
-    const off = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-off-'));
-    try {
-      runIn(off, { ...process.env, NITPICKER_ENGINE: 'off' });
-
-      expect(reportIn(off)).toEqual(reportIn(work));
-    } finally {
-      rmSync(off, { recursive: true, force: true });
-    }
-  }, 300_000);
+    expect(reportIn(off)).toEqual(reportIn(work));
+  });
 
   it('reports helper calls per item and accumulator copies, and leaves the allowed forms alone', () => {
     const report = reportIn(work);

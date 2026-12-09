@@ -115,7 +115,7 @@ export function gradleStages(
     testsFailedModules = [],
     testsSkipped,
     budget,
-    environment = process.env,
+    environment = {},
   }: StageRequest,
 ): (() => string[])[] {
   const common = [

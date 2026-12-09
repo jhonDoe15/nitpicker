@@ -152,6 +152,16 @@ function testsFailuresOrStopped(
   }
 }
 
+function finishEffects(
+  modules: readonly { readonly reportRoot: string }[],
+  options: JavaRunOptions,
+): void {
+  finishGradleEffects(
+    modules.map((module) => module.reportRoot),
+    { environment: options.environment ?? {}, log: options.warn },
+  );
+}
+
 function gradleFindings(
   projectRoot: string,
   options: JavaRunOptions,
@@ -168,10 +178,7 @@ function gradleFindings(
   });
   const failedTools = record.current();
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
-  finishGradleEffects(
-    report.modules.map((module) => module.reportRoot),
-    { environment: options.environment ?? process.env, log: options.warn },
-  );
+  finishEffects(report.modules, options);
   startGradleReuse(projectRoot, report, options.policy);
   const duplicates = {
     reportRoot: reportBase,
