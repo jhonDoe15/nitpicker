@@ -2,6 +2,7 @@ pub mod bytecode;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
+pub mod effects;
 pub mod spring_arch;
 pub mod structure;
 mod spotbugs;

@@ -1,0 +1,282 @@
+{
+ "classes": 5,
+ "skipped": 0,
+ "unreadableLibraries": 0,
+ "unresolved": {
+  "total": 2,
+  "supertypes": 0
+ },
+ "degraded": {
+  "timeBudgetExceeded": false,
+  "oversizedMethods": 0
+ },
+ "covered": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 43,
+   "firstLine": 43,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 53,
+   "firstLine": 53,
+   "kind": "remote",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 61,
+   "firstLine": 61,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 62,
+   "firstLine": 62,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 66,
+   "firstLine": 66,
+   "kind": "remote",
+   "form": "loop",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 69,
+   "firstLine": 69,
+   "kind": "remote",
+   "form": "concurrent",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 70,
+   "firstLine": 70,
+   "kind": "database",
+   "form": "concurrent",
+   "verdict": "owned"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 83,
+   "firstLine": 83,
+   "kind": "message",
+   "form": "loop",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 111,
+   "firstLine": 111,
+   "kind": "database",
+   "form": "later",
+   "verdict": "exempt"
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 122,
+   "firstLine": 122,
+   "kind": "database",
+   "form": "loop",
+   "verdict": "owned"
+  }
+ ],
+ "violations": [
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 43,
+   "firstLine": 43,
+   "method": "Orders.loadEach",
+   "detail": "Orders.loadEach|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 50,
+   "firstLine": 50,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Lookup.load()>OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "Lookup.load()",
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 51,
+   "firstLine": 51,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Pricing.price()>RestOperations.getForObject()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "Pricing.price()",
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 53,
+   "firstLine": 53,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|PriceClient.price()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "PriceClient.price()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 56,
+   "firstLine": 56,
+   "method": "Orders.throughHelpers",
+   "detail": "Orders.throughHelpers|Mailer.notifyNow()>OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "Mailer.notifyNow()",
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 61,
+   "firstLine": 61,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|OrderRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 62,
+   "firstLine": 62,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|CrudRepository.findById()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "CrudRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 66,
+   "firstLine": 66,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|RestOperations.getForObject()",
+   "kind": "remote",
+   "form": "loop",
+   "path": [
+    "RestOperations.getForObject()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 70,
+   "firstLine": 70,
+   "method": "Orders.inLambdas",
+   "detail": "Orders.inLambdas|OrderRepository.findById()",
+   "kind": "database",
+   "form": "concurrent",
+   "path": [
+    "OrderRepository.findById()"
+   ]
+  },
+  {
+   "rule": "IoCallInLoop",
+   "className": "shop.Orders",
+   "fileName": "Orders.java",
+   "line": 122,
+   "firstLine": 122,
+   "method": "Orders.remembered",
+   "detail": "Orders.remembered|OrderRepository.findAll()",
+   "kind": "database",
+   "form": "loop",
+   "path": [
+    "OrderRepository.findAll()"
+   ]
+  },
+  {
+   "rule": "AccumulatorCopyInLoop",
+   "className": "shop.Copies",
+   "fileName": "Copies.java",
+   "line": 12,
+   "firstLine": 12,
+   "method": "Copies.grown",
+   "detail": "Copies.grown|all",
+   "variable": "all",
+   "form": "loop"
+  },
+  {
+   "rule": "AccumulatorCopyInLoop",
+   "className": "shop.Copies",
+   "fileName": "Copies.java",
+   "line": 38,
+   "firstLine": 38,
+   "method": "Copies.reduced",
+   "detail": "Copies.reduced|sum",
+   "variable": "sum",
+   "form": "reduce"
+  }
+ ]
+}
