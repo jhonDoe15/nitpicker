@@ -114,7 +114,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     60,
+     60,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/02.ts",
@@ -123,7 +138,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  58
+  58,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     54,
+     54,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/03.ts",
@@ -132,7 +162,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  82
+  82,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     78,
+     78,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/04.ts",
@@ -141,7 +186,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  73
+  73,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     69,
+     69,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/05.ts",
@@ -150,7 +210,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  105
+  105,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     101,
+     101,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/06.ts",
@@ -159,7 +234,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  127
+  127,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     123,
+     123,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/07.ts",
@@ -168,7 +258,22 @@
   118,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  193
+  193,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     189,
+     189,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/08.ts",
@@ -177,7 +282,22 @@
   42,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  114
+  114,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     110,
+     110,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/09.ts",
@@ -186,7 +306,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  91
+  91,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     87,
+     87,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/10.ts",
@@ -195,7 +330,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  74
+  74,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     70,
+     70,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/12.ts",
@@ -204,7 +354,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     86,
+     86,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/16.ts",
@@ -222,7 +387,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  94
+  94,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     90,
+     90,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/17.ts",
@@ -240,7 +420,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  94
+  94,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     90,
+     90,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/18.ts",
@@ -258,7 +453,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  102
+  102,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     98,
+     98,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/19.ts",
@@ -276,7 +486,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     93,
+     93,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-case-mixed-header-merge/20.ts",
@@ -600,7 +825,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   63,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     5914,
+     5941,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/29.ts",
@@ -609,7 +847,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     51,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/30.ts",
@@ -618,7 +869,20 @@
   72,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     70,
+     97,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/31.ts",
@@ -627,7 +891,20 @@
   84,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  109
+  109,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     82,
+     109,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/31.ts",
@@ -645,7 +922,20 @@
   50,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  78
+  78,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     48,
+     78,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/33.ts",
@@ -654,7 +944,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     53,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/34.ts",
@@ -672,7 +975,20 @@
   60,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  78
+  78,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     58,
+     78,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/36.ts",
@@ -681,7 +997,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  73
+  73,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     73,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/37.ts",
@@ -690,7 +1019,20 @@
   16,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  41
+  41,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     14,
+     41,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/38.ts",
@@ -699,7 +1041,20 @@
   1,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  47
+  47,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     0,
+     47,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/39.ts",
@@ -708,7 +1063,20 @@
   1,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  48
+  48,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     0,
+     48,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/40.ts",
@@ -717,7 +1085,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     25,
+     64,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/41.ts",
@@ -726,7 +1107,20 @@
   30,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  63
+  63,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     28,
+     63,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/42.ts",
@@ -735,7 +1129,20 @@
   87,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  120
+  120,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     84,
+     119,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/43.ts",
@@ -762,7 +1169,20 @@
   1,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     0,
+     53,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/46.ts",
@@ -771,7 +1191,20 @@
   1,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  42
+  42,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     0,
+     42,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/47.ts",
@@ -780,7 +1213,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     55,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/48.ts",
@@ -789,7 +1235,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  69
+  69,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     69,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/49.ts",
@@ -798,7 +1257,20 @@
   68,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  93
+  93,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     66,
+     93,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/49.ts",
@@ -816,7 +1288,20 @@
   25,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  41
+  41,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     23,
+     41,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/51.ts",
@@ -825,7 +1310,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     49,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/52.ts",
@@ -834,7 +1332,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     51,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/53.ts",
@@ -852,7 +1363,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  54
+  54,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     54,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/55.ts",
@@ -861,7 +1385,20 @@
   72,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     70,
+     129,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/56.ts",
@@ -870,7 +1407,20 @@
   93,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     91,
+     119,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/57.ts",
@@ -879,7 +1429,20 @@
   22,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  78
+  78,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     20,
+     78,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/58.ts",
@@ -888,7 +1451,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  70
+  70,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     70,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/59.ts",
@@ -897,7 +1473,20 @@
   100,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  133
+  133,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     97,
+     132,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/60.ts",
@@ -906,7 +1495,20 @@
   89,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  106
+  106,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     87,
+     106,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/61.ts",
@@ -915,7 +1517,20 @@
   89,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     87,
+     119,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/62.ts",
@@ -924,7 +1539,20 @@
   26,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   1,
-  44
+  44,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     24,
+     44,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/63.ts",
@@ -978,7 +1606,20 @@
   5,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   10,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     214,
+     237,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/r-01.ts",
@@ -987,7 +1628,20 @@
   5,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   13,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     301,
+     324,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/r-01.ts",
@@ -996,7 +1650,20 @@
   5,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   16,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     379,
+     402,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/r-01.ts",
@@ -1005,7 +1672,20 @@
   5,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   4,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     66,
+     89,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-disabled-tls-verification/r-01.ts",
@@ -1014,7 +1694,20 @@
   5,
   "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
   7,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     138,
+     161,
+     ""
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-double-decode/19.ts",
@@ -1338,7 +2031,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-error-response-without-status/44.ts",
@@ -1959,7 +2667,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     76,
+     76,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-non-latin1-header-value/08.ts",
@@ -1968,7 +2691,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  82
+  82,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     78,
+     78,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-non-latin1-header-value/15.ts",
@@ -2013,7 +2751,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  82
+  82,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     78,
+     78,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-non-latin1-header-value/19.ts",
@@ -3156,7 +3909,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/02.ts",
@@ -3165,7 +3933,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/03.ts",
@@ -3183,7 +3966,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/04.ts",
@@ -3192,7 +3990,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/05.ts",
@@ -3201,7 +4014,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/06.ts",
@@ -3210,7 +4038,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/07.ts",
@@ -3219,7 +4062,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/08.ts",
@@ -3228,7 +4086,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/09.ts",
@@ -3237,7 +4110,22 @@
   26,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  36
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     34,
+     34,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/15.ts",
@@ -3246,7 +4134,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/16.ts",
@@ -3255,7 +4158,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/17.ts",
@@ -3273,7 +4191,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  29
+  29,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     27,
+     27,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/18.ts",
@@ -3291,7 +4224,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/19.ts",
@@ -3309,7 +4257,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/20.ts",
@@ -3327,7 +4290,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     62,
+     62,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/21.ts",
@@ -3345,7 +4323,22 @@
   39,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     47,
+     47,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/22.ts",
@@ -3363,7 +4356,22 @@
   26,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  36
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     34,
+     34,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/23.ts",
@@ -3381,7 +4389,22 @@
   26,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  36
+  36,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     34,
+     34,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/24.ts",
@@ -3399,7 +4422,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/25.ts",
@@ -3417,7 +4455,22 @@
   43,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  53
+  53,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     51,
+     51,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/r-01.ts",
@@ -3426,7 +4479,22 @@
   17,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     25,
+     25,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/r-02.ts",
@@ -3435,7 +4503,22 @@
   17,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     25,
+     25,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/r-03.ts",
@@ -3444,7 +4527,22 @@
   17,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     25,
+     25,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-response-json/r-04.ts",
@@ -3453,7 +4551,22 @@
   49,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  57
+  57,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     55,
+     55,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unchecked-url-sink/30.tsx",
@@ -5118,7 +6231,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  25
+  25,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     23,
+     23,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unresolved-relative-url/12.ts",
@@ -5127,7 +6255,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  24
+  24,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     22,
+     22,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unresolved-relative-url/13.ts",
@@ -5136,7 +6279,22 @@
   1,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  42
+  42,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     40,
+     40,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unresolved-relative-url/20.ts",
@@ -5145,7 +6303,22 @@
   84,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     95,
+     95,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unresolved-relative-url/22.ts",
@@ -5208,7 +6381,22 @@
   42,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  57
+  57,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     55,
+     55,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unresolved-relative-url/28.ts",
@@ -5550,7 +6738,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/04.ts",
@@ -5559,7 +6762,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/06.ts",
@@ -5577,7 +6795,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/07.ts",
@@ -5586,7 +6819,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/08.ts",
@@ -5595,7 +6843,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/15.ts",
@@ -5613,7 +6876,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     25,
+     25,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/16.ts",
@@ -5622,7 +6900,22 @@
   48,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  56
+  56,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     54,
+     54,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/17.ts",
@@ -5667,7 +6960,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/20.ts",
@@ -5703,7 +7011,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/23.ts",
@@ -5730,7 +7053,22 @@
   19,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  27
+  27,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     79,
+     79,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-unstripped-remote-text/24.ts",
@@ -5748,7 +7086,22 @@
   41,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   2,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     73,
+     73,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/07.ts",
@@ -6909,7 +8262,22 @@
   29,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  39
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     37,
+     37,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/28.ts",
@@ -6918,7 +8286,22 @@
   29,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  70
+  70,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     66,
+     66,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/29.ts",
@@ -6927,7 +8310,22 @@
   29,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  50
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     48,
+     48,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/30.ts",
@@ -6936,7 +8334,22 @@
   29,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  50
+  50,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     46,
+     48,
+     "{ signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/31.ts",
@@ -6945,7 +8358,22 @@
   52,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     62,
+     62,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/32.ts",
@@ -6981,7 +8409,22 @@
   61,
   "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  71
+  71,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     69,
+     69,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/36.ts",
@@ -6990,7 +8433,22 @@
   56,
   "axios.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  70
+  70,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     68,
+     68,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/37.ts",
@@ -6999,7 +8457,22 @@
   56,
   "axios.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  87
+  87,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     83,
+     83,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/38.ts",
@@ -7008,7 +8481,22 @@
   63,
   "axios.post() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     82,
+     82,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/39.ts",
@@ -7044,7 +8532,22 @@
   56,
   "axios.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
   1,
-  70
+  70,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     68,
+     68,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ],
  [
   "require-http-timeout/43.ts",

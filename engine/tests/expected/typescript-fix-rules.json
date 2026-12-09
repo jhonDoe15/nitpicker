@@ -1,329 +1,1437 @@
 [
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-1,
-1,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-1,
-35,
-null,
-[
-0,
-35,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-10,
-13,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-11,
-9
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-12,
-1,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-12,
-12,
-null,
-[
-306,
-318,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-13,
-3,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-13,
-20,
-null,
-[
-318,
-339,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-14,
-16,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-14,
-34,
-null,
-[
-354,
-372,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-15,
-14,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-15,
-30,
-null,
-[
-388,
-405,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-3,
-12,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-3,
-33,
-null,
-[
-59,
-80,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-4,
-17,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-4,
-34,
-null,
-[
-100,
-117,
-" "
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-5,
-5,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-5,
-16,
-null,
-[
-124,
-137,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-6,
-8,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-6,
-25,
-null,
-[
-151,
-169,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-7,
-13,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-7,
-30,
-null,
-[
-185,
-203,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-8,
-14,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-8,
-25,
-null,
-[
-220,
-232,
-""
-]
-],
-[
-"no-comments/01.ts",
-"nitpicker/no-comments",
-9,
-16,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-9,
-36,
-null,
-[
-245,
-268,
-""
-]
-],
-[
-"no-comments/02.tsx",
-"nitpicker/no-comments",
-1,
-20,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-1,
-32
-],
-[
-"no-comments/02.tsx",
-"nitpicker/no-comments",
-2,
-22,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-2,
-32
-],
-[
-"no-comments/02.tsx",
-"nitpicker/no-comments",
-3,
-23,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-3,
-39,
-null,
-[
-101,
-118,
-""
-]
-],
-[
-"no-comments/02.tsx",
-"nitpicker/no-comments",
-4,
-1,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-4,
-29,
-null,
-[
-128,
-156,
-""
-]
-],
-[
-"no-comments/03.js",
-"nitpicker/no-comments",
-2,
-1,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-2,
-21,
-null,
-[
-20,
-41,
-""
-]
-],
-[
-"no-comments/03.js",
-"nitpicker/no-comments",
-3,
-11,
-"Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
-3,
-21,
-null,
-[
-51,
-61,
-""
-]
-],
-[
-"no-comments/03.js",
-"nitpicker/no-comments",
-4,
-11,
-"Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
-4,
-24,
-null,
-[
-72,
-86,
-""
-]
-],
-[
-"no-comments/03.js",
-"nitpicker/no-comments",
-6,
-1,
-"Fix the violation; inline ESLint disables are not allowed.",
-6,
-21,
-null,
-[
-91,
-112,
-""
-]
-],
-[
-"no-comments/03.js",
-"nitpicker/no-comments",
-7,
-1,
-"Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
-7,
-21,
-null,
-[
-112,
-133,
-""
-]
-],
-[
-"no-comments/04.ts",
-"nitpicker/no-comments",
-1,
-1,
-"Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
-1,
-42,
-null,
-[
-0,
-42,
-""
-]
-]
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  10,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  10,
+  30,
+  null,
+  [
+   317,
+   338,
+   "teardownContainer(redisContainer)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  11,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  11,
+  30,
+  null,
+  [
+   348,
+   369,
+   "teardownContainer(fixtures.agent)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  12,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  12,
+  31
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  13,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  13,
+  32
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  14,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  14,
+  32,
+  null,
+  [
+   444,
+   467,
+   "teardownContainer(redisContainer)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  15,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  15,
+  44
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  16,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  16,
+  39
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  20,
+  10,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  20,
+  31,
+  null,
+  [
+   592,
+   613,
+   "teardownContainer(redisContainer)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  9,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  9,
+  24,
+  null,
+  [
+   292,
+   307,
+   "teardownContainer(database)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/declared.test.ts",
+  "nitpicker/no-comments",
+  16,
+  29,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  16,
+  38,
+  null,
+  [
+   542,
+   551,
+   ""
+  ]
+ ],
+ [
+  "bounded-container-teardown/undeclared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  10,
+  11,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  10,
+  32,
+  null,
+  [
+   228,
+   249,
+   "teardownContainer(redisContainer)"
+  ]
+ ],
+ [
+  "bounded-container-teardown/undeclared.test.ts",
+  "nitpicker/bounded-container-teardown",
+  4,
+  9,
+  "Stop containers through teardownContainer rather than directly in teardown hooks.",
+  4,
+  30
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  14,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  14,
+  26,
+  null,
+  [
+   469,
+   537,
+   "await withPausedContainer(container, async () => {\nawait probe();\n});"
+  ]
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  19,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  19,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  26,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  26,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  32,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  32,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  37,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  37,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  43,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  43,
+  26
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  49,
+  3,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  49,
+  20
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  55,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  55,
+  26,
+  null,
+  [
+   1368,
+   1510,
+   "await withPausedContainer(container, async () => {\n  await run(() => { return 1; });\n  await run(function () { return arguments.length; });\n});"
+  ]
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  61,
+  7,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  61,
+  20,
+  null,
+  [
+   1516,
+   1574,
+   "await withPausedContainer(other, async () => {\nawait probe();\n});"
+  ]
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  7,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  7,
+  26,
+  null,
+  [
+   260,
+   407,
+   "await withPausedContainer(container, async () => {\n  await expect(fetchData()).rejects.toThrow();\n  await expect(fetchMore()).rejects.toThrow();\n});"
+  ]
+ ],
+ [
+  "container-pause-requires-finally-unpause/declared.test.ts",
+  "nitpicker/no-comments",
+  44,
+  18,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  44,
+  26,
+  null,
+  [
+   1152,
+   1161,
+   ""
+  ]
+ ],
+ [
+  "container-pause-requires-finally-unpause/undeclared.test.ts",
+  "nitpicker/container-pause-requires-finally-unpause",
+  4,
+  9,
+  "Pause a container inside a try block with a finally unpause, or use withPausedContainer.",
+  4,
+  26
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  1,
+  1,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  1,
+  35,
+  null,
+  [
+   0,
+   35,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  10,
+  13,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  11,
+  9
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  12,
+  1,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  12,
+  12,
+  null,
+  [
+   306,
+   318,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  13,
+  3,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  13,
+  20,
+  null,
+  [
+   318,
+   339,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  14,
+  16,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  14,
+  34,
+  null,
+  [
+   354,
+   372,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  15,
+  14,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  15,
+  30,
+  null,
+  [
+   388,
+   405,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  3,
+  12,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  3,
+  33,
+  null,
+  [
+   59,
+   80,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  4,
+  17,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  4,
+  34,
+  null,
+  [
+   100,
+   117,
+   " "
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  5,
+  5,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  5,
+  16,
+  null,
+  [
+   124,
+   137,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  6,
+  8,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  6,
+  25,
+  null,
+  [
+   151,
+   169,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  7,
+  13,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  7,
+  30,
+  null,
+  [
+   185,
+   203,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  8,
+  14,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  8,
+  25,
+  null,
+  [
+   220,
+   232,
+   ""
+  ]
+ ],
+ [
+  "no-comments/01.ts",
+  "nitpicker/no-comments",
+  9,
+  16,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  9,
+  36,
+  null,
+  [
+   245,
+   268,
+   ""
+  ]
+ ],
+ [
+  "no-comments/02.tsx",
+  "nitpicker/no-comments",
+  1,
+  20,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  1,
+  32
+ ],
+ [
+  "no-comments/02.tsx",
+  "nitpicker/no-comments",
+  2,
+  22,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  2,
+  32
+ ],
+ [
+  "no-comments/02.tsx",
+  "nitpicker/no-comments",
+  3,
+  23,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  3,
+  39,
+  null,
+  [
+   101,
+   118,
+   ""
+  ]
+ ],
+ [
+  "no-comments/02.tsx",
+  "nitpicker/no-comments",
+  4,
+  1,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  4,
+  29,
+  null,
+  [
+   128,
+   156,
+   ""
+  ]
+ ],
+ [
+  "no-comments/03.js",
+  "nitpicker/no-comments",
+  2,
+  1,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  2,
+  21,
+  null,
+  [
+   20,
+   41,
+   ""
+  ]
+ ],
+ [
+  "no-comments/03.js",
+  "nitpicker/no-comments",
+  3,
+  11,
+  "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
+  3,
+  21,
+  null,
+  [
+   51,
+   61,
+   ""
+  ]
+ ],
+ [
+  "no-comments/03.js",
+  "nitpicker/no-comments",
+  4,
+  11,
+  "Fix the type error or narrow the value; TypeScript suppression comments (@ts-ignore) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+  4,
+  24,
+  null,
+  [
+   72,
+   86,
+   ""
+  ]
+ ],
+ [
+  "no-comments/03.js",
+  "nitpicker/no-comments",
+  6,
+  1,
+  "Fix the violation; inline ESLint disables are not allowed.",
+  6,
+  21,
+  null,
+  [
+   91,
+   112,
+   ""
+  ]
+ ],
+ [
+  "no-comments/03.js",
+  "nitpicker/no-comments",
+  7,
+  1,
+  "Test this code instead; coverage and mutation ignore comments (c8 ignore) hide untested code. An exception fits only when it truly cannot be tested.",
+  7,
+  21,
+  null,
+  [
+   112,
+   133,
+   ""
+  ]
+ ],
+ [
+  "no-comments/04.ts",
+  "nitpicker/no-comments",
+  1,
+  1,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  1,
+  42,
+  null,
+  [
+   0,
+   42,
+   ""
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-comments",
+  7,
+  45,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  7,
+  54,
+  null,
+  [
+   367,
+   377,
+   ""
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  10,
+  3,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  10,
+  19,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     451,
+     468,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  15,
+  3,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  15,
+  26,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     533,
+     557,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  17,
+  27,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  17,
+  56
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  18,
+  1,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  18,
+  47,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     620,
+     668,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  19,
+  12,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  19,
+  58,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     679,
+     726,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  20,
+  23,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  20,
+  69
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  22,
+  1,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  22,
+  28,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     839,
+     867,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  22,
+  30,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  22,
+  76,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     868,
+     915,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  23,
+  21,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  23,
+  50
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  3,
+  40,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  3,
+  65,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     71,
+     98,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  4,
+  24,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  4,
+  49,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     125,
+     152,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  5,
+  42,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  5,
+  67,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     212,
+     239,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  6,
+  42,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  6,
+  67,
+  null,
+  null,
+  [
+   [
+    "dropOption",
+    [
+     290,
+     319,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-disabled-tls-verification/options.ts",
+  "nitpicker/no-disabled-tls-verification",
+  7,
+  55,
+  "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+  7,
+  80
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/no-comments",
+  29,
+  38,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  29,
+  48,
+  null,
+  [
+   665,
+   676,
+   ""
+  ]
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  105,
+  11,
+  "This catch has no binding, so the new failure loses the original cause. Bind it and pass it on: `catch (error) { throw new AppError(message, { cause: error }); }`. An exception fits only when the original failure is deliberately dropped.",
+  105,
+  35
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  13,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  13,
+  52,
+  null,
+  [
+   320,
+   320,
+   ", cause: error"
+  ]
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  21,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  21,
+  39,
+  null,
+  [
+   486,
+   488,
+   "{ cause: error }"
+  ]
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  29,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  29,
+  51
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  37,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  37,
+  49
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  45,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  45,
+  55
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  5,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  5,
+  35,
+  null,
+  [
+   144,
+   144,
+   ", { cause: error }"
+  ]
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  53,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  53,
+  37
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  72,
+  13,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  72,
+  46
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  81,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  81,
+  22
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  89,
+  11,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  89,
+  30
+ ],
+ [
+  "preserve-error-cause/causes.ts",
+  "nitpicker/preserve-error-cause",
+  97,
+  27,
+  "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+  97,
+  62,
+  null,
+  [
+   2139,
+   2139,
+   ", cause: error"
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/no-comments",
+  7,
+  22,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  7,
+  32,
+  null,
+  [
+   215,
+   226,
+   ""
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  10,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  10,
+  30,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     312,
+     312,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  11,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  11,
+  33
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  12,
+  9,
+  "axios.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  12,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     370,
+     370,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  13,
+  9,
+  "axios.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  13,
+  40,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     409,
+     409,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  14,
+  9,
+  "axios.post() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  14,
+  28,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     440,
+     440,
+     ", { timeout: 10000 }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  15,
+  9,
+  "axios.post() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  15,
+  45,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     484,
+     484,
+     ", timeout: 10000"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  16,
+  9,
+  "axios() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  16,
+  19
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  18,
+  18,
+  "axios.create() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  18,
+  32
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  4,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  4,
+  19,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     127,
+     127,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  5,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  5,
+  39,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     165,
+     165,
+     ", signal: AbortSignal.timeout(10000)"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  6,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  6,
+  23,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     189,
+     191,
+     "{ signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  7,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  7,
+  35
+ ],
+ [
+  "require-http-timeout/calls.ts",
+  "nitpicker/require-http-timeout",
+  9,
+  9,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  9,
+  24
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/no-comments",
+  15,
+  32,
+  "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+  15,
+  41,
+  null,
+  [
+   499,
+   508,
+   ""
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  10,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  10,
+  43,
+  null,
+  [
+   273,
+   298,
+   "{ err: error }, `work ${1} failed`"
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  11,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  11,
+  50,
+  null,
+  [
+   318,
+   348,
+   "{ err: error as Error }, 'work failed'"
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  12,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  12,
+  47
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  13,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  13,
+  24
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  14,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  14,
+  42
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  15,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  15,
+  49
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  16,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  16,
+  39
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  18,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  18,
+  34,
+  null,
+  [
+   601,
+   617,
+   "{ err: failure }, 'again'"
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  7,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  7,
+  39,
+  null,
+  [
+   154,
+   174,
+   "{ err: error }, 'work failed'"
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  8,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  8,
+  39,
+  null,
+  [
+   194,
+   214,
+   "{ err: error }, 'work failed'"
+  ]
+ ],
+ [
+  "structured-catch-logging/logging.ts",
+  "nitpicker/structured-catch-logging",
+  9,
+  5,
+  "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+  9,
+  39,
+  null,
+  [
+   234,
+   254,
+   "{ err: error }, `work failed`"
+  ]
+ ]
 ]

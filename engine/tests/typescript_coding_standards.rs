@@ -37,8 +37,9 @@ fn coding_standards_findings_match_the_plugin() {
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let rows: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
-    let asked = rows.iter().filter(|row| row.len() > 7).count();
-    let found = sorted(rows.into_iter().filter(|row| row.len() <= 7).map(trimmed).collect());
+    let is_asked = |row: &Row| row.get(7).is_some_and(|conditions| !conditions.is_null());
+    let asked = rows.iter().filter(|row| is_asked(row)).count();
+    let found = sorted(rows.into_iter().filter(|row| !is_asked(row)).map(trimmed).collect());
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-coding-standards.json")).expect("expected")).expect("json");
     assert_eq!(found, sorted(expected));
     assert!(asked > 0, "the module-mock fixture reports candidates for the caller to decide");
