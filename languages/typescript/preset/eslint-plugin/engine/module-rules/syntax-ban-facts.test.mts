@@ -15,10 +15,15 @@ const configured = {
 
 describe('facts of the syntax ban rules', () => {
   it('knows every selector the strict config gives them', () => {
-    for (const [rule, options] of Object.entries(configured)) {
-      expect(options.length, rule).toBeGreaterThan(0);
-      expect(knownSelectors(options), rule).toBe(true);
-    }
+    const checked = Object.entries(configured).map(([rule, options]) => ({
+      rule,
+      given: options.length > 0,
+      known: knownSelectors(options),
+    }));
+
+    expect(checked).toEqual(
+      Object.keys(configured).map((rule) => ({ rule, given: true, known: true })),
+    );
   });
 
   it('keeps a rule with another selector on its JS original', () => {

@@ -6,7 +6,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaFindings } from '../../../java-diff.mts';
 
@@ -64,9 +63,8 @@ function writeSources(root: string): void {
 
 type Folders = { readonly root: string; readonly reports: string };
 
-function projectOf(build: Build, temporary: string[]): Folders {
-  const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-'));
-  temporary.push(parent);
+function projectOf(build: Build, workspace: string): Folders {
+  const parent = mkdtempSync(path.join(workspace, 'run-'));
   const root = path.join(parent, 'project');
   const reports = path.join(parent, 'reports');
   mkdirSync(root);
@@ -90,10 +88,10 @@ function logsUnder(directory: string): string[] {
 export function runCpd(
   build: Build,
   command: string,
-  temporary: string[],
+  workspace: string,
   environment: Record<string, string | undefined>,
 ): CpdRun {
-  const { root: project, reports } = projectOf(build, temporary);
+  const { root: project, reports } = projectOf(build, workspace);
   const findings = collectJavaFindings(project, {
     ...(build === MAVEN ? { maven: command } : { gradle: command }),
     policy: { javaStyle: 'none' },
