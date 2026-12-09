@@ -1,0 +1,1 @@
+document.getElementById('banner'); createRoot.name; export const P = () => <i />;

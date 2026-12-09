@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const doc = document; doc.querySelector('.banner'); return <div />; }

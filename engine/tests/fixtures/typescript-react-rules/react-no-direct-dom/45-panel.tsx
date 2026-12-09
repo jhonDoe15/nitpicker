@@ -1,0 +1,1 @@
+const root = document.getElementById('root'); root.className = 'x'; createRoot(root).render(<App />);
