@@ -88,35 +88,6 @@ fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
     }
 }
 
-fn glob(pattern: &str) -> regex::Regex {
-    let mut source = String::from("^");
-    let mut rest = pattern.trim_start_matches("./");
-    while let Some(letter) = rest.chars().next() {
-        let (piece, used) = match letter {
-            '*' if rest.starts_with("**/") => ("(?:.*/)?".to_string(), 3),
-            '*' if rest.starts_with("**") => (".*".to_string(), 2),
-            '*' => ("[^/]*".to_string(), 1),
-            '?' => ("[^/]".to_string(), 1),
-            '{' if rest.contains('}') => {
-                let close = rest.find('}').unwrap_or_default();
-                let options: Vec<String> = rest[1..close].split(',').map(regex::escape).collect();
-                (format!("(?:{})", options.join("|")), close + 1)
-            }
-            '[' if rest.contains(']') => {
-                let close = rest.find(']').unwrap_or_default();
-                let inner = rest[1..close].replace('\\', "\\\\");
-                let inner = inner.strip_prefix('!').map_or(inner.clone(), |rest| format!("^{rest}"));
-                (format!("[{inner}]"), close + 1)
-            }
-            other => (regex::escape(&other.to_string()), other.len_utf8()),
-        };
-        source.push_str(&piece);
-        rest = &rest[used..];
-    }
-    source.push('$');
-    regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
-}
-
 fn compile(rule: Rule) -> Compiled {
     let typed = rule.language == Language::TypeScript;
     let names: Vec<String> = rule.define.iter().map(|(name, _)| name.clone()).collect();
@@ -130,8 +101,8 @@ fn compile(rule: Rule) -> Compiled {
         define,
         constraints,
         report: rule.report,
-        include: rule.include.iter().map(|pattern| glob(pattern)).collect(),
-        exclude: rule.exclude.iter().map(|pattern| glob(pattern)).collect(),
+        include: rule.include.iter().map(|pattern| super::glob(pattern)).collect(),
+        exclude: rule.exclude.iter().map(|pattern| super::glob(pattern)).collect(),
     }
 }
 

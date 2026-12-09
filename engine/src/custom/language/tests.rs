@@ -46,14 +46,33 @@ fn snippets_that_close_their_surroundings_are_refused() {
 }
 
 #[test]
-fn java_patterns_parse_in_the_place_they_fit() {
-    for snippet in ["foo($X)", "return $X", "return $X;", "String s = \"a\"", "@Override", "@Transactional void $M() {}", "class A {}", "import java.util.Date;"] {
-        assert_eq!(kind(Language::Java, snippet), "", "{snippet}");
-    }
+fn java_patterns_stand_for_the_pmd_node_they_are() {
+    let cases = [
+        ("foo($X)", "MethodCall"),
+        ("return $X", "ReturnStatement"),
+        ("return $X;", "ReturnStatement"),
+        ("String s = \"a\"", "LocalVariableDeclaration"),
+        ("final int x = 1;", "LocalVariableDeclaration"),
+        ("@Override", "Annotation"),
+        ("@Transactional void $M() {}", "MethodDeclaration"),
+        ("public static $T $NAME = $V;", "FieldDeclaration"),
+        ("private int count;", "FieldDeclaration"),
+        ("int $NAME() {\n  $$$BODY\n}", "MethodDeclaration"),
+        ("{ $$$BODY }", "Block"),
+        ("$A + $B", "InfixExpression"),
+        ("$X", ""),
+        ("$S;", ""),
+        ("class A {}", "ClassDeclaration"),
+        ("import java.util.Date;", "ImportDeclaration"),
+    ];
+    let found: Vec<_> = cases.iter().map(|(snippet, _)| (*snippet, kind(Language::Java, snippet))).collect();
+    let expected: Vec<_> = cases.iter().map(|(snippet, kind)| (*snippet, kind.to_string())).collect();
+    assert_eq!(found, expected);
 }
 
 #[test]
 fn xpath_names_must_be_pmd_kinds() {
     assert!(Language::Java.xpath("//MethodDeclaration[@Name = 'x']").is_ok());
     assert_eq!(Language::Java.xpath("//MethodInvocation").unwrap_err(), "MethodInvocation is no PMD 7 Java node kind");
+    assert!(Language::Java.xpath("//MethodDeclaration[sum(@Arity) > 3]").unwrap_err().contains("function sum/1"));
 }

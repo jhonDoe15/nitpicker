@@ -103,6 +103,7 @@ fn run(args: Vec<String>) {
     let mut dump = false;
     let mut file_list: Option<String> = None;
     let mut options = engine::Options::default();
+    let mut custom_paths = Vec::new();
     let mut index = 0;
     let value = |at: usize| match args.get(at) {
         Some(value) => value.clone(),
@@ -117,6 +118,7 @@ fn run(args: Vec<String>) {
                 min_tokens = value(index).parse().unwrap_or_else(|_| fail("--duplicates needs a token count"));
             }
             "--files" => { index += 1; file_list = Some(value(index)); }
+            "--custom-rules" => { index += 1; custom_paths.push(PathBuf::from(value(index))); }
             "--dump" => dump = true,
             "--classpath" | "--module-path" => {
                 index += 1;
@@ -160,6 +162,13 @@ fn run(args: Vec<String>) {
     if !options.audit_calls.is_empty() {
         only = Some(vec!["_CallAudit".into()]);
     }
+    if !custom_paths.is_empty() && !options.audit_calls.is_empty() {
+        fail("--custom-rules does not go with --audit-calls");
+    }
+    if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
+        custom::java::activate(custom_rules(&custom_paths, only.as_deref(), |language| language == custom::language::Language::Java));
+        only = only.map(|ids| ids.into_iter().filter(|id| !id.starts_with("custom/")).collect());
+    }
     let language = java::Java;
     if dump {
         let Some(path) = roots.first() else { fail("--dump needs a file") };
@@ -183,6 +192,7 @@ fn run(args: Vec<String>) {
     let listed = started.elapsed();
     let result = engine::runner::run(&files, &language, only.as_deref(), min_tokens, &options);
     let analyzed = started.elapsed();
+    custom::java::write_stats();
     let mut report = serde_json::json!({
         "language": language.id(),
         "files": result.files,
@@ -206,6 +216,27 @@ fn run(args: Vec<String>) {
         result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(),
         listed.as_secs_f64() * 1e3, (analyzed - listed).as_secs_f64() * 1e3, started.elapsed().as_secs_f64() * 1e3
     );
+}
+
+/// The rules of the rule files named by `--custom-rules`, narrowed to the `custom/<id>` names of `--rules` when it
+/// names any. Stops the run when a file has a problem or `--rules` names a custom rule no file holds.
+fn custom_rules(paths: &[PathBuf], only: Option<&[String]>, runs: fn(custom::language::Language) -> bool) -> Vec<custom::rule::Rule> {
+    let named: Vec<&str> = only.into_iter().flatten().filter_map(|name| name.strip_prefix("custom/")).collect();
+    if paths.is_empty() {
+        eprintln!("custom rules named without --custom-rules");
+        std::process::exit(2);
+    }
+    let loaded = custom::load(paths);
+    if !loaded.problems.is_empty() {
+        loaded.problems.iter().for_each(|problem| eprintln!("{problem}"));
+        std::process::exit(2);
+    }
+    let missing: Vec<String> = named.iter().filter(|id| !loaded.rules.iter().any(|(_, rule)| rule.id == **id && runs(rule.language))).map(|id| format!("custom/{id}")).collect();
+    if !missing.is_empty() {
+        eprintln!("unknown rules: {}", missing.join(", "));
+        std::process::exit(2);
+    }
+    loaded.rules.into_iter().map(|(_, rule)| rule).filter(|rule| runs(rule.language) && (named.is_empty() || named.contains(&rule.id.as_str()))).collect()
 }
 
 fn fail(problem: &str) -> ! {
@@ -345,24 +376,8 @@ fn typescript_lint(args: &[String]) {
         eprintln!("unknown rules: {}", unknown.join(", "));
         std::process::exit(2);
     }
-    if !custom_paths.is_empty() {
-        let loaded = custom::load(&custom_paths);
-        if !loaded.problems.is_empty() {
-            loaded.problems.iter().for_each(|problem| eprintln!("{problem}"));
-            std::process::exit(2);
-        }
-        let named: Vec<&str> = only.iter().flatten().filter_map(|name| name.strip_prefix("custom/")).collect();
-        let missing: Vec<&&str> = named.iter().filter(|id| !loaded.rules.iter().any(|(_, rule)| rule.id == **id)).collect();
-        if !missing.is_empty() {
-            eprintln!("unknown rules: {}", missing.iter().map(|id| format!("custom/{id}")).collect::<Vec<_>>().join(", "));
-            std::process::exit(2);
-        }
-        let wanted = |id: &str| named.is_empty() || named.contains(&id);
-        custom::typescript::activate(loaded.rules.into_iter().map(|(_, rule)| rule).filter(|rule| wanted(&rule.id)).collect());
-    }
-    if custom_paths.is_empty() && only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        eprintln!("custom rules named without --custom-rules");
-        std::process::exit(2);
+    if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
+        custom::typescript::activate(custom_rules(&custom_paths, only.as_deref(), |language| language != custom::language::Language::Java));
     }
     let rules = typescript::rules::selected(only.as_deref());
     let types = match (compiler, project) {

@@ -1,0 +1,11 @@
+id: literal-right
+language: java
+message: "put $LITERAL first so a null $X does not throw"
+define:
+  equals-call:
+    pattern: $X.equals($LITERAL)
+match:
+  ref: equals-call
+where:
+  $LITERAL: { kind: StringLiteral }
+report: $LITERAL
