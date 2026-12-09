@@ -18,13 +18,21 @@ Why things at the root of this repository are the way they are. Read the entry b
 - **Source:** The doc-map trial of 2026-12-09; `CONTRIBUTING.md`.
 - **Revisit if:** the maintainer wants each kind of content in its own file.
 
-## Per-directory internals stay in docs/internals.md
+## One map at the root; no AGENTS.md below it
 
-- **Status:** Adopted, 2026-12-09.
-- **Decision:** `docs/internals.md` keeps its one section per directory (`core/`, `shared/`, each language). `core/`, `shared/` and `languages/` get no docs of their own, and the root map points to `docs/internals.md`.
-- **Why:** The linked-map rule would place each section in its own directory. Moving them is a large change to an existing doc and needs the maintainer's approval. Until then one long file is linked once, from the root.
-- **Source:** The doc-map trial of 2026-12-09; `docs/internals.md`.
-- **Revisit if:** the maintainer agrees to move each section to the directory it describes.
+- **Status:** Adopted, 2026-12-10.
+- **Decision:** The root `AGENTS.md` links straight to every doc in the repository, including READMEs several directories down. No other directory has an `AGENTS.md`.
+- **Why:** No directory below the root has rules of its own for agents, and each has one or two docs. A first attempt gave every level its own map and produced 16 files that only pointed at one other file.
+- **Source:** The doc-map trial of 2026-12-09 and 2026-12-10, on the `docs-map-trial` branch.
+- **Revisit if:** a directory gains rules of its own, or the root map outgrows one screen of grouped lines.
+
+## docs/internals.md stays one file
+
+- **Status:** Adopted, 2026-12-10.
+- **Decision:** `docs/internals.md` keeps its one section per directory. The root map points to it once.
+- **Why:** It is read on demand, not loaded for every task, so its length costs nothing until someone needs it, and a reader looks up one section at a time by searching.
+- **Source:** The doc-map trial of 2026-12-10; `docs/internals.md`.
+- **Revisit if:** people working in one directory keep needing only that directory's section.
 
 ## Infer is not integrated
 

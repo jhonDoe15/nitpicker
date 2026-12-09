@@ -43,11 +43,15 @@ Releases and proposals:
 - Read `docs/mutation-testing.md` before working on mutation testing; it is a proposal pending owner review.
 - Read `docs/blockhound-evaluation.md` or `docs/infer-evaluation.md` before proposing either tool again.
 
-Levels below:
+Parts with their own docs:
 
-- Read `engine/AGENTS.md` when working on the Rust analysis engine.
-- Read `languages/AGENTS.md` when working on the TypeScript preset's coding standards or callback-protocol policy. The other presets' docs are listed above.
-- Read `spec/AGENTS.md` when changing the language-neutral contract: the checks catalog, the schemas or the conformance fixtures.
-- Read `scripts/AGENTS.md` when changing test coverage recording or test shard timings.
-- Read `evals/AGENTS.md` when working on the flow-model spike.
-- Read `skills/AGENTS.md` when changing what a preset's agent skill teaches.
+- Read `engine/README.md` before changing the Rust analysis engine. It covers the layout, how to run it, how a Java run uses it, how its findings are kept the same as PMD's, and the speed rules for engine code. It is long: search it.
+- Read `engine/parity/cpd/README.md` before changing how the engine's duplicate detection is compared with PMD CPD.
+- Read `spec/checks.md` when you need what a check category in the TypeScript preset covers. It is derived from `languages/typescript/preset/quality-checks.mts`.
+- Read `spec/conformance/README.md` before adding a conformance fixture or changing how base and head findings are compared.
+- Read `languages/typescript/preset/coding-standards/README.md` before changing the coding and architecture standards check.
+- Read `languages/typescript/preset/callback-protocols/README.md` before changing the callback protocol policy or its contracts.
+- Read `scripts/test-coverage/README.md` before changing how Vitest records coverage.
+- Read `scripts/test-shards/README.md` before changing how test files are assigned to shards or how durations are recorded.
+- Read `evals/flow-model/README.md` before changing the flow-model spike. Nothing there ships.
+- Read `skills/nitpicker-<preset>/SKILL.md` when changing what a preset's agent skill teaches. Each `SKILL.md` links the other files in its folder.
