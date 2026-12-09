@@ -1,0 +1,220 @@
+//! One compiler server for the typed checks of many projects. A run starts `typescript-typed-serve` once and
+//! writes each call's arguments to its input, one JSON line per call; the server stays up between calls, so a
+//! file that several projects' programs hold is parsed once. A call started with `--server <address>` hands
+//! its arguments to the run that listens there and waits for the answer; when nothing listens, it runs alone.
+use super::Options;
+use crate::typescript::types::compiler;
+use crate::typescript::types::server::Server;
+use crate::typescript::types::session::Session;
+use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+/// Exit status of a call when the compiler's types are not available: the binary is missing, its version is
+/// not supported, or the server failed. The caller runs its own check instead.
+pub const TYPES_UNAVAILABLE: i32 = 3;
+const BAD_REQUEST: i32 = 2;
+const STOPPED: i32 = 101;
+
+/// The arguments of one `typescript-typed` call.
+#[derive(Default)]
+pub struct Request {
+    pub compiler: Option<PathBuf>,
+    pub project: Option<String>,
+    pub out: Option<String>,
+    pub checks: Vec<String>,
+    pub options: Options,
+    /// Where the run's shared server listens.
+    pub server: Option<String>,
+}
+
+/// How a call ended: its exit status and what it writes to standard error.
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+pub struct Answer {
+    pub status: i32,
+    pub stderr: String,
+    /// The report, when the call named no file to write it to.
+    #[serde(skip)]
+    pub report: Option<String>,
+}
+
+impl Answer {
+    fn failed(status: i32, stderr: String) -> Answer {
+        Answer { status, stderr, report: None }
+    }
+}
+
+#[derive(Deserialize)]
+struct Job {
+    args: Vec<String>,
+}
+
+/// The server that answered the last call, kept for the next one.
+pub struct Kept {
+    compiler: PathBuf,
+    version: String,
+    server: Server,
+}
+
+pub fn parse(args: &[String]) -> Result<Request, String> {
+    let mut request = Request::default();
+    let mut values = args.iter();
+    while let Some(name) = values.next() {
+        let mut value = || values.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+        match name.as_str() {
+            "--compiler" => request.compiler = Some(PathBuf::from(value()?)),
+            "--project" => request.project = Some(value()?),
+            "--checks" => request.checks = value()?.split(',').filter(|check| !check.is_empty()).map(String::from).collect(),
+            "--out" => request.out = Some(value()?),
+            "--server" => request.server = Some(value()?),
+            "--all-reads" => request.options.all_reads = true,
+            "--input" => {
+                let pair = value()?;
+                let (check, file) = pair.split_once('=').ok_or("--input <check>=<file>")?;
+                request.options.inputs.insert(check.to_string(), file.to_string());
+            }
+            other => return Err(format!("unknown argument {other}")),
+        }
+    }
+    Ok(request)
+}
+
+fn absolute(path: &str) -> String {
+    std::path::absolute(path).ok().and_then(|path| path.to_str().map(String::from)).unwrap_or_else(|| path.to_string())
+}
+
+/// The arguments again, with every path absolute so that a process in another folder reads the same files.
+fn forwarded_args(request: &Request) -> Vec<String> {
+    let mut args = Vec::new();
+    if let Some(compiler) = &request.compiler {
+        args.extend(["--compiler".to_string(), absolute(&compiler.to_string_lossy())]);
+    }
+    if let Some(project) = &request.project {
+        args.extend(["--project".to_string(), absolute(project)]);
+    }
+    args.extend(["--checks".to_string(), request.checks.join(",")]);
+    let mut inputs: Vec<(&String, &String)> = request.options.inputs.iter().collect();
+    inputs.sort();
+    for (check, file) in inputs {
+        args.extend(["--input".to_string(), format!("{check}={}", absolute(file))]);
+    }
+    if request.options.all_reads {
+        args.push("--all-reads".to_string());
+    }
+    if let Some(out) = &request.out {
+        args.extend(["--out".to_string(), absolute(out)]);
+    }
+    args
+}
+
+/// Runs the call on the kept server when it is for the same compiler and still usable, else on a new one.
+/// The server is kept again afterwards whatever the checks found.
+pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
+    let started = Instant::now();
+    if let Some(unknown) = request.checks.iter().find(|name| !super::CHECKS.contains(&name.as_str())) {
+        return Answer::failed(BAD_REQUEST, format!("unknown check {unknown}; known: {}", super::CHECKS.join(", ")));
+    }
+    let (Some(compiler), Some(project)) = (&request.compiler, &request.project) else {
+        return Answer::failed(BAD_REQUEST, "typescript-typed needs --compiler and --project".to_string());
+    };
+    let report = session_for(compiler, project, kept).and_then(|mut session| {
+        let report = super::run_on(&mut session, project, &request.checks, &request.options);
+        *kept = Some(Kept { compiler: compiler.clone(), version: session.version.clone(), server: session.into_server() });
+        report
+    });
+    let report = match report {
+        Ok(report) => report,
+        Err(error) => return Answer::failed(TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
+    };
+    let stderr = format!("{} checks; {:.0} ms; {}", request.checks.len(), started.elapsed().as_secs_f64() * 1e3, report["session"]);
+    match &request.out {
+        None => Answer { status: 0, stderr, report: Some(report.to_string()) },
+        Some(out) => match std::fs::write(out, report.to_string()) {
+            Ok(()) => Answer { status: 0, stderr, report: None },
+            Err(error) => Answer::failed(STOPPED, format!("cannot write {out}: {error}")),
+        },
+    }
+}
+
+fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<Session, String> {
+    let reused = kept.take().filter(|kept| kept.compiler == compiler).and_then(|mut kept| kept.server.channel.is_usable().then_some(kept));
+    let (server, version) = match reused {
+        Some(Kept { server, version, .. }) => (server, version),
+        None => {
+            let version = compiler::supported_version(compiler)?;
+            let folder = Path::new(&absolute(project)).parent().map(Path::to_path_buf).ok_or("the tsconfig has no folder")?;
+            (Server::start(compiler, &folder)?, version)
+        }
+    };
+    Session::open_on(server, version.clone(), project).map_err(|(error, server)| {
+        *kept = Some(Kept { compiler: compiler.to_path_buf(), version, server });
+        error
+    })
+}
+
+fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
+    let request = serde_json::from_str::<Job>(line).map_err(|error| error.to_string()).and_then(|job| parse(&job.args));
+    let request = match request {
+        Ok(request) if request.server.is_none() && request.out.is_some() => request,
+        Ok(_) => return Answer::failed(BAD_REQUEST, "a served call names an --out file and no server".to_string()),
+        Err(error) => return Answer::failed(BAD_REQUEST, error),
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(&request, kept))).unwrap_or_else(|panic| {
+        let reason = panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()));
+        Answer::failed(STOPPED, format!("the engine stopped: {}", reason.unwrap_or_default()))
+    })
+}
+
+/// `typescript-typed-serve`: answers calls read from standard input, one JSON line each (`{"args": [...]}`),
+/// with one JSON line each (`{"status": 0, "stderr": "..."}`), until the input ends.
+pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
+    let mut kept = None;
+    for line in input.lines() {
+        let answer = answer_line(&line?, &mut kept);
+        writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))?;
+        output.flush()?;
+    }
+    Ok(())
+}
+
+/// Hands a call to the run's server and waits for its answer. An error means no server answered: the caller
+/// runs the checks itself.
+pub fn forward(address: &str, request: &Request) -> std::io::Result<Answer> {
+    let stream = connect(address)?;
+    exchange(stream, &serde_json::json!({ "args": forwarded_args(request) }).to_string())
+}
+
+fn exchange(mut stream: impl Read + Write, job: &str) -> std::io::Result<Answer> {
+    stream.write_all(job.as_bytes())?;
+    stream.write_all(b"\n")?;
+    stream.flush()?;
+    let mut reply = String::new();
+    BufReader::new(stream).read_line(&mut reply)?;
+    serde_json::from_str(&reply).map_err(std::io::Error::other)
+}
+
+#[cfg(unix)]
+fn connect(address: &str) -> std::io::Result<std::os::unix::net::UnixStream> {
+    std::os::unix::net::UnixStream::connect(address)
+}
+
+/// A named pipe whose instances are all taken answers "busy" until the server offers the next one.
+#[cfg(windows)]
+fn connect(address: &str) -> std::io::Result<std::fs::File> {
+    const PIPE_BUSY: i32 = 231;
+    let mut tries = 0;
+    loop {
+        match std::fs::OpenOptions::new().read(true).write(true).open(address) {
+            Err(error) if error.raw_os_error() == Some(PIPE_BUSY) && tries < 100 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            other => return other,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "serve_tests.rs"]
+mod tests;
