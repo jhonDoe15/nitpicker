@@ -205,12 +205,12 @@ describe('the preset config', () => {
       policy: { react: { major: 18 } },
     });
 
-    expect(ruleIdsOf(head19).has('react-x/no-forward-ref')).toBe(true);
-    expect(ruleIdsOf(head18).has('react-x/no-forward-ref')).toBe(false);
-    const versions = head19.flatMap(
-      (entry) => fieldOf(fieldOf(entry.settings, 'react-x'), 'version') ?? [],
-    );
-    expect(new Set(versions)).toEqual(new Set(['19.0.0']));
+    const versionsOf = (entries: typeof head19) =>
+      new Set(
+        entries.flatMap((entry) => fieldOf(fieldOf(entry.settings, 'react-x'), 'version') ?? []),
+      );
+    expect(versionsOf(head19)).toEqual(new Set(['19.0.0']));
+    expect(versionsOf(head18)).toEqual(new Set(['18.0.0']));
   });
 
   it('allows a default export only in the framework files the head policy detected', async () => {

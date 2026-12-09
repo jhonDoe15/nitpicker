@@ -306,10 +306,10 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   effects. These rules come from the React Compiler's
   analysis and can flag legitimate code, so each message names the exception. A ref written during
   render is unsafe only when a render can be started and thrown away, which is concurrent
-  rendering from React 18, so `react-x/refs` is off when the installed `react` (or, when none is
-  installed, the declared range) is older than 18: on React 17 the "latest callback" pattern
-  (`latest.current = onRowClick`) behaves correctly. `nitpicker explain <rule>` names the React
-  version a rule applies from.
+  rendering from React 18, so on an older React `react-x/refs` findings are descriptive: on React
+  17 the "latest callback" pattern (`latest.current = onRowClick`) behaves correctly, and the
+  message ends with "Applies when you upgrade react to 18 or later." so an upgrade does not start
+  with surprises. `nitpicker explain <rule>` names the React version a rule applies from.
 - **Components are declared at module level** (`react-x/no-nested-component-definitions`,
   `react-x/static-components`, `react-x/no-nested-lazy-component-declarations`): a component
   declared inside another remounts, and loses its state, on every render. A nested function or
@@ -325,10 +325,13 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   is a new value on every render: hoist it or wrap it in `useMemo`
   (`react-x/no-unstable-context-value`, `react-x/no-unstable-default-props`). `ref` is a plain prop
   and `<Context value={...}>` is the provider (`react-x/no-forward-ref`,
-  `react-x/no-context-provider`); both are off when the installed `react` (or, when none is
-  installed, the declared range) of the head checkout is older than 19. The major is read once into
-  the head policy (`react.major`) and passed to the React plugins as their React version, so a pull
-  request that upgrades React to 19 reports no existing `forwardRef` as new.
+  `react-x/no-context-provider`); on a head checkout older than 19 their findings are descriptive
+  and say they apply when you upgrade react to 19 or later. The React version is the installed
+  `react`, else the version locked in `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`
+  or `yarn.lock` (when it fits the declared range), else the declared range; each run prints it
+  with its source, such as `Detected react 17.0.2 (installed)`. The major is read once into the
+  head policy (`react.major`) and passed to the React plugins as their React version, so base and
+  head are measured on the same version.
 - **Browser APIs** (`eslint-plugin-react-dom`): no `dangerouslySetInnerHTML` (render JSX; sanitised
   and reviewed HTML needs an exception for `react-dom/no-dangerously-set-innerhtml`), an explicit
   `type` on every `<button>`, `rel="noreferrer noopener"` next to `target="_blank"`, no

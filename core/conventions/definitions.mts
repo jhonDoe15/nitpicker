@@ -8,6 +8,7 @@ import {
 import { eslintConfigStyle } from '../../languages/typescript/preset/eslint-project/eslint-style.mts';
 import { scriptProjectToolNotices } from '../../languages/typescript/preset/project-tools/ignored-notices.mts';
 import {
+  dependencyVersionNotices,
   jscpdIgnoredNotices,
   strykerIgnoredNotices,
   testsIgnoredNotices,
@@ -65,6 +66,7 @@ const scriptStyle = noticeStyle((context: StyleContext) => [
   ...typescriptIgnoredNotices(context),
   ...strykerIgnoredNotices(context),
   ...testsIgnoredNotices(context),
+  ...dependencyVersionNotices(context),
 ]);
 const scriptProjectToolStyle = noticeStyle(scriptProjectToolNotices);
 

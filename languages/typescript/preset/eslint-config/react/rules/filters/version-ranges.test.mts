@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { appliesToReact, reactMajorFrom } from '../third-party-rules.mts';
-import { reactProject, reactProjectLint, removeReactProject } from './react-project-lint.mts';
+import { reactMajorFrom } from '../third-party-rules.mts';
+import { carriesUpgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
+import { reactProject, reactProjectReports, removeReactProject } from './react-project-lint.mts';
 
-const roots = [17, 18].map((major) => ({
+const roots = [17, 18, 19].map((major) => ({
   major,
   root: reactProject({ react: `${String(major)}.0.0`, 'react-dom': `${String(major)}.0.0` }),
 }));
@@ -23,30 +24,41 @@ const latestCallback = [
   '}',
 ].join('\n');
 
+const forwardedInput = [
+  "import { forwardRef } from 'react';",
+  'export const Input = forwardRef<HTMLInputElement>((props, ref) => <input ref={ref} {...props} />);',
+].join('\n');
+
+async function gatedReports(major: number, code: string) {
+  const root = roots.find((project) => project.major === major)?.root ?? '';
+  const reports = await reactProjectReports(root, { major });
+  return (await reports(code))
+    .filter(({ rule }) => rule in reactMajorFrom)
+    .map(({ rule, message }) => [rule, carriesUpgradeNote(rule, message)]);
+}
+
 describe('rules that apply from a React version', () => {
   it.each([
-    [17, []],
-    [18, ['react-x/refs']],
+    [17, [['react-x/refs', true]]],
+    [18, [['react-x/refs', false]]],
   ])('on React %i reports the latest-callback ref write as %j', async (major, expected) => {
-    const root = roots.find((project) => project.major === major)?.root ?? '';
-    const lint = await reactProjectLint(root, { major });
-
-    expect((await lint(latestCallback)).filter((id) => id.startsWith('react-x/'))).toEqual(
-      expected,
-    );
+    expect(await gatedReports(major, latestCallback)).toEqual(expected);
   });
 
-  it('applies every gated rule from its major, and every rule when the version is unknown', () => {
-    const applied = Object.entries(reactMajorFrom).map(([id, from]) => [
-      id,
-      [from - 1, from, undefined].map((major) => appliesToReact(id, major)),
-    ]);
+  it.each([
+    [18, [['react-x/no-forward-ref', true]]],
+    [19, [['react-x/no-forward-ref', false]]],
+  ])('on React %i reports forwardRef as %j', async (major, expected) => {
+    expect(await gatedReports(major, forwardedInput)).toEqual(expected);
+  });
 
-    expect(applied).toEqual([
-      ['react-x/refs', [false, true, true]],
-      ['react-x/no-forward-ref', [false, true, true]],
-      ['react-x/no-context-provider', [false, true, true]],
-    ]);
-    expect(appliesToReact('react-x/no-missing-key', 16)).toBe(true);
+  it('names the React major to upgrade to in the report', async () => {
+    const reports = await reactProjectReports(roots[1]?.root ?? '', { major: 18 });
+    const messages = (await reports(forwardedInput))
+      .filter(({ rule }) => rule === 'react-x/no-forward-ref')
+      .map(({ message }) => message);
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/ Applies when you upgrade react to 19 or later\.$/u);
   });
 });

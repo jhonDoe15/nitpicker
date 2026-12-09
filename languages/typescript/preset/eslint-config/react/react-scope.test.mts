@@ -50,25 +50,26 @@ async function calculatedRules(
 
 describe('the React scope config', () => {
   it.each([
-    ['a React 18 range', { dependencies: { react: '^18.2.0' } }, [], false],
-    ['an installed React 18', { dependencies: { react: '*' } }, ['18.3.1'], false],
+    ['a React 18 range', { dependencies: { react: '^18.2.0' } }, [], '18.0.0'],
+    ['an installed React 18', { dependencies: { react: '*' } }, ['18.3.1'], '18.0.0'],
     [
       'an installed React 18 under a React 19 range',
       { dependencies: { react: '^19.0.0' } },
       ['18.3.1'],
-      false,
+      '18.0.0',
     ],
-    ['React 19', { dependencies: { react: '19.0.0' } }, [], true],
-    ['an unreadable version', { dependencies: { react: 'latest' } }, [], true],
-  ])('applies the React 19 rules for %s: %s', async (_name, fields, installed, applied) => {
+    ['React 19', { dependencies: { react: '19.0.0' } }, [], '19.0.0'],
+    ['an unreadable version', { dependencies: { react: 'latest' } }, [], undefined],
+  ])('reads the React version for %s: %s', async (_name, fields, installed, version) => {
     const projectRoot = projectWith(manifestWith(fields));
-    for (const version of installed) {
-      installReact(projectRoot, version);
+    for (const each of installed) {
+      installReact(projectRoot, each);
     }
-    const rules = rulesOf((await reactScopeConfigFor(layout, {}, projectRoot))[0]);
+    const [production] = await reactScopeConfigFor(layout, {}, projectRoot);
     const react19 = ['react-x/no-forward-ref', 'react-x/no-context-provider'];
 
-    expect(react19.filter((id) => id in rules)).toEqual(applied ? react19 : []);
+    expect(react19.filter((id) => id in rulesOf(production))).toEqual(react19);
+    expect(fieldOf(fieldOf(production?.settings, 'react-x'), 'version')).toBe(version);
   });
 
   it('configures exactly the listed React rule ids', async () => {

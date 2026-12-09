@@ -14,9 +14,11 @@ import { accessibilityHints, accessibilityOptionOverrides } from './rules/access
 import {
   reactDomHints,
   reactWebApiHints,
+  reactMajorFrom,
   reactXHints,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
@@ -79,6 +81,15 @@ function hintedRules(rules: unknown, hints: Hints, typedNames: readonly string[]
   );
 }
 
+function versionGated(prefix: string, rules: RuleTable): RuleTable {
+  return Object.fromEntries(
+    Object.entries(rules).map(([name, rule]) => {
+      const from = reactMajorFrom[`${prefix}/${name}`];
+      return [name, from === undefined ? rule : untilReactUpgrade(rule, from)];
+    }),
+  );
+}
+
 export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }>> = {
   'react-hooks': {
     rules: {
@@ -92,18 +103,21 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
   'react-dom': { rules: hintedRules(reactDom.rules, reactDomHints) },
   'react-web-api': { rules: hintedRules(reactWebApi.rules, reactWebApiHints) },
   'react-x': {
-    rules: hintedRules(
-      {
-        ...reactX.rules,
-        purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
-        'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
-        'no-missing-key': outsideRecords(ruleNamed(reactX.rules, 'no-missing-key')),
-        'no-leaked-conditional-rendering': stringsByPlatform(
-          ruleNamed(reactX.rules, 'no-leaked-conditional-rendering'),
-        ),
-      },
-      reactXHints,
-      typedReactXRules,
+    rules: versionGated(
+      'react-x',
+      hintedRules(
+        {
+          ...reactX.rules,
+          purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
+          'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
+          'no-missing-key': outsideRecords(ruleNamed(reactX.rules, 'no-missing-key')),
+          'no-leaked-conditional-rendering': stringsByPlatform(
+            ruleNamed(reactX.rules, 'no-leaked-conditional-rendering'),
+          ),
+        },
+        reactXHints,
+        typedReactXRules,
+      ),
     ),
   },
   'jsx-a11y': {

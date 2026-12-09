@@ -20,6 +20,7 @@ const compilerOptions = {
 };
 
 export type ProjectLint = (code: string) => Promise<string[]>;
+export type ProjectReport = { readonly rule: string; readonly message: string };
 
 export function reactProject(dependencies: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-filters-'));
@@ -38,7 +39,10 @@ export function removeReactProject(root: string): void {
   rmSync(root, { recursive: true, force: true });
 }
 
-export async function reactProjectLint(root: string, react: ReactScope = {}): Promise<ProjectLint> {
+export async function reactProjectReports(
+  root: string,
+  react: ReactScope = {},
+): Promise<(code: string) => Promise<ProjectReport[]>> {
   const parserOptions = {
     projectService: { allowDefaultProject: ['src/*.tsx'], defaultProject: 'tsconfig.json' },
     tsconfigRootDir: root,
@@ -55,6 +59,11 @@ export async function reactProjectLint(root: string, react: ReactScope = {}): Pr
     const results = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
     return results
       .flatMap(({ messages }) => messages)
-      .map(({ ruleId, message }) => ruleId ?? message);
+      .map(({ ruleId, message }) => ({ rule: ruleId ?? message, message }));
   };
+}
+
+export async function reactProjectLint(root: string, react: ReactScope = {}): Promise<ProjectLint> {
+  const reports = await reactProjectReports(root, react);
+  return async (code) => (await reports(code)).map(({ rule }) => rule);
 }
