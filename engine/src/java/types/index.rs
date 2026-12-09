@@ -267,7 +267,7 @@ impl Marked {
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {
                 self.restricted.insert(if method.name == "<init>" { format!("new {}", simple_name(&class.name)) } else { method.name.clone() });
             }
-            if !method.detail.annotations.iter().any(|name| name == "InlineMe" || name.ends_with(".InlineMe")) {
+            if !method.detail.annotations.iter().any(|name| name.rsplit(['.', '$']).next() == Some("InlineMe")) {
                 continue;
             }
             if method.name != "<init>" {

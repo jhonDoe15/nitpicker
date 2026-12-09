@@ -222,6 +222,7 @@
   "InjectOnMemberAndConstructor",
   "InjectScopeAnnotationOnInterfaceOrAbstractClass",
   "InjectedConstructorAnnotations",
+  "InlineMeInliner",
   "InlineMeValidator",
   "InlineTrivialConstant",
   "InputStreamSlowMultibyteRead",

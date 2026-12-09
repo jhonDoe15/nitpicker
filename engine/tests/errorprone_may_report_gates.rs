@@ -1,6 +1,5 @@
-//! The preconditions of `Immutable` and `InlineMeInliner`, on a compiled library of `@Immutable`,
-//! `@ImmutableTypeParameter` and `@InlineMe` types. Error Prone 2.50.0 reports in every file where the gate holds here
-//! and in none where it does not (`tests/expected/errorprone-may-report-gates.json`).
+//! The precondition of `Immutable`, on a compiled library of `@Immutable` and `@ImmutableTypeParameter` types. Error
+//! Prone 2.50.0 reports in every file where the gate holds here and in none where it does not.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -97,32 +96,4 @@ fn immutable_holds_for_an_unknown_supertype_or_a_named_annotation() {
     let _ = std::fs::remove_dir_all(&dir);
     let expected = rows(&[("Escaped.java", "Immutable"), ("Named.java", "Immutable"), ("Plain.java", ""), ("Unknown.java", "Immutable")]);
     assert_eq!(found, expected);
-}
-
-#[test]
-fn inline_me_inliner_holds_where_a_use_resolves_to_an_inline_me_member() {
-    let classes = library();
-    let found = gate(&fixture("inline"), Some(&classes), "InlineMeInliner");
-    let _ = std::fs::remove_dir_all(&classes);
-    let expected = rows(&[
-        ("Builds.java", "InlineMeInliner"),
-        ("Calls.java", "InlineMeInliner"),
-        ("Plain.java", ""),
-        ("Refers.java", "InlineMeInliner"),
-        ("Sub.java", ""),
-        ("SubCalls.java", "InlineMeInliner"),
-        ("Unrelated.java", ""),
-    ]);
-    assert_eq!(found, expected);
-}
-
-#[test]
-fn inline_me_inliner_holds_where_a_use_with_the_name_does_not_resolve() {
-    let classes = library();
-    let files = [("Unresolved.java", "package p;\nclass Unresolved { void f(Object o) { ((missing.Thing) o).stale(); } }\n")];
-    let dir = written("inline-unresolved", &files);
-    let found = gate(&dir, Some(&classes), "InlineMeInliner");
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&classes);
-    assert_eq!(found, rows(&[("Unresolved.java", "InlineMeInliner")]));
 }

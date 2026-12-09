@@ -339,7 +339,7 @@ mod parcelable_creator;
 mod rect_intersect;
 mod is_loggable;
 mod may_report;
-mod inline_me_gate;
+mod inliner;
 mod immutable_gate;
 mod null_argument;
 mod null_check_annotations;
@@ -1122,6 +1122,7 @@ const CHECKS: &[(&[&str], Check)] = &[
 const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["FloggerRequiredModifiers"], flogger_modifiers::flogger_required_modifiers),
     (&["DeeplyNested"], deep::deeply_nested),
+    (&["InlineMeInliner"], inliner::inline_me_inliner),
     (&["StronglyTypeByteString"], strong_byte_string::strongly_type_byte_string),
     (&["UnnecessaryBoxedVariable"], boxed::unnecessary_boxed_variable),
     (&["UnusedMethod"], unused_methods::unused_method),
