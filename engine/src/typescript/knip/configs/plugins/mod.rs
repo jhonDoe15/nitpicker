@@ -3,12 +3,19 @@
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_scripts};
 use serde_json::{Value, json};
 
-pub const PORTED: [&str; 6] = ["biome", "changesets", "lint-staged", "nest", "prettier", "typescript"];
+mod data;
+
+const PORTED: [&str; 6] = ["biome", "changesets", "lint-staged", "nest", "prettier", "typescript"];
+
+pub fn is_ported(plugin: &str) -> bool {
+    PORTED.contains(&plugin) || data::PORTED.contains(&plugin)
+}
 
 pub struct Options<'a> {
     pub cwd: &'a str,
     pub is_manifest: bool,
     pub origin: ScriptsOrigin<'a>,
+    pub entry: &'a [String],
 }
 
 pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option<Vec<Value>> {
@@ -22,7 +29,7 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         "biome" => biome(config),
         "lint-staged" => lint_staged(config, options),
         "prettier" => prettier(config, options),
-        _ => None,
+        _ => data::resolve_config(plugin, config, options),
     }
 }
 
