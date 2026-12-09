@@ -67,7 +67,7 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
         json!({
             "a": "echo ${HOME:-$(x)}",
             "b": "vite & tsc",
-            "c": "case x in a) y;; esac",
+            "c": "select x in a; do y; done",
             "d": "((x)) && y",
             "e": "a\\\nb",
             "f": 5,
@@ -369,6 +369,32 @@ fn reads_backquotes_like_knip() {
     expected.insert(1, "deferResolveEntry:\"`dirname a`/b.ts\"".to_string());
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["echo `a", "echo `a\\", "echo ${X:-`a`}", "echo $(a `b`)"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_case_blocks_without_walking_them_like_knip() {
+    let script = concat!(
+        "tsc; case \"$1\" in\n  -h|--help) mocha a.js ;;\n  (*.js) vitest; jest ;&\n",
+        "  *) prettier ;;&\nesac > out && rimraf dist",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(specifiers(&answer, "inputs"), ["binary:\"tsc\"", "binary:\"rimraf\""]);
+    for refused in [
+        "echo $(echo case)",
+        "case x in a) b",
+        "case x in a) b;; c) d",
+        "a ;; b",
+        "a ;& b",
+        "case x a) b;; esac",
+        "case x in a b) c;; esac",
+        "case x in a) b) c;; esac",
+        "case x in a) b esac",
+        "case x in ) a;; esac",
+        "case x in a) if b; then c;; fi;; esac",
+    ] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }

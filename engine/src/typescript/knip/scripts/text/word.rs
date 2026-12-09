@@ -155,8 +155,8 @@ fn backquoted(chars: &[char], start: usize, quoted: bool, value: &mut String, ou
 
 /// The length of the expansion at `chars[start]` (a `$`), whose value is its own text: `$NAME`, a special parameter,
 /// a GitHub Actions `${{ expression }}` of plain characters, a parameter expansion `${…}`, a `$` that expands nothing,
-/// or a command substitution `$(…)`, whose script is added to `scripts`. `None` for every other form (arithmetic,
-/// ANSI-C and locale quoting, `${ …; }` and `${| …; }` substitutions).
+/// or a command substitution `$(…)` without the word `case`, whose script is added to `scripts`. `None` for every other
+/// form (arithmetic, ANSI-C and locale quoting, `${ …; }` and `${| …; }` substitutions).
 fn expansion(chars: &[char], start: usize, quoted: bool, scripts: &mut Vec<String>) -> Option<usize> {
     let rest = &chars[start + 1..];
     match rest.first() {
@@ -173,7 +173,8 @@ fn expansion(chars: &[char], start: usize, quoted: bool, scripts: &mut Vec<Strin
         }
         Some('(') if rest.get(1) != Some(&'(') => {
             let close = substitution_end(&rest[1..])? + 1;
-            scripts.push(rest[1..close].iter().collect());
+            let script: String = rest[1..close].iter().collect();
+            (!script.contains("case")).then(|| scripts.push(script))?;
             Some(close + 2)
         }
         _ => None,
