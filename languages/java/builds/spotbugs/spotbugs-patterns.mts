@@ -12,7 +12,7 @@ import {
 } from './spotbugs-dumb-placed.mts';
 import { COOKIE_PATTERNS } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PATTERNS } from './crypto/spotbugs-crypto-placed.mts';
-import { COMPARATOR_PATTERNS } from './equality/spotbugs-equality-placed.mts';
+import { COMPARATOR_PATTERNS, HASHCODE_PATTERNS } from './equality/spotbugs-equality-placed.mts';
 import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
@@ -195,6 +195,7 @@ export const ON_ENGINE: readonly string[] = [
   ...SELF_COMPARISON_PATTERNS,
   ...RESOURCE_PATTERNS,
   ...COMPARATOR_PATTERNS,
+  ...HASHCODE_PATTERNS,
   STRING_CONCATENATION,
 ];
 
@@ -207,6 +208,7 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
   'DLS_',
   'UG_',
   'IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN',
+  ...HASHCODE_PATTERNS,
 ];
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',
