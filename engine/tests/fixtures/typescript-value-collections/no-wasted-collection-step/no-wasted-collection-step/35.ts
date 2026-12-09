@@ -1,0 +1,1 @@
+items.filter((item) => item.paid)[0]++;

@@ -1,0 +1,1 @@
+const first = $(rows).filter('.paid')[0];

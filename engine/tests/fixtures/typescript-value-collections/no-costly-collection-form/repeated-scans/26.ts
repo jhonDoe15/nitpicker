@@ -1,0 +1,2 @@
+export function f(orders: Order[], customers: Customer[]) { const ids = customers.map((customer) => customer.id); return orders.filter((order) => ids.includes(order.customerId)); }
+type Order = { customerId: string }; type Customer = { id: string };

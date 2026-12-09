@@ -1,0 +1,1 @@
+const every = items.length > 0 && items.every(isPaid);

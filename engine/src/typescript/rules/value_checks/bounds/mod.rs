@@ -1,5 +1,5 @@
 //! Index bound, count and NaN check rules.
-mod guard;
+pub(crate) mod guard;
 mod index_bound;
 mod nan_only;
 mod negative_count;

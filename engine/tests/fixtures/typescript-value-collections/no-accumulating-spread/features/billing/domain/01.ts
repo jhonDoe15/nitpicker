@@ -1,0 +1,1 @@
+export const byId = (xs: readonly Row[]) => Object.fromEntries(xs.map((x) => [x.id, x]));

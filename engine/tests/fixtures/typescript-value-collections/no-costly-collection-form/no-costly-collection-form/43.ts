@@ -1,0 +1,1 @@
+let rows = load(); const first = rows.sort(byDate)[0]; rows = rows.concat(more); use(rows);

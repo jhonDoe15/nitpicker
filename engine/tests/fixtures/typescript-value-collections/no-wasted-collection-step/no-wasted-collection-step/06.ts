@@ -1,0 +1,1 @@
+const hit = items.find((item) => item.paid) ?? fallback;

@@ -4346,15 +4346,8 @@ plugin rules oxlint cannot run still run on ESLint, for those rules only. A proj
 with `tools.eslint.precedence` is layered the same way on both engines; see
 [ESLint configs](#eslint-configs-typescript-and-javascript-presets).
 
-oxlint also has rules of its own that no ESLint plugin provides. nitpicker runs one only when it
-owns an ESLint rule that reports the same code: oxlint then runs its native rule, ESLint runs
-nitpicker's, and both report under the nitpicker rule id with the same message, location and
-finding identity, so an `exceptions` entry or a switch of engine changes nothing. With the pinned
-oxlint 1.88.0 that is `nitpicker/no-accumulating-spread` (oxlint's `oxc/no-accumulating-spread`);
-nitpicker checks each native report against the rule's own scope, so the accumulators it leaves
-out (fixed keys, a literal `.slice` bound) stay out on both engines. When the native rule is not
-available, oxlint runs nitpicker's rule through the bridge and reports the same findings.
-oxlint's other native rules, including whole categories such as `perf` or `pedantic`, stay off.
+oxlint also has rules of its own that no ESLint plugin provides. nitpicker runs none of them:
+oxlint's native-only rules, including whole categories such as `perf` or `pedantic`, stay off.
 
 Findings match ESLint's with these known differences:
 

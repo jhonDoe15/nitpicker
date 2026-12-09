@@ -1,0 +1,1 @@
+if (items.find((item) => item.paid) === target) { run(); }

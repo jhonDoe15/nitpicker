@@ -1,0 +1,1 @@
+const rows = load(); register(rows); for (const e of events) { rows.find((r) => r.id === e.id); }

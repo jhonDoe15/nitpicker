@@ -1,0 +1,1 @@
+const any = items.some((item) => item.paid);

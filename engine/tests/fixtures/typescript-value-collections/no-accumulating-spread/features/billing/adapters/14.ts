@@ -1,0 +1,1 @@
+rows.map((row, index) => [...row, index]).reduce((sum, row) => sum + row.length, 0)

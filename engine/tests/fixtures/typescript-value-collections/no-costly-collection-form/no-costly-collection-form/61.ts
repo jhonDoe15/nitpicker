@@ -1,0 +1,1 @@
+const ids = []; for (const row of rows) { if (ids.indexOf(row.id) === -1) { ids.push(row.id); } }

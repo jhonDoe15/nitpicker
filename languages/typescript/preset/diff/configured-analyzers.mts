@@ -40,8 +40,6 @@ const ESLINT_ADAPTER_FILES = [
   'languages/typescript/adapters/eslint-runner.mjs',
   'languages/typescript/adapters/eslint-wrapper.config.mjs',
   'languages/typescript/adapters/lint-engine/overlapping-reports.mjs',
-  'languages/typescript/adapters/oxlint/native/accumulating-spread-check.mjs',
-  'languages/typescript/adapters/oxlint/native/owned-native-rules.mjs',
   'languages/typescript/adapters/lint-engine/lint-engine.mjs',
   'languages/typescript/adapters/lint-engine/project-layer.mjs',
   'languages/typescript/adapters/lint-engine/project-loader.mjs',

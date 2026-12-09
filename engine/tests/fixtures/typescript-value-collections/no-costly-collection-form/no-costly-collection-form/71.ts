@@ -1,0 +1,1 @@
+const rows = load(); const labels = events.map((e) => rows.findIndex((r) => r.id === e.id) === 0);
