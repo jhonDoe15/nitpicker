@@ -1,0 +1,1 @@
+function f(options) { if (!options.timeout) throw new Error('timeout must be set'); }

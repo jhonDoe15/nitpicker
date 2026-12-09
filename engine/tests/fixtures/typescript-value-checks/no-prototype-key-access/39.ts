@@ -1,0 +1,1 @@
+const signatures = { a: 1 }; const has = (req) => req.query.name in signatures;

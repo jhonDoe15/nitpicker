@@ -1,0 +1,1 @@
+class A { get(index) { if (index > this.items.length) { return null; } return this.items[index]; } }

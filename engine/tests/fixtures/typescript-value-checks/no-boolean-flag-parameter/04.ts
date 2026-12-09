@@ -1,0 +1,1 @@
+export const api = { get urgent() { return 1; }, send(order: Order) { run(order); } };

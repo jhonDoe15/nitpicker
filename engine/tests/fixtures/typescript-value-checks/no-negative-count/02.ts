@@ -1,0 +1,1 @@
+function pad(text, width) { const gap = Math.max(0, width - text.length); return " ".repeat(gap) + text; }

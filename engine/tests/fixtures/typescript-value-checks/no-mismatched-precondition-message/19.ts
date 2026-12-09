@@ -1,0 +1,1 @@
+import { Stripe } from 'x'; function f(client) { if (!client) throw new Error('Stripe is not configured'); }

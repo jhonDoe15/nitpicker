@@ -1,0 +1,1 @@
+export function api(base: string) { return new URL("/api", base); }

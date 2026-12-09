@@ -1,0 +1,1 @@
+export const name = decodeURIComponent("a%20b");

@@ -1,0 +1,1 @@
+function f(name) { if (!name) throw new Error('Count must be positive'); }

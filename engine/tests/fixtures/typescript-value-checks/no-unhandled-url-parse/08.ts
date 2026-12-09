@@ -1,0 +1,1 @@
+export function other(text: string) { return text.decodeURIComponent(text); }

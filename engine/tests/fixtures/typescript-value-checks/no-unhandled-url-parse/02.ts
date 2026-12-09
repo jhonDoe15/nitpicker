@@ -1,0 +1,1 @@
+const PART = "a%20b"; export const name = decodeURI(PART);

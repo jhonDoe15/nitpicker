@@ -1,0 +1,1 @@
+function f(text, fallback) { const result = Number(text); return Number.isFinite(result) ? result : fallback; }

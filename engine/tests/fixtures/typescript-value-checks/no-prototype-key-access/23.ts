@@ -1,0 +1,1 @@
+function sync(config: Rec) { for (const name of Object.keys(config.env)) { config.env[name] = merge(config.env[name], {}); } }

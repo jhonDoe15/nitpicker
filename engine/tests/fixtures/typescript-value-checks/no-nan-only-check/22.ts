@@ -1,0 +1,1 @@
+function f(text) { const value = +text; if (Number.isNaN(value)) { throw new Error("bad"); } return value; }

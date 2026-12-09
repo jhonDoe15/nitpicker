@@ -1,0 +1,1 @@
+function pad(a, b) { return " ".repeat(a - b, 1); }

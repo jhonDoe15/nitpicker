@@ -1,0 +1,1 @@
+export default function (urgent: boolean) { if (urgent) { run(); } }
