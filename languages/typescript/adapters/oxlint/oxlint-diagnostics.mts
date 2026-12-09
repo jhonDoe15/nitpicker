@@ -13,7 +13,6 @@ import type {
 
 type Locate = (offset: number) => Position;
 
-
 type ReportedPosition = Position & { readonly endLine: number; readonly endColumn: number };
 
 const SENTINEL_HINT = / Unused [a-z ]+ should match \/\[\^\\s\\S\]\/\./gu;
