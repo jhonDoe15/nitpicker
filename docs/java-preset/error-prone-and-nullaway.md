@@ -194,6 +194,10 @@ Part of the [Java preset guide](../java-preset.md).
   package or in its module. It is silent at its default suggestion level, so it exists only in a project that turns it on
   (`-Xep:RequireExplicitNullMarking:WARN` or `-XepAllSuggestionsAsWarnings`); the engine then runs it, reading a
   `module-info.java` among the sources.
+- **JSpecifyUnrecognizedAnnotationLocation.** NullAway's check that a JSpecify `@Nullable` or `@NonNull` stands where
+  JSpecify gives it meaning (not on a primitive, a local variable's root type, a cast, a class declaration, and so
+  on). It is also silent at its default suggestion level, so it runs only in a project that turns it on, and then on
+  the engine; a project that sets its `CheckLocalVariableRootType` option keeps it on Error Prone.
 - **Annotated classes.** The runner records, for every diagnostic, the annotations of every
   class around it (so a nested or anonymous class of an exempt class is exempt too),
   meta-annotations included (`classAnnotations` in `errorprone.json`,

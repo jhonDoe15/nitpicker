@@ -728,6 +728,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["ImpossibleNullComparison"], nullcompare::impossible_null_comparison),
     (&["NullAway"], nullaway::null_away),
     (&["RequireExplicitNullMarking"], nullaway::marking::require_explicit_null_marking),
+    (&["JSpecifyUnrecognizedAnnotationLocation"], nullaway::locations::unrecognized_annotation_location),
     (&["BanClassLoader"], ban::ban_class_loader),
     (&["BanJNDI"], ban::ban_jndi),
     (&["SystemExitOutsideMain"], ban::system_exit_outside_main),
@@ -1222,7 +1223,7 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 
 /// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
 /// the engine runs them only when `--errorprone-only` or `--rules` names them.
-const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
+const ONLY_WHEN_SELECTED: &[&str] = &["JSpecifyUnrecognizedAnnotationLocation", "RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
 const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];

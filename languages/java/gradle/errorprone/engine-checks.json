@@ -252,6 +252,7 @@
   "IsLoggableTagLength",
   "IterableAndIterator",
   "IterablePathParameter",
+  "JSpecifyUnrecognizedAnnotationLocation",
   "JUnit3FloatingPointComparisonWithoutDelta",
   "JUnit3TestNotRun",
   "JUnit4ClassAnnotationNonStatic",

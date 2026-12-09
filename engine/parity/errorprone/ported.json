@@ -585,6 +585,7 @@
  "StatementSwitchToExpressionSwitch",
  "ReturnsNullCollection",
  "RequireExplicitNullMarking",
+ "JSpecifyUnrecognizedAnnotationLocation",
  "OptionalEquality",
  "EqualsBrokenForNull",
  "Immutable"
