@@ -1,0 +1,2 @@
+import { Item, NonDeleted, items, shapes, getNonDeletedItems, isLive, notDeleted, stats } from './store';
+export function labels() { const out: string[] = []; for (let i = 0; i < items.length; i++) { out.push(items[i].label); } return out; }

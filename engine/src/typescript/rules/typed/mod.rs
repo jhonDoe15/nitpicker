@@ -28,6 +28,7 @@ use super::chunks;
 use super::collections;
 use super::contracts as contract_rules;
 use super::defaults;
+use super::deleted_items;
 use super::delegation;
 use super::domain;
 use super::dual_writes;
@@ -54,6 +55,7 @@ use super::spreads;
 use super::stale_retries;
 use super::test_assertions;
 use super::time_zones;
+use super::record_scope;
 use super::rendering;
 use super::truthiness;
 use super::union_members;
@@ -104,7 +106,9 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unhandled-void-promise", promises::no_unhandled_void_promise::check),
     ("no-union-order-dependence", union_members::no_union_order_check),
     ("no-unknown-in-domain", unknown_types::no_unknown_in_domain::check),
+    ("no-unguarded-deleted-items", deleted_items::check),
     ("no-unmapped-exception", handlers::unmapped_exception),
+    ("no-unscoped-record-access", record_scope::check),
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
     ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),

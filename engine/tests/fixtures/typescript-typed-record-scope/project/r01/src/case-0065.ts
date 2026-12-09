@@ -1,0 +1,2 @@
+import { messageRepository, noteRepository, prisma, doesUserHaveAccess, checkPermission, load, Command, Repo, taskRepository, fileRepository, ticketRepository, UpdateTicketDto, Payload, Param, Body, Query, Cron, Controller, Internal } from './store';
+export function f(request: any) { return taskRepository.find({ take: 1, id: request.id }); }
