@@ -7,7 +7,7 @@ work=$(realpath -m "$1"); shift
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../../.." && pwd)
 engine=${ENGINE:-$repo/engine/target/release/nitpicker-engine}
 jobs=${JOBS:-$(nproc)}
-central=https://repo1.maven.org/maven2
+central=${CENTRAL:-https://repo1.maven.org/maven2}
 mkdir -p "$work/tools/lib" "$work/tools/stubs"
 fetch() {
   [ -s "$2" ] && return 0
