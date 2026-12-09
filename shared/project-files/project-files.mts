@@ -13,11 +13,31 @@ function repositoryTop(directory: string): string | undefined {
   return ancestorDirectories(directory).find(hasRepositoryMarker);
 }
 
+type RepositoryLookup = (directory: string) => Repository | undefined;
+
+function repositoryAt(top: string): Repository | undefined {
+  const tree = cachedTree(top, { load: loadTree, relist: listFolder });
+  return tree === undefined ? undefined : { top, tree };
+}
+
 function repositoryOf(directory: string): Repository | undefined {
   const top = repositoryTop(directory);
-  const tree =
-    top === undefined ? undefined : cachedTree(top, { load: loadTree, relist: listFolder });
-  return tree === undefined || top === undefined ? undefined : { top, tree };
+  return top === undefined ? undefined : repositoryAt(top);
+}
+
+/** A lookup that checks each repository's cached listing once, for a batch of listings that runs at once. */
+function batchRepositoryLookup(): RepositoryLookup {
+  const found = new Map<string, Repository | undefined>();
+  return (directory) => {
+    const top = repositoryTop(directory);
+    if (top === undefined) {
+      return undefined;
+    }
+    if (!found.has(top)) {
+      found.set(top, repositoryAt(top));
+    }
+    return found.get(top);
+  };
 }
 
 function listedPaths(
@@ -47,13 +67,16 @@ export function seedRepositoryTree(directory: string, file: string): Record<stri
   return repository === undefined ? {} : writeTreeSeed(repository.top, repository.tree, file);
 }
 
-export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
+function filePathsIn(
+  directory: string,
+  options: ListingOptions,
+  lookup: RepositoryLookup,
+): string[] {
   const { skipDirectory = () => false, includeIgnored = false, includeLinks = false } = options;
-  const directory = path.resolve(root);
   if (statSync(directory, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return [];
   }
-  const repository = repositoryOf(directory);
+  const repository = lookup(directory);
   if (includeIgnored || repository === undefined) {
     return walkedPaths(directory, {
       skipDirectory,
@@ -64,9 +87,27 @@ export function projectFilePaths(root: string, options: ListingOptions = {}): st
   return listedPaths(repository, directory, { skipDirectory, includeLinks });
 }
 
+export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
+  return filePathsIn(path.resolve(root), options, repositoryOf);
+}
+
+function absoluteFilesIn(directory: string, files: readonly string[]): string[] {
+  return files.map((file) => path.join(directory, ...file.split('/')));
+}
+
 export function projectFilesUnder(root: string, options?: ListingOptions): string[] {
   const directory = path.resolve(root);
-  return projectFilePaths(directory, options).map((file) =>
-    path.join(directory, ...file.split('/')),
-  );
+  return absoluteFilesIn(directory, projectFilePaths(directory, options));
+}
+
+/** `projectFilesUnder` of each root in turn, checking each repository's cached listing once for the batch. */
+export function projectFilesUnderEach(
+  roots: readonly string[],
+  options: ListingOptions = {},
+): string[] {
+  const lookup = batchRepositoryLookup();
+  return roots.flatMap((root) => {
+    const directory = path.resolve(root);
+    return absoluteFilesIn(directory, filePathsIn(directory, options, lookup));
+  });
 }

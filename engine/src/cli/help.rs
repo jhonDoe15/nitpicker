@@ -62,6 +62,8 @@ nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
 nitpicker-engine typescript-imports --files <list> [--out <file>]"),
     public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
 nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
+    public("typescript-import-scan", "module names and re-exports per listed file, as the sibling scan reads them", "\
+nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
