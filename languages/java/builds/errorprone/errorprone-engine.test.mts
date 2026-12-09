@@ -218,7 +218,8 @@ describe('errorProneOnEngine', () => {
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(generated, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(source, 'IdentifierName'), arguments: ['demo.Marked'] },
-      mayReportIn(source, 'MisformattedTestData,NotAsked'),
+      { ...mayReportIn(source), rule: '_HandBack', message: 'MisformattedTestData' },
+      mayReportIn(source),
       mayReportIn(generated),
     ];
 
