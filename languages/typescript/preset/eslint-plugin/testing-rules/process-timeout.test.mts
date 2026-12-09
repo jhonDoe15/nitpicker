@@ -38,6 +38,14 @@ tester.run('require-test-process-timeout', withoutFixes(ruleModule(rule)), {
       errors: [{ messageId: 'missingTimeout', data: { method: 'spawnSync' } }],
     },
     {
+      code: "import { spawnSync } from 'node:child_process'; const a = { x: undefined }; spawnSync('tool', ['a'], undefined);",
+      errors: [{ messageId: 'missingTimeout', data: { method: 'spawnSync' } }],
+    },
+    {
+      code: "import { spawnSync } from 'node:child_process'; configure(undefined); const c = undefined; spawnSync('tool', [], c);",
+      errors: [{ messageId: 'missingTimeout', data: { method: 'spawnSync' } }],
+    },
+    {
       code: "import { execSync as run } from 'child_process'; run('tool', { encoding: 'utf8' });",
       errors: [{ messageId: 'missingTimeout', data: { method: 'execSync' } }],
     },

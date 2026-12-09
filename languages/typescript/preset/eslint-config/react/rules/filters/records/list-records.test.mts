@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { outsideRecords } from './list-records.mts';
-import { reactProject, reactProjectLint, removeReactProject } from './react-project-lint.mts';
+import { reactProject, reactProjectLint, removeReactProject } from '../react-project-lint.mts';
 
 const root = reactProject({ react: '19.0.0', 'react-dom': '19.0.0' });
 const lint = await reactProjectLint(root);
@@ -67,6 +67,42 @@ describe('react-x/no-missing-key and arrays used as records', () => {
       'a pair pushed onto an untyped list',
       "export function Panel() { const entries = []; entries.push(['Revision', <b>a</b>]); return <KeyValues entries={entries} />; }",
     ],
+    [
+      'an element first and a label second passed as data',
+      "export const Panel = () => <KeyValues entries={[[<b>a</b>, 'x']]} />;",
+    ],
+    [
+      'pairs from a map callback with a tuple return type',
+      'export function Panel({ rows }: { rows: { name: string; value: string }[] }) { const pairs = rows.map((row): [ReactNode, ReactNode] => [<b>{row.name}</b>, <i>{row.value}</i>]); return <KeyValues entries={pairs} />; }',
+    ],
+    [
+      'a tuple list behind an object field',
+      'export function Panel() { const table: { rows: [ReactNode, ReactNode][] } = { rows: [[<b />, <i />]] }; return <KeyValues entries={table.rows} />; }',
+    ],
+    [
+      'a tuple list behind an interface member',
+      'interface Table { rows: [ReactNode, ReactNode][] } export function Panel() { const table: Table = { rows: [[<b />, <i />]] }; return <KeyValues entries={table.rows} />; }',
+    ],
+    [
+      'a tuple behind a quoted field of a nested object',
+      "export function Panel() { const page = { table: { 'first-row': [<b />, <i />] } } satisfies { table: { 'first-row': [ReactNode, ReactNode] } }; return <KeyValues entries={[page.table['first-row']]} />; }",
+    ],
+    [
+      'a pair pushed onto a destructured parameter typed as tuples',
+      'export function fill({ entries }: { entries: [ReactNode, ReactNode][] }) { entries.push([<b />, <i />]); }',
+    ],
+    [
+      'a pair pushed onto a parameter typed as tuples',
+      'export function fill(entries: Array<[ReactNode, ReactNode]>) { entries.unshift([<b />, <i />]); }',
+    ],
+    [
+      'a pair pushed onto a destructured parameter with a default',
+      'export function fill({ entries = [] }: { entries?: [ReactNode, ReactNode][] }) { entries.push([<b />, <i />]); }',
+    ],
+    [
+      'pairs in a list asserted as const',
+      'export function Panel() { const pairs = [[<b />, <i />]] as const; return <KeyValues entries={pairs.map(([a, b]) => [a, b])} />; }',
+    ],
   ])('lets %s through', async (_name, body) => {
     expect(missingKeys(await lint(`${header}\n${body}`))).toEqual([]);
   });
@@ -125,6 +161,36 @@ describe('react-x/no-missing-key and arrays used as records', () => {
     [
       'elements passed to a plain function',
       'declare function add(cells: unknown): void; export function Row() { add([<td>a</td>, <td>b</td>]); return <tr />; }',
+      2,
+    ],
+    [
+      'an array of elements asserted as const and rendered as children',
+      'export function Row() { const cells = [<td>a</td>, <td>b</td>] as const; return <tr>{cells}</tr>; }',
+      2,
+    ],
+    [
+      'tuples from a map with a tuple return type rendered as children',
+      'export const Rows = ({ xs }: { xs: string[] }) => <tr>{xs.map((x): [ReactNode, ReactNode] => [<td>{x}</td>, <td>{x}</td>])}</tr>;',
+      2,
+    ],
+    [
+      'a declared function with a tuple return type rendered as children',
+      'function pair(): [ReactNode, ReactNode] { return [<b />, <i />]; } export const Panel = () => <div>{pair()}</div>;',
+      2,
+    ],
+    [
+      'an arrow variable with a tuple return type rendered as children',
+      'const pair = (): [ReactNode, ReactNode] => [<b />, <i />]; export const Panel = () => <div>{pair()}</div>;',
+      2,
+    ],
+    [
+      'elements behind an object field typed as a plain list',
+      'export function Row() { const row: { cells: ReactNode[] } = { cells: [<td>a</td>, <td>b</td>] }; return <tr>{row.cells}</tr>; }',
+      2,
+    ],
+    [
+      'elements pushed onto a parameter typed as a plain list',
+      'export function fill({ cells }: { cells: ReactNode[] }) { cells.push([<td>a</td>, <td>b</td>]); }',
       2,
     ],
     [
