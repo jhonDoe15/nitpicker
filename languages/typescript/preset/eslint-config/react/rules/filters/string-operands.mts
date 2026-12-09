@@ -51,6 +51,11 @@ function isStringOperand(context: Rule.RuleContext, node: unknown): boolean {
   );
 }
 
+const createContext: <Context extends object>(
+  context: Context,
+  properties: PropertyDescriptorMap,
+) => Context = Object.create;
+
 type SettingsCache = WeakMap<Settings, Settings>;
 
 function settingsReportingStrings(stringSettings: SettingsCache, settings: Settings): Settings {
@@ -71,14 +76,9 @@ function settingsReportingStrings(stringSettings: SettingsCache, settings: Setti
 }
 
 function reportingStrings(cache: SettingsCache, context: Rule.RuleContext): Rule.RuleContext {
-  const derived: unknown = Object.create(context, {
+  return createContext(context, {
     settings: { value: settingsReportingStrings(cache, context.settings) },
   });
-  return isContext(derived) ? derived : context;
-}
-
-function isContext(value: unknown): value is Rule.RuleContext {
-  return typeof value === 'object' && value !== null && 'report' in value;
 }
 
 export function stringsByPlatform(rule: Rule.RuleModule): Rule.RuleModule {

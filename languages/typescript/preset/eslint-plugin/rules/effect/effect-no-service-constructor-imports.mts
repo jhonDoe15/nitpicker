@@ -16,6 +16,14 @@ function importedName(specifier: TSESTree.ImportClause): string | undefined {
     : undefined;
 }
 
+function constructorImport(
+  specifier: TSESTree.ImportClause,
+): { readonly name: string; readonly capability: string } | undefined {
+  const name = importedName(specifier);
+  const capability = name === undefined ? undefined : CONSTRUCTOR.exec(name)?.[1];
+  return name === undefined || capability === undefined ? undefined : { name, capability };
+}
+
 export function effectNoServiceConstructorImportsRule(
   libraries: LibraryChoices,
 ): EffectRule<MessageId> {
@@ -45,17 +53,16 @@ export function effectNoServiceConstructorImportsRule(
           }
           const text = moduleText(context.filename, source);
           for (const specifier of node.specifiers) {
-            const name = importedName(specifier);
-            const capability = name === undefined ? undefined : CONSTRUCTOR.exec(name)?.[1];
+            const constructed = constructorImport(specifier);
             if (
-              capability !== undefined &&
+              constructed !== undefined &&
               text !== undefined &&
-              providesLayerFor(text, capability)
+              providesLayerFor(text, constructed.capability)
             ) {
               context.report({
                 node: specifier,
                 messageId: 'serviceConstructorImport',
-                data: { name, capability, source },
+                data: { ...constructed, source },
               });
             }
           }

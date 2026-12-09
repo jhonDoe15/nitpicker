@@ -157,6 +157,14 @@ function plainPropertyValues(object: TSESTree.ObjectExpression): TSESTree.Node[]
   return values;
 }
 
+function filledElements(node: TSESTree.ArrayExpression): readonly TSESTree.Node[] | undefined {
+  return node.elements.every(
+    (element): element is TSESTree.Expression | TSESTree.SpreadElement => element !== null,
+  )
+    ? node.elements
+    : undefined;
+}
+
 function staticChildren(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
   if (hasKind(node, LITERAL)) {
     return [];
@@ -168,11 +176,7 @@ function staticChildren(node: TSESTree.Node): readonly TSESTree.Node[] | undefin
     return hasKind(node.argument, LITERAL) ? [] : undefined;
   }
   if (hasKind(node, 'ArrayExpression')) {
-    return node.elements.every(
-      (element): element is TSESTree.Expression | TSESTree.SpreadElement => element !== null,
-    )
-      ? node.elements
-      : undefined;
+    return filledElements(node);
   }
   return hasKind(node, OBJECT_EXPRESSION) ? plainPropertyValues(node) : undefined;
 }

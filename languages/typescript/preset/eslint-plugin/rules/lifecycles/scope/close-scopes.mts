@@ -51,6 +51,11 @@ export function chainEnd<Item>(start: Item, next: (current: Item) => Item | unde
   return chain.at(-1) ?? start;
 }
 
+function symbolDisposer(key: TSESTree.MemberExpression): string | undefined {
+  const name = nameOf(key.property) ?? '';
+  return Object.hasOwn(SYMBOL_DISPOSERS, name) ? SYMBOL_DISPOSERS[name] : undefined;
+}
+
 function keyName(key: TSESTree.Node, computed: boolean): string | undefined {
   if (key.type === AST_NODE_TYPES.Identifier && !computed) {
     return key.name;
@@ -59,8 +64,7 @@ function keyName(key: TSESTree.Node, computed: boolean): string | undefined {
     return key.value;
   }
   if (key.type === AST_NODE_TYPES.MemberExpression && nameOf(key.object) === 'Symbol') {
-    const name = nameOf(key.property) ?? '';
-    return Object.hasOwn(SYMBOL_DISPOSERS, name) ? SYMBOL_DISPOSERS[name] : undefined;
+    return symbolDisposer(key);
   }
   return undefined;
 }

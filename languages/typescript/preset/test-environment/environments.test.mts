@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ENVIRONMENT, environmentsFromConfig } from './environments.mts';
+import {
+  DEFAULT_ENVIRONMENT,
+  environmentsFromConfig,
+  testFilesFromConfig,
+} from './environments.mts';
 
 const projectRoot = '/work/app';
 
@@ -133,5 +137,36 @@ describe('environmentsFromConfig', () => {
         environment: 'jsdom',
       },
     ]);
+  });
+});
+
+describe('testFilesFromConfig', () => {
+  it.each([
+    ['an unreadable config', 'config'],
+    ['a config without test options', {}],
+    ['unreadable test options', { test: 'x' }],
+  ])('finds no test files in %s', (_name, config) => {
+    expect(testFilesFromConfig(config, projectRoot)).toEqual({ include: [], exclude: [] });
+  });
+
+  it('adds the patterns of every project to the root ones and drops non-text lists', () => {
+    const config = {
+      test: {
+        include: ['root/*.test.ts'],
+        exclude: [1],
+        projects: [
+          { test: { dir: 'ui', include: ['*.test.ts'], exclude: ['e2e/**'] } },
+          { test: { dir: '../out', include: ['*.test.ts'] } },
+          { test: { dir: 7, include: ['*.test.ts'] } },
+          { test: 'x' },
+          { root: 'y' },
+          'packages/*',
+        ],
+      },
+    };
+    expect(testFilesFromConfig(config, projectRoot)).toEqual({
+      include: ['root/*.test.ts', 'ui/*.test.ts'],
+      exclude: ['ui/e2e/**'],
+    });
   });
 });

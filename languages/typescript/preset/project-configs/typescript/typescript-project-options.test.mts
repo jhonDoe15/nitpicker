@@ -18,7 +18,11 @@ import type { Policy } from '../test-support/policy-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import { typescriptIgnoredNotices } from '../ignored-notices.mts';
 import { typescriptVersion } from '../../modules/tsconfig-files.mts';
-import { projectStrictValues, readTypescriptProjectConfig } from './typescript-project-options.mts';
+import {
+  projectStrictOverrides,
+  projectStrictValues,
+  readTypescriptProjectConfig,
+} from './typescript-project-options.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-ts-options-', { resolveSymlinks: true });
 
@@ -201,6 +205,14 @@ describe('the project tsconfig compiler options', () => {
     const root = projectWith({ 'tsconfig.json': '{"compilerOptions": [' });
 
     expect(policyFor(['nitpicker'], root).tools?.typescript).toEqual({ precedence: ['nitpicker'] });
+  });
+});
+
+describe('the strict overrides of a head policy', () => {
+  it('are a tool error when the policy carries no compiler options', () => {
+    expect(() => projectStrictOverrides({ precedence: ['project'] }, ['strict'])).toThrow(
+      'The head policy is missing the project tsconfig compiler options',
+    );
   });
 });
 

@@ -64,6 +64,18 @@ describe('a runner whose types package is missing', () => {
       ['vitest', 'jest', 'mocha', 'node'].map((runner) => missingRunnerTypes(runner, bare)),
     ).toEqual([undefined, '@types/jest', '@types/mocha', undefined]);
     expect(missingRunnerTypes('jest', projectWith(['@types/jest']))).toBe(undefined);
+    expect(missingRunnerTypes(undefined, bare)).toBe(undefined);
+  });
+
+  it('does not take a diagnostic without a file, a start or a length for a runner global', () => {
+    const text = 'describe("a", () => {});';
+
+    expect([
+      isUntypedRunnerGlobal({ code: 2304 }, 'jest'),
+      isUntypedRunnerGlobal({ code: 2304, file: { text } }, 'jest'),
+      isUntypedRunnerGlobal({ code: 2304, file: { text }, start: 0 }, 'jest'),
+      isUntypedRunnerGlobal({ code: 2304, file: { text }, start: 0, length: 8 }, 'jest'),
+    ]).toEqual([false, false, false, true]);
   });
 
   it('tells a test runner global apart from any other unknown name', () => {

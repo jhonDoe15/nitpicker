@@ -24,15 +24,13 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
 const MAXIMUM_SOURCE_BYTES = 512 * 1024;
 const MANIFEST_FILE = /(?:^|\/)package\.json$/u;
 
-function readText(projectRoot: string, file: string): string {
-  const root = path.resolve(projectRoot);
-  const absolute = path.resolve(root, file);
-  if (!absolute.startsWith(root + path.sep)) {
+export function readText(projectRoot: string, file: string): string {
+  const base = path.resolve(projectRoot);
+  const absolute = path.resolve(base, file);
+  if (!absolute.startsWith(base + path.sep)) {
     return '';
   }
-  return (statSync(absolute, { throwIfNoEntry: false })?.size ?? 0) > MAXIMUM_SOURCE_BYTES
-    ? ''
-    : readFileSync(absolute, 'utf8');
+  return statSync(absolute).size > MAXIMUM_SOURCE_BYTES ? '' : readFileSync(absolute, 'utf8');
 }
 
 function parseManifest(

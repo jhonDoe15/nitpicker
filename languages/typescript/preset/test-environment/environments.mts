@@ -52,9 +52,8 @@ function projectEnvironment(
     : undefined;
 }
 
-function projectPrefix(project: Fields, projectRoot: string): string | undefined {
-  const test = isRecord(project['test']) ? project['test'] : undefined;
-  const directory = test?.['dir'] ?? test?.['root'] ?? project['root'] ?? '.';
+function projectPrefix(project: Fields, test: Fields, projectRoot: string): string | undefined {
+  const directory = test['dir'] ?? test['root'] ?? project['root'] ?? '.';
   if (typeof directory !== 'string') {
     return undefined;
   }
@@ -99,7 +98,7 @@ function projectScope(
     return [];
   }
   const include = stringList(project['test']['include']);
-  const prefix = projectPrefix(project, projectRoot);
+  const prefix = projectPrefix(project, project['test'], projectRoot);
   if (include.length === 0 || prefix === undefined) {
     return [];
   }
@@ -114,16 +113,15 @@ function projectScope(
 }
 
 function projectTestFiles(project: unknown, projectRoot: string): TestFiles {
+  const test = isRecord(project) ? project['test'] : undefined;
   const prefix =
-    isRecord(project) && isRecord(project['test'])
-      ? projectPrefix(project, projectRoot)
-      : undefined;
-  if (!isRecord(project) || !isRecord(project['test']) || prefix === undefined) {
+    isRecord(project) && isRecord(test) ? projectPrefix(project, test, projectRoot) : undefined;
+  if (!isRecord(test) || prefix === undefined) {
     return { include: [], exclude: [] };
   }
   return {
-    include: prefixed(prefix, stringList(project['test']['include'])),
-    exclude: prefixed(prefix, stringList(project['test']['exclude'])),
+    include: prefixed(prefix, stringList(test['include'])),
+    exclude: prefixed(prefix, stringList(test['exclude'])),
   };
 }
 

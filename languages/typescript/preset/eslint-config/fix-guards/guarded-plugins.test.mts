@@ -1,6 +1,10 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
 import type { TSESLint } from '@typescript-eslint/utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { guardedEntries } from './guarded-plugins.mts';
 import { demoted, keptFix, unfixed, type Guard } from './guard-types.mts';
 
@@ -99,5 +103,54 @@ describe('guarded upstream fixes', () => {
       { plugins: { other } },
       { rules: {} },
     ]);
+  });
+});
+
+describe('guarded prefer-includes fix', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'guarded-includes-'));
+    mkdirSync(path.join(root, 'src'));
+    writeFileSync(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { strict: true, target: 'ES2022', types: [], lib: ['ES2022'] },
+        include: ['src'],
+      }),
+    );
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function suggestions(code: string): number[] {
+    const entries = guardedEntries([
+      {
+        files: ['**/*.ts'],
+        languageOptions: {
+          parser: tseslint.parser,
+          parserOptions: { projectService: true, tsconfigRootDir: root },
+        },
+        plugins: { '@typescript-eslint': tseslint.plugin },
+        rules: { '@typescript-eslint/prefer-includes': 'error' as const },
+      },
+    ]);
+    const file = path.join(root, 'src', 'a.ts');
+    writeFileSync(file, code);
+    const linter = new Linter({ configType: 'flat', cwd: root });
+    return linter
+      .verify(code, entries, { filename: file })
+      .map(({ suggestions: found }) => found?.length ?? 0);
+  }
+
+  it('keeps no fix for a union search value that is not the same under both methods', () => {
+    const code =
+      'export function has(v: readonly (string | undefined)[], x: string | undefined) {\n  return v.indexOf(x) !== -1;\n}\n';
+    expect(suggestions(code)).toEqual([1]);
+  });
+
+  it('keeps the fix for a plain string search over a string', () => {
+    const code = 'export function has(t: string, p: string) {\n  return t.indexOf(p) !== -1;\n}\n';
+    expect(suggestions(code)).toEqual([0]);
   });
 });
