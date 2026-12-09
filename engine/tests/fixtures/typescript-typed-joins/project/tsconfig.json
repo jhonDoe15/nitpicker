@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"module":"esnext","moduleResolution":"bundler","experimentalDecorators":true,"target":"es2022","useDefineForClassFields":false,"noEmit":true,"types":[]},"include":["*/src"]}

@@ -16,8 +16,12 @@ const PRODUCT =
   '{{first}} and {{second}} are both to-many relations joined into one query, so the database returns every {{first}} row once for each {{second}} row.';
 const EXCEPTION = 'An exception fits only when both relations are known to stay small.';
 
+type Docs = { readonly requiresTypeChecking: boolean };
+
 export const rule: TSESLint.RuleModule<
-  'typeorm' | 'sequelize' | 'mikroOrm' | 'queryStrategy' | 'separate' | 'selectIn'
+  'typeorm' | 'sequelize' | 'mikroOrm' | 'queryStrategy' | 'separate' | 'selectIn',
+  [],
+  Docs
 > = {
   meta: {
     type: 'problem',
@@ -25,6 +29,7 @@ export const rule: TSESLint.RuleModule<
     docs: {
       description:
         'Disallow joining two or more to-many relations into one query (TypeORM relations and joins, Sequelize include, MikroORM joined populate)',
+      requiresTypeChecking: true,
     },
     schema: [],
     messages: {

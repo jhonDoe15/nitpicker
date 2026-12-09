@@ -9,6 +9,8 @@ const MIN_STRING_PARTS = 2;
 const GENERATED = /Date\.now|Math\.random|randomUUID|randomBytes|nanoid|uuid/iu;
 const MAP_TYPES = new Set(['Map', 'WeakMap']);
 
+type Docs = { readonly requiresTypeChecking: boolean };
+
 function isKeyedCall(
   context: Parameters<typeof receiverTypeName>[0],
   node: TSESTree.CallExpression,
@@ -28,12 +30,13 @@ function isKeyedCall(
   );
 }
 
-export const rule: TSESLint.RuleModule<'ambiguousKey'> = {
+export const rule: TSESLint.RuleModule<'ambiguousKey', [], Docs> = {
   meta: {
     type: 'problem',
     docs: {
       description:
         'Disallow lookup keys joined from runtime strings with a delimiter the parts can contain',
+      requiresTypeChecking: true,
     },
     schema: [],
     messages: {
