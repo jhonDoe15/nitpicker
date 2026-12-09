@@ -94,6 +94,16 @@
       "reason": "Loads extract modules of the installed dependency-cruiser package."
     },
     {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/transpile/transpile-profile.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('tsc/extract.mjs', EXTRACT).href)",
+        "import(new URL('acorn/extract.mjs', EXTRACT).href)",
+        "import(new URL('helpers.mjs', EXTRACT).href)"
+      ],
+      "reason": "Loads extract modules of the installed dependency-cruiser package."
+    },
+    {
       "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts",
       "kind": "package",
       "calls": ["import(extractionMetadata.href)"],
