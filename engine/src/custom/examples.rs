@@ -1,0 +1,239 @@
+//! `test-rules`: each rule's `examples` are its tests. Every invalid snippet must give a finding of the rule, at each
+//! `/*^*/` marker when it has any, and every valid snippet none. The snippets run as files through the same passes
+//! as a project's files, with the rule's `files` globs left out.
+use super::language::Language;
+use super::rule::Rule;
+use crate::engine::Language as _;
+use std::path::{Path, PathBuf};
+
+pub const MARKER: &str = "/*^*/";
+
+/// One snippet of one rule, written to a file.
+struct Example {
+    rule: usize,
+    valid: bool,
+    index: usize,
+    path: PathBuf,
+    text: String,
+}
+
+/// A finding as the passes give it: file, rule, line, column (UTF-16 units, from 1) and message.
+type Row = (String, String, usize, usize, String);
+
+/// Java wrappings tried in order until the snippet parses: as a file, as class members, as a method body.
+const JAVA: &[(&str, &str)] = &[("", ""), ("class Example {\n", "\n}\n"), ("class Example {\nvoid example() throws Exception {\n", "\n}\n}\n")];
+
+/// What a Java file holds at its top, and what its first class holds; the grammar also takes statements in both
+/// places, which javac does not.
+const DECLARATIONS: &[&str] = &[
+    "package_declaration", "import_declaration", "class_declaration", "interface_declaration", "enum_declaration",
+    "record_declaration", "annotation_type_declaration", "module_declaration", "line_comment", "block_comment",
+];
+
+/// What a class body holds; the grammar also takes statements there.
+const MEMBERS: &[&str] = &[
+    "field_declaration", "method_declaration", "constructor_declaration", "block",
+    "static_initializer", "class_declaration", "interface_declaration", "enum_declaration", "record_declaration",
+    "annotation_type_declaration", "line_comment", "block_comment", ";",
+];
+
+/// The snippet as a Java file. One run reads every example as one project, so an example without a package gets a
+/// package of its own: two examples that both declare `Orders` must not see each other's members.
+fn java_text(snippet: &str, number: usize) -> String {
+    let mut parser = tree_sitter::Parser::new();
+    let java = crate::java::Java;
+    parser.set_language(&java.grammar()).expect("grammar");
+    let mut kinds = |text: &str| {
+        let masked = java.grammar_text(text).unwrap_or_else(|| text.to_string());
+        let tree = parser.parse(&masked, None).filter(|tree| !tree.root_node().has_error())?;
+        let root = tree.root_node();
+        let mut cursor = root.walk();
+        let mut top: Vec<String> = root.named_children(&mut cursor).map(|child| child.kind().to_string()).collect();
+        let mut classes = root.walk();
+        let class = root.named_children(&mut classes).find(|child| child.kind() == "class_declaration");
+        let body = class.and_then(|class| class.child_by_field_name("body"));
+        if let Some(body) = body {
+            let mut cursor = body.walk();
+            let statement = |member: &tree_sitter::Node| {
+                let returns = member.child_by_field_name("type").and_then(|kind| kind.utf8_text(masked.as_bytes()).ok());
+                member.kind() == "method_declaration" && returns == Some("new")
+            };
+            top.extend(
+                body.named_children(&mut cursor)
+                    .map(|member| if statement(&member) { "statement".to_string() } else { member.kind().to_string() })
+                    .filter(|kind| !MEMBERS.contains(&kind.as_str())),
+            );
+        }
+        Some(top)
+    };
+    for (before, after) in JAVA {
+        let text = format!("{before}{snippet}{after}");
+        let Some(top) = kinds(&text) else { continue };
+        if !top.iter().all(|kind| DECLARATIONS.contains(&kind.as_str())) {
+            continue;
+        }
+        if top.iter().any(|kind| kind == "package_declaration") {
+            return text;
+        }
+        return format!("package examples.e{number}; {text}");
+    }
+    format!("package examples.e{number}; {snippet}")
+}
+
+fn extension(language: Language, snippet: &str) -> &'static str {
+    let parses_as_ts = || {
+        let allocator = oxc_allocator::Allocator::default();
+        oxc_parser::Parser::new(&allocator, snippet, oxc_span::SourceType::ts()).parse().diagnostics.is_empty()
+    };
+    match language {
+        Language::TypeScript if parses_as_ts() => "ts",
+        Language::TypeScript => "tsx",
+        Language::JavaScript => "js",
+        Language::Java => "java",
+    }
+}
+
+/// Line and column (UTF-16 units, from 1) of the first code after each marker.
+fn markers(text: &str) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    for (at, _) in text.match_indices(MARKER) {
+        let rest = &text[at + MARKER.len()..];
+        let start = at + MARKER.len() + (rest.len() - rest.trim_start().len());
+        let before = &text[..start];
+        let line = before.matches('\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap_or_default().encode_utf16().count() + 1;
+        found.push((line, column));
+    }
+    found
+}
+
+fn rows_of_typescript(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    super::typescript::activate(rules);
+    let listed: Vec<_> = examples
+        .iter()
+        .map(|example| {
+            let path = example.path.display().to_string();
+            crate::typescript::rules::Listed { display: path.clone(), path, settings: Vec::new() }
+        })
+        .collect();
+    let selection = crate::typescript::rules::selected(Some(&[]));
+    let found = crate::typescript::rules::lint_files(&listed, &selection, None);
+    found.into_iter().map(|reported| (reported.finding.file, reported.finding.rule, reported.finding.line, reported.finding.column, reported.finding.message)).collect()
+}
+
+fn rows_of_java(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    super::java::activate(rules);
+    let files: Vec<PathBuf> = examples.iter().map(|example| example.path.clone()).collect();
+    let result = crate::engine::runner::run(&files, &crate::java::Java, Some(&[]), 0, &crate::engine::Options::default());
+    let broken = result.broken_files.into_iter().map(|file| (file, "!parse".to_string(), 0, 0, "the Java grammar cannot read it".to_string()));
+    result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
+}
+
+/// What is wrong with one example, if anything.
+fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
+    let path = example.path.display().to_string();
+    let mine: Vec<&Row> = rows.iter().filter(|(file, _, _, _, _)| *file == path).collect();
+    let broken: Vec<&&Row> = mine.iter().filter(|(_, rule, _, _, _)| rule.starts_with('!') && (rule == "!parse" || rule[1..] == *id)).collect();
+    if let Some((_, rule, _, _, message)) = broken.first() {
+        return Some(format!("{} ({rule}): {message}", if rule == "!parse" { "does not parse" } else { "the rule cannot run on it" }));
+    }
+    let found: Vec<(usize, usize, &str)> = mine.iter().filter(|(_, rule, _, _, _)| rule == id).map(|(_, _, line, column, message)| (*line, *column, message.as_str())).collect();
+    let line_of = |(line, column): (usize, usize)| format!("{line}:{column}");
+    if example.valid {
+        let (line, column, message) = found.first()?;
+        return Some(format!("gives a finding at {}: {message}", line_of((*line, *column))));
+    }
+    if found.is_empty() {
+        return Some("gives no finding".into());
+    }
+    let missed: Vec<String> = markers(&example.text).into_iter().filter(|at| !found.iter().any(|(line, column, _)| (*line, *column) == *at)).map(line_of).collect();
+    if missed.is_empty() {
+        return None;
+    }
+    let seen: Vec<String> = found.iter().map(|(line, column, _)| line_of((*line, *column))).collect();
+    Some(format!("gives no finding at the marker at {} (found at {})", missed.join(", "), seen.join(", ")))
+}
+
+/// Runs the examples of the rules the paths hold; returns the problems, one line per failing example, and how many
+/// examples ran.
+pub fn run(paths: &[PathBuf], scratch: &Path) -> Result<(Vec<String>, usize), Vec<String>> {
+    let load = || {
+        let loaded = super::load(paths);
+        match loaded.problems.is_empty() {
+            true => Ok(loaded.rules),
+            false => Err(loaded.problems.iter().map(ToString::to_string).collect::<Vec<_>>()),
+        }
+    };
+    let rules = load()?;
+    let mut examples = Vec::new();
+    for (number, (_, rule)) in rules.iter().enumerate() {
+        let folder = scratch.join(format!("{number}-{}", rule.id));
+        std::fs::create_dir_all(&folder).map_err(|error| vec![format!("{}: {error}", folder.display())])?;
+        let cases = rule.invalid.iter().map(|text| (false, text)).chain(rule.valid.iter().map(|text| (true, text)));
+        let mut counts = [0, 0];
+        for (valid, snippet) in cases {
+            counts[usize::from(valid)] += 1;
+            let index = counts[usize::from(valid)];
+            let text = if rule.language == Language::Java { java_text(snippet, examples.len()) } else { format!("{snippet}\n") };
+            let name = format!("{}-{index}.{}", if valid { "valid" } else { "invalid" }, extension(rule.language, snippet));
+            let path = folder.join(name);
+            std::fs::write(&path, &text).map_err(|error| vec![format!("{}: {error}", path.display())])?;
+            examples.push(Example { rule: number, valid, index, path, text });
+        }
+    }
+    let unfiltered = |rules: Vec<(String, Rule)>, java: bool| {
+        let keep = |rule: &Rule| (rule.language == Language::Java) == java;
+        rules.into_iter().map(|(_, mut rule)| {
+            rule.include.clear();
+            rule.exclude.clear();
+            rule
+        }).filter(keep).collect::<Vec<_>>()
+    };
+    let java = |example: &&Example| rules[example.rule].1.language == Language::Java;
+    let (on_java, on_typescript): (Vec<&Example>, Vec<&Example>) = examples.iter().partition(java);
+    let mut rows = rows_of_typescript(&on_typescript, unfiltered(load()?, false));
+    rows.extend(rows_of_java(&on_java, unfiltered(load()?, true)));
+    let failures = examples
+        .iter()
+        .filter_map(|example| {
+            let (file, rule) = &rules[example.rule];
+            let problem = verdict(example, &format!("custom/{}", rule.id), &rows)?;
+            let kind = if example.valid { "valid" } else { "invalid" };
+            Some(format!("{file}: {}: {kind} example {}: {problem}", rule.id, example.index))
+        })
+        .collect();
+    Ok((failures, examples.len()))
+}
+
+/// `test-rules <file or folder>...`: prints a line per failing example and exits 1 when there is one; a rule file
+/// with a problem prints the problems and exits 2.
+pub fn test_rules(args: &[String]) {
+    if args.is_empty() || args.iter().any(|arg| arg == "--help") {
+        eprintln!("usage: nitpicker-engine test-rules <rule file or folder>...");
+        std::process::exit(if args.is_empty() { 2 } else { 0 });
+    }
+    let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_nanos()).unwrap_or(0);
+    let scratch = std::env::temp_dir().join(format!("nitpicker-rule-examples-{}-{started}", std::process::id()));
+    let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
+    let outcome = run(&paths, &scratch);
+    let _ = std::fs::remove_dir_all(&scratch);
+    match outcome {
+        Err(problems) => {
+            problems.iter().for_each(|problem| println!("{problem}"));
+            std::process::exit(2);
+        }
+        Ok((failures, count)) => {
+            failures.iter().for_each(|failure| println!("{failure}"));
+            eprintln!("{count} examples, {} failed", failures.len());
+            if !failures.is_empty() {
+                std::process::exit(1);
+            }
+        }
+    }
+}

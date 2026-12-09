@@ -123,6 +123,18 @@ outside it is a problem when the rule is read, since there is no PMD to hand the
 the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
 file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
 
+### Examples: `test-rules`
+
+`nitpicker-engine test-rules <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
+`invalid` snippet must give a finding of the rule, at each `/*^*/` marker when it has any (the marker stands just
+before the code the finding starts at), and every `valid` snippet none. Each snippet becomes a file of the rule's
+language (`.ts`, or `.tsx` when it needs JSX; `.js`; `.java`) run through the same pass as a project's files, with
+the rule's `files` globs left out. A Java snippet is read as a whole file when it is only declarations, else as
+class members, else as a method body. It prints one line per failing example, `<rule file>: <id>: invalid example
+2: gives no finding` (examples count from 1), and exits 1 when there is one; a rule file with a problem prints the
+problems as `check-rules` does and exits 2. nitpicker's `custom-rules` analyzer runs it after `check-rules`, so a
+rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`.
+
 ### Semantic matchers
 
 `imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or

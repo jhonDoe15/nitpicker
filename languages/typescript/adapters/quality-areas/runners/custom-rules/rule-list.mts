@@ -35,7 +35,19 @@ export function problemOf(rule: RuleHeader): string | undefined {
     : `${rule.file}: label "${unknown}" of rule ${rule.id} is none of ${LABELS.join(', ')}`;
 }
 
-/** The rules the files hold, read and checked by the engine; a rule file with a problem stops the analyzer. */
+/** Runs each rule's `examples`; a rule that no longer matches its own example stops the analyzer like a bad file. */
+function checkExamples(binary: string, root: string, sources: readonly string[]): void {
+  const run = runEngineSync(['test-rules', ...sources], { binary, cwd: root });
+  if (run.status !== 0) {
+    const problems = run.status === 1 ? run.stdout.trim() : `${run.stdout}${run.stderr}`.trim();
+    throw new Error(`the custom rule examples do not hold:\n${problems}`);
+  }
+}
+
+/**
+ * The rules the files hold, read and checked by the engine, with their examples run; a rule file with a problem
+ * stops the analyzer.
+ */
 export function listRules(binary: string, root: string, sources: readonly string[]): RuleHeader[] {
   const run = runEngineSync(['check-rules', '--json', ...sources], { binary, cwd: root });
   if (run.status !== 0) {
@@ -48,5 +60,6 @@ export function listRules(binary: string, root: string, sources: readonly string
   if (problems.length > 0) {
     throw new Error(`the custom rule files have problems:\n${problems.join('\n')}`);
   }
+  checkExamples(binary, root, sources);
   return rules;
 }

@@ -113,6 +113,20 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     );
   });
 
+  it('stops the run when a rule no longer matches its own example', () => {
+    const repository = createRepository(initialFiles);
+    writeFiles(repository.root, {
+      ...added,
+      'rules/debugger.yaml': `${DEBUGGER_RULE}examples:\n  invalid: ["const kept = 1;"]\n`,
+    });
+    const { exitCode, output } = analyze(repository);
+    expect(exitCode).not.toBe(0);
+    expect(output.stdoutText).toContain('the custom rule examples do not hold');
+    expect(output.stdoutText).toContain(
+      'rules/debugger.yaml: no-debugger: invalid example 1: gives no finding',
+    );
+  });
+
   it('changes the policy hash when a rule file changes', () => {
     const repository = createRepository(initialFiles);
     writeFiles(repository.root, added);

@@ -1,4 +1,5 @@
 //! Rules a project writes in YAML or JSON files, without Rust: read, checked and compiled once per run.
+pub mod examples;
 pub mod language;
 pub mod matcher;
 pub mod rule;
