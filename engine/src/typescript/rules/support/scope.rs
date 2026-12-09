@@ -57,6 +57,9 @@ pub struct Scopes<'a, 's> {
     /// For each of `spans`, the closest span that holds it: scopes nested as the text nests them, which is how
     /// ESLint scopes a function written inside a parameter decorator.
     holders: Vec<usize>,
+    /// The identifiers oxc gives no reference that ESLint reads in a type, in view order: the entity of
+    /// `import x = name` and the parameter name of a type predicate.
+    type_names: Vec<Node<'s>>,
 }
 
 const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
@@ -69,8 +72,12 @@ impl<'a, 's> Scopes<'a, 's> {
     pub fn of(semantic: &'s Semantic<'a>, view: &'s View) -> Scopes<'a, 's> {
         let mut identifiers = HashMap::new();
         let mut blocks = HashMap::new();
+        let mut type_names = Vec::new();
         for node in view.nodes() {
             let kind = node.kind();
+            if kind == "TSImportEqualsDeclaration" || kind == "TSTypePredicate" {
+                type_names.extend(Self::type_name(node));
+            }
             if kind == "Identifier" || kind == "JSXIdentifier" {
                 let exported_alias = node.parent().is_some_and(|parent| parent.is("ExportSpecifier") && parent.node("exported") == Some(node));
                 if !(exported_alias && identifiers.contains_key(&node.start())) {
@@ -104,7 +111,7 @@ impl<'a, 's> Scopes<'a, 's> {
             .collect();
         spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), depths[scope.index()]));
         let holders = Self::holders(&spans);
-        Scopes { semantic, view, identifiers, blocks, uses, spans, holders }
+        Scopes { semantic, view, identifiers, blocks, uses, spans, holders, type_names }
     }
 
     fn holders(spans: &[(u32, u32, ScopeId)]) -> Vec<usize> {
@@ -311,26 +318,27 @@ impl<'a, 's> Scopes<'a, 's> {
     /// the entity of `import x = name` and the parameter name of a type predicate, as reads in a type.
     pub fn references_with_types(&self, symbol: SymbolId) -> Vec<Reference<'s>> {
         let mut found = self.references(symbol);
-        for node in self.view.nodes() {
-            let named = if node.is("TSImportEqualsDeclaration") {
-                let mut entity = node.node("moduleReference");
-                while let Some(qualified) = entity.filter(|entity| entity.is("TSQualifiedName")) {
-                    entity = qualified.node("left");
-                }
-                entity
-            } else if node.is("TSTypePredicate") {
-                node.node("parameterName")
-            } else {
-                None
-            };
-            let Some(identifier) = named.filter(|named| named.is("Identifier")) else { continue };
+        for identifier in &self.type_names {
             let resolved = identifier.name().and_then(|name| self.variable_by_name(&name, identifier.start()));
             if resolved == Some(symbol) {
-                found.push(Reference { identifier, read: false, write: false, as_type: true });
+                found.push(Reference { identifier: *identifier, read: false, write: false, as_type: true });
             }
         }
         found.sort_by_key(|reference| reference.identifier.start());
         found
+    }
+
+    fn type_name(node: Node<'s>) -> Option<Node<'s>> {
+        let named = if node.is("TSImportEqualsDeclaration") {
+            let mut entity = node.node("moduleReference");
+            while let Some(qualified) = entity.filter(|entity| entity.is("TSQualifiedName")) {
+                entity = qualified.node("left");
+            }
+            entity
+        } else {
+            node.node("parameterName")
+        };
+        named.filter(|named| named.is("Identifier"))
     }
 
     fn block_of(&self, scope: ScopeId) -> Option<(ScopeKind, Node<'s>)> {
