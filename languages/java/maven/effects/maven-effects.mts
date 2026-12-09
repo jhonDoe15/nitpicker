@@ -1,19 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { removeQuietly } from '../../builds/cleanup/remove-quietly.mts';
-import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { runJava } from '../programs/java-command.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { type ToolClasspaths, resolvedTool } from '../typed/kotlin-types.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 import { minimumJava } from '../errorprone/maven-jdk.mts';
 import { moduleEffectsOptions as untypedModuleEffectsOptions } from '../../adapters/effects/effects-options.mts';
-import { compiledProgram, programSources } from '../programs/helper-programs.mts';
+import { EFFECTS_RELEASE, EFFECTS_TOOL, runAsmPass } from '../../builds/effects/asm-pass.mts';
 
 type EffectsModule = { readonly basedir: string; readonly outputDirectory: string };
-type EffectsContext = {
+export type EffectsContext = {
   readonly module: EffectsModule;
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
@@ -25,19 +21,10 @@ type EffectsContext = {
   readonly timeoutMs?: number | undefined;
   readonly environment: JavaEnvironment;
 };
-type EngineRequest = Pick<
-  EffectsContext,
-  'module' | 'tools' | 'pinned' | 'spawn' | 'timeoutMs' | 'environment'
-> & {
-  readonly java: string;
-};
 
 const moduleEffectsOptions: (options: readonly string[], moduleDir: string) => string[] =
   untypedModuleEffectsOptions;
-const EFFECTS_DIRECTORY = path.join(GRADLE_DIRECTORY, 'effects');
-const TOOL = 'The effects engine';
 const NAME = 'effects';
-const RELEASE = 17;
 
 function insideBuild(
   entry: string,
@@ -56,7 +43,7 @@ function librariesOf(tools: ToolClasspaths): string[] {
   return resolvedTool(tools, 'effects').filter((entry) => existsSync(entry));
 }
 
-function inputLines({
+export function inputLines({
   module,
   classpaths,
   options,
@@ -78,41 +65,27 @@ function inputLines({
   ];
 }
 
-function engineClasses({
-  module,
-  tools,
-  pinned,
+export function effectsJava({
   spawn,
-  timeoutMs,
-  java,
   environment,
-}: EngineRequest): string {
-  return compiledProgram({
-    tool: TOOL,
-    name: NAME,
-    sources: programSources(EFFECTS_DIRECTORY, { recursive: true }),
-    version: pinned.asm,
-    root: EFFECTS_DIRECTORY,
-    release: RELEASE,
-    libraries: librariesOf(tools),
-    cwd: module.basedir,
-    spawn,
-    timeoutMs,
-    java,
+}: Pick<EffectsContext, 'spawn' | 'environment'>): ReturnType<typeof minimumJava> {
+  return minimumJava({
+    tool: EFFECTS_TOOL,
+    minimum: EFFECTS_RELEASE,
+    spawn: spawn ?? spawnSync,
     environment,
   });
 }
 
+export function outputOf(reportDir: string): string {
+  return path.join(reportDir, `${NAME}.json`);
+}
+
 export function runEffects(context: EffectsContext): void {
   const { module, reportDir, tools, spawn, timeoutMs, environment } = context;
-  const output = path.join(reportDir, `${NAME}.json`);
+  const output = outputOf(reportDir);
   rmSync(output, { force: true });
-  const { java, problem } = minimumJava({
-    tool: TOOL,
-    minimum: RELEASE,
-    spawn: spawn ?? spawnSync,
-    environment,
-  });
+  const { java, problem } = effectsJava(context);
   if (problem !== undefined) {
     writeFileSync(
       output,
@@ -120,29 +93,15 @@ export function runEffects(context: EffectsContext): void {
     );
     return;
   }
-  const libraries = librariesOf(tools);
-  const classes = engineClasses({ ...context, java });
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-'));
-  try {
-    const input = path.join(work, 'effects-input.txt');
-    writeFileSync(
-      input,
-      inputLines({ ...context, options: context.options ?? [] })
-        .map((line) => `${line}\n`)
-        .join(''),
-    );
-    runJava({
-      tool: TOOL,
-      classpath: [classes, ...libraries],
-      java,
-      mainClass: 'nitpicker.effects.Effects',
-      args: [output, input],
-      cwd: module.basedir,
-      spawn,
-      timeoutMs,
-      accept: (result) => result.status === 0,
-    });
-  } finally {
-    removeQuietly(work);
-  }
+  runAsmPass({
+    lines: inputLines({ ...context, options: context.options ?? [] }),
+    output,
+    java,
+    libraries: librariesOf(tools),
+    asm: context.pinned.asm,
+    cwd: module.basedir,
+    spawn,
+    timeoutMs,
+    environment,
+  });
 }

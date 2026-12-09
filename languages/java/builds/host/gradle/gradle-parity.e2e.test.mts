@@ -39,7 +39,12 @@ const JAVA_TOOLS = [
   'javac',
   'jdeps',
 ];
-const ENGINE_TOOLS = ['net.sourceforge.pmd.cli.PmdCli', 'CpdReport', 'StructureMetrics'];
+const ENGINE_TOOLS = [
+  'net.sourceforge.pmd.cli.PmdCli',
+  'CpdReport',
+  'StructureMetrics',
+  'nitpicker.effects.Effects',
+];
 const engineOn = findEngine(process.env) !== undefined;
 const JAVA_STARTED = engineOn
   ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))

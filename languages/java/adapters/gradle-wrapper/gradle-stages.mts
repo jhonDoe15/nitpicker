@@ -13,6 +13,7 @@ import { type JavaPolicy, callUntyped } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
 import type { GradleOptions } from './gradle-process.mts';
 import { gradleToolEnvironment } from './memory/gradle-memory.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 
 type ExportRequest = {
   readonly initScript: string;
@@ -24,6 +25,7 @@ type StageRequest = ExportRequest & {
   readonly testsFailedModules?: readonly string[];
   readonly testsSkipped: boolean;
   readonly budget?: JavaBudget | undefined;
+  readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 type JsonFileTarget = { readonly target: string; readonly property: string };
 type OptionsRequest = {
@@ -113,6 +115,7 @@ export function gradleStages(
     testsFailedModules = [],
     testsSkipped,
     budget,
+    environment = process.env,
   }: StageRequest,
 ): (() => string[])[] {
   const common = [
@@ -120,6 +123,7 @@ export function gradleStages(
     ...(policy.quick === true ? ['-Pnitpicker.quick=true'] : []),
     ...(policy['mutationOff'] === true ? ['-Pnitpicker.mutation=off'] : []),
     ...(policy.analyzeGeneratedSources === true ? ['-Pnitpicker.analyzeGenerated=true'] : []),
+    ...(findEngine(environment) === undefined ? [] : ['-Pnitpicker.effects.engine=true']),
     '--build-cache',
   ];
   const checkstyleBase = path.join(directory, CHECKSTYLE_EXPORT);
