@@ -1,4 +1,5 @@
 //! UnusedMethod: a method or constructor that nothing outside its file can reach and nothing inside it uses.
+use crate::engine::source::Up;
 use super::Context;
 use super::fix_helpers::replace_including_comments;
 use super::fixes::{Fix, sentence};
@@ -271,12 +272,12 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
 
 /// The class a constructor belongs to.
 fn owner_of(constructor: Node) -> Option<Node> {
-    let mut at = constructor.parent();
+    let mut at = constructor.up();
     while let Some(node) = at {
         if TYPES.contains(&node.kind()) {
             return Some(node);
         }
-        at = node.parent();
+        at = node.up();
     }
     None
 }

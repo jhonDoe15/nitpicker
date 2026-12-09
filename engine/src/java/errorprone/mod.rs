@@ -1,4 +1,5 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+use crate::engine::source::Up;
 mod capture;
 mod collection_types;
 mod incompatible_argument;
@@ -507,7 +508,7 @@ impl Context<'_> {
             if CLASS_KINDS.contains(&node.kind()) {
                 self.add_annotations(self.resolver.annotation_names(node), &mut names);
             }
-            current = node.parent();
+            current = node.up();
         }
         names
     }

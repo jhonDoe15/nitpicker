@@ -4,6 +4,7 @@
 //! the value last stored into it above the test: the argument (also through casts to `Object` and conditionals), or
 //! a class literal. One finding per type, at its first
 //! test; priority 1, or 2 for an interface outside `java.util` when the class is not final.
+use crate::engine::source::Up;
 use super::super::classes::Shape;
 use super::super::{Context, names, place};
 use super::equals::{is, methods, takes};
@@ -210,7 +211,7 @@ fn shares_collection(context: &Context, own: &str, other: &str) -> bool {
 fn plain_local(context: &Context, shape: &Shape) -> bool {
     let local = match shape.class.kind() {
         "object_creation_expression" => true,
-        "class_declaration" => !matches!(shape.class.parent().map(|parent| parent.kind()), Some("class_body" | "program" | "interface_body" | "enum_body_declarations" | "annotation_type_body") | None),
+        "class_declaration" => !matches!(shape.class.up().map(|parent| parent.kind()), Some("class_body" | "program" | "interface_body" | "enum_body_declarations" | "annotation_type_body") | None),
         _ => false,
     };
     let above = context.resolver.index.get(&shape.own).and_then(|info| info.superclass.clone());

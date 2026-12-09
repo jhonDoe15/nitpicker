@@ -1,6 +1,7 @@
 //! What reading a string field gives, as SpotBugs sums up the stores of a field: the one string constant every store
 //! of the file puts there, `null` for an instance field nothing but `null` is stored in (fields left unset start as
 //! `null`), and nothing for a public field, a static field without stores or a field of a class of another file.
+use crate::engine::source::Up;
 use super::super::super::Context;
 use super::Hard;
 use crate::engine::source::walk;
@@ -50,7 +51,7 @@ impl Summaries {
         walk(context.file.tree.root_node(), |node| match node.kind() {
             "field_declaration" => {
                 let Some(own) = crate::java::types::scope::enclosing_types(context.resolver.scope, node).into_iter().next() else { return };
-                let body = node.parent().map(|body| body.kind()).unwrap_or_default();
+                let body = node.up().map(|body| body.kind()).unwrap_or_default();
                 let instance = !has_modifier(node, "static") && !matches!(body, "interface_body" | "annotation_type_body");
                 for declarator in crate::engine::source::children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
                     let Some(name) = declarator.child_by_field_name("name") else { continue };

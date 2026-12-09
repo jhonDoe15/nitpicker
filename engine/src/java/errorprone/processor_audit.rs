@@ -6,6 +6,7 @@
 //! types, access bits and kept annotations against the type index (`processor_shapes`). Every class the file writes is
 //! audited: members, local and anonymous ones by the compiler's numbering, and a class file next to them that no class
 //! of the file accounts for counts as a change too. Code is not compared.
+use crate::engine::source::Up;
 use super::processor_shapes::{shape_difference, unaccounted};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, named_children, walk};
@@ -97,7 +98,7 @@ pub fn rewritten(file: &SourceFile, scope: &FileScope, directories: &[PathBuf], 
             found.push(Rewritten { line: place.row + 1, column: place.column + 1, message: format!("{binary}: {what}") });
         }
     }
-    for ((declaration, _), binary) in classes.iter().zip(&binaries).filter(|((node, _), _)| node.parent().is_some_and(|holder| holder.kind() == "program")) {
+    for ((declaration, _), binary) in classes.iter().zip(&binaries).filter(|((node, _), _)| node.up().is_some_and(|holder| holder.kind() == "program")) {
         let place = declaration.child_by_field_name("name").unwrap_or(*declaration).start_position();
         for extra in unaccounted(binary, &binaries, directories) {
             found.push(Rewritten { line: place.row + 1, column: place.column + 1, message: format!("{extra}: no source") });
@@ -152,7 +153,7 @@ pub(super) fn modifiers_follow_class_file(file: &SourceFile, declaration: Node) 
         {
             return true;
         }
-        at = node.parent();
+        at = node.up();
     }
     false
 }

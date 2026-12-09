@@ -2,6 +2,7 @@
 //!
 //! Error Prone words the finding by whether its nullness dataflow knows the operand is non-null; where the engine's
 //! port of that analysis is not sure, the file goes back to Error Prone.
+use crate::engine::source::Up;
 use super::fixes::Fix;
 use super::Context;
 use super::flow_nullness::{self, Answer, Nullness};
@@ -61,9 +62,9 @@ pub fn bad_instanceof(context: &Context, node: Node) {
     let mut fixes = Vec::new();
     if node.child_by_field_name("pattern").is_none() && node.child_by_field_name("name").is_none() {
         let negated = node
-            .parent()
+            .up()
             .filter(|parent| parent.kind() == "parenthesized_expression")
-            .and_then(|parent| parent.parent())
+            .and_then(|parent| parent.up())
             .filter(|outer| outer.kind() == "unary_expression" && context.text(*outer).starts_with('!'));
         fixes.push(match negated {
             Some(outer) => Fix::replace(outer.start_byte(), outer.end_byte(), format!("{expression} == null")),

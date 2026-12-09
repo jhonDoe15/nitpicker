@@ -1,5 +1,6 @@
 //! TruthAssertExpected: `assertThat(expected).isEqualTo(actual)` has the values the wrong way round. Error Prone offers the
 //! swap only when the file still compiles with it; the engine resolves the calls of the swapped chain again.
+use crate::engine::source::Up;
 use super::Context;
 use super::call_match::static_on_class;
 use super::consts::constant;
@@ -104,7 +105,7 @@ fn swap_resolves(context: &Context, call: Node, fix: &Fix) -> Option<bool> {
     let resolver = Resolver::new(context.resolver.index, &file, &scope);
     let mut swapped = file.tree.root_node().descendant_for_byte_range(call.start_byte(), call.end_byte())?;
     while swapped.kind() != "method_invocation" || swapped.byte_range() != call.byte_range() {
-        swapped = swapped.parent()?;
+        swapped = swapped.up()?;
     }
     let chain: Vec<Node> = std::iter::once(swapped).chain(receivers(swapped)).filter(|node| node.kind() == "method_invocation").collect();
     for node in chain.into_iter().rev() {

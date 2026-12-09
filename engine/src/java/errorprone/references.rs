@@ -1,4 +1,5 @@
 //! Checks on method references: ones that only repeat a functional interface value, and ones that are ambiguous.
+use crate::engine::source::Up;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children};
@@ -93,15 +94,15 @@ enum Written {
 /// How each top-level type argument of the formal parameter that takes `node` is written, when `node` is a call argument.
 fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
     let mut at = node;
-    let mut list = at.parent()?;
+    let mut list = at.up()?;
     while list.kind() == "parenthesized_expression" {
         at = list;
-        list = at.parent()?;
+        list = at.up()?;
     }
     if list.kind() != "argument_list" {
         return None;
     }
-    let call = list.parent()?;
+    let call = list.up()?;
     let method = match call.kind() {
         "method_invocation" => context.resolver.resolve_call(call)?.method,
         "object_creation_expression" => context.resolver.resolve_constructor(call)?.method,
@@ -246,7 +247,7 @@ fn declared<'t>(context: &Context, member: Node<'t>, owner: &str) -> Option<Decl
 pub fn ambiguous_method_reference(context: &Context, node: Node) {
     let body = match node.kind() {
         "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => node.child_by_field_name("body"),
-        "class_body" if node.parent().is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant")) => Some(node),
+        "class_body" if node.up().is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant")) => Some(node),
         _ => None,
     };
     let Some(body) = body else { return };

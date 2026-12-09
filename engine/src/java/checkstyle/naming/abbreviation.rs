@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use super::NAMING;
 use super::names::{pattern_variable, record_components};
 use crate::engine::source::{SourceFile, children};
@@ -35,8 +36,8 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         }
         "formal_parameter" | "catch_formal_parameter" => {
             if node
-                .parent()
-                .and_then(|list| list.parent())
+                .up()
+                .and_then(|list| list.up())
                 .is_none_or(|owner| owner.kind() != "record_declaration")
             {
                 names.extend(node.child_by_field_name("name"));
@@ -44,8 +45,8 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         }
         "spread_parameter" => {
             if node
-                .parent()
-                .and_then(|list| list.parent())
+                .up()
+                .and_then(|list| list.up())
                 .is_none_or(|owner| owner.kind() != "record_declaration")
             {
                 names.extend(

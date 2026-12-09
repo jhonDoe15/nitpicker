@@ -183,9 +183,11 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
         return context.line(node);
     };
     let mut last = (statement.start_byte(), context.line(statement));
-    crate::engine::source::walk(statement, |part| {
-        let inside = crate::engine::source::ancestor(part, &["class_body", "lambda_expression"])
-            .filter(|nested| nested.start_byte() >= statement.start_byte());
+    let mut cursor = statement.walk();
+    let mut around: Vec<Option<Node>> = vec![None];
+    loop {
+        let part = cursor.node();
+        let inside = around.last().copied().flatten();
         let elsewhere = inside.is_some_and(|nested| {
             !(nested.start_byte() <= node.start_byte() && node.end_byte() <= nested.end_byte())
         });
@@ -201,8 +203,17 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
         if let Some((at, line)) = mark.filter(|(at, _)| *at <= offset && *at >= last.0) {
             last = (at, line);
         }
-    });
-    last.1
+        if cursor.goto_first_child() {
+            around.push(if matches!(part.kind(), "class_body" | "lambda_expression") { Some(part) } else { inside });
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return last.1;
+            }
+            around.pop();
+        }
+    }
 }
 
 /// The place SpotBugs' SARIF names for a tested value: the field with its class's full name, or the local variable.

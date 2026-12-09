@@ -1,4 +1,5 @@
 //! Static types of expressions, as far as declarations, the index and erased signatures give them.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use std::rc::Rc;
 use super::constant::{Constant, cast, char_value, infix, literal, unary};
@@ -1787,7 +1788,7 @@ impl<'a> Resolver<'a> {
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
                 inferred.extend(decided);
-                if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
+                if !matches!(call.up().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
                     }

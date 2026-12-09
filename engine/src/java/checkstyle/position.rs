@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use super::comments::Comment;
 use tree_sitter::Node;
 
@@ -54,6 +55,6 @@ pub fn documented<'t>(text: &str, root: Node<'t>, comment: &Comment) -> Option<N
         if DECLARATIONS.contains(&node.kind()) {
             return Some(node);
         }
-        node = node.parent()?;
+        node = node.up()?;
     }
 }

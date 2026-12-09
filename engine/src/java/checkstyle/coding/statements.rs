@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use super::CODING;
 use crate::engine::source::children;
 use crate::java::checkstyle::report::Report;
@@ -34,7 +35,7 @@ fn line(node: Node) -> usize {
 fn counted(node: Node) -> Option<Node> {
     if node.kind() == ";"
         && node
-            .parent()
+            .up()
             .is_some_and(|p| matches!(p.kind(), "enum_body" | "enum_body_declarations"))
     {
         return Some(node);
@@ -42,7 +43,7 @@ fn counted(node: Node) -> Option<Node> {
     if !ENDED.contains(&node.kind()) {
         return None;
     }
-    let parent = node.parent()?;
+    let parent = node.up()?;
     if parent.kind() == "switch_rule"
         || (parent.kind() == "for_statement" && parent.child_by_field_name("init") == Some(node))
     {

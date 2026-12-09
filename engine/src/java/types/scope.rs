@@ -1,4 +1,5 @@
 //! Name resolution inside one file: package, imports, enclosing types, type parameters.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::index::TypeIndex;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
@@ -926,7 +927,7 @@ impl<'a> Resolver<'a> {
                 let Some(value) = value.filter(|_| key.is_some_and(|key| keys.contains(&key))) else { continue };
                 crate::engine::source::walk(value, |part| {
                     let name = match part.kind() {
-                        "identifier" if part.parent().is_none_or(|up| up.kind() != "field_access") => Some(part),
+                        "identifier" if part.up().is_none_or(|up| up.kind() != "field_access") => Some(part),
                         "field_access" => part.child_by_field_name("field"),
                         _ => None,
                     };
@@ -1064,7 +1065,7 @@ impl<'a> Resolver<'a> {
         }
         let mut found = Vec::new();
         let mut root = declaration;
-        while let Some(parent) = root.parent() {
+        while let Some(parent) = root.up() {
             root = parent;
         }
         let mut stack = vec![root];
@@ -1335,7 +1336,7 @@ impl<'a> Resolver<'a> {
                 let compact = declaration.field("body").map(children).unwrap_or_default().into_iter().find(|member| member.kind() == "compact_constructor_declaration");
                 let has = super::super::helpers::has_modifier;
                 let written = compact.unwrap_or(declaration);
-                let in_interface = declaration.parent().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
+                let in_interface = declaration.up().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
                 let access = if has(written, "public") || in_interface && compact.is_none() { 1 } else if has(written, "protected") { 4 } else if has(written, "private") { 2 } else { 0 };
                 let detail = super::model::Detail {
                     access,

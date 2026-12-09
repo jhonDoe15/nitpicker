@@ -5,6 +5,7 @@
 //! VO_VOLATILE_REFERENCE_TO_ARRAY: a volatile field that holds an array, when the field is written and every write in
 //! the file is in a field initializer, a constructor or an initializer block. A field that is never written, or that a
 //! method or lambda writes too, is silent.
+use crate::engine::source::Up;
 use super::super::observed::field_key;
 use super::super::{Context, names};
 use crate::engine::source::{children, parent, walk};
@@ -16,11 +17,11 @@ use tree_sitter::Node;
 /// block. A method, and a lambda inside any of them, is not.
 fn in_setup(node: Node) -> bool {
     let mut current = node;
-    while let Some(holder) = current.parent() {
+    while let Some(holder) = current.up() {
         match holder.kind() {
             "lambda_expression" | "method_declaration" | "class_body" => return false,
             "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "field_declaration" => return true,
-            "block" if holder.parent().is_some_and(|outer| outer.kind() == "class_body") => return true,
+            "block" if holder.up().is_some_and(|outer| outer.kind() == "class_body") => return true,
             _ => current = holder,
         }
     }
@@ -52,8 +53,8 @@ pub fn arrays(context: &Context, class: Node) {
     let mut writes: std::collections::HashMap<String, (bool, bool)> = std::collections::HashMap::new();
     walk(context.file.tree.root_node(), |node| {
         let name = match node.kind() {
-            "variable_declarator" if node.child_by_field_name("value").is_some() && node.parent().is_some_and(|holder| holder.kind() == "field_declaration") => {
-                let ours = node.parent().and_then(|field| field.parent()).is_some_and(|holder| holder.id() == body.id());
+            "variable_declarator" if node.child_by_field_name("value").is_some() && node.up().is_some_and(|holder| holder.kind() == "field_declaration") => {
+                let ours = node.up().and_then(|field| field.up()).is_some_and(|holder| holder.id() == body.id());
                 node.child_by_field_name("name").filter(|_| ours).map(|name| context.text(name).to_string())
             }
             "assignment_expression" => {

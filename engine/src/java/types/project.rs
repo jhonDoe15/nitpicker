@@ -1,4 +1,5 @@
 //! Builds the type index for one run: JDK and class path first, then every source class in passes.
+use crate::engine::source::Up;
 use super::index::TypeIndex;
 use super::model::ClassInfo;
 use super::scope::{FileScope, Resolver, declared_name};
@@ -482,7 +483,7 @@ pub fn outline(file: &SourceFile) -> String {
     let mut pending = vec![file.tree.root_node()];
     while let Some(node) = pending.pop() {
         let body = matches!(node.kind(), "block" | "constructor_body")
-            && node.parent().is_some_and(|parent| {
+            && node.up().is_some_and(|parent| {
                 matches!(
                     parent.kind(),
                     "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "class_body"

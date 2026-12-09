@@ -1,5 +1,6 @@
 //! Checkstyle VisibilityModifier with allowPublicFinalFields, plus nitpicker's two suppressions
 //! (protected fields of @MappedSuperclass, package fields of Lombok @Value / @FieldDefaults(PRIVATE)).
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{annotation_names, declarators, has_modifier, in_interface_or_annotation, modifiers, report};
 use crate::engine::source::{SourceFile, children, walk};
@@ -39,7 +40,7 @@ fn ignore_annotated(file: &SourceFile, field: Node, imports: &[String]) -> bool 
 }
 
 fn suppressed(file: &SourceFile, field: Node) -> bool {
-    let Some(owner) = field.parent().and_then(|body| body.parent()) else { return false };
+    let Some(owner) = field.up().and_then(|body| body.up()) else { return false };
     if owner.kind() != "class_declaration" {
         return false;
     }
