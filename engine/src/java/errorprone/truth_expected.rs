@@ -41,10 +41,11 @@ fn expected_value(context: &Context, call: Node) -> bool {
     let [argument] = arguments(call)[..] else { return false };
     let Some(identifier) = root_identifier(argument) else { return false };
     let name = context.text(identifier).to_lowercase();
-    let throwable = context.resolver.type_of(identifier).is_some_and(|kind| {
-        let name = kind.name();
-        name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
+    let kind = context.resolver.type_of(identifier).map(|kind| kind.name()).or_else(|| match context.resolver.receiver(identifier) {
+        Some(crate::java::types::expr::Receiver::Static(class)) => Some(class),
+        _ => None,
     });
+    let throwable = kind.is_some_and(|name| name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable"));
     name.contains("expected") && !name.contains("actual") && !throwable
 }
 

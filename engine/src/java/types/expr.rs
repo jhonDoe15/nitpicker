@@ -161,6 +161,14 @@ pub enum Binding<'a> {
     Field(Type, &'a ClassInfo, &'a Field),
 }
 
+fn origin(scope: &str) -> &'static str {
+    match scope {
+        "catch_clause" => "catch",
+        "try_with_resources_statement" => "resource",
+        _ => "local",
+    }
+}
+
 pub enum Receiver {
     Value(Type),
     Static(String),
@@ -318,6 +326,12 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn binding(&self, usage: Node, name: &str) -> Option<Binding<'a>> {
+        self.binding_from(usage, name).map(|(binding, _)| binding)
+    }
+
+    /// The binding of a name with where it is declared: `catch`, `resource`, `field`, or `local` for other local
+    /// variables and parameters.
+    pub fn binding_from(&self, usage: Node, name: &str) -> Option<(Binding<'a>, &'static str)> {
         let mut inner = usage;
         let mut scope = crate::engine::source::parent(usage);
         while let Some(node) = scope {
@@ -341,7 +355,7 @@ impl<'a> Resolver<'a> {
                         if let Some((_, _, statement, declarator)) = found {
                             let statement = holder.child(*statement)?;
                             let declarator = statement.child(*declarator)?;
-                            return Some(Binding::Local(typed(statement, Some(declarator))));
+                            return Some((Binding::Local(typed(statement, Some(declarator))), origin(node.kind())));
                         }
                     }
                 }
@@ -349,7 +363,7 @@ impl<'a> Resolver<'a> {
                     for part in children(node).into_iter().filter(|part| part.kind() == "local_variable_declaration") {
                         for declarator in super::super::helpers::declarators(part) {
                             if named(declarator) {
-                                return Some(Binding::Local(typed(part, Some(declarator))));
+                                return Some((Binding::Local(typed(part, Some(declarator))), origin(node.kind())));
                             }
                         }
                     }
@@ -362,14 +376,14 @@ impl<'a> Resolver<'a> {
                         } else {
                             self.declared_type(node, None)
                         };
-                        return Some(Binding::Local(kind));
+                        return Some((Binding::Local(kind), origin(node.kind())));
                     }
                 }
                 "try_with_resources_statement" => {
                     let resources = node.field("resources")?;
                     for resource in children(resources).into_iter().filter(|r| r.kind() == "resource") {
                         if named(resource) && resource.start_byte() < usage.start_byte() {
-                            return Some(Binding::Local(typed(resource, None)));
+                            return Some((Binding::Local(typed(resource, None)), origin(node.kind())));
                         }
                     }
                 }
@@ -390,32 +404,32 @@ impl<'a> Resolver<'a> {
                             }
                             _ => Some(Type::class("java.lang.Throwable")),
                         };
-                        return Some(Binding::Local(caught));
+                        return Some((Binding::Local(caught), origin(node.kind())));
                     }
                 }
                 "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression"
                 | "record_declaration" => {
                     if let Some(parameters) = node.field("parameters") {
                         if parameters.kind() == "identifier" && self.file.text_of(parameters) == name {
-                            return Some(Binding::Local(self.lambda_parameter(node, 0)));
+                            return Some((Binding::Local(self.lambda_parameter(node, 0)), origin(node.kind())));
                         }
                         let mut position = 0;
                         for parameter in children(parameters) {
                             match parameter.kind() {
                                 "identifier" if self.file.text_of(parameter) == name => {
-                                    return Some(Binding::Local(self.lambda_parameter(node, position)));
+                                    return Some((Binding::Local(self.lambda_parameter(node, position)), origin(node.kind())));
                                 }
                                 "formal_parameter" if named(parameter) => {
                                     let inferred = parameter.field("type").is_some_and(|k| self.file.text_of(k) == "var");
                                     let kind = if inferred { self.lambda_parameter(node, position) } else { self.declared_type(parameter, None) };
-                                    return Some(Binding::Local(kind));
+                                    return Some((Binding::Local(kind), origin(node.kind())));
                                 }
                                 "spread_parameter" => {
                                     let declarator = children(parameter).into_iter().find(|c| c.kind() == "variable_declarator");
                                     if declarator.is_some_and(named) {
                                         let mut cursor = parameter.walk();
                                         let element = parameter.named_children(&mut cursor).find_map(|c| self.type_node(c));
-                                        return Some(Binding::Local(element.map(|element| Type::Array(Box::new(element)))));
+                                        return Some((Binding::Local(element.map(|element| Type::Array(Box::new(element)))), origin(node.kind())));
                                     }
                                 }
                                 _ => {}
@@ -428,7 +442,7 @@ impl<'a> Resolver<'a> {
             }
             if let Some(owner) = class_at(self.scope, node, inner) {
                 if let Some((declaring, field)) = self.index.field(&owner, name) {
-                    return Some(Binding::Field(self.own_type(&owner), declaring, field));
+                    return Some((Binding::Field(self.own_type(&owner), declaring, field), "field"));
                 }
             }
             inner = node;
@@ -437,7 +451,7 @@ impl<'a> Resolver<'a> {
         let single = self.scope.static_single.get(name).into_iter().flatten();
         single.chain(&self.scope.static_on_demand).find_map(|owner| {
             let owner = if self.index.has(owner) { owner.clone() } else { self.class_name(usage, owner)? };
-            self.index.field(&owner, name).map(|(declaring, field)| Binding::Field(Type::class(&owner), declaring, field))
+            self.index.field(&owner, name).map(|(declaring, field)| (Binding::Field(Type::class(&owner), declaring, field), "field"))
         })
     }
 
@@ -681,6 +695,57 @@ impl<'a> Resolver<'a> {
             }
         }
         found
+    }
+
+    /// Whether a pattern variable with this name is declared before the usage in a method or class body around it,
+    /// whatever its flow scope: the name may then mean that variable rather than a field.
+    pub fn pattern_named_before(&self, usage: Node, name: &str) -> bool {
+        self.pattern_scopes(usage).iter().any(|listed| listed.iter().any(|(start, known, _)| *start < usage.start_byte() && known == name))
+    }
+
+    /// Whether the name surely means a pattern variable: the usage is in the `then` branch of an `if`, or the right
+    /// of an `&&`, whose condition declares it with a plain `instanceof`, with no class body in between.
+    pub fn surely_pattern(&self, usage: Node, name: &str) -> bool {
+        let declares = |condition: Node| -> bool {
+            let mut pending = vec![condition];
+            while let Some(node) = pending.pop() {
+                match node.kind() {
+                    "parenthesized_expression" => pending.extend(node.named_child(0)),
+                    "binary_expression" if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") => {
+                        pending.extend(node.field("left"));
+                        pending.extend(node.field("right"));
+                    }
+                    "instanceof_expression" => {
+                        if node.field("name").is_some_and(|named| self.file.text_of(named) == name) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            false
+        };
+        let mut inner = usage;
+        let mut at = crate::engine::source::parent(usage);
+        while let Some(node) = at {
+            match node.kind() {
+                "class_body" | "enum_body" | "interface_body" | "record_declaration" => return false,
+                "if_statement" if node.field("consequence").is_some_and(|then| then.id() == inner.id()) => {
+                    if node.field("condition").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                "binary_expression" if node.field("right").is_some_and(|right| right.id() == inner.id()) => {
+                    if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") && node.field("left").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+            inner = node;
+            at = crate::engine::source::parent(node);
+        }
+        false
     }
 
     pub fn pattern_variable(&self, usage: Node, name: &str) -> Option<Type> {
