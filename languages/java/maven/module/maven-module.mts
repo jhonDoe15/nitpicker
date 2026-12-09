@@ -15,7 +15,11 @@ import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import type { Classpaths, MavenModule } from '../typed/maven-values.mts';
+import {
+  MAVEN_REPORT_DIRECTORY,
+  type Classpaths,
+  type MavenModule,
+} from '../typed/maven-values.mts';
 import type { SpotbugsEngineInput } from '../security/spotbugs-engine-plan.mts';
 
 type ModuleOptions = Readonly<Record<string, unknown>>;
@@ -31,7 +35,6 @@ type SourceTask = {
   readonly options: ModuleOptions;
 };
 
-export const MAVEN_REPORT_DIRECTORY = 'target/nitpicker';
 const LINT_URL = textOf(checkoutModuleUrl(new URL('../maven-lint.mjs', import.meta.url)).href);
 const FORMAT_URL = textOf(
   checkoutModuleUrl(new URL('../format/maven-format.mjs', import.meta.url)).href,

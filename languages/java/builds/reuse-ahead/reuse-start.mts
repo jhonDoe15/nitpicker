@@ -2,7 +2,7 @@ import path from 'node:path';
 import { readOptions } from '../../adapters/options/java-read-options.mts';
 import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
-import { MAVEN_REPORT_DIRECTORY } from '../../maven/module/maven-module.mts';
+import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { isProjectRoot, moduleProjectOf } from '../java-modules.mts';
