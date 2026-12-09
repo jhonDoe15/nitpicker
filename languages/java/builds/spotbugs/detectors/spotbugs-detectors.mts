@@ -39,6 +39,7 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
@@ -114,6 +115,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
     'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
   ],
+  ...DROPPED_DETECTORS,
 };
 
 export function omittedDetectorNames(patterns: readonly string[]): string[] {
@@ -121,8 +123,9 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
+  const covered = [...patterns, ...DROPPED_PATTERNS];
   return Object.entries(DETECTORS).filter(([, reported]) =>
-    reported.every((pattern) => patterns.includes(pattern)),
+    reported.every((pattern) => covered.includes(pattern)),
   );
 }
 
@@ -145,11 +148,11 @@ function writtenExclude(reportDir: string, patterns: readonly string[]): string 
 export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
   const omitted = omittedDetectors(patterns);
   const skipped = new Set(omitted.flatMap(([, reported]) => reported));
-  const excluded = patterns.filter((pattern) => !skipped.has(pattern));
+  const excluded = [...patterns, ...DROPPED_PATTERNS].filter((pattern) => !skipped.has(pattern));
   return [
-    ...(omitted.length === 0
-      ? []
-      : ['-omitVisitors', omitted.map(([detector]) => detector).join(',')]),
-    ...(excluded.length === 0 ? [] : ['-exclude', writtenExclude(reportDir, excluded)]),
+    '-omitVisitors',
+    omitted.map(([detector]) => detector).join(','),
+    '-exclude',
+    writtenExclude(reportDir, excluded),
   ];
 }

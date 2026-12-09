@@ -240,7 +240,7 @@ also need a JDK with a `jmods` folder or a readable `lib/modules` for PMD, Error
 | Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, the engine fails, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
 | StructureMetrics | `structure.json` and `classes.json` | the engine fails or declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
 | typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
 | jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
@@ -974,6 +974,27 @@ purpose, and its source is not read. A finding carries the SpotBugs pattern name
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
+
+Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
+instead of rebuilding them. `DROPPED_DETECTORS` (`languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`)
+lists them and they are always omitted: Android (`AndroidSqlInjectionDetector`, `BroadcastDetector`,
+`ExternalFileAccessDetector`, `GeolocationDetector`, `WebViewJavascriptEnabledDetector`,
+`WebViewJavascriptInterfaceDetector`, `WorldWritableDetector`), legacy or niche frameworks and the security manager
+(`AwsQueryInjectionDetector`, `BadlyOverriddenAdapter`, `DangerousPermissionCombination`,
+`EnabledExtensionsInApacheXmlRpcDetector`, `FindPotentialSecurityCheckBasedOnUntrustedSource`,
+`FindVulnerableSecurityCheckMethods`, `GroovyShellDetector`, `LostLoggerDueToWeakReference`,
+`NormalizationAfterValidationDetector`, `OgnlInjectionDetector`, `PebbleDetector`, `PermissionsSuper`,
+`ReflectionIncreaseAccessibility`, `StdXmlTransformDetector`, `XSSRequestWrapperDetector`), and serialization
+declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `DontCatchIllegalMonitorStateException`,
+`DontUseFloatsAsLoopCounters`, `DuplicateBranches`, `FinalizerNullsFields`, `FindEmptySynchronizedBlock`,
+`FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
+`OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
+`UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
+`DROPPED_PATTERNS` (`UUF_UNUSED_FIELD`, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD`) belong to `UnreadFields`, which
+stays: they are filtered out and count as covered when that detector is omitted. Duplicate branches, uncalled
+private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
+`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
+(`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
 
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
