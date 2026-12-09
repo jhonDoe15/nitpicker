@@ -1,4 +1,6 @@
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
 import { runCpd, type Build, type CpdRun } from '../../../test-support/pmd/cpd-engine-inputs.mts';
@@ -15,18 +17,16 @@ const commands: Readonly<Record<Build, string>> = {
 describe.skipIf(!enabled).each(builds)(
   'a %s module whose sources reach a linked folder',
   (build) => {
-    const temporary: string[] = [];
+    const workspace = mkdtempSync(path.join(tmpdir(), 'nitpicker-cpd-inputs-'));
     const off: { run?: CpdRun } = {};
 
     afterAll(() => {
-      for (const directory of temporary) {
-        rmSync(directory, { recursive: true, force: true });
-      }
+      rmSync(workspace, { recursive: true, force: true });
     });
 
     it('finds the clones with PMD CPD when the engine is off', (context) => {
       context.skip(!engineAvailable, NO_ENGINE);
-      off.run = runCpd(build, commands[build], temporary, {
+      off.run = runCpd(build, commands[build], workspace, {
         ...process.env,
         NITPICKER_ENGINE: 'off',
       });
@@ -37,7 +37,7 @@ describe.skipIf(!enabled).each(builds)(
 
     it('finds the same clones on the engine, without starting PMD CPD', (context) => {
       context.skip(!engineAvailable, NO_ENGINE);
-      const on = runCpd(build, commands[build], temporary, process.env);
+      const on = runCpd(build, commands[build], workspace, process.env);
 
       expect(on.logs).toEqual(['the engine wrote this report\n']);
       expect(on.rows).toEqual(off.run?.rows);

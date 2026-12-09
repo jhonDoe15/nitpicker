@@ -26,7 +26,6 @@ export function ruleMessages(report: unknown, rule: string): string[] {
 }
 const SKIPPED = 'errorprone-skipped.txt';
 const TAB_STOP = 8;
-/** javac's position for a tree it made up; the engine writes line 0 for such a row. */
 const NO_POSITION = -1;
 function lineStart(text: string, line: number): number {
   const lines = text.split('\n');

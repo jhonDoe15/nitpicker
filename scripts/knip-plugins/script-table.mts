@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isPlainObject } from '../../shared/values/readers.mts';
+import { isPlainObject, listOf } from '../../shared/values/readers.mts';
 
 type PluginArgsRow = {
   readonly plugin: string;
@@ -164,7 +164,7 @@ function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
   }
   const entries: Iterable<[unknown, unknown]> = map;
   return [...entries].map(([binary, value]) => {
-    const [plugin, args]: unknown[] = Array.isArray(value) ? value : [];
+    const [plugin, args] = listOf(value);
     if (typeof binary !== 'string' || typeof plugin !== 'string' || !isPlainObject(args)) {
       throw new Error(`knip has a malformed script args entry for ${String(binary)}`);
     }
@@ -174,9 +174,13 @@ function pluginArgsEntries(loaded: unknown): [string, string, KnipArgs][] {
 
 async function sourceDigests(distDir: string): Promise<Record<string, string>> {
   const digests = await Promise.all(
-    SOURCES.map(async (file) => [file, digest(await readFile(knipFile(distDir, file), 'utf8'))]),
+    SOURCES.map(async (file) => digest(await readFile(knipFile(distDir, file), 'utf8'))),
   );
-  return Object.fromEntries(digests);
+  const table: Record<string, string> = {};
+  for (const [index, file] of SOURCES.entries()) {
+    table[file] = digests[index] ?? '';
+  }
+  return table;
 }
 
 export async function scriptTable(): Promise<ScriptTable> {

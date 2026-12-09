@@ -13,7 +13,7 @@ const NULL_LITERAL = [
 const MODULE_AUGMENTATION =
   ":matches(TSModuleDeclaration[declare=true][id.type='Literal'], TSModuleDeclaration[declare=true][kind='global'])";
 
-export const SYNTAX_BAN_SELECTORS: ReadonlyMap<string, string> = new Map([
+const SYNTAX_BAN_SELECTORS: ReadonlyMap<string, string> = new Map([
   ['CallExpression[callee.property.name=/^(then|catch|finally)$/]', 'promise-chain'],
   [
     `ExportDefaultDeclaration:not(${MODULE_AUGMENTATION} ExportDefaultDeclaration)`,

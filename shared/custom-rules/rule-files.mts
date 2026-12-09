@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { appendAll } from '../lists/lists.mts';
+import { containedPath } from '../paths/contained-path.mts';
 
 export const RULES_FOLDER = '.nitpicker/rules';
 
@@ -34,12 +36,10 @@ export function customRuleSources(
 }
 
 function inside(root: string, relative: string): string {
-  const base = path.resolve(root);
-  const full = path.resolve(base, relative);
-  if (full !== base && !full.startsWith(base + path.sep)) {
-    throw new Error(`${relative} is outside the project ${root}`);
-  }
-  return full;
+  return containedPath(path.resolve(root), relative, {
+    includeRoot: true,
+    outside: (name) => `${name} is outside the project ${root}`,
+  });
 }
 
 function skipped(name: string): boolean {
@@ -69,8 +69,8 @@ function filesUnder(root: string, relative: string): string[] {
   const pending = [relative];
   for (const folder of pending) {
     const listing = listed(root, folder);
-    pending.push(...listing.folders);
-    files.push(...listing.files);
+    appendAll(pending, listing.folders);
+    appendAll(files, listing.files);
   }
   return files;
 }
@@ -83,7 +83,6 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
-/** A hash of the rule files' paths and contents, so a changed rule changes the policy. */
 function customRulesDigest(projectRoot: string, sources: readonly string[]): string {
   const hash = createHash('sha256');
   for (const file of customRuleFiles(projectRoot, sources)) {
