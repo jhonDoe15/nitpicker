@@ -127,6 +127,10 @@ function takeLiveJob(state: State): Job | undefined {
   return job;
 }
 
+function enqueue(state: State, job: Job): void {
+  state.queue = [...state.queue, job];
+}
+
 function limitTimer(served: Served): NodeJS.Timeout {
   const timer = setTimeout(() => {
     const limit = `the typed checks took longer than ${String(served.limitMs / 1000)} seconds`;
@@ -172,7 +176,7 @@ export function accept(served: Served, socket: Socket): void {
       return;
     }
     socket.removeAllListeners('data');
-    served.state.queue = [...served.state.queue, { socket, line: received.slice(0, end) }];
+    enqueue(served.state, { socket, line: received.slice(0, end) });
     next(served);
   });
 }
