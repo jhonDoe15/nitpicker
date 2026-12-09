@@ -49,7 +49,13 @@ const UNCOMPILED = new Set(['package-info.java', 'module-info.java']);
 
 type SourceNames = Map<string, ReadonlySet<string>>;
 
-function compiledFrom(root: string, file: string, classes: string, named: SourceNames): boolean {
+type SourceFile = { readonly root: string; readonly file: string };
+
+type ClassLookup = { readonly classes: string; readonly named: SourceNames };
+
+type ReadSource = { readonly name?: string };
+
+function compiledFrom({ root, file }: SourceFile, { classes, named }: ClassLookup): boolean {
   const relative = path.relative(root, file);
   if (UNCOMPILED.has(path.basename(relative))) {
     return true;
@@ -64,11 +70,12 @@ function compiledFrom(root: string, file: string, classes: string, named: Source
   );
 }
 
-function sourceFileAt(file: string): string | undefined {
+function sourceFileAt(file: string): ReadSource {
   try {
-    return sourceFileOf(readFileSync(file));
+    const name = sourceFileOf(readFileSync(file));
+    return name === undefined ? {} : { name };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -81,7 +88,7 @@ function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<strin
     existsSync(directory)
       ? readdirSync(directory)
           .filter((name) => name.endsWith('.class'))
-          .map((name) => sourceFileAt(path.join(directory, name)))
+          .flatMap((name) => sourceFileAt(path.join(directory, name)).name ?? [])
       : [],
   );
   named.set(directory, names);
@@ -135,9 +142,8 @@ export function spotbugsEnginePlan({
     path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT),
   ].filter((root) => existsSync(root));
   const named: SourceNames = new Map();
-  const compiled = sources.every(({ root, file }) =>
-    compiledFrom(root, file, module.outputDirectory, named),
-  );
+  const lookup = { classes: module.outputDirectory, named };
+  const compiled = sources.every((source) => compiledFrom(source, lookup));
   const declaredProcessors =
     compiler.proc !== 'none' &&
     compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument));

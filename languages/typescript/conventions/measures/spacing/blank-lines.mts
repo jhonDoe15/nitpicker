@@ -1,10 +1,11 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import type { blankLineVotes as BlankLineVotes } from './blank-line-votes.mts';
 
 const PADDED = 'padded';
 const COMPACT = 'compact';
 
-const blankLineVotes = lazyMeasure(
+const blankLineVotes: typeof BlankLineVotes = lazyMeasure(
   checkoutModuleUrl(new URL('blank-line-votes.mjs', import.meta.url)),
   'blankLineVotes',
 );

@@ -225,3 +225,7 @@ export function blockTail(statement: TSESTree.Node): TSESTree.Node | undefined {
     link.type === AST_NODE_TYPES.BlockStatement ? link.body.at(-1) : undefined,
   ).at(-1);
 }
+
+export function isImport(statement: TSESTree.Node): boolean {
+  return statement.type === AST_NODE_TYPES.ImportDeclaration;
+}

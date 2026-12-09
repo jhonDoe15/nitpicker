@@ -131,8 +131,8 @@ const VOLATILE = row(
 );
 const BRACES = row('ControlStatementBraces', 21, 20, 'braces please.');
 const CRASHED = `rule-crashed App.java undefined PMD's SupXBad crashed on 1 file and did not check it: App.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.`;
-function println(line: number, column: number): string {
-  return row('NoPrintln', line, column, 'no println.');
+function println(line: number, column: number, file?: string): string {
+  return row('NoPrintln', line, column, 'no println.', file);
 }
 const PRINTLNS = [println(20, 31), println(22, 9), println(27, 9)];
 const ANSWERED = [VOLATILE, BRACES, ...PRINTLNS, CRASHED].sort();
@@ -145,6 +145,6 @@ export const PROJECT_ROWS: Readonly<Record<Variant, readonly string[]>> = {
   unparsed: [
     ...ANSWERED,
     row('NoFor', 6, 9, 'no for.', 'Broken.java'),
-    row('NoPrintln', 7, 13, 'no println.', 'Broken.java'),
+    println(7, 13, 'Broken.java'),
   ].sort(),
 };

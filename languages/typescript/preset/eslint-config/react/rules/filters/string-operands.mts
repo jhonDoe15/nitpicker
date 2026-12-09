@@ -36,12 +36,10 @@ function isStringPart(type: TypeScript.Type): boolean {
 }
 
 function rendersNothingVisible(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {
-  return everyResolvedPart(
-    checker,
-    type,
-    (part) => (part.isUnion() ? part.types : undefined),
-    isStringPart,
-  );
+  return everyResolvedPart(checker, type, {
+    split: (part) => (part.isUnion() ? part.types : undefined),
+    accepts: isStringPart,
+  });
 }
 
 function isStringOperand(context: Rule.RuleContext, node: unknown): boolean {

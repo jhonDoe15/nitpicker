@@ -33,6 +33,7 @@
         ".pre-commit-hooks.yaml",
         "scripts/errorprone-skip/skip-compare.mts",
         "scripts/gen-overlap-probe.mts",
+        "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/rule-cost/**",
         "scripts/shard-weights/**",
@@ -112,6 +113,26 @@
         "import(new URL('extract/resolve/resolve.mjs', CRUISER).href)"
       ],
       "reason": "Loads resolve modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-modules/module-walk.test.mts",
+      "kind": "package",
+      "calls": ["import(new URL(relative, CRUISER).href)"],
+      "reason": "Loads modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-rules/analyze-modules.test.mts",
+      "kind": "package",
+      "calls": ["import(new URL(relative, CRUISER).href)"],
+      "reason": "Loads modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-sources/gather-sources.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('../extract/gather-initial-sources.mjs', import.meta.resolve('dependency-cruiser')).href )"
+      ],
+      "reason": "Loads the source gathering module of the installed dependency-cruiser package."
     },
     {
       "file": "languages/typescript/adapters/eslint-wrapper.config.mts",
@@ -515,6 +536,18 @@
         "import(other)"
       ],
       "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "scripts/knip-plugins/plugin-table.mts",
+      "kind": "package",
+      "calls": ["import(pluginsModule)"],
+      "reason": "Loads the plugin index of the installed knip package."
+    },
+    {
+      "file": "scripts/knip-plugins/script-table.mts",
+      "kind": "package",
+      "calls": ["import(pluginsModule)"],
+      "reason": "Loads the plugin index of the installed knip package."
     },
     {
       "file": "scripts/reference/gen-rules.mjs",

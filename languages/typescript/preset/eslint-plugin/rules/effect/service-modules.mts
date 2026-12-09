@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.jsx'];
@@ -18,13 +18,10 @@ function candidates(importer: string, specifier: string): string[] {
 
 export function moduleText(importer: string, specifier: string): string | undefined {
   const found = candidates(importer, specifier).find(
-    (file) => existsSync(file) && !file.endsWith(path.sep) && path.extname(file) !== '',
+    (file) =>
+      path.extname(file) !== '' && statSync(file, { throwIfNoEntry: false })?.isFile() === true,
   );
-  try {
-    return found === undefined ? undefined : readFileSync(found, 'utf8');
-  } catch {
-    return undefined;
-  }
+  return found === undefined ? undefined : readFileSync(found, 'utf8');
 }
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;

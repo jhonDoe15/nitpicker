@@ -33,12 +33,10 @@ function isTyped(services: GuardContext['sourceCode']['parserServices']): servic
 }
 
 function everyPart(checker: TypeScript.TypeChecker, type: TypeScript.Type, flags: number): boolean {
-  return everyResolvedPart(
-    checker,
-    type,
-    (part) => (part.isUnionOrIntersection() ? part.types : undefined),
-    (part) => (part.flags & flags) !== 0,
-  );
+  return everyResolvedPart(checker, type, {
+    split: (part) => (part.isUnionOrIntersection() ? part.types : undefined),
+    accepts: (part) => (part.flags & flags) !== 0,
+  });
 }
 
 function searchedCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {

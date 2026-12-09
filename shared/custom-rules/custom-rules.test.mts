@@ -1,23 +1,20 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { customRuleFiles, customRuleSources, customRulesFact } from './rule-files.mts';
 import { validateCustomRules } from './settings.mts';
 
-const roots: string[] = [];
+const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
 
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
+afterAll(() => {
+  rmSync(parent, { recursive: true, force: true });
 });
 
 function project(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
-  roots.push(root);
+  const root = mkdtempSync(path.join(parent, 'project-'));
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   }
   return root;
@@ -70,17 +67,23 @@ describe('custom rule files of a project', () => {
   });
 
   it('takes customRules as rule files or folders inside the project, for TypeScript and JavaScript', () => {
-    expect(() => validateCustomRules(['rules'], 'customRules', undefined)).not.toThrow();
-    expect(() => validateCustomRules(['rules'], 'customRules', 'javascript')).not.toThrow();
-    expect(() => validateCustomRules([], 'customRules', 'typescript')).toThrow('non-empty array');
-    expect(() => validateCustomRules('rules', 'customRules', 'typescript')).toThrow(
-      'non-empty array',
-    );
-    expect(() => validateCustomRules(['../rules'], 'customRules', 'typescript')).toThrow(
-      'path inside the project',
-    );
-    expect(() => validateCustomRules(['rules'], 'customRules', 'java')).toThrow(
-      'typescript and javascript presets only',
-    );
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', undefined);
+    }).not.toThrow();
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', 'javascript');
+    }).not.toThrow();
+    expect(() => {
+      validateCustomRules([], 'customRules', 'typescript');
+    }).toThrow('non-empty array');
+    expect(() => {
+      validateCustomRules('rules', 'customRules', 'typescript');
+    }).toThrow('non-empty array');
+    expect(() => {
+      validateCustomRules(['../rules'], 'customRules', 'typescript');
+    }).toThrow('path inside the project');
+    expect(() => {
+      validateCustomRules(['rules'], 'customRules', 'java');
+    }).toThrow('typescript and javascript presets only');
   });
 });
