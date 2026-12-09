@@ -1,6 +1,8 @@
 use super::caught_variables::{declared, reference_ranges, references_catch};
 use super::wrapper_options::{Wrapper, argument, matching_wrapper, wrappers};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::edits::{adding_property, appending_argument, is_plain_object, key_name};
+use crate::typescript::rules::support::fixes::{Edit, Fixes};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -64,6 +66,29 @@ fn is_thrown(scopes: &Scopes, node: Node) -> bool {
     parent.is("VariableDeclarator") && parent.node("init") == Some(node) && is_thrown_local(scopes, parent)
 }
 
+/// `causeFix`: `{ cause: error }` added as the wrapper's options, when the catch binds a plain name.
+fn cause_fix(context: &Context, scopes: &Scopes, wrapper: &Wrapper, node: Node, handler: Node) -> Option<Edit> {
+    let param = handler.node("param").filter(|param| param.is("Identifier"))?;
+    let index = wrapper.options_index?;
+    let arguments = node.list("arguments");
+    if arguments.iter().flatten().any(|argument| argument.is("SpreadElement")) {
+        return None;
+    }
+    let name = param.name()?;
+    let bound = declared(scopes, param, handler);
+    if !scopes.variable_by_name(&name, node.start()).is_some_and(|symbol| bound.contains(&symbol)) {
+        return None;
+    }
+    let cause = format!("cause: {name}");
+    let Some(options) = argument(node, index) else {
+        return if arguments.len() == index { appending_argument(context, node, &format!("{{ {cause} }}")) } else { None };
+    };
+    if !is_plain_object(Some(options)) || options.nodes("properties").into_iter().any(|property| key_name(property).as_deref() == Some("cause")) {
+        return None;
+    }
+    adding_property(context, options, &cause)
+}
+
 /// The caught reference ranges of each catch clause (by start), collected once however many wrappers it holds.
 type CaughtRanges = HashMap<u32, Vec<(u32, u32)>>;
 
@@ -90,10 +115,11 @@ pub fn check(context: &mut Context) {
         let Some(wrapper) = matching_wrapper(&configured, node) else { continue };
         let Some(handler) = node.ancestors().find(|ancestor| ancestor.is("CatchClause")) else { continue };
         if let Some(message) = cause_report(scopes, &wrapper, node, handler, &mut cache) {
-            found.push((node.start(), node.end(), message));
+            let fix = if message.starts_with(LOST_CAUSE) { cause_fix(context, scopes, &wrapper, node, handler) } else { None };
+            found.push((node.start(), node.end(), message, Fixes::fix(fix.into_iter().collect())));
         }
     }
-    for (start, end, message) in found {
-        context.report_range(RULE, start, Some(end), message);
+    for (start, end, message, fixes) in found {
+        context.report_fixing(RULE, (start, Some(end)), message, &fixes);
     }
 }

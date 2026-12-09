@@ -7,7 +7,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "no-comments";
+const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,no-comments,no-disabled-tls-verification,preserve-error-cause,require-http-timeout,structured-catch-logging";
 const SETTINGS: &str = "no-comments.validation=zod";
 
 fn trimmed(mut row: Row) -> Row {

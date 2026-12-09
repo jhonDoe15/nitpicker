@@ -2,6 +2,8 @@
 //! (UTF-16 units, a byte order mark dropped). A rule gives byte ranges of the file; `resolve` merges them the way
 //! ESLint merges the fixes of one report, so the row the engine writes is the `fix` ESLint would print.
 
+pub mod edits;
+
 /// A replacement of the bytes `start..end` of the file by `text`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Edit {
