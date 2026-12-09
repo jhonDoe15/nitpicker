@@ -207,6 +207,15 @@ impl<'a, 's> Scopes<'a, 's> {
         })
     }
 
+    /// The variable an identifier reads or writes, when it is a reference: not a declared name, a property name or a
+    /// name no scope binds.
+    pub fn referenced(&self, identifier: Node) -> Option<SymbolId> {
+        match self.uses.get(&identifier.start()) {
+            Some(Use::Reference(reference)) => self.semantic.scoping().get_reference(*reference).symbol_id(),
+            _ => None,
+        }
+    }
+
     /// The variable a name has in the scope at an offset, as `scope.set` looked up along the chain.
     pub fn variable_by_name(&self, name: &str, offset: u32) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();

@@ -1,0 +1,12 @@
+id: lodash-named-imports
+language: javascript
+message: 'Import the lodash function you use by name, so the bundle keeps only that one.'
+match:
+  kind: Identifier
+  imports: { module: lodash, name: default }
+examples:
+  invalid:
+    - "import _ from 'lodash';\nexport const unique = /*^*/_.uniq([1, 1, 2]);"
+  valid:
+    - "import { uniq } from 'lodash';\nexport const unique = uniq([1, 1, 2]);"
+    - "const _ = { uniq: (list) => list };\nexport const unique = _.uniq([1, 1, 2]);"

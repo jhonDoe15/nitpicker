@@ -2,12 +2,14 @@
 use super::pattern::{Compare, Env};
 use super::{Compiled, M, Stop};
 use crate::custom::matcher::Relation;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
 
 pub struct Eval<'r, 't> {
     pub rule: &'r Compiled,
     pub text: &'t str,
     pub siblings: &'t Siblings,
+    pub scopes: &'t Scopes<'t, 't>,
 }
 
 /// The children of each parent asked about, in source order, kept for the file.
@@ -89,6 +91,7 @@ impl<'r> Eval<'r, '_> {
                 !found
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
+            M::Imports(module, name) => super::imports::matches(self.scopes, node, module, name.as_deref()),
             M::Relation(relation, inner, stop, field) => self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env),
         };
         if !found {

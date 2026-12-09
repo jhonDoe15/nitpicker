@@ -123,6 +123,42 @@ outside it is a problem when the rule is read, since there is no PMD to hand the
 the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
 file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
 
+### Tree printer and cookbook
+
+`nitpicker-engine tree [--language typescript|javascript|java] <file>` (`src/custom/printer.rs`) prints the tree
+custom rules match against, one node per line indented by depth: the field it sits in (`callee: `, `arguments[0]: `),
+its kind, where it starts (line:column, UTF-16 columns from 1, as findings give them), its scalar fields (ESTree) or
+the attributes a Java pattern compares (PMD 7), and the text of a node with no child nodes. The language comes from
+the extension when `--language` is left out. `docs/custom-rules.md` is the rule author's guide, and
+`docs/custom-rules/cookbook/` holds ten rules whose examples `tests/custom_rule_cookbook.rs` runs.
+
+### Examples: `test-rules`
+
+`nitpicker-engine test-rules <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
+`invalid` snippet must give a finding of the rule, at each `/*^*/` marker when it has any (the marker stands just
+before the code the finding starts at), and every `valid` snippet none. Each snippet becomes a file of the rule's
+language (`.ts`, or `.tsx` when it needs JSX; `.js`; `.java`) run through the same pass as a project's files, with
+the rule's `files` globs left out. A Java snippet is read as a whole file when it is only declarations, else as
+class members, else as a method body. It prints one line per failing example, `<rule file>: <id>: invalid example
+2: gives no finding` (examples count from 1), and exits 1 when there is one; a rule file with a problem prints the
+problems as `check-rules` does and exits 2. nitpicker's `custom-rules` analyzer runs it after `check-rules`, so a
+rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`.
+
+### Semantic matchers
+
+`imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or
+a call, `new` or tagged template of one, that the file's scopes resolve to an import of `module`: a default import
+is `name: default`, a namespace import or `import x = require(...)` is `name: *`, and `name` left out takes any.
+Renamed imports, namespace members and `const` aliases (up to four in a row) are followed; a parameter, a local or
+a global with the same name does not match, and neither does the name in the import itself or a shorthand
+property's key. The module is compared as written, so `./db` and `./db.ts` differ. `src/custom/typescript/imports.rs`.
+
+`type: <class>`, `subtypeOf: <class>` and `annotated: <annotation>` (Java) use the type resolver the XPath rules
+use: `type` is PMD's `typeIsExactly`, `subtypeOf` is `typeIs` (the class, or one that extends or implements it),
+and `annotated` is `hasAnnotation`, all by fully qualified name (`java.util.Map$Entry` and `java.util.Map.Entry`
+both work). A class neither on the classpath nor in the sources resolves by its import. TypeScript and JavaScript
+rules refuse `type` and `subtypeOf`: custom rules run in the untyped pass, without the compiler's types.
+
 ## What runs on the engine, per tool
 
 With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps

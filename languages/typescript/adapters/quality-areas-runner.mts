@@ -24,7 +24,7 @@ function areaResult(options: QualityAreaOptions): AreaResult | Promise<AreaResul
   if (runner === undefined) {
     throw new Error(`Unsupported quality area: ${options.kind}`);
   }
-  if (options.kind !== 'policy-tests') {
+  if (options.kind !== 'policy-tests' && options.kind !== 'custom-rules') {
     const layout = readLayout();
     const files = layout.projectCodeFiles(options.projectRoot);
     if (files.length === 0) {

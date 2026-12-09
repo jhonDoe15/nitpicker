@@ -24,6 +24,8 @@ pub enum M {
     Any(Vec<M>),
     Not(Box<M>),
     Ref(usize),
+    Type(String, bool),
+    Annotated(String),
 }
 
 pub enum Stop {
@@ -92,6 +94,9 @@ fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
         Matcher::Any(list) => M::Any(list.iter().map(|inner| convert(inner, names, queries)).collect()),
         Matcher::Not(inner) => M::Not(Box::new(convert(inner, names, queries))),
         Matcher::Ref(name) => M::Ref(names.iter().position(|defined| defined == name).expect("checked when the rule was read")),
+        Matcher::Type { name, exact } => M::Type(name.clone(), *exact),
+        Matcher::Annotated(name) => M::Annotated(name.clone()),
+        Matcher::Imports { .. } => unreachable!("refused for Java when the rule was read"),
     }
 }
 

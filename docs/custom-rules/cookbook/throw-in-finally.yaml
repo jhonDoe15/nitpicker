@@ -1,0 +1,10 @@
+id: throw-in-finally
+language: java
+message: 'A throw in a finally block hides the exception the try block threw.'
+match:
+  xpath: //FinallyClause[descendant::ThrowStatement]
+examples:
+  invalid:
+    - 'try { run(); } /*^*/finally { throw new IllegalStateException(); }'
+  valid:
+    - 'try { run(); } finally { close(); }'

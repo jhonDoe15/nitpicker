@@ -1,0 +1,7 @@
+id: transactional-private
+language: java
+message: "transactional private method"
+match:
+  kind: MethodDeclaration
+  annotated: org.springframework.transaction.annotation.Transactional
+  regex: "^[^{]*\\bprivate\\b"

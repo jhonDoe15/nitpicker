@@ -1,0 +1,6 @@
+id: axios-default
+language: typescript
+message: "uses the axios default export"
+match:
+  kind: Identifier
+  imports: { module: axios, name: default }

@@ -1,0 +1,10 @@
+id: date-type
+language: java
+message: "java.util.Date"
+match:
+  kind: ConstructorCall
+  type: java.util.Date
+examples:
+  invalid:
+    - "Object d = new java.util.Date();"
+    - "class Date {} Object d = new Date();"

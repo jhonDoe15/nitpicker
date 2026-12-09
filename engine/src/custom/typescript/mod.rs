@@ -1,6 +1,7 @@
 //! Custom rules for TypeScript and JavaScript, run in the `typescript-lint` file pass on the ESTree view the ported
 //! rules share: compiled once, indexed by the kind of node each rule can match, and walked once per file.
 mod eval;
+mod imports;
 mod pattern;
 
 use super::language::Language;
@@ -21,6 +22,7 @@ pub enum M {
     Any(Vec<M>),
     Not(Box<M>),
     Ref(usize),
+    Imports(String, Option<String>),
 }
 
 pub enum Stop {
@@ -59,7 +61,8 @@ fn convert(matcher: Matcher, names: &[String], typed: bool) -> M {
             let (view, root) = super::language::typescript::compile(&pattern.source, typed).expect("checked when the rule was read");
             M::Pattern(view, root)
         }
-        Matcher::XPath(_) => unreachable!("refused for TypeScript when the rule was read"),
+        Matcher::Imports { module, name } => M::Imports(module, name),
+        Matcher::XPath(_) | Matcher::Type { .. } | Matcher::Annotated(_) => unreachable!("refused for TypeScript when the rule was read"),
         Matcher::Relation(relation, related) => {
             let related = *related;
             let stop = match related.stop {
@@ -147,8 +150,8 @@ pub fn wanted(path: &str, display: &str) -> bool {
 }
 
 /// Runs every custom rule that applies to the file, in one walk over its nodes.
-pub fn run(context: &mut Context, view: &View) {
-    let Some(active) = ACTIVE.get() else { return };
+pub fn run(context: &mut Context) {
+    let (Some(active), Some((view, scopes))) = (ACTIVE.get(), context.estree) else { return };
     let file = file(context.file.path, context.display());
     let on: Vec<bool> = active.rules.iter().map(|rule| applies(rule, &file)).collect();
     if !on.contains(&true) {
@@ -161,7 +164,7 @@ pub fn run(context: &mut Context, view: &View) {
         for &index in indexed.iter().chain(&active.anywhere).filter(|index| on[**index]) {
             let rule = &active.rules[index];
             let started = active.stats.as_ref().map(|_| std::time::Instant::now());
-            let found = eval::Eval { rule, text, siblings: &siblings }.report(node);
+            let found = eval::Eval { rule, text, siblings: &siblings, scopes }.report(node);
             if let (Some(stats), Some(started)) = (&active.stats, started) {
                 stats[index].0.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 stats[index].1.fetch_add(u64::from(found.is_some()), Ordering::Relaxed);

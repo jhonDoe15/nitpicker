@@ -1,0 +1,6 @@
+id: list-subtype
+language: java
+message: "a list"
+match:
+  kind: ConstructorCall
+  subtypeOf: java.util.List

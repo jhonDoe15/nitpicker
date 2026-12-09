@@ -9,8 +9,12 @@ export const CUSTOM_PREFIX = 'custom/';
 const IDENTITY_HASH_LENGTH = 16;
 const LINE_BREAKS = /\r\n|\r|\n/u;
 
+/** The note for a file the custom rules did not read, or that one rule could not run on. */
+export const FILE_NOT_READ_RULE = 'custom-rules/file-not-read';
+const UNREAD_RULES = new Set(['!parse', '!types']);
+
 function reportedText(lines: readonly string[], row: EngineFinding): string {
-  const end = row.end ?? { line: row.line, column: row.column };
+  const end = row.end ?? { line: row.line, column: (lines[row.line - 1] ?? '').length + 1 };
   if (end.line === row.line) {
     return (lines[row.line - 1] ?? '').slice(row.column - 1, end.column - 1);
   }
@@ -60,7 +64,34 @@ function occurrences(): (row: EngineFinding, identity: string) => string {
   };
 }
 
-/** The engine's rows as findings of the analyzer: one per row of a known rule, `warning` rules report-only. */
+function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefined {
+  const rule = row.rule.startsWith(`!${CUSTOM_PREFIX}`) ? row.rule.slice(1) : undefined;
+  if (rule === undefined && !UNREAD_RULES.has(row.rule)) {
+    return undefined;
+  }
+  const what =
+    rule === undefined
+      ? 'The custom rules did not run on this file'
+      : `${rule} did not run on this file`;
+  return {
+    tool: analyzerName,
+    rule: FILE_NOT_READ_RULE,
+    path: row.file,
+    identity: `${FILE_NOT_READ_RULE}:${rule ?? 'all'}`,
+    message: `${what} (${row.message}); the other files were checked.`,
+    classification: 'descriptive',
+  };
+}
+
+function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): Finding[] {
+  const notes = rows.flatMap((row) => unreadNote(analyzerName, row) ?? []);
+  return [...new Map(notes.map((note) => [`${note.path}\n${note.identity}`, note])).values()];
+}
+
+/**
+ * The engine's rows as findings of the analyzer: one per row of a known rule, `warning` rules report-only, and a
+ * report-only note per file a rule could not read.
+ */
 export function customFindings(
   analyzerName: string,
   {
@@ -72,7 +103,7 @@ export function customFindings(
   const byId = new Map(rules.map((rule) => [`${CUSTOM_PREFIX}${rule.id}`, rule]));
   const linesOf = fileLines(root);
   const occurrence = occurrences();
-  return [...rows].sort(byPosition).flatMap((row) => {
+  const found = [...rows].sort(byPosition).flatMap((row) => {
     const rule = byId.get(row.rule);
     if (rule === undefined) {
       return [];
@@ -92,4 +123,5 @@ export function customFindings(
     };
     return rule.labels.length === 0 ? [finding] : [{ ...finding, labels: [...rule.labels] }];
   });
+  return [...found, ...unreadNotes(analyzerName, rows)];
 }

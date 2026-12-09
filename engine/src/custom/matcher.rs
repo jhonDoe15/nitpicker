@@ -3,6 +3,8 @@
 use super::language::Language;
 use super::tree::{At, Item, Value};
 
+pub mod metavariables;
+
 #[derive(Debug)]
 pub enum Matcher {
     Kind(String),
@@ -14,6 +16,13 @@ pub enum Matcher {
     Any(Vec<Matcher>),
     Not(Box<Matcher>),
     Ref(String),
+    /// The node is a name, a member or a call of one that resolves to an import of `module`; `name` is the
+    /// exported name, `default`, or `*` for the module namespace, and any name when left out.
+    Imports { module: String, name: Option<String> },
+    /// The node's static type: that class exactly, or that class or one that extends or implements it.
+    Type { name: String, exact: bool },
+    /// A declaration annotated with that annotation type, by its resolved name.
+    Annotated(String),
 }
 
 #[derive(Debug)]
@@ -48,7 +57,7 @@ pub enum Stop {
     At(Box<Matcher>),
 }
 
-pub const KEYS: &str = "kind, regex, pattern, inside, has, precedes, follows, all, any, not, ref or xpath";
+pub const KEYS: &str = "kind, regex, pattern, inside, has, precedes, follows, all, any, not, ref, imports, type, subtypeOf, annotated or xpath";
 
 /// Reads matchers for one rule, keeping every problem it meets.
 pub struct Reader<'r> {
@@ -142,6 +151,20 @@ impl Reader<'_> {
                 }
             }
             "xpath" => self.problem(at, "`xpath` is for java rules only".into()),
+            "imports" if self.language != Language::Java => self.imports(item),
+            "imports" => self.problem(at, "`imports` is for typescript and javascript rules; a java rule matches the class with `type`".into()),
+            "type" | "subtypeOf" | "annotated" if self.language == Language::Java => {
+                let name = self.text(key, item)?;
+                if !qualified(name) {
+                    return self.problem(item.at, format!("`{key}` is a fully qualified name like `java.util.Date`, not `{name}`"));
+                }
+                Some(match key {
+                    "annotated" => Matcher::Annotated(name.replace('$', ".")),
+                    _ => Matcher::Type { name: name.replace('$', "."), exact: key == "type" },
+                })
+            }
+            "type" | "subtypeOf" => self.problem(at, format!("`{key}` is for java rules only: custom typescript and javascript rules run without the compiler's types")),
+            "annotated" => self.problem(at, "`annotated` is for java rules only".into()),
             "ref" => {
                 let name = self.text(key, item)?;
                 if self.defined.iter().any(|defined| defined == name) {
@@ -166,6 +189,37 @@ impl Reader<'_> {
                 Some(relation) => self.related(relation, item, self.owner(siblings).as_deref()).map(|related| Matcher::Relation(relation, Box::new(related))),
                 None => self.problem(at, format!("unknown matcher key `{key}`; use {KEYS}")),
             },
+        }
+    }
+
+    fn filled(&mut self, key: &str, item: &Item) -> Option<String> {
+        match self.text(key, item)? {
+            text if text.trim().is_empty() => self.problem(item.at, format!("`{key}` is empty")),
+            text => Some(text.to_string()),
+        }
+    }
+
+    fn imports(&mut self, item: &Item) -> Option<Matcher> {
+        let Value::Map(entries) = &item.value else {
+            return self.problem(item.at, format!("`imports` is a map with `module` and an optional `name`, not {}", item.describe()));
+        };
+        let mut broken = false;
+        for (key, at, _) in entries.iter().filter(|(key, _, _)| key != "module" && key != "name") {
+            broken = true;
+            self.problem::<()>(*at, format!("unknown key `{key}` in `imports`; use module, name"));
+        }
+        let value = |key: &str| entries.iter().find(|(name, _, _)| name == key).map(|(_, _, value)| value);
+        let module = match value("module") {
+            Some(item) => self.filled("module", item),
+            None => self.problem(item.at, "`imports` needs `module`, the module specifier as the import writes it".into()),
+        };
+        let name = match value("name") {
+            Some(item) => self.filled("name", item).map(Some),
+            None => Some(None),
+        };
+        match (module, name) {
+            (Some(module), Some(name)) if !broken => Some(Matcher::Imports { module, name }),
+            _ => None,
         }
     }
 
@@ -220,43 +274,13 @@ impl Reader<'_> {
     }
 }
 
-pub fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+/// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.
+fn qualified(name: &str) -> bool {
+    let part = |part: &str| part.starts_with(|first: char| first.is_alphabetic() || first == '_') && part.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$');
+    const PRIMITIVES: &[&str] = &["boolean", "byte", "char", "short", "int", "long", "float", "double", "void"];
+    (name.contains('.') || PRIMITIVES.contains(&name)) && name.split('.').all(part)
 }
 
-/// Metavariables: `$NAME` stands for one node, `$$$NAME` for any number of them, `$_` and `$$$_` for nodes that
-/// are not kept.
-pub mod metavariables {
-    use std::sync::LazyLock;
-
-    static NAMED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"\$(?:\$\$)?([A-Z_][A-Z0-9_]*)").expect("regex"));
-
-    pub fn pattern() -> &'static regex::Regex {
-        &NAMED
-    }
-
-    /// The names a snippet captures, without the `$` signs, in order of first use.
-    pub fn captured(snippet: &str) -> Vec<String> {
-        let mut names: Vec<String> = Vec::new();
-        for found in NAMED.captures_iter(snippet) {
-            let name = &found[1];
-            if name != "_" && !names.iter().any(|seen| seen == name) {
-                names.push(name.to_string());
-            }
-        }
-        names
-    }
-
-    /// The metavariables a text uses, with the byte offset of each.
-    pub fn used(text: &str) -> Vec<(usize, String)> {
-        NAMED.captures_iter(text).filter(|found| &found[1] != "_").map(|found| (found.get(0).map_or(0, |all| all.start()), found[1].to_string())).collect()
-    }
-
-    /// The name in a `where` key or a `report` value, written `$NAME`.
-    pub fn name(written: &str) -> Option<&str> {
-        let name = written.strip_prefix("$$$").or_else(|| written.strip_prefix('$'))?;
-        let valid = name.starts_with(|first: char| first.is_ascii_uppercase() || first == '_')
-            && name.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
-        (valid && name != "_").then_some(name)
-    }
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
