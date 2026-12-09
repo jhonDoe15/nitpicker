@@ -270,6 +270,159 @@
   60
  ],
  [
+  "no-recursive-walk-per-visited-node/acorn-simple.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  128,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  138
+ ],
+ [
+  "no-recursive-walk-per-visited-node/acorn-simple.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  80,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  90
+ ],
+ [
+  "no-recursive-walk-per-visited-node/arrow-helper.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  5,
+  47,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  5,
+  57
+ ],
+ [
+  "no-recursive-walk-per-visited-node/casts.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  9,
+  59,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  9,
+  77
+ ],
+ [
+  "no-recursive-walk-per-visited-node/class-visitor.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  5,
+  80,
+  "This function runs for every node of the tree and calls `this.size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  5,
+  95
+ ],
+ [
+  "no-recursive-walk-per-visited-node/climb-for.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  6,
+  3,
+  "This loop climbs from the node to the root, and its function runs for every node of the tree, so every level repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node.",
+  6,
+  95
+ ],
+ [
+  "no-recursive-walk-per-visited-node/climb-null.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  5,
+  29,
+  "This loop climbs from the node to the root, and its function runs for every node of the tree, so every level repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node.",
+  5,
+  72
+ ],
+ [
+  "no-recursive-walk-per-visited-node/climb-while.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  6,
+  5,
+  "This loop climbs from the node to the root, and its function runs for every node of the tree, so every level repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node.",
+  6,
+  62
+ ],
+ [
+  "no-recursive-walk-per-visited-node/eslint-arrow-create.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  9,
+  68,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  9,
+  78
+ ],
+ [
+  "no-recursive-walk-per-visited-node/eslint-create.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  38,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  48
+ ],
+ [
+  "no-recursive-walk-per-visited-node/forEachChild.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  9,
+  47,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  9,
+  57
+ ],
+ [
+  "no-recursive-walk-per-visited-node/implements-listener.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  5,
+  103,
+  "This function runs for every node of the tree and calls `this.count`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  5,
+  119
+ ],
+ [
+  "no-recursive-walk-per-visited-node/leave-first-child.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  6,
+  74,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  6,
+  84
+ ],
+ [
+  "no-recursive-walk-per-visited-node/left-right.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  6,
+  46,
+  "This function runs for every node of the tree and calls `count`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  6,
+  57
+ ],
+ [
+  "no-recursive-walk-per-visited-node/self-recursion.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  15,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  25
+ ],
+ [
+  "no-recursive-walk-per-visited-node/traverse-path.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  90,
+  "This function runs for every node of the tree and calls `size`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  105
+ ],
+ [
+  "no-recursive-walk-per-visited-node/two-calls.ts",
+  "nitpicker/no-recursive-walk-per-visited-node",
+  10,
+  47,
+  "This function runs for every node of the tree and calls `depth`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+  10,
+  58
+ ],
+ [
   "no-repeated-call/28.ts",
   "nitpicker/no-repeated-call",
   1,

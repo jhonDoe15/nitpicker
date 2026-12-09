@@ -1,0 +1,215 @@
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
+import { climbingName } from '../ancestors/parent-steps.mts';
+import { isRecursive } from './recursion.mts';
+import { visitedFunctions, type Visited } from './visitors.mts';
+import {
+  calledName,
+  calleeName,
+  functionName,
+  isName,
+  nodesUnder,
+  paramNames,
+  shownName,
+  stripped,
+} from './walk-sites.mts';
+
+const PARENT_LINKS = new Set(['parent', 'parentElement', 'parentNode', 'parentPath']);
+const PARENT_CALLS = new Set(['getParent', 'getParentNode']);
+const MEMO_READS = new Set(['get', 'has']);
+const EXITS = new Set<string>([
+  AST_NODE_TYPES.BreakStatement,
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.ThrowStatement,
+]);
+
+type Loop = TSESTree.ForStatement | TSESTree.WhileStatement;
+
+function memberOf(node: TSESTree.Node, param: string, names: ReadonlySet<string>): boolean {
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier &&
+    names.has(node.property.name) &&
+    isName(node.object, param)
+  );
+}
+
+function checksParent(own: readonly TSESTree.Node[], param: string): boolean {
+  return own.some(
+    (node) =>
+      memberOf(node, param, PARENT_LINKS) ||
+      (node.type === AST_NODE_TYPES.CallExpression && memberOf(node.callee, param, PARENT_CALLS)),
+  );
+}
+
+function stopsDescent(own: readonly TSESTree.Node[]): boolean {
+  return own.some(
+    (node) =>
+      (node.type === AST_NODE_TYPES.ReturnStatement &&
+        node.argument?.type === AST_NODE_TYPES.Literal &&
+        node.argument.value === false) ||
+      (node.type === AST_NODE_TYPES.CallExpression && calleeName(node) === 'skip'),
+  );
+}
+
+function readsMemo(nodes: readonly TSESTree.Node[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.type === AST_NODE_TYPES.CallExpression &&
+      node.callee.type === AST_NODE_TYPES.MemberExpression &&
+      node.arguments.length > 0 &&
+      MEMO_READS.has(calleeName(node) ?? ''),
+  );
+}
+
+function passesNode(call: TSESTree.CallExpression, param: string): boolean {
+  return call.arguments.some((argument) => {
+    const plain = stripped(argument);
+    return (
+      isName(plain, param) ||
+      (plain.type === AST_NODE_TYPES.MemberExpression &&
+        !plain.computed &&
+        isName(plain.property, 'node') &&
+        isName(plain.object, param))
+    );
+  });
+}
+
+function recursiveHelpers(functions: readonly FunctionNode[]): Map<string, FunctionNode> {
+  const byName = new Map<string, FunctionNode[]>();
+  for (const fn of functions) {
+    const name = functionName(fn);
+    if (name !== undefined) {
+      byName.set(name, [...(byName.get(name) ?? []), fn]);
+    }
+  }
+  const helpers = new Map<string, FunctionNode>();
+  for (const [name, [only, ...others]] of byName) {
+    const params = only === undefined ? undefined : paramNames(only);
+    if (
+      only !== undefined &&
+      others.length === 0 &&
+      params !== undefined &&
+      isRecursive(only, name, params) &&
+      !readsMemo(nodesUnder(only.body, true))
+    ) {
+      helpers.set(name, only);
+    }
+  }
+  return helpers;
+}
+
+function walkCall(
+  { fn, param }: Visited,
+  own: readonly TSESTree.Node[],
+  helpers: ReadonlyMap<string, FunctionNode>,
+): { call: TSESTree.CallExpression; helper: string } | undefined {
+  if (checksParent(own, param) || readsMemo(own)) {
+    return undefined;
+  }
+  const found = own.flatMap((node) => {
+    const name = node.type === AST_NODE_TYPES.CallExpression ? calledName(node) : undefined;
+    const helper = name === undefined ? undefined : helpers.get(name);
+    return node.type === AST_NODE_TYPES.CallExpression &&
+      name !== undefined &&
+      helper !== undefined &&
+      helper !== fn &&
+      passesNode(node, param)
+      ? [{ call: node, helper: shownName(name) }]
+      : [];
+  });
+  return found.toSorted((a, b) => a.call.range[0] - b.call.range[0])[0];
+}
+
+function climbTest(loop: Loop, name: string): boolean {
+  const { test } = loop;
+  if (test === null) {
+    return false;
+  }
+  if (isName(test, name)) {
+    return true;
+  }
+  return (
+    test.type === AST_NODE_TYPES.BinaryExpression &&
+    (test.operator === '!==' || test.operator === '!=') &&
+    isName(test.left, name) &&
+    ((test.right.type === AST_NODE_TYPES.Literal && test.right.raw === 'null') ||
+      isName(test.right, 'undefined'))
+  );
+}
+
+function startsAtNode(own: readonly TSESTree.Node[], name: string, param: string): boolean {
+  return (
+    name === param ||
+    own.some(
+      (node) =>
+        node.type === AST_NODE_TYPES.VariableDeclarator &&
+        isName(node.id, name) &&
+        node.init !== null &&
+        nodesUnder(node.init, true).some((inner) => isName(inner, param)),
+    )
+  );
+}
+
+function climbs(own: readonly TSESTree.Node[], param: string): Loop[] {
+  return own.filter((node): node is Loop => {
+    if (node.type !== AST_NODE_TYPES.WhileStatement && node.type !== AST_NODE_TYPES.ForStatement) {
+      return false;
+    }
+    const name = climbingName(node);
+    return (
+      name !== undefined &&
+      climbTest(node, name) &&
+      startsAtNode(own, name, param) &&
+      !nodesUnder(node.body, true).some((inner) => EXITS.has(inner.type))
+    );
+  });
+}
+
+export const rule: TSESLint.RuleModule<'walkPerNode' | 'climbPerNode'> = {
+  meta: {
+    type: 'suggestion',
+    docs: {
+      description:
+        'Disallow walking the whole subtree or every ancestor from a function that runs for every node of a tree',
+    },
+    schema: [],
+    messages: {
+      walkPerNode:
+        'This function runs for every node of the tree and calls `{{helper}}`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.',
+      climbPerNode:
+        'This loop climbs from the node to the root, and its function runs for every node of the tree, so every level repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node.',
+    },
+  },
+  create(context) {
+    const functions: FunctionNode[] = [];
+    return {
+      ':function'(node: TSESTree.Node) {
+        if (isFunction(node)) {
+          functions.push(node);
+        }
+      },
+      'Program:exit'() {
+        const helpers = recursiveHelpers(functions);
+        for (const visited of visitedFunctions(functions)) {
+          const own = nodesUnder(visited.fn.body, false);
+          if (stopsDescent(own)) {
+            continue;
+          }
+          const walk = walkCall(visited, own, helpers);
+          if (walk !== undefined) {
+            context.report({
+              node: walk.call,
+              messageId: 'walkPerNode',
+              data: { helper: walk.helper },
+            });
+          }
+          for (const loop of climbs(own, visited.param)) {
+            context.report({ node: loop, messageId: 'climbPerNode' });
+          }
+        }
+      },
+    };
+  },
+};

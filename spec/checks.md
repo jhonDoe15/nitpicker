@@ -706,6 +706,35 @@ assigns `x = x.getParentNode()` (or `getParent`, `parent`, `getParentElement`, `
 and searches the subtree of `x`, or of a cast or pattern variable taken from it. Kotlin, Python and
 Go follow in #2133.
 
+`nitpicker/no-recursive-walk-per-visited-node` (production source, in `eslint-lint`) reports work that
+a tree walk repeats at every node. A function runs for every node when it recurses into a child of its
+first parameter (it calls itself with a member of it, an element of a `for...of` over it or a callback
+parameter of a call on it, or passes itself to `forEach`, `forEachChild`, `visitEachChild`,
+`visitNodes`, `map`, `walk` or `traverse` on it), when it is a node handler of an ESLint
+`create(context)` visitor or of the object given to `traverse`, `walk`, `simple`, `ancestor`, `full`,
+`fullAncestor` or `recursive`, or when it is a `visit`, `enter`, `exit`, `preVisit`, `postVisit`,
+`endVisit` or `leave` method (alone or followed by a capital letter) of a class that extends or
+implements a `*Visitor`, `*Scanner`, `*Walker`, `*BaseListener` or `*TreeListener`. Two forms are
+reported. A call that passes the node (or `path.node`, under `as` or `!`) to a recursive function of
+the file, or through `this` to a recursive method of the same class, where recursive has the same
+meaning; not when the function reads its node's parent, or the function or the helper calls a
+`get` or `has` member with an argument (a kept answer). A `while` or `for` loop that climbs from the
+node to the root (`at = at.parent`, `parentNode`, `parentElement`, `parentPath`, `getParent()`), tested
+only with the climbing name (`at`, `at !== undefined`, `at !== null`, `at != null`), with no
+`break`, `return` or `throw` under its body. Neither form is reported in a function that returns
+`false` or calls `skip()` (it does not descend). The cost grows with the square of the depth. Java
+has `RecursiveWalkPerVisitedNode` (main PMD ruleset) for the visitor methods of the same names in a
+class or anonymous class that extends or implements those types: a call of a recursive method of the
+same class (one that calls itself with a child of its first parameter: a call, field or array
+access on it, a for-each element over it, a lambda parameter of a call on it, or a local taken from
+one) with the visited node, not when the visitor reads its node's parent or a `Map`
+(`get` on a `Map`, `getOrDefault`, `computeIfAbsent`, `containsKey`, `putIfAbsent`) or the helper
+reads one; and a `while` or `for` loop on `x != null` that steps `x = x.getParent()` (or
+`getParentNode`, `parent`, `getParentElement`, `getEnclosingElement`, `getParentPath`) from the
+visited node with no `break`, `return`, `throw` or `yield`. Neither form is reported in a visitor
+method that returns `false` outside a lambda or calls `getCurrentPath()`. Kotlin, Python and Go are on
+hold.
+
 `nitpicker/no-repeated-call` (production source, in `eslint-lint`) reports a call made once to test
 its result and again to use it, and a recursive call repeated with the same arguments on one path.
 Java has `RepeatedCall` (main PMD ruleset): `resolve(x).isPresent() && resolve(x).get()`, a

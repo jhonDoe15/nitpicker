@@ -1,3 +1,4 @@
+import { rule as ruleNoTestHelpersInSource } from '../test-placement/no-test-helpers-in-source.mts';
 import { rule as ruleNoTestRetry } from '../test-assertions/no-test-retry.mts';
 import { rule as ruleNoThrow } from '../rules/errors/no-throw.mts';
 import { rule as ruleNoTimeOnlyUniqueName } from '../rules/unique-names/no-time-only-unique-name.mts';
@@ -97,9 +98,9 @@ import { rule as ruleReactSingleStylingApproach } from '../rules/react/react-sin
 import { rule as ruleReactTestNoImplementationDetails } from '../rules/react-tests/react-test-no-implementation-details.mts';
 import { rule as ruleReleaseListenersOnClose } from '../rules/lifecycles/handles/release-listeners-on-close.mts';
 import { rule as ruleReportModuleLoadEffects } from '../rules/modules/report-module-load-effects.mts';
-import { rule as ruleRequireAbortSignalForwarding } from '../rules/cancellation/abort-signal/require-abort-signal-forwarding.mts';
 
 export const partRules = {
+  'no-test-helpers-in-source': ruleNoTestHelpersInSource,
   'no-test-retry': ruleNoTestRetry,
   'no-throw': ruleNoThrow,
   'no-time-only-unique-name': ruleNoTimeOnlyUniqueName,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-test-no-implementation-details': ruleReactTestNoImplementationDetails,
   'release-listeners-on-close': ruleReleaseListenersOnClose,
   'report-module-load-effects': ruleReportModuleLoadEffects,
-  'require-abort-signal-forwarding': ruleRequireAbortSignalForwarding,
 };
