@@ -5,6 +5,7 @@ pub mod forms;
 mod jsx;
 pub mod mutations;
 pub mod names;
+mod render;
 pub mod state;
 
 use super::Rule;
@@ -20,8 +21,12 @@ const REACT_PACKAGE: &str = "react";
 const REACT_NAMESPACE: &str = "React";
 
 /// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
-pub const RULES: &[(&str, Rule)] =
-    &[("react-no-stale-state-update", state::stale_update::check), ("react-pure-state-updater", state::pure_updater::check)];
+pub const RULES: &[(&str, Rule)] = &[
+    ("react-no-eager-initial-value", render::eager_initial::check),
+    ("react-no-render-side-effect", render::side_effect::check),
+    ("react-no-stale-state-update", state::stale_update::check),
+    ("react-pure-state-updater", state::pure_updater::check),
+];
 
 /// `isFunctionNode`.
 pub fn is_function(node: Node) -> bool {

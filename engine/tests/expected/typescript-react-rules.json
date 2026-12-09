@@ -747,6 +747,150 @@
   58
  ],
  [
+  "react-no-eager-initial-value/40-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  88
+ ],
+ [
+  "react-no-eager-initial-value/41-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  52,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  79
+ ],
+ [
+  "react-no-eager-initial-value/42-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  80
+ ],
+ [
+  "react-no-eager-initial-value/43-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  67,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  101
+ ],
+ [
+  "react-no-eager-initial-value/44-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/45-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  58,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  93
+ ],
+ [
+  "react-no-eager-initial-value/46-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/47-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/48-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/49-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  78
+ ],
+ [
+  "react-no-eager-initial-value/50-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createBrowserRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createBrowserRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  83
+ ],
+ [
+  "react-no-eager-initial-value/51-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createMemoryRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createMemoryRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  102
+ ],
+ [
+  "react-no-eager-initial-value/52-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  55,
+  "`configureStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => configureStore(...))[0]`, `useMemo`, or at module level.",
+  2,
+  82
+ ],
+ [
+  "react-no-eager-initial-value/53-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`new QueryClient` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => new QueryClient(...))[0]`, `useMemo`, or at module level.",
+  2,
+  73
+ ],
+ [
+  "react-no-eager-initial-value/54-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  52,
+  "`createStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createStore(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
+  "react-no-eager-initial-value/55-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  48,
+  "`createHashRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createHashRouter(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
   "react-no-effect-data-fetching/16-panel.tsx",
   "nitpicker/react-no-effect-data-fetching",
   1,
@@ -1447,6 +1591,123 @@
   "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
   3,
   42
+ ],
+ [
+  "react-no-render-side-effect/19-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  21
+ ],
+ [
+  "react-no-render-side-effect/20-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  34
+ ],
+ [
+  "react-no-render-side-effect/21-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  24
+ ],
+ [
+  "react-no-render-side-effect/22-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`router.replace(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  40
+ ],
+ [
+  "react-no-render-side-effect/23-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  53,
+  "`history.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  75
+ ],
+ [
+  "react-no-render-side-effect/24-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  46
+ ],
+ [
+  "react-no-render-side-effect/25-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`window.document.body.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  58
+ ],
+ [
+  "react-no-render-side-effect/26-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  12,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  30
+ ],
+ [
+  "react-no-render-side-effect/27-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  22,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  43
+ ],
+ [
+  "react-no-render-side-effect/28-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  8,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  28
+ ],
+ [
+  "react-no-render-side-effect/29-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  26
+ ],
+ [
+  "react-no-render-side-effect/30-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  25
+ ],
+ [
+  "react-no-render-side-effect/31-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  56
  ],
  [
   "react-no-stale-state-update/23-panel.tsx",
