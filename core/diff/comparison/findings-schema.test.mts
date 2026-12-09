@@ -339,6 +339,24 @@ describe('spec/findings.schema.json', () => {
     expect(validate({ findings: [empty] })).not.toEqual([]);
   });
 
+  it('rejects a metric or a ratchet that is not an object', () => {
+    const finding = {
+      tool: 'tool',
+      rule: 'rule',
+      path: 'src/a.ts',
+      identity: 'id',
+      message: 'message',
+      classification: 'descriptive',
+    };
+
+    expect(() => parseFinding({ ...finding, metric: 5 })).toThrow(
+      'finding.metric must be an object',
+    );
+    expect(() => parseFinding({ ...finding, ratchet: 5 })).toThrow(
+      'finding.ratchet must be an object',
+    );
+  });
+
   it('accepts tokens and rejects an empty one', () => {
     const finding = {
       tool: 'tool',

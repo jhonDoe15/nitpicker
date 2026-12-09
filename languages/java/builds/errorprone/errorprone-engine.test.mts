@@ -334,6 +334,18 @@ describe('errorProneOnEngine', () => {
     expect(argumentList).not.toContain('--nullaway-packages');
   });
 
+  it('tells the engine which checks stay at error level when generated code is quiet', () => {
+    const { plan, environment } = setup('--errorprone-flag=-XepDisableWarningsInGeneratedCode');
+    const started: Started[] = [];
+
+    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
+
+    const argumentList = started[0]?.argumentList ?? [];
+    expect(flagValue(argumentList, '--errorprone-quiet-generated')).toBe(
+      'UnicodeDirectionalityCharacters',
+    );
+  });
+
   it.each([
     ['the engine fails', () => ({ status: 1, stdout: '', stderr: 'no types' }), 'no types'],
     [

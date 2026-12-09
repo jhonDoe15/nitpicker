@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -156,5 +157,31 @@ describe('runSpringArch', () => {
       /^Spring architecture rules failed with exit code 1/u,
     );
     expect(cached().entries).toEqual([]);
+  });
+
+  it('lets the engine write the report and compiles nothing when it ran', () => {
+    const scope = moduleIn(temporary());
+    const jdk = temporary();
+    mkdirSync(path.join(jdk, 'bin'));
+    writeFileSync(path.join(jdk, 'bin', 'java'), '');
+    mkdirSync(path.join(jdk, 'jmods'));
+    const engine = path.join(temporary(), 'nitpicker-engine');
+    writeFileSync(
+      engine,
+      `#!${process.execPath}\nrequire('node:fs').writeFileSync(process.argv[3], 'engine');\n`,
+    );
+    chmodSync(engine, 0o755);
+
+    runSpringArch({
+      module: scope.module,
+      reportDir: scope.reportDir,
+      archRules: true,
+      springRoles: 'roles.txt',
+      timeoutMs: 20_000,
+      environment: { JAVA_HOME: jdk, NITPICKER_ENGINE: engine },
+    });
+
+    expect(readFileSync(path.join(scope.reportDir, 'spring-arch.json'), 'utf8')).toBe('engine');
+    expect(readdirSync(String(process.env['XDG_CACHE_HOME']))).toEqual([]);
   });
 });

@@ -172,6 +172,15 @@ describe('the findPackageJSON fallback for runtimes without node:module findPack
     expect([walked.code, native.code]).toEqual(['ERR_MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND']);
   });
 
+  it('reports a file specifier that is no URL as an invalid specifier', () => {
+    const { walked } = bothOutcomes('file://[', packageBase);
+
+    expect(walked).toEqual({
+      code: 'ERR_INVALID_MODULE_SPECIFIER',
+      message: "Invalid URL 'file://['",
+    });
+  });
+
   it('reports a malformed package.json in scope as an invalid package config', () => {
     const base = pathToFileURL(path.join(linkedRoot, 'broken/index.js'));
     const results = ['broken', './index.js'].map((specifier) => bothOutcomes(specifier, base));

@@ -6,12 +6,15 @@ const MIN_SITES = 3;
 const PADDED_SHARE = 0.9;
 
 function statementsOf(node: TSESTree.Node): readonly TSESTree.Node[] {
-  if (node.type === AST_NODE_TYPES.SwitchCase) {
-    return node.consequent;
+  switch (node.type) {
+    case AST_NODE_TYPES.SwitchCase:
+      return node.consequent;
+    case AST_NODE_TYPES.BlockStatement:
+    case AST_NODE_TYPES.StaticBlock:
+      return node.body;
+    default:
+      return [];
   }
-  return node.type === AST_NODE_TYPES.BlockStatement || node.type === AST_NODE_TYPES.StaticBlock
-    ? node.body
-    : [];
 }
 
 export function blankLineVotes(text: string, file: string): string[] {

@@ -135,10 +135,11 @@ export function removedTestTargetsOf(
   const batches = tests.size === 0 ? [] : [[...tests]];
   const prefixLength = tree.project === '' ? 0 : tree.project.length + 1;
   for (const files of batches) {
-    const pending =
-      batches.length > MAX_DEPTH || scope.visited.size > MAX_FILES
-        ? undefined
-        : followedBatch({ files, tests, configs }, tree, { prefixLength, scope });
+    const pending = followedBatch({ files, tests, configs }, tree, {
+      prefixLength,
+      scope,
+      depth: batches.length,
+    });
     if (pending === undefined) {
       return undefined;
     }
@@ -152,8 +153,15 @@ export function removedTestTargetsOf(
 function followedBatch(
   batch: ImportBatch,
   tree: BaseTree,
-  { prefixLength, scope }: { readonly prefixLength: number; readonly scope: CoverageScope },
+  {
+    prefixLength,
+    scope,
+    depth,
+  }: { readonly prefixLength: number; readonly scope: CoverageScope; readonly depth: number },
 ): string[] | undefined {
+  if (depth > MAX_DEPTH || scope.visited.size > MAX_FILES) {
+    return undefined;
+  }
   const imports = importsForBatch(batch, tree);
   return imports === undefined ? undefined : nextBatch(imports, prefixLength, scope);
 }

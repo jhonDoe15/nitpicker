@@ -3,6 +3,7 @@ import {
   largest as untypedLargest,
   smallest as untypedSmallest,
 } from '../../../shared/lists/items.mjs';
+import { textOf } from '../../../shared/values/readers.mts';
 
 const indentOf: (line: string) => number = untypedIndentOf;
 const largest: (values: readonly number[]) => number = untypedLargest;
@@ -41,13 +42,13 @@ function joinedGroupLengths(lines: readonly string[]): number[] {
     const indent = indentOf(line);
     const closer = lines.findIndex((other, at) => at > index && indentOf(other) <= indent);
     const inner = lines.slice(index + 1, closer);
-    const closing = lines[closer] ?? '';
+    const closing = textOf(lines[closer]);
     const simple =
       closer > index + 1 &&
       indentOf(closing) === indent &&
       GROUP_CLOSER.test(closing) &&
       inner.every(
-        (other) => indentOf(other) === indentOf(inner[0] ?? '') && !INNER_SKIP.test(other),
+        (other) => indentOf(other) === indentOf(textOf(inner[0])) && !INNER_SKIP.test(other),
       );
     if (!simple) {
       return [];
@@ -62,8 +63,8 @@ function joinedGroupLengths(lines: readonly string[]): number[] {
 
 function joinedContinuations(lines: readonly string[]): number[] {
   return lines.flatMap((line, index) => {
-    const next = lines[index + 1] ?? '';
-    const after = lines[index + 2] ?? '';
+    const next = textOf(lines[index + 1]);
+    const after = textOf(lines[index + 2]);
     const single =
       BREAKS_AFTER.test(line) &&
       indentOf(next) > indentOf(line) &&
