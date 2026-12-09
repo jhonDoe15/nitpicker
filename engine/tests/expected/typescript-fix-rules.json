@@ -886,6 +886,183 @@
   80
  ],
  [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  1,
+  35,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  1,
+  41,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     32,
+     40,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  10,
+  29,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  10,
+  35,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     511,
+     532,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  11,
+  17,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  11,
+  23
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  12,
+  25,
+  "Give the test timeout as a number between 1 and 10000 ms written in this file, or keep the default.",
+  12,
+  49
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  2,
+  32,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  2,
+  38,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     64,
+     81,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  3,
+  38,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  3,
+  44,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     123,
+     140,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  4,
+  47,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  4,
+  53,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     198,
+     215,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  5,
+  35,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  5,
+  41
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  6,
+  58,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  6,
+  64
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  7,
+  28,
+  "Keep the test timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  7,
+  34
+ ],
+ [
+  "no-raised-test-timeout/timeouts.test.ts",
+  "nitpicker/no-raised-test-timeout",
+  9,
+  36,
+  "Keep the hook timeout between 1 and 10000 ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+  9,
+  42,
+  null,
+  null,
+  [
+   [
+    "dropTimeout",
+    [
+     472,
+     493,
+     ""
+    ],
+    null
+   ]
+  ]
+ ],
+ [
   "preserve-error-cause/causes.ts",
   "nitpicker/no-comments",
   29,

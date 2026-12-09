@@ -9,8 +9,8 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-test-retry,preserve-error-cause,require-http-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
-const SETTINGS: &str = "no-comments.validation=zod";
+const RULES: &str = "bounded-container-teardown,container-pause-requires-finally-unpause,hermetic-git-in-tests,no-comments,no-disabled-tls-verification,no-raised-test-timeout,no-test-retry,preserve-error-cause,require-http-timeout,structured-catch-logging,test-tsconfig-pins-lib-and-types";
+const SETTINGS: &str = "no-comments.validation=zod\tno-raised-test-timeout.test-ceiling=10000\tno-raised-test-timeout.hook-ceiling=10000";
 const TYPED_RULES: &str = "no-accumulator-concat";
 
 fn compiler() -> Option<PathBuf> {

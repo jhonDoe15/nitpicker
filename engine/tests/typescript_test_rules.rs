@@ -8,7 +8,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 28] = [
+const RULES: [&str; 29] = [
     "bounded-container-teardown",
     "container-pause-requires-finally-unpause",
     "hermetic-git-in-tests",
@@ -24,6 +24,7 @@ const RULES: [&str; 28] = [
     "no-listing-order-in-assertions",
     "no-node-process-per-test",
     "no-partial-output-assertion",
+    "no-raised-test-timeout",
     "no-server-or-worker-per-test",
     "no-shared-temp-path-in-tests",
     "no-shared-test-state",
@@ -42,6 +43,9 @@ const RULES: [&str; 28] = [
 const PATH_RULE: &str = "no-test-helpers-in-source";
 /// Its files are integration tests, which the caller tells it with a setting.
 const INTEGRATION_RULE: &str = "integration-test-uses-approved-harness";
+/// Its ceilings come from the timeout policy, which the caller resolves into settings: the integration ceilings for
+/// the files named `*.e2e.ts`, the defaults for the others.
+const TIMEOUT_RULE: &str = "no-raised-test-timeout";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
@@ -57,6 +61,8 @@ fn listed(fixtures: &Path) -> Vec<String> {
         let setting = |name: &str| match rule {
             PATH_RULE => format!("\t{rule}.path={name}"),
             INTEGRATION_RULE => format!("\t{rule}.integration=true"),
+            TIMEOUT_RULE if name.contains(".e2e.") => format!("\t{rule}.test-ceiling=180000\t{rule}.hook-ceiling=300000"),
+            TIMEOUT_RULE => format!("\t{rule}.test-ceiling=10000\t{rule}.hook-ceiling=10000"),
             _ => String::new(),
         };
         lines.extend(names.iter().map(|name| format!("{}\t{rule}/{name}{}", fixtures.join(rule).join(name).display(), setting(name))));

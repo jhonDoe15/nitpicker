@@ -98,4 +98,15 @@ describe('facts of the test rules on the engine', () => {
       expect(factsOf(rule, '/project/test/a.test.ts')).toEqual({ fixture: 'false' });
     },
   );
+
+  it('resolves the timeout ceilings of the test project for the file', () => {
+    expect(factsOf('no-raised-test-timeout', '/project/test/a.test.ts')).toEqual({
+      'test-ceiling': '10000',
+      'hook-ceiling': '10000',
+    });
+    expect(factsOf('no-raised-test-timeout', '/project/test/a.e2e.test.ts')).toEqual({
+      'test-ceiling': '180000',
+      'hook-ceiling': '300000',
+    });
+  });
 });
