@@ -1,6 +1,9 @@
 //! Line starts as the TypeScript compiler and ESLint count them: `\n`, `\r\n`, `\r`, U+2028 and U+2029 end a line.
 pub struct LineTable {
     starts: Vec<u32>,
+    /// Each character of more than one byte: where it ends, and how many more bytes than UTF-16 units the text up to
+    /// there has. Columns are then found by a search and not by counting the line again for each finding.
+    wide: std::sync::OnceLock<Vec<(u32, u32)>>,
 }
 
 impl LineTable {
@@ -25,7 +28,7 @@ impl LineTable {
             }
             index += 1;
         }
-        LineTable { starts }
+        LineTable { starts, wide: std::sync::OnceLock::new() }
     }
     /// 1-based line of a byte offset.
     pub fn line(&self, offset: u32) -> u32 {
@@ -36,7 +39,47 @@ impl LineTable {
     }
     /// 0-based column in UTF-16 units, as ESLint and the compiler report it.
     pub fn column_utf16(&self, text: &str, offset: u32) -> u32 {
-        let start = self.starts[self.line(offset) as usize - 1] as usize;
-        text[start..offset as usize].encode_utf16().count() as u32
+        let start = self.starts[self.line(offset) as usize - 1];
+        assert!(text.is_char_boundary(offset as usize), "offset {offset} is not at a character");
+        let wide = self.wide.get_or_init(|| wide_characters(text));
+        let surplus = |at: u32| wide.partition_point(|(end, _)| *end <= at).checked_sub(1).map_or(0, |found| wide[found].1);
+        offset - start - (surplus(offset) - surplus(start))
+    }
+}
+
+fn wide_characters(text: &str) -> Vec<(u32, u32)> {
+    let mut surplus = 0;
+    let mut wide = Vec::new();
+    for (at, character) in text.char_indices().filter(|(_, character)| !character.is_ascii()) {
+        surplus += (character.len_utf8() - character.len_utf16()) as u32;
+        wide.push(((at + character.len_utf8()) as u32, surplus));
+    }
+    wide
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LineTable;
+
+    fn counted(lines: &LineTable, text: &str, offset: usize) -> u32 {
+        let start = lines.starts[lines.line(offset as u32) as usize - 1] as usize;
+        text[start..offset].encode_utf16().count() as u32
+    }
+
+    #[test]
+    fn columns_count_utf16_units_of_the_line() {
+        let text = "a\u{e9}b\r\n\u{1f600}x\u{2028}\u{4e2d}y\u{f0000}z\n\u{e9}\u{e9}q";
+        let lines = LineTable::of(text);
+        for (offset, _) in text.char_indices() {
+            assert_eq!(lines.column_utf16(text, offset as u32), counted(&lines, text, offset), "{offset}");
+        }
+        assert_eq!(lines.column_utf16(text, text.len() as u32), counted(&lines, text, text.len()));
+    }
+
+    #[test]
+    fn columns_of_an_ascii_line_are_byte_counts() {
+        let text = "x".repeat(1_000);
+        let lines = LineTable::of(&text);
+        assert_eq!(lines.column_utf16(&text, 999), 999);
     }
 }
