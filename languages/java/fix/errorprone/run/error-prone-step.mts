@@ -6,7 +6,7 @@ import { readBaseFiles } from '../../../../../core/fix/changes.mts';
 import type { FixFile } from '../../../../../core/fix/typed/fix-types.mts';
 import type { BaseFile } from '../../../../../core/fix/typed/edit-types.mts';
 import { toolConfigChoices } from '../../../adapters/tool-config/tool-config-choices.mts';
-import { detectJavaBuild } from '../../../builds/java-build.mts';
+import { detectJavaBuild } from '../../../catalog/java-build.mts';
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { patchChecks } from '../checks/error-prone-checks.mts';

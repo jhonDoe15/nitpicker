@@ -1,6 +1,6 @@
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
-import { isJavaTouchedRule } from '../../java/adapters/touched-rules.mts';
-import { isPythonTouchedRule } from '../../python/rules/touched-rules.mts';
+import { isJavaTouchedRule } from '../../java/catalog/touched-rules.mts';
+import { isPythonTouchedRule } from '../../python/catalog/rules/touched-rules.mts';
 import { strictBoundaryRules } from './architecture/strict-boundary-rules.mts';
 import { i18nRuleIds } from './eslint-config/i18n/i18n-rules.mts';
 import { strictEslintRuleIds } from './eslint-config/policy/strict-rule-ids.mts';

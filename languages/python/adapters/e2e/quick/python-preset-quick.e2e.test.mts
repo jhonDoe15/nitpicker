@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VIOLATION } from '../test-support/python-preset-data.mts';
 import { commitBranch, gate, useRepositories } from '../test-support/python-e2e-support.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { fixtureRepository, removeRepositories } = useRepositories();
 

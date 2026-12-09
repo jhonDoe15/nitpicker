@@ -6,6 +6,9 @@ import { fieldOf } from '../../../shared/values/readers.mts';
 import { FAKE_GOFMT, fakeGoFormat } from './test-support/fake-go-format.mts';
 import { fixtureGit, useGitFixtures, writeFiles } from './test-support/git-fixtures.mts';
 import type { GitRepository } from './test-support/git-fixtures.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['go']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 const GO_MOD = 'module example.com/shop\n\ngo 1.24\n';

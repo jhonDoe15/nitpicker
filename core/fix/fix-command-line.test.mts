@@ -10,6 +10,9 @@ import { captureOutput } from '../diff/reporting/test-support/output-capture.mts
 import { fakeJvmTools, fakePythonTools } from './test-support/tool-views.mts';
 import type { ToolSet } from './test-support/tool-views.mts';
 import type { FixtureRepository } from '../command/test-support/fixture-types.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);

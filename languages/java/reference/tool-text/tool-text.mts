@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import type { ToolText, ToolTextRules, ToolTextTool } from '../typed/tool-text-types.mts';
 

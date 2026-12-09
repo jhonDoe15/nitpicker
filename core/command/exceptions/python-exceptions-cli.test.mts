@@ -6,6 +6,9 @@ import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { enforceableRules as enforceable } from '../test-support/report-readers.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from '../python/test-support/python-cli-harness.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { pythonRepository, run } = usePythonFixtures(nitpickerCli);
 

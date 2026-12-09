@@ -4,6 +4,9 @@ import {
   createRepository,
   redBaseCases,
 } from '../../red-base/test-support/red-base-cases.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 

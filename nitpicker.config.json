@@ -96,6 +96,16 @@
       "reason": "e2e-gates.mts reads imports with the scanner in scripts/ci/graph, a leaf that imports only Node built-ins, so that end-to-end gating and the CI test selector see the same edges. The package view folds that leaf into scripts/ci."
     },
     {
+      "rule": "stability-direction",
+      "paths": ["core/configuration", "core/conventions"],
+      "reason": "core/languages is the table of lazy language entries: its outgoing edges are the import() calls that load the Java, Python and Go code only when a project of their presets runs. Those edges make it look unstable to the folders that ask it for a preset's entry, though its own surface is one small table."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["core/scope"],
+      "reason": "core/scope reads the project root from core/configuration, whose instability rose by under 0.01 when it started asking core/languages for a preset's entry; the scope code itself does not depend on any language."
+    },
+    {
       "rule": "unlisted-dependency",
       "paths": ["vitest.config.mts"],
       "packages": ["@vitest/coverage-custom"],
@@ -115,6 +125,11 @@
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts"],
       "reason": "Per-process singleton: dependency-cruiser loads the gather hook and the two extract hooks as separate shim modules, and they share the engine extraction made at gather time."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/languages/language-table.mts"],
+      "reason": "Per-process registry of the language entries already imported, like the module cache it mirrors: a language loads once, on demand, and the synchronous code that runs a preset reads it afterwards."
     },
     {
       "rule": "nitpicker/no-null",

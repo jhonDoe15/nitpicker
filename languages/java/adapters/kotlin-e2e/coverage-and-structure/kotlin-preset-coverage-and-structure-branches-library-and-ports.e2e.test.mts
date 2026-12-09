@@ -9,6 +9,9 @@ import {
 import { useKotlinCoverageProject } from '../__tests__/kotlin-coverage-project.mts';
 import { exceptionRoute } from '../test-support/views/kotlin-e2e-views.mts';
 import { assigned } from '../test-support/views/assigned.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset library branches and ports end to end', () => {
   const fixture = useKotlinCoverageProject();

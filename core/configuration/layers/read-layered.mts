@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME, SCHEMA_KEY, configError } from '../../../shared/config.mts';
 import { withCanonicalRules as untypedCanonicalRules } from '../../../shared/exceptions/validation.mts';
-import { withKotlinRuleAliases as untypedKotlinAliases } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
+import { withKotlinRuleAliases as untypedKotlinAliases } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
 import type {
   ConfigLayer,
   ConfigSettings,

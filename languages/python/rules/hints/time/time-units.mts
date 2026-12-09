@@ -1,5 +1,5 @@
 import { hintText, unitAllowedForm, unitDescription } from '../typed/message-views.mts';
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { HintData, RuleHint } from '../hint-types.mts';
 
 const KEEP =

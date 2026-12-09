@@ -7,7 +7,7 @@ import {
   useGitCheckouts,
 } from '../../../core/diff/git/test-support/git-checkout.mts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GRADLE_DIRECTORY, readPinnedTools } from '../builds/java-build.mts';
+import { GRADLE_DIRECTORY, readPinnedTools } from '../catalog/java-build.mts';
 import { runFormat } from './format/maven-format.mts';
 import { javaFiles, writeCheckstyleSetup } from './maven-lint.mts';
 import { toolDependencies } from './maven-tools.mts';

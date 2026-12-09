@@ -1,7 +1,7 @@
 import type { Libraries } from '../../libraries/typed/library-types.mts';
 import { validatorNamed } from '../../libraries/library-tables.mts';
 import { validatorsOf } from '../../libraries/project-libraries.mts';
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 function validatorForm(name: string) {

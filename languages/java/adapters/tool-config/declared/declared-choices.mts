@@ -14,7 +14,7 @@ import type {
   ToolChoice,
   ToolSpec,
 } from './declared-types.mts';
-import { BUILD_DECLARED_TOOLS } from '../../gradle-presets.mts';
+import { BUILD_DECLARED_TOOLS } from '../../../catalog/gradle-presets.mts';
 import { directorySource, readDeclaredBuild } from './declared-build.mts';
 import { ERRORPRONE } from './errorprone/errorprone-declared.mts';
 import { PIT } from './pit-declared.mts';

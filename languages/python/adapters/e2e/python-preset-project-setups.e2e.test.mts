@@ -14,6 +14,9 @@ import {
   useRepositories,
 } from './test-support/python-e2e-support.mts';
 import { anyString } from './test-support/python-gate-support.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { removeRepositories, repository } = useRepositories();
 

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../../../core/diff/comparison/finding-schema.mts';
-import { KOTLIN_EXCEPTION_RULES, validateKotlinOptions } from '../kotlin-options.mts';
+import { KOTLIN_EXCEPTION_RULES } from '../kotlin-options.mts';
+import { validateKotlinOptions } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { buildViews as untypedBuildViews } from './build-view.mts';
 import {
   REVIEW_TOOL,

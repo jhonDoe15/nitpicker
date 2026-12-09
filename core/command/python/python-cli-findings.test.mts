@@ -11,6 +11,9 @@ import { fieldAt } from '../../../scripts/json/fields.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { RUFF_FORMAT_ADVICE } from '../../../languages/python/adapters/test-support/ruff-format-advice.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const jscpdVersion: () => string = readJscpdVersion;
 

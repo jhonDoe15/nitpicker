@@ -1,4 +1,4 @@
-import { RULES_TOOL } from '../hints/tool.mts';
+import { RULES_TOOL } from '../../catalog/rules/rules-tool.mts';
 import { regexDefects, siteOf, type RegexEntry } from './typed/regex-views.mts';
 import type { RuleHint } from '../hints/hint-types.mts';
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { MEASURED_JAVA_CONVENTIONS } from '../measured-conventions.mts';
 import {
-  JAVA_CONVENTIONS,
   JAVA_TEST_STATIC_IMPORTS,
   JAVA_WILDCARD_IMPORTS,
-} from '../java-conventions.mts';
+} from '../../catalog/conventions/java-conventions.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { isTestSource } from './java-imports.mts';
@@ -11,7 +11,7 @@ import { isTestSource } from './java-imports.mts';
 function measure(id: string, ...args: string[]): unknown {
   return callUntyped(
     fieldOf(
-      JAVA_CONVENTIONS.find((convention) => convention.id === id),
+      MEASURED_JAVA_CONVENTIONS.find((convention) => convention.id === id),
       'measure',
     ),
     ...args,
@@ -58,7 +58,7 @@ describe('java.testStaticImports', () => {
 
   it('measures the test source sets only', () => {
     const files = fieldOf(
-      JAVA_CONVENTIONS.find(({ id }) => id === JAVA_TEST_STATIC_IMPORTS),
+      MEASURED_JAVA_CONVENTIONS.find(({ id }) => id === JAVA_TEST_STATIC_IMPORTS),
       'files',
     );
 

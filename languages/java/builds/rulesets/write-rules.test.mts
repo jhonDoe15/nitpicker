@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GRADLE_DIRECTORY } from '../java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
 import { scopedRuleset } from './pmd-rulesets.mts';
 import {

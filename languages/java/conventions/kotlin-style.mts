@@ -27,7 +27,7 @@ import {
   KOTLIN_LINE_LENGTH,
   KOTLIN_TRAILING_COMMAS,
   KOTLIN_WILDCARD_IMPORTS,
-} from './kotlin-conventions.mts';
+} from '../catalog/conventions/kotlin-conventions.mts';
 
 type Choices = Record<string, { choice: string; from: string }>;
 type Tools = NonNullable<NitpickerConfig['tools']>;

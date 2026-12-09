@@ -14,6 +14,9 @@ import {
 } from './test-support/git-fixtures.mts';
 import type { FakePythonTools } from './test-support/fake-python-fix.mts';
 import type { GitRepository } from './test-support/git-fixtures.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { createGitRepository } = useGitFixtures();
 const PYPROJECT = '[project]\nname = "demo"\nversion = "1"\nrequires-python = ">=3.9"\n';

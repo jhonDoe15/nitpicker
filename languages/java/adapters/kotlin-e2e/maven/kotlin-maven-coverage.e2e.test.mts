@@ -23,6 +23,9 @@ import {
   kotlinSources,
   mavenDiffRunner,
 } from './__tests__/kotlin-maven-project.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const maven = process.env['NITPICKER_MAVEN'];
 const mavenDiffOf = mavenDiffRunner(maven);

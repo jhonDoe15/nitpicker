@@ -25,9 +25,10 @@ import type {
 import { chainOf } from '../../../shared/traversal.mts';
 import { applyDisable, readConfigFile } from '../../configuration/config.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { withLanguages } from '../../languages/language-table.mts';
 import { docsRootUrl } from '../../../shared/messages/docs-url.mts';
 import { analyzersOf } from '../../../shared/values/analyzers.mts';
-import type { TextOutput } from '../../cli-context.mts';
+import type { ExitCode, TextOutput } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { filterText, labelFilter, matchesFilter } from '../../labels/taxonomy.mts';
 
@@ -264,7 +265,7 @@ export function runRulesCommand({
   stdout,
   stderr,
   currentProjectRoot,
-}: ReferenceCli): number {
+}: ReferenceCli): ExitCode {
   if (commandArguments.includes('--help')) {
     stdout.write(RULES_USAGE);
     return 0;
@@ -275,7 +276,9 @@ export function runRulesCommand({
     return 2;
   }
   const { preset, config } = rulesPreset(read.options, currentProjectRoot);
-  const listed = listedEntries(preset, config, read.options);
-  stdout.write(rulesText(preset, listed, read.options));
-  return 0;
+  return withLanguages([preset], () => {
+    const listed = listedEntries(preset, config, read.options);
+    stdout.write(rulesText(preset, listed, read.options));
+    return 0;
+  });
 }

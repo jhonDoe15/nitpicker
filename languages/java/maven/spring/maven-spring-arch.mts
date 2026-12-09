@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { runJava } from '../maven-command.mts';
 import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';

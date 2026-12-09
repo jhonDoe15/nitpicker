@@ -15,6 +15,9 @@ import {
   toolsProperty,
   topic,
 } from './test-support/jvm-fix-harness.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 afterEach(() => {
   vi.unstubAllEnvs();

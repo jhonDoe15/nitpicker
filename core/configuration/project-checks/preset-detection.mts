@@ -9,7 +9,7 @@ import { PROJECT_MARKERS, markerFilesIn } from './project-markers.mts';
 import {
   BUILD_LOGIC_FOLDERS,
   gradleAppliesKotlin,
-} from '../../../languages/java/builds/gradle-scripts/kotlin-plugin.mts';
+} from '../../../languages/java/catalog/discovery/kotlin-plugin.mts';
 
 const configError: (message: string) => Error = untypedConfigError;
 const projectFilesUnder: (

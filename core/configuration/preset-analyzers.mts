@@ -8,10 +8,7 @@ import type { NitpickerConfig, ProjectOverlay } from '../../shared/values/config
 import { configureAnalyzers } from './configure-analyzers.mts';
 import { createHistoryAnalyzers } from '../../shared/history/analyzers.mts';
 import { createHygieneAnalyzers } from '../../shared/hygiene/analyzers.mts';
-import { GRADLE_PRESETS } from '../../languages/java/adapters/gradle-presets.mts';
-import { createJavaAnalyzer } from '../../languages/java/adapters/java-analyzer.mts';
-import { createPythonAnalyzers } from '../../languages/python/adapters/python-analyzer.mts';
-import { createGoAnalyzers } from '../../languages/go/adapters/go-analyzer.mts';
+import { languageEntry } from '../languages/language-table.mts';
 import {
   configuredAnalyzers,
   javascriptAnalyzers,
@@ -48,15 +45,10 @@ export function withRepositoryChecks<T extends { readonly name: string }>(
     : analyzers;
 }
 
-function languageAnalyzers(config: NitpickerConfig): Analyzer[] {
-  if (config.preset === 'python') {
-    return analyzersOf(createPythonAnalyzers(config.python));
-  }
-  if (config.preset === 'go') {
-    return analyzersOf(createGoAnalyzers(config.go));
-  }
-  if (config.preset !== undefined && GRADLE_PRESETS.includes(config.preset)) {
-    return analyzersOf([createJavaAnalyzer({ kotlin: config.preset === 'kotlin' })]);
+function languageAnalyzers(config: NitpickerConfig): readonly Analyzer[] {
+  const entry = languageEntry(config.preset);
+  if (entry !== undefined) {
+    return entry.analyzers(config);
   }
   return analyzersOf(
     config.preset === 'javascript' ? javascriptAnalyzers() : configuredAnalyzers(),

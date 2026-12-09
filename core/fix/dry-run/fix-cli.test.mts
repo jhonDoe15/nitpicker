@@ -20,6 +20,9 @@ import { fieldAt } from '../../../scripts/json/fields.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { applyPatch, treeOf } from './test-support/tree.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);

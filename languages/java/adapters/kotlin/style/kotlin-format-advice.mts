@@ -3,7 +3,7 @@ import { ignoredConfigNotice as untypedIgnoredConfigNotice } from '../../../../.
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
-} from '../../../conventions/kotlin-conventions.mts';
+} from '../../../catalog/conventions/kotlin-conventions.mts';
 import type { KotlinTools } from '../typed/kotlin-tool-types.mts';
 import { type Conventions, ktlintDefaults } from './kotlin-style-files.mts';
 

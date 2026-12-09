@@ -50,7 +50,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
       evidence: /const WHOLE_PACKAGE_RULES[^=]*= \[\n {2}\[RULE_IDS\.domainImportsClient/u,
     },
     'inheritance-depth-limit': {
-      file: 'languages/go/adapters/configuration/go-config.mts',
+      file: 'languages/go/catalog/go-config.mts',
       evidence: /Go has no inheritance/u,
     },
   },

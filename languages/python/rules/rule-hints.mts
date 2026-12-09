@@ -38,7 +38,7 @@ import { LIFECYCLE_HINTS } from './hints/lifecycles/lifecycles.mts';
 import { FAILURE_HINTS } from './hints/failures/failures.mts';
 import { TIME_UNIT_HINTS } from './hints/time/time-units.mts';
 import { RUNTIME_SLIP_HINTS } from './hints/slips/runtime-slips.mts';
-import { RULES_TOOL } from './hints/tool.mts';
+import { RULES_TOOL } from '../catalog/rules/rules-tool.mts';
 import { DEFAULT_LIBRARIES } from './libraries/project-libraries.mts';
 import { QUERY_FILTER_HINTS } from './hints/filters/query-filters.mts';
 import { DATALOADER_HINTS } from './hints/dataloaders/batches.mts';

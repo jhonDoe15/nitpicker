@@ -1,4 +1,4 @@
-import { GRADLE_PRESETS } from '../../languages/java/adapters/gradle-presets.mts';
+import { GRADLE_PRESETS } from '../../languages/java/catalog/gradle-presets.mts';
 import {
   configError,
   SCHEMA_KEY,
@@ -9,15 +9,15 @@ import {
   validateProjectRelativePath,
   validateFactRuleSettings,
 } from '../../shared/config.mts';
-import { validateJavaConfig } from '../../languages/java/adapters/java-policy.mts';
-import { validateKotlinOptions } from '../../languages/java/adapters/kotlin/kotlin-options.mts';
-import { validateJavaBuildSetting } from '../../languages/java/builds/build-tool/build-tool-setting.mts';
-import { validateSpringOptions } from '../../languages/java/adapters/spring-arch/spring-roles.mts';
+import { validateJavaConfig } from '../../languages/java/catalog/java-config.mts';
+import { validateKotlinOptions } from '../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
+import { validateJavaBuildSetting } from '../../languages/java/catalog/settings/build-tool-setting.mts';
+import { validateSpringOptions } from '../../languages/java/catalog/settings/spring-roles.mts';
 import {
   PYTHON_TOP_LEVEL_EXCEPTION_RULES,
   validatePythonConfig,
-} from '../../languages/python/adapters/configuration/python-config.mts';
-import { validateGoConfig } from '../../languages/go/adapters/configuration/go-config.mts';
+} from '../../languages/python/catalog/python-config.mts';
+import { validateGoConfig } from '../../languages/go/catalog/go-config.mts';
 import { validateAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { validateTools } from './tool-settings.mts';
 import { fieldOf, textOf, textsOf } from '../../shared/values/readers.mts';

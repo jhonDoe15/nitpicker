@@ -7,6 +7,9 @@ import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { EDITED_LINE_SENTENCE } from '../../diff/comparison/positions/touched-lines.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { pythonRepository, run } = usePythonFixtures(nitpickerCli);
 

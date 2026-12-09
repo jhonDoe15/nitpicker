@@ -1,4 +1,4 @@
-import { RULES_TOOL } from '../hints/tool.mts';
+import { RULES_TOOL } from '../../catalog/rules/rules-tool.mts';
 
 type LocatedFinding = {
   readonly tool: string;

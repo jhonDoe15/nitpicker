@@ -1,3 +1,4 @@
+import { DETEKT_RULE } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { KOTLIN_SOURCE_RULES } from '../scan/kotlin-scan.mts';
 import { EFFECTS_RULES } from '../../effects/effects-messages.mts';
@@ -11,7 +12,6 @@ const exceptionHint: (rule: string, path: string) => string = untypedExceptionHi
 const appendSentence: (message: string, sentence: string) => string = untypedAppendSentence;
 const hasExceptionRoute: (message: string) => boolean = untypedHasExceptionRoute;
 
-export const DETEKT_RULE = /^detekt\.[a-z-]+\.[A-Z][A-Za-z0-9]*$/;
 const KOTLINC_RULES = [
   'kotlinc/deprecation',
   'kotlinc/unchecked',
@@ -31,7 +31,7 @@ export const KOTLIN_LISTED_RULES = [
 ];
 const LISTED_RULES = new Set(KOTLIN_LISTED_RULES);
 
-export function isKotlinFindingRule(rule: string): boolean {
+function isKotlinFindingRule(rule: string): boolean {
   return DETEKT_RULE.test(rule) || LISTED_RULES.has(rule);
 }
 

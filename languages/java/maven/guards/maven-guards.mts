@@ -1,6 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
 import { javaFiles } from '../maven-lint.mts';

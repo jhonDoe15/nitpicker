@@ -15,6 +15,9 @@ import { analyzerNamed } from './test-support/analyzer-access.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { describeConfigOverrides } from './config.mts';
 import { validateConfig } from './validate.mts';
+import { loadAllLanguages } from '../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const packageAnalyzers = analyzersOf(configuredAnalyzers());
 

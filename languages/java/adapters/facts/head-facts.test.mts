@@ -17,6 +17,9 @@ import { declaresSpring, hasFeatureFolders, javaHeadFacts } from './head-facts.m
 import { analyzeJavaSnapshot, readRunnerPolicy, withHeadPolicy } from '../java-runner.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const { createGitRepository } = useGitFixtures();
 const { gitCheckout } = useGitCheckouts();

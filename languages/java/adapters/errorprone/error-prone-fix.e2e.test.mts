@@ -7,6 +7,9 @@ import {
 } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { fixJava } from './test-support/fix-java.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 type Repository = { readonly root: string };
 
