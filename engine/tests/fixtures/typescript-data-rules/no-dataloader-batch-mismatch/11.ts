@@ -1,0 +1,2 @@
+import DataLoader from 'dataloader';
+new DataLoader(async (keys) => { const found = await db.user.findMany(); const lookup = new Map(found.map((u) => [u.id, u])); return keys.map((k) => lookup.get(k)); });
