@@ -1,8 +1,9 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
-//! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, `>`, `>>`, `<` file redirections (which knip ignores) and the
-//! operators `&&`, `||`, `|`, `;`, `(`, `)` and line breaks, with comments and line continuations; and simple
-//! commands of those words with leading `NAME=value` assignments. Everything else (arithmetic, other redirections,
-//! background jobs) is refused, so the caller leaves the script to knip.
+//! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, redirections with their target (which knip ignores: file and
+//! descriptor redirections with an optional all-digit descriptor, `&>` and here-strings) and the operators `&&`,
+//! `||`, `|`, `;`, `(`, `)` and line breaks, with comments and line continuations; and simple commands of those words
+//! with leading `NAME=value` assignments. Everything else (arithmetic, process substitutions, `{name}` descriptors,
+//! here-documents, background jobs) is refused, so the caller leaves the script to knip.
 use super::word;
 
 #[derive(Clone)]
@@ -26,6 +27,7 @@ pub struct Command {
 pub(super) enum Token {
     Word(Word),
     Operator(&'static str),
+    /// A whole redirection, its target included.
     Redirect,
 }
 
@@ -42,8 +44,7 @@ pub(super) fn simple_command(tokens: &[Token], start: usize) -> Option<(Command,
     loop {
         let word = match tokens.get(index) {
             Some(Token::Redirect) => {
-                let Some(Token::Word(_)) = tokens.get(index + 1) else { return None };
-                index += 2;
+                index += 1;
                 continue;
             }
             Some(Token::Word(word)) => word,
@@ -101,6 +102,11 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 tokens.push(Token::Operator("&&"));
                 index += 2;
             }
+            '&' if next == Some('>') => {
+                let start = index + if chars.get(index + 2) == Some(&'>') { 3 } else { 2 };
+                index = redirect_target(&chars, start)?;
+                tokens.push(Token::Redirect);
+            }
             '|' if next == Some('|') => {
                 tokens.push(Token::Operator("||"));
                 index += 2;
@@ -113,16 +119,16 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 tokens.push(Token::Operator(";"));
                 index += 1;
             }
-            '>' | '<' if matches!(next, Some('&' | '|' | '(' | '<' | '>')) && !(c == '>' && next == Some('>')) => {
-                return None;
-            }
-            '>' if next == Some('>') => {
-                tokens.push(Token::Redirect);
-                index += 2;
-            }
+            '<' if next == Some('<') && chars.get(index + 2) != Some(&'<') => return None,
             '>' | '<' => {
+                let length = match (c, next) {
+                    ('<', Some('(')) | ('>', Some('(')) => return None,
+                    ('<', Some('<')) => 3,
+                    ('<', Some('>' | '&')) | ('>', Some('>' | '&' | '|')) => 2,
+                    _ => 1,
+                };
+                index = redirect_target(&chars, index + length)?;
                 tokens.push(Token::Redirect);
-                index += 1;
             }
             '&' | '|' | ';' => return None,
             '(' if next == Some('(') => return None,
@@ -147,10 +153,42 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
             }
             _ => {
                 let (word, next) = word::word(&chars, index)?;
+                if matches!(chars.get(next), Some('<' | '>')) {
+                    if word.text.starts_with('{') {
+                        return None;
+                    }
+                    if word.text.chars().all(|c| c.is_ascii_digit()) {
+                        index = next;
+                        continue;
+                    }
+                }
                 tokens.push(Token::Word(word));
                 index = next;
             }
         }
     }
     Some(tokens)
+}
+
+/// The index after the target word of a redirection whose operator ends before `start`; `None` when no word follows
+/// on the line.
+fn redirect_target(chars: &[char], start: usize) -> Option<usize> {
+    let at = blanks_end(chars, start);
+    if chars.get(at) == Some(&'#') {
+        return None;
+    }
+    let (_, end) = word::word(chars, at)?;
+    (end > at).then_some(end)
+}
+
+/// The index after the blanks and line continuations starting at `start`.
+fn blanks_end(chars: &[char], start: usize) -> usize {
+    let mut at = start;
+    loop {
+        match chars.get(at) {
+            Some(' ' | '\t') => at += 1,
+            Some('\\') if chars.get(at + 1) == Some(&'\n') => at += 2,
+            _ => return at,
+        }
+    }
 }

@@ -314,3 +314,38 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }
+
+#[test]
+fn reads_redirections_like_knip() {
+    let script = concat!(
+        "tsc -p a.json 2>&1 | tee log >&2 && vite build &>/dev/null\n",
+        "eslint . >| report.txt 2>/dev/null; jest <<< \"$(rimraf x)\"\n",
+        "node 3<in > out && cat <&3 | prettier --check",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(
+        specifiers(&answer, "inputs"),
+        [
+            "binary:\"tsc\"",
+            "binary:\"tee\"",
+            "binary:\"vite\"",
+            "binary:\"eslint\"",
+            "binary:\"jest\"",
+            "binary:\"node\"",
+            "binary:\"cat\"",
+            "binary:\"prettier\"",
+        ]
+    );
+    for refused in [
+        "a <(b)",
+        "a >(b)",
+        "a {fd}>x",
+        "a >",
+        "a 2> #x",
+        "a |& b",
+        "cat <<EOF\nb\nEOF",
+    ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}

@@ -144,8 +144,7 @@ impl Parser<'_> {
             _ => self.group(")")?,
         }
         while let Some(Token::Redirect) = self.tokens.get(self.at) {
-            let Some(Token::Word(_)) = self.tokens.get(self.at + 1) else { return None };
-            self.at += 2;
+            self.at += 1;
         }
         Some(())
     }

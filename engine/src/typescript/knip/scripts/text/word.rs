@@ -7,15 +7,16 @@ use super::shell::Word;
 /// Far below unbash's nesting limit (256) for `${` inside `${`.
 const MAX_PARAMETER_DEPTH: usize = 16;
 
-/// The word starting at `chars[start]` and the index after it; it ends before a blank, `&`, `|`, `;` or `)`. A line
-/// continuation inside it is refused: unbash still reads the word as a reserved word when the rest spells one.
+/// The word starting at `chars[start]` and the index after it; it ends before a blank, `&`, `|`, `;`, `)`, `<` or
+/// `>`. A line continuation inside it is refused: unbash still reads the word as a reserved word when the rest spells
+/// one.
 pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
     let mut value = String::new();
     let mut scripts = Vec::new();
     let mut index = start;
     while let Some(&c) = chars.get(index) {
         match c {
-            ' ' | '\t' | '\n' | '&' | '|' | ';' | ')' => break,
+            ' ' | '\t' | '\n' | '&' | '|' | ';' | ')' | '<' | '>' => break,
             '\\' => match chars.get(index + 1) {
                 None => {
                     value.push('\\');
@@ -46,7 +47,7 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
                 value.extend(&chars[index..end]);
                 index = end;
             }
-            '`' | '(' | '<' | '>' | '[' | ']' => return None,
+            '`' | '(' | '[' | ']' => return None,
             _ if !plain(c) => return None,
             _ => {
                 value.push(c);
