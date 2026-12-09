@@ -17,7 +17,6 @@ import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.m
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts';
-import { ownedNativePlugins } from '../native/owned-native-rules.mts';
 import { materializedDirectory } from './oxlint-inline-config.mts';
 import { stageConfigOptions } from './oxlint-paths.mts';
 
@@ -273,7 +272,7 @@ function stageConfig(
     'nursery',
   ];
   return {
-    plugins: ['typescript', 'vitest', ...ownedNativePlugins()],
+    plugins: ['typescript', 'vitest'],
     jsPlugins,
     categories: Object.fromEntries(categories.map((category) => [category, 'off'])),
     settings,

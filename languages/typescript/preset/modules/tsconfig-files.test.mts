@@ -4,7 +4,11 @@ import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repos
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import {
   checksJavascript,
+  configFileNames,
+  parsedTsconfig,
+  projectRootFiles,
   projectTsconfigs as untypedProjectTsconfigs,
+  PROJECT_TSCONFIG,
   tsconfigProblems as untypedTsconfigProblems,
 } from './tsconfig-files.mts';
 
@@ -13,7 +17,7 @@ type Files = Readonly<Record<string, string>>;
 const projectTsconfigs: (
   projectRoot: string,
   files: readonly string[],
-  isHidden: (file: string) => boolean,
+  isHidden?: (file: string) => boolean,
 ) => string[] = untypedProjectTsconfigs;
 const tsconfigProblems: (configFile: string) => string[] = untypedTsconfigProblems;
 
@@ -50,6 +54,21 @@ describe('projectTsconfigs', () => {
     expect(
       projectTsconfigs(root, Object.keys(files), (file) => file.startsWith('vendor/')),
     ).toEqual(['config/app.json', 'packages/shared/tsconfig.json', 'tsconfig.json']);
+  });
+});
+
+describe('configs that cannot be read', () => {
+  it('count as empty configs', () => {
+    const root = temporaryRoot('nitpicker-missing-tsconfig-');
+    writeFiles(root, { 'tsconfig.json': '{}' });
+    const missing = path.join(root, 'missing.json');
+
+    expect(parsedTsconfig(missing).fileNames).toEqual([]);
+    expect(projectRootFiles(root, 'missing.json')).toEqual([]);
+    expect(configFileNames(missing)).toEqual([]);
+    expect(
+      projectTsconfigs(root, [PROJECT_TSCONFIG, `dist/node_modules/${PROJECT_TSCONFIG}`]),
+    ).toEqual([PROJECT_TSCONFIG]);
   });
 });
 

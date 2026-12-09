@@ -588,6 +588,12 @@
         "import (a published package or library counts its own tests as callers, so it is not judged)"
       ],
       "reason": "Prose in a rule description string, not a call."
+    },
+    {
+      "file": "languages/typescript/preset/test-environment/vite/read-environment.test.mts",
+      "kind": "project-files",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "reason": "Source of a stand-in vite package held in a string; it loads the temporary Vite config the test writes."
     }
   ],
   "languageGates": [

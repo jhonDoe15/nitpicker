@@ -133,13 +133,17 @@ function describePythonProject(projectRoot: string): InitProject {
 const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
 const JVM_PRESETS = new Set(['java', 'kotlin']);
 
+function markerFitsPreset(marker: Detected | undefined, preset: string): marker is Detected {
+  const bothJvm = JVM_PRESETS.has(preset) && JVM_PRESETS.has(marker?.preset ?? '');
+  return marker !== undefined && (marker.preset === preset || bothJvm);
+}
+
 export function detectProjectAs(projectRoot: string, preset: string): InitProject {
   const marker = presetMarker(projectRoot);
   if (SCRIPT_PRESETS.has(preset)) {
     return describeNodeProject(projectRoot, preset);
   }
-  const bothJvm = JVM_PRESETS.has(preset) && JVM_PRESETS.has(marker?.preset ?? '');
-  if (marker === undefined || (marker.preset !== preset && !bothJvm)) {
+  if (!markerFitsPreset(marker, preset)) {
     return detectProject(projectRoot);
   }
   return preset === PYTHON

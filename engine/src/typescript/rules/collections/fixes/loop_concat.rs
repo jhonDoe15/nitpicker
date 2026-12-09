@@ -67,7 +67,7 @@ impl<'s> Facts<'_, '_, 's> {
     }
 
     fn concat_statement(&self, write: &Write<'s>, name: &str) -> Option<String> {
-        let argument = write.argument;
+        let argument = *write.tail.first()?;
         if argument.is("ArrayExpression") {
             let elements = argument.list("elements");
             let items: Vec<Node> = elements.iter().flatten().filter(|element| !element.is("SpreadElement")).copied().collect();

@@ -62,7 +62,10 @@ export const POLICY_TYPESCRIPT_CONFIG =
 export const TYPESCRIPT_CONFIG_ENVIRONMENT = 'NITPICKER_DEPENDENCY_GRAPH_TSCONFIG';
 
 export function dependencyGraphTsconfig(layout: Layout): TsconfigTransform {
-  const transform = layoutTransformFor(POLICY_TYPESCRIPT_CONFIG, layout);
+  return graphTsconfigFrom(layoutTransformFor(POLICY_TYPESCRIPT_CONFIG, layout));
+}
+
+export function graphTsconfigFrom(transform: TsconfigTransform | undefined): TsconfigTransform {
   if (transform === undefined) {
     throw new TypeError(`No layout transform for ${POLICY_TYPESCRIPT_CONFIG}`);
   }
@@ -121,7 +124,7 @@ function spawnDependencyCruiser(
   );
 }
 
-function assertSuccessful(result: SpawnSyncReturns<string>): void {
+export function assertSuccessful(result: SpawnSyncReturns<string>): void {
   if (result.error !== undefined) {
     throw result.error;
   }
@@ -141,7 +144,7 @@ export function isGraph(value: unknown): value is DependencyGraph {
   );
 }
 
-function parseGraph(stdout: string): DependencyGraph {
+export function parseGraph(stdout: string): DependencyGraph {
   let graph: unknown;
   try {
     graph = JSON.parse(stdout);

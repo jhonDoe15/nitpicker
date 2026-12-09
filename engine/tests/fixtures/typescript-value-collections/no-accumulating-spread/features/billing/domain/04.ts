@@ -1,0 +1,1 @@
+export const total = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0);

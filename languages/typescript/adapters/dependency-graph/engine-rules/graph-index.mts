@@ -1,10 +1,14 @@
-import { addToGroup, reachableFrom } from '../../../../../shared/lists/lists.mts';
+import { addToGroup, appendAll, reachableFrom } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { components } from './components.mts';
 
 export type Step = { readonly name: unknown; readonly dependencyTypes: unknown };
 
-type Edge = { readonly name: unknown; readonly dependency: unknown };
+type Edge = {
+  readonly name: unknown;
+  readonly dependency: unknown;
+  readonly onward: readonly Edge[];
+};
 
 type Vertices = ReadonlyMap<unknown, readonly Edge[]>;
 
@@ -39,15 +43,26 @@ function stepOf({ name, dependency }: Edge): Step {
 }
 
 function vertexMap(modules: readonly unknown[], indexAttribute: string): Vertices {
-  return new Map(
-    modules.map((module) => [
-      fieldOf(module, indexAttribute),
-      listOf(fieldOf(module, 'dependencies')).map((dependency) => ({
-        name: edgeName(dependency),
-        dependency,
-      })),
-    ]),
-  );
+  const last = new Map(modules.map((module) => [fieldOf(module, indexAttribute), module]));
+  const sources = Array.from(last, ([source, module]) => {
+    const edges: Edge[] = [];
+
+    return { source, module, edges };
+  });
+  const vertices = new Map(sources.map(({ source, edges }) => [source, edges]));
+
+  for (const { module, edges } of sources) {
+    appendAll(
+      edges,
+      listOf(fieldOf(module, 'dependencies')).map((dependency) => {
+        const name = edgeName(dependency);
+
+        return { name, dependency, onward: vertices.get(name) ?? [] };
+      }),
+    );
+  }
+
+  return vertices;
 }
 
 function reverseMap(vertices: Vertices): ReadonlyMap<unknown, unknown[]> {
@@ -65,13 +80,7 @@ function reverseMap(vertices: Vertices): ReadonlyMap<unknown, unknown[]> {
 }
 
 function cycleFrom(search: CycleSearch, current: Edge): Step[] {
-  const vertex = search.vertices.get(current.name);
-
-  if (vertex === undefined) {
-    throw new TypeError(`Cannot read the dependencies of ${String(current.name)}`);
-  }
-
-  const edges = vertex.filter(({ name }) => !search.visited.has(name));
+  const edges = current.onward.filter(({ name }) => !search.visited.has(name));
   const back = edges.find(({ name }) => name === search.initial);
 
   if (back !== undefined) {

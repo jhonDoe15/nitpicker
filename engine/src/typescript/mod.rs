@@ -70,6 +70,11 @@ pub fn with_parsed_module<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFil
     parsed_as(path, text, false, source_type_of(path).with_module(true), run)
 }
 
+/// Like `with_parsed`, reading the file the way `source_type` says.
+pub fn with_parsed_as<R>(path: &str, text: &str, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
+    parsed_as(path, text, false, source_type, run)
+}
+
 /// Like `with_parsed`, reading the file as TSX whatever its extension says.
 pub fn with_parsed_tsx<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> R {
     parsed_as(path, text, false, SourceType::tsx(), run)

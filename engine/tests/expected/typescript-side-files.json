@@ -1,0 +1,65 @@
+[
+ [
+  "src/use-annotation.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-broken-value.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-clean.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-element.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-same-line.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-typed.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ],
+ [
+  "src/use-unterminated.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  4,
+  3,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  4,
+  18
+ ]
+]

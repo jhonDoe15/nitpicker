@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
@@ -132,6 +132,22 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       false,
     );
     expect(coverage.rules.has(TYPED_RULE)).toBe(true);
+  });
+
+  it('keeps the environment as it was when the engine fails', async () => {
+    const failing = path.join(root, 'failing-engine.sh');
+    writeFileSync(failing, '#!/bin/sh\nexit 1\n');
+    chmodSync(failing, 0o755);
+    const environment = { ...process.env, NITPICKER_ENGINE: failing };
+    const pass = { ...enginePass(path.join(root, 'tsconfig.json')), environment };
+
+    const engine = await withEngineLint(pass, (lint) => Promise.resolve(lint));
+
+    expect([engine.environment, engine.coverage.rules.size, engine.coverage.files.size]).toEqual([
+      environment,
+      0,
+      0,
+    ]);
   });
 
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {

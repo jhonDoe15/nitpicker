@@ -7,6 +7,7 @@
 //! `types::super_wildcards`). Otherwise the written sites are reported here. A site whose type comes from inference or
 //! from a declaration elsewhere is reported by Error Prone only if a type with such an argument can reach it; where
 //! the file's taint (`unsafe_wildcard_taint`) says it can, the file goes back to Error Prone.
+use crate::engine::source::Up;
 use super::Context;
 use super::unsafe_wildcard_rule::{Verdict, check, has_lower_bound};
 use super::unsafe_wildcard_targets::{Target, Targets, null_typed, outermost};
@@ -155,7 +156,7 @@ fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &
 fn null_switch(switch: Node) -> bool {
     let mut results = Vec::new();
     walk(switch, |part| {
-        if matches!(part.kind(), "yield_statement") || (part.kind() == "expression_statement" && part.parent().is_some_and(|rule| rule.kind() == "switch_rule")) {
+        if matches!(part.kind(), "yield_statement") || (part.kind() == "expression_statement" && part.up().is_some_and(|rule| rule.kind() == "switch_rule")) {
             results.extend(part.named_child(0));
         }
     });

@@ -44,6 +44,24 @@ const BUILT_INS: [&str; 217] = [
     "toLocaleString", "toString", "undefined", "unescape", "valueOf",
 ];
 
+const BUILT_IN_VALUES: [&str; 74] = [
+    "AggregateError", "Array", "ArrayBuffer", "AsyncDisposableStack", "Atomics", "BigInt", "BigInt64Array", "BigUint64Array",
+    "Boolean", "DataView", "Date", "DisposableStack", "Error", "EvalError", "FinalizationRegistry", "Float16Array",
+    "Float32Array", "Float64Array", "Function", "Infinity", "Int16Array", "Int32Array", "Int8Array", "Intl", "Iterator",
+    "JSON", "Map", "Math", "NaN", "Number", "Object", "Promise", "Proxy", "RangeError", "ReferenceError", "Reflect",
+    "RegExp", "Set", "SharedArrayBuffer", "String", "SuppressedError", "Symbol", "SyntaxError", "Temporal", "TypeError",
+    "URIError", "Uint16Array", "Uint32Array", "Uint8Array", "Uint8ClampedArray", "WeakMap", "WeakRef", "WeakSet", "const",
+    "constructor", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "eval", "globalThis",
+    "hasOwnProperty", "isFinite", "isNaN", "isPrototypeOf", "parseFloat", "parseInt", "propertyIsEnumerable",
+    "toLocaleString", "toString", "undefined", "unescape", "valueOf",
+];
+
+/// Whether a name used as a value resolves to a built-in global once no declaration in the file does: the library
+/// names that are only types (`Partial`, `ArrayConstructor`) leave a value use unresolved.
+pub fn is_built_in_value(name: &str) -> bool {
+    BUILT_IN_VALUES.binary_search(&name).is_ok()
+}
+
 /// Whether a name resolves to a built-in global once no declaration in the file does.
 pub fn is_built_in(name: &str) -> bool {
     BUILT_INS.binary_search(&name).is_ok()

@@ -1,5 +1,6 @@
+import type { createRequire } from 'node:module';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { projectEntries, projectLayerValue } from './test-support/engine-views.mts';
 import { temporaryProjects } from './test-support/layered-project.mts';
 
@@ -47,6 +48,45 @@ describe('loading the ESLint project config', () => {
     );
 
     expect(entries).toEqual([{ rules: { eqeqeq: 'error' } }]);
+  });
+
+  it('reports a thrown value that is not an error', async () => {
+    await expect(
+      loaded('eslint.config.mjs', "export default (() => { throw 'plain'; })();\n"),
+    ).rejects.toThrow('ESLint config eslint.config.mjs could not be loaded: plain');
+  });
+
+  it('rejects a TypeScript config that exports nothing usable', async () => {
+    await expect(loaded('eslint.config.cts', 'module.exports = null;\n')).rejects.toThrow(
+      'ESLint config eslint.config.cts must export a flat config array or object',
+    );
+  });
+
+  it('explains that jiti is required when no jiti can be loaded', async () => {
+    vi.resetModules();
+    vi.doMock('node:module', async (importOriginal) => {
+      const original = await importOriginal<{ createRequire: typeof createRequire }>();
+      return {
+        ...original,
+        createRequire: (file: string) => {
+          const real = original.createRequire(file);
+          return Object.assign((id: string) => {
+            if (id === 'jiti') {
+              throw new Error('jiti is hidden');
+            }
+            const loaded: unknown = real(id);
+            return loaded;
+          }, real);
+        },
+      };
+    });
+    const { projectEntries: isolated } = await import('./project-loader.mts');
+    const root = projects.create({ 'eslint.config.mts': 'export default [];\n' });
+
+    await expect(isolated(path.join(root, 'eslint.config.mts'))).rejects.toThrow(
+      "ESLint config eslint.config.mts could not be loaded: the 'jiti' library (version 2 or later) is required for loading TypeScript configuration files; install it in the project, as ESLint itself needs",
+    );
+    vi.doUnmock('node:module');
   });
 
   it('passes over a project jiti without createJiti, such as jiti 1', async () => {

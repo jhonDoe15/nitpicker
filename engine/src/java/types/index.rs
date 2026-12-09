@@ -265,7 +265,7 @@ impl Marked {
         }
         self.immutable_interface |= class.is_interface && (class.flags & super::model::flag::IMMUTABLE != 0 || !class.immutable_parameters.is_empty());
         for method in &class.methods {
-            if method.detail.immutable_type_parameters {
+            if !method.detail.immutable_type_parameters.is_empty() {
                 self.immutable_uses.insert(if method.name == "<init>" { simple_name(&class.name).to_string() } else { method.name.clone() });
             }
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {

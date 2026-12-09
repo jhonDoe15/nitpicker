@@ -1,0 +1,1 @@
+const rows = load(); node.addEventListener("x", (e) => rows.find((r) => r.id === e.id));

@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveLayout } from '../../layout.mts';
 import { reactScopeConfigFor } from './react-scope.mts';
@@ -52,6 +54,30 @@ describe('the styling approach', () => {
       'inline-style',
     );
     expect(stylingApproachFor({ projectRoot, react: { enabled: true } })).toBe('css-in-js');
+  });
+
+  it.each([
+    ['class-names', "import './app.css';\nexport const a = 1;\n"],
+    ['css-in-js', "import styled from 'styled-components';\nexport const a = styled;\n"],
+    ['style-sheet', 'export const a = StyleSheet.create({});\n'],
+    ['inline-style', 'export const a = <p style={{ color: 1 }} />;\n'],
+  ])('is %s when most source files use it', (approach, text) => {
+    const projectRoot = projectWith(manifestWith({ dependencies: { 'styled-components': '6' } }));
+    mkdirSync(path.join(projectRoot, 'src'));
+    writeFileSync(path.join(projectRoot, 'src/a.tsx'), text);
+
+    expect(stylingApproachFor({ projectRoot })).toBe(approach);
+  });
+
+  it('does not read a source file outside the project', () => {
+    const projectRoot = projectWith(manifestWith({ dependencies: { 'styled-components': '6' } }));
+    const outside: typeof layout = {
+      ...layout,
+      projectCodeFiles: () => ['../elsewhere.tsx'],
+      isSourceFile: () => true,
+    };
+
+    expect(stylingApproachFor({ projectRoot, layout: outside })).toBe('css-in-js');
   });
 
   it('reaches the styling rule through the scope config', async () => {

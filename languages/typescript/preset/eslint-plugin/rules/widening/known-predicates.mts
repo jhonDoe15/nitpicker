@@ -32,17 +32,33 @@ function functionOf(definition: TSESTree.Node): FunctionNode | undefined {
   return isFunction(init) ? init : undefined;
 }
 
-function isUnknownPredicate(fn: FunctionNode): boolean {
-  const [parameter] = fn.params;
-  const predicate = fn.returnType?.typeAnnotation;
+function isUnknownParameter(
+  parameter: TSESTree.Parameter | undefined,
+): parameter is TSESTree.Identifier {
   return (
-    fn.params.length === 1 &&
     parameter?.type === AST_NODE_TYPES.Identifier &&
-    parameter.typeAnnotation?.typeAnnotation.type === AST_NODE_TYPES.TSUnknownKeyword &&
+    parameter.typeAnnotation?.typeAnnotation.type === AST_NODE_TYPES.TSUnknownKeyword
+  );
+}
+
+function guardsParameter(
+  predicate: TSESTree.TypeNode | undefined,
+  parameter: TSESTree.Identifier,
+): boolean {
+  return (
     predicate?.type === AST_NODE_TYPES.TSTypePredicate &&
     !predicate.asserts &&
     predicate.parameterName.type === AST_NODE_TYPES.Identifier &&
     predicate.parameterName.name === parameter.name
+  );
+}
+
+function isUnknownPredicate(fn: FunctionNode): boolean {
+  const [parameter] = fn.params;
+  return (
+    fn.params.length === 1 &&
+    isUnknownParameter(parameter) &&
+    guardsParameter(fn.returnType?.typeAnnotation, parameter)
   );
 }
 
@@ -60,33 +76,45 @@ function isOpen(type: TypeScript.Type): boolean {
   return (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !== 0;
 }
 
+function assertedPredicate(
+  context: Context,
+  call: TSESTree.CallExpression,
+): TSESTree.TSTypePredicate | undefined {
+  const fn = call.arguments.length === 1 ? localPredicate(context, call) : undefined;
+  const asserted = fn?.returnType?.typeAnnotation;
+  return asserted?.type === AST_NODE_TYPES.TSTypePredicate ? asserted : undefined;
+}
+
+function isKnown(
+  checker: TypeScript.TypeChecker,
+  given: TypeScript.Type,
+  target: TypeScript.Type | undefined,
+): target is TypeScript.Type {
+  return (
+    target !== undefined &&
+    !isOpen(given) &&
+    !isOpen(target) &&
+    checker.isTypeAssignableTo(given, target)
+  );
+}
+
 export function knownPredicateCall(
   context: Context,
   call: TSESTree.CallExpression,
 ): KnownPredicateCall | undefined {
   const services = typeServices(context);
   const [argument] = call.arguments;
-  const fn = services && call.arguments.length === 1 ? localPredicate(context, call) : undefined;
-  const asserted = fn?.returnType?.typeAnnotation;
-  if (
-    services === undefined ||
-    argument === undefined ||
-    asserted?.type !== AST_NODE_TYPES.TSTypePredicate
-  ) {
+  const asserted = assertedPredicate(context, call);
+  if (services === undefined || argument === undefined || asserted === undefined) {
     return undefined;
   }
   const checker = services.program.getTypeChecker();
   const given = services.getTypeAtLocation(argument);
   const written = asserted.typeAnnotation?.typeAnnotation;
   const target = written && services.getTypeAtLocation(written);
-  const known =
-    target !== undefined &&
-    !isOpen(given) &&
-    !isOpen(target) &&
-    checker.isTypeAssignableTo(given, target);
-  return known
+  return isKnown(checker, given, target)
     ? {
-        predicate: call.callee.type === AST_NODE_TYPES.Identifier ? call.callee.name : '',
+        predicate: context.sourceCode.getText(call.callee),
         argument: context.sourceCode.getText(argument),
         type: checker.typeToString(target),
       }

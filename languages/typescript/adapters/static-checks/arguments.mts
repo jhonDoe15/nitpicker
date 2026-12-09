@@ -5,6 +5,7 @@ import {
   SNAPSHOT_DIRECTORY_NAMES,
 } from '../../../../core/tooling/tool-resolution.mts';
 import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 const SUPPORTED_KINDS: ReadonlySet<string> = new Set(['prettier', 'typecheck', 'architecture']);
 
@@ -120,8 +121,8 @@ function worktreeRoot(root: string, name: string): string {
     relativeToTemporaryRoot.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relativeToTemporaryRoot) ||
     segments.length < 2 ||
-    !(segments[0] ?? '').startsWith('nitpicker-diff-') ||
-    !SNAPSHOT_DIRECTORY_NAMES.includes(segments[1] ?? '')
+    !textOf(segments[0]).startsWith('nitpicker-diff-') ||
+    !SNAPSHOT_DIRECTORY_NAMES.includes(textOf(segments[1]))
   ) {
     throw new Error(`${name} must be inside a generated quality-diff worktree`);
   }

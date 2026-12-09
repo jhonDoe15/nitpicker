@@ -73,6 +73,15 @@ function usesOpenKeys(context: Context, declarator: TSESTree.VariableDeclarator)
   );
 }
 
+function dictionaryHolds(
+  context: Context,
+  declarator: TSESTree.VariableDeclarator,
+  init: TSESTree.Expression,
+): boolean {
+  const exported = declarator.parent.parent.type === AST_NODE_TYPES.ExportNamedDeclaration;
+  return !exported && hasWrittenKeys(init) && !usesOpenKeys(context, declarator);
+}
+
 function widened(
   context: Context,
   declarator: TSESTree.VariableDeclarator,
@@ -83,10 +92,9 @@ function widened(
   if (parent.kind !== 'const' || init === null || kind === undefined) {
     return undefined;
   }
-  const exported = parent.parent.type === AST_NODE_TYPES.ExportNamedDeclaration;
   const holds =
     kind === 'dictionary'
-      ? !exported && hasWrittenKeys(init) && !usesOpenKeys(context, declarator)
+      ? dictionaryHolds(context, declarator, init)
       : hasKnownType(context, init);
   return holds ? kind : undefined;
 }

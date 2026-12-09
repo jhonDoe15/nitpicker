@@ -114,7 +114,7 @@ function mergedOptions(
 ): MergedOptions {
   const options = new Map(candidates.map(({ file }) => [file, parsedTsconfig(file).options]));
   function optionsOf(file: string): TypeScript.CompilerOptions {
-    return options.get(file) ?? {};
+    return { ...options.get(file) };
   }
   const ordered = [chosen, ...candidates.filter(({ file }) => file !== chosen.file)];
   function optionOf(key: string): unknown[] {
@@ -144,7 +144,7 @@ function mergedOptions(
         ? []
         : ordered
             .slice(1)
-            .filter(({ file }) => (optionsOf(file).types?.length ?? 0) > 0)
+            .filter(({ file }) => optionsOf(file).types?.length !== 0)
             .map(({ file }) => file),
   };
 }

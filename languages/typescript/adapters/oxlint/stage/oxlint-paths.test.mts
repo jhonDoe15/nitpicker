@@ -1,9 +1,11 @@
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { stageConfigOptions, type StageConfigOptions } from './oxlint-paths.mts';
+import { directiveComments } from './oxlint-inline-config.mts';
+import { neutralizeInlineConfig } from './oxlint-directives.mts';
 
 const roots: string[] = [];
 const UNSET: unknown = parseJson('null');
@@ -205,5 +207,88 @@ describe('stageConfigOptions', () => {
     );
 
     expect(options).toEqual({});
+  });
+
+  it('lists the type definition files that only the project resolves', () => {
+    const root = createProject('nitpicker-oxlint-paths-test-', {
+      'node_modules/@types/present/index.d.ts': 'export {};\n',
+    });
+    const stage = createProject('nitpicker-oxlint-paths-stage-', {});
+    roots.push(root, stage);
+
+    const staged = stageConfigOptions(
+      { compilerOptions: { types: ['present'] } },
+      path.join(root, 'tsconfig.nitpicker.json'),
+      stage,
+    );
+
+    expect([staged.compilerOptions, staged.typeFiles]).toEqual([
+      { types: [] },
+      [`${root.replaceAll('\\', '/')}/node_modules/@types/present/index.d.ts`],
+    ]);
+  });
+});
+
+describe('directiveComments', () => {
+  const directive = (comment: string, extra: Record<string, unknown>) => ({
+    comment,
+    start: 0,
+    isEslint: true,
+    line: 1,
+    column: 1,
+    ...extra,
+  });
+
+  it('skips a comment that only mentions the linter', () => {
+    expect(directiveComments('// eslint is great\nexport {};\n', 'a.ts')).toEqual([]);
+  });
+
+  it('neutralizes the first character of a directive written without a space', () => {
+    expect(directiveComments('//eslint-disable-line no-debugger\ndebugger;\n', 'a.ts')).toEqual([
+      directive('//eslint-disable-line no-debugger', {
+        keywordEnd: 2 + 'eslint-disable-line'.length,
+        neutralizedAt: 2,
+        neutralizer: '_',
+        neutralizedLocation: '1:3',
+      }),
+    ]);
+  });
+
+  it('neutralizes the space of a directive written with one', () => {
+    expect(directiveComments('// oxlint-disable-line no-debugger\ndebugger;\n', 'a.ts')).toEqual([
+      directive('// oxlint-disable-line no-debugger', {
+        keywordEnd: 3 + 'oxlint-disable-line'.length,
+        neutralizedAt: 2,
+        neutralizer: '\uFEFF',
+        neutralizedLocation: '1:3',
+        isEslint: false,
+      }),
+    ]);
+  });
+
+  it('finds directives in a JSX file around its text', () => {
+    const text = 'export const a = <b>hi {/* eslint-disable-line */}</b>;\n';
+
+    expect(directiveComments(text, 'a.tsx').map(({ line, column }) => [line, column])).toEqual([
+      [1, 25],
+    ]);
+  });
+});
+
+describe('neutralizeInlineConfig', () => {
+  it('neutralizes oxlint directives without reporting them as ignored config', () => {
+    const root = createProject('nitpicker-oxlint-directives-', {
+      'a.ts': '// oxlint-disable-next-line no-debugger\ndebugger;\n',
+    });
+    const stage = createProject('nitpicker-oxlint-directives-stage-', {});
+    roots.push(root, stage);
+    symlinkSync(path.join(root, 'a.ts'), path.join(stage, 'a.ts'));
+
+    const { results, neutralized } = neutralizeInlineConfig(stage, root, ['a.ts']);
+
+    expect([results, [...neutralized]]).toEqual([[], [['a.ts', new Set(['1:3'])]]]);
+    expect(readFileSync(path.join(stage, 'a.ts'), 'utf8')).toBe(
+      '//\uFEFFoxlint-disable-next-line no-debugger\ndebugger;\n',
+    );
   });
 });

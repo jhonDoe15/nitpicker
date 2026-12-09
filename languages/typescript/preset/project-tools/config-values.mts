@@ -46,13 +46,16 @@ function isDataObject(value: unknown): boolean {
   return prototype === Object.prototype || prototype === null;
 }
 
+function constructorName(value: unknown): unknown {
+  const constructor = fieldOf(value, 'constructor');
+  return typeof constructor === 'function' ? Reflect.get(constructor, 'name') : undefined;
+}
+
 function described(value: unknown): string {
   if (typeof value !== 'object') {
     return `a ${typeof value}`;
   }
-  const constructor: unknown = value === null ? undefined : Reflect.get(value, 'constructor');
-  const name: unknown =
-    typeof constructor === 'function' ? Reflect.get(constructor, 'name') : undefined;
+  const name = constructorName(value);
   return typeof name === 'string' && name.length > 0 ? `a ${name}` : 'an object with a prototype';
 }
 
@@ -67,15 +70,28 @@ function childrenOf(value: object, where: string, ancestors: readonly unknown[])
     : Object.entries(value).map(([key, item]): Pending => [item, keyPath(where, key), lineage]);
 }
 
+function isScalar(item: unknown): boolean {
+  return item === null || SCALAR_TYPES.has(typeof item) || item instanceof RegExp;
+}
+
+function unsupportedKind(item: unknown, ancestors: readonly unknown[]): string | undefined {
+  if (isScalar(item)) {
+    return undefined;
+  }
+  if (ancestors.includes(item)) {
+    return 'a circular reference';
+  }
+  return Array.isArray(item) || isDataObject(item) ? undefined : described(item);
+}
+
 function unsupportedValue(value: unknown): { where: string; what: string } | undefined {
   const pending: Pending[] = [[value, '', []]];
   for (const [item, where, ancestors] of pending) {
-    const scalar = item === null || SCALAR_TYPES.has(typeof item) || item instanceof RegExp;
-    const circular = !scalar && ancestors.includes(item);
-    if (circular || !(scalar || Array.isArray(item) || isDataObject(item))) {
-      return { where, what: circular ? 'a circular reference' : described(item) };
+    const what = unsupportedKind(item, ancestors);
+    if (what !== undefined) {
+      return { where, what };
     }
-    const container = scalar ? undefined : objectOf(item);
+    const container = isScalar(item) ? undefined : objectOf(item);
     if (container !== undefined) {
       appendAll(pending, childrenOf(container, where, ancestors));
     }

@@ -70,7 +70,7 @@ export function listRules({
     throw new Error(`the custom rule files have problems:\n${problems}`);
   }
   const lines = run.stdout.trim().split('\n');
-  const rules = listOf(JSON.parse(lines.at(-1) ?? '[]')).map(headerOf);
+  const rules = listOf(JSON.parse(textOf(lines.at(-1)))).map(headerOf);
   const problems = rules
     .map((rule) => problemOf(rule, languages))
     .filter((problem) => problem !== undefined);

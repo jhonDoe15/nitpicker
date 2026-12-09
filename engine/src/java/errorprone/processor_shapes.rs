@@ -5,6 +5,7 @@
 //! read from the source (`processor_values` reads the values from the syntax tree); and the class files next to a
 //! file's classes that none of them accounts for. A type the index could not resolve compares by its written name.
 //! Not compared: code.
+use crate::engine::source::Up;
 use super::processor_audit::{body_members, body_of, class_file, record_components};
 use super::processor_values::{annotation_nodes, constant_difference, names_match, parameter_difference, surplus, type_surplus, throws_differ, value_difference};
 use crate::engine::source::{SourceFile, named_children};
@@ -32,7 +33,7 @@ const ACC_TRANSIENT: u16 = 0x0080;
 /// The first member whose type, access or kept annotations differ from the source, as `kind name what`.
 pub fn shape_difference(file: &SourceFile, declaration: Node, info: &ClassInfo, class: &CompiledClass, index: &TypeIndex, follows: bool) -> Option<String> {
     let components: Vec<String> = record_components(file, declaration).into_iter().map(|(name, _)| name).collect();
-    let local = !matches!(declaration.parent().map(|holder| holder.kind()), Some("program" | "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body"));
+    let local = !matches!(declaration.up().map(|holder| holder.kind()), Some("program" | "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body"));
     if let Some(what) = class_difference(declaration, info, class, local, follows) {
         return Some(what);
     }
@@ -169,7 +170,7 @@ fn method_access(method: &Method, kind: &str, constructor: bool) -> u16 {
 
 /// A class inside an interface is public, and so is the constructor javac writes for it when it declares none.
 fn implicit_public_constructor(declaration: Node) -> bool {
-    let in_interface = declaration.parent().is_some_and(|holder| matches!(holder.kind(), "interface_body" | "annotation_type_body"));
+    let in_interface = declaration.up().is_some_and(|holder| matches!(holder.kind(), "interface_body" | "annotation_type_body"));
     let declares = super::processor_audit::body_members(declaration).iter().any(|member| member.kind() == "constructor_declaration");
     in_interface && !declares
 }
@@ -231,7 +232,7 @@ fn class_difference(declaration: Node, info: &ClassInfo, class: &CompiledClass, 
         checked = 0;
     }
     if !local {
-        let in_interface = declaration.parent().is_some_and(|holder| matches!(holder.kind(), "interface_body" | "annotation_type_body"));
+        let in_interface = declaration.up().is_some_and(|holder| matches!(holder.kind(), "interface_body" | "annotation_type_body"));
         let nested = class.nested.is_some();
         checked |= if nested { VISIBILITY | ACC_STATIC } else { ACC_PUBLIC };
         for (word, bit) in [("public", ACC_PUBLIC), ("private", ACC_PRIVATE), ("protected", 0x0004), ("static", ACC_STATIC)] {

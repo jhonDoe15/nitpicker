@@ -93,15 +93,17 @@ export function escapedGlob(file: string): string {
   return file.replaceAll(GLOB_SPECIAL, (special: string) => `\\${special}`);
 }
 
-function compiled(source: string): RegExp {
+function compileWith(source: string, flags: string): RegExp | { kind: 'malformed-regex' } {
   try {
-    return new RegExp(source, 'u');
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return new RegExp(source);
-    }
-    throw error;
+    return new RegExp(source, flags);
+  } catch {
+    return { kind: 'malformed-regex' };
   }
+}
+
+function compiled(source: string): RegExp {
+  const unicode = compileWith(source, 'u');
+  return unicode instanceof RegExp ? unicode : new RegExp(source);
 }
 
 function isPicomatch(value: unknown): value is Picomatch {

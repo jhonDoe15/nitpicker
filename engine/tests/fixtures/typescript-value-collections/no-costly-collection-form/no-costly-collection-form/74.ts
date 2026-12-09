@@ -1,0 +1,1 @@
+for (const e of events) { const rows = load(e); use(rows.length); const first = rows.sort(byDate)[0]; }

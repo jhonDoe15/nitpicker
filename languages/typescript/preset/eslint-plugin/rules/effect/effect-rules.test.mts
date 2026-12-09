@@ -16,6 +16,7 @@ ruleTester.run('effect-prefer-match', effectPreferMatchRule(EFFECT), {
     'const label = status === "a" ? "A" : kind === "b" ? "B" : "C";',
     'const label = Match.value(status).pipe(Match.when("a", () => "A"), Match.orElse(() => "B"));',
     'const label = a > 1 ? "A" : a > 0 ? "B" : "C";',
+    'const label = left === right ? "A" : left === "b" ? "B" : "C";',
   ]),
   invalid: [
     {
@@ -49,6 +50,7 @@ writeFileSync(
     'export const makeId = () => crypto.randomUUID();',
   ].join('\n'),
 );
+writeFileSync(path.join(root, 'src', 'empty.ts'), '');
 writeFileSync(
   path.join(root, 'src', 'ids.ts'),
   'export const makeSlug = (text: string) => text;\n',
@@ -64,6 +66,10 @@ ruleTester.run(
       { code: "import { makeSlug } from './ids';", filename: caller },
       { code: "import type { makeUserRepo } from './users/repo';", filename: caller },
       { code: "import { makeUserRepo } from './users/missing';", filename: caller },
+      { code: "import { makeEmpty } from './empty';", filename: caller },
+      { code: "import makeUserRepo from './users/repo';", filename: caller },
+      { code: "import { type makeUserRepo } from './users/repo';", filename: caller },
+      { code: "import { 'make-user-repo' as makeRepo } from './users/repo';", filename: caller },
       {
         code: "import { makeUserRepo } from './users/repo';",
         filename: path.join(root, 'src', 'app.test.ts'),

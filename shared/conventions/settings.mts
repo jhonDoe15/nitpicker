@@ -12,13 +12,24 @@ export const COLUMNS: { valuePattern: RegExp; unit: string; range: string } = {
   range: 'a whole number from 10 to 999',
 };
 
+function listsOption(definition: Convention, choice: unknown): boolean {
+  return typeof choice === 'string' && (definition.options ?? []).includes(choice);
+}
+
+function matchesPattern(definition: Convention, choice: unknown): boolean {
+  return (
+    typeof choice === 'string' &&
+    definition.valuePattern !== undefined &&
+    definition.valuePattern.test(choice)
+  );
+}
+
 export function isValidChoice(definition: Convention | undefined, choice: unknown): boolean {
   return (
-    definition?.kind === 'names' ||
-    (typeof choice === 'string' && (definition?.options ?? []).includes(choice)) ||
-    (definition?.valuePattern !== undefined &&
-      typeof choice === 'string' &&
-      definition.valuePattern.test(choice))
+    definition !== undefined &&
+    (definition.kind === 'names' ||
+      listsOption(definition, choice) ||
+      matchesPattern(definition, choice))
   );
 }
 
@@ -85,35 +96,50 @@ function needed(definition: Convention, files: number | undefined): string {
     : `at least ${minimum} ${definition.minUnit} in ${String(files)} measured files`;
 }
 
+function listedNames(
+  definition: Convention,
+  choice: readonly unknown[],
+  entry: DetectedEntry,
+): string {
+  const names = `${definition.label}: ${choice.join(', ')}`;
+  return entry.source === 'pinned'
+    ? `${names} (set in nitpicker.config.json)`
+    : `${names} (final call of ${needed(definition, entry.files)})`;
+}
+
+function projectOrigin(definition: Convention, { from, overrides }: DetectedEntry): string {
+  const overridden =
+    overrides === undefined
+      ? ''
+      : `, overriding the pin of ${optionLabel(definition, overrides)} in nitpicker.config.json`;
+  return `(from ${from ?? ''}${overridden})`;
+}
+
+function measuredOrigin(choice: unknown, { counts = {}, source }: DetectedEntry): string {
+  const measured = Object.values(counts).reduce((total, count) => total + count, 0);
+  return source === 'majority'
+    ? `(used by ${String(counts[textOf(choice)])} of ${String(measured)} measured files)`
+    : `(preset default; ${measured === 0 ? 'no files to measure' : 'no clear majority'})`;
+}
+
 function describeOne(
   definition: Convention,
-  { choice, source, counts = {}, files, from, overrides }: DetectedEntry,
+  entry: DetectedEntry,
   note: (id: string, choice: unknown) => string | undefined,
 ): string {
+  const { choice, source } = entry;
   if (Array.isArray(choice)) {
-    const names = `${definition.label}: ${choice.join(', ')}`;
-    return source === 'pinned'
-      ? `${names} (set in nitpicker.config.json)`
-      : `${names} (final call of ${needed(definition, files)})`;
+    return listedNames(definition, choice, entry);
   }
   const extra = note(definition.id, choice);
   const option = optionLabel(definition, choice);
   const label = `${definition.label}: ${option}${extra === undefined ? '' : `, ${extra}`}`;
   if (source === 'project') {
-    const pin = overrides === undefined ? undefined : optionLabel(definition, overrides);
-    const overridden =
-      overrides === undefined
-        ? ''
-        : `, overriding the pin of ${pin ?? ''} in nitpicker.config.json`;
-    return `${label} (from ${from ?? ''}${overridden})`;
+    return `${label} ${projectOrigin(definition, entry)}`;
   }
-  if (source === 'pinned') {
-    return `${label} (set in nitpicker.config.json)`;
-  }
-  const measured = Object.values(counts).reduce((total, count) => total + count, 0);
-  return source === 'majority'
-    ? `${label} (used by ${String(counts[textOf(choice)])} of ${String(measured)} measured files)`
-    : `${label} (preset default; ${measured === 0 ? 'no files to measure' : 'no clear majority'})`;
+  return source === 'pinned'
+    ? `${label} (set in nitpicker.config.json)`
+    : `${label} ${measuredOrigin(choice, entry)}`;
 }
 
 export function ignoredChoiceNote(

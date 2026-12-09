@@ -1,0 +1,1 @@
+rows.toSorted(byDate)[0] = first;

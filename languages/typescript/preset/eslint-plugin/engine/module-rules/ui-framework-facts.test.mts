@@ -36,6 +36,36 @@ describe('facts of no-ui-framework-in-domain', () => {
     expect(new RegExp(facts['frameworks'] ?? '', 'u').test('@mui/material')).toBe(true);
   });
 
+  it('follows require calls, dynamic imports and import equals, and skips what is no module load', () => {
+    const shared = (name: string) => [`src/main/shared/${name}.ts`, "import 'react';\n"] as const;
+    const root = projectWith({
+      ...Object.fromEntries([shared('one'), shared('two'), shared('three'), shared('four')]),
+      'src/main/features/a/domain/total.ts': [
+        "import one = require('../../../shared/one');",
+        'import Alias = Namespace.Member;',
+        "const two = require('../../../shared/two');",
+        "const three = import('../../../shared/three');",
+        `const four = (require)(\`../../../shared/\${'four'}\`);`,
+        "const other = notRequire('../../../shared/four');",
+        'const dynamic = require(name);',
+        'const bare = require();',
+        "export { two } from '../../../shared/two';",
+        'export { three };',
+        'export const total = [one, two, three, four, other, dynamic, bare, Alias];',
+      ].join('\n'),
+    });
+
+    const facts = uiFrameworkFacts(path.join(root, 'src/main/features/a/domain/total.ts'));
+
+    expect(facts['through-shared']).toBe(
+      JSON.stringify({
+        '../../../shared/one': 'react',
+        '../../../shared/two': 'react',
+        '../../../shared/three': 'react',
+      }),
+    );
+  });
+
   it('reaches nothing from a relative file name', () => {
     expect(uiFrameworkFacts('src/a.ts')['through-shared']).toBe('{}');
   });

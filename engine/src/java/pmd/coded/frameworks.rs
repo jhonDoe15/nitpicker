@@ -1,4 +1,5 @@
 //! How PMD tells test classes and test methods apart, and what it still knows of a call it cannot pin down.
+use crate::engine::source::Up;
 use super::ctx::Ctx;
 use crate::java::types::model::Type;
 
@@ -68,7 +69,7 @@ impl Ctx<'_, '_, '_> {
     pub fn class_name(&self, declaration: u32) -> Option<String> {
         let source = self.tree.nodes[declaration as usize].source?;
         let names = &self.machine.resolver.scope.names;
-        names.get(&source.id()).or_else(|| source.parent().and_then(|parent| names.get(&parent.id()))).cloned()
+        names.get(&source.id()).or_else(|| source.up().and_then(|parent| names.get(&parent.id()))).cloned()
     }
 
     /// PMD's `getBinaryName`: nested, local and anonymous classes joined to their top-level class with `$`.

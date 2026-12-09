@@ -72,7 +72,9 @@ function readable(reportRoot: string): Deferred | undefined {
   }
 }
 
-function byJdk(modules: readonly Deferred[]): Deferred[][] {
+type JdkGroup = { readonly javaHome: string; readonly modules: readonly Deferred[] };
+
+function byJdk(modules: readonly Deferred[]): JdkGroup[] {
   const groups = new Map<string, Deferred[]>();
   for (const module of modules) {
     const group = groups.get(module.javaHome);
@@ -82,7 +84,7 @@ function byJdk(modules: readonly Deferred[]): Deferred[][] {
       groups.set(module.javaHome, [module]);
     }
   }
-  return [...groups.values()];
+  return [...groups].map(([javaHome, grouped]) => ({ javaHome, modules: grouped }));
 }
 
 function passed(module: Deferred, { environment, asmPass = runAsmPass }: Finish): void {
@@ -93,17 +95,16 @@ function passed(module: Deferred, { environment, asmPass = runAsmPass }: Finish)
   }
 }
 
-function finishGroup(group: readonly Deferred[], finish: Finish): void {
-  const [first] = group;
+function finishGroup({ javaHome, modules }: JdkGroup, finish: Finish): void {
   const engine = effectsOnEngine(
-    group,
-    { javaHome: first?.javaHome ?? '', environment: finish.environment },
-    { ...(finish.run === undefined ? {} : { run: finish.run }), log: finish.log },
+    modules,
+    { javaHome, environment: finish.environment },
+    { run: finish.run, log: finish.log },
   );
   if (engine) {
     return;
   }
-  for (const module of group) {
+  for (const module of modules) {
     passed(module, finish);
   }
 }

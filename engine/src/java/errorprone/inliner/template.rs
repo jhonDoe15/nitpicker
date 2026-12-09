@@ -1,6 +1,7 @@
 //! The replacement of `@InlineMe`, parsed the way javac's parser reads it, and the text `Inliner.match` makes of it for
 //! one use: the use's receiver for `this`, its arguments for the parameters, and the imported classes as the file can
 //! name them.
+use crate::engine::source::Up;
 use super::api::{Inline, Unknown};
 use super::kinds::{Kind, Parent, argument_requires_parentheses, kind_of};
 use crate::engine::source::{named_children, walk};
@@ -89,8 +90,8 @@ impl Template {
     }
 
     fn ident(&self, root: Node, node: Node) -> Ident {
-        let list = node.parent().filter(|list| list.kind() == "argument_list");
-        let holder = list.and_then(|list| list.parent()).filter(|call| matches!(call.kind(), "method_invocation" | "object_creation_expression"));
+        let list = node.up().filter(|list| list.kind() == "argument_list");
+        let holder = list.and_then(|list| list.up()).filter(|call| matches!(call.kind(), "method_invocation" | "object_creation_expression"));
         let argument = holder.and(list).and_then(|list| {
             let arguments: Vec<Node> = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
             let at = arguments.iter().position(|part| *part == node)?;

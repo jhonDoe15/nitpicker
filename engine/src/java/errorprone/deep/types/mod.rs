@@ -1,5 +1,6 @@
 //! Type trees: written ones, and the ones javac makes up for `var`, lambda parameters and an anonymous class's
 //! constructor, whose depth the engine takes from the types it works out, within a span.
+use crate::engine::source::Up;
 use super::tree::{Build, parts};
 use crate::engine::source::children;
 use tree_sitter::Node;
@@ -65,7 +66,7 @@ impl<'c, 't> Build<'c, 't> {
         }
         layers.extend(brackets(&own.into_iter().collect::<Vec<_>>(), primitive));
         if let Some(ellipsis) = ellipsis {
-            if ellipsis.parent().is_none_or(|holder| self.masked(holder, written.end_byte(), ellipsis.start_byte())) {
+            if ellipsis.up().is_none_or(|holder| self.masked(holder, written.end_byte(), ellipsis.start_byte())) {
                 self.give_up(line!());
             }
             layers.push((ellipsis.start_byte(), ellipsis.start_byte(), Vec::new()));

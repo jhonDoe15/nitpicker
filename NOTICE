@@ -11,7 +11,8 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   same names. They were rewritten in Rust for a different syntax tree and type model, and their
   messages are those of Error Prone. The doc comment parser in that folder (doc.rs, docparse.rs,
   doctags.rs, docref.rs) is not derived from Error Prone or from the JDK: it was written from the
-  Documentation Comment Specification for the Standard Doclet.
+  Documentation Comment Specification for the Standard Doclet. Most case folders in
+  engine/tests/fixtures/errorprone-immutable/cases/ hold the sources of Error Prone's ImmutableCheckerTest.
 
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.

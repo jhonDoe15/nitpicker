@@ -1,4 +1,5 @@
 //! Checkstyle naming checks with the formats of google_checks.xml and nitpicker's edits.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{declarators, has_modifier, in_interface_or_annotation, report};
 use crate::engine::source::{SourceFile, children, walk};
@@ -106,7 +107,7 @@ fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) 
     if !matches!(node.kind(), "formal_parameter" | "spread_parameter") {
         return;
     }
-    let owner = node.parent().and_then(|list| list.parent()).map(|n| n.kind());
+    let owner = node.up().and_then(|list| list.up()).map(|n| n.kind());
     if !matches!(owner, Some("method_declaration" | "constructor_declaration" | "compact_constructor_declaration")) {
         return;
     }

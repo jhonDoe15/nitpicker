@@ -1,0 +1,2 @@
+export function f(orders: Order[], rows: Row[]) { for (const order of orders) { const mine = rows.filter((row) => row.id === order.id); rows.push(...mine); } }
+type Order = { id: string }; type Row = { id: string };

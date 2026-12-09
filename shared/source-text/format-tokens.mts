@@ -118,14 +118,19 @@ function laidOut(tokens: Token[], language: SourceLanguage, text: string): Token
   return statementLayout(tokens, STATEMENT_RULES[language.name]);
 }
 
+function followsOperand(previous: Token | undefined): boolean {
+  return (
+    (previous?.kind === 'word' && !PYTHON_KEYWORDS.has(previous.text)) ||
+    previous?.kind === 'string' ||
+    isOp(previous, new Set([')', ']']))
+  );
+}
+
 function pythonBracket(previous: Token | undefined, opener: Token): string {
   if (opener.text === '{') {
     return DISPLAY;
   }
-  const afterOperand =
-    (previous?.kind === 'word' && !PYTHON_KEYWORDS.has(previous.text)) ||
-    previous?.kind === 'string' ||
-    isOp(previous, new Set([')', ']']));
+  const afterOperand = followsOperand(previous);
   if (opener.text === '(') {
     return afterOperand ? 'call' : 'group';
   }

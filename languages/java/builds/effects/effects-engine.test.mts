@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -7,6 +7,8 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { effectsOnEngine, effectsRequest } from './effects-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-engine-');
+const FALLBACK_NOTE =
+  'nitpicker: the engine did not run the effects rules, the ASM pass runs them: ';
 
 type Call = { readonly argumentList: readonly string[]; readonly environment: unknown };
 
@@ -115,6 +117,41 @@ describe('effectsOnEngine', () => {
 
     expect(effectsOnEngine(modules, { ...context, javaHome }, { run: writing(calls) })).toBe(false);
     expect(calls).toEqual([]);
+  });
+
+  it('starts the engine binary itself when no runner is given', () => {
+    const { modules, context } = setup();
+    const script = [
+      `#!${process.execPath}`,
+      "const { readFileSync, writeFileSync } = require('node:fs');",
+      'const request = JSON.parse(readFileSync(process.argv[3], "utf8"));',
+      'for (const { output } of request.modules) writeFileSync(output, "{}\\n");',
+    ].join('\n');
+    writeFileSync(context.environment.NITPICKER_ENGINE, script);
+    chmodSync(context.environment.NITPICKER_ENGINE, 0o755);
+
+    expect(effectsOnEngine(modules, context)).toBe(true);
+    expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
+  });
+
+  it('says so when the engine fails without a message', () => {
+    const { modules, context } = setup();
+    const log = logged();
+    const silent = (): EngineRun => ({ status: 3, stdout: '', stderr: '' });
+
+    expect(effectsOnEngine(modules, context, { run: silent, log })).toBe(false);
+    expect(log.lines).toEqual([`${FALLBACK_NOTE}exit status 3\n`]);
+  });
+
+  it('falls back when the engine succeeds but writes no report', () => {
+    const { modules, context } = setup();
+    const log = logged();
+    const idle = (): EngineRun => ({ status: 0, stdout: '', stderr: '' });
+
+    expect(effectsOnEngine(modules, context, { run: idle, log })).toBe(false);
+    expect(log.lines).toEqual([
+      `${FALLBACK_NOTE}it wrote no report to ${modules[0]?.output ?? ''}\n`,
+    ]);
   });
 
   it('removes what a failed engine run wrote and says why the ASM pass runs', () => {

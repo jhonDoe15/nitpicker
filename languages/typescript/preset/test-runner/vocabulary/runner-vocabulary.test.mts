@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEST_RUNNER, TEST_RUNNERS } from '../runners.mts';
+import { DEFAULT_TEST_RUNNER, TEST_RUNNERS, runnerDisplayName } from '../runners.mts';
 import { runnerVocabulary } from './runner-vocabulary.mts';
+
+describe('runnerDisplayName', () => {
+  it('names the runners it knows and echoes any other value', () => {
+    expect(
+      [DEFAULT_TEST_RUNNER, 'jest', 'node', 'mocha', 'ava', undefined].map(runnerDisplayName),
+    ).toEqual(['Vitest', 'Jest', 'node:test', 'Mocha', 'ava', 'undefined']);
+  });
+});
 
 describe('runnerVocabulary', () => {
   it('names the same terms for every runner', () => {

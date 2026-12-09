@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -122,6 +131,81 @@ describe('engine source gathering', () => {
 
     expect(() => engineSources(srcInputs, environment)).toThrow(
       /required, but there is no engine binary/u,
+    );
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('engine source gathering with a stub engine', () => {
+  const stubs = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-gather-stubs-')));
+  const requestsFile = path.join(stubs, 'requests.json');
+
+  afterAll(() => {
+    rmSync(stubs, { recursive: true, force: true });
+  });
+
+  function stubEngine(name: string, body: string): NodeJS.ProcessEnv {
+    const stub = path.join(stubs, name);
+    const script = [
+      `#!${process.execPath}`,
+      "const fs = require('node:fs');",
+      'const argv = process.argv;',
+      "const out = argv[argv.indexOf('--out') + 1];",
+      "const request = argv[argv.indexOf('--request') + 1];",
+      `fs.writeFileSync(${JSON.stringify(requestsFile)}, fs.readFileSync(request));`,
+      body,
+    ].join('\n');
+    writeFileSync(stub, script);
+    chmodSync(stub, 0o755);
+    return { ...process.env, NITPICKER_ENGINE: stub };
+  }
+
+  const answering = stubEngine(
+    'answering',
+    'fs.writeFileSync(out, \'{"files":["src/z.ts","src/a.ts"]}\');',
+  );
+  const failing = stubEngine('failing', "console.error('broken engine'); process.exit(3);");
+  const giving = stubEngine('giving', 'fs.writeFileSync(out, \'{"fallback":"too hard"}\');');
+  const required = (environment: NodeJS.ProcessEnv) => ({
+    ...environment,
+    [ENGINE_SWITCH]: 'required',
+  });
+
+  it('returns the walked files together with the plain files, sorted', () => {
+    expect(
+      engineSources({ ...srcInputs, fileAndDirectoryArray: ['src', 'package.json'] }, answering),
+    ).toEqual(['package.json', 'src/a.ts', 'src/z.ts']);
+  });
+
+  it('sends the roots, the skip patterns and the include pattern to the engine', () => {
+    const options = { baseDir: root, exclude: { path: 'x' }, includeOnly: { path: '^src/' } };
+
+    engineSources({ ...srcInputs, options, extensions: ['.ts'] }, answering);
+
+    expect(JSON.parse(readFileSync(requestsFile, 'utf8'))).toEqual({
+      roots: [{ path: path.join(root, 'src'), prefix: 'src/' }],
+      skip: ['x'],
+      includeOnly: '^src/',
+      extensions: ['.ts'],
+    });
+  });
+
+  it('needs no engine when every input is a file', () => {
+    expect(
+      engineSources({ ...srcInputs, fileAndDirectoryArray: ['package.json'] }, failing),
+    ).toEqual(['package.json']);
+  });
+
+  it('leaves the gathering to dependency-cruiser when the engine fails or gives up', () => {
+    expect(engineSources(srcInputs, failing)).toBeUndefined();
+    expect(engineSources(srcInputs, giving)).toBeUndefined();
+  });
+
+  it('fails when the engine is required and fails or gives up', () => {
+    expect(() => engineSources(srcInputs, required(failing))).toThrow(
+      'required, but Error: typescript-gather-sources ended with status 3: broken engine',
+    );
+    expect(() => engineSources(srcInputs, required(giving))).toThrow(
+      'required, but the engine gave up gathering: too hard',
     );
   });
 });

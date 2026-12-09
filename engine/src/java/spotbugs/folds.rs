@@ -4,10 +4,14 @@ use super::Context;
 use tree_sitter::Node;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Fixed {
+pub(super) enum Fixed {
     Bool(bool),
     Int(i64),
 }
+
+/// The folded value of each operator of the file asked about, so a chain is folded once and without recursion.
+#[derive(Default)]
+pub(super) struct Memo(crate::java::types::folding::Folded<Fixed>);
 
 fn field_value(field: &crate::java::types::model::Field) -> Option<Fixed> {
     let boolean = matches!(field.kind, crate::java::types::model::Type::Primitive("boolean"));
@@ -39,10 +43,6 @@ fn integer(text: &str) -> Option<i64> {
 /// The value javac folds an expression to, for the booleans and `int`s a condition is made of.
 fn folded(context: &Context, node: Node) -> Option<Fixed> {
     let node = crate::java::types::expr::unwrap(node);
-    let truth = |node: Node| match folded(context, node) {
-        Some(Fixed::Bool(value)) => Some(value),
-        _ => None,
-    };
     match node.kind() {
         "true" => Some(Fixed::Bool(true)),
         "false" => Some(Fixed::Bool(false)),
@@ -53,50 +53,7 @@ fn folded(context: &Context, node: Node) -> Option<Fixed> {
             ("~", Fixed::Int(value)) => Some(Fixed::Int(i64::from(!(value as i32)))),
             _ => None,
         },
-        "binary_expression" => {
-            let operator = context.text(node.child_by_field_name("operator")?);
-            let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
-            match operator {
-                "&&" => match truth(left)? {
-                    false => Some(Fixed::Bool(false)),
-                    true => truth(right).map(Fixed::Bool),
-                },
-                "||" => match truth(left)? {
-                    true => Some(Fixed::Bool(true)),
-                    false => truth(right).map(Fixed::Bool),
-                },
-                _ => match (folded(context, left)?, folded(context, right)?) {
-                    (Fixed::Bool(a), Fixed::Bool(b)) => match operator {
-                        "==" => Some(Fixed::Bool(a == b)),
-                        "!=" | "^" => Some(Fixed::Bool(a != b)),
-                        "&" => Some(Fixed::Bool(a & b)),
-                        "|" => Some(Fixed::Bool(a | b)),
-                        _ => None,
-                    },
-                    (Fixed::Int(a), Fixed::Int(b)) => Some(match operator {
-                        "==" => Fixed::Bool(a == b),
-                        "!=" => Fixed::Bool(a != b),
-                        "<" => Fixed::Bool(a < b),
-                        ">" => Fixed::Bool(a > b),
-                        "<=" => Fixed::Bool(a <= b),
-                        ">=" => Fixed::Bool(a >= b),
-                        "+" => Fixed::Int(i64::from((a as i32).wrapping_add(b as i32))),
-                        "-" => Fixed::Int(i64::from((a as i32).wrapping_sub(b as i32))),
-                        "*" => Fixed::Int(i64::from((a as i32).wrapping_mul(b as i32))),
-                        "/" if b != 0 => Fixed::Int(i64::from((a as i32).wrapping_div(b as i32))),
-                        "%" if b != 0 => Fixed::Int(i64::from((a as i32).wrapping_rem(b as i32))),
-                        "&" => Fixed::Int(a & b),
-                        "|" => Fixed::Int(a | b),
-                        "^" => Fixed::Int(a ^ b),
-                        "<<" => Fixed::Int(i64::from((a as i32).wrapping_shl(b as u32))),
-                        ">>" => Fixed::Int(i64::from((a as i32).wrapping_shr(b as u32))),
-                        ">>>" => Fixed::Int(i64::from(((a as i32 as u32).wrapping_shr(b as u32)) as i32)),
-                        _ => return None,
-                    }),
-                    _ => None,
-                }
-            }
-        }
+        "binary_expression" => crate::java::types::folding::fold(node, &context.folds.0, binary, |node| step(context, node)),
         "identifier" => match context.resolver.binding(node, context.text(node))? {
             crate::java::types::expr::Binding::Field(_, _, field) => field_value(field),
             crate::java::types::expr::Binding::Local(_) => None,
@@ -105,6 +62,73 @@ fn folded(context: &Context, node: Node) -> Option<Fixed> {
             crate::java::types::expr::Receiver::Static(owner) => field_value(context.resolver.index.field(&owner, context.text(node.child_by_field_name("field")?))?.1),
             _ => None,
         },
+        _ => None,
+    }
+}
+
+fn binary(node: Node) -> bool {
+    node.kind() == "binary_expression"
+}
+
+/// One operator of a chain, from the values of its operands; an operand still to fold is handed back.
+fn step<'t>(context: &Context, node: Node<'t>) -> Result<Option<Fixed>, Node<'t>> {
+    let memo = &context.folds.0;
+    let value = |side: Node<'t>| crate::java::types::folding::operand(crate::java::types::expr::unwrap(side), memo, binary, |side| folded(context, side));
+    let truth = |side: Node<'t>| value(side).map(|value| match value {
+        Some(Fixed::Bool(value)) => Some(value),
+        _ => None,
+    });
+    let Some(operator) = node.child_by_field_name("operator") else { return Ok(None) };
+    let operator = context.text(operator);
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return Ok(None) };
+    match operator {
+        "&&" => match truth(left)? {
+            None => Ok(None),
+            Some(false) => Ok(Some(Fixed::Bool(false))),
+            Some(true) => Ok(truth(right)?.map(Fixed::Bool)),
+        },
+        "||" => match truth(left)? {
+            None => Ok(None),
+            Some(true) => Ok(Some(Fixed::Bool(true))),
+            Some(false) => Ok(truth(right)?.map(Fixed::Bool)),
+        },
+        _ => {
+            let Some(right) = value(right)? else { return Ok(None) };
+            let Some(left) = value(left)? else { return Ok(None) };
+            Ok(combined(operator, left, right))
+        }
+    }
+}
+
+fn combined(operator: &str, left: Fixed, right: Fixed) -> Option<Fixed> {
+    match (left, right) {
+        (Fixed::Bool(a), Fixed::Bool(b)) => match operator {
+            "==" => Some(Fixed::Bool(a == b)),
+            "!=" | "^" => Some(Fixed::Bool(a != b)),
+            "&" => Some(Fixed::Bool(a & b)),
+            "|" => Some(Fixed::Bool(a | b)),
+            _ => None,
+        },
+        (Fixed::Int(a), Fixed::Int(b)) => Some(match operator {
+            "==" => Fixed::Bool(a == b),
+            "!=" => Fixed::Bool(a != b),
+            "<" => Fixed::Bool(a < b),
+            ">" => Fixed::Bool(a > b),
+            "<=" => Fixed::Bool(a <= b),
+            ">=" => Fixed::Bool(a >= b),
+            "+" => Fixed::Int(i64::from((a as i32).wrapping_add(b as i32))),
+            "-" => Fixed::Int(i64::from((a as i32).wrapping_sub(b as i32))),
+            "*" => Fixed::Int(i64::from((a as i32).wrapping_mul(b as i32))),
+            "/" if b != 0 => Fixed::Int(i64::from((a as i32).wrapping_div(b as i32))),
+            "%" if b != 0 => Fixed::Int(i64::from((a as i32).wrapping_rem(b as i32))),
+            "&" => Fixed::Int(a & b),
+            "|" => Fixed::Int(a | b),
+            "^" => Fixed::Int(a ^ b),
+            "<<" => Fixed::Int(i64::from((a as i32).wrapping_shl(b as u32))),
+            ">>" => Fixed::Int(i64::from((a as i32).wrapping_shr(b as u32))),
+            ">>>" => Fixed::Int(i64::from(((a as i32 as u32).wrapping_shr(b as u32)) as i32)),
+            _ => return None,
+        }),
         _ => None,
     }
 }

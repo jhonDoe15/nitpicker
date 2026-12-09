@@ -1,0 +1,1 @@
+const swappedNot = null !== items.find((item) => item.paid);

@@ -20,6 +20,8 @@ describe('per-file measures on code that gives no evidence or misleading evidenc
     ],
     ['prettier.indentation', 'const a = b\n  ? {\n      c: 1,\n    }\n  : d;\n', undefined],
     ['prettier.printWidth', `function f() {\n${shortLines.join('\n')}\n}\n`, undefined],
+    ['prettier.printWidth', `function f() {\n\tconst a = 1;\n}\n`, undefined],
+    ['prettier.printWidth', 'run(\n  first,\n', undefined],
     [
       'prettier.printWidth',
       'run(\n  firstArgumentValue,\n  secondArgumentValue,\n  thirdArgumentValue,\n  fourthArgument,\n);\n',
@@ -37,6 +39,11 @@ describe('per-file measures on code that gives no evidence or misleading evidenc
       undefined,
     ],
     ['prettier.trailingCommas', 'return (\n  a &&\n  b\n);\n', undefined],
+    [
+      'prettier.trailingCommas',
+      'run(\n  a,\n  b,\n);\nconst c = {\n  d: 1,\n  e: 2\n};\n',
+      undefined,
+    ],
     ['prettier.arrowParens', '/** source.map(x => x) */\nconst f = (a: A): B => a;\n', undefined],
     ['prettier.endOfLine', 'a;\r\nb;\r\nc;\n', 'crlf'],
   ])('%s on %j', (id, text, expected) => {

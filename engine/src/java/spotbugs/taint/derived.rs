@@ -2,6 +2,7 @@
 //! worst value that the calls of the run hand it, also through the parameters of other methods. The bodies that
 //! hold no sink are not worked out while the run reads them; the calls they make are noted, and the bodies that
 //! call a method with a waiting finding are worked out at the end, and then those that call them in turn.
+use crate::engine::source::Up;
 use super::calls::{Key, Site};
 use super::flow::{Flow, Mode, Shared};
 use super::{Level, THIS};
@@ -75,7 +76,7 @@ fn parameters(sites: &[(Option<Key>, Site)]) -> HashMap<(Key, usize), Handed> {
 fn find<'a>(root: Node<'a>, (start, end, kind): (usize, usize, u16)) -> Option<Node<'a>> {
     let mut node = root.descendant_for_byte_range(start, end)?;
     while node.kind_id() != kind || node.start_byte() != start || node.end_byte() != end {
-        node = node.parent()?;
+        node = node.up()?;
     }
     Some(node)
 }

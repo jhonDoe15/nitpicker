@@ -7,6 +7,7 @@ import {
   scopeChain as untypedScopeChain,
   variableNamed as untypedVariableNamed,
 } from '../analysis/ancestry.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import {
   chainOf as untypedChainOf,
   depthFirst as untypedDepthFirst,
@@ -140,7 +141,7 @@ export function memberRoot(start: TSESTree.Node): TSESTree.Node {
   const chain = chainOf<TSESTree.Node>(start, (link) =>
     link.type === AST_NODE_TYPES.MemberExpression ? link.object : undefined,
   );
-  return chain.at(-1) ?? start;
+  return lastOf(chain, start);
 }
 
 export type FunctionNode =

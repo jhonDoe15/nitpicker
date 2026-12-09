@@ -1,0 +1,1 @@
+class Bus { private handlers = load(); run(events) { for (const e of events) { this.handlers.find((h) => h.message === e); } } }

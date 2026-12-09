@@ -105,7 +105,8 @@ fn default_writes(identifier: Node) -> usize {
 
 /// Whether `getScope(identifier)` is a switch scope entered through its discriminant: the reference belongs to the
 /// scope outside, so the switch scope does not list it.
-fn in_discriminant(identifier: Node) -> bool {
+/// `getScope(identifier)` is a switch, `with`, class or function scope that does not list the identifier's reference.
+pub(crate) fn in_discriminant(identifier: Node) -> bool {
     let mut child = identifier;
     for ancestor in identifier.ancestors() {
         if ancestor.is("SwitchStatement") {

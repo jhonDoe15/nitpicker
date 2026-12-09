@@ -1,6 +1,7 @@
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
+import { textOf } from '../values/readers.mts';
 import { lintRows } from './report/engine-report.mts';
 
 const CHUNK_BYTES = 1024 * 1024;
@@ -201,7 +202,7 @@ export function* readEngineLinesSync<Line>(
     let pending: string[] = [];
     for (const chunk of textChunks(descriptor)) {
       const parts = chunk.split('\n');
-      const last = parts.pop() ?? '';
+      const last = textOf(parts.pop());
       if (parts.length > 0) {
         parts[0] = [...pending, parts[0]].join('');
         pending = [];

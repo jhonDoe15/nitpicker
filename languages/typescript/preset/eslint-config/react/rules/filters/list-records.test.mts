@@ -1,4 +1,6 @@
+import type { Rule } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
+import { outsideRecords } from './list-records.mts';
 import { reactProject, reactProjectLint, removeReactProject } from './react-project-lint.mts';
 
 const root = reactProject({ react: '19.0.0', 'react-dom': '19.0.0' });
@@ -44,6 +46,26 @@ describe('react-x/no-missing-key and arrays used as records', () => {
     [
       'a tuple written with as',
       'export function Panel() { return <KeyValues entries={[[<b>a</b>, <i>b</i>] as [ReactNode, ReactNode]]} />; }',
+    ],
+    [
+      'a label with a conditional element',
+      "export const Panel = ({ on }: { on: boolean }) => <KeyValues entries={[['Revision', on ? <b>a</b> : null]]} />;",
+    ],
+    [
+      'a label with a guarded element',
+      "export const Panel = ({ on }: { on: boolean }) => <KeyValues entries={[['Revision', on && <b>a</b>]]} />;",
+    ],
+    [
+      'a label with a fragment',
+      "export const Panel = () => <KeyValues entries={[['Revision', <>a</>]]} />;",
+    ],
+    [
+      'a pair returned from a block body',
+      'export function Panel({ xs }: { xs: string[] }) { return <KeyValues entries={xs.map((x) => { return [x, <b>{x}</b>]; })} />; }',
+    ],
+    [
+      'a pair pushed onto an untyped list',
+      "export function Panel() { const entries = []; entries.push(['Revision', <b>a</b>]); return <KeyValues entries={entries} />; }",
     ],
   ])('lets %s through', async (_name, body) => {
     expect(missingKeys(await lint(`${header}\n${body}`))).toEqual([]);
@@ -95,7 +117,86 @@ describe('react-x/no-missing-key and arrays used as records', () => {
       "export const List = () => <ul>{[['a', <li>a</li>]]}</ul>;",
       1,
     ],
+    [
+      'elements in a variable typed with an alias that refers back to itself',
+      'type A = B; type B = A; export function Row() { const row: A = [<td>a</td>, <td>b</td>]; return <tr>{row}</tr>; }',
+      2,
+    ],
+    [
+      'elements passed to a plain function',
+      'declare function add(cells: unknown): void; export function Row() { add([<td>a</td>, <td>b</td>]); return <tr />; }',
+      2,
+    ],
+    [
+      'elements pushed onto an undeclared list',
+      'export function Row() { missing.push([<td>a</td>, <td>b</td>]); return <tr />; }',
+      2,
+    ],
   ])('still reports %s', async (_name, body, count) => {
     expect(missingKeys(await lint(`${header}\n${body}`))).toHaveLength(count);
+  });
+});
+
+describe('the react project lint helper', () => {
+  it('reports the message of a failure that has no rule', async () => {
+    expect(await lint('export const = ;')).toEqual([
+      'Parsing error: Variable declaration expected.',
+    ]);
+  });
+});
+
+function isContext(value: object): value is Rule.RuleContext {
+  return 'report' in value;
+}
+
+function isDescriptor(value: object): value is Rule.ReportDescriptor {
+  return 'message' in value;
+}
+
+function contextOf(report: (descriptor: Report) => void, ast: unknown): Rule.RuleContext {
+  const context = { sourceCode: { ast }, report };
+  if (!isContext(context)) {
+    throw new Error('The context lost its shape.');
+  }
+  return context;
+}
+
+function descriptorOf(node: unknown): Rule.ReportDescriptor {
+  const descriptor = { node, message: 'found' };
+  if (!isDescriptor(descriptor)) {
+    throw new Error('The descriptor lost its shape.');
+  }
+  return descriptor;
+}
+
+type Report = { readonly node?: unknown };
+
+describe('outsideRecords', () => {
+  function filtered(ast: unknown, node: unknown): readonly Report[] {
+    const reports: Report[] = [];
+    const rule: Rule.RuleModule = {
+      create: (context) => {
+        context.report(descriptorOf(node));
+        return {};
+      },
+    };
+    outsideRecords(rule).create(
+      contextOf((descriptor) => {
+        reports.push(descriptor);
+      }, ast),
+    );
+    return reports;
+  }
+
+  const element = { type: 'JSXElement' };
+  const holder = { type: 'ArrayExpression', elements: [element, element], parent: { type: 'X' } };
+
+  it('keeps a report that names no node', () => {
+    expect(filtered({}, 'text')).toHaveLength(1);
+  });
+
+  it('fails when the source has no program node', () => {
+    const child = { ...element, parent: holder };
+    expect(() => filtered({}, child)).toThrow('The source has no program node.');
   });
 });

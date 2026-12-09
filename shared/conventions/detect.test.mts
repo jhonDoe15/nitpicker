@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_LIMIT, conventionChoices, detectConventions } from './detect.mts';
 import type { Convention, Counts } from './convention-types.mts';
-import { COLUMNS, describeConventions, validateConventions } from './settings.mts';
+import {
+  COLUMNS,
+  describeConventions,
+  ignoredChoiceNote,
+  isValidChoice,
+  validateConventions,
+} from './settings.mts';
+import { groupJoinLengths } from './lines.mts';
+import { usesConfigRetries } from './tool-precedence.mts';
 
 const indentation = {
   id: 'demo.indentation',
@@ -378,5 +386,99 @@ describe('open-ended values', () => {
     ).toEqual([
       'Demo width: 110 columns (from your config, overriding the pin of 120 columns in nitpicker.config.json)',
     ]);
+  });
+});
+
+describe('convention settings without optional details', () => {
+  const bare = {
+    id: 'demo.bare',
+    label: 'Demo bare',
+    options: [],
+    fallback: 'a',
+    files: ['**/*.demo'],
+  };
+  const unlisted = { ...bare, options: undefined, kind: 'other' };
+  const counted = { ...bare, id: 'demo.sized', label: 'Demo sized', minFiles: 3 };
+  const sized = { ...counted, minUnit: 'votes' };
+
+  it('rejects a choice when no option or pattern is declared', () => {
+    expect(isValidChoice(bare, 'a')).toBe(false);
+    expect(isValidChoice(unlisted, 'a')).toBe(false);
+    expect(isValidChoice(undefined, 'a')).toBe(false);
+    expect(isValidChoice({ ...bare, valuePattern: /^\d+$/u }, 12)).toBe(false);
+  });
+
+  it('lists no options and an empty unit in the rejection of a pattern choice', () => {
+    expect(() => {
+      validateConventions({ [bare.id]: 'a' }, [{ ...bare, valuePattern: /^\d+$/u }]);
+    }).toThrow('"conventions.demo.bare" must be one of: , or another number of ');
+  });
+
+  it('describes a convention that was not detected', () => {
+    expect(describeConventions({}, [{ ...bare, optionLabels: { undefined: 'nothing' } }])).toEqual([
+      'Demo bare: nothing (preset default; no files to measure)',
+    ]);
+  });
+
+  it('describes a tie between measured files', () => {
+    const tied = { [bare.id]: { choice: 'a', source: 'default', counts: { a: 1, b: 1 } } };
+
+    expect(describeConventions(tied, [bare])).toEqual([
+      'Demo bare: a (preset default; no clear majority)',
+    ]);
+  });
+
+  it('describes a project choice that names no origin', () => {
+    expect(describeConventions({ [bare.id]: { choice: 'a', source: 'project' } }, [bare])).toEqual([
+      'Demo bare: a (from )',
+    ]);
+  });
+
+  it('measures what a final call of names needed, with or without a unit', () => {
+    const found = { 'demo.sized': { choice: ['x', 'y'], source: 'default', files: 5 } };
+
+    expect(describeConventions(found, [sized])).toEqual([
+      'Demo sized: x, y (final call of at least 3 votes in 5 measured files)',
+    ]);
+    expect(describeConventions(found, [counted])).toEqual([
+      'Demo sized: x, y (final call of at least 3 of 5 measured files)',
+    ]);
+  });
+
+  it('names the allowed choices of an ignored one by range or by option', () => {
+    const entry = { choice: 'b', from: 'the project' };
+
+    expect(ignoredChoiceNote({ ...bare, range: 'any letter' }, entry)).toBe(
+      'Ignoring the demo bare of b from the project: it must be any letter',
+    );
+    expect(ignoredChoiceNote({ ...bare, options: ['a', 'c'] }, entry)).toBe(
+      'Ignoring the demo bare of b from the project: it must be "a", "c"',
+    );
+    expect(ignoredChoiceNote(bare, entry)).toBe(
+      'Ignoring the demo bare of b from the project: it must be ',
+    );
+  });
+});
+
+describe('bracket groups of lines', () => {
+  const OPENER = 'foo(';
+  const brackets = { opener: /\($/u, closer: /^\)/u, skip: /^\s*\/\//u };
+
+  it('measures the length of a group joined onto one line', () => {
+    expect(groupJoinLengths([OPENER, '  a,', '  b', ')'], brackets)).toEqual([9]);
+  });
+
+  it('ignores an opener that is never closed and groups holding a skipped line', () => {
+    expect(groupJoinLengths([OPENER, '  a'], brackets)).toEqual([]);
+    expect(groupJoinLengths([OPENER, '  // a', '  b', ')'], brackets)).toEqual([]);
+  });
+});
+
+describe('tool precedence retries', () => {
+  it('retries with the project config only when it is listed before nitpicker or alone', () => {
+    expect(usesConfigRetries({ tests: ['project', 'nitpicker'] })).toBe(true);
+    expect(usesConfigRetries({ tests: ['nitpicker', 'project'] })).toBe(false);
+    expect(usesConfigRetries({ tests: 'project' })).toBe(false);
+    expect(usesConfigRetries(undefined)).toBe(false);
   });
 });

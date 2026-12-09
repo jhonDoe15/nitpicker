@@ -6,14 +6,10 @@
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
 use super::Context;
-use super::immutable_gate::immutable;
 
 pub enum Gate {
     /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
     Android,
-    /// A class, lambda or call in the file meets an `@Immutable` type or an `@ImmutableTypeParameter` (see
-    /// `immutable_gate`).
-    Immutable,
     /// One of the classes is on the class path or in the sources.
     Types(&'static [&'static str]),
 }
@@ -22,7 +18,6 @@ pub enum Gate {
 pub const PRECONDITIONS: &[(&str, Gate)] = &[
     ("BundleDeserializationCast", Gate::Android),
     ("MislabeledAndroidString", Gate::Android),
-    ("Immutable", Gate::Immutable),
     ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
     (
         "MisformattedTestData",
@@ -48,7 +43,6 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
 fn holds(gate: &Gate, context: &Context) -> bool {
     let index = context.resolver.index;
     match gate {
-        Gate::Immutable => immutable(context),
         Gate::Android => index.android_compatible,
         Gate::Types(names) => names.iter().any(|name| index.has(name)),
     }

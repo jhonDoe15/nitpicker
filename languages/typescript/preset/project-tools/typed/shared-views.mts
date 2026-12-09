@@ -15,6 +15,7 @@ import {
   realFileInside as untypedRealFileInside,
   resolveInside as untypedResolveInside,
 } from '../../../../../shared/conventions/read-inside.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { parsedJsonc as untypedParsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 import { readHeadPolicyFile as untypedReadHeadPolicyFile } from '../../../../../shared/head-policy.mts';
 import type { JsoncResult, PrecedenceLayers, ToolSettings, ToolValues } from './tool-types.mts';
@@ -55,7 +56,7 @@ export function parsedJsonc(text: string): JsoncResult {
   const parsed = parsedJsoncRaw(text);
   return parsed.kind === 'json'
     ? { kind: 'json', value: parsed.value }
-    : { kind: 'malformed', reason: parsed.reason ?? '' };
+    : { kind: 'malformed', reason: textOf(parsed.reason) };
 }
 
 const readRealInsideRaw: (root: string, relative: string, encoding: 'utf8') => Buffer | undefined =

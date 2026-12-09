@@ -1,4 +1,5 @@
 //! A sample of nitpicker's own PMD XPath rules, to test how far syntax plus file-local type lookup goes.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{annotation_names, declarators, report};
 use crate::engine::source::{SourceFile, children, walk};
@@ -51,7 +52,7 @@ fn compatibility_shim(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     if node.kind() != "modifiers" {
         return;
     }
-    let overriding = node.parent().is_some_and(|owner| {
+    let overriding = node.up().is_some_and(|owner| {
         owner.kind() == "method_declaration" && annotation_names(file, owner).iter().any(|n| simple_name(n) == "Override")
     });
     if overriding {
@@ -79,9 +80,9 @@ fn operator<'f>(file: &'f SourceFile, node: Node) -> &'f str {
 }
 
 fn logical_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    let mut parent = node.parent()?;
+    let mut parent = node.up()?;
     while parent.kind() == "parenthesized_expression" {
-        parent = parent.parent()?;
+        parent = parent.up()?;
     }
     Some(parent)
 }
@@ -113,7 +114,7 @@ fn negated_operands(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     operands(file, node, op, &mut parts);
     if parts.iter().all(|part| part.kind() == "unary_expression" && operator(file, *part) == "!") {
         let mut at = node;
-        while let Some(parent) = at.parent().filter(|p| p.kind() == "parenthesized_expression") {
+        while let Some(parent) = at.up().filter(|p| p.kind() == "parenthesized_expression") {
             at = parent;
         }
         report(out, file, at, "NegatedOperands", "Every operand is negated.".into());
@@ -140,7 +141,7 @@ fn generic_package_name(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
 
 /// File-local stand-in for type attribution: the declared type of a name, nearest scope first.
 fn declared_type<'f>(file: &'f SourceFile, usage: Node, name: &str) -> Option<&'f str> {
-    let mut scope = usage.parent();
+    let mut scope = usage.up();
     while let Some(node) = scope {
         let mut found = None;
         for child in children(node) {
@@ -172,7 +173,7 @@ fn declared_type<'f>(file: &'f SourceFile, usage: Node, name: &str) -> Option<&'
         if found.is_some() {
             return found;
         }
-        scope = node.parent();
+        scope = node.up();
     }
     None
 }

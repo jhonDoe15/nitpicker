@@ -1,0 +1,1 @@
+const paid = items.length > 0 && items.some(isPaid);

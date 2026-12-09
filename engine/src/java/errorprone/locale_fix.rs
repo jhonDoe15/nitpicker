@@ -1,4 +1,5 @@
 //! The fixes DefaultLocale suggests: pass a locale, or move to the call that takes one.
+use crate::engine::source::Up;
 use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::qualify_type;
@@ -28,7 +29,7 @@ pub fn qualify_static_import(context: &Context, at: Node, qualified: &str, fix: 
     let mut conflict = false;
     walk(context.file.tree.root_node(), |part| {
         let used = match part.kind() {
-            "identifier" | "type_identifier" => value_name(part) || part.parent().is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none()),
+            "identifier" | "type_identifier" => value_name(part) || part.up().is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none()),
             _ => false,
         };
         let declared = part.kind() == "method_declaration" && part.child_by_field_name("name").is_some_and(|written| context.text(written) == name);

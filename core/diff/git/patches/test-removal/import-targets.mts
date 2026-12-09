@@ -8,7 +8,7 @@ const IMPORT_CALLS = String.raw`(?:\bimport|\brequire|\bmock|\bimportActual|\bdo
 const CALLED_IMPORT = String.raw`${IMPORT_CALLS}\s*\(\s*(['"\x60])([^'"\x60\n]+)\3`;
 const IMPORT_SPECIFIER = new RegExp(`${STATIC_IMPORT}|${CALLED_IMPORT}`, 'gu');
 const RELATIVE_SPECIFIER = /^\.\.?\//u;
-const UNRESOLVABLE_SPECIFIER = /^(?:[#~/]|@\/)|\$\{|(?:^|\/)(?:\.\.?|index(?:\.[^/]*)?)\/?$/u;
+const UNRESOLVABLE_SPECIFIER = /^(?:[#~/]|@\/)|\$\{|(?:^|\/)(?:\.\.?|index)\/?$/u;
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 const TYPESCRIPT_TWINS: Readonly<Record<string, readonly string[]>> = {
   '.js': ['.ts', '.tsx'],

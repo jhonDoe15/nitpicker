@@ -1,0 +1,1 @@
+const flatOnly = rows.flat();

@@ -136,8 +136,17 @@ export function enclosingSymbol(node: Node): string | undefined {
   return names.length === 0 ? undefined : names.reverse().join('.');
 }
 
-function declarationName(node: Node): string | undefined {
-  if (
+type NamedDeclaration =
+  | TypeScript.FunctionDeclaration
+  | TypeScript.ClassDeclaration
+  | TypeScript.MethodDeclaration
+  | TypeScript.GetAccessorDeclaration
+  | TypeScript.SetAccessorDeclaration
+  | TypeScript.PropertyDeclaration
+  | TypeScript.VariableDeclaration;
+
+function isNamedDeclaration(node: Node): node is NamedDeclaration {
+  return (
     ts.isFunctionDeclaration(node) ||
     ts.isClassDeclaration(node) ||
     ts.isMethodDeclaration(node) ||
@@ -145,7 +154,11 @@ function declarationName(node: Node): string | undefined {
     ts.isSetAccessorDeclaration(node) ||
     ts.isPropertyDeclaration(node) ||
     ts.isVariableDeclaration(node)
-  ) {
+  );
+}
+
+function declarationName(node: Node): string | undefined {
+  if (isNamedDeclaration(node)) {
     return node.name?.getText();
   }
   if (ts.isConstructorDeclaration(node)) {

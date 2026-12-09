@@ -200,4 +200,25 @@ describe('facts of the test rules on the engine', () => {
     expect(setup(asked('./src/setup-pure.ts'), test)).toBe(true);
     expect(setup(asked('./src/setup-dom.ts'), test)).toBe(false);
   });
+
+  it('falls back to empty facts when the DOM environment options name nothing', () => {
+    const rule = 'no-unused-dom-environment';
+    const bare = factsOf(rule, '/project/test/a.test.ts', ['not an object']);
+    const jsdom = factsOf(rule, '/project/test/a.test.ts', [{ environment: 'jsdom' }]);
+
+    expect(bare?.['environment']).toBe('');
+    expect(bare?.['setup']).toBe('');
+    expect(bare?.['aliases']).toBe('[]');
+    expect(Object.hasOwn(bare ?? {}, 'global-dom')).toBe(false);
+    expect(jsdom?.['setup']).toBe('');
+  });
+
+  it('answers the DOM environment questions for a request that names nothing', () => {
+    const closure = conditionOf('no-unused-dom-environment', 'closure-without-dom');
+    const setup = conditionOf('no-unused-dom-environment', 'setup-without-dom');
+
+    expect(closure('{}', '/project/src/a.test.ts')).toBe(true);
+    expect(closure('7', '/project/src/a.test.ts')).toBe(true);
+    expect(setup('7', '/project/src/a.test.ts')).toBe(true);
+  });
 });

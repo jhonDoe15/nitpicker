@@ -1,4 +1,5 @@
 //! Static types of expressions, as far as declarations, the index and erased signatures give them.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use std::rc::Rc;
 use super::constant::{Constant, cast, char_value, infix, literal, unary};
@@ -534,10 +535,7 @@ impl<'a> Resolver<'a> {
         let expression = unwrap(expression);
         match expression.kind() {
             "string_literal" => literal_text(self.file, expression),
-            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => {
-                let left = self.constant_string(expression.field("left")?)?;
-                Some(left + &self.constant_string(expression.field("right")?)?)
-            }
+            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => self.folded_string(expression),
             "identifier" => match self.binding(expression, self.file.text_of(expression))? {
                 Binding::Field(_, _, field) => field.constant.clone(),
                 Binding::Local(_) => None,
@@ -569,26 +567,7 @@ impl<'a> Resolver<'a> {
             "unary_expression" if self.file.text_of(expression.field("operator")?) == "!" => {
                 self.constant_boolean(expression.field("operand")?).map(|value| !value)
             }
-            "binary_expression" => {
-                let operator = self.file.text_of(expression.field("operator")?);
-                let (left, right) = (expression.field("left")?, expression.field("right")?);
-                if let (Some(left), Some(right)) = (self.constant_boolean(left), self.constant_boolean(right)) {
-                    return match operator {
-                        "&&" | "&" => Some(left && right),
-                        "||" | "|" => Some(left || right),
-                        "^" | "!=" => Some(left != right),
-                        "==" => Some(left == right),
-                        _ => None,
-                    };
-                }
-                if !matches!(operator, "<" | "<=" | ">" | ">=" | "==" | "!=") {
-                    return None;
-                }
-                match infix(operator, self.constant_number(left)?, self.constant_number(right)?) {
-                    Ok(Some(Constant::Bool(value))) => Some(value),
-                    _ => None,
-                }
-            }
+            "binary_expression" => self.folded_boolean(expression),
             "identifier" | "field_access" => read(self.constant_field_of(expression)?),
             _ => None,
         }
@@ -627,10 +606,7 @@ impl<'a> Resolver<'a> {
                 (!image.contains("\\u")).then(|| char_value(image)).flatten().map(|code| Constant::Char(code as u16))
             }
             "unary_expression" => unary(self.file.text_of(expression.field("operator")?), operand("operand")?).filter(|value| !matches!(value, Constant::Bool(_))),
-            "binary_expression" => match infix(self.file.text_of(expression.field("operator")?), operand("left")?, operand("right")?) {
-                Ok(Some(Constant::Bool(_))) | Ok(None) | Err(_) => None,
-                Ok(Some(value)) => Some(value),
-            },
+            "binary_expression" => self.folded_number(expression),
             "ternary_expression" => {
                 let (first, second) = (operand("consequence")?, operand("alternative")?);
                 let same = std::mem::discriminant(&first) == std::mem::discriminant(&second);
@@ -1812,7 +1788,7 @@ impl<'a> Resolver<'a> {
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
                 inferred.extend(decided);
-                if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
+                if !matches!(call.up().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
                     }
@@ -2379,15 +2355,8 @@ impl<'a> Resolver<'a> {
             }
             "binary_expression" => {
                 let operator = self.file.text_of(expression.field("operator")?);
-                if operator == "+" {
-                    // A long chain of string pieces is one deep left spine: walk it without recursion.
-                    let mut spine = expression;
-                    while spine.kind() == "binary_expression" && spine.field("operator").is_some_and(|sign| self.file.text_of(sign) == "+") {
-                        if spine.field("right").is_some_and(|right| right.kind() == "string_literal") {
-                            return Some(Type::class(STRING));
-                        }
-                        spine = spine.field("left")?;
-                    }
+                if operator == "+" && self.string_spine(expression)? {
+                    return Some(Type::class(STRING));
                 }
                 match operator {
                     "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||" => Some(Type::Primitive("boolean")),

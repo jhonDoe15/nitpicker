@@ -1,0 +1,1 @@
+const newest = rows.toSorted(byDate).at(-1);

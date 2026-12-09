@@ -1,0 +1,1 @@
+const found = []; for (const x of xs) { if (found.some((f) => f.id === x)) found.push(x); }

@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use super::NAMING;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::checkstyle::report::Report;
@@ -71,7 +72,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
 }
 
 fn type_parameters(file: &SourceFile, node: Node, report: &mut Report) {
-    let (check, label) = match node.parent().map(|owner| owner.kind()) {
+    let (check, label) = match node.up().map(|owner| owner.kind()) {
         Some("class_declaration") => ("ClassTypeParameterName", "Class type"),
         Some("interface_declaration") => ("InterfaceTypeParameterName", "Interface type"),
         Some("record_declaration") => ("RecordTypeParameterName", "Record type"),

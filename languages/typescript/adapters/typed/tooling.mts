@@ -23,8 +23,12 @@ type ResolvedTool = { readonly root: string; readonly binPath: string | undefine
 
 export type LinkedPolicyFile = { readonly targetPath: string; remove(): void };
 
-export const resolveTool: (name: string, location?: ToolLocation) => ResolvedTool =
-  resolveUntypedTool;
+type BinaryLocation = ToolLocation & { readonly bin: string };
+
+export const resolveTool: {
+  (name: string, location: BinaryLocation): ResolvedTool & { readonly binPath: string };
+  (name: string, location?: ToolLocation): ResolvedTool;
+} = resolveUntypedTool;
 
 export const isToolInstalled: (name: string, location?: ToolLocation) => boolean =
   untypedIsToolInstalled;
@@ -57,13 +61,6 @@ export const linkPolicyFile: (
   transform?: (text: string, targetPath: string) => string,
 ) => LinkedPolicyFile = linkUntypedPolicyFile;
 
-export function toolBinaryPath(
-  name: string,
-  location: ToolLocation & { readonly bin: string },
-): string {
-  const { binPath } = resolveTool(name, location);
-  if (binPath === undefined) {
-    throw new Error(`Tool ${name} has no binary ${location.bin}`);
-  }
-  return binPath;
+export function toolBinaryPath(name: string, location: BinaryLocation): string {
+  return resolveTool(name, location).binPath;
 }

@@ -1,4 +1,3 @@
-import { ownedNativeName } from './native/owned-native-rules.mts';
 import { fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import type {
   BridgedPlugin,
@@ -96,13 +95,8 @@ export function translateRule(
   const { namespace, rule } = splitRuleId(ruleId);
   const candidates = bridgedRules.has(ruleId)
     ? []
-    : [
-        ...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`),
-        ownedNativeName(ruleId),
-      ];
-  const nativeName = candidates.find(
-    (candidate) => candidate !== undefined && nativeRules.has(candidate),
-  );
+    : [...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`)];
+  const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {
     return { name: nativeName, typeAware: native.typeAware };
@@ -128,13 +122,16 @@ function oxlintSetting(name: string, setting: unknown): unknown {
   return options.length === 0 ? level : [level, ...options];
 }
 
+function needsProgram(ruleId: string, translated: TranslatedRule, context: GroupContext): boolean {
+  return translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
+}
+
 function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGroup {
   const rules: Record<string, unknown> = {};
   const residualRules: string[] = [];
   for (const [ruleId, setting] of Object.entries(group.rules)) {
     const translated = translateRule(ruleId, context);
-    const needsProgram = translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
-    if (needsProgram || (group.programRules ?? []).includes(ruleId)) {
+    if (needsProgram(ruleId, translated, context) || (group.programRules ?? []).includes(ruleId)) {
       residualRules.push(ruleId);
       continue;
     }

@@ -8,6 +8,8 @@ ruleTester.run('no-accumulator-concat', rule, {
   valid: cases([
     'items.reduce((sum, item) => sum + item.price, 0);',
     'items.reduce(combine, []);',
+    'items.reduce(({ total }, item) => total.concat(item), []);',
+    'items.reduce(() => [].concat(1), []);',
     'items.map((acc) => acc.concat(1));',
     'const all = left.concat(right);',
     'let all = []; all = all.concat(first);',

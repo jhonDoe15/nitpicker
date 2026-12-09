@@ -1,4 +1,5 @@
 //! Fixes that add or remove modifiers of a declaration, the way Error Prone's `SuggestedFixes.addModifiers` and `removeModifiers` do.
+use crate::engine::source::Up;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::children;
@@ -101,10 +102,10 @@ pub fn delete_with_leading_whitespace(text: &str, start: usize, end: usize) -> F
 
 /// The members, comments and stray tokens of the body a member sits in; the constants and the declarations of an enum are one list.
 fn body_items<'t>(member: Node<'t>) -> Option<Vec<Node<'t>>> {
-    let holder = member.parent()?;
+    let holder = member.up()?;
     let body = match holder.kind() {
         "class_body" | "interface_body" | "annotation_type_body" | "enum_body" => holder,
-        "enum_body_declarations" => holder.parent()?,
+        "enum_body_declarations" => holder.up()?,
         _ => return None,
     };
     let mut items = Vec::new();

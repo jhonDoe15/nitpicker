@@ -1,0 +1,1 @@
+const rows = load(); const first = rows.sort(byDate)[0]; rows.length; rows = [];

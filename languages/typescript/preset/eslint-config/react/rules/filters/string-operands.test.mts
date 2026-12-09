@@ -1,4 +1,7 @@
+import type { Rule } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
+import { REACT_PLATFORM_SETTING } from '../third-party-rules.mts';
+import { stringsByPlatform } from './string-operands.mts';
 import { reactProject, reactProjectLint, removeReactProject } from './react-project-lint.mts';
 
 const RULE = 'react-x/no-leaked-conditional-rendering';
@@ -42,6 +45,10 @@ describe('react-x/no-leaked-conditional-rendering by platform', () => {
       "type Id = string & { readonly brand: 'id' }; export function Panel({ id }: { id: Id | undefined }) { return <div>{id && <b>{id}</b>}</div>; }",
     ],
     [
+      'a string or a branded string',
+      "type Id = string & { readonly brand: 'id' }; export function Panel({ id }: { id: string | Id }) { return <div>{id && <b>{id}</b>}</div>; }",
+    ],
+    [
       'a generic constrained to string',
       'export function Panel<T extends string>({ value }: { value: T }) { return <div>{value && <b>{value}</b>}</div>; }',
     ],
@@ -72,5 +79,48 @@ describe('react-x/no-leaked-conditional-rendering by platform', () => {
 
   it('keeps the plugin behaviour when neither react-dom nor react-native is a dependency', async () => {
     expect(leaks(await lintBare(optionalString))).toBe(1);
+  });
+});
+
+function isContext(value: object): value is Rule.RuleContext {
+  return 'settings' in value && 'report' in value;
+}
+
+function contextOf(settings: Rule.RuleContext['settings']): Rule.RuleContext {
+  const context = { settings, report: () => undefined };
+  if (!isContext(context)) {
+    throw new Error('The context lost its shape.');
+  }
+  return context;
+}
+
+describe('stringsByPlatform settings', () => {
+  function settingsSeen(settings: Rule.RuleContext['settings']): unknown[] {
+    const seen: unknown[] = [];
+    const rule: Rule.RuleModule = {
+      create: (context) => {
+        seen.push(context.settings['react-x']);
+        return {};
+      },
+    };
+    const wrapped = stringsByPlatform(rule);
+    const context = contextOf(settings);
+    wrapped.create(context);
+    wrapped.create(context);
+    return seen;
+  }
+
+  it('adds the string version for native when the project has no react settings', () => {
+    const seen = settingsSeen({ [REACT_PLATFORM_SETTING]: 'native' });
+
+    expect(seen).toEqual([{ version: '17.0.0' }, { version: '17.0.0' }]);
+    expect(seen[0]).toBe(seen[1]);
+  });
+
+  it('leaves the settings alone for a platform that is neither web nor native', () => {
+    expect(settingsSeen({ [REACT_PLATFORM_SETTING]: 'other', 'react-x': { a: 1 } })).toEqual([
+      { a: 1 },
+      { a: 1 },
+    ]);
   });
 });
