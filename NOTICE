@@ -38,3 +38,5 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.tx
   The class file reader and the frame analysis in engine/src/java/bytecode/ are ports of ASM 9.9's ClassReader,
   Analyzer, Frame, SourceInterpreter and BasicInterpreter. They were rewritten in Rust for the engine's own node
   list, and give the same node order and the same frames as ASM's tree API.
+  The ordered producer sets in engine/src/java/effects/frames/source.rs follow ASM 9.9's SmallSet and
+  SourceInterpreter.merge.

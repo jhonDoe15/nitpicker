@@ -1,0 +1,116 @@
+//! The effects analysis against the Java pass. The expected files are what `parity/effects/Subset.java` (the Java
+//! pass limited to the rules the engine has) writes for the same inputs: its report, and its dump of the flow
+//! facts (loops, function objects, summaries, operand producers). `parity/effects/compare.py` runs both sides on
+//! any module. `fixtures/effects/classes` is `fixtures/effects/src` compiled with
+//! `javac -g -proc:none --release 21`, one folder at a time: `stubs`, then `library`, then `module`.
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn root() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn classes(folder: &str) -> String {
+    root().join("tests/fixtures/effects/classes").join(folder).to_str().expect("text").to_string()
+}
+
+fn work(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects").join(name);
+    std::fs::create_dir_all(&folder).expect("work folder");
+    folder
+}
+
+fn engine(arguments: &[&str]) -> String {
+    let binary = env!("CARGO_BIN_EXE_nitpicker-engine");
+    let run = Command::new(binary).arg("effects").args(arguments).output().expect("engine runs");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    String::from_utf8(run.stderr).expect("text")
+}
+
+fn expected(file: &str) -> String {
+    std::fs::read_to_string(root().join("tests/expected/effects").join(file)).expect("expected file")
+}
+
+fn assert_report(expected_file: &str, found: &Path) {
+    let wanted: Value = serde_json::from_str(&expected(expected_file)).expect("json");
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(found).expect("report")).expect("json");
+    for member in ["classes", "skipped", "unreadableLibraries", "unresolved", "degraded", "covered", "violations"] {
+        assert_eq!(wanted[member], report[member], "{expected_file}: {member}");
+    }
+}
+
+fn assert_dump(expected_file: &str, found: &Path) {
+    let (wanted, dump) = (expected(expected_file), std::fs::read_to_string(found).expect("dump"));
+    let different = wanted.lines().zip(dump.lines()).position(|(wanted, found)| wanted != found);
+    if let Some(line) = different {
+        let (java, engine) = (wanted.lines().nth(line).unwrap(), dump.lines().nth(line).unwrap());
+        panic!("{expected_file} line {}:\n java:   {java}\n engine: {engine}", line + 1);
+    }
+    assert_eq!(wanted.lines().count(), dump.lines().count(), "{expected_file}: number of lines");
+}
+
+fn module_input() -> String {
+    let (module, stubs, library) = (classes("module"), classes("stubs"), classes("library"));
+    format!("main {module}\nclasspath {stubs}\nclasspath {library}\ndependency {library}\n")
+}
+
+#[test]
+fn a_module_with_a_dependency_equals_the_java_pass() {
+    let folder = work("module");
+    let (input, output, dump) = (folder.join("input.txt"), folder.join("effects.json"), folder.join("dump.txt"));
+    std::fs::write(&input, module_input()).expect("input");
+    let text = |path: &Path| path.to_str().unwrap().to_string();
+    engine(&["--input", &text(&input), "--output", &text(&output), "--dump", &text(&dump)]);
+    assert_report("module.json", &output);
+    assert_dump("module.dump", &dump);
+}
+
+#[test]
+fn a_build_of_two_modules_equals_one_run_of_the_java_pass_for_each() {
+    let folder = work("build");
+    let path = |name: &str| folder.join(name).to_str().unwrap().to_string();
+    let request = serde_json::json!({ "modules": [
+        { "id": ":library", "main": [classes("library")], "classpath": [classes("stubs")],
+          "output": path("library.json"), "dump": path("library.dump") },
+        { "id": ":shop", "main": [classes("module")], "classpath": [classes("stubs"), classes("library")],
+          "dependency": [classes("library")], "output": path("module.json"), "dump": path("module.dump") },
+    ] });
+    std::fs::write(folder.join("request.json"), request.to_string()).expect("request");
+    engine(&[&path("request.json")]);
+    for name in ["library", "module"] {
+        assert_report(&format!("{name}.json"), &folder.join(format!("{name}.json")));
+        assert_dump(&format!("{name}.dump"), &folder.join(format!("{name}.dump")));
+    }
+}
+
+#[test]
+fn the_rows_keep_the_order_of_the_java_pass() {
+    let folder = work("order");
+    let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
+    std::fs::write(&input, module_input()).expect("input");
+    engine(&["--input", input.to_str().unwrap(), "--output", output.to_str().unwrap()]);
+    let text = std::fs::read_to_string(&output).expect("report");
+    let report: Value = serde_json::from_str(&text).expect("json");
+    let rows = report["covered"].as_array().into_iter().chain(report["violations"].as_array()).flatten();
+    let forms: Vec<&str> = rows.filter_map(|row| row["form"].as_str()).collect();
+    for form in ["loop", "concurrent", "later", "reduce"] {
+        assert!(forms.contains(&form), "no row of form {form}");
+    }
+    let members = ["classes", "skipped", "unreadableLibraries", "unresolved", "degraded", "covered", "violations"];
+    let place = |member: &&str| text.find(&format!("\"{member}\":")).expect("member");
+    let places: Vec<usize> = members.iter().map(place).collect();
+    assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{places:?}");
+}
+
+#[test]
+fn a_method_with_jsr_gets_no_frames() {
+    let folder = work("old");
+    let (input, output, dump) = (folder.join("input.txt"), folder.join("effects.json"), folder.join("dump.txt"));
+    let made = root().join("tests/fixtures/bytecode/classes/made");
+    std::fs::write(&input, format!("main {}\n", made.display())).expect("input");
+    let text = |path: &Path| path.to_str().unwrap().to_string();
+    engine(&["--input", &text(&input), "--output", &text(&output), "--dump", &text(&dump)]);
+    let facts = std::fs::read_to_string(&dump).expect("dump");
+    assert!(facts.lines().any(|line| line.contains("cleanup(I)I") && line.ends_with("analyzed=0")), "{facts}");
+}

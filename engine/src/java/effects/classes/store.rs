@@ -1,0 +1,146 @@
+//! What every module view of one engine run shares: each class file is decoded once, and its lines and frames are
+//! worked out once, however many modules have it on their class path or among their in-build dependencies.
+use super::lines::Lines;
+use crate::java::bytecode::class::{ClassFile, Method, Options};
+use crate::java::effects::frames::{self, Analysis};
+use crate::java::types::jimage;
+use std::collections::HashMap;
+use std::hash::Hash;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
+
+/// A class with its method bodies, and the facts about it that do not depend on a module's class path.
+pub struct Loaded {
+    pub class: ClassFile,
+    lines: OnceLock<Lines>,
+    method_lines: Vec<OnceLock<Vec<i32>>>,
+    analyses: Vec<OnceLock<Analysis>>,
+}
+
+impl Loaded {
+    pub fn new(class: ClassFile) -> Loaded {
+        let cells = class.methods.len();
+        let mut loaded = Loaded { class, lines: OnceLock::new(), method_lines: Vec::new(), analyses: Vec::new() };
+        loaded.method_lines.resize_with(cells, OnceLock::new);
+        loaded.analyses.resize_with(cells, OnceLock::new);
+        loaded
+    }
+
+    pub fn lines(&self) -> &Lines {
+        self.lines.get_or_init(|| Lines::of(&self.class))
+    }
+
+    pub fn method(&self, method: usize) -> &Method {
+        &self.class.methods[method]
+    }
+
+    pub fn method_lines(&self, method: usize) -> &[i32] {
+        self.method_lines[method].get_or_init(|| self.lines().of_method(self.method(method)))
+    }
+
+    pub fn analysis(&self, method: usize) -> &Analysis {
+        self.analyses[method].get_or_init(|| frames::analyze(&self.class.name, self.method(method)))
+    }
+}
+
+/// An open jar or `jmod` and its entry names in the order of its directory.
+pub struct Jar {
+    pub path: PathBuf,
+    archive: Mutex<Archive>,
+    pub names: Vec<String>,
+    by_name: HashMap<String, usize>,
+}
+
+impl Jar {
+    fn open(path: &Path) -> Option<Jar> {
+        let file = std::fs::File::open(path).ok()?;
+        let archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+        let name =
+            |at| archive.name_for_index(at).and_then(Result::ok).map(|name| name.into_owned()).unwrap_or_default();
+        let names: Vec<String> = (0..archive.len()).map(name).collect();
+        let by_name = names.iter().enumerate().map(|(at, name)| (name.clone(), at)).collect();
+        Some(Jar { path: path.to_path_buf(), archive: Mutex::new(archive), names, by_name })
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.by_name.contains_key(name)
+    }
+
+    pub fn read(&self, name: &str) -> Option<Vec<u8>> {
+        let mut archive = self.archive.lock().ok()?;
+        let mut entry = archive.by_index(*self.by_name.get(name)?).ok()?;
+        let mut bytes = Vec::with_capacity(entry.size() as usize);
+        entry.read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    }
+}
+
+/// The classes of the JDK the engine was pointed at, which stand in for "the classes of the running JVM".
+enum Jdk {
+    Modules(Vec<Arc<Jar>>),
+    Image(Arc<jimage::Opened>, HashMap<String, usize>),
+}
+
+type Cells<K, V> = Mutex<HashMap<K, Arc<OnceLock<V>>>>;
+
+fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
+    cells.lock().expect("no thread panics while it holds the map").entry(key).or_default().clone()
+}
+
+#[derive(Default)]
+pub struct Store {
+    jars: Cells<PathBuf, Option<Arc<Jar>>>,
+    loaded: Cells<String, Option<Arc<Loaded>>>,
+    headers: Cells<String, Option<Arc<ClassFile>>>,
+    jdk: OnceLock<Jdk>,
+}
+
+const HEADER: Options = Options { skip_code: true, skip_debug: true, skip_frames: true };
+
+impl Store {
+    pub fn jar(&self, path: &Path) -> Option<Arc<Jar>> {
+        cell(&self.jars, path.to_path_buf()).get_or_init(|| Jar::open(path).map(Arc::new)).clone()
+    }
+
+    /// The class of a class file with its code, read once per `origin`; `None` when ASM cannot read it.
+    pub fn loaded(&self, origin: &str, bytes: impl FnOnce() -> Option<Vec<u8>>) -> Option<Arc<Loaded>> {
+        let read = || ClassFile::read(&bytes()?, Options::default()).ok().map(|class| Arc::new(Loaded::new(class)));
+        cell(&self.loaded, origin.to_string()).get_or_init(read).clone()
+    }
+
+    /// The class of a library class file without its code, as `ClassIndex` reads headers and libraries.
+    pub fn header(&self, origin: &str, bytes: &[u8]) -> Option<Arc<ClassFile>> {
+        let read = || ClassFile::read(bytes, HEADER).ok().map(Arc::new);
+        cell(&self.headers, origin.to_string()).get_or_init(read).clone()
+    }
+
+    fn jdk(&self) -> &Jdk {
+        self.jdk.get_or_init(|| {
+            let entries = crate::java::types::project::jdk_modules();
+            let image = entries.first().filter(|entry| entries.len() == 1 && entry.extension().is_none());
+            if let Some(opened) = image.and_then(|path| jimage::classes(path)) {
+                let names = opened.entries.iter().enumerate().map(|(at, entry)| (entry.name.clone(), at)).collect();
+                return Jdk::Image(opened, names);
+            }
+            Jdk::Modules(entries.iter().filter_map(|entry| self.jar(entry)).collect())
+        })
+    }
+
+    /// The bytes of a JDK class and where they come from.
+    pub fn jdk_class(&self, name: &str) -> Option<(String, Vec<u8>)> {
+        match self.jdk() {
+            Jdk::Modules(modules) => {
+                let entry = format!("classes/{name}.class");
+                let module = modules.iter().find(|module| module.has(&entry))?;
+                Some((format!("jdk!{name}"), module.read(&entry)?))
+            }
+            Jdk::Image(opened, names) => {
+                let entry = &opened.entries[*names.get(name)?];
+                Some((format!("jdk!{name}"), opened.image.read(entry.offset, entry.size)?))
+            }
+        }
+    }
+}

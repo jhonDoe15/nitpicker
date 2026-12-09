@@ -1,0 +1,93 @@
+//! `kinds/KindTable.java`: which owner types and method names are database, remote or message I/O. The rows are
+//! data (`kinds.json`, written by `parity/effects/KindRows.java` from the Java table) and keep the table's order:
+//! the first row that matches wins.
+use fancy_regex::Regex;
+use serde::Deserialize;
+use std::sync::OnceLock;
+
+pub const DATABASE: &str = "database";
+pub const REMOTE: &str = "remote";
+pub const MESSAGE: &str = "message";
+
+#[derive(Deserialize)]
+struct Row {
+    #[serde(rename = "type")]
+    kind_of: String,
+    kind: String,
+    include: Option<String>,
+    exclude: Option<String>,
+}
+
+pub struct Entry {
+    pub owner: String,
+    pub kind: &'static str,
+    include: Option<Regex>,
+    exclude: Option<Regex>,
+}
+
+/// A Java pattern used with `matches()`: the whole name, with `\w` as ASCII word characters.
+fn whole(pattern: &str) -> Regex {
+    let ascii = pattern.replace("\\w", "[A-Za-z0-9_]");
+    Regex::new(&format!("\\A(?:{ascii})\\z")).expect("the patterns of kinds.json are valid")
+}
+
+fn hit(pattern: &Option<Regex>, name: &str) -> Option<bool> {
+    pattern.as_ref().map(|pattern| pattern.is_match(name).unwrap_or(false))
+}
+
+impl Entry {
+    /// `Entry.allows`: the name is not excluded.
+    pub fn allows(&self, name: &str) -> bool {
+        hit(&self.exclude, name) != Some(true)
+    }
+
+    /// `Entry.matches`: the name is included, when the row includes names, and not excluded.
+    pub fn matches(&self, name: &str) -> bool {
+        hit(&self.include, name) != Some(false) && self.allows(name)
+    }
+}
+
+pub fn entries() -> &'static [Entry] {
+    static ENTRIES: OnceLock<Vec<Entry>> = OnceLock::new();
+    ENTRIES.get_or_init(|| {
+        let rows: Vec<Row> = serde_json::from_str(include_str!("kinds.json")).expect("kinds.json is valid");
+        let entry = |row: Row| {
+            let kind = [DATABASE, REMOTE, MESSAGE].into_iter().find(|kind| *kind == row.kind).expect("a known kind");
+            Entry {
+                owner: row.kind_of,
+                kind,
+                include: row.include.as_deref().map(whole),
+                exclude: row.exclude.as_deref().map(whole),
+            }
+        };
+        rows.into_iter().map(entry).collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(owner: &str) -> &'static Entry {
+        entries().iter().find(|entry| entry.owner == owner).expect("row")
+    }
+
+    #[test]
+    fn the_table_has_the_rows_of_the_java_pass_in_order() {
+        assert_eq!(entries().len(), 91);
+        assert_eq!(entries()[0].owner, "org/springframework/data/repository/Repository");
+        assert_eq!(entries()[90].owner, "software/amazon/awssdk/core/SdkClient");
+    }
+
+    #[test]
+    fn names_match_whole_like_java() {
+        let repository = row("org/springframework/data/repository/Repository");
+        assert!(repository.matches("save") && repository.matches("getByName") && repository.matches("getAllActive"));
+        assert!(!repository.matches("getName") && !repository.matches("isNew") && !repository.matches("close"));
+        assert!(repository.matches("gets") && repository.matches("getÉtat"));
+        let manager = row("jakarta/persistence/EntityManager");
+        assert!(manager.matches("find") && !manager.matches("findAll") && manager.allows("close"));
+        let statement = row("java/sql/Statement");
+        assert!(statement.matches("executeQuery") && !statement.matches("executeé"));
+    }
+}
