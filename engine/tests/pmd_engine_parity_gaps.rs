@@ -126,3 +126,26 @@ fn fields_after_a_lowercase_class_after_a_package() {
     let found = nodes(&[("threads/T.java", source)], "//FieldAccess/TypeExpression/ClassType | //AmbiguousName");
     assert_eq!(found, vec![row("threads/T.java", "Nodes", 3, "length")]);
 }
+
+#[test]
+fn close_resource_names_a_local_class_by_its_simple_name() {
+    let source = r#"package p;
+
+import java.io.Reader;
+import java.io.StringReader;
+
+class Local {
+    void read() throws Exception {
+        class CustomReader extends StringReader {
+            CustomReader(String s) {
+                super(s);
+            }
+        }
+        Reader r = new CustomReader("x");
+        r.read();
+    }
+}
+"#;
+    let found = coded(&[("p/Local.java", source)], &["CloseResource"]);
+    assert_eq!(found, vec![row("p/Local.java", "CloseResource", 13, "Ensure that resources like this CustomReader object are closed after use")]);
+}
