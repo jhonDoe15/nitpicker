@@ -587,5 +587,9 @@
  "RequireExplicitNullMarking",
  "OptionalEquality",
  "EqualsBrokenForNull",
- "Immutable"
+ "Immutable",
+ "AutoValueBoxedValues",
+ "MislabeledAndroidString",
+ "BundleDeserializationCast",
+ "MisformattedTestData"
 ]

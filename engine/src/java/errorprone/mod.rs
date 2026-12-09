@@ -338,6 +338,11 @@ mod wakelock;
 mod binder_identity;
 mod parcelable_creator;
 mod rect_intersect;
+mod auto_value_boxed;
+mod auto_value_boxed_parts;
+mod android_strings;
+mod bundle_cast;
+mod misformatted_test_data;
 mod is_loggable;
 mod may_report;
 mod inliner;
@@ -567,7 +572,7 @@ impl Context<'_> {
         }
         found
     }
-    fn suppress_strings(&self, declaration: Node) -> Vec<String> {
+    pub(super) fn suppress_strings(&self, declaration: Node) -> Vec<String> {
         let mut names = Vec::new();
         let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return names };
         for annotation in children(modifiers) {
@@ -1165,6 +1170,10 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["BinderIdentityRestoredDangerously"], binder_identity::binder_identity_restored_dangerously),
     (&["ParcelableCreator"], parcelable_creator::parcelable_creator),
     (&["RectIntersectReturnValueIgnored"], rect_intersect::rect_intersect_return_value_ignored),
+    (&["AutoValueBoxedValues"], auto_value_boxed::auto_value_boxed_values),
+    (&["MislabeledAndroidString"], android_strings::mislabeled_android_string),
+    (&["BundleDeserializationCast"], bundle_cast::bundle_deserialization_cast),
+    (&["MisformattedTestData"], misformatted_test_data::misformatted_test_data),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 

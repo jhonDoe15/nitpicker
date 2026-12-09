@@ -24,6 +24,7 @@
 ["e/S13Bidi.java", "RedundantNullCheck"],
 ["e/S14ForOverrideBase.java", "InlineMeInliner"],
 ["e/S14ForOverrideUse.java", "InlineMeInliner"],
+["e/S14TestCall.java", "MisformattedTestData"],
 ["e/S15Calls.java", "UnsafeWildcard"],
 ["e/S18Optional.java", "UnsafeWildcard"],
 ["e/S20Flogger.java", "RedundantNullCheck"],
