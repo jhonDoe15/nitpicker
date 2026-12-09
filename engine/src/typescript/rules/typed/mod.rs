@@ -37,6 +37,7 @@ use super::handlers;
 use super::io_loops;
 use super::jobs;
 use super::lazy_relations;
+use super::lookup_keys;
 use super::lookups as lookup_rules;
 use super::held_scopes;
 use super::number_input;
@@ -61,6 +62,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("contract-infrastructure-type", contract_rules::contract_infrastructure_type::check),
     ("exhaustive-union-predicate", union_members::exhaustive_union_check),
     ("handler-entity-type", handlers::handler_entity_type),
+    ("no-ambiguous-lookup-key", lookup_keys::no_ambiguous_lookup_key::check),
     ("no-accumulator-concat", collections::no_accumulator_concat::check),
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),

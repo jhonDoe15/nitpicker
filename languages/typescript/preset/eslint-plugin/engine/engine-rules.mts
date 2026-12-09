@@ -61,6 +61,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['handler-entity-type', TYPED],
   ['hover-test-needs-keyboard', {}],
   ['no-accumulator-concat', TYPED],
+  ['no-ambiguous-lookup-key', TYPED],
   ['no-add-only-collection', {}],
   ['no-array-spread-arguments', TYPED],
   ['no-assertion-in-loop', { facts: jsonFacts('assertionFunctionNames') }],
