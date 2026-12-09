@@ -1,10 +1,16 @@
+import {
+  UNCHECKED_RESPONSE_JSON,
+  NAN_ONLY_GUARD,
+  INDEX_BOUND_OFF_BY_ONE,
+  WALL_CLOCK_ELAPSED,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const VALUE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unchecked-response-json'],
+    rules: [UNCHECKED_RESPONSE_JSON],
     describe: (subject) =>
       `\`${subject}.json()\` is read before \`${subject}\` is checked, so an error ` +
       `page from a proxy or gateway fails as an opaque \`ValueError\` and the real ` +
@@ -15,7 +21,7 @@ export const VALUE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['nan-only-guard'],
+    rules: [NAN_ONLY_GUARD],
     describe: (subject) =>
       `\`math.isnan(${subject})\` is the only check on a parsed float, but \`inf\` and \`-inf\` pass it`,
     allowed:
@@ -25,7 +31,7 @@ export const VALUE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['index-bound-off-by-one'],
+    rules: [INDEX_BOUND_OFF_BY_ONE],
     describe: (subject) =>
       `\`${subject}\` lets an index equal to the length through before the read, so the read raises \`IndexError\``,
     allowed:
@@ -34,7 +40,7 @@ export const VALUE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['wall-clock-elapsed'],
+    rules: [WALL_CLOCK_ELAPSED],
     describe: (subject) =>
       `\`${subject}\` is read from the wall clock and only used to measure elapsed time that is compared or recorded`,
     allowed:

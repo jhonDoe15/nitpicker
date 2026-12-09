@@ -1,10 +1,14 @@
+import {
+  UNORDERED_QUERY,
+  UNBOUNDED_QUERY_ARRAY,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const QUERY_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unordered-query'],
+    rules: [UNORDERED_QUERY],
     describe: (subject) =>
       `\`${subject}\` takes a page of rows (\`limit\`, \`offset\`, a queryset slice, SQL \`LIMIT\`, \`OFFSET\` or \`FETCH\`) or builds an \`array_agg\`/\`json_agg\` list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs`,
     allowed:
@@ -12,7 +16,7 @@ export const QUERY_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unbounded-query-array'],
+    rules: [UNBOUNDED_QUERY_ARRAY],
     describe: (subject) =>
       `\`${subject}\` is expanded into the statement with one bound parameter per element (an \`in_\` list, or every column of every row of \`insert().values(rows)\`): an empty insert fails, a long list makes a slow statement, and PostgreSQL takes at most 65,535 bound parameters with a driver that binds on the server (asyncpg, psycopg 3)`,
     allowed:

@@ -1,3 +1,4 @@
+import { LOAD_EFFECT_RULE } from '../catalog/rules/review-rule-names.mts';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
 import { blankLiterals, expressionAt, offsetOf } from '../adapters/review-rules/java-sources.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
@@ -10,7 +11,6 @@ const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 type Facts = { source: string; text: string; types: OutlineType[] };
 
-export const LOAD_EFFECT_RULE = 'ClassLoadEffect';
 const GENERIC_PLACE =
   'this call runs while its class loads (in a static field or block, an enum constant, the constructor or initializer of an instance created at load, or a method one of them calls)';
 const MAX_CALL_LENGTH = 100;

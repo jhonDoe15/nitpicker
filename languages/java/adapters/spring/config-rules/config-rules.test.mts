@@ -9,8 +9,24 @@ import {
   sourceRoots,
   readSpringConfigFindings,
 } from '../__tests__/spring-config-projects.mts';
+import {
+  ACTIVE_PROFILE_RULE,
+  ERROR_DETAILS_RULE,
+  LITERAL_SECRET_RULE,
+  SPRING_CONFIG_RULES,
+  UNSAFE_DIAGNOSTICS_RULE,
+} from '../../../catalog/rules/spring-rule-names.mts';
+import { ENTRY_RULES } from './entry-rules.mts';
 
 afterEach(removeProjects);
+
+describe('the Spring configuration rule names', () => {
+  it('lists every entry rule among the Spring configuration rules of the catalog', () => {
+    expect(
+      ENTRY_RULES.map(({ rule }) => rule).filter((rule) => !SPRING_CONFIG_RULES.includes(rule)),
+    ).toEqual([]);
+  });
+});
 
 const QUERY_TIMEOUT = 'spring.transaction.default-timeout=30s';
 
@@ -38,7 +54,7 @@ const PROFILE_ADVICE: Readonly<Record<ProfileKey, string>> = {
 describe('active-profile', () => {
   function profileFinding(key: ProfileKey, line = 1, file = MAIN_PROPERTIES): SpringFinding {
     return finding({
-      rule: 'active-profile',
+      rule: ACTIVE_PROFILE_RULE,
       file,
       identity: relaxed(key),
       message: `${PROFILE_ADVICE[key]} ${key} in the packaged main file turns those profiles on in every environment.`,
@@ -91,7 +107,7 @@ describe('active-profile', () => {
 describe('unsafe-diagnostics', () => {
   function diagnostic(key: string, message: string, line = 1): SpringFinding {
     return finding({
-      rule: 'unsafe-diagnostics',
+      rule: UNSAFE_DIAGNOSTICS_RULE,
       file: MAIN_PROPERTIES,
       identity: relaxed(key),
       message,
@@ -197,7 +213,7 @@ describe('unsafe-diagnostics', () => {
 describe('error-details beyond the stack trace', () => {
   function detail(key: string, message: string): SpringFinding {
     return finding({
-      rule: 'error-details',
+      rule: ERROR_DETAILS_RULE,
       file: MAIN_PROPERTIES,
       identity: key,
       message,
@@ -243,7 +259,7 @@ describe('error-details beyond the stack trace', () => {
 describe('credentials in URLs', () => {
   function urlFinding(key: string, identity = key): SpringFinding {
     return finding({
-      rule: 'literal-secret',
+      rule: LITERAL_SECRET_RULE,
       file: MAIN_PROPERTIES,
       identity,
       message: `Supply the credential in ${key} from the environment, for example through a placeholder without a default, and take it out of the URL.`,

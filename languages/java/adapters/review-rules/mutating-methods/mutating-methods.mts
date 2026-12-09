@@ -1,3 +1,4 @@
+import { MUTATING_METHOD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { isDomain } from '../../domain/domain-roles.mts';
 import { mainSourceTexts, packageOf } from '../java-sources.mts';
@@ -8,9 +9,6 @@ import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-findi
 import type { MainSourceOptions } from '../java-sources.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
-
-export const MUTATING_METHOD_RULE = 'MutatingMethodInDomain';
-export const MUTATING_METHOD_EXCEPTION_RULE = `pmd/${MUTATING_METHOD_RULE}`;
 
 type Given = { readonly name: string; readonly type: string; readonly kind: Kind };
 type Mutation = { readonly line: number; readonly given: Given; readonly method: string };

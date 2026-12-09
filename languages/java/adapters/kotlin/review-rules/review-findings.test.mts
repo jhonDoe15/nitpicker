@@ -1,20 +1,29 @@
+import {
+  KOTLIN_REVIEW_EXCEPTION_RULES,
+  KOTLIN_EXCEPTION_RULES,
+} from '../../../catalog/kotlin/rules/kotlin-rule-list.mts';
+import {
+  BLOCKING_RULE,
+  DISABLED_RULE,
+  REVIEW_TOOL,
+  SOURCE_TOOL,
+  SWALLOWED_CANCELLATION_RULE,
+  SWALLOWED_INTERRUPT_RULE,
+} from '../../../catalog/kotlin/rules/review-rule-names.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../../../core/diff/comparison/finding-schema.mts';
-import { KOTLIN_EXCEPTION_RULES } from '../kotlin-options.mts';
 import { validateKotlinOptions } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { buildViews as untypedBuildViews } from './build-view.mts';
-import {
-  REVIEW_TOOL,
-  SOURCE_TOOL,
-  withoutCoveredFindings as untypedWithoutCovered,
-} from './finding/review-finding.mts';
+import { withoutCoveredFindings as untypedWithoutCovered } from './finding/review-finding.mts';
 import { readKotlinFacts } from './report/kotlin-report.mts';
 import { readKotlinReviewFindings as untypedReadFindings } from './review-findings.mts';
-import { KOTLIN_REVIEW_EXCEPTION_RULES } from './review-rules.mts';
-import { SPRING_RULES } from './spring/spring-messages.mts';
+import {
+  SPRING_HTTP_CLIENT_PER_CALL,
+  SPRING_RULES,
+} from '../../../catalog/kotlin/rules/spring-review-names.mts';
 import { testMethod } from './test-support/facts.mts';
 import type { Loose } from './test-support/loose-facts.mts';
 import {
@@ -200,7 +209,7 @@ describe('readKotlinReviewFindings on the test sources', () => {
 
     expect(
       findings.map(({ tool, rule, path: file, location }) => [tool, rule, file, location?.line]),
-    ).toEqual([[REVIEW_TOOL, 'DisabledTest', 'src/test/kotlin/SkippedTest.kt', 3]]);
+    ).toEqual([[REVIEW_TOOL, DISABLED_RULE, 'src/test/kotlin/SkippedTest.kt', 3]]);
     expect(() => parseAnalyzerReport({ findings }, 'kotlin')).not.toThrow();
   });
 });
@@ -425,7 +434,7 @@ describe('withoutCoveredFindings', () => {
   it('keeps one finding when a Spring rule names the allowed form for the same client', () => {
     const findings = [
       at(SOURCE_TOOL, 'HttpWithoutTimeout', 3),
-      at(REVIEW_TOOL, 'SpringHttpClientPerCall', 3),
+      at(REVIEW_TOOL, SPRING_HTTP_CLIENT_PER_CALL, 3),
       at(SOURCE_TOOL, 'HttpWithoutTimeout', 9),
     ];
 
@@ -435,9 +444,9 @@ describe('withoutCoveredFindings', () => {
   it('keeps the blocking-call finding when an unbounded wait is reported on the same line', () => {
     const findings = [
       at(SOURCE_TOOL, 'UnboundedWait', 3),
-      at(SOURCE_TOOL, 'BlockingCallInCoroutine', 3),
+      at(SOURCE_TOOL, BLOCKING_RULE, 3),
       at(SOURCE_TOOL, 'ReactorBlockWithoutTimeout', 5),
-      at(SOURCE_TOOL, 'BlockingCallInCoroutine', 5),
+      at(SOURCE_TOOL, BLOCKING_RULE, 5),
       at(SOURCE_TOOL, 'UnboundedWait', 9),
     ];
 
@@ -447,7 +456,7 @@ describe('withoutCoveredFindings', () => {
   it('keeps the Kotlin finding when an exception lifts the Spring finding on that line', () => {
     const findings = [
       at(SOURCE_TOOL, 'HttpWithoutTimeout', 3),
-      at(REVIEW_TOOL, 'SpringHttpClientPerCall', 3),
+      at(REVIEW_TOOL, SPRING_HTTP_CLIENT_PER_CALL, 3),
     ];
     const exceptions = [{ rule: 'pmd/SpringHttpClientPerCall', glob: 'app/A.kt' }];
 
@@ -460,9 +469,9 @@ describe('withoutCoveredFindings', () => {
   it('keeps one finding for a swallowed cancellation or interrupt and for a fixed sleep in a test', () => {
     const findings = [
       at(SOURCE_TOOL, 'CatchOnlyLogsOrReturnsDefault', 4),
-      at(REVIEW_TOOL, 'SwallowedInterrupt', 4),
+      at(REVIEW_TOOL, SWALLOWED_INTERRUPT_RULE, 4),
       at(SOURCE_TOOL, 'CatchOnlyLogsOrReturnsDefault', 8),
-      at(REVIEW_TOOL, 'SwallowedCancellation', 8),
+      at(REVIEW_TOOL, SWALLOWED_CANCELLATION_RULE, 8),
       at(SOURCE_TOOL, 'CatchOnlyLogsOrReturnsDefault', 12),
       at('detekt', 'detekt.coroutines.SleepInsteadOfDelay', 15),
       at(REVIEW_TOOL, 'FixedSleepInTest', 15),

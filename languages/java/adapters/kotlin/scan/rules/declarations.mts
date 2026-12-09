@@ -1,4 +1,10 @@
 import {
+  MUTABLE_MODULE_STATE,
+  GENERIC_TYPE_NAME,
+  GENERIC_FILE_NAME,
+  GENERIC_PACKAGE_NAME,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
+import {
   ACCEPTED_MANAGER_ROLES,
   CONTAINER_NAME_WORDS,
   GENERIC_NAME_WORDS,
@@ -104,13 +110,13 @@ const GENERIC_PACKAGE = new RegExp(`(?:^|\\.)(?:${GENERIC_NAME_WORDS.join('|')})
 const PACKAGE = /^\s*package\s+([\w.`]+)/m;
 
 const DECLARATION_MESSAGES = {
-  MutableModuleState:
+  [MUTABLE_MODULE_STATE]:
     'Keep state in an instance: a class whose object the composition root creates and passes in, holding `val`s and immutable `listOf`/`mapOf`. A top-level `var` or a mutable collection in an `object` is shared by the whole program.',
-  GenericTypeName:
+  [GENERIC_TYPE_NAME]:
     'Name this type for what it does (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared package under such a name.',
-  GenericFileName:
+  [GENERIC_FILE_NAME]:
     'Name this file for what it holds (`PriceRounding.kt`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared package under such a name.',
-  GenericPackageName:
+  [GENERIC_PACKAGE_NAME]:
     'Name this package for what it holds, not utils, helpers, common or misc. Pure logic shared between features goes in the shared package under a name that says what it does.',
 };
 
@@ -170,7 +176,7 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
     if (constant !== undefined || !declared || !isMutable(property)) {
       return [];
     }
-    return [{ rule: 'MutableModuleState', offset, subject: name ?? match[0].trim() }];
+    return [{ rule: MUTABLE_MODULE_STATE, offset, subject: name ?? match[0].trim() }];
   });
 }
 
@@ -208,7 +214,7 @@ function fileFindings(file: string | undefined, declaredNames: string[]): Flagge
   const declared = declaredNames.some((name) => name.toLowerCase() === stem?.toLowerCase());
   return stem === undefined || declared || !isGenericFile(stem)
     ? []
-    : [{ rule: 'GenericFileName', offset: 0, subject: stem }];
+    : [{ rule: GENERIC_FILE_NAME, offset: 0, subject: stem }];
 }
 
 function declaredTypes(code: string): DeclaredType[] {
@@ -232,7 +238,7 @@ function packageFindings(code: string): Flagged[] {
   const declared = PACKAGE.exec(code);
   const packageName = declared?.[1]?.replaceAll('`', '');
   return declared !== null && packageName !== undefined && GENERIC_PACKAGE.test(packageName)
-    ? [{ rule: 'GenericPackageName', offset: declared.index, subject: packageName }]
+    ? [{ rule: GENERIC_PACKAGE_NAME, offset: declared.index, subject: packageName }]
     : [];
 }
 
@@ -240,7 +246,7 @@ export function genericNames(scanned: Scanned, context: { file?: string } = {}):
   const types = declaredTypes(scanned.code);
   const typeFindings = types
     .filter(isGenericType)
-    .map(({ name, offset }) => ({ rule: 'GenericTypeName', offset, subject: name }));
+    .map(({ name, offset }) => ({ rule: GENERIC_TYPE_NAME, offset, subject: name }));
   const names = types.map(({ name }) => name);
   return [...fileFindings(context.file, names), ...packageFindings(scanned.code), ...typeFindings];
 }

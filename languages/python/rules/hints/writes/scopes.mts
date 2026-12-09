@@ -1,3 +1,8 @@
+import {
+  REMOTE_CALL_IN_TRANSACTION,
+  REMOTE_CALL_UNDER_LOCK,
+  CACHE_WRITE_IN_TRANSACTION,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect, pathPhrase } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
@@ -34,20 +39,20 @@ function cacheWriteDescribe(subject: string): string {
 export const SCOPE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['remote-call-in-transaction'],
+    rules: [REMOTE_CALL_IN_TRANSACTION],
     describe: transactionDescribe,
     allowed: `Make the remote call before the transaction starts or after it commits (\`transaction.on_commit(...)\` in Django); ${OUTBOX}.`,
   },
   {
     tool: RULES_TOOL,
-    rules: ['remote-call-under-lock'],
+    rules: [REMOTE_CALL_UNDER_LOCK],
     describe: lockDescribe,
     allowed:
       'Make the remote call before taking the lock or after releasing it, and keep only the change of the shared state inside; copy the value you need out of the lock first. A fill-once block stays allowed: the call under an `if` that tests the state the block then sets (a token refresh, a cached download), so callers wait for one request instead of each sending their own. When the remote effect must happen exactly once per state change, record it in an outbox row and send it from a worker.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['cache-write-in-transaction'],
+    rules: [CACHE_WRITE_IN_TRANSACTION],
     describe: cacheWriteDescribe,
     allowed:
       'Move the cache write after the transaction commits: inside `transaction.on_commit(...)` in Django, after the `with` block of `session.begin()` or in an `after_commit` event in SQLAlchemy; fill an in-memory dict from the committed row after the block.',

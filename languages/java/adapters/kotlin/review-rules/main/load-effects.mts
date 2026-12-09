@@ -1,3 +1,4 @@
+import { LOAD_EFFECT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { BindingFact, ChainSegment, LoadFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
@@ -8,7 +9,6 @@ import type {
   Root,
   UnknownState,
 } from './typed/load-effect-state.mts';
-import { LOAD_EFFECT_RULE } from '../../../../messages/load-effects.mts';
 import { simpleTypeName } from '../kotlin-facts.mts';
 import {
   constructorKind,

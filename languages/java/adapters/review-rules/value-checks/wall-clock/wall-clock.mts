@@ -1,10 +1,9 @@
+import { WALL_CLOCK_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { startsNewLine } from '../../max-value-sums/source/source-file.mts';
 import { declarations, eachFrame, ownUses, statementEnd, textsOf } from '../scan.mts';
 import type { ValueCheck, ValueFound } from '../scan.mts';
 import type { Frame, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
 import type { Token } from '../../../reuse/jvm-reuse-types.mts';
-
-const WALL_CLOCK_RULE = 'WallClockElapsed';
 
 const WALL_STATIC = new Set([
   'Instant',

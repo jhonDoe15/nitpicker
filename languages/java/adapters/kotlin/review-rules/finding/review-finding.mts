@@ -1,3 +1,4 @@
+import { REVIEW_TOOL, SOURCE_TOOL } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { exceptionRoute } from '../../../../../../shared/exceptions/rule-names.mts';
 import { exceptionMatcher } from '../../../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../../../builds/paths/module-path.mts';
@@ -27,9 +28,6 @@ const optionalField: (name: string, value: string | undefined) => { allowedForm?
 const identityCounter: () => (identity: string) => string = createIdentityCounter;
 const routed: (message: string, sentence: string | undefined) => string = appendSentence;
 const routeIn: (message: string) => boolean = hasExceptionRoute;
-
-export const REVIEW_TOOL = 'pmd';
-export const SOURCE_TOOL = 'kotlin-source';
 
 const PRINTED_TOOLS = new Set([REVIEW_TOOL, SOURCE_TOOL]);
 

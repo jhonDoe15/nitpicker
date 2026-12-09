@@ -1,3 +1,8 @@
+import {
+  DDL_AUTO_RULE,
+  RISKY_STARTUP_FLAGS_RULE,
+  LITERAL_SECRET_RULE,
+} from '../../../catalog/rules/spring-rule-names.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { credentialUrl, isLiteralSecret, secretVariable } from '../spring-secrets.mts';
 import type { ConfigEntry, ConfigRule } from '../typed/config-types.mts';
@@ -19,12 +24,12 @@ const STARTUP_FLAG_NAMES = [
 const STARTUP_FLAGS = new Set(STARTUP_FLAG_NAMES.map(relaxKey));
 export const ENTRY_RULES: ConfigRule[] = [
   {
-    rule: 'ddl-auto',
+    rule: DDL_AUTO_RULE,
     exempt: isTestOrLocal,
     problem: ddlProblem,
   },
   {
-    rule: 'risky-startup-flags',
+    rule: RISKY_STARTUP_FLAGS_RULE,
     exempt: isTest,
     problem: (entry, key) =>
       STARTUP_FLAGS.has(key) && isTrue(entry)
@@ -34,7 +39,7 @@ export const ENTRY_RULES: ConfigRule[] = [
   ACTUATOR_RULE,
   ...DIAGNOSTIC_RULES,
   {
-    rule: 'literal-secret',
+    rule: LITERAL_SECRET_RULE,
     exempt: isTestOrLocal,
     problem: (entry) =>
       isLiteralSecret(entry.key, entry.value) ? secretProblem(entry) : urlProblem(entry),

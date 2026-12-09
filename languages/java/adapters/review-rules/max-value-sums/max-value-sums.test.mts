@@ -1,6 +1,7 @@
+import { MAX_VALUE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
-import { MAX_VALUE_RULE, readMaxValueFindings } from './max-value-sums.mts';
+import { readMaxValueFindings } from './max-value-sums.mts';
 
 const projectWith = useTempProjects('nitpicker-jvm-max-');
 

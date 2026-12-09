@@ -1,10 +1,17 @@
+import {
+  RESET_SKIPPED_ON_FAILURE,
+  EXCEPT_MISSES_RAISED_EXCEPTION,
+  ASSERT_ON_EXTERNAL_STATE,
+  WARNING_FILTER_IN_FUNCTION,
+  EXIT_STATUS_ZERO_ON_FAILURE,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const FAILURE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['reset-skipped-on-failure'],
+    rules: [RESET_SKIPPED_ON_FAILURE],
     describe: (subject) =>
       `\`${subject}\`: the undo step is not in a \`finally\`, so when the code between them raises it never runs and the state stays set for every later call`,
     allowed:
@@ -12,7 +19,7 @@ export const FAILURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['except-misses-raised-exception'],
+    rules: [EXCEPT_MISSES_RAISED_EXCEPTION],
     describe: (subject) => {
       const [call = '', missing = ''] = subject.split(' misses ');
       const fix =
@@ -26,7 +33,7 @@ export const FAILURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['assert-on-external-state'],
+    rules: [ASSERT_ON_EXTERNAL_STATE],
     describe: (subject) => {
       const [checked = '', source = ''] = subject.split('|');
       const origin = /[)\]]$/.test(source) ? `\`${source}\`` : `the nullable field \`${source}\``;
@@ -37,7 +44,7 @@ export const FAILURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['warning-filter-in-function'],
+    rules: [WARNING_FILTER_IN_FUNCTION],
     describe: (subject) =>
       `\`${subject}\` changes the warning filters of the whole process from inside a function: with several threads one thread's restore undoes another's filter, so warnings are lost or shown at random, and saving and restoring the filters costs time on every call`,
     allowed:
@@ -45,7 +52,7 @@ export const FAILURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['exit-status-zero-on-failure'],
+    rules: [EXIT_STATUS_ZERO_ON_FAILURE],
     describe: (subject) => {
       const [text = '', reason = ''] = subject.split('|');
       if (reason === 'returncode') {

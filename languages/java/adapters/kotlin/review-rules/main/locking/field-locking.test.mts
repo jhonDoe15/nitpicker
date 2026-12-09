@@ -1,9 +1,9 @@
+import { FIELD_LOCKING_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { FileFacts } from '../../test-support/facts.mts';
 import { run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { file, klass, parameter, property } from '../../test-support/loose-facts.mts';
-import { FIELD_LOCKING_RULE } from '../../../../../messages/locking/lock-evidence.mts';
 import { fieldLockingFindings } from './field-locking.mts';
 
 const CLASS_SCOPE = {

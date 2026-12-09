@@ -1,6 +1,6 @@
+import { KOTLIN_EXCEPTION_RULES } from '../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { describe, expect, it } from 'vitest';
 import { JAVA_TOOLS } from '../../catalog/gradle-presets.mts';
-import { KOTLIN_EXCEPTION_RULES } from './kotlin-options.mts';
 import { validateKotlinOptions } from '../../catalog/kotlin/kotlin-exceptions.mts';
 
 function exceptionFor(rule: string) {

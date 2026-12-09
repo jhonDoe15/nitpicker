@@ -1,3 +1,4 @@
+import { DELEGATE_SKIPS_DEFAULT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTypes } from '../type-declarations/declarations.mts';
 import { indexOf } from '../type-declarations/type-index.mts';
@@ -5,9 +6,6 @@ import { wrappersIn } from './wrappers.mts';
 import type { ParsedTypes } from '../type-declarations/declarations.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-
-export const DELEGATE_SKIPS_DEFAULT_RULE = 'DelegateSkipsDefaultMethod';
-export const DELEGATE_SKIPS_DEFAULT_EXCEPTION_RULE = `pmd/${DELEGATE_SKIPS_DEFAULT_RULE}`;
 
 function skipMessage(contract: string, delegate: string, missing: string): string {
   return (

@@ -1,10 +1,16 @@
+import {
+  EMPTY_SEQUENCE_ACCESS,
+  TIMEDELTA_SECONDS_AS_TOTAL,
+  PARENTHESISED_TUPLE_ARGUMENT,
+  MESSAGE_TUPLE_ARGUMENT,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const RUNTIME_SLIP_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['empty-sequence-access'],
+    rules: [EMPTY_SEQUENCE_ACCESS],
     describe: (subject) =>
       `\`${subject}\` reads the first, last, smallest or largest item of a sequence that can be empty here, and nothing in the code shows it has an item: an empty one raises an error and fails the whole request`,
     allowed:
@@ -12,7 +18,7 @@ export const RUNTIME_SLIP_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['timedelta-seconds-as-total'],
+    rules: [TIMEDELTA_SECONDS_AS_TOTAL],
     describe: (subject) =>
       `\`${subject}\` is only the seconds or microseconds component of a time difference (\`seconds\` runs from 0 to 86399), and the days are in \`.days\`, so an age or lifetime past one day reads as a small number`,
     allowed:
@@ -20,7 +26,7 @@ export const RUNTIME_SLIP_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['parenthesised-tuple-argument'],
+    rules: [PARENTHESISED_TUPLE_ARGUMENT],
     describe: (subject) =>
       `\`${subject}\` is not a tuple, since parentheses without a comma only group the value, so the callee receives the bare value: a string is unpacked character by character, an id is not iterable, and a pickle round trip breaks`,
     allowed:
@@ -28,7 +34,7 @@ export const RUNTIME_SLIP_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['message-tuple-argument'],
+    rules: [MESSAGE_TUPLE_ARGUMENT],
     describe: (subject) =>
       `\`${subject}\` is a tuple used as a log or exception message, so the text shows the tuple itself and the placeholders are never filled`,
     allowed:

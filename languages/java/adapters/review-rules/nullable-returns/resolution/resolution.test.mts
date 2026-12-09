@@ -1,14 +1,11 @@
+import { NULLABLE_RETURN_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { projectWideReport } from '../../../../builds/project-wide.mts';
 import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
-import {
-  NULLABLE_RETURN_RULE,
-  nullableReturnUses,
-  readNullableReturnFindings,
-} from '../nullable-returns.mts';
+import { nullableReturnUses, readNullableReturnFindings } from '../nullable-returns.mts';
 import { MARK, flaggedReport, peers, reported, sample } from '../test-support/samples.mts';
 
 const projectWith = useTempProjects('nitpicker-nullable-');

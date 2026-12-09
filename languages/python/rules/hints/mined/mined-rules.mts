@@ -1,3 +1,11 @@
+import {
+  PREFIX_WITHOUT_BOUNDARY,
+  UNANCHORED_AFFIX_REPLACE,
+  CASE_MISMATCHED_LOOKUP,
+  PRECONDITION_MESSAGE_NAMES_OTHER_VALUE,
+  MALFORMED_QUERY_TEXT,
+  UNPAGED_LISTING,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -81,7 +89,7 @@ function listingDescription(subject?: string): string {
 export const MINED_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['prefix-without-boundary'],
+    rules: [PREFIX_WITHOUT_BOUNDARY],
     describe: affixDescription,
     allowed:
       'Compare whole segments: `x == base or x.startswith(base + ' +
@@ -92,7 +100,7 @@ export const MINED_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unanchored-affix-replace'],
+    rules: [UNANCHORED_AFFIX_REPLACE],
     describe: replaceDescription,
     allowed:
       'Use `name.removesuffix(".git")` or `path.removeprefix(root)`, ' +
@@ -101,7 +109,7 @@ export const MINED_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['case-mismatched-lookup'],
+    rules: [CASE_MISMATCHED_LOOKUP],
     describe: lookupDescription,
     allowed:
       'Normalize both sides where the collection is built ' +
@@ -110,14 +118,14 @@ export const MINED_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['precondition-message-names-other-value'],
+    rules: [PRECONDITION_MESSAGE_NAMES_OTHER_VALUE],
     describe: preconditionDescription,
     allowed:
       'Check the value the message names, or change the message to name the value that is checked.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['malformed-query-text'],
+    rules: [MALFORMED_QUERY_TEXT],
     describe: queryDescription,
     allowed:
       'Give each comparison an operand or bind placeholder (`LIKE ' +
@@ -126,7 +134,7 @@ export const MINED_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unpaged-listing'],
+    rules: [UNPAGED_LISTING],
     describe: listingDescription,
     allowed:
       'Use `client.get_paginator("list_objects_v2")`, or loop on ' +

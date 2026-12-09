@@ -1,4 +1,11 @@
 import {
+  ROUND_TRIP_RULE,
+  ROUND_TRIP_EXCEPTION_RULE,
+  COPIED_CONSTANT_RULE,
+  COPIED_CONSTANT_EXCEPTION_RULE,
+  UNRUN_TEST_EXCEPTION_RULE,
+} from '../catalog/rules/review-rule-names.mts';
+import {
   adviceOf,
   asSentence,
   counterpartsOf,
@@ -7,21 +14,14 @@ import {
 } from './typed/entry-views.mts';
 import type { RuleEntry } from './typed/entry-views.mts';
 import { SAMPLE_DETAILS, SAMPLE_TARGET, SPRING_CONFIG_WHY } from './typed/rule-samples.mts';
-import {
-  UNRUN_TEST_ADVICE,
-  UNRUN_TEST_EXCEPTION_RULE,
-} from '../adapters/test-runs/unrun-tests.mts';
+import { UNRUN_TEST_ADVICE } from '../adapters/test-runs/unrun-tests.mts';
 import { SPRING_ARCH_MESSAGES, SPRING_ARCH_RULES } from '../adapters/spring-arch/spring-arch.mts';
 import { CONTRACT_RULE, contractEntry } from '../adapters/spring-arch/contract-types.mts';
 import { JAVA_FORMATTER_TOOLS } from '../adapters/style/java-style.mts';
 import { javaFormatMessage } from '../adapters/reporting/format-findings.mts';
 import { INLINE_SUPPRESSION_MESSAGES } from '../adapters/suppressions/java-suppressions.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
-import {
-  COPIED_CONSTANT_EXCEPTION_RULE,
-  COPIED_CONSTANT_PIN,
-  COPIED_CONSTANT_RULE,
-} from '../adapters/review-rules/copied-constants/copied-constants.mts';
+import { COPIED_CONSTANT_PIN } from '../adapters/review-rules/copied-constants/copied-constants.mts';
 import {
   COPY_PASTED_TEST_EXCEPTION_RULE,
   COPY_PASTED_TEST_RULE,
@@ -42,10 +42,6 @@ import { nullableReturnEntry } from './review-entries/nullable-return.mts';
 import { springContextEntry } from './review-entries/tests/spring-context.mts';
 import { selfRecursionEntry } from './review-entries/self-recursion.mts';
 import { springConfigForms } from './spring-config-messages.mts';
-import {
-  ROUND_TRIP_EXCEPTION_RULE,
-  ROUND_TRIP_RULE,
-} from '../adapters/review-rules/round-trips/round-trips.mts';
 import { roundTripMessage } from '../../../shared/rules/round-trips/round-trips.mts';
 
 const GUIDE = 'docs/java-preset.md';

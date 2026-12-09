@@ -1,6 +1,7 @@
+import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, isOperator, kotlinTokens } from './kotlin-tokens.mts';
 import { expression, isCallOpen, MAX_DEPTH, parseArguments } from './unit-expressions.mts';
-import { reportAssigned, TIME_UNIT_RULE } from './unit-reports.mts';
+import { reportAssigned } from './unit-reports.mts';
 import type { Scanned } from '../../typed/scan-shapes.mts';
 import type { Reported } from '../../typed/rule-shapes.mts';
 import type { Levels, Parser, UnitBase, UnitFile, UnitToken, UnitValue } from './unit-shapes.mts';

@@ -1,3 +1,4 @@
+import { STREAMED_ROWS_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type {
   FindingFactory,
@@ -9,8 +10,6 @@ import { ruleViews } from '../../spring/view/spring-view.mts';
 import { returnTypeOf, symbolOf } from '../../spring/spring-scopes.mts';
 
 type Invocation = SpringView['file']['invocations'][number];
-
-export const STREAMED_ROWS_RULE = 'StreamedRowsCollected';
 
 const MESSAGE =
   'This repository method streams its rows, but the whole result is collected into one collection, so every row is held in memory at once, which is what streaming avoids and what runs out of memory on a large table. Handle each row in forEach, or flush a fixed-size batch there (add, and at 500 rows save the batch and clear it), and the rest once after it. An exception fits only for a query that always returns a handful of rows.';

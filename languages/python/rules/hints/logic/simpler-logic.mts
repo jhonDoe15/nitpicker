@@ -1,3 +1,4 @@
+import { SIMPLER_BOOLEAN_LOGIC } from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -12,7 +13,7 @@ function simplerForm(subject = ''): string {
 export const SIMPLER_LOGIC_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['simpler-boolean-logic'],
+    rules: [SIMPLER_BOOLEAN_LOGIC],
     describe: simplerForm,
     allowed:
       'Drop the `not` and swap what it chose between (`if ready:` first, `b if ready else a`), or negate once: `not (a or b)` for `not a and not b`.',

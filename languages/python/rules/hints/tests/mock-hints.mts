@@ -1,3 +1,8 @@
+import {
+  MOCK_WITHOUT_SPEC,
+  PATCH_MISSES_LOOKUP,
+  INTERNAL_MODULE_PATCH,
+} from '../../../catalog/rules/ids/test-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -21,21 +26,21 @@ function lookupDescription(subject = ''): string {
 export const MOCK_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['mock-without-spec'],
+    rules: [MOCK_WITHOUT_SPEC],
     describe: specDescription,
     allowed:
       'Give the stand-in the shape of what it replaces: `Mock(spec=Mailer)` or `create_autospec(Mailer, instance=True)` for a mock, `patch("shop.checkout.send", autospec=True)` or `new=` with a fake for a patch, or pass a hand-written fake.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['patch-misses-lookup'],
+    rules: [PATCH_MISSES_LOOKUP],
     describe: lookupDescription,
     allowed:
       'Patch the name in the module that looks it up (`patch("shop.checkout.send")` after `from shop.mailer import send` in `shop.checkout`), or have that module import the module (`from shop import mailer`, then `mailer.send(...)`).',
   },
   {
     tool: RULES_TOOL,
-    rules: ['internal-module-patch'],
+    rules: [INTERNAL_MODULE_PATCH],
     describe: (subject: string) =>
       `The test replaces \`${subject}\`, code of the project itself, by patching it where it lives, so it is tied to the module layout and the real wiring is never exercised`,
     allowed:

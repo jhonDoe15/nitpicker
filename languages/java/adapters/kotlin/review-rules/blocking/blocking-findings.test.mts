@@ -1,11 +1,15 @@
+import {
+  BLOCKING_RULE,
+  BLOCKING_TIMEOUT_RULE,
+  SOURCE_TOOL,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { SOURCE_TOOL } from '../finding/review-finding.mts';
 import type { FileFacts } from '../test-support/facts.mts';
 import { run, sourceRouted, summary } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import { file, fn, klass } from '../test-support/loose-facts.mts';
-import { BLOCKING_RULE, blockingFindings, blockingMessage } from './blocking-findings.mts';
-import { TIMEOUT_RULE, timeoutMessage } from './timeouts.mts';
+import { blockingFindings, blockingMessage } from './blocking-findings.mts';
+import { timeoutMessage } from './timeouts.mts';
 
 const IMPORTS = [
   { path: 'kotlinx.coroutines.', alias: undefined, all: true },
@@ -230,9 +234,9 @@ describe('timeout blocks without a suspension point in Kotlin', () => {
     const entry = filesCall();
     const findings = findingsFor({ calls: [entry], timeouts: [timeout([entry])] });
 
-    expect(summary(findings)).toEqual([`${TIMEOUT_RULE} Store.load.withTimeout 4`]);
+    expect(summary(findings)).toEqual([`${BLOCKING_TIMEOUT_RULE} Store.load.withTimeout 4`]);
     expect(findings[0]?.message).toBe(
-      sourceRouted(timeoutMessage('withTimeout', 'Files.readString'), TIMEOUT_RULE),
+      sourceRouted(timeoutMessage('withTimeout', 'Files.readString'), BLOCKING_TIMEOUT_RULE),
     );
   });
 
@@ -240,7 +244,7 @@ describe('timeout blocks without a suspension point in Kotlin', () => {
     const plain = file({ functions: [fn('compute')] });
     const findings = findingsFor({ calls: [], timeouts: [timeout([call('compute')])] }, [plain]);
 
-    expect(summary(findings)).toEqual([`${TIMEOUT_RULE} Store.load.withTimeout 4`]);
+    expect(summary(findings)).toEqual([`${BLOCKING_TIMEOUT_RULE} Store.load.withTimeout 4`]);
   });
 
   it.each([

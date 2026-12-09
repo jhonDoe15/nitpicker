@@ -1,3 +1,8 @@
+import {
+  WRITE_OUTSIDE_TRANSACTION,
+  RELATED_WRITES_WITHOUT_TRANSACTION,
+  CHECK_THEN_WRITE_RACE,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
@@ -26,21 +31,21 @@ function raceDescribe(subject: string): string {
 export const RELATED_WRITE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['write-outside-transaction'],
+    rules: [WRITE_OUTSIDE_TRANSACTION],
     describe: outsideDescribe,
     allowed:
       'Write through the session or connection the block opened (`session.add(...)` inside `with session.begin():`, the same `using=` alias inside `transaction.atomic(using=...)`), or move an independent write out of the block.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['related-writes-without-transaction'],
+    rules: [RELATED_WRITES_WITHOUT_TRANSACTION],
     describe: splitDescribe,
     allowed:
       'Run the related writes in one transaction so they commit or roll back together: `with session.begin():` in SQLAlchemy, `with transaction.atomic():` or `@transaction.atomic` in Django.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['check-then-write-race'],
+    rules: [CHECK_THEN_WRITE_RACE],
     describe: raceDescribe,
     allowed:
       'Make the check and the write one atomic step: `get_or_create`, `update_or_create` or an `INSERT ... ON CONFLICT` with a unique constraint, or take a row lock inside one transaction (`select_for_update()` in Django, `with_for_update()` in SQLAlchemy).',

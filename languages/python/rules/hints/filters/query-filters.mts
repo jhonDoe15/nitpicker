@@ -1,3 +1,4 @@
+import { FILTER_UNESCAPED_VALUE } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -16,7 +17,7 @@ function describe(subject: string): string {
 export const QUERY_FILTER_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['filter-unescaped-value'],
+    rules: [FILTER_UNESCAPED_VALUE],
     describe,
     allowed: `${LDAP_ADVICE} For a SCIM filter: ${SCIM_ADVICE} A value that is a constant needs no escaping.`,
   },

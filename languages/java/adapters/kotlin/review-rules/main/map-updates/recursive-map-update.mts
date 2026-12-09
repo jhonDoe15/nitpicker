@@ -1,3 +1,4 @@
+import { RECURSIVE_MAP_UPDATE_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type {
   FindingFactory,
@@ -13,8 +14,6 @@ type Invocation = SpringView['file']['invocations'][number];
 type MapRef = { name: string; member: boolean; label: string | undefined };
 type Binding = string | number;
 type Callback = { host: string; map: MapRef; key: Binding };
-
-export const RECURSIVE_MAP_UPDATE_RULE = 'RecursiveMapUpdate';
 
 const COMPUTES = new Set(['computeIfAbsent', 'compute', 'computeIfPresent', 'merge']);
 const GET_OR_PUT = 'getOrPut';

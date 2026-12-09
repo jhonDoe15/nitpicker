@@ -1,7 +1,7 @@
+import { REUSABLE_OBJECT_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REUSABLE_OBJECT_RULE } from '../../../../../messages/reuse/reusable-objects.mts';
 import type { RuleFinding } from '../../test-support/facts.mts';
 import { routed, run } from '../../test-support/facts.mts';
 import { recordedFiles } from '../../test-support/loose-facts.mts';

@@ -1,3 +1,8 @@
+import {
+  TEST_ONLY_TOOL,
+  TEST_ONLY_RULE,
+  TEST_ONLY_EXCEPTION_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
 import { parseJdeps } from '../../metrics/java-coupling.mts';
@@ -54,9 +59,6 @@ const messageFields: (
 ) => Readonly<Record<string, unknown>> = untypedMessageFields;
 const pathInside: (base: string, relative: string) => string = untypedPathInside;
 
-const TEST_ONLY_TOOL = 'coupling';
-const TEST_ONLY_RULE = 'test-only-export';
-export const TEST_ONLY_EXCEPTION_RULE = `${TEST_ONLY_TOOL}/${TEST_ONLY_RULE}`;
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;
 

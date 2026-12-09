@@ -1,3 +1,8 @@
+import {
+  TEST_RUNTIME_TOOL,
+  UNRUN_TEST_RULE,
+  UNRUN_TEST_EXCEPTION_RULE,
+} from '../../catalog/rules/review-rule-names.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
@@ -32,10 +37,6 @@ type UnrunFinding = {
   readonly classification: string;
   readonly symbol: string;
 };
-
-const TOOL = 'test-runtime';
-const UNRUN_TEST_RULE = 'test-not-run';
-export const UNRUN_TEST_EXCEPTION_RULE = `${TOOL}/${UNRUN_TEST_RULE}`;
 
 export const UNRUN_TEST_ADVICE = {
   maven: ({ test }: { test: string }): string =>
@@ -98,7 +99,7 @@ function ranClasses(reportRoot: string): Set<string> {
 
 function finding({ file, simple, modulePath }: TestClass, message: string): UnrunFinding {
   return {
-    tool: TOOL,
+    tool: TEST_RUNTIME_TOOL,
     rule: UNRUN_TEST_RULE,
     path: file,
     identity: simple,

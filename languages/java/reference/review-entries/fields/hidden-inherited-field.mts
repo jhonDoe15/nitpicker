@@ -1,11 +1,11 @@
+import {
+  HIDDEN_INHERITED_FIELD_RULE,
+  HIDDEN_INHERITED_FIELD_EXCEPTION_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { ruleEntry } from '../../typed/entry-views.mts';
 import type { RuleEntry } from '../../typed/entry-views.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../../catalog-rules.mts';
-import {
-  HIDDEN_INHERITED_FIELD_ALLOWED,
-  HIDDEN_INHERITED_FIELD_EXCEPTION_RULE,
-  HIDDEN_INHERITED_FIELD_RULE,
-} from '../../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
+import { HIDDEN_INHERITED_FIELD_ALLOWED } from '../../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
 
 export function hiddenInheritedFieldEntry(): RuleEntry {
   return ruleEntry({

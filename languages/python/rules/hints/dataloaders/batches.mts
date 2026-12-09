@@ -1,3 +1,4 @@
+import { DATALOADER_BATCH_RESULT } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -15,7 +16,7 @@ function describe(subject: string): string {
 export const DATALOADER_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['dataloader-batch-result'],
+    rules: [DATALOADER_BATCH_RESULT],
     describe,
     allowed:
       'Build the result by mapping over the keys: `by_id = {row.pk: row for row in rows}` and `return [by_id.get(key) for key in keys]`, with `None` (or an exception object) for a key that has no row, and `[None] * len(keys)` instead of `[]`.',

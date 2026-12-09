@@ -1,3 +1,4 @@
+import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
 import { RACE_MESSAGES } from './messages/races.mts';
@@ -272,24 +273,22 @@ function asyncTwin({ method, async, sync }: AsyncTwinFact): string {
 }
 
 export const EFFECTS_MESSAGES = {
-  IoCallInLoop: loopIo,
-  AccumulatorCopyInLoop: accumulatorCopy,
-  LazyRelationInLoop: lazyRelation,
-  RemoteCallInTransaction: remoteInTransaction,
-  RemoteCallUnderLock: remoteUnderLock,
-  RetryWithoutIdempotency: retryWrite,
-  DualWriteWithoutOutbox: dualWrite,
-  GraphqlFieldPerParent: graphqlField,
-  ReactiveLookupPerElement: reactiveLookup,
-  RowsChangedInMemory: rowsChanged,
-  EntityLoadedForOneColumn: oneColumn,
-  EntityLoadedForExistence: existence,
-  RetryWithStaleObject: staleRetry,
+  [effectsRules.IO_CALL_IN_LOOP]: loopIo,
+  [effectsRules.ACCUMULATOR_COPY_IN_LOOP]: accumulatorCopy,
+  [effectsRules.LAZY_RELATION_IN_LOOP]: lazyRelation,
+  [effectsRules.REMOTE_CALL_IN_TRANSACTION]: remoteInTransaction,
+  [effectsRules.REMOTE_CALL_UNDER_LOCK]: remoteUnderLock,
+  [effectsRules.RETRY_WITHOUT_IDEMPOTENCY]: retryWrite,
+  [effectsRules.DUAL_WRITE_WITHOUT_OUTBOX]: dualWrite,
+  [effectsRules.GRAPHQL_FIELD_PER_PARENT]: graphqlField,
+  [effectsRules.REACTIVE_LOOKUP_PER_ELEMENT]: reactiveLookup,
+  [effectsRules.ROWS_CHANGED_IN_MEMORY]: rowsChanged,
+  [effectsRules.ENTITY_LOADED_FOR_ONE_COLUMN]: oneColumn,
+  [effectsRules.ENTITY_LOADED_FOR_EXISTENCE]: existence,
+  [effectsRules.RETRY_WITH_STALE_OBJECT]: staleRetry,
   ...RACE_MESSAGES,
-  AsyncMethodDoesBlockingWork: asyncBlocking,
-  WaitOnAsyncTwin: asyncTwin,
+  [effectsRules.ASYNC_METHOD_DOES_BLOCKING_WORK]: asyncBlocking,
+  [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,
   ...JOB_MESSAGES,
   ...DELETED_MESSAGES,
 };
-
-export const EFFECTS_RULES = Object.keys(EFFECTS_MESSAGES).map((rule) => `effects/${rule}`);

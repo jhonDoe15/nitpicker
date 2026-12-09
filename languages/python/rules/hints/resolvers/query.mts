@@ -1,3 +1,4 @@
+import { RESOLVER_QUERY_PER_PARENT } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect, pathPhrase, splitPath } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
@@ -24,5 +25,5 @@ function allowed(subject: string): string {
 }
 
 export const RESOLVER_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['resolver-query-per-parent'], describe, allowed },
+  { tool: RULES_TOOL, rules: [RESOLVER_QUERY_PER_PARENT], describe, allowed },
 ];

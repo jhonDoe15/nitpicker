@@ -1,3 +1,4 @@
+import { ROUTE_WITHOUT_AUTH } from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
@@ -20,5 +21,5 @@ function allowed(subject: string): string {
 }
 
 export const ROUTE_AUTH_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['route-without-auth'], describe, allowed },
+  { tool: RULES_TOOL, rules: [ROUTE_WITHOUT_AUTH], describe, allowed },
 ];

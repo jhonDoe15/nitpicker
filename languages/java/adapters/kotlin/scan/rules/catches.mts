@@ -1,3 +1,7 @@
+import {
+  CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT,
+  BOOLEAN_FLAG_PARAMETER,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, openBrackets, splitArguments } from '../kotlin-source.mts';
 import { reportingCalls, withoutCalls } from '../log-calls.mts';
@@ -39,9 +43,9 @@ const BOOLEAN_PARAMETER =
   /^\s*(?:vararg\s+)?(?:(?:val|var)\s+)?([A-Za-z_]\w*)\s*:\s*Boolean\s*(?:=.*)?$/s;
 
 const CATCH_MESSAGES = {
-  CatchOnlyLogsOrReturnsDefault:
+  [CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT]:
     'Rethrow it with the cause (`throw OrderException(message, e)`), return a failure result that carries the exception (`Result.failure(e)`), or answer with an error response: this catch only logs the failure or returns a default, and carries on.',
-  BooleanFlagParameter:
+  [BOOLEAN_FLAG_PARAMETER]:
     'Split the function into two functions named for each behavior, or pass an enum or a small data class: this boolean parameter switches the function between two behaviors, which makes the call site unreadable.',
 };
 
@@ -101,7 +105,7 @@ export function catchOnlyLogs(scanned: Scanned): { rule: string; offset: number 
   return swallowingHandlers(scanned.code)
     .filter(({ type }) => !INTERRUPTED.test(type))
     .map(({ index }) => ({
-      rule: 'CatchOnlyLogsOrReturnsDefault',
+      rule: CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT,
       offset: index,
     }));
 }
@@ -228,7 +232,7 @@ export function booleanFlags(scanned: Scanned): Flagged[] {
       return flag !== undefined && switchesOn(body, flagName)
         ? [
             {
-              rule: 'BooleanFlagParameter',
+              rule: BOOLEAN_FLAG_PARAMETER,
               offset: part.start + text.search(/\S/),
               subject: `${functionName}(${flagName})`,
             },

@@ -1,10 +1,19 @@
+import {
+  GROWING_PROCESS_ARGUMENTS,
+  UNGUARDED_OPTION_LIST,
+  JVM_HEAP_WITHOUT_GOAL,
+  STATUS_ONLY_SPAWN_CHECK,
+  STDERR_AS_FAILURE,
+  HEAD_CUT_ERROR_OUTPUT,
+  WRAPPER_ONLY_TIMEOUT,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['growing-process-arguments'],
+    rules: [GROWING_PROCESS_ARGUMENTS],
     describe: (subject) =>
       `\`${subject}\` passes a list that grows with the project (a file listing, glob result or path list) ` +
       `in child process arguments, which fails with \`E2BIG\` ("Argument list too long") on a large project`,
@@ -14,7 +23,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unguarded-option-list'],
+    rules: [UNGUARDED_OPTION_LIST],
     describe: (subject) =>
       `\`${subject}\` builds a process option from a filtered or listed sequence without checking whether it is empty, ` +
       `so an empty list passes an empty value or consumes the next flag`,
@@ -23,7 +32,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['jvm-heap-without-goal'],
+    rules: [JVM_HEAP_WITHOUT_GOAL],
     describe: (subject) =>
       `\`${subject}\` starts JVMs in a loop or pool with a heap ceiling (\`-Xmx\` or \`-XX:MaxRAMPercentage\`) ` +
       `and no heap goal, so each JVM grows toward its ceiling and the JVMs together hold far more than their live data`,
@@ -31,7 +40,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['status-only-spawn-check'],
+    rules: [STATUS_ONLY_SPAWN_CHECK],
     describe: (subject) =>
       `\`${subject}\` checks a subprocess exit status in a way that treats \`None\` (still running) or a negative ` +
       `signal exit code (such as \`-9\` from \`SIGKILL\`) as success or passes \`None\` to \`sys.exit\``,
@@ -41,7 +50,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['stderr-as-failure'],
+    rules: [STDERR_AS_FAILURE],
     describe: (subject) =>
       `\`${subject}\` treats any text on standard error of a finished child process as a failure, ` +
       `even though standard error also carries warnings, notices and progress`,
@@ -51,7 +60,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['head-cut-error-output'],
+    rules: [HEAD_CUT_ERROR_OUTPUT],
     describe: (subject) =>
       `\`${subject}\` keeps only the start of tool output in an error, dropping the failing task, ` +
       `cause or summary printed at the end`,
@@ -60,7 +69,7 @@ export const SUBPROCESS_RULE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['wrapper-only-timeout'],
+    rules: [WRAPPER_ONLY_TIMEOUT],
     describe: (subject) =>
       `This timed subprocess runs through ${subject}, so when the timeout fires only the wrapper dies ` +
       `and its child process keeps running in the background`,

@@ -1,10 +1,14 @@
+import {
+  HTTP_VALUE_CASE,
+  HAND_SPLIT_HTTP_HEADER,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const HTTP_VALUE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['http-value-case'],
+    rules: [HTTP_VALUE_CASE],
     describe: (subject) =>
       `\`${subject}\` compares exact text, but media types, charsets, encodings, hosts, cookie name prefixes and file extensions are case-insensitive, so \`Application/JSON\` or \`photo.PNG\` is missed`,
     allowed:
@@ -12,7 +16,7 @@ export const HTTP_VALUE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['hand-split-http-header'],
+    rules: [HAND_SPLIT_HTTP_HEADER],
     describe: (subject) =>
       `\`${subject}\` splits a structured header by hand, which breaks on quoted values, whitespace around separators and quality weights`,
     allowed:

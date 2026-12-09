@@ -1,3 +1,4 @@
+import { UNUSED_OPTION_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { factsView } from '../../build-view.mts';
 import type { FileFacts } from '../../test-support/facts.mts';
@@ -12,7 +13,7 @@ import {
   parameter,
   testFile,
 } from '../../test-support/loose-facts.mts';
-import { UNUSED_OPTION_RULE, UNUSED_OPTION_TOOL, unusedOptionFindings } from './unused-options.mts';
+import { UNUSED_OPTION_TOOL, unusedOptionFindings } from './unused-options.mts';
 
 const OTHER_MODULE = 'billing/src/main/kotlin/demo/Billing.kt';
 const OTHER_TESTS = 'billing/src/test/kotlin/demo/BillingTest.kt';

@@ -1,3 +1,4 @@
+import { REUSABLE_OBJECT_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +8,6 @@ import {
   REUSABLE_CONSTRUCTORS,
   REUSABLE_FACTORIES,
   REUSABLE_OBJECT_MESSAGE,
-  REUSABLE_OBJECT_RULE,
   REUSABLE_RESULT_TYPES,
   SETUP_ANNOTATIONS,
   SETUP_METHODS,

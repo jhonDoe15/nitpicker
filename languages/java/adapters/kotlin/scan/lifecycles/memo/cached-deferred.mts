@@ -1,12 +1,12 @@
+import { CACHED_DEFERRED_KEEPS_FAILURE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../../typed/typed-scan.mts';
 import { closingIndex } from '../../kotlin-source.mts';
 import { type ClassScope, scopesOf } from '../scopes/class-scopes.mts';
 import type { Property } from '../scopes/kotlin-scopes.mts';
 import type { Ruled, Scanned } from '../../typed/scan-shapes.mts';
 
-const RULE = 'CachedDeferredKeepsFailure';
 const MESSAGES = {
-  [RULE]:
+  [CACHED_DEFERRED_KEEPS_FAILURE]:
     'This property caches a Deferred or future and later calls reuse it, but nothing resets it when the attempt fails, so a first failure is replayed to every later caller instead of being retried. Reset it on failure and only while it still holds this attempt (`val attempt = scope.async { open() }; conn = attempt; attempt.invokeOnCompletion { if (it != null && conn === attempt) conn = null }`), and do not wrap the attempt in `by lazy`. An exception fits only when keeping the first failure is intended.',
 };
 const HOLDER_TYPE = /\b(?:Deferred|CompletableDeferred|CompletableFuture|Future)\b/;
@@ -68,7 +68,7 @@ export function cachedDeferredKeepsFailure(scanned: Scanned): Ruled[] {
             cachesAttempt(text, property.name) &&
             !resetsOnFailure(code, scope, property.name),
       )
-      .map((property) => ({ rule: RULE, offset: property.offset }));
+      .map((property) => ({ rule: CACHED_DEFERRED_KEEPS_FAILURE, offset: property.offset }));
   });
 }
 

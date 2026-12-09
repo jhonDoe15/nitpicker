@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
 import {
   CONFIGURATION_READ_RULE,
-  withoutSpringCoveredReads as filterUntyped,
-} from './covered-reads.mts';
+  URI_CREATE_DYNAMIC,
+} from '../../../catalog/kotlin/rules/source-rule-names.mts';
+import { describe, expect, it } from 'vitest';
+import { withoutSpringCoveredReads as filterUntyped } from './covered-reads.mts';
 
 type Candidate = {
   readonly tool: string;
@@ -45,7 +46,7 @@ describe('withoutSpringCoveredReads', () => {
       finding('pmd', 'SpringTypedConfiguration', 'src/Orders.java', 12),
       finding('pmd', CONFIGURATION_READ_RULE, 'src/Orders.java', 13),
       finding('pmd', CONFIGURATION_READ_RULE, 'src/Flags.java', 12),
-      finding('pmd', 'UriCreateDynamic', 'src/Orders.java', 12),
+      finding('pmd', URI_CREATE_DYNAMIC, 'src/Orders.java', 12),
     ];
 
     expect(withoutSpringCoveredReads(findings)).toEqual(findings);

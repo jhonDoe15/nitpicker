@@ -1,3 +1,7 @@
+import {
+  CONDITIONAL_ASSERTION_IN_TEST,
+  SWITCHED_OFF_TEST,
+} from '../../../catalog/rules/ids/test-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -86,13 +90,13 @@ function switchedOffAllowed(subject = ''): string {
 export const TEST_SWITCH_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['conditional-assertion-in-test'],
+    rules: [CONDITIONAL_ASSERTION_IN_TEST],
     describe: conditionalDescription,
     allowed: conditionalAllowed,
   },
   {
     tool: RULES_TOOL,
-    rules: ['switched-off-test'],
+    rules: [SWITCHED_OFF_TEST],
     describe: switchedOffDescription,
     allowed: switchedOffAllowed,
   },

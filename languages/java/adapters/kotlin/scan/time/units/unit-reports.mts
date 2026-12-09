@@ -1,3 +1,4 @@
+import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import {
   argumentUnitOfCallName as untypedArgumentUnitOfCallName,
   conversionExample as untypedConversionExample,
@@ -23,7 +24,6 @@ const unitLabel: (unit: string | undefined) => string = untypedUnitLabel;
 const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
 const unitMessage: (kind: string, values: Values) => string = untypedUnitMessage;
 
-export const TIME_UNIT_RULE = 'TimeUnitMismatch';
 const MAX_TEXT = 40;
 const ELLIPSIS = '...';
 const KEEP = 'Keep epoch times in a `Long` or an `Instant`.';

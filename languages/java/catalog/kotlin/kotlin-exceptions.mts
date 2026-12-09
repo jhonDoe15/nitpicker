@@ -5,14 +5,13 @@ import { fieldOf, isPlainObject, listOf } from '../../../../shared/values/reader
 import { JAVA_TOOLS } from '../gradle-presets.mts';
 import { isJavaFindingRule, validateJavaFindingRule } from '../java-finding-rules.mts';
 import { KOTLIN_FORMATTERS, KOTLIN_KEYS } from './kotlin-settings.mts';
-import EXCEPTION_RULES from './kotlin-exception-rules.json' with { type: 'json' };
+import { KOTLIN_EXCEPTION_RULES } from './rules/kotlin-rule-list.mts';
 
 const canonical: (rule: string) => string = canonicalRule;
 
 const EXCEPTIONS = 'exceptions';
 const PRESET = 'preset';
 const KOTLIN_PRESET = 'kotlin';
-const KOTLIN_EXCEPTION_RULES: readonly string[] = EXCEPTION_RULES;
 export const DETEKT_RULE = /^detekt\.[a-z-]+\.[A-Z][A-Za-z0-9]*$/;
 
 function isKotlinExceptionRule(printed: string): boolean {
@@ -48,8 +47,8 @@ function validateKotlinExceptions(config: unknown): void {
 }
 
 /**
- * Checks the kotlin preset's exception rules and "kotlin" settings. The rule list is a snapshot
- * of the Kotlin rules with exceptions, so that config checks load none of the Kotlin rule code.
+ * Checks the kotlin preset's exception rules and "kotlin" settings. The rule names come from the
+ * Kotlin catalog, so that config checks load none of the Kotlin rule code.
  */
 export function validateKotlinOptions(config: unknown): void {
   validateKotlinExceptions(config);

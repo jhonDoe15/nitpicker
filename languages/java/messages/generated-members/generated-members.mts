@@ -1,3 +1,4 @@
+import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import { lazy as untypedLazy } from '../../../../shared/rules/finding-parts.mts';
 import {
@@ -21,8 +22,6 @@ import type {
   MemberKind,
   ProjectClass,
 } from './member-types.mts';
-
-import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from './rule-names.mts';
 
 type MemberEdge = {
   from: string;

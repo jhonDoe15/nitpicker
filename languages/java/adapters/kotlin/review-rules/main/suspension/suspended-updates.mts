@@ -1,3 +1,4 @@
+import { SUSPENDED_UPDATE_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { FindingFactory, ReviewFinding } from '../../typed/review-finding-types.mts';
 import type { ClassScope, ItemScope } from '../locking/locking-types.mts';
@@ -10,8 +11,6 @@ import type {
 } from './suspension-sites.mts';
 import { suspendsAt, viewOf } from './suspend-calls.mts';
 import { lockHeld } from './update-locks.mts';
-
-export const SUSPENDED_UPDATE_RULE = 'NonAtomicUpdateAcrossSuspension';
 
 function message(call: string, target: string): string {
   return `\`${target}\` is updated from a value read before \`${call}()\` suspends: another coroutine can change it meanwhile, and this write then overwrites that change. Call \`${call}()\` into a local first (\`val delta = ${call}()\`, then update \`${target}\`), or hold one Mutex around the whole read-modify-write (\`mutex.withLock { ... }\`).`;

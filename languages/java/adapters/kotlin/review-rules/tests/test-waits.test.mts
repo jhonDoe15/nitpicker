@@ -1,3 +1,8 @@
+import {
+  NEGATIVE_WAIT_RULE,
+  REVIEW_TOOL,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
+import { FIXED_SLEEP_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,12 +20,7 @@ import {
   type FileFacts,
   type WaitFact,
 } from '../test-support/facts.mts';
-import { FIXED_SLEEP_RULE } from '../../../../messages/wait-advice.mts';
-import {
-  NEGATIVE_WAIT_RULE,
-  testWaitFindings,
-  waitMessage as untypedWaitMessage,
-} from './test-waits.mts';
+import { testWaitFindings, waitMessage as untypedWaitMessage } from './test-waits.mts';
 import { fn, productionTypeResolver, wait } from './wait-facts.mts';
 
 function waitMessage(
@@ -83,7 +83,7 @@ describe('fixed sleeps in Kotlin tests', () => {
       `${FIXED_SLEEP_RULE} SampleTest.waits 7`,
     ]);
     expect(findings[0]).toEqual({
-      tool: 'pmd',
+      tool: REVIEW_TOOL,
       rule: FIXED_SLEEP_RULE,
       path: 'src/test/kotlin/demo/SampleTest.kt',
       identity: 'FixedSleepInTest:SampleTest.waits:sleep',

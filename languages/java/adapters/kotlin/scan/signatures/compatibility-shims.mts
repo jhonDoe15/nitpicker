@@ -1,3 +1,4 @@
+import { COMPATIBILITY_SHIM } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { hasModifier } from './declarations.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -9,7 +10,7 @@ const ALIAS = /(?<![\w.])typealias\s+([A-Z]\w*)\s*=\s*([A-Z]\w*)\s*$/gm;
 const TYPE_DECLARATION = /(?<![\w.])(?:class|interface|object|typealias)\s+(\w+)/g;
 
 const COMPATIBILITY_SHIM_MESSAGES = {
-  CompatibilityShim:
+  [COMPATIBILITY_SHIM]:
     'Delete the deprecated declaration and change its callers to the replacement in the same change: `@Deprecated` and a second name for one type (`typealias Old = New`) keep two APIs alive.',
 };
 
@@ -30,7 +31,7 @@ function deprecations(code: string) {
         !hasModifier(code, match.index, 'override') &&
         !/\boverride\b/.test(annotatedDeclaration(code, match)),
     )
-    .map((match) => ({ rule: 'CompatibilityShim', offset: match.index, subject: '@Deprecated' }));
+    .map((match) => ({ rule: COMPATIBILITY_SHIM, offset: match.index, subject: '@Deprecated' }));
 }
 
 function aliases(code: string) {
@@ -38,7 +39,7 @@ function aliases(code: string) {
   return [...code.matchAll(ALIAS)]
     .filter(([, alias, target]) => alias !== target && declared.has(target))
     .map((match) => ({
-      rule: 'CompatibilityShim',
+      rule: COMPATIBILITY_SHIM,
       offset: match.index,
       subject: `typealias ${match[1] ?? ''}`,
     }));

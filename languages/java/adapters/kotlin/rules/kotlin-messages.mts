@@ -1,7 +1,6 @@
+import { KOTLIN_LISTED_RULES } from '../../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { DETEKT_RULE } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
-import { KOTLIN_SOURCE_RULES } from '../scan/kotlin-scan.mts';
-import { EFFECTS_RULES } from '../../effects/effects-messages.mts';
 import {
   appendSentence as untypedAppendSentence,
   hasExceptionRoute as untypedHasExceptionRoute,
@@ -12,23 +11,6 @@ const exceptionHint: (rule: string, path: string) => string = untypedExceptionHi
 const appendSentence: (message: string, sentence: string) => string = untypedAppendSentence;
 const hasExceptionRoute: (message: string) => boolean = untypedHasExceptionRoute;
 
-const KOTLINC_RULES = [
-  'kotlinc/deprecation',
-  'kotlinc/unchecked',
-  'kotlinc/cast',
-  'kotlinc/lint-not-run',
-];
-const KOTLIN_CLASS_LIMIT_RULES = [
-  'class-methods-limit',
-  'class-fields-limit',
-  'inheritance-depth-limit',
-];
-export const KOTLIN_LISTED_RULES = [
-  ...KOTLIN_SOURCE_RULES,
-  ...EFFECTS_RULES,
-  ...KOTLINC_RULES,
-  ...KOTLIN_CLASS_LIMIT_RULES,
-];
 const LISTED_RULES = new Set(KOTLIN_LISTED_RULES);
 
 function isKotlinFindingRule(rule: string): boolean {

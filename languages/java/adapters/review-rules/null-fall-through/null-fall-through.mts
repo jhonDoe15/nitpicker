@@ -1,12 +1,10 @@
+import { NULL_FALL_THROUGH_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTexts } from '../java-sources.mts';
 import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { findFallThroughs } from './branches.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-
-export const NULL_FALL_THROUGH_RULE = 'NullBranchFallThrough';
-export const NULL_FALL_THROUGH_EXCEPTION_RULE = `pmd/${NULL_FALL_THROUGH_RULE}`;
 
 function fallThroughMessage(name: string, kotlin: boolean, use?: string): string {
   const target = use === undefined ? 'code that uses' : `\`${use}\`, which uses`;
