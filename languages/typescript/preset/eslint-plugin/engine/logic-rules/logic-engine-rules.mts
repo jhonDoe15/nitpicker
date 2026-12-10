@@ -29,4 +29,5 @@ export const LOGIC_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['cognitive-complexity', COGNITIVE_COMPLEXITY],
   ['no-magic-numbers', MAGIC_NUMBERS],
   ['naming-convention', NAMING_CONVENTION],
+  ['simpler-boolean-logic', { needs: 'types' }],
 ];

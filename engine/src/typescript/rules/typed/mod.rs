@@ -121,6 +121,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
     ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),
+    ("simpler-boolean-logic", super::boolean_logic::check),
     ("react-no-dropped-effect-handle", react::handles::dropped_effect_handle::check),
     ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
 ];
