@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { lintThroughWorker } from './worker-client.mts';
-import { isAlive, workerPid } from './worker-files.mts';
+import { exists, isAlive, workerPid } from './worker-files.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-worker-');
 
@@ -74,5 +74,17 @@ describe('the ESLint fix worker', () => {
 
     expect([run.status, run.stdout]).toEqual([2, '']);
     expect(run.stderr).toMatch(/^Oops! Something went wrong! :\(\n\n[^\n]*no-such-rule[\s\S]*$/u);
+  });
+  it('tells a missing file from a path it cannot check', async () => {
+    const root = scratchTree({ 'file.txt': '' });
+    const file = path.join(root, 'file.txt');
+    const inside = path.join(file, 'inside');
+
+    expect([await exists(file), await exists(path.join(root, 'missing'))]).toEqual([true, false]);
+    const failure = await exists(inside).then(
+      () => undefined,
+      (error: unknown) => [fieldOf(error, 'code'), fieldOf(error, 'path')],
+    );
+    expect(failure).toEqual(['ENOTDIR', inside]);
   });
 });
