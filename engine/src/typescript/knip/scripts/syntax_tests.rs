@@ -55,6 +55,14 @@ fn reads_arithmetic_and_c_style_for_without_walking_them_like_knip() {
 }
 
 #[test]
+fn reads_regular_expression_tests_like_knip() {
+    let answer = app("[[ $x =~ ^v([0-9]+)$ ]] && tsc; if [[ \"$a\" =~ (x|y) && -n b ]]; then eslint; fi");
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(specifiers(&answer), ["binary:\"tsc\"", "binary:\"eslint\""]);
+    assert_pending(&["[[ a =~ ]] && b", "echo =~ x", "[[ a =~ <(x) ]]", "[[ a =~ (b\nc) ]]"]);
+}
+
+#[test]
 fn reads_yarn_in_another_folder_of_the_same_workspace_like_knip() {
     let script = "yarn --cwd packages/a build x && yarn --cwd=b run vitest && yarn --cwd c exec tsx d.ts";
     let answer = scripts(Path::new("/work/app"), json!({ "a": script, "build": "tsc" }));

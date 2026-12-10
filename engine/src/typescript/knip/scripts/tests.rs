@@ -262,7 +262,7 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
         "while a; do b; done fi",
         "a | ! b",
         "[[ a b ]] && c",
-        "[[ $x =~ ^v ]] && c",
+        "[[ $x =~ <(v) ]] && c",
         "[[ -f ]]",
         "[[ ! ]]",
         "[[ a ]]x",

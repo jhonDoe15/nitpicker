@@ -1,9 +1,11 @@
 //! Where the spans unbash reads as one piece end: an array or extended glob `(…)` inside a word (its
 //! `findClosingShellDelimiter`), an arithmetic expansion or command `((…))` (`scanArithmeticBody`), a C-style `for`
-//! header (`readCStyleForExprs`) and brace expansions. knip reads no command inside any of them, so only their ends matter; forms whose end this port is not
+//! header (`readCStyleForExprs`), the regular expression after `=~` in a test (`readTestRegexWord`) and brace
+//! expansions. knip reads no command inside any of them, so only their ends matter; forms whose end this port is not
 //! sure of are refused.
+use super::super::shell::Word;
 use super::substitution::substitution_end;
-use super::{plain, quoted_plain};
+use super::{backquoted, double_quoted, expansion, plain, quoted_plain};
 
 /// Far below the depth at which unbash's arithmetic parser would run out of stack.
 const MAX_ARITHMETIC_PARENS: usize = 32;
@@ -201,6 +203,63 @@ pub(crate) fn for_header_end(chars: &[char], start: usize) -> Option<usize> {
         at += 1;
     }
     None
+}
+
+/// The index after the regular expression of `=~` starting at `start` (after blanks): parentheses group anything
+/// but line breaks; outside them it ends before a blank, `;`, `&`, `)`, `<` or `>`. Quotes and expansions are read as
+/// in a word; `<(`, `>(` and `\` before a line break are refused.
+pub(crate) fn regex_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut depth = 0;
+    let mut at = start;
+    let mut ignored = Word { text: String::new(), value: String::new(), scripts: Vec::new(), assign: None };
+    while let Some(&c) = chars.get(at) {
+        match c {
+            '(' => depth += 1,
+            '\\' => {
+                if chars.get(at + 1) == Some(&'\n') {
+                    return None;
+                }
+                at += 2;
+                continue;
+            }
+            '\'' => {
+                let ansi_c = at > start && chars[at - 1] == '$';
+                let open = at;
+                at += 1;
+                while chars.get(at)? != &'\'' {
+                    if ansi_c && chars[at] == '\\' {
+                        at += 1;
+                    }
+                    at += 1;
+                }
+                chars[open + 1..at].iter().all(|&c| quoted_plain(c)).then_some(())?;
+                at += 1;
+                continue;
+            }
+            '"' => {
+                at = double_quoted(chars, at + 1, &mut ignored.value, &mut ignored.scripts)?;
+                continue;
+            }
+            '`' => {
+                at = backquoted(chars, at, false, &mut ignored.value, &mut ignored.scripts)?;
+                continue;
+            }
+            '\n' => return None,
+            _ if !plain(c) && c != '\t' => return None,
+            ')' if depth > 0 => depth -= 1,
+            _ if depth > 0 => {}
+            '$' if chars.get(at + 1) == Some(&'\'') => at = super::ansi_c::quoted(chars, at + 2)?.1 - 1,
+            '$' => {
+                at += expansion(chars, at, false, &mut ignored.scripts)?;
+                continue;
+            }
+            '<' | '>' if chars.get(at + 1) == Some(&'(') => return None,
+            _ if metachar(c) && c != '|' => break,
+            _ => {}
+        }
+        at += 1;
+    }
+    Some(at)
 }
 
 /// The index after a `{` in a word: after the whole brace expansion (kept as written) when unbash reads one there,

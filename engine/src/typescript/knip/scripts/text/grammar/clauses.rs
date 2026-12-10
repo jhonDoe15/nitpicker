@@ -1,4 +1,5 @@
 //! `case` blocks and `[[ … ]]` tests: knip walks no command of either, so the parser only finds where they end.
+use super::super::shell::Token;
 use super::Parser;
 
 const UNARY_TESTS: [&str; 26] = [
@@ -45,8 +46,8 @@ impl Parser<'_> {
         Some(())
     }
 
-    /// `[[ … ]]`: `||` of `&&` of `!`-negated primaries (`-op word`, `word op word`, `word`) and nothing else; `=~`,
-    /// groups and words that unbash could read as part of the expression syntax are refused.
+    /// `[[ … ]]`: `||` of `&&` of `!`-negated primaries (`-op word`, `word op word`, `word =~ regex`, `word`) and
+    /// nothing else; groups and words that unbash could read as part of the expression syntax are refused.
     pub(super) fn test(&mut self) -> Option<()> {
         self.at += 1;
         loop {
@@ -56,6 +57,9 @@ impl Parser<'_> {
             let first = self.operand()?;
             if UNARY_TESTS.contains(&first) {
                 self.operand()?;
+            } else if self.peek_word() == Some("=~") {
+                self.at += 1;
+                matches!(self.tokens.get(self.at), Some(Token::Regex)).then(|| self.at += 1)?;
             } else if self.peek_word().is_some_and(|word| BINARY_TESTS.contains(&word)) {
                 self.at += 1;
                 self.operand()?;
