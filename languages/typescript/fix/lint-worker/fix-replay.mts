@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
@@ -15,13 +17,28 @@ const PROJECT_CONFIG = 'NITPICKER_DIFF_ESLINT_PROJECT_CONFIG';
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
 const ALWAYS = 'always';
 
-export function fixReplay(projectRoot: string, environment: Environment): FixReplay {
+export type ReplayTools = {
+  readonly configPath: string;
+  readonly replay: typeof engineReplay;
+};
+
+const WRAPPER_CONFIG_PATH = fileURLToPath(
+  checkoutModuleUrl(new URL('../../adapters/eslint-wrapper.config.mjs', import.meta.url)),
+);
+
+const ENGINE_TOOLS: ReplayTools = { configPath: WRAPPER_CONFIG_PATH, replay: engineReplay };
+
+export function fixReplay(
+  projectRoot: string,
+  environment: Environment,
+  { configPath, replay }: ReplayTools = ENGINE_TOOLS,
+): FixReplay {
   if (findEngine(environment) === undefined) {
     return () => Promise.resolve(undefined);
   }
-  const plan = fixPlanner(projectRoot, fixesOnEngine);
+  const plan = fixPlanner({ projectRoot, configPath, onEngine: fixesOnEngine });
   return async (files, directory) => {
-    const engine = await engineReplay({
+    const engine = await replay({
       plan: await plan(files.map((file) => path.posix.normalize(file))),
       projectRoot,
       projectConfigPath: environment[PROJECT_CONFIG],
