@@ -161,11 +161,11 @@ function failedSnapshot(
   projectRoot: string,
   policy: JavaSnapshotOptions['policy'],
 ): JavaSnapshot {
+  const preset = policy?.preset ?? 'java';
   const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);
   if (compileErrors.length > 0) {
-    return { findings: compileErrorFindings(compileErrors, policy?.preset ?? 'java') };
+    return { findings: compileErrorFindings(compileErrors, preset) };
   }
-  const preset = policy?.preset ?? 'java';
   const rule = failureRule(error, projectRoot, policy?.['buildTool']);
   return {
     findings: [

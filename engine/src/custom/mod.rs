@@ -60,6 +60,50 @@ impl std::fmt::Display for Problem {
     }
 }
 
+/// The largest plugin file a rule may name.
+const LARGEST_PLUGIN: u64 = 32 << 20;
+
+/// Reads the plugin a rule names, relative to its rule file, compiled once however many rules name it.
+fn plugin_of(rule_file: &Path, written: &str, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<std::sync::Arc<plugin::Plugin>, String> {
+    use std::io::Read;
+    if Path::new(written).has_root() || Path::new(written).is_absolute() {
+        return Err(format!("the plugin path `{written}` is absolute; write it relative to the rule file"));
+    }
+    let path = rule_file.parent().unwrap_or(Path::new(".")).join(written);
+    let shown = path.display();
+    let real = path.canonicalize().map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
+    if let Some((_, plugin)) = compiled.iter().find(|(seen, _)| *seen == real) {
+        return Ok(plugin.clone());
+    }
+    if !real.is_file() {
+        return Err(format!("the plugin {shown} is not a file"));
+    }
+    let mut bytes = Vec::new();
+    let file = std::fs::File::open(&real).map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
+    file.take(LARGEST_PLUGIN + 1).read_to_end(&mut bytes).map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
+    if bytes.len() as u64 > LARGEST_PLUGIN {
+        return Err(format!("the plugin {shown} is larger than {} MiB", LARGEST_PLUGIN >> 20));
+    }
+    let plugin = std::sync::Arc::new(plugin::Plugin::load(&bytes).map_err(|problem| format!("the plugin {shown} cannot run: {problem}"))?);
+    compiled.push((real, plugin.clone()));
+    Ok(plugin)
+}
+
+/// Loads the plugin of a plugin rule, whose match must name the kinds of node it offers the plugin.
+fn attach(rule_file: &Path, rule: &mut Rule, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<(), (At, String)> {
+    let Some((written, at)) = rule.plugin.clone() else { return Ok(()) };
+    let typed = rule.language == language::Language::TypeScript;
+    let kinds = match rule.language {
+        language::Language::Java => rule.kinds(&|source| java::pattern::compile(source).ok()?.kinds().map(|kinds| kinds.into_iter().map(str::to_string).collect())),
+        _ => rule.kinds(&|source| typescript::pattern_kinds(source, typed)),
+    };
+    if kinds.is_none_or(|kinds| kinds.is_empty()) {
+        return Err((at, "a plugin rule's `match` names the kinds of node the plugin is offered, with `kind` or a pattern".into()));
+    }
+    rule.loaded = Some(plugin_of(rule_file, &written, compiled).map_err(|problem| (at, problem))?);
+    Ok(())
+}
+
 pub struct Loaded {
     pub rules: Vec<(String, Rule)>,
     pub problems: Vec<Problem>,
@@ -106,6 +150,7 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
     let mut seen = std::collections::HashSet::new();
     files.retain(|file| seen.insert(file.canonicalize().unwrap_or_else(|_| file.clone())));
     let mut rules: Vec<(String, Rule)> = Vec::new();
+    let mut plugins = Vec::new();
     for path in files {
         let file = path.display().to_string();
         let mut problem = |at: At, message: String| problems.push(Problem { file: file.clone(), at, message });
@@ -125,6 +170,7 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
                 Err(found)
             }
         });
+        let read = read.and_then(|mut rule| attach(&path, &mut rule, &mut plugins).map(|()| rule).map_err(|problem| vec![problem]));
         match read {
             Ok(rule) => match rules.iter().find(|(_, seen)| seen.id == rule.id) {
                 Some((other, seen)) => problem(rule.at, format!("rule id `{}` is also used by {other}:{}:{}", rule.id, seen.at.line, seen.at.column)),

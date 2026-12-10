@@ -80,7 +80,7 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
       continue;
     }
     const entry: unknown = JSON.parse(line);
-    if (fieldOf(entry, 'unread') !== undefined) {
+    if (typeof fieldOf(entry, 'file') !== 'string' || fieldOf(entry, 'unread') !== undefined) {
       continue;
     }
     files.set(textOf(fieldOf(entry, 'file')), {

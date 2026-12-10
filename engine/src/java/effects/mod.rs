@@ -113,8 +113,11 @@ fn index_of(store: &Arc<Store>, module: &Module, report: &mut Report) -> ClassIn
                     report.classes += 1;
                 }
                 None => {
-                    report.skipped += u32::from(!external);
-                    eprintln!("Effects skipped {origin}: unreadable class file");
+                    if !external {
+                        report.skipped += 1;
+                        report.unread.push(origin.to_string());
+                    }
+                    eprintln!("Effects skipped {origin}: {}", report::UNREAD);
                 }
             }
         }

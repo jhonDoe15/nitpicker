@@ -165,8 +165,10 @@ describe('import extraction on the engine', () => {
 
   it('reads the engine lines and leaves the unread files to dependency-cruiser', () => {
     const text = [
+      JSON.stringify({ schemaVersion: 1, command: 'typescript-import-extract' }),
       JSON.stringify({ file: 'a.ts', dependencies: [['./b', 'import-type-only']], kept: [] }),
-      JSON.stringify({ file: 'c.ts', unread: 'a JSX factory pragma' }),
+      JSON.stringify({ handBack: { file: 'c.ts', reason: 'unparsed', detail: 'a JSX pragma' } }),
+      JSON.stringify({ file: 'd.ts', unread: 'a JSX factory pragma' }),
       '',
     ].join('\n');
 

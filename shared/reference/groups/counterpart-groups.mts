@@ -73,6 +73,10 @@ const EARLIER_GROUPS: readonly Group[] = [
     python: 'subtree-search-per-ancestor',
   },
   {
+    java: 'RecursiveWalkPerVisitedNode',
+    typescript: 'nitpicker/no-recursive-walk-per-visited-node',
+  },
+  {
     java: 'RepeatedCall',
     typescript: 'nitpicker/no-repeated-call',
     python: 'repeated-call',

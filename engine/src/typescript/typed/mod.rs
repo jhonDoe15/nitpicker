@@ -112,11 +112,12 @@ pub fn run_on(session: &mut Session, tsconfig: &str, checks: &[String], options:
         result["requests"] = json!(after.requests - before.requests);
         results.insert(name.clone(), result);
     }
-    Ok(json!({
+    let body = json!({
         "compiler": session.version,
         "project": tsconfig,
         "sourceRoot": session.root,
         "session": session.counts(),
         "checks": results,
-    }))
+    });
+    Ok(crate::engine::report::facts("typescript-typed", Vec::new(), body))
 }

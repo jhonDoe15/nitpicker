@@ -7,9 +7,12 @@ mod types;
 
 use super::language::Language;
 use super::matcher::{self, Matcher, Relation};
+use super::plugin::Plugin;
+use super::plugin::host::{Lines, Tree};
+use super::plugin::rules::Session;
 use super::rule::Rule;
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::view::View;
+use crate::typescript::rules::support::view::{Node, View};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -45,6 +48,7 @@ pub struct Compiled {
     report: Option<String>,
     include: Vec<regex::Regex>,
     exclude: Vec<regex::Regex>,
+    plugin: Option<std::sync::Arc<Plugin>>,
 }
 
 pub struct Rules {
@@ -96,6 +100,12 @@ fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
     }
 }
 
+/// The kinds a pattern can match, as the kind index files it.
+pub(crate) fn pattern_kinds(source: &str, typed: bool) -> Option<Vec<String>> {
+    let (view, root) = super::language::typescript::compile(source, typed).ok()?;
+    pattern::kind(view.at(root)).map(|kind| vec![kind.to_string()])
+}
+
 fn compile(rule: Rule) -> Compiled {
     let typed = rule.language == Language::TypeScript;
     let needs_types = rule.needs_types();
@@ -113,6 +123,7 @@ fn compile(rule: Rule) -> Compiled {
         report: rule.report,
         include: rule.include.iter().map(|pattern| super::glob(pattern)).collect(),
         exclude: rule.exclude.iter().map(|pattern| super::glob(pattern)).collect(),
+        plugin: rule.loaded,
     }
 }
 
@@ -163,7 +174,20 @@ pub fn needs_types() -> bool {
     ACTIVE.get().is_some_and(|active| active.rules.iter().any(|rule| rule.needs_types))
 }
 
-/// Runs every custom rule that applies to the file, in one walk over its nodes.
+/// The findings of a plugin rule on a node its match accepts: where each report of the plugin starts and ends,
+/// and the message filled in from the report's captures and then the match's.
+fn plugin_findings(eval: &eval::Eval, session: &mut Session, tree: &dyn Tree, lines: &Lines, node: Node) -> Vec<(u32, u32, String)> {
+    let Some(env) = eval.matched(node) else { return Vec::new() };
+    let captures: Vec<(String, Vec<u32>)> = env.iter().map(|(name, nodes)| (name.to_string(), nodes.clone())).collect();
+    let Some(reports) = session.check(tree, lines, &captures, node.index) else { return Vec::new() };
+    reports
+        .iter()
+        .filter_map(|report| tree.range(report.node).map(|(start, end)| (start, end, eval.message(node.view, &env, &report.captures))))
+        .collect()
+}
+
+/// Runs every custom rule that applies to the file, in one walk over its nodes. A plugin that stops on the file
+/// takes back its rule's findings there and leaves one `!custom/<id>` row that says why.
 pub fn run(context: &mut Context) {
     let (Some(active), Some((view, scopes))) = (ACTIVE.get(), context.estree) else { return };
     let file = file(context.file.path, context.display());
@@ -174,19 +198,32 @@ pub fn run(context: &mut Context) {
     }
     let text = context.file.text;
     let siblings = eval::Siblings::default();
+    let mut sessions: Vec<Option<Session>> = active.rules.iter().zip(&on).map(|(rule, on)| rule.plugin.as_deref().filter(|_| *on).map(Session::begin)).collect();
+    let lines = sessions.iter().any(Option::is_some).then(|| Lines::of(text));
+    let tree = super::plugin::typescript::Estree { view, scopes, text, path: &file.1, typed: file.0 };
     for node in view.nodes() {
         let indexed = active.by_kind.get(node.kind()).map(Vec::as_slice).unwrap_or_default();
         for &index in indexed.iter().chain(&active.anywhere).filter(|index| on[**index]) {
             let rule = &active.rules[index];
             let started = active.stats.as_ref().map(|_| std::time::Instant::now());
-            let found = eval::Eval { rule, text, siblings: &siblings, scopes, types: context.types }.report(node);
+            let eval = eval::Eval { rule, text, siblings: &siblings, scopes, types: context.types };
+            let found: Vec<(u32, u32, String)> = match (&mut sessions[index], &lines) {
+                (Some(session), Some(lines)) => plugin_findings(&eval, session, &tree, lines, node),
+                _ => eval.report(node).into_iter().collect(),
+            };
             if let (Some(stats), Some(started)) = (&active.stats, started) {
                 stats[index].0.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-                stats[index].1.fetch_add(u64::from(found.is_some()), Ordering::Relaxed);
+                stats[index].1.fetch_add(found.len() as u64, Ordering::Relaxed);
             }
-            if let Some((start, end, message)) = found {
+            for (start, end, message) in found {
                 context.report_range(&rule.id, start, Some(end), message);
             }
+        }
+    }
+    for (rule, session) in active.rules.iter().zip(sessions) {
+        if let Some(reason) = session.and_then(|mut session| session.stopped.take()) {
+            context.findings.retain(|reported| reported.finding.rule != rule.id);
+            context.report_before_first_line(&format!("!{}", rule.id), reason);
         }
     }
 }

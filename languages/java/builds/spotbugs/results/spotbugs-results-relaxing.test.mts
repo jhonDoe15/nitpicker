@@ -8,23 +8,26 @@ describe('spotbugsResultOf for an override that changes nullness marks', () => {
   it.each([
     [1, 'o', 'p.Bridges$GS.g(Object)#o'],
     [2, '?', 'p.Bridges$GS.g(Object)#?'],
-  ])('places a tightened parameter of priority %s on the parameter', (priority, name, qualified) => {
-    const result = spotbugsResultOf({
-      file: '/src/p/Bridges.java',
-      rule: TIGHTENS,
-      line: 7,
-      message: '',
-      symbol: `variable:${qualified}`,
-      priority,
-      arguments: ['p.Bridges$GS.g(Object)', name === '?' ? '$L1' : name],
-    });
+  ])(
+    'places a tightened parameter of priority %s on the parameter',
+    (priority, name, qualified) => {
+      const result = spotbugsResultOf({
+        file: '/src/p/Bridges.java',
+        rule: TIGHTENS,
+        line: 7,
+        message: '',
+        symbol: `variable:${qualified}`,
+        priority,
+        arguments: ['p.Bridges$GS.g(Object)', name === '?' ? '$L1' : name],
+      });
 
-    expect(result.level).toBe('note');
-    expect(result.message.text).toBe('Method tightens nullness annotation on parameter');
-    expect(result.locations[0].logicalLocations).toStrictEqual([
-      { name, kind: 'variable', fullyQualifiedName: qualified },
-    ]);
-  });
+      expect(result.level).toBe('note');
+      expect(result.message.text).toBe('Method tightens nullness annotation on parameter');
+      expect(result.locations[0].logicalLocations).toStrictEqual([
+        { name, kind: 'variable', fullyQualifiedName: qualified },
+      ]);
+    },
+  );
 
   it('places a relaxed result on the method and leaves out the line of a method without code', () => {
     const result = spotbugsResultOf({

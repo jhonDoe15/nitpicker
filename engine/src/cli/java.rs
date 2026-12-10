@@ -31,6 +31,7 @@ pub fn run(rest: &[String]) {
             "--classes" => options.classes.extend(arguments.paths("--classes")),
             "--audit-calls" => options.audit_calls.extend(arguments.paths("--audit-calls")),
             "--lombok" => options.lombok = true,
+            "--lombok-version" => options.lombok_version = Some(arguments.value("--lombok-version")),
             "--android-compatible" => options.android_compatible = true,
             "--test-only" => options.test_only = true,
             "--encoding" => options.encoding = engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem)),

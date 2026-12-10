@@ -34,6 +34,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-constant-lookup-in-loop': 'error',
   'nitpicker/no-package-lookup-per-item': 'error',
   'nitpicker/no-subtree-search-per-ancestor': 'error',
+  'nitpicker/no-recursive-walk-per-visited-node': 'error',
   'nitpicker/no-repeated-call': 'error',
   'nitpicker/no-work-before-early-exit': 'error',
   'nitpicker/no-read-all-before-pass': 'error',

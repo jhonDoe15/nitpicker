@@ -10,11 +10,13 @@ use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::SourceType;
 
-/// Stack per possible level of the probe parse; the parser takes well under this per level.
-const STACK_PER_LEVEL: usize = 1 << 10;
+/// Stack per possible level of the probe parse; the parser takes well under this per level. Debug builds keep every
+/// local of the parser's frames, so they take several times more.
+const STACK_PER_LEVEL: usize = if cfg!(debug_assertions) { 16 << 10 } else { 1 << 10 };
 
-/// The largest stack the probe asks for: about four million levels.
-const MOST_STACK: usize = 4 << 30;
+/// The largest stack the probe asks for: about four million levels. Only address space is reserved; the pages the
+/// parse never reaches are never touched.
+const MOST_STACK: usize = 4 * STACK_PER_LEVEL << 20;
 
 /// Whether the file nests deeper than `NESTING_LIMIT`, decided without letting the parser overflow the caller's
 /// stack: a text whose brackets and chain links could reach the limit is parsed on a thread whose stack fits every

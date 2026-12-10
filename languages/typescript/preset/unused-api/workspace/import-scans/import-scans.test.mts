@@ -13,7 +13,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importScans } from './import-scans.mts';
 import { scannedText } from './scanned-text.mts';
-import { IMPORT_SCANS_VARIABLE } from './shared-scans.mts';
+import { IMPORT_SCANS_VARIABLE, stampOf } from './shared-scans.mts';
+import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 
 const ENGINE_OFF = { NITPICKER_STRUCTURE_ENGINE: 'off' };
 const FAKE_ENGINE = `#!/usr/bin/env node
@@ -59,11 +60,11 @@ afterEach(() => {
 
 describe('import scans', () => {
   it('scans each file that exists as the compiler pre-scan reads it', () => {
-    const text = "import a from 'a';\nexport * from './b';\nconst c = import(`./c/${name}`);\n";
+    const text = `import a from 'a';\nexport * from './b';\nconst c = import(\`./c/\${name}\`);\n`;
     const file = written('one.ts', text);
     const scans = importScans([file, path.join(root, 'missing.ts')], ENGINE_OFF);
     expect([...scans.keys()]).toEqual([file]);
-    expect(scans.get(file)).toEqual(expect.objectContaining(scannedText(text)));
+    expect(scans.get(file)).toEqual({ file, ...stampOf(file), ...scannedText(text) });
     expect(scans.get(file)?.imports).toEqual(['a', './b', './c/']);
     expect(scans.get(file)?.reexports).toBe(true);
   });
@@ -92,7 +93,9 @@ describe('import scans', () => {
     const recorded = parts.flatMap((name) =>
       readFileSync(path.join(folder, name), 'utf8').split('\n'),
     );
-    expect(recorded.filter(Boolean).map((line) => JSON.parse(line).imports)).toEqual([['first']]);
+    expect(recorded.filter(Boolean).map((line) => fieldOf(parseJson(line), 'imports'))).toEqual([
+      ['first'],
+    ]);
     const engine = written('engine.cjs', FAKE_ENGINE);
     chmodSync(engine, 0o755);
     const again = importScans([file], {
@@ -107,8 +110,11 @@ describe('import scans', () => {
     chmodSync(engine, 0o755);
     const file = written('engine-scanned.ts', "import 'node';\n");
     const scans = importScans([file], { NITPICKER_ENGINE: engine });
-    expect(scans.get(file)).toEqual(
-      expect.objectContaining({ imports: ['from-engine'], reexports: true }),
-    );
+    expect(scans.get(file)).toEqual({
+      file,
+      ...stampOf(file),
+      imports: ['from-engine'],
+      reexports: true,
+    });
   });
 });

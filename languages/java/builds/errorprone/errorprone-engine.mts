@@ -12,6 +12,7 @@ import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.m
 import {
   argumentSetOf,
   generatedRoots,
+  lombokVersions,
   ownClasses,
   type ArgumentSet,
   withSettings,
@@ -20,7 +21,6 @@ import {
 import {
   engineChecksFor,
   NULL_AWAY,
-  runsLombok,
   sourceSetLevels,
   wholeReason,
   type EngineChecks,
@@ -101,10 +101,10 @@ function engineReport(
   const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
-  const lombok = runsLombok(head);
+  const [lombokVersion] = lombokVersions(head);
   const classes = `${file}.engine-classes.txt`;
   const quiet = quietInGeneratedCode(head, checks, levels);
-  if (lombok) {
+  if (lombokVersion !== undefined) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
   const runFile = writeRunFile(file, checks, remaining);
@@ -115,7 +115,7 @@ function engineReport(
     ...auditArguments(head, sources),
     ...['--jdk', javaHome],
   ];
-  const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
+  const listed = engineArguments({ head, lombokVersion }, { ...inputs, classes }, report);
   const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
   if (status !== 0) {
     throw new Error(stderr.trim());

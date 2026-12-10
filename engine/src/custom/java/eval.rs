@@ -55,6 +55,13 @@ impl<'r> Eval<'r, '_, '_, '_> {
 
     /// The node a finding of the rule on this node is placed at, and its message, if the node matches.
     pub fn report(&self, node: u32) -> Option<(u32, String)> {
+        let env = self.matched(node)?;
+        let at = self.rule.report.as_deref().and_then(|name| env.iter().find(|(seen, _)| *seen == name)).and_then(|(_, taken)| taken.nodes.first().copied());
+        Some((at.unwrap_or(node), self.message(&env, &[])))
+    }
+
+    /// What the rule's match captured on this node, if the node matches it and its `where`.
+    pub fn matched(&self, node: u32) -> Option<Env<'r>> {
         let mut env = Env::new();
         if !self.matches(&self.rule.matcher, node, &mut env) {
             return None;
@@ -69,24 +76,33 @@ impl<'r> Eval<'r, '_, '_, '_> {
                 return None;
             }
         }
-        let at = self.rule.report.as_deref().and_then(|name| env.iter().find(|(seen, _)| *seen == name)).and_then(|(_, taken)| taken.nodes.first().copied());
-        Some((at.unwrap_or(node), self.message(&env)))
+        Some(env)
     }
 
-    fn message(&self, env: &Env) -> String {
+    /// The rule's message with each `$NAME` filled in: from `given` first, then from what the match captured.
+    pub fn message(&self, env: &Env, given: &[(String, String)]) -> String {
         crate::custom::matcher::metavariables::pattern()
             .replace_all(&self.rule.message, |found: &regex::Captures| {
-                let Some((_, taken)) = env.iter().find(|(name, _)| *name == &found[1]) else { return found[0].to_string() };
-                let text = match (&taken.text, taken.nodes.as_slice()) {
-                    (Some(text), _) => text.to_string(),
-                    (None, []) => String::new(),
-                    (None, [first, .., last]) => self.source(*first, *last).to_string(),
-                    (None, [only]) => self.source(*only, *only).to_string(),
+                let given = given.iter().find(|(name, _)| *name == found[1]).map(|(_, text)| text.clone());
+                let taken = env.iter().find(|(name, _)| *name == &found[1]).map(|(_, taken)| taken);
+                let text = match (given, taken) {
+                    (Some(text), _) => text,
+                    (None, Some(taken)) => self.taken(taken),
+                    (None, None) => return found[0].to_string(),
                 };
                 let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line }
             })
             .into_owned()
+    }
+
+    fn taken(&self, taken: &super::pattern::Bound) -> String {
+        match (&taken.text, taken.nodes.as_slice()) {
+            (Some(text), _) => text.to_string(),
+            (None, []) => String::new(),
+            (None, [first, .., last]) => self.source(*first, *last).to_string(),
+            (None, [only]) => self.source(*only, *only).to_string(),
+        }
     }
 
     fn matches(&self, matcher: &'r M, node: u32, env: &mut Env<'r>) -> bool {

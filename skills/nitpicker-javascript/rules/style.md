@@ -131,6 +131,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Climbing to the root, test each level's kind before searching its children or subtree, or use
   `el.closest(selector)`; a `querySelector` or a scan of `children` at every level costs depth times width
   (`nitpicker/no-subtree-search-per-ancestor`).
+- In a function that runs for every node of a tree (a recursive walk, an ESLint or `traverse` visitor), never walk
+  the node's whole subtree again with a recursive helper or climb to the root: act only at the outermost node, keep
+  the answer per node, or pass the depth down (`nitpicker/no-recursive-walk-per-visited-node`).
 - Keep a result you test in a local instead of calling again to use it (`const found = lookup(key);
   if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
 - Put cheap early exits first: map, filter or index a collection only after the `if (...) return` that does not

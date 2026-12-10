@@ -5,8 +5,10 @@ import { engineOutput, isListable } from '../../../structure/engine/engine-files
 import { type Scanned, scannedText, textOf } from './scanned-text.mts';
 import {
   IMPORT_SCANS_VARIABLE,
+  type ScanCache,
   type ScanEntry,
   type Stamp,
+  emptyScanCache,
   entryOf,
   isCurrent,
   knownScans,
@@ -17,16 +19,18 @@ import {
 export type Scans = ReadonlyMap<string, Scanned>;
 
 const COMMAND = 'typescript-import-scan';
+const MISSING = 'missing';
+const RUN_SCANS: ScanCache = emptyScanCache();
 
-type EngineAnswer = ScanEntry | 'missing';
+type EngineAnswer = ScanEntry | typeof MISSING;
 
 function answerOf(value: unknown): readonly [string, EngineAnswer] | undefined {
   const file = optionalText(fieldOf(value, 'file'));
   if (file === undefined) {
     return undefined;
   }
-  if (fieldOf(value, 'missing') === true) {
-    return [file, 'missing'];
+  if (fieldOf(value, MISSING) === true) {
+    return [file, MISSING];
   }
   const entry = entryOf(value);
   return entry === undefined ? undefined : [file, entry];
@@ -47,7 +51,7 @@ function engineScans(
     }
     return read;
   });
-  return answers ?? new Map();
+  return answers ?? new Map<string, EngineAnswer>();
 }
 
 function nodeScan(file: string, stamp: Stamp): ScanEntry | undefined {
@@ -59,7 +63,7 @@ function freshScans(stale: ReadonlyMap<string, Stamp>, environment: Environment)
   const answers = engineScans([...stale.keys()], environment);
   return [...stale].flatMap(([file, stamp]) => {
     const answer = answers.get(file);
-    if (answer === 'missing') {
+    if (answer === MISSING) {
       return [];
     }
     const entry = answer ?? nodeScan(file, stamp);
@@ -67,16 +71,10 @@ function freshScans(stale: ReadonlyMap<string, Stamp>, environment: Environment)
   });
 }
 
-/**
- * The import scan of each file that exists, as `scannedText` reads it. Scans are kept per run: a file is scanned
- * again only when its size or modification time changed, and new scans come from the engine when it is there.
- */
-export function importScans(
+function sortedByStamp(
   files: readonly string[],
-  environment: Environment = process.env,
-): Scans {
-  const folder = environment[IMPORT_SCANS_VARIABLE];
-  const known = knownScans(folder);
+  known: ReadonlyMap<string, ScanEntry>,
+): { current: Map<string, Scanned>; stale: Map<string, Stamp> } {
   const current = new Map<string, Scanned>();
   const stale = new Map<string, Stamp>();
   for (const file of files) {
@@ -91,8 +89,19 @@ export function importScans(
       stale.set(file, stamp);
     }
   }
+  return { current, stale };
+}
+
+/**
+ * The import scan of each file that exists, as `scannedText` reads it. Scans are kept per run: a file is scanned
+ * again only when its size or modification time changed, and new scans come from the engine when it is there.
+ */
+export function importScans(files: readonly string[], given: Environment | undefined): Scans {
+  const environment = given ?? {};
+  const folder = environment[IMPORT_SCANS_VARIABLE];
+  const { current, stale } = sortedByStamp(files, knownScans(RUN_SCANS, folder));
   const fresh = stale.size === 0 ? [] : freshScans(stale, environment);
-  recordScans(folder, fresh);
+  recordScans(RUN_SCANS, folder, fresh);
   for (const entry of fresh) {
     current.set(entry.file, entry);
   }

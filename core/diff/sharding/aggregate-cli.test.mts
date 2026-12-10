@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AGGREGATE_USAGE_TEXT } from '../../help/usage-text.mts';
 import { runAggregateCli } from './aggregate-shards.mts';
 import { fileURLToPath } from 'node:url';
@@ -184,5 +184,29 @@ Full diagnostics: ${fixture.outputRoot}/report.txt
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe(AGGREGATE_USAGE_TEXT);
+  });
+
+  it('runs the command when node starts the module itself', async () => {
+    const { argv, exitCode } = process;
+    const written: unknown[] = [];
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      written.push(chunk);
+      return true;
+    });
+    process.argv = [
+      process.execPath,
+      fileURLToPath(new URL('./aggregate-shards.mts', import.meta.url)),
+      '--help',
+    ];
+    vi.resetModules();
+    try {
+      await import('./aggregate-shards.mts');
+
+      expect([process.exitCode, written.join('')]).toEqual([0, AGGREGATE_USAGE_TEXT]);
+    } finally {
+      write.mockRestore();
+      process.argv = argv;
+      process.exitCode = exitCode;
+    }
   });
 });
