@@ -76,3 +76,28 @@ fn xpath_names_must_be_pmd_kinds() {
     assert_eq!(Language::Java.xpath("//MethodInvocation").unwrap_err(), "MethodInvocation is no PMD 7 Java node kind");
     assert!(Language::Java.xpath("//MethodDeclaration[sum(@Arity) > 3]").unwrap_err().contains("function sum/1"));
 }
+
+#[test]
+fn rust_patterns_stand_for_the_node_they_are() {
+    let cases = [
+        ("$X.unwrap()", "call_expression"),
+        ("foo($X);", "expression_statement"),
+        ("let $X = $V;", "let_declaration"),
+        ("let $X = $V", "let_declaration"),
+        ("fn $F($$$P) { $$$B }", "function_item"),
+        ("fn m(&self) {}", "function_item"),
+        ("use std::fmt::Write;", "use_declaration"),
+        ("impl $T for $U { $$$B }", "impl_item"),
+        ("Vec<$T>", "generic_type"),
+        ("format!($$$A)", "macro_invocation"),
+        ("$X", ""),
+        ("#[cfg(test)]", "attribute_item"),
+        ("Some($X) => $Y", "match_arm"),
+    ];
+    let found: Vec<_> = cases.iter().map(|(snippet, _)| (*snippet, kind(Language::Rust, snippet))).collect();
+    let expected: Vec<_> = cases.iter().map(|(snippet, kind)| (*snippet, kind.to_string())).collect();
+    assert_eq!(found, expected);
+    for snippet in ["} fn g() {", "a; b", "fn (", ""] {
+        assert!(kind(Language::Rust, snippet).starts_with("refused"), "{snippet}");
+    }
+}

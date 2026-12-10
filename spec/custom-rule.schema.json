@@ -22,11 +22,12 @@
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "language": {
-      "description": "typescript and javascript rules match the ESTree (typescript-eslint) tree, and cover tsx and jsx; java rules match PMD 7's Java tree.",
+      "description": "typescript and javascript rules match the ESTree (typescript-eslint) tree, and cover tsx and jsx; java rules match PMD 7's Java tree; rust rules match tree-sitter-rust's tree.",
       "enum": [
         "typescript",
         "javascript",
-        "java"
+        "java",
+        "rust"
       ]
     },
     "message": {

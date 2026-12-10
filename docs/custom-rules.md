@@ -6,14 +6,14 @@ with the usual labels, exceptions and base/head comparison. This page is for rul
 [usage guide](usage.md#custom-rules) says where nitpicker looks for the files, and the
 [schema](../spec/custom-rule.schema.json) lets an editor check them as you type.
 
-The [cookbook](custom-rules/cookbook/) holds ten rules to copy from; their examples run in this
+The [cookbook](custom-rules/cookbook/) holds twelve rules to copy from; their examples run in this
 repository's tests, so they stay correct.
 
 ## A rule file
 
 ```yaml
 id: axios-without-timeout # custom/axios-without-timeout in findings
-language: typescript # typescript, javascript or java
+language: typescript # typescript, javascript, java or rust
 message: 'axios create() has no timeout, so a request can hang forever.'
 severity: error # error (the default) fails the gate; warning reports only
 labels: [reliability] # names from the labels list in the usage guide
@@ -35,7 +35,7 @@ examples:
 ```
 
 `typescript` rules run on `.ts`, `.tsx`, `.mts` and `.cts` files, `javascript` rules on the other
-JavaScript files. Plain YAML numbers, `true`, `false` and `null` are not text: quote them.
+JavaScript files, `rust` rules on `.rs` files. Plain YAML numbers, `true`, `false` and `null` are not text: quote them.
 
 A rule that needs counting, loops or other logic stays a rule file and adds `plugin: ./checks/x.wasm`, a
 WebAssembly plugin offered each node its `match` accepts (the `match` must name kinds). The plugin decides and
@@ -64,12 +64,13 @@ the rule reports each node its `match` accepts.
 In a pattern, `$NAME` takes one node, `$$$NAME` any number of list items (arguments, statements),
 and `$_` any node without keeping it. A name used twice must take the same code both times.
 Parentheses, comments and spacing do not count. A pattern must be one whole node: one expression,
-statement, declaration, class member or type.
+statement, declaration, class member or type (in Rust: an expression, statement, item, `impl`
+member, type or match arm).
 
 `inside` and `has` look any distance away; `stopBy: neighbor` looks only at the parent or the
-children, and `stopBy: <matcher>` stops at the first node that matcher matches. In TypeScript and
-JavaScript, `field: callee` inside `has` looks only at the child in that field, and inside `inside`
-at the field of the ancestor the node sits in.
+children, and `stopBy: <matcher>` stops at the first node that matcher matches. In TypeScript, JavaScript
+and Rust, `field: callee` (`field: function` in Rust) inside `has` looks only at the child in that field,
+and inside `inside` at the field of the ancestor the node sits in.
 
 `where: { $ARG: <matcher> }` constrains what a metavariable took. `report: $ARG` places the
 finding on that node instead of the whole match. `$ARG` in `message` is replaced by its code, cut
@@ -114,13 +115,20 @@ what they did. A `javascript` rule has no types.
 
 TypeScript and JavaScript rules match the ESTree tree as typescript-eslint builds it, the tree any
 AST explorer shows for the `typescript-eslint` parser. Java rules match PMD 7's tree, the one PMD's
-rule designer shows; Java nodes have no named fields, so use `has` with `kind`.
+rule designer shows; Java nodes have no named fields, so use `has` with `kind`. Rust rules match
+tree-sitter-rust's tree (kinds such as `call_expression`, fields such as `function`), without
+comments. The arguments of a macro called with `(..)` or `[..]`, such as `format!` or `vec!`,
+are read as expressions when they parse as a list of them, so patterns and `has` see the calls
+inside; other macro arguments stay tokens, and rules do not look inside `macro_rules!`. A Rust
+pattern may leave out visibility, `async`/`unsafe`, generic parameters, a `where` clause, a return
+type and a `let` type. Rust rules have no `type`, `imports` or `xpath`.
 
 To see the tree of one of your files, with each node's kind, field, line and column:
 
 ```sh
 node_modules/nitpicker/engine/bin/<platform>-<arch>/nitpicker-engine tree src/client.ts
 node_modules/nitpicker/engine/bin/<platform>-<arch>/nitpicker-engine tree --language java src/main/java/app/Orders.java
+node_modules/nitpicker/engine/bin/<platform>-<arch>/nitpicker-engine tree src/orders.rs
 ```
 
 ```text

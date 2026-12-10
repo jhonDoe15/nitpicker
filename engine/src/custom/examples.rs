@@ -91,6 +91,7 @@ fn extension(language: Language, snippet: &str) -> &'static str {
         Language::TypeScript => "tsx",
         Language::JavaScript => "js",
         Language::Java => "java",
+        Language::Rust => "rs",
     }
 }
 
@@ -146,6 +147,17 @@ fn rows_of_java(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
     let files: Vec<PathBuf> = examples.iter().map(|example| example.path.clone()).collect();
     let result = crate::engine::runner::run(&files, &crate::java::Java, Some(&[]), 0, &crate::engine::Options::default());
     let broken = result.broken_files.into_iter().map(|file| (file, "!parse".to_string(), 0, 0, "the Java grammar cannot read it".to_string()));
+    result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
+}
+
+fn rows_of_rust(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    super::rust::activate(rules);
+    let files: Vec<PathBuf> = examples.iter().map(|example| example.path.clone()).collect();
+    let result = crate::engine::runner::run(&files, &crate::rust::Rust, None, 0, &crate::engine::Options::default());
+    let broken = result.broken_files.into_iter().map(|file| (file, "!parse".to_string(), 0, 0, "the Rust grammar cannot read it".to_string()));
     result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
 }
 
@@ -220,18 +232,22 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
             examples.push(Example { rule: number, valid, index, path, text });
         }
     }
-    let unfiltered = |rules: Vec<(String, Rule)>, java: bool| {
-        let keep = |rule: &Rule| (rule.language == Language::Java) == java && !untested(rule);
+    let family = |language: Language| match language {
+        Language::Java | Language::Rust => language,
+        _ => Language::TypeScript,
+    };
+    let unfiltered = |rules: Vec<(String, Rule)>, wanted: Language| {
+        let keep = |rule: &Rule| family(rule.language) == wanted && !untested(rule);
         rules.into_iter().map(|(_, mut rule)| {
             rule.include.clear();
             rule.exclude.clear();
             rule
         }).filter(keep).collect::<Vec<_>>()
     };
-    let java = |example: &&Example| rules[example.rule].1.language == Language::Java;
-    let (on_java, on_typescript): (Vec<&Example>, Vec<&Example>) = examples.iter().partition(java);
-    let mut rows = rows_of_typescript(&on_typescript, unfiltered(load()?, false), compiler, scratch)?;
-    rows.extend(rows_of_java(&on_java, unfiltered(load()?, true)));
+    let on = |wanted: Language| examples.iter().filter(|example| family(rules[example.rule].1.language) == wanted).collect::<Vec<_>>();
+    let mut rows = rows_of_typescript(&on(Language::TypeScript), unfiltered(load()?, Language::TypeScript), compiler, scratch)?;
+    rows.extend(rows_of_java(&on(Language::Java), unfiltered(load()?, Language::Java)));
+    rows.extend(rows_of_rust(&on(Language::Rust), unfiltered(load()?, Language::Rust)));
     let failures = examples
         .iter()
         .filter_map(|example| {

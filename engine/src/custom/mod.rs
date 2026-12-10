@@ -7,6 +7,7 @@ pub mod printer;
 pub mod rule;
 mod tree;
 pub mod java;
+pub mod rust;
 pub mod typescript;
 
 use rule::Rule;
@@ -44,6 +45,18 @@ pub(crate) fn glob(pattern: &str) -> regex::Regex {
     }
     source.push('$');
     regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
+}
+
+/// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
+pub(crate) fn shown(path: &str) -> String {
+    static HERE: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
+    let relative = HERE.as_ref().and_then(|here| Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
+    relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
+}
+
+/// Whether a rule with these `files` globs runs on the path `shown` gave.
+pub(crate) fn applies(include: &[regex::Regex], exclude: &[regex::Regex], path: &str) -> bool {
+    (include.is_empty() || include.iter().any(|pattern| pattern.is_match(path))) && !exclude.iter().any(|pattern| pattern.is_match(path))
 }
 
 /// A problem with a rule file, shown as `file:line:column: message`.

@@ -1,0 +1,146 @@
+//! Custom rules for Rust, run on the tree of `crate::rust::tree`: compiled once per thread, each rule visits only
+//! the nodes of the kinds it can match.
+mod eval;
+pub mod pattern;
+
+use super::language::Language;
+use super::matcher::{self, Matcher, Relation};
+use super::rule::Rule;
+use crate::engine::finding::Finding;
+use crate::engine::source::SourceFile;
+use crate::rust::tree::RustTree;
+use pattern::Pat;
+use std::sync::OnceLock;
+
+pub enum M {
+    Kind(String),
+    Regex(regex::Regex),
+    Pattern(Box<Pat>),
+    Relation(Relation, Option<Box<M>>, Stop, Option<String>),
+    All(Vec<M>),
+    Any(Vec<M>),
+    Not(Box<M>),
+    Ref(usize),
+}
+
+pub enum Stop {
+    Neighbor,
+    End,
+    At(Box<M>),
+}
+
+pub struct Compiled {
+    pub id: String,
+    message: String,
+    matcher: M,
+    define: Vec<M>,
+    constraints: Vec<(String, M)>,
+    report: Option<String>,
+    include: Vec<regex::Regex>,
+    exclude: Vec<regex::Regex>,
+    /// The kinds of node the rule can match; none for any kind.
+    kinds: Option<Vec<String>>,
+}
+
+static ACTIVE: OnceLock<Vec<Rule>> = OnceLock::new();
+
+thread_local! {
+    static COMPILED: std::cell::OnceCell<std::rc::Rc<Vec<Compiled>>> = const { std::cell::OnceCell::new() };
+}
+
+fn convert(matcher: &Matcher, names: &[String]) -> M {
+    match matcher {
+        Matcher::Kind(kind) => M::Kind(kind.clone()),
+        Matcher::Regex(regex) => M::Regex(regex.clone()),
+        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(&written.source).expect("checked when the rule was read"))),
+        Matcher::Relation(relation, related) => {
+            let stop = match &related.stop {
+                matcher::Stop::Neighbor => Stop::Neighbor,
+                matcher::Stop::End => Stop::End,
+                matcher::Stop::At(inner) => Stop::At(Box::new(convert(inner, names))),
+            };
+            M::Relation(*relation, related.matcher.as_ref().map(|inner| Box::new(convert(inner, names))), stop, related.field.clone())
+        }
+        Matcher::All(list) => M::All(list.iter().map(|inner| convert(inner, names)).collect()),
+        Matcher::Any(list) => M::Any(list.iter().map(|inner| convert(inner, names)).collect()),
+        Matcher::Not(inner) => M::Not(Box::new(convert(inner, names))),
+        Matcher::Ref(name) => M::Ref(names.iter().position(|defined| defined == name).expect("checked when the rule was read")),
+        Matcher::XPath(_) | Matcher::Imports { .. } | Matcher::Type { .. } | Matcher::Annotated(_) => unreachable!("refused for Rust when the rule was read"),
+    }
+}
+
+/// The node kinds a matcher can match, or none when it can match any kind.
+fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
+    match matcher {
+        M::Kind(kind) => Some(vec![kind.clone()]),
+        M::Pattern(pattern) => pattern.kinds().map(|kinds| kinds.into_iter().map(str::to_string).collect()),
+        M::All(list) => list.iter().filter_map(|inner| kinds(inner, define)).min_by_key(Vec::len),
+        M::Any(list) => list.iter().map(|inner| kinds(inner, define)).collect::<Option<Vec<_>>>().map(|all| all.concat()),
+        M::Ref(index) => kinds(&define[*index], define),
+        _ => None,
+    }
+}
+
+fn compile(rule: &Rule) -> Compiled {
+    let names: Vec<String> = rule.define.iter().map(|(name, _)| name.clone()).collect();
+    let define: Vec<M> = rule.define.iter().map(|(_, matcher)| convert(matcher, &names)).collect();
+    let constraints = rule.constraints.iter().map(|(name, matcher)| (name.clone(), convert(matcher, &names))).collect();
+    let matcher = convert(&rule.matcher, &names);
+    let kinds = kinds(&matcher, &define);
+    Compiled {
+        id: format!("custom/{}", rule.id),
+        message: rule.message.clone(),
+        matcher,
+        define,
+        constraints,
+        report: rule.report.clone(),
+        include: rule.include.iter().map(|pattern| super::glob(pattern)).collect(),
+        exclude: rule.exclude.iter().map(|pattern| super::glob(pattern)).collect(),
+        kinds,
+    }
+}
+
+/// Keeps the Rust rules of `rules` for every file this run checks.
+pub fn activate(rules: Vec<Rule>) -> usize {
+    let rules: Vec<Rule> = rules.into_iter().filter(|rule| rule.language == Language::Rust).collect();
+    let count = rules.len();
+    let _ = ACTIVE.set(rules);
+    count
+}
+
+pub fn active() -> bool {
+    ACTIVE.get().is_some_and(|rules| !rules.is_empty())
+}
+
+fn compiled(rules: &[Rule]) -> std::rc::Rc<Vec<Compiled>> {
+    COMPILED.with(|slot| slot.get_or_init(|| std::rc::Rc::new(rules.iter().map(compile).collect())).clone())
+}
+
+fn applies(rule: &Compiled, path: &str) -> bool {
+    super::applies(&rule.include, &rule.exclude, path)
+}
+
+/// Runs every Rust custom rule that applies to the file.
+pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
+    let Some(rules) = ACTIVE.get().filter(|rules| !rules.is_empty()) else { return };
+    let compiled = compiled(rules);
+    let path = super::shown(&file.path);
+    let wanted: Vec<&Compiled> = compiled.iter().filter(|rule| applies(rule, &path)).collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let tree = RustTree::of(file);
+    for rule in wanted {
+        let eval = eval::Eval { rule, tree: &tree, text: &file.text };
+        for (id, node) in tree.nodes.iter().enumerate() {
+            if rule.kinds.as_ref().is_some_and(|kinds| !kinds.iter().any(|kind| kind == node.kind)) {
+                continue;
+            }
+            let Some((at, message)) = eval.report(id as u32) else { continue };
+            let reported = &tree.nodes[at as usize];
+            let (line, column) = tree.place(&file.text, reported.start);
+            let end = Some(tree.place(&file.text, reported.end));
+            out.push(Finding { file: file.path.clone(), line, column, rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
+        }
+    }
+}

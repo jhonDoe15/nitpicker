@@ -178,15 +178,8 @@ pub fn active() -> bool {
     ACTIVE.get().is_some_and(|active| !active.rules.is_empty())
 }
 
-/// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
-fn shown(path: &str) -> String {
-    static HERE: std::sync::LazyLock<Option<std::path::PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
-    let relative = HERE.as_ref().and_then(|here| std::path::Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
-    relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
-}
-
 fn applies(rule: &Compiled, path: &str) -> bool {
-    (rule.include.is_empty() || rule.include.iter().any(|pattern| pattern.is_match(path))) && !rule.exclude.iter().any(|pattern| pattern.is_match(path))
+    super::applies(&rule.include, &rule.exclude, path)
 }
 
 /// Where the whole node ends, after its last character: a declaration is reported at its keyword, but its code runs on.
@@ -214,7 +207,7 @@ pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
     let Some(active) = ACTIVE.get().filter(|active| !active.rules.is_empty()) else { return };
     let compiled = compiled(active);
     let (tree, file) = (machine.tree, machine.file);
-    let path = shown(&file.path);
+    let path = super::shown(&file.path);
     let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> = compiled.queries.iter().map(|_| Default::default()).collect();
     let lines = std::cell::OnceCell::new();
     let pmd = crate::custom::plugin::java::Pmd { machine };

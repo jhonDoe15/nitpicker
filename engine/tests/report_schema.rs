@@ -37,7 +37,14 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     let list = list.to_str().expect("path");
     let custom = engine(&["typescript-lint", "--files", list, "--custom-rules", "tests/fixtures/custom-rules/typescript/rules"]);
     let typed = engine(&["typescript-lint", "--files", list, "--rules", "strict-boolean-expressions,no-generic-name"]);
-    vec![("java".into(), java), ("typescript-lint custom".into(), custom), ("typescript-lint typed".into(), typed)]
+    let rust_sources = format!("{ROOT}/tests/fixtures/rust/rules/sample.rs");
+    let rust = engine(&["rust", &rust_sources, "--custom-rules", "tests/fixtures/rust/rules", "--duplicates", "100"]);
+    vec![
+        ("java".into(), java),
+        ("typescript-lint custom".into(), custom),
+        ("typescript-lint typed".into(), typed),
+        ("rust".into(), rust),
+    ]
 }
 
 const VALIDATE: &str = r#"
@@ -76,7 +83,7 @@ fn each_findings_report_holds_to_the_schema() {
         std::fs::write(&file, report).expect("report");
         written.push(file);
     }
-    for expected in ["java finding", "typescript-lint custom finding", "end", "unparsed", "no-types"] {
+    for expected in ["java finding", "typescript-lint custom finding", "rust finding", "end", "unparsed", "no-types"] {
         assert!(seen.contains(expected), "no {expected} to check: {seen:?}");
     }
     let output = Command::new("node")
