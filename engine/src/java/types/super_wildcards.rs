@@ -33,6 +33,8 @@ pub(super) struct Site {
     pub owner: String,
     /// The type parameters of the method, when the signature is a method's.
     pub method: Vec<TypeParameter>,
+    /// Whether the site sits in a bound of a type variable of the method that names that variable.
+    pub self_bound: bool,
 }
 
 /// Reads the grammar of generic signatures and notes each `? super` argument it passes.
@@ -41,6 +43,8 @@ struct Walker<'a> {
     at: usize,
     sites: Vec<(String, usize, String)>,
     variables: Vec<&'a str>,
+    /// How many of the sites sit in a bound of a type parameter that names the parameter itself.
+    self_bound: Vec<usize>,
 }
 
 impl<'a> Walker<'a> {
@@ -144,8 +148,11 @@ impl<'a> Walker<'a> {
                 if self.peek()? == b':' {
                     continue;
                 }
-                let start = self.at;
+                let (start, first, named) = (self.at, self.sites.len(), self.variables.len());
                 self.reference()?;
+                if self.variables[named..].contains(&name.as_str()) {
+                    self.self_bound.extend(first..self.sites.len());
+                }
                 bounds.push(self.text[start..self.at].to_string());
             }
             found.push(TypeParameter { name, bounds });
@@ -161,12 +168,12 @@ impl<'a> Walker<'a> {
 
 /// The type parameters a class signature declares.
 fn class_type_parameters(signature: &str) -> Option<Vec<TypeParameter>> {
-    Walker { text: signature, at: 0, sites: Vec::new(), variables: Vec::new() }.type_parameters()
+    Walker { text: signature, at: 0, sites: Vec::new(), variables: Vec::new(), self_bound: Vec::new() }.type_parameters()
 }
 
 /// The `? super` arguments of one signature, with the type parameters of the method for a method's.
 fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<Site>> {
-    let mut walker = Walker { text: signature, at: 0, sites: Vec::new(), variables: Vec::new() };
+    let mut walker = Walker { text: signature, at: 0, sites: Vec::new(), variables: Vec::new(), self_bound: Vec::new() };
     let mut method = Vec::new();
     match member {
         Member::Field => walker.reference()?,
@@ -195,11 +202,16 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
             walker.at_end().then_some(())?;
         }
     }
+    let in_method = member == Member::Method;
     Some(
         walker
             .sites
             .into_iter()
-            .map(|(generic, position, lower)| Site { generic, position, lower, owner: owner.to_string(), method: method.clone() })
+            .enumerate()
+            .map(|(at, (generic, position, lower))| {
+                let self_bound = in_method && walker.self_bound.contains(&at);
+                Site { generic, position, lower, owner: owner.to_string(), method: method.clone(), self_bound }
+            })
             .collect(),
     )
 }
@@ -327,9 +339,17 @@ fn lower_keeps_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
 /// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a class
 ///    around it). When B has type arguments, a bound of B's own class must hold no wildcard and no other variable, and
 ///    belong to a variable of a named class, not of the method, and not be the raw class.
-/// 6. L a class type: safe when it is not B's class and inherits it.
+/// 6. L a class type: safe when it is B itself, B having no type arguments, or when it is not B's class and inherits it.
 /// 7. Anything else is unsafe.
+///
+/// A site in a bound of a method's type variable that names the variable itself (`<T extends G<? super T>>`) is safe
+/// too: Error Prone looks at the types javac infers for the variables, and javac never takes such a bound as one. The
+/// bound mentions the variable, so it is not a proper bound when the variable is resolved: the variable takes the types
+/// of the arguments, or else a fresh type variable, whose type arguments Error Prone finds none of.
 pub(super) fn site_is_safe(site: &Site, classes: &impl Classes) -> bool {
+    if site.self_bound {
+        return true;
+    }
     let generic = classfile::dotted(&site.generic);
     match classes.declared(&generic) {
         Declared::Missing => return true,
@@ -345,13 +365,13 @@ pub(super) fn site_is_safe(site: &Site, classes: &impl Classes) -> bool {
     if parameter.bounds[0].contains('<') {
         return lower_keeps_generic_bound(site, &bound, classes);
     }
-    lower_keeps_bound(site, &bound, classes)
+    site.lower == parameter.bounds[0] || lower_keeps_bound(site, &bound, classes)
 }
 
 /// Whether a reference type holds no wildcard and no type variable but `variable`: no other variable can stand for a
 /// wildcard there, as `K<?, Base<?>>` makes `P extends Base<S>` take `Base<?>`.
 fn only_names(reference: &str, variable: &str) -> bool {
-    let mut walker = Walker { text: reference, at: 0, sites: Vec::new(), variables: Vec::new() };
+    let mut walker = Walker { text: reference, at: 0, sites: Vec::new(), variables: Vec::new(), self_bound: Vec::new() };
     walker.reference().is_some() && walker.at_end() && !reference.contains(['*', '+', '-']) && walker.variables.iter().all(|name| *name == variable)
 }
 
@@ -480,13 +500,31 @@ fn argument_position(list: tree_sitter::Node, argument: tree_sitter::Node) -> Op
 }
 
 /// Whether the `? super` wildcard is an argument of a generic type whose class is a class file with an unbounded
-/// parameter there.
+/// parameter there, or whose lower bound is a class its parameter's bound cannot be a subtype of.
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
     let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else { return false };
     let Some(generic) = list.up().filter(|parent| parent.kind() == "generic_type") else { return false };
     let named = generic.named_child(0).and_then(|name| resolver.type_node(name));
     let (Some(Type::Class(name, _)), Some(position)) = (named, argument_position(list, wildcard)) else { return false };
-    written_is_safe(&name, position, classes)
+    written_is_safe(&name, position, classes) || written_lower_is_safe(resolver, classes, &name, position, wildcard)
+}
+
+/// Whether a written `? super L` keeps the bound B of a class file's parameter whatever type holds it: L is a class
+/// whose arguments, if any, are all `?`, and B's class, every supertype of it known, has no supertype L. Error Prone
+/// reports a class-type L only when B is a proper subtype of L, and finds nothing more to check inside L.
+fn written_lower_is_safe(resolver: &Resolver, classes: &Indexed, generic: &str, position: usize, wildcard: tree_sitter::Node) -> bool {
+    if classes.declared(generic) != Declared::ClassFile {
+        return false;
+    }
+    let lower = crate::engine::source::named_children(wildcard).into_iter().filter(|part| !part.kind().ends_with("comment")).last();
+    let Some(Type::Class(lower, arguments)) = lower.and_then(|lower| resolver.generic_type_node(lower)) else { return false };
+    if lower == "java.lang.Object" || !arguments.iter().all(|argument| *argument == Type::Wildcard) {
+        return false;
+    }
+    let Some(parameters) = classes.type_parameters(generic) else { return false };
+    let Some(bound) = parameters.get(position).and_then(single_class_bound) else { return false };
+    let lineage = classes.index.lineage(&bound);
+    lineage.iter().all(|ancestor| classes.index.has(ancestor)) && !lineage.contains(&lower)
 }
 
 /// Whether a written node is a `? super` wildcard.
@@ -612,7 +650,7 @@ mod tests {
     const NUMBER: &str = "Ljava/lang/Number;";
 
     fn site(generic: &str, position: usize, lower: &str) -> Site {
-        Site { generic: generic.to_string(), position, lower: lower.to_string(), owner: "p/Owner".to_string(), method: Vec::new() }
+        Site { generic: generic.to_string(), position, lower: lower.to_string(), owner: "p/Owner".to_string(), method: Vec::new(), self_bound: false }
     }
 
     fn sites(member: Member, signature: &str) -> Vec<(String, usize, String)> {
@@ -658,6 +696,22 @@ mod tests {
     }
 
     #[test]
+    fn sites_in_a_method_bound_naming_its_own_variable_are_marked() {
+        let marked = |signature: &str| -> Vec<bool> {
+            signature_sites(Member::Method, signature, "p/Owner").expect("reads").into_iter().map(|found| found.self_bound).collect()
+        };
+        assert_eq!(marked("<T:Lp/Prov<-TT;TC;>;C:Lp/Ctx;>(Ljava/lang/Class<TT;>;)TT;"), vec![true]);
+        assert_eq!(marked("<T::Ljava/util/List<Lp/Box<-TT;>;>;>()TT;"), vec![true]);
+        assert_eq!(marked("<T:Lp/Prov<-TU;>;U:Ljava/lang/Object;>(Lp/Box<-TT;>;)V"), vec![false, false]);
+        assert_eq!(marked("<T:Lp/Prov<-TTT;>;TT:Ljava/lang/Object;>()V"), vec![false]);
+        let class = signature_sites(Member::Class, "<T:Lp/Prov<-TT;>;>Ljava/lang/Object;", "p/Owner").expect("reads");
+        assert!(class.iter().all(|found| !found.self_bound), "class variables are not marked");
+        let mut found = site("p/Box", 0, "Ljava/lang/String;");
+        found.self_bound = true;
+        assert!(site_is_safe(&found, &world()));
+    }
+
+    #[test]
     fn unreadable_signatures_are_refused() {
         for text in ["", "Lp/Box<-TU;", "Lp/Box<", "Lp/Box<-Q>;", "<T", "<T:>V", "X"] {
             assert!(signature_sites(Member::Field, text, "p/Owner").is_none(), "{text}");
@@ -696,7 +750,8 @@ mod tests {
         assert!(!site_is_safe(&site("p/Generic", 0, "Ljava/lang/Integer;"), &world), "4: bound with arguments");
         assert!(!site_is_safe(&site("p/Box", 3, "Ljava/lang/Integer;"), &world), "4: no such position");
         assert!(site_is_safe(&site("p/Box", 0, "Ljava/lang/Integer;"), &world), "6: subtype of B");
-        assert!(!site_is_safe(&site("p/Box", 0, NUMBER), &world), "6: L equal to B");
+        assert!(site_is_safe(&site("p/Box", 0, NUMBER), &world), "6: L equal to B");
+        assert!(!site_is_safe(&site("p/Box", 0, "Ljava/lang/Number<TX;>;"), &world), "6: L with arguments");
         assert!(!site_is_safe(&site("p/Box", 0, "Ljava/lang/String;"), &world), "6: unrelated class");
         assert!(!site_is_safe(&site("p/Box", 0, "[Ljava/lang/Integer;"), &world), "7: array");
         assert!(!site_is_safe(&site("p/Box", 0, "Lp/Plain<TX;>"), &world), "7: not a reference type");
