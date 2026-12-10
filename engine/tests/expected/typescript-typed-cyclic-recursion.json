@@ -1,0 +1,722 @@
+[
+ [
+  "c01/src/case-0013.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  104,
+  "`collect` recurses into `error.cause` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  124
+ ],
+ [
+  "c01/src/case-0014.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  83,
+  "`path` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  92
+ ],
+ [
+  "c01/src/case-0015.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  77,
+  "`path` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  86
+ ],
+ [
+  "c01/src/case-0016.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  83,
+  "`count` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  93
+ ],
+ [
+  "c01/src/case-0017.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  97,
+  "`root` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  106
+ ],
+ [
+  "c01/src/case-0018.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  125,
+  "`names` recurses into `cause` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  137
+ ],
+ [
+  "c01/src/case-0019.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  84,
+  "`walk` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  98
+ ],
+ [
+  "c01/src/case-0020.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  81,
+  "`f` recurses into `error.cause` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  102
+ ],
+ [
+  "c01/src/case-0021.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  45,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  62
+ ],
+ [
+  "c01/src/case-0029.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  90,
+  "`f` recurses into `deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  94
+ ],
+ [
+  "c01/src/case-0030.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  98,
+  "`f` recurses into `deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  102
+ ],
+ [
+  "c01/src/case-0031.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  87,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  91
+ ],
+ [
+  "c01/src/case-0034.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  125,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  129
+ ],
+ [
+  "c01/src/case-0035.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  86
+ ],
+ [
+  "c01/src/case-0036.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  93,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  97
+ ],
+ [
+  "c01/src/case-0037.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  82,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  86
+ ],
+ [
+  "c01/src/case-0039.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0046.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0047.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  52,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  69
+ ],
+ [
+  "c01/src/case-0048.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0053.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  104,
+  "`inner` recurses into `r.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  112
+ ],
+ [
+  "c01/src/case-0053.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  151,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  168
+ ],
+ [
+  "c01/src/case-0055.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  79,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  89
+ ],
+ [
+  "c01/src/case-0056.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  86
+ ],
+ [
+  "c01/src/case-0060.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  75,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  81
+ ],
+ [
+  "c01/src/case-0061.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  77,
+  "`walk` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  90
+ ],
+ [
+  "c01/src/case-0063.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  84,
+  "`walk` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  96
+ ],
+ [
+  "c01/src/case-0064.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  85,
+  "`walk` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  97
+ ],
+ [
+  "c01/src/case-0066.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  117,
+  "`walk` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  129
+ ],
+ [
+  "c01/src/case-0069.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  6,
+  7,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  6,
+  11
+ ],
+ [
+  "c01/src/case-0070.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  94,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  98
+ ],
+ [
+  "c01/src/case-0071.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `e.cause` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  83
+ ],
+ [
+  "c01/src/case-0072.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  86,
+  "`f` recurses into `e.cause` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  90
+ ],
+ [
+  "c01/src/case-0080.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  50,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  75
+ ],
+ [
+  "c01/src/case-0081.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  50,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0084.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  71,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  75
+ ],
+ [
+  "c01/src/case-0085.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  65,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  69
+ ],
+ [
+  "c01/src/case-0086.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  65,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  69
+ ],
+ [
+  "c01/src/case-0089.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0090.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  77
+ ],
+ [
+  "c01/src/case-0092.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0092.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  69,
+  "`g` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  73
+ ],
+ [
+  "c01/src/case-0093.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  67,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  71
+ ],
+ [
+  "c01/src/case-0096.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0097.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  98,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  102
+ ],
+ [
+  "c01/src/case-0098.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  90,
+  "`g` recurses into `r.links` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  94
+ ],
+ [
+  "c01/src/case-0103.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  92,
+  "`f` recurses into `n.edges` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  96
+ ],
+ [
+  "c01/src/case-0104.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  69,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  73
+ ],
+ [
+  "c01/src/case-0105.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  95,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  99
+ ],
+ [
+  "c01/src/case-0108.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  69,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  73
+ ],
+ [
+  "c01/src/case-0111.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  88,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  92
+ ],
+ [
+  "c01/src/case-0112.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  98,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  102
+ ],
+ [
+  "c01/src/case-0113.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  77,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  94
+ ],
+ [
+  "c01/src/case-0114.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  77,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  94
+ ],
+ [
+  "c01/src/case-0115.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  58,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  78
+ ],
+ [
+  "c01/src/case-0116.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  58,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  75
+ ],
+ [
+  "c01/src/case-0118.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  74,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  78
+ ],
+ [
+  "c01/src/case-0120.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0121.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  78,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  82
+ ],
+ [
+  "c01/src/case-0122.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  82
+ ],
+ [
+  "c01/src/case-0123.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0123.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  73,
+  "`F` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  77
+ ],
+ [
+  "c01/src/case-0124.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  77
+ ],
+ [
+  "c01/src/case-0125.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0128.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  113,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  117
+ ],
+ [
+  "c01/src/case-0132.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  89,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  93
+ ],
+ [
+  "c01/src/case-0134.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  73,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c01/src/case-0140.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  113,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  130
+ ],
+ [
+  "c01/src/case-0141.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  96,
+  "`f` recurses into `r.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  100
+ ],
+ [
+  "c02/src/case-0004.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  80,
+  "`f` recurses into `type.types` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  84
+ ],
+ [
+  "c02/src/case-0005.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  85,
+  "`f` recurses into `type.types` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  92
+ ],
+ [
+  "c02/src/case-0006.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  114,
+  "`f` recurses into `getTypeArguments(type)` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  127
+ ],
+ [
+  "c02/src/case-0007.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  63,
+  "`f` recurses into `type.target` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  77
+ ],
+ [
+  "c02/src/case-0008.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  110,
+  "`f` recurses into `getBaseTypes(type)` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  123
+ ],
+ [
+  "c02/src/case-0009.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  111,
+  "`f` recurses into `getBaseTypes(type)` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  124
+ ],
+ [
+  "c02/src/case-0010.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  80,
+  "`f` recurses into `type.constraint` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  98
+ ],
+ [
+  "c02/src/case-0011.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  63,
+  "`f` recurses into `type.base` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  75
+ ],
+ [
+  "c02/src/case-0014.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  3,
+  83,
+  "`f` recurses into `type.types` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  3,
+  87
+ ],
+ [
+  "c02/src/case-0016.ts",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  133,
+  "`f` recurses into `getTypeArguments(type)` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  146
+ ],
+ [
+  "c03/src/case-0003.tsx",
+  "nitpicker/no-unguarded-cyclic-recursion",
+  2,
+  88,
+  "`f` recurses into `route.deps` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit.",
+  2,
+  94
+ ]
+]
