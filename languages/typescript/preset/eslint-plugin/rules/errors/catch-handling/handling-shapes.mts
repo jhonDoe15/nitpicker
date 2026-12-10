@@ -63,21 +63,19 @@ export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   );
 }
 
-function patternParts(node: TSESTree.Node): readonly (TSESTree.Node | null)[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.ObjectPattern:
-      return node.properties.map((item) =>
-        item.type === AST_NODE_TYPES.Property ? item.value : item,
-      );
-    case AST_NODE_TYPES.ArrayPattern:
-      return node.elements;
-    case AST_NODE_TYPES.AssignmentPattern:
-      return [node.left];
-    case AST_NODE_TYPES.RestElement:
-      return [node.argument];
-    default:
-      return [];
+function patternParts(node: TSESTree.Node): readonly TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ObjectPattern) {
+    return node.properties.map((item) =>
+      item.type === AST_NODE_TYPES.Property ? item.value : item,
+    );
   }
+  if (node.type === AST_NODE_TYPES.ArrayPattern) {
+    return node.elements.flatMap((element) => (element ? [element] : []));
+  }
+  if (node.type === AST_NODE_TYPES.AssignmentPattern) {
+    return [node.left];
+  }
+  return node.type === AST_NODE_TYPES.RestElement ? [node.argument] : [];
 }
 
 export function patternNames(pattern: TSESTree.Node | undefined): string[] {
@@ -88,9 +86,7 @@ export function patternNames(pattern: TSESTree.Node | undefined): string[] {
       names.push(node.name);
     }
     for (const part of patternParts(node)) {
-      if (part !== null) {
-        pending.push(part);
-      }
+      pending.push(part);
     }
   }
   return names;

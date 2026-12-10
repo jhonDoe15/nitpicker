@@ -160,6 +160,10 @@ describe('overlaps on the probe project', () => {
         'C4Switches.java:6',
         ['errorprone/StatementSwitchToExpressionSwitch', 'pmd/NonExhaustiveSwitch'],
       ],
+      [
+        'C7Names.java:11',
+        ['errorprone/InterruptedExceptionSwallowed', 'pmd/CatchOnlyLogsOrReturnsDefault'],
+      ],
       ['Encodings.java:9', ['errorprone/DefaultCharset', 'pmd/AvoidFileStream']],
       ['G12Worker.java:8', ['forbiddenapis/new-thread', 'pmd/ClassLoadEffect']],
       ['G13Guards.java:13', ['pmd/SqlConcatenation', 'spotbugs/SQL_INJECTION_JDBC']],
