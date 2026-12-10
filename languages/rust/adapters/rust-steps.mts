@@ -11,6 +11,7 @@ import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
+import { rustRuleFindings } from './rules/engine-rules.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
 import { containedPath } from '../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
@@ -113,6 +114,7 @@ function snapshotFindings(
       sources: new Map(sources.map((source) => [source.path, source])),
     }),
     ...rustStructureFindings(sources, policy),
+    ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
   ];
 }
 

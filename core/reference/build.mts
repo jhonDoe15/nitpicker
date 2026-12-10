@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { jvmRuleEntries } from '../../languages/java/reference/index.mts';
 import { pythonRuleEntries } from '../../languages/python/reference/index.mts';
+import { rustRuleEntries } from '../../languages/rust/reference/rule-entries.mts';
 import { typescriptRuleEntries } from '../../languages/typescript/reference/index.mts';
 import { sharedCheckEntries } from '../../shared/reference/checks/check-entries.mts';
 import { typescriptCheckEntries } from '../../shared/reference/checks/other-entries.mts';
@@ -22,6 +23,7 @@ const typescriptChecks: Entries = typescriptCheckEntries;
 const typescriptRules: Entries = typescriptRuleEntries;
 const jvmRules: Entries = jvmRuleEntries;
 const pythonRules: Entries = pythonRuleEntries;
+const rustRules: Entries = rustRuleEntries;
 const pageIds: readonly unknown[] = PAGE_IDS;
 const anchorsOf: (text: string) => readonly unknown[] = headingAnchors;
 
@@ -126,6 +128,7 @@ export function buildReference(
     ...typescriptRules(),
     ...jvmRules(),
     ...pythonRules(),
+    ...rustRules(),
   ]
     .map(withGuidePages)
     .map(entryLabeler())

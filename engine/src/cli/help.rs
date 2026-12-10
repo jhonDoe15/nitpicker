@@ -44,11 +44,11 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --testing-library-upstream
   --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1
   --out <file>"),
-    public("rust", "custom rules and token duplicates on Rust source folders or a file list", "\
+    public("rust", "built-in and custom rules and token duplicates on Rust source folders or a file list", "\
 nitpicker-engine rust <folder or file>... [flags]
   --files <list>              one line per file: path, then a tab and the reported path if it differs
   --custom-rules <path>       custom rule file or folder (repeatable)
-  --rules <custom/id,...>     the custom rules to run (default: every rust rule of the files)
+  --rules <id,custom/id,...>  the rules to run (default: every built-in rule and every rust rule of the files)
   --duplicates <tokens>       report token duplicates of at least that size
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0

@@ -13,6 +13,7 @@ export const RUST_MUTATION_ANALYZER_NAME = 'mutation';
 export const RUST_DEPENDENCIES_ANALYZER_NAME = 'rust-dependencies';
 export const RUST_LINT_TOOLS: readonly string[] = ['clippy', 'rustc'];
 export const CARGO_DENY_TOOL = 'cargo-deny';
+export const RUST_RULES_TOOL = 'rust-rules';
 export const RUST_TEST_TOOLS: readonly string[] = ['tests', 'test-runtime', 'coverage', 'crap'];
 export const RUST_DEPENDENCY_TOOLS: readonly string[] = [CARGO_DENY_TOOL, 'dependencies'];
 export const RUST_PART_NAMES: readonly string[] = [
@@ -27,12 +28,13 @@ export const RUST_REPORTED_TOOLS: readonly string[] = [
   ...RUST_LINT_TOOLS,
   'build',
   'structure',
+  RUST_RULES_TOOL,
 ];
 export const RUST_EXCEPTION_RULES: readonly string[] = [
   ...COMMON_EXCEPTION_RULES,
   PACKAGE_RULE_IDS.unusedDependency,
 ];
-const OWN_RULE_TOOLS: readonly string[] = [...RUST_LINT_TOOLS, CARGO_DENY_TOOL];
+const OWN_RULE_TOOLS: readonly string[] = [...RUST_LINT_TOOLS, CARGO_DENY_TOOL, RUST_RULES_TOOL];
 
 const TYPESCRIPT_REASON =
   'it describes the TypeScript source layout and React rules, which the Rust preset does not have';

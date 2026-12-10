@@ -92,6 +92,7 @@ diagnostics for workspace members.
 | Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                 |
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                        |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`           |
+| nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                        |
 
 ## Format check
 
@@ -240,6 +241,28 @@ record ("Already locked in the base...") but does not fail the change; it is fix
 does not show (a proc-macro dependency named in generated code, say) goes under
 `[package.metadata.cargo-machete] ignored = ["name"]` in that `Cargo.toml`.
 
+## Rules of its own
+
+The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
+(`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. Some are the Rust forms of rules the TypeScript and Java presets have;
+the others come from bugs fixed in nitpicker's own engine.
+
+| Rule                             | Reports                                                                                                                                                                                                        | Allowed form                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `no-work-before-early-exit`      | In a loop body or a per-element callback, an expensive call (file read, parse, lookup, `collect`) stored in a `let` right before an `if` that leaves the element without reading it                            | Make the cheap test first                                                                       |
+| `no-repeated-keyed-scan`         | Inside a loop over one collection, `ys.iter().find(\|y\| y.key == x.key)` (also `position`, `any`, `all`, `filter`) over another; constants and literal lists are left out                                     | A `HashMap` built from the key once, before the loop                                            |
+| `no-filtered-positional-pairing` | A list filtered by `filter(..).collect()` or `retain` that is zipped with, read with the same index as, or read at a `position` of a list that was not filtered                                                | Pair the lists before filtering                                                                 |
+| `no-replacing-collection-merge`  | `extend` of a map whose values are collections (`HashMap<K, Vec<V>>`), or an unguarded `insert` of the values of another map in a loop over its entries                                                        | `into.entry(key).or_default().extend(values)`                                                   |
+| `no-shrinking-worklist-join`     | A `while let Some(n) = work.pop()` loop that queues a successor when its stored state changed, where the store replaces that state, or a `join` runs while the transfer removes facts from a copy of the state | Join each contribution with the stored state, or recompute a node's input from all predecessors |
+| `no-unchecked-byte-slice`        | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character)                                 | `s.get(a..b)`, `char_indices` or `floor_char_boundary`                                          |
+| `no-skipped-pool-settings`       | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings                                        | Run the work inside `pool.install(..)`; build the global pool first                             |
+| `no-ignored-global-init`         | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                          | Handle or report the error                                                                      |
+
+The rules run when the engine binary is there (the published package carries it for the common
+platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
+the engine cannot read fails the step.
+
 ## Exceptions
 
 An exception names a finding as it is printed, with a reason:
@@ -277,7 +300,6 @@ Each is a ticket of the Rust plan (#3384):
 
 - Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
   `language: rust`): #3378.
-- nitpicker's own Rust rules: #3379, #3380 and #3381.
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits
@@ -296,5 +318,9 @@ Each is a ticket of the Rust plan (#3384):
   counted as production code.
 - A print in a module of a binary other than its root file is reported; only the root files of
   binaries, examples and build scripts may print.
-- Rust findings have no entries in the rule reference yet; their labels come from a table by
+- clippy and rustc findings have no entries in the rule reference yet; their labels come from a table by
   clippy group (`clippy::correctness` is `bug`, `clippy::perf` is `performance`, and so on).
+- `no-skipped-pool-settings` reads a pool's settings from one builder chain
+  (`ThreadPoolBuilder::new().stack_size(..).build()`); settings set on a builder in other statements
+  are not seen.
+- `no-unchecked-byte-slice` knows a field holds text by its name in any struct of the file.
