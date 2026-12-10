@@ -122,7 +122,7 @@ impl<'a> QueryReads<'a> {
 
     pub fn inline(&self) -> Vec<Read> {
         let mut reads = Vec::new();
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             if flow.external || !flow.analyzed() {
                 continue;
             }

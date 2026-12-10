@@ -1,9 +1,11 @@
 //! `classes/ClassIndex.java`: the classes one module's analysis sees. The module's own classes and those of its
 //! in-build dependencies are held whole ("project" classes; the dependency ones are "external": analysed, never
-//! reported); every other class is read through the module's class path, without its code.
+//! reported); every other class is read through the module's class path, without its code. A dependency class
+//! that a module of the same run compiled is "imported": its summaries come from that module's analysis.
 use super::path::ClassPath;
 use super::store::Loaded;
 use crate::java::bytecode::class::ClassFile;
+use crate::java::effects::kinds::imports::Exported;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -81,6 +83,7 @@ pub struct ClassIndex {
     project: HashMap<Arc<str>, Arc<Loaded>>,
     ordered: OnceCell<Vec<Arc<Loaded>>>,
     external: HashSet<Arc<str>>,
+    imported: HashMap<Arc<str>, Arc<Exported>>,
     headers: RefCell<HashMap<String, Header>>,
     ancestors: RefCell<HashMap<String, Rc<Ancestors>>>,
     libraries: RefCell<HashMap<String, Arc<ClassFile>>>,
@@ -95,6 +98,7 @@ impl ClassIndex {
             project: HashMap::new(),
             ordered: OnceCell::new(),
             external: HashSet::new(),
+            imported: HashMap::new(),
             headers: RefCell::default(),
             ancestors: RefCell::default(),
             libraries: RefCell::default(),
@@ -111,12 +115,21 @@ impl ClassIndex {
         self.project.insert(name, loaded);
     }
 
-    /// `addExternal`: a dependency class never replaces a class that is already there.
-    pub fn add_external(&mut self, loaded: Arc<Loaded>) {
+    /// `addExternal`: a dependency class never replaces a class that is already there. `home` is what the module
+    /// that compiled the class found out about it, when a module of this run did.
+    pub fn add_external(&mut self, loaded: Arc<Loaded>, home: Option<&Arc<Exported>>) {
         if !self.project.contains_key(&loaded.class.name) {
             self.external.insert(loaded.class.name.clone());
+            if let Some(home) = home {
+                self.imported.insert(loaded.class.name.clone(), home.clone());
+            }
             self.add_project(loaded);
         }
+    }
+
+    /// The analysis of the module that compiled a dependency class.
+    pub fn imported(&self, name: &str) -> Option<&Arc<Exported>> {
+        self.imported.get(name)
     }
 
     pub fn is_external(&self, name: &str) -> bool {

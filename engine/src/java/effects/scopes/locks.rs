@@ -102,7 +102,7 @@ impl<'a> Locks<'a> {
 
     pub(super) fn locks(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             if flow.def().access & ACC_SYNCHRONIZED != 0 {
                 found.push(Scope::whole("synchronized", flow.clone()));
             }
@@ -116,7 +116,7 @@ impl<'a> Locks<'a> {
 
     pub(super) fn commits(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             for index in 0..flow.len() {
                 if !flow.analyzed() {
                     break;
