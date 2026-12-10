@@ -25,7 +25,7 @@ function isWrapper(node: TSESTree.Node): node is Wrapper {
   return TYPE_WRAPPERS.has(node.type);
 }
 
-export function isBoundary(node: TSESTree.Node): boolean {
+function isBoundary(node: TSESTree.Node): boolean {
   return BOUNDARIES.has(node.type);
 }
 

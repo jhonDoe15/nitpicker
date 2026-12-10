@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { receiverOfChain } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { calledName, calleeName, isName, nodesUnder, stripped } from './walk-sites.mts';
 
@@ -12,20 +13,10 @@ const WALK_CALLS = new Set([
   'walk',
 ]);
 
-function innerOf(node: TSESTree.Node): TSESTree.Node | undefined {
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return node.object;
-  }
-  return node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression
-    ? node.callee.object
-    : undefined;
-}
-
 function rootOf(node: TSESTree.Node): TSESTree.Node {
   const chain: TSESTree.Node[] = [stripped(node)];
   for (const link of chain) {
-    const inner = innerOf(link);
+    const inner = receiverOfChain(link);
     if (inner !== undefined) {
       chain.push(stripped(inner));
     }
