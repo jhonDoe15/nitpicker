@@ -4,6 +4,7 @@ import { precedenceToolNames } from '../../java/catalog/gradle-presets.mts';
 import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { describeError } from '../../../shared/messages/error-chain.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   RUST_ANALYZER_COMMAND,
@@ -71,11 +72,8 @@ function parseRustArguments(commandArguments: readonly string[]): {
     runner: `nitpicker ${RUST_ANALYZER_COMMAND}`,
     precedenceTools: precedenceToolNames(),
   });
-  if (projectRoot === undefined) {
-    throw new Error(`nitpicker ${RUST_ANALYZER_COMMAND} needs --project-root`);
-  }
   return {
-    projectRoot: realpathSync(projectRoot),
+    projectRoot: realpathSync(textOf(projectRoot)),
     policy,
   };
 }

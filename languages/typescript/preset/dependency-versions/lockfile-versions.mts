@@ -6,7 +6,7 @@ import {
   readTextIfExists as untypedReadTextIfExists,
 } from '../../../../shared/filesystem.mts';
 import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
-import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
 
 const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
 
@@ -71,7 +71,7 @@ function childOf(lines: readonly string[], block: Block, key: string) {
   if (first === -1) {
     return undefined;
   }
-  const indent = leadingSpaces(lines[first] ?? '');
+  const indent = leadingSpaces(textOf(lines[first]));
   const index = lines.findIndex(
     (line, at) =>
       at >= first &&
@@ -83,7 +83,7 @@ function childOf(lines: readonly string[], block: Block, key: string) {
   if (index === -1) {
     return undefined;
   }
-  const value = keyedValue(lines[index] ?? '', key) ?? '';
+  const value = textOf(keyedValue(textOf(lines[index]), key));
   const start = index + 1;
   return {
     value,

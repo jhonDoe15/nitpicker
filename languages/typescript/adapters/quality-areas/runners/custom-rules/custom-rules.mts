@@ -94,7 +94,7 @@ export function runCustomRules(options: QualityAreaOptions): Finding[] {
     root: options.projectPolicyRoot,
     sources,
     languages: languages.length === 0 ? TYPESCRIPT_LANGUAGES : languages,
-    ...(compiler === undefined ? {} : { compiler }),
+    compiler,
   });
   return passFindings(options, {
     binary,

@@ -24,7 +24,15 @@ use super::rows::{projections, set_based};
 use super::scopes::Scopes;
 use std::rc::Rc;
 
-pub fn run(program: &Program, report: &mut Report, module: &Module) -> Rc<Summaries> {
+/// The summaries a run worked out: of the kinds of I/O, of the writes a retry repeats when a rule asked for them,
+/// and of the rows and messages of a dual write.
+pub struct Sums {
+    pub kinds: Rc<Summaries>,
+    pub writes: Option<Summaries>,
+    pub events: Summaries,
+}
+
+pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     let roots: Vec<String> = module.main.iter().chain(&module.resources).cloned().collect();
     let list_types = schema::list_types(&roots);
     races::check_then_write::run(program, report);
@@ -42,8 +50,8 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Rc<Summar
     reactive::run(program, &summaries, report);
     let scopes = Scopes::new(program);
     held_scope::run(program, &summaries, &scopes, report);
-    retry_write::run(program, &scopes, report);
-    dual_write::run(program, report);
+    let writes = retry_write::run(program, &scopes, report);
+    let events = dual_write::run(program, report);
     set_based::run(program, &scopes, report);
     projections::run(program, report);
     retries::run(program, &summaries, report);
@@ -53,7 +61,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Rc<Summar
     let reported = query_filter::run(program, &soft, report);
     in_memory::run(program, &soft, &entities, &reported, report);
     auth::run(program, report);
-    summaries
+    Sums { kinds: summaries, writes, events }
 }
 
 /// `Effects.batchFetchSize`: an `int` option; zero when it is absent or no number.

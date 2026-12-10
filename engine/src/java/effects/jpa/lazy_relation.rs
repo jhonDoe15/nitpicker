@@ -57,12 +57,14 @@ struct LazyRelation<'a> {
     touches: HashMap<String, Touches>,
 }
 
+/// Every row needs a relation of an entity, so a view without one is not gone over. A dependency class that
+/// another module summarises is still read for what its methods touch, but gets no rows here.
 pub fn run(program: &Program, entities: &Entities, report: &mut Report) {
     let queries = Queries::new(program, entities);
     let walker = Walker::new(program, false);
     let mut rule =
         LazyRelation { program, entities, queries, walker, report, outers: HashMap::new(), touches: HashMap::new() };
-    let flows = program.all();
+    let flows = if entities.any_relation() { program.all() } else { Vec::new() };
     for flow in &flows {
         let uses = program.lambdas(flow);
         for (at, lambda) in uses.iter().enumerate() {
@@ -74,7 +76,7 @@ pub fn run(program: &Program, entities: &Entities, report: &mut Report) {
     for _ in 0..3 {
         flows.iter().filter(|flow| flow.analyzed()).for_each(|flow| rule.summarize(flow));
     }
-    for flow in flows.iter().filter(|flow| flow.analyzed()) {
+    for flow in flows.iter().filter(|flow| !program.imported(flow) && flow.analyzed()) {
         rule.check(flow);
         rule.helpers(flow);
     }

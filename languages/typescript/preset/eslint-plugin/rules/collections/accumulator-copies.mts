@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { nameOf } from '../typed/node-views.mts';
 
 type FunctionNode = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
@@ -110,10 +111,6 @@ export function accumulatorCopy(
   call: TSESTree.CallExpression,
   reducer: FunctionNode,
 ): AccumulatorCopy | undefined {
-  const first = reducer.params[0];
-  if (first?.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const names = aliasesOf(reducer, first.name);
+  const names = aliasesOf(reducer, textOf(nameOf(reducer.params[0])));
   return staticCopy(call, names) ?? methodCopy(call, names);
 }

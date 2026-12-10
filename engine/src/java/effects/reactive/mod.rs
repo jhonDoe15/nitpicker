@@ -47,7 +47,7 @@ impl Visitor for Calls {
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, false);
-    for flow in program.all() {
+    for flow in program.summarised() {
         if flow.external || !flow.analyzed() {
             continue;
         }

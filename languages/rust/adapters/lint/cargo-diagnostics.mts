@@ -4,7 +4,8 @@ import {
   COMPILE_ERROR_TOOL,
   compileErrorMessage,
 } from '../../../../shared/rules/finding-parts.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
+import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { projectRelative } from '../execution/project-paths.mts';
 import type { CargoTarget, Diagnostic } from '../rust-types.mts';
 
@@ -21,18 +22,7 @@ const CLIPPY_PREFIX = 'clippy::';
 const ERROR_CODE = /^E\d{4}$/u;
 
 function parseLine(line: string): unknown {
-  if (!line.startsWith('{')) {
-    return undefined;
-  }
-  try {
-    const value: unknown = JSON.parse(line);
-    return value;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return line.startsWith('{') ? valueOr(() => parseJson(line), undefined) : undefined;
 }
 
 function spanOf(value: unknown): Span {

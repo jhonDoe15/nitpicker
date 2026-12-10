@@ -74,6 +74,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("exhaustive-union-predicate", union_members::exhaustive_union_check),
     ("handler-entity-type", handlers::handler_entity_type),
     ("no-ambiguous-lookup-key", lookup_keys::no_ambiguous_lookup_key::check),
+    ("no-unguarded-cyclic-recursion", super::recursion::cyclic::check),
     ("no-known-value-widening", widening::check),
     ("no-accumulator-concat", collections::no_accumulator_concat::check),
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),

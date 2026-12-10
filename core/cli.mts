@@ -16,6 +16,7 @@ import { configuredWithTestFiles } from './command/comparison/test-file-policy.m
 import { withRepositoryChecks } from './configuration/preset-analyzers.mts';
 import { assertProjectPeers } from './init/preflight/project-peers.mts';
 import { withRunLock } from './command/run-lock.mts';
+import { withRunListings } from './tooling/run-listings/run-listings.mts';
 import { runSnapshotCli } from './command/snapshot.mts';
 import { noticeDescriber, snapshotNotes } from './command/policy-review/notices.mts';
 import { comparisonPolicy, snapshotPolicy } from './conventions/resolve.mts';
@@ -152,7 +153,8 @@ export function runProjectOf(
     runSingle({ ...cli, ...extraCli, options }, realpathSync(extraCli.currentProjectRoot));
 }
 
-function runConfigured(cli: ConfiguredCli): ExitCode {
+function runConfigured(configured: ConfiguredCli): ExitCode {
+  const cli = withRunListings(configured);
   const target = resolveRunTarget({ ...cli, missingPathHint, noProjectAdvice });
   const currentProjectRoot = textOf(target.currentProjectRoot);
   const currentFolder =

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { shimUrl } from '../cruiser-hooks/hook-shims.mts';
 
 export type Cruiser = {
@@ -23,7 +23,7 @@ function sourceUrl(root: string, relative: string): string {
 
 function hookedUrl(root: string, relative: string): string {
   const url = sourceUrl(root, relative);
-  return relative === 'extract/index.mjs' ? (shimUrl('extract-index', url) ?? url) : url;
+  return relative === 'extract/index.mjs' ? textOf(shimUrl('extract-index', url)) : url;
 }
 
 export function cruiserAt(root: string): Cruiser {

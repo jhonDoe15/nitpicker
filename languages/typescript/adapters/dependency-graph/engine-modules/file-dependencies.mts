@@ -1,6 +1,6 @@
 import { isBuiltin } from 'node:module';
 import path from 'node:path';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { ExtractedDependency } from '../engine-extract/engine-dependencies.mts';
 import type { engineAnswer, engineFile } from '../engine-extract/engine-hooks.mts';
 import { type PatternTest, dependencyTypesOf, extensionOf } from './dependency-types.mts';
@@ -110,9 +110,7 @@ function isCoreModule(name: string, resolveOptions: OptionFields): boolean {
 }
 
 function baseDirectoryOf(request: FileRequest): string {
-  const baseDirectory = request.cruiseOptions['baseDir'];
-
-  return typeof baseDirectory === 'string' ? baseDirectory : process.cwd();
+  return textOf(request.cruiseOptions['baseDir']);
 }
 
 function engineResolution(name: string, request: FileRequest, fileDirectory: string) {
