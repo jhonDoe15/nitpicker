@@ -21,6 +21,12 @@ impl Types {
         found.unwrap_or_default().into_iter().find(|entry| entry.key_type.flags == type_flags::STRING).map(|entry| entry.value_type)
     }
 
+    /// `getIndexTypeOfType(type, IndexKind.Number)`: the value type of the index signature keyed by `number`.
+    pub fn number_index_type(&mut self, kind: &Type) -> Option<Type> {
+        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
+        found.unwrap_or_default().into_iter().find(|entry| entry.key_type.flags == type_flags::NUMBER).map(|entry| entry.value_type)
+    }
+
     /// Whether the type is an instantiation of a generic type (`ObjectFlags.Reference`).
     pub fn is_reference(kind: &Type) -> bool {
         kind.object_flags & object_flags::REFERENCE != 0
