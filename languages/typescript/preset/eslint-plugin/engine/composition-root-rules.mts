@@ -33,6 +33,14 @@ export const COMPOSITION_ROOT_RULES: readonly (readonly [string, EngineRule])[] 
     },
   ],
   [
+    'no-managed-resource-construction-outside-composition-roots',
+    {
+      facts: (filename, options) => ({
+        'composition-root': String(isCompositionRootFile({ filename, options })),
+      }),
+    },
+  ],
+  [
     'no-service-locator',
     {
       needs: 'types',

@@ -110,6 +110,7 @@ no-lossy-json-stringify	eslint/nitpicker/no-lossy-json-stringify	Report JSON.str
 no-lossy-utf8-decode	eslint/nitpicker/no-lossy-utf8-decode	Disallow decoding bytes to text with silent replacement where the text is parsed, compared or written back.
 no-magic-numbers	eslint/nitpicker/no-magic-numbers	Disallow magic numbers.
 no-malformed-query-text	eslint/nitpicker/no-malformed-query-text	Report query text that is malformed once its literal parts are joined.
+no-managed-resource-construction-outside-composition-roots	eslint/nitpicker/no-managed-resource-construction-outside-composition-roots	Construct long-lived resources only in the composition root.
 no-many-to-many-cascade-remove	eslint/nitpicker/no-many-to-many-cascade-remove	Disallow cascading removes on many-to-many relations (TypeORM and MikroORM).
 no-mapped-copy-for-single-pass	eslint/nitpicker/no-mapped-copy-for-single-pass	Disallow mapping a list that grows with the input into a new array that is only walked once.
 no-mismatched-precondition-message	eslint/nitpicker/no-mismatched-precondition-message	Name the checked value in a precondition message.

@@ -306,6 +306,69 @@
   26
  ],
  [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  15,
+  21,
+  "Construct createClient only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  15,
+  43
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  16,
+  19,
+  "Construct WebSocket only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  16,
+  54
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  5,
+  22,
+  "Construct Redis only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  5,
+  33
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  6,
+  22,
+  "Construct UserService only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  6,
+  44
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  7,
+  21,
+  "Construct create only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  7,
+  70
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  8,
+  23,
+  "Construct createServer only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  8,
+  37
+ ],
+ [
+  "resources/clients.ts",
+  "nitpicker/no-managed-resource-construction-outside-composition-roots",
+  9,
+  21,
+  "Construct Pool only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource.",
+  9,
+  34
+ ],
+ [
   "src/main.ts",
   "nitpicker/no-branch-in-composition-root",
   13,
