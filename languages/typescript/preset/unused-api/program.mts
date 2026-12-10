@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/project-files/project-files.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { workspacePaths } from './workspace/entries.mts';
+import { sharedWithin } from './inputs/shared-inputs.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
 import {
   type EngineSiblingRequest,
@@ -202,7 +203,7 @@ export type ProgramInputs = {
   readonly rootNames: readonly string[];
 };
 
-export function projectProgramInputs({
+function builtProgramInputs({
   projectRoot,
   configPath,
   packagesInfo,
@@ -228,6 +229,17 @@ export function projectProgramInputs({
   ]);
   return { parsed, options, rootNames: [...rootNames] };
 }
+
+export const projectProgramInputs: (request: ProgramRequest) => ProgramInputs = sharedWithin(
+  builtProgramInputs,
+  ({ projectRoot, configPath, packagesInfo, layout, environment }) => [
+    projectRoot,
+    configPath,
+    packagesInfo,
+    layout,
+    environment,
+  ],
+);
 
 function builtProgram(request: ProgramRequest): TypeScript.Program {
   const { options, rootNames } = projectProgramInputs(request);
