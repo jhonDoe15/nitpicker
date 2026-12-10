@@ -451,8 +451,34 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
         }
         holder = crate::engine::source::parent(node);
     };
-    let Some(brace) = body.and_then(|body| children(body).into_iter().next()) else { return false };
-    context.resolver.class_name(brace, written).is_some_and(|class| context.resolver.index.has(&class)) || context.resolver.is_variable(brace, written)
+    let Some(body) = body else { return false };
+    let resolver = context.resolver;
+    let found = |body: Node| {
+        let brace = children(body).into_iter().next()?;
+        let class = resolver.class_name(brace, written).filter(|class| resolver.index.has(class));
+        Some((class, resolver.is_variable(brace, written)))
+    };
+    let own = body.parent().and_then(|class| resolver.scope.names.get(&class.id())).cloned().unwrap_or_default();
+    match found(body) {
+        Some((_, true)) => true,
+        Some((Some(class), _)) if javac_qualified_name(&class) == class || class == own || class.starts_with(&format!("{own}.")) => true,
+        Some((Some(_), _)) => outer_body(context, body).and_then(found).is_some_and(|(class, variable)| class.is_some() || variable),
+        _ => false,
+    }
+}
+
+/// The body of the nearest class around a body that is not a local or anonymous class: the scope a class's own scope
+/// falls back to when the method-local classes around it are left out.
+fn outer_body<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
+    let mut at = body.parent()?.parent();
+    while let Some(node) = at {
+        let named = context.resolver.scope.names.get(&node.id());
+        if node.kind() != "object_creation_expression" && named.is_some_and(|name| javac_qualified_name(name) == *name) {
+            return node.child_by_field_name("body");
+        }
+        at = node.parent();
+    }
+    None
 }
 
 pub fn same_name_but_different(context: &Context, node: Node) {
