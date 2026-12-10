@@ -5,7 +5,7 @@ import {
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
 
-export type TestOutcome = 'passed' | 'failed' | 'ignored';
+type TestOutcome = 'passed' | 'failed' | 'ignored';
 
 export type TestResult = {
   readonly name: string;

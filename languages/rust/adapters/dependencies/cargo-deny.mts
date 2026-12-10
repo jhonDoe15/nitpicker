@@ -22,7 +22,7 @@ const DEFAULT_CONFIG_FILE = 'nitpicker-deny.toml';
  * git and unknown registry sources, and two versions of one crate fail. Licenses are left to the
  * project's own config.
  */
-export const DEFAULT_DENY_CONFIG = `[graph]
+const DEFAULT_DENY_CONFIG = `[graph]
 all-features = true
 
 [advisories]
@@ -39,7 +39,7 @@ unknown-git = "deny"
 `;
 
 /** The project's own cargo-deny config, in the project folder or at the workspace root. */
-export function projectDenyConfig(
+function projectDenyConfig(
   context: Pick<RustContext, 'projectRoot'>,
   workspace: Pick<CargoWorkspace, 'workspaceRoot'>,
 ): string | undefined {
