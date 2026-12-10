@@ -146,6 +146,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-parameter-mutation', TYPED],
   ['no-pipe-dropping-errors', {}],
   ['no-raw-http-value', {}],
+  ['no-query-per-parent', EFFECTS],
   ['no-remote-call-in-transaction', EFFECTS],
   ['no-remote-call-under-lock', EFFECTS],
   ['no-retry-without-idempotency', EFFECTS],
