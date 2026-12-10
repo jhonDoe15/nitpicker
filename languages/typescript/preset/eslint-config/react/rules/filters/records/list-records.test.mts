@@ -198,6 +198,31 @@ describe('react-x/no-missing-key and arrays used as records', () => {
       'export function Row() { missing.push([<td>a</td>, <td>b</td>]); return <tr />; }',
       2,
     ],
+    [
+      'elements behind a field of an untyped object',
+      'export function Row() { const row = { cells: [<td>a</td>, <td>b</td>] }; return <tr>{row.cells}</tr>; }',
+      2,
+    ],
+    [
+      'elements behind a computed field',
+      'declare const key: string; export function Row() { const row = { [key]: [<td>a</td>, <td>b</td>] }; return <tr>{row[key]}</tr>; }',
+      2,
+    ],
+    [
+      'elements behind a field of an object typed as text',
+      'export function Row() { const row: string = { cells: [<td>a</td>, <td>b</td>] }; return <tr>{row}</tr>; }',
+      2,
+    ],
+    [
+      'elements behind a field of an object typed with an imported type',
+      'export function Row() { const row: ReactNode = { cells: [<td>a</td>, <td>b</td>] }; return <tr>{row}</tr>; }',
+      2,
+    ],
+    [
+      'elements behind a field the declared type does not have',
+      'export function Row() { const row: { rows: ReactNode[] } = { cells: [<td>a</td>, <td>b</td>] }; return <tr>{row.rows}</tr>; }',
+      2,
+    ],
   ])('still reports %s', async (_name, body, count) => {
     expect(missingKeys(await lint(`${header}\n${body}`))).toHaveLength(count);
   });
