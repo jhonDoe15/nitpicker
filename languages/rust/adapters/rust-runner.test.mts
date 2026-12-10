@@ -156,6 +156,51 @@ describe('analyzeRustSnapshot', () => {
   });
 });
 
+describe('the Rust steps', () => {
+  it('reports a step that threw something other than an Error as a rust-failed tool error', () => {
+    const root = project();
+    const throwing: Spawn = () => {
+      throw 'cargo vanished';
+    };
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: throwing,
+      environment: { XDG_CACHE_HOME: path.join(root, '.cache') },
+    });
+
+    expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
+      ['rust-failed', 'cargo vanished'],
+    ]);
+  });
+
+  it('refuses a snapshot name that is not lower-case letters', () => {
+    const root = project();
+
+    expect(() => analyzeRustSnapshot({ projectRoot: root, policy: { snapshot: '../x' } })).toThrow(
+      new Error('snapshot name ../x is not lower-case letters'),
+    );
+  });
+
+  it('reads the legacy inventory and the baseline root of the policy', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      policy: {
+        legacyInventory: path.join(root, 'missing-inventory.json'),
+        baselineRoot: root,
+        snapshot: 'base',
+      },
+    });
+
+    expect(findings).toEqual([]);
+    expect(JSON.stringify(cargo.calls[0]?.env)).toContain(path.join('nitpicker', 'cargo-target'));
+  });
+});
+
 describe('runRustCli', () => {
   it('needs a project root', () => {
     const errors: string[] = [];

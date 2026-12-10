@@ -10,6 +10,7 @@ import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type {
   CargoWorkspace,
@@ -68,10 +69,9 @@ export function createRustContext({
     projectRoot,
     liveRoot: policy.policyRoot ?? projectRoot,
   });
-  const targetDirectory = path.resolve(root, snapshot);
-  if (!targetDirectory.startsWith(root + path.sep)) {
-    throw new Error(`snapshot name ${snapshot} leaves ${root}`);
-  }
+  const targetDirectory = containedPath(root, snapshot, {
+    outside: (name) => `snapshot name ${name} leaves ${root}`,
+  });
   mkdirSync(targetDirectory, { recursive: true, mode: 0o700 });
   return {
     projectRoot,

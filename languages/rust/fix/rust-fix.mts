@@ -28,16 +28,8 @@ const SYNTAX_STATUS = 1;
 const SYNTAX_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> /mu;
 const DEFAULT_EDITION = '2015';
 
-function isSpawn(value: unknown): value is Spawn {
-  return typeof value === 'function';
-}
-
 function rustSpawn(executeFixCommand: FixSettings['executeFixCommand']): Spawn {
-  const spawn = fixSpawn({ operation: FIX_TOOL, executeFixCommand });
-  if (!isSpawn(spawn)) {
-    throw new TypeError('fixSpawn did not return a spawn function');
-  }
-  return spawn;
+  return fixSpawn({ operation: FIX_TOOL, executeFixCommand });
 }
 
 /** The edition of the package whose folder holds the file most closely. */
@@ -94,7 +86,7 @@ function formatChanged(
 ): string[] {
   const context = createRustContext({
     projectRoot: settings.projectRoot,
-    environment: settings.spawnEnvironment ?? {},
+    environment: settings.spawnEnvironment,
     spawn: rustSpawn(settings.executeFixCommand),
   });
   const outcome = rewriteFormatted({
@@ -110,7 +102,7 @@ function formatChanged(
 }
 
 function changedRustFiles(settings: RustFixSettings) {
-  const excluded = excludedBy(textsOf(fieldOf(settings.headPolicy ?? {}, 'exclude')));
+  const excluded = excludedBy(textsOf(fieldOf(settings.headPolicy, 'exclude')));
   return collectFixFiles({
     ...settings,
     allFiles: false,

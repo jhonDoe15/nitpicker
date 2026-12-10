@@ -42,6 +42,7 @@
     "rules:cost": "node --max-old-space-size=8192 scripts/rule-cost/rule-cost.mts",
     "errorprone:skip-compare": "node scripts/errorprone-skip/skip-compare.mts",
     "gen:knip-plugins": "node scripts/knip-plugins/write-plugin-table.mts",
+    "gen:clippy-lints": "node languages/rust/catalog/clippy-lint-snapshot.mts",
     "typecheck": "tsc -p tsconfig.json",
     "prepack": "node scripts/typescript/emit.mjs && node scripts/reference/gen-rules.mjs --data",
     "postpack": "node scripts/typescript/emit.mjs --clean",

@@ -104,4 +104,34 @@ describe('lintFindings', () => {
       `lint needless_return (clippy::needless_return). See ${CLIPPY_DOCS}#needless_return ${hint}`,
     ]);
   });
+
+  it('passes on the message of a compile error as it is, and links the rustc lint list for rustc lints', () => {
+    const [build, rustc] = lintFindings(
+      [
+        lint('compile-error', 'src/report.rs', 1, { tool: 'build', message: 'does not compile' }),
+        lint('unused_mut', 'src/report.rs', 1, { tool: 'rustc' }),
+      ],
+      scope,
+    );
+
+    const hint =
+      'If the code is right as it is, add an exception with a reason to nitpicker.config.json.';
+    expect([build?.message, rustc?.message]).toEqual([
+      'does not compile',
+      `lint unused_mut (unused_mut). See https://doc.rust-lang.org/rustc/lints/listing/index.html. ${hint}`,
+    ]);
+  });
+
+  it('tells apart lines that hold only a comment, and reports a file it has not read', () => {
+    const comments = new Map<string, RustSource>([
+      ['src/a.rs', { path: 'src/a.rs', text: '// one\n// two\n', test: false, testLines: [] }],
+    ]);
+    const findings = lintFindings(
+      [lint('todo', 'src/a.rs', 1), lint('todo', 'src/a.rs', 2), lint('todo', 'src/gone.rs', 1)],
+      { projectRoot: '/work', sources: comments },
+    );
+
+    expect(new Set(findings.map(({ identity }) => identity)).size).toBe(3);
+    expect(findings.map(({ path }) => path)).toEqual(['src/a.rs', 'src/a.rs', 'src/gone.rs']);
+  });
 });

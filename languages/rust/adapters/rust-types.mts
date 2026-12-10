@@ -1,18 +1,26 @@
-import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
+import type { SpawnSyncReturns } from 'node:child_process';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type { applyFindingExceptions } from '../../../shared/exceptions/finding-exceptions.mts';
 
 type ExceptionEntries = Parameters<typeof applyFindingExceptions>[1];
 
-export type ProcessResult = Pick<
-  SpawnSyncReturns<string>,
-  'status' | 'stdout' | 'stderr' | 'error'
->;
+export type ProcessResult = Pick<SpawnSyncReturns<string>, 'status' | 'stdout' | 'stderr'> & {
+  readonly error?: { readonly code?: string; readonly message?: string } | undefined;
+};
+
+export type SpawnOptions = {
+  readonly cwd?: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly encoding: 'utf8';
+  readonly maxBuffer?: number;
+  readonly timeout?: number;
+  readonly input?: string;
+};
 
 export type Spawn = (
   program: string,
   args: readonly string[],
-  options: SpawnSyncOptionsWithStringEncoding,
+  options: SpawnOptions,
 ) => ProcessResult;
 
 export type FindingRow = {

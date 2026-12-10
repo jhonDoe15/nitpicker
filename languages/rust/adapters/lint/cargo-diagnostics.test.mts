@@ -101,6 +101,7 @@ describe('cargoDiagnostics', () => {
         compilerMessage({ level: 'warning', text: '2 warnings emitted', spans: [] }),
         JSON.stringify({ reason: 'compiler-artifact' }),
         'not json at all',
+        '{"reason": "compiler-message", cut short',
         compilerMessage({
           level: 'warning',
           code: 'dead_code',
@@ -123,5 +124,18 @@ describe('cargoDiagnostics', () => {
     );
 
     expect(member.map(({ file }) => file)).toEqual(['src/lib.rs']);
+  });
+
+  it('skips a span inside the standard macros to the call site in the project', () => {
+    expect(
+      parsed(
+        compilerMessage({
+          level: 'warning',
+          code: 'clippy::print_stdout',
+          text: 'use of `println!`',
+          spans: [{ file: '<std macros>', line: 3, expansion: { file: 'src/main.rs', line: 4 } }],
+        }),
+      ).map(({ file, line }) => `${file}:${String(line)}`),
+    ).toEqual(['src/main.rs:4']);
   });
 });
