@@ -67,6 +67,7 @@ pub const DEBUG: &[Debug] = &[
     debug("spotbugs-calls", "NP_SB_CALLS", "=<file>: the call edges SpotBugs' summaries use"),
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
+    debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the Java pass does"),
 ];
 
 #[derive(Default)]

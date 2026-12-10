@@ -7,7 +7,7 @@ use crate::java::bytecode::code::opcodes::{IALOAD, SALOAD};
 use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_BRIDGE, ACC_SYNTHETIC, ClassIndex};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::kinds::Kinds;
-use crate::java::effects::kinds::summaries::CallSites;
+use crate::java::effects::kinds::sites::CallSites;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -106,6 +106,16 @@ impl Program {
         self.flows.borrow().get(key).cloned()
     }
 
+    /// The flow of a declared method that a rule reads the body of. The flows of the classes this view summarises
+    /// exist already; those of the other dependency classes are made when a rule asks.
+    pub fn body(&self, declaring: &Arc<Loaded>, method: usize) -> Option<Rc<MethodFlow>> {
+        let def = declaring.method(method);
+        if has_code(def) && self.index.imported(&declaring.class.name).is_some() {
+            return Some(self.flow(declaring, method));
+        }
+        self.flow_by_key(&key(&declaring.class.name, &def.name, &def.desc))
+    }
+
     /// The methods a rule starts from: those of the module's own named classes that a person wrote.
     pub fn entries(&self) -> Vec<Rc<MethodFlow>> {
         let mut found = Vec::new();
@@ -131,6 +141,25 @@ impl Program {
             found.extend(with_code.map(|(at, _)| self.flow(node, at)));
         }
         found
+    }
+
+    /// The methods with code that this view summarises itself, in the order of `all`: those of every class but the
+    /// dependency classes whose summaries come from the module that compiled them.
+    pub fn summarised(&self) -> Vec<Rc<MethodFlow>> {
+        let mut found = Vec::new();
+        for node in self.index.project_classes() {
+            if self.index.imported(&node.class.name).is_some() {
+                continue;
+            }
+            let with_code = node.class.methods.iter().enumerate().filter(|(_, method)| has_code(method));
+            found.extend(with_code.map(|(at, _)| self.flow(node, at)));
+        }
+        found
+    }
+
+    /// Whether the method's class is summarised by the module that compiled it; no rule reports there.
+    pub fn imported(&self, flow: &MethodFlow) -> bool {
+        self.index.imported(flow.owner_name()).is_some()
     }
 
     /// Whether a project class is anonymous: its own entry of the `InnerClasses` attribute has no name.

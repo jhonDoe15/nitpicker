@@ -50,7 +50,7 @@ impl QueryFilter<'_> {
 
     fn calls_of(&mut self, read: &Read, count: (usize, usize)) {
         let declaring = read.declaring.as_deref().unwrap_or("");
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             for index in 0..flow.len() {
                 let Some(call) = flow.call(index) else { continue };
                 if *call.name == *read.name

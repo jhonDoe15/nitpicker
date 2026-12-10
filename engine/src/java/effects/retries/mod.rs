@@ -47,7 +47,7 @@ fn name(flow: &MethodFlow, identity: &Identity, at: usize) -> String {
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let mut rule = StaleRetry { program, conflicts: Conflicts::new(program), summaries, report };
-    for flow in program.all() {
+    for flow in program.summarised() {
         if flow.external || !flow.analyzed() {
             continue;
         }
