@@ -8,11 +8,13 @@ import {
   engineFindings,
   engineTrace,
   fallbackLines,
+  OUTSIDE_PROJECT,
   parsedFiles,
   readEngineLines,
   readEngineLinesSync,
   traceArguments,
   traceLines,
+  typedFiles,
 } from './engine-rows.mts';
 import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
 
@@ -271,6 +273,33 @@ describe('tracing the files that fall back to ESLint', () => {
       'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
       'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
     ]);
+    expect(fallbackLines(findings, () => true)[1]).toBe(
+      'nitpicker: b.ts is not in the TypeScript project, so no rule that needs types runs on it\n',
+    );
+  });
+
+  it('counts a file outside the project as typed when it is answered there', () => {
+    const handedBack = {
+      file: 'd.ts',
+      rule: '!types',
+      line: 1,
+      column: 1,
+      message: 'the compiler gave up',
+    };
+
+    const files = ['a.ts', 'b.ts', 'c.ts', 'd.ts'];
+
+    expect(typedFiles(files, [...findings, handedBack], () => true)).toEqual(['b.ts', 'c.ts']);
+    expect(typedFiles(files, [...findings, handedBack], () => false)).toEqual(['c.ts']);
+  });
+
+  it('names a file outside the project in the words of the engine', () => {
+    const source = readFileSync(
+      new URL('../../engine/src/typescript/rules/mod.rs', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain(`"!types", "${OUTSIDE_PROJECT}"`);
   });
 
   it('gives the writer only when the trace variable is set', () => {
