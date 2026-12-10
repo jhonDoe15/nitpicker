@@ -29,6 +29,7 @@ export type MutationRun = {
   readonly mutants: readonly MutantOutcome[];
 };
 
+const SKIPPED = 'skipped';
 const MUTANTS_RULE = 'cargo-mutants-failed';
 const OUTPUT_FOLDER = 'mutants.out';
 const DIFF_FILE = 'mutants.diff';
@@ -77,7 +78,7 @@ function outcomeOf(entry: unknown): MutantOutcome | undefined {
 
 function baselineOf(baseline: unknown): MutationRun['baseline'] {
   if (baseline === undefined) {
-    return 'skipped';
+    return SKIPPED;
   }
   return fieldOf(baseline, 'summary') === 'Success' ? 'passed' : 'failed';
 }
@@ -118,18 +119,18 @@ function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: s
 export function runMutants(context: RustContext, workspace: CargoWorkspace): MutationRun {
   const diff = changeDiff(context, workspace);
   if (diff !== undefined && !RUST_FILE_HEADER.test(diff)) {
-    return { baseline: 'skipped', mutants: [] };
+    return { baseline: SKIPPED, mutants: [] };
   }
   const outcomes = path.join(context.targetDirectory, OUTPUT_FOLDER, 'outcomes.json');
   rmSync(path.dirname(outcomes), { recursive: true, force: true });
   const command = mutantsCommand(context, workspace, diff);
-  const result = execute(context, command, { ownTargetDirectory: true });
+  const result = execute(context, command, { targetDirectory: 'own' });
   const finished = result.error === undefined && FINISHED_STATUSES.has(result.status ?? -1);
   if (finished && existsSync(outcomes)) {
     return parseOutcomes(readFileSync(outcomes, 'utf8'));
   }
   if (finished && result.status === 0) {
-    return { baseline: 'skipped', mutants: [] };
+    return { baseline: SKIPPED, mutants: [] };
   }
   throw failure(context, { command, result, rule: MUTANTS_RULE });
 }

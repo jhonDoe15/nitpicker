@@ -63,7 +63,7 @@ describe('parseNextestJunit', () => {
         name: 'price::tests::takes_the_discount_off',
         binary: 'shop',
         outcome: 'passed',
-        seconds: 0.012,
+        seconds: expect.closeTo(0.012),
       },
       {
         name: 'price::tests::fails',

@@ -63,9 +63,13 @@ describe('runTests', () => {
 
     const run = runTests(context, workspaceOf(context));
 
-    expect(run).toMatchObject({ runner: 'cargo test', built: true, branchCoverage: false });
-    expect(run.tests).toEqual([{ name: 'tests::adds', outcome: 'passed' }]);
-    expect(run.coverage).toBe('{"data":[{"functions":[]}]}');
+    expect(run).toEqual({
+      runner: 'cargo test',
+      tests: [{ name: 'tests::adds', outcome: 'passed' }],
+      built: true,
+      branchCoverage: false,
+      coverage: '{"data":[{"functions":[]}]}',
+    });
     expect(calls.slice(2)).toEqual([
       'cargo llvm-cov test --no-report --workspace --no-fail-fast',
       `cargo llvm-cov report --json --output-path ${path.join(context.targetDirectory, 'coverage.json')}`,
@@ -85,7 +89,13 @@ describe('runTests', () => {
 
     const run = runTests(context, workspaceOf(context));
 
-    expect(run).toMatchObject({ runner: 'nextest', branchCoverage: true });
+    expect(run).toEqual({
+      runner: 'nextest',
+      tests: [],
+      built: true,
+      branchCoverage: true,
+      coverage: '{"data":[{"functions":[]}]}',
+    });
     expect(calls[2]).toBe(
       [
         'cargo llvm-cov nextest --no-report --workspace --branch --no-fail-fast --no-tests=pass',
@@ -102,7 +112,12 @@ describe('runTests', () => {
         : MISSING,
     );
 
-    expect(runTests(context, workspaceOf(context))).toMatchObject({ built: false, tests: [] });
+    expect(runTests(context, workspaceOf(context))).toEqual({
+      runner: 'cargo test',
+      tests: [],
+      built: false,
+      branchCoverage: false,
+    });
   });
 
   it('names the install command when cargo-llvm-cov is missing', () => {

@@ -52,7 +52,7 @@ function neutralMutants(roots: Roots, mutants: readonly (MutantOutcome & { statu
     }
     const original = originalText(roots, file, mutant);
     const base = `${mutant.function ?? ''}|${mutant.genre}|${original}→${mutant.replacement}`;
-    const group = `${mutant.status}\0${file}\0${base}`;
+    const group = JSON.stringify([mutant.status, file, base]);
     const occurrence = (counts.get(group) ?? 0) + 1;
     counts.set(group, occurrence);
     const text = roots.lineOf(file, mutant.line).trim();
@@ -115,13 +115,13 @@ export function mutationFindings(run: MutationRun, roots: Roots): FindingRow[] {
     return status === undefined ? [] : [{ ...mutant, status }];
   });
   return [
-    ...(mutantFindings(
+    ...mutantFindings(
       neutralMutants(
         roots,
         tested.filter(({ status }) => REPORTED.has(status)),
       ),
       { tool: RUST_MUTATION_ANALYZER_NAME },
-    ) as FindingRow[]),
-    ...(summaries(tested.map(({ status }) => status)) as FindingRow[]),
+    ),
+    ...summaries(tested.map(({ status }) => status)),
   ];
 }

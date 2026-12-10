@@ -31,8 +31,12 @@ describe('testFindings', () => {
 
     expect(finding?.rule).toBe('tests-failed');
     expect(finding?.classification).toBe('tool-error');
-    expect(finding?.message).toContain('src/price.rs:21');
-    expect(finding?.message).toContain('price::tests::fails: wrong price');
+    expect(finding?.message).toBe(
+      [
+        '1 test fails; the other checks ran, and coverage comes from the tests that ran. Fix the tests and rerun:',
+        '  src/price.rs:21 > price::tests::fails: wrong price',
+      ].join('\n'),
+    );
   });
 
   it('reports a run in which no test ran, unless the tests did not build', () => {

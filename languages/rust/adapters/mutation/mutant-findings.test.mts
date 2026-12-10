@@ -38,6 +38,11 @@ function outcomes(baseline: string, mutants: readonly object[]): string {
   return JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: baseline }, ...mutants] });
 }
 
+const SURVIVED_ADVICE = [
+  ' fails no test. Add an assertion that would.',
+  'If no input can tell the two apart, simplify the code so this mutant disappears.',
+].join(' ');
+
 describe('mutationFindings', () => {
   it('reports each mutant no test caught, and counts each outcome', () => {
     const run = parseOutcomes(
@@ -64,12 +69,10 @@ describe('mutationFindings', () => {
       ['mutation-summary', '.', undefined, 'descriptive'],
       ['mutation-summary', '.', undefined, 'descriptive'],
     ]);
-    expect(findings[0]?.message).toMatch(
-      /^Survived body of last at column 5: replacing this code with `Some\(0\)` fails no test/u,
-    );
-    expect(findings[1]?.message).toMatch(
-      /^Survived operator at column 10: replacing `&&` with `\|\|` fails no test/u,
-    );
+    expect(findings.slice(0, 2).map(({ message }) => message)).toEqual([
+      `Survived body of last at column 5: replacing this code with \`Some(0)\`${SURVIVED_ADVICE}`,
+      `Survived operator at column 10: replacing \`&&\` with \`||\`${SURVIVED_ADVICE}`,
+    ]);
   });
 
   it('notes that mutation testing skipped every mutant when the tests fail without one', () => {

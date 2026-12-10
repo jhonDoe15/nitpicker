@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 type DependencyLine = { readonly line: number; readonly crate: string };
 
@@ -10,11 +10,14 @@ const KEY_LINE =
 const PACKAGE_FIELD = /\bpackage\s*=\s*"(?<crate>[^"]+)"/u;
 const PACKAGE_LINE = /^\s*package\s*=\s*"(?<crate>[^"]+)"/u;
 const DOTTED_PACKAGE = /=\s*"(?<crate>[^"]+)"/u;
+const QUOTED_OR_PLAIN = /^(?:[^"'#]|"[^"]*"|'[^']*')*/u;
 const LOCK_NAME = /^name = "(?<name>[^"]+)"$/u;
 const LOCK_VERSION = /^version = "(?<version>[^"]+)"$/u;
 
 function textOfFile(file: string): string | undefined {
-  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  return statSync(file, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(file, 'utf8')
+    : undefined;
 }
 
 function unquoted(text: string): string {
@@ -22,16 +25,8 @@ function unquoted(text: string): string {
 }
 
 function withoutComment(line: string): string {
-  let quote: string | undefined;
-  for (const [index, character] of [...line].entries()) {
-    if (quote === undefined && character === '#') {
-      return line.slice(0, index);
-    }
-    if (character === '"' || character === "'") {
-      quote = quote === undefined ? character : quote === character ? undefined : quote;
-    }
-  }
-  return line;
+  const code = QUOTED_OR_PLAIN.exec(line)?.[0] ?? '';
+  return line.charAt(code.length) === '#' ? code : line;
 }
 
 type Header = { readonly name: string; readonly array: boolean };
@@ -75,6 +70,34 @@ function keyEntry(line: string, index: number): [string, DependencyLine] | undef
   ];
 }
 
+type ManifestScan = {
+  readonly lines: readonly string[];
+  readonly found: Map<string, DependencyLine>;
+  inTable: boolean;
+};
+
+function scanHeader(scan: ManifestScan, header: Header, index: number): void {
+  scan.inTable = !header.array && DEPENDENCY_TABLE.test(header.name);
+  const key = header.array ? undefined : DOTTED_DEPENDENCY.exec(header.name)?.groups?.['key'];
+  if (key !== undefined && !scan.found.has(key)) {
+    scan.found.set(key, { line: index + 1, crate: renamedCrate(scan.lines, index) ?? key });
+  }
+}
+
+function scanEntry(scan: ManifestScan, line: string, index: number): void {
+  const entry = scan.inTable ? keyEntry(line, index) : undefined;
+  if (entry === undefined) {
+    return;
+  }
+  const [key, declared] = entry;
+  const known = scan.found.get(key);
+  if (known === undefined) {
+    scan.found.set(key, declared);
+  } else if (declared.crate !== key) {
+    scan.found.set(key, { line: known.line, crate: declared.crate });
+  }
+}
+
 /**
  * The line of each dependency in a Cargo.toml, by the key it is declared under, in every
  * `dependencies`, `dev-dependencies` and `build-dependencies` table (target tables too). A renamed
@@ -82,31 +105,16 @@ function keyEntry(line: string, index: number): [string, DependencyLine] | undef
  */
 export function manifestDependencies(text: string): ReadonlyMap<string, DependencyLine> {
   const lines = text.split(/\r?\n/u).map(withoutComment);
-  const found = new Map<string, DependencyLine>();
-  let inTable = false;
+  const scan: ManifestScan = { lines, found: new Map(), inTable: false };
   for (const [index, line] of lines.entries()) {
     const header = headerOf(line);
-    if (header !== undefined) {
-      inTable = !header.array && DEPENDENCY_TABLE.test(header.name);
-      const key = header.array ? undefined : DOTTED_DEPENDENCY.exec(header.name)?.groups?.['key'];
-      if (key !== undefined && !found.has(key)) {
-        found.set(key, { line: index + 1, crate: renamedCrate(lines, index) ?? key });
-      }
-      continue;
-    }
-    const entry = inTable ? keyEntry(line, index) : undefined;
-    if (entry === undefined) {
-      continue;
-    }
-    const [key, declared] = entry;
-    const known = found.get(key);
-    if (known === undefined) {
-      found.set(key, declared);
-    } else if (declared.crate !== key) {
-      found.set(key, { line: known.line, crate: declared.crate });
+    if (header === undefined) {
+      scanEntry(scan, line, index);
+    } else {
+      scanHeader(scan, header, index);
     }
   }
-  return found;
+  return scan.found;
 }
 
 /** The dependencies of the Cargo.toml at `file`, or none when it is missing. */
@@ -114,21 +122,25 @@ export function readManifestDependencies(file: string): ReadonlyMap<string, Depe
   return manifestDependencies(textOfFile(file) ?? '');
 }
 
-/** The `name@version` of every package in a Cargo.lock, with the line of its `name`. */
-export function lockedPackages(text: string | undefined): ReadonlyMap<string, number> {
-  const packages = new Map<string, number>();
+/** The line of the `name` of every package in a Cargo.lock, by crate name, then by version. */
+export function lockedPackages(
+  text: string | undefined,
+): ReadonlyMap<string, ReadonlyMap<string, number>> {
+  const packages = new Map<string, Map<string, number>>();
   const lines = (text ?? '').split(/\r?\n/u);
   for (const [index, line] of lines.entries()) {
     const name = LOCK_NAME.exec(line)?.groups?.['name'];
     const version = LOCK_VERSION.exec(lines[index + 1] ?? '')?.groups?.['version'];
     if (name !== undefined && version !== undefined) {
-      packages.set(`${name}@${version}`, index + 1);
+      packages.set(name, (packages.get(name) ?? new Map<string, number>()).set(version, index + 1));
     }
   }
   return packages;
 }
 
 /** The packages of the Cargo.lock at `file`, or none when it is missing. */
-export function readLockedPackages(file: string | undefined): ReadonlyMap<string, number> {
+export function readLockedPackages(
+  file: string | undefined,
+): ReadonlyMap<string, ReadonlyMap<string, number>> {
   return lockedPackages(file === undefined ? undefined : textOfFile(file));
 }

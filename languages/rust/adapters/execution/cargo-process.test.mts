@@ -77,7 +77,7 @@ describe('execute', () => {
       environment: { CARGO_TARGET_DIR: '/project/target', PATH: '/bin' },
     };
 
-    execute(context, ['cargo', 'mutants'], { ownTargetDirectory: true });
+    execute(context, ['cargo', 'mutants'], { targetDirectory: 'own' });
 
     expect(calls).toEqual([{ PATH: '/bin', CARGO_TERM_COLOR: 'never', RUST_BACKTRACE: '0' }]);
   });
