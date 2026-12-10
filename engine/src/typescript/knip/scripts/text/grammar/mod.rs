@@ -1,34 +1,41 @@
 //! How unbash groups the words of `shell` into commands, and the order knip's `walkCommands` visits them in: lists
-//! joined by `&&`, `||`, `|`, `;` and line breaks, pipelines negated with `!`, `if`/`elif`/`else`, `for`, `while`
+//! joined by `&&`, `||`, `|`, `;`, `&` and line breaks, pipelines negated with `!`, `if`/`elif`/`else`, `for`, `while`
 //! and `until` blocks (condition, then body; a `for` word list is not walked), `[[ … ]]` tests and `case` blocks (no
-//! commands walked), each block with trailing file redirections, nested at most 64 deep, and `( … )` subshells and
-//! `{ …; }` groups (body in order). Every other compound command, function definition, empty block, or reserved word out of place is
-//! refused.
+//! commands walked), each block with trailing file redirections, nested at most 64 deep, `( … )` subshells and
+//! `{ …; }` groups (body in order), and function definitions (see `function`). Every other compound command, empty
+//! block, or reserved word out of place is refused.
 use super::shell::{Command, Token, is_name, simple_command, tokens};
 
-/// The commands of `script` in the order knip walks them, or `None` when the script is outside the supported syntax.
-pub fn parse(script: &str) -> Option<Vec<Command>> {
-    let tokens = tokens(script)?;
-    let mut parser = Parser { tokens: &tokens, at: 0, commands: Vec::new(), depth: 0 };
-    parser.list(&[])?;
-    (parser.at == tokens.len()).then_some(parser.commands)
+mod clauses;
+mod function;
+
+/// What knip reads of a script: its commands in walk order and the names (as written) of the functions defined by
+/// whole top-level statements.
+pub struct Script {
+    pub commands: Vec<Command>,
+    pub functions: Vec<String>,
 }
 
-const UNARY_TESTS: [&str; 26] = [
-    "-a", "-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-p", "-r", "-s", "-t", "-u", "-v", "-w", "-x", "-z", "-n",
-    "-o", "-N", "-S", "-L", "-G", "-O", "-R",
-];
+/// The commands and function names of `script`, or `None` when the script is outside the supported syntax.
+pub fn parse(script: &str) -> Option<Script> {
+    let tokens = tokens(script)?;
+    let mut parser =
+        Parser { tokens: &tokens, at: 0, commands: Vec::new(), depth: 0, functions: Vec::new(), defined: None };
+    parser.list(&[])?;
+    (parser.at == tokens.len()).then_some(Script { commands: parser.commands, functions: parser.functions })
+}
 
 /// Far below unbash's nesting limit (256), past which its tree is no longer a plain walk.
 const MAX_DEPTH: usize = 64;
-
-const BINARY_TESTS: [&str; 12] = ["==", "!=", "=", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef"];
 
 struct Parser<'a> {
     tokens: &'a [Token],
     at: usize,
     commands: Vec<Command>,
     depth: usize,
+    functions: Vec<String>,
+    /// The last function definition read: its first token, the token after it, and its name.
+    defined: Option<(usize, usize, String)>,
 }
 
 impl Parser<'_> {
@@ -64,14 +71,20 @@ impl Parser<'_> {
             if self.at == self.tokens.len() || self.at_terminator(terminators) {
                 break;
             }
+            let start = self.at;
             self.and_or()?;
+            if let Some((from, to, name)) = self.defined.take() {
+                if terminators.is_empty() && from == start && to == self.at {
+                    self.functions.push(name);
+                }
+            }
             count += 1;
             match self.peek_operator() {
                 Some(";;" | ";&" | ";;&") if terminators.contains(&"esac") => break,
-                Some(";") => {
+                Some(";" | "&") => {
                     self.at += 1;
-                    if self.peek_operator().is_some_and(|operator| operator != "\n") && !self.at_terminator(terminators)
-                    {
+                    let next = self.peek_operator().filter(|operator| !matches!(*operator, "\n" | "("));
+                    if next.is_some() && !self.at_terminator(terminators) {
                         return None;
                     }
                 }
@@ -116,14 +129,16 @@ impl Parser<'_> {
     }
 
     fn command(&mut self) -> Option<()> {
-        if matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "case" | "[[" | "{"))
+        let function = self.peek_word() == Some("function") || self.function_parens();
+        if function
+            || matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "case" | "[[" | "{"))
             || self.peek_operator() == Some("(")
         {
             if self.depth == MAX_DEPTH {
                 return None;
             }
             self.depth += 1;
-            let compound = self.compound();
+            let compound = if function { self.function() } else { self.compound() };
             self.depth -= 1;
             return compound;
         }
@@ -185,42 +200,6 @@ impl Parser<'_> {
         self.body()
     }
 
-    /// `case word in (pattern | pattern) list ;; … esac`, items ended by `;;`, `;&` or `;;&` (the last one may end
-    /// at `esac`); knip walks none of it, so the commands are read and dropped.
-    fn case_clause(&mut self) -> Option<()> {
-        let walked = self.commands.len();
-        self.at += 1;
-        self.peek_word()?;
-        self.at += 1;
-        self.skip_newlines();
-        self.expect("in")?;
-        loop {
-            self.skip_newlines();
-            if self.expect("esac").is_some() {
-                break;
-            }
-            if self.peek_operator() == Some("(") {
-                self.at += 1;
-            }
-            loop {
-                self.peek_word()?;
-                self.at += 1;
-                match self.peek_operator()? {
-                    "|" => self.at += 1,
-                    ")" => break,
-                    _ => return None,
-                }
-            }
-            self.at += 1;
-            self.list(&["esac"])?;
-            if matches!(self.peek_operator(), Some(";;" | ";&" | ";;&")) {
-                self.at += 1;
-            }
-        }
-        self.commands.truncate(walked);
-        Some(())
-    }
-
     fn while_clause(&mut self) -> Option<()> {
         self.at += 1;
         self.list(&["do"])?;
@@ -243,34 +222,5 @@ impl Parser<'_> {
         self.expect("do")?;
         self.list(&["done"])?;
         self.expect("done")
-    }
-
-    /// `[[ … ]]`: `||` of `&&` of `!`-negated primaries (`-op word`, `word op word`, `word`) and nothing else; `=~`,
-    /// groups and words that unbash could read as part of the expression syntax are refused.
-    fn test(&mut self) -> Option<()> {
-        self.at += 1;
-        loop {
-            while self.peek_word() == Some("!") {
-                self.at += 1;
-            }
-            let first = self.operand()?;
-            if UNARY_TESTS.contains(&first) {
-                self.operand()?;
-            } else if self.peek_word().is_some_and(|word| BINARY_TESTS.contains(&word)) {
-                self.at += 1;
-                self.operand()?;
-            }
-            match self.peek_operator() {
-                Some("&&" | "||") => self.at += 1,
-                _ => return self.expect("]]"),
-            }
-        }
-    }
-
-    fn operand(&mut self) -> Option<&'static str> {
-        let word = self.peek_word().filter(|word| !matches!(*word, "!" | "[[" | "]]" | "=~"))?;
-        let unary = UNARY_TESTS.iter().find(|op| **op == word).copied().unwrap_or("");
-        self.at += 1;
-        Some(unary)
     }
 }
