@@ -52,7 +52,6 @@ describe('facts the engine rules get from the project', () => {
     writeFileSync(path.join(directory, 'package.json'), '{}');
 
     expect(settingsOf(rules, filename, directory)).toEqual([
-      'cognitive-complexity.max=15',
       'contract-infrastructure-type.feature=',
       'no-assertion-in-loop.assertion-function-names=[]',
       'no-check-then-write.orms=[]',
@@ -164,6 +163,9 @@ describe('facts the engine rules get from the project', () => {
       'effect-no-manual-tagged-construction.effect=false',
       'effect-no-service-constructor-imports.effect=false',
       'effect-prefer-match.effect=false',
+      'cognitive-complexity.max=15',
+      'no-magic-numbers.options={}',
+      'naming-convention.options=[]',
     ]);
   });
 

@@ -1,0 +1,524 @@
+[
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  13,
+  12,
+  "No magic number: 24. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  13,
+  14
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  26,
+  20,
+  "No magic number: 13. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  26,
+  22
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  48,
+  11,
+  "No magic number: 51. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  48,
+  13
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  50,
+  29,
+  "No magic number: 53. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  50,
+  31
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  54,
+  14,
+  "No magic number: 700. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  54,
+  17
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  57,
+  12,
+  "No magic number: 202. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  57,
+  15
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  61,
+  13,
+  "No magic number: 405. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  61,
+  16
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  69,
+  20,
+  "No magic number: 423. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  69,
+  23
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  7,
+  18,
+  "No magic number: 1.5. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  7,
+  21
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  7,
+  31,
+  "No magic number: 18. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  7,
+  33
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  71,
+  12,
+  "No magic number: 425.5. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  71,
+  17
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  72,
+  4,
+  "No magic number: 1.23456. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  72,
+  11
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  75,
+  20,
+  "No magic number: -404. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  75,
+  24
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  82,
+  53,
+  "No magic number: 65. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  82,
+  55
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  83,
+  22,
+  "No magic number: 67. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  83,
+  24
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  83,
+  31,
+  "No magic number: 68. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  83,
+  33
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  86,
+  22,
+  "No magic number: 72. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  86,
+  24
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  88,
+  16,
+  "No magic number: 73. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  88,
+  18
+ ],
+ [
+  "magic-numbers.ts",
+  "nitpicker/no-magic-numbers",
+  9,
+  22,
+  "No magic number: 19. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+  9,
+  24
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  11,
+  5,
+  "Variable name `snake_case_name` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  11,
+  20
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  16,
+  36,
+  "Variable name `renamed_value` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  16,
+  49
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  16,
+  51,
+  "Variable name `withDefault_x` must match one of the following formats: camelCase, PascalCase, UPPER_CASE, snake_case",
+  16,
+  64
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  17,
+  23,
+  "Variable name `Rest_items` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  17,
+  33
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  17,
+  8,
+  "Variable name `first_item` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  17,
+  18
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  18,
+  14,
+  "Variable name `exported_value` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  18,
+  28
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  19,
+  7,
+  "Variable name `later_exported` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  19,
+  21
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  21,
+  23,
+  "Function name `fetch_data` must match one of the following formats: camelCase, PascalCase",
+  21,
+  33
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  23,
+  17,
+  "Function name `POST_extra` must match one of the following formats: camelCase, PascalCase",
+  23,
+  27
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  24,
+  10,
+  "Function name `Helper_function` must match one of the following formats: camelCase, PascalCase",
+  24,
+  25
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  24,
+  100,
+  "Parameter name `rest_args` must match one of the following formats: camelCase",
+  24,
+  109
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  24,
+  26,
+  "Parameter name `param_one` must match one of the following formats: camelCase",
+  24,
+  43
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  24,
+  81,
+  "Parameter name `this_value` must match one of the following formats: camelCase",
+  24,
+  91
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  25,
+  22,
+  "Parameter name `Arrow_param` must match one of the following formats: camelCase",
+  25,
+  41
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  26,
+  35,
+  "Function name `Inner_name` must match one of the following formats: camelCase, PascalCase",
+  26,
+  45
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  26,
+  7,
+  "Variable name `named_expression` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  26,
+  23
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  28,
+  16,
+  "Class name `bad_class` must match one of the following formats: PascalCase",
+  28,
+  25
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  28,
+  26,
+  "Type Parameter name `t_param` must match one of the following formats: PascalCase",
+  28,
+  33
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  45,
+  15,
+  "Parameter name `Param_x` must match one of the following formats: camelCase",
+  45,
+  30
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  48,
+  11,
+  "Interface name `Generic_interface` must match one of the following formats: PascalCase",
+  48,
+  28
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  48,
+  29,
+  "Type Parameter name `in_param` must match one of the following formats: PascalCase",
+  48,
+  37
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  49,
+  6,
+  "Type Alias name `bad_alias` must match one of the following formats: PascalCase",
+  49,
+  15
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  50,
+  13,
+  "Type Alias name `Exported_alias` must match one of the following formats: PascalCase",
+  50,
+  27
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  51,
+  6,
+  "Enum name `bad_enum` must match one of the following formats: PascalCase",
+  51,
+  14
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  53,
+  7,
+  "Variable name `object_literal` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  53,
+  21
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  67,
+  74,
+  "Parameter name `PlainParam` must match one of the following formats: camelCase",
+  67,
+  92
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  69,
+  9,
+  "Variable name `module_value` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  69,
+  29
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  72,
+  18,
+  "Function name `declared_fn` must match one of the following formats: camelCase, PascalCase",
+  72,
+  29
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  72,
+  30,
+  "Parameter name `Declared_param` must match one of the following formats: camelCase",
+  72,
+  52
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  73,
+  38,
+  "Variable name `inner_const` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  73,
+  49
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  74,
+  10,
+  "Variable name `loop_index` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  74,
+  20
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  75,
+  10,
+  "Variable name `var_index` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  75,
+  19
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  76,
+  19,
+  "Variable name `block_value` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  76,
+  30
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  78,
+  31,
+  "Parameter name `decorated_param` must match one of the following formats: camelCase",
+  78,
+  54
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  78,
+  79,
+  "Parameter name `other_param` must match one of the following formats: camelCase",
+  78,
+  99
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  82,
+  86,
+  "Parameter name `Qux` must match one of the following formats: camelCase",
+  82,
+  102
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  83,
+  5,
+  "Variable name `type_exported` must match one of the following formats: camelCase, UPPER_CASE, PascalCase",
+  83,
+  18
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  84,
+  10,
+  "Function name `Type_exported_fn` must match one of the following formats: camelCase, PascalCase",
+  84,
+  26
+ ],
+ [
+  "naming-convention.ts",
+  "nitpicker/naming-convention",
+  87,
+  28,
+  "Type Alias name `z` must match one of the following formats: PascalCase",
+  87,
+  29
+ ]
+]
