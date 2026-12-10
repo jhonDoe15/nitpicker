@@ -9,7 +9,7 @@ import {
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
-import { SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { detectorsLeft, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
 import { DROPPED_DETECTORS } from './spotbugs-dropped.mts';
@@ -156,6 +156,12 @@ describe('the detectors SpotBugs leaves out', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('leaves SpotBugs the detectors the ledger lists, in plan order', () => {
+    const ledger = readFileSync(new URL('spotbugs-left.json', import.meta.url), 'utf8');
+
+    expect(detectorsLeft(ON_ENGINE, {})).toStrictEqual(JSON.parse(ledger));
   });
 
   it('keeps every dropped detector in the default plan', () => {
