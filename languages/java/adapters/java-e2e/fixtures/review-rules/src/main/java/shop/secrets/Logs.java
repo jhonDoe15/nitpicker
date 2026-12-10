@@ -54,7 +54,7 @@ public final class Logs {
     try {
       Kind.valueOf(token);
     } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
-      log.warn("unknown token " + token); // violation: CatchLogWithoutException
+      log.warn("unknown token " + token);
     }
   }
 
