@@ -1816,6 +1816,7 @@ impl<'a> Resolver<'a> {
             }
         };
         let mut inferred = HashMap::new();
+        let mut open = HashMap::new();
         if let Some(list) = call.field("type_arguments") {
             let given = crate::engine::source::named_children(list);
             for (name, written) in method.type_parameters.iter().zip(given) {
@@ -1853,7 +1854,14 @@ impl<'a> Resolver<'a> {
                 (Type::Array(element), kind) if method.varargs && position + 1 == arguments.len() && !matches!(kind, Type::Array(_)) => element,
                 (other, _) => other,
             };
-            self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut inferred);
+            if argument.kind() == "object_creation_expression" && crate::java::javac::classes::diamond(self.file, argument) {
+                self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut open);
+            } else {
+                self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut inferred);
+            }
+        }
+        for (name, kind) in open {
+            inferred.entry(name).or_insert(kind);
         }
         for (position, argument) in arguments.iter().enumerate() {
             let argument = unwrap(*argument);
