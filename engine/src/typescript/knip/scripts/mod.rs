@@ -9,6 +9,8 @@ mod table;
 mod text;
 
 #[cfg(test)]
+mod syntax_tests;
+#[cfg(test)]
 mod tests;
 
 pub use command::Inputs;
