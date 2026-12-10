@@ -154,6 +154,7 @@ export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-compatibility-shim', { facts: jsdocFacts }],
   ['no-singular-and-plural-prop', {}],
   ['no-handwritten-boundary-guard', { facts: boundaryGuardFacts }],
+  ['no-unvalidated-schema-field', {}],
   ['no-module-level-mutable-state', { facts: compositionRootFacts }],
   ['no-repeated-string-literal', {}],
   ['no-undefined-only-env-check', { facts: compositionRootFacts }],

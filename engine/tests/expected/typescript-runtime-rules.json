@@ -1566,6 +1566,33 @@
   63
  ],
  [
+  "no-parse-held-across-project-read/09.ts",
+  "nitpicker/no-parse-held-across-project-read",
+  1,
+  51,
+  "This per-file parse is still reachable while the same file list is read or parsed again below, and the second read does not use it, so the two peaks add up. Move the parse and the facts taken from it into their own function and run the second read after it returns.",
+  1,
+  132
+ ],
+ [
+  "no-parse-held-across-project-read/10.ts",
+  "nitpicker/no-parse-held-across-project-read",
+  1,
+  34,
+  "This per-file parse is still reachable while the same file list is read or parsed again below, and the second read does not use it, so the two peaks add up. Move the parse and the facts taken from it into their own function and run the second read after it returns.",
+  1,
+  102
+ ],
+ [
+  "no-parse-held-across-project-read/11.ts",
+  "nitpicker/no-parse-held-across-project-read",
+  1,
+  30,
+  "This per-file parse is still reachable while the same file list is read or parsed again below, and the second read does not use it, so the two peaks add up. Move the parse and the facts taken from it into their own function and run the second read after it returns.",
+  1,
+  78
+ ],
+ [
   "no-per-call-debounce/21-observer.ts",
   "nitpicker/no-per-call-debounce",
   2,
@@ -3886,6 +3913,87 @@
   "Math.delete(key) runs later, in a teardown of the call that did Math.set(key, value), without checking that the entry is still value. If a newer registration took the same key in between, this teardown removes it. Check first: `if (Math.get(key) === value) { Math.delete(key); }`. An exception fits only when the key can never be registered twice.",
   1,
   79
+ ],
+ [
+  "no-unreleased-solver/17.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  44,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  59
+ ],
+ [
+  "no-unreleased-solver/18.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  72,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  87
+ ],
+ [
+  "no-unreleased-solver/19.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  56,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  73
+ ],
+ [
+  "no-unreleased-solver/20.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  71,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  90
+ ],
+ [
+  "no-unreleased-solver/21.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  50,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  65
+ ],
+ [
+  "no-unreleased-solver/22.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  69,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  84
+ ],
+ [
+  "no-unreleased-solver/23.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  72,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  87
+ ],
+ [
+  "no-unreleased-solver/24.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  44,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  59
+ ],
+ [
+  "no-unreleased-solver/25.ts",
+  "nitpicker/no-unreleased-solver",
+  5,
+  18,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  5,
+  33
  ],
  [
   "no-use-after-await-when-disposed/18.ts",
