@@ -86,6 +86,17 @@ impl<'c, 'a> Finder<'c, 'a> {
         while let Some(at) = current {
             match at.kind() {
                 "compact_constructor_declaration" | "class_declaration" | "interface_declaration" | "enum_declaration" => return None,
+                // A parameter of the same name hides the component.
+                "constructor_declaration" | "method_declaration" | "lambda_expression"
+                    if at.child_by_field_name("parameters").is_some_and(|listed| {
+                        children(listed).into_iter().any(|part| {
+                            part.kind() == "identifier" && self.context.text(part) == name
+                                || part.child_by_field_name("name").is_some_and(|written| self.context.text(written) == name)
+                        })
+                    }) =>
+                {
+                    return None;
+                }
                 "record_declaration" => {
                     let listed = children(at.child_by_field_name("parameters")?);
                     return listed.into_iter().find(|part| part.child_by_field_name("name").is_some_and(|written| self.context.text(written) == name));

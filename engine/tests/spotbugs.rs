@@ -116,10 +116,13 @@ fn findings_name_the_place_spotbugs_sarif_names() {
 }
 
 /// For a lock or a null dereference, SpotBugs' SARIF names a field under the class of the method that reads it;
-/// nitpicker writes it so from the method the finding lists last.
+/// nitpicker writes it so from the method the finding lists last (first for the non-virtual call, which lists the
+/// calling method first).
 fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
-    let (Some(field), Some(method)) = (place.strip_prefix("member:"), listed.last()) else { return place.to_string() };
-    if !rule.starts_with("JLM_JSR166_") && rule != "NP_ALWAYS_NULL" && rule != "NP_NULL_ON_SOME_PATH" && rule != "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE" {
+    let reader = if rule == "NP_NULL_PARAM_DEREF_NONVIRTUAL" { listed.first() } else { listed.last() };
+    let (Some(field), Some(method)) = (place.strip_prefix("member:"), reader) else { return place.to_string() };
+    let null = ["NP_ALWAYS_NULL", "NP_NULL_ON_SOME_PATH", "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"].contains(&rule) || rule.starts_with("NP_NULL_PARAM_DEREF");
+    if !rule.starts_with("JLM_JSR166_") && !null {
         return place.to_string();
     }
     let signature = method.split('(').next().unwrap_or_default();
@@ -152,6 +155,9 @@ const ARGUED: &[&str] = &[
     "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE",
     "NP_NULL_ON_SOME_PATH",
     "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    "NP_NULL_PARAM_DEREF",
+    "NP_NULL_PARAM_DEREF_NONVIRTUAL",
+    "NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS",
     "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
     "NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION",
     "NP_METHOD_RETURN_RELAXING_ANNOTATION",

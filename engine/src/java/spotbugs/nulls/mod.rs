@@ -10,7 +10,7 @@
 //!   dereferences only what it throws) count as ways that do not dereference, exceptions thrown by calls do not
 //!   count as ways at all, and nothing that may be null crosses into an exception handler.
 //! - A method of the same file that dereferences a parameter whichever way it goes dereferences what it is handed.
-//!   Methods with a variable number of parameters and calls more than twelve deep are not followed.
+//!   The array of a method with a variable number of parameters and calls more than twelve deep are not followed.
 //! - A test of the value (`== null`, `!= null`, `Objects.isNull`, `Objects.nonNull`, `instanceof`) and
 //!   `Objects.requireNonNull` end the report. A comparison with `null` that is only turned into a boolean is not
 //!   a test, and neither is a test of a `volatile` field.
@@ -22,12 +22,14 @@
 //! - In a lambda body only the redundant tests and reads of known nulls are reported; an anonymous class inside one
 //!   is looked at as any class.
 //! - A `switch` statement of the old form without `default`: the way past every case counts as not taken.
+mod checked;
 mod copies;
 mod effects;
 mod elsewhere;
 mod ends;
 mod forget;
 mod forward;
+mod handed;
 mod jdk;
 mod marks;
 mod must;
@@ -179,6 +181,16 @@ impl<'a> Labels<'_, 'a> {
                 })
                 .into_iter()
                 .collect(),
+            // The arguments of an enum constant are worked out in the static initializer.
+            "enum_constant" if member.child_by_field_name("arguments").is_some() => vec![MemberUnit {
+                body: member,
+                parameters: None,
+                label: self.fixed(),
+                initializer: Some(Initializer {
+                    fixed: true,
+                    assigned: None,
+                }),
+            }],
             "block" => vec![MemberUnit {
                 body: member,
                 parameters: None,
@@ -232,6 +244,7 @@ impl<'a> Labels<'_, 'a> {
 fn line(context: &Context, site: &Site) -> usize {
     let of = strip(site.of);
     match site.how {
+        How::Parameter if site.at.kind() == "object_creation_expression" => super::compare::lines::line(context, site.at),
         How::Call | How::Parameter | How::Return => context.line(site.at),
         How::Other if of.kind() == "method_invocation" => {
             context.line(of.child_by_field_name("name").unwrap_or(of))
@@ -245,6 +258,7 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
     for site in &flow.sites {
         grouped.entry(site.origin).or_default().push(site);
     }
+    let checks = std::cell::OnceCell::new();
     let mut returned = std::collections::HashSet::new();
     let mut dereferenced = std::collections::HashSet::new();
     for (origin, mut sites) in grouped {
@@ -298,8 +312,10 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
         }
         // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
         // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
-        // split is NP_GUARANTEED_DEREF, which is not reported here.
-        if first.tag != NULL && sites.len() > 1 {
+        // split is NP_GUARANTEED_DEREF, which is not reported here. Nothing that only may be null is reported when a
+        // check call starts after the place it came from.
+        let checked = || checks.get_or_init(|| checked::Checks::of(context, unit.body)).after(origin.node, unit.body);
+        if first.tag != NULL && (sites.len() > 1 || checked()) {
             continue;
         }
         if first.how == How::Parameter {
@@ -307,16 +323,7 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             if first.tag == NULL && unit.marked_arguments.contains(&first.of.id()) {
                 continue;
             }
-            if let Some((certain, callee)) = unit.parameter_calls.get(&first.at.id()) {
-                let (pattern, message) = if first.tag != NULL {
-                    (PARAMETER, format!("Null passed for non-null parameter of {callee} in {label}"))
-                } else if *certain == NONVIRTUAL {
-                    (NONVIRTUAL, format!("Non-virtual method call in {label} passes null for non-null parameter of {callee}"))
-                } else {
-                    (ALL_TARGETS, format!("Null passed for non-null parameter of {callee} in {label}"))
-                };
-                context.report(pattern, first.at, at, message);
-            }
+            handed::report(context, unit, flow, first, label, at);
             continue;
         }
         let name = shown(unit, origin, first);

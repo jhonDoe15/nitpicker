@@ -1,7 +1,9 @@
-//! What SpotBugs knows about the methods of the JDK's `java.base` without reading them: which results may be null
+//! What SpotBugs knows about the methods of the JDK without reading them: which results may be null
 //! which are never null, and which parameters are dereferenced. The table was measured by calling every public method of `java.base`
 //! in test code under SpotBugs 4.9.8, once with its result dereferenced and once per parameter with a value that
-//! may be null; it lists the calls SpotBugs reported. A call is looked up by the class it is made on, then by the
+//! may be null; it lists the calls SpotBugs reported. Dereferenced parameters were measured the same way for the
+//! concrete classes of `java.sql`, `java.naming`, `java.logging`, `java.xml`, `java.net.http`, `java.management`
+//! and `java.security.jgss`. A call is looked up by the class it is made on, then by the
 //! classes and interfaces above it.
 use crate::java::types::expr::Call;
 use crate::java::types::index::TypeIndex;
@@ -52,9 +54,16 @@ fn owners(index: &TypeIndex, call: &Call) -> Vec<String> {
 }
 
 fn found<T: Copy>(index: &TypeIndex, call: &Call, table: &HashMap<(&'static str, &'static str, &'static str), T>) -> Option<T> {
+    found_on(index, call, table).map(|(_, found)| found)
+}
+
+fn found_on<T: Copy>(index: &TypeIndex, call: &Call, table: &HashMap<(&'static str, &'static str, &'static str), T>) -> Option<(String, T)> {
     let parameters = call.method.parameters.iter().map(written).collect::<Vec<_>>().join(",");
     let name = call.method.name.as_str();
-    owners(index, call).iter().find_map(|owner| table.get(&(owner.as_str(), name, parameters.as_str())).copied())
+    owners(index, call).into_iter().find_map(|owner| {
+        let found = *table.get(&(owner.as_str(), name, parameters.as_str()))?;
+        Some((owner, found))
+    })
 }
 
 /// Whether SpotBugs takes the result of a JDK method as possibly null.
@@ -76,4 +85,9 @@ pub fn never_null(index: &TypeIndex, call: &Call) -> bool {
 /// A bit per parameter of a JDK method that SpotBugs takes as dereferenced.
 pub fn dereferenced(index: &TypeIndex, call: &Call) -> u64 {
     found(index, call, &TABLE.dereferences).unwrap_or(0)
+}
+
+/// The class whose row says which parameters of a JDK method are dereferenced.
+pub fn dereferenced_on(index: &TypeIndex, call: &Call) -> Option<String> {
+    found_on(index, call, &TABLE.dereferences).map(|(owner, _)| owner)
 }
