@@ -104,3 +104,36 @@ pub fn greet() {
     println!("hello");
 }
 `;
+
+export const FAILING_PRICE = PRICE.replace(
+  'assert_eq!(discounted(1000, 10), 900);',
+  'assert_eq!(discounted(1000, 10), 901);',
+);
+
+export const UNTESTED_ROUNDING = `/// The price rounded down to whole units of 100 cents.
+#[must_use]
+pub fn whole(cents: u64) -> u64 {
+    cents / 100 * 100
+}
+`;
+
+export const WEAKLY_TESTED_AGE = `/// Whether a buyer of this age may buy without a guardian.
+#[must_use]
+pub fn is_adult(age: u8) -> bool {
+    age >= 18
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_adult;
+
+    #[test]
+    fn grown_ups_are_adults() {
+        assert!(is_adult(40));
+    }
+}
+`;
+
+export const MANIFEST_WITH_RISKY_DEPENDENCIES = `${MANIFEST}time = "=0.1.40"
+itoa = { git = "https://github.com/dtolnay/itoa", tag = "1.0.11" }
+`;

@@ -1,4 +1,5 @@
 import { clippyGroupOf } from './clippy-lints.mts';
+import { CARGO_DENY_TOOL } from './rust-config.mts';
 
 type Labels = readonly string[];
 
@@ -36,7 +37,20 @@ const RUSTC_LINTS: ReadonlyMap<string, Labels> = new Map([
   ['dead_code', SIMPLIFICATION],
 ]);
 
-/** Labels of a clippy or rustc lint finding, by the lint and else by its clippy group. */
+const CARGO_DENY_CODES: ReadonlyMap<string, Labels> = new Map([
+  ['vulnerability', ['security']],
+  ['unsound', BUG],
+  ['unmaintained', RELIABILITY],
+  ['notice', RELIABILITY],
+  ['yanked', RELIABILITY],
+  ['source-not-allowed', ['security']],
+  ['duplicate', MAINTAINABILITY],
+]);
+
+/**
+ * Labels of a clippy or rustc lint finding, by the lint and else by its clippy group, and of a
+ * cargo-deny finding by its code (license and ban codes are maintainability).
+ */
 export function rustLabels(tool: string, rule: string): Labels | undefined {
   if (tool === 'clippy') {
     return (
@@ -45,6 +59,9 @@ export function rustLabels(tool: string, rule: string): Labels | undefined {
   }
   if (tool === 'rustc') {
     return RUSTC_LINTS.get(rule) ?? MAINTAINABILITY;
+  }
+  if (tool === CARGO_DENY_TOOL) {
+    return CARGO_DENY_CODES.get(rule) ?? MAINTAINABILITY;
   }
   return undefined;
 }

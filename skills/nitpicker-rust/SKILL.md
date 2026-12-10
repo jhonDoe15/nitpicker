@@ -30,13 +30,17 @@ finding, add `--label <label>` (repeatable; `performance`, `bug`, `simplificatio
 report it and lists only those findings. A focused run is never a pass either: the summary says
 `Only findings labeled ...`; finish without `--label`.
 
-1. Run the project's tests: `cargo test --workspace`. The gate does not run them yet.
+1. Run the project's tests first (`cargo nextest run --workspace` when cargo-nextest is installed,
+   else `cargo test --workspace`): the gate runs them too, under coverage, and a failing test fails
+   the gate.
 2. When the change is complete, run `npx nitpicker --fix` as a background command you wait on,
    without a pipe: you need its exit code. Wait for it: do not start a second run or kill it. It
    first formats the changed `.rs` files with rustfmt and the project's `rustfmt.toml`, and lists
    the rewritten ones under "Fixed files:". Then it runs `cargo fmt --check`, one `cargo clippy`
-   build with the preset's lint set and its own file limits on the merge base and on head with the
-   toolchain on the `PATH`. It takes minutes and prints a progress line for each slow analyzer.
+   build with the preset's lint set, its own file limits, the tests under `cargo llvm-cov`,
+   `cargo deny check` and `cargo machete` on the merge base and on head, and `cargo mutants` on the
+   lines you changed, with the toolchain on the `PATH`. It takes minutes and prints a progress line
+   for each slow analyzer.
 3. Act on the exit code:
    - 0: done, unless you narrowed the run with `--analyzer` or `--label`: the summary then says
      `Ran only: ...`, `Only findings labeled ...` or names the skipped checks, and you run the gate
@@ -45,9 +49,10 @@ report it and lists only those findings. A focused run is never a pass either: t
      `<tool>/<rule> <path>:<line>`) and any tool error listed below them. Re-read the files `--fix`
      changed before editing them. Then rerun.
    - 2: no new findings, but a tool failed. Fix the cause it names (usually `cargo metadata` failing
-     on a broken `Cargo.toml`, or clippy or rustfmt missing (`rustup component add clippy rustfmt`))
-     and rerun. Exit 2 is never a pass. If it says another run is in progress, wait for that run;
-     never kill it. When the message links to
+     on a broken `Cargo.toml`, clippy or rustfmt missing (`rustup component add clippy rustfmt`), or
+     a cargo tool missing, whose install command the message names, such as
+     `cargo install cargo-llvm-cov --locked`) and rerun. Exit 2 is never a pass. If it says another
+     run is in progress, wait for that run; never kill it. When the message links to
      [troubleshooting](https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md),
      the fix is there.
 
@@ -89,3 +94,10 @@ To learn why a rule is on and what form it allows before you write or change cod
   characters a line, 6 `.rs` files directly in a folder. Split a long file into a module folder.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
   build.
+- Test what you change: a function no test runs, or a line of it no test reaches, is a
+  `coverage/changed-branch-coverage` finding, and a mutant of a changed line that no test catches
+  (a body replaced by a default value, an operator swapped) is `mutation/mutant-survived`. Assert on
+  the values your code returns, not only that it runs.
+- Dependencies: a new crate with a RustSec advisory, a yanked version, a git source, or a second
+  version of a crate already in the tree fails (`cargo-deny/<code>`), and so does a dependency no
+  code uses (`dependencies/unused-dependency`). Add only crates the code uses, from crates.io.

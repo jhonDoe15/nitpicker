@@ -22,6 +22,11 @@ import { loadLanguages } from '../../../../core/languages/language-table.mts';
 await loadLanguages(['rust']);
 
 const rustE2eEnabled = process.env['NITPICKER_RUST_E2E'] === '1';
+const BASE_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
+
+function baseFindings(result: ReturnType<typeof gate>): string[] {
+  return newFindings(result).filter((finding) => BASE_CHECKS.test(finding));
+}
 
 describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
   let workspace: string;
@@ -68,7 +73,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
-    expect(newFindings(result)).toEqual([
+    expect(baseFindings(result)).toEqual([
       'clippy/unwrap_used src/lookup.rs',
       'rustfmt/format src/doubled.rs',
     ]);
@@ -78,7 +83,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
     const result = gate(crate, 'broken');
 
     expect(await result.exitCode).toBe(1);
-    expect(newFindings(result)).toEqual(['build/compile-error src/label.rs']);
+    expect(baseFindings(result)).toEqual(['build/compile-error src/label.rs']);
   });
 
   it("checks every member of a workspace and leaves a binary's own printing alone", async () => {
@@ -86,6 +91,6 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
-    expect(newFindings(result)).toEqual(['clippy/print_stdout crates/core/src/greet.rs']);
+    expect(baseFindings(result)).toEqual(['clippy/print_stdout crates/core/src/greet.rs']);
   });
 });

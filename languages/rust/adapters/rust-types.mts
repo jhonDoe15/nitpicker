@@ -69,6 +69,8 @@ export type RustContext = {
   readonly spawn?: Spawn | undefined;
   readonly timeoutMs: number;
   readonly targetDirectory: string;
+  readonly snapshot: string;
+  readonly baselineRoot?: string | undefined;
 };
 
 export type Diagnostic = {
