@@ -9,6 +9,10 @@ import {
 import { codeExtensionNames } from '../layout.mts';
 import { workspacePaths } from './workspace/entries.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
+import {
+  type EngineSiblingRequest,
+  engineSiblingFiles,
+} from './workspace/sibling-engine/sibling-engine.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import type { PackageEntry, PackagesInfo, ProgramLayout } from './workspace/workspace-types.mts';
 import {
@@ -160,6 +164,20 @@ function compilerOptions({
   };
 }
 
+function siblingFilesOf(request: EngineSiblingRequest): string[] {
+  const { projectRoot, roots, packages, excludedGlobs, options, environment } = request;
+  return (
+    engineSiblingFiles(request) ??
+    relevantSiblingFiles({
+      projectRoot,
+      files: codeFilesUnder(roots, { excludedGlobs }, projectRoot),
+      packages,
+      options,
+      environment,
+    })
+  );
+}
+
 export type ProgramRequest = {
   projectRoot: string;
   configPath: string;
@@ -196,20 +214,16 @@ export function projectProgramInputs({
   const siblings = packagesInfo.packages.filter(
     ({ dir }) => dir !== projectRoot && !projectRoot.startsWith(`${dir}${path.sep}`),
   );
-  const siblingFiles = codeFilesUnder(
-    siblings.map(({ dir }) => dir),
-    layout,
-    projectRoot,
-  );
   const rootNames = new Set([
     ...parsed.fileNames,
     ...rootConfigsAndScripts(projectRoot, layout),
-    ...relevantSiblingFiles({
+    ...siblingFilesOf({
       projectRoot,
-      files: siblingFiles,
+      roots: siblings.map(({ dir }) => dir),
       packages: packagesInfo.packages,
+      excludedGlobs: layout.excludedGlobs,
       options,
-      environment,
+      environment: environment ?? {},
     }),
   ]);
   return { parsed, options, rootNames: [...rootNames] };
