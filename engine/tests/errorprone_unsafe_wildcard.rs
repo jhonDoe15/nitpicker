@@ -167,3 +167,18 @@ fn unsafe_wildcard_reads_method_bodies_and_escapes() {
     assert!(rows.is_empty(), "{rows:?}");
     assert_eq!(handed, ["Box.java", "Escaped.java", "Holder.java"]);
 }
+
+/// Class path sites whose parameter bound has type arguments, such as `Obs<? super T>` with `Obs<T extends Enum<T>>`
+/// and `T extends Enum<T>`: a variable bounded by the bound's class, or by a subclass of it, and a class type below it
+/// keep the bound, in class signatures and abstract interface methods too. A bound that names another variable can take
+/// a wildcard argument, as `K<?, Base<?>>` makes `P extends Base<S>` take `Base<?>`, so files that meet one go back.
+#[test]
+fn unsafe_wildcard_answers_class_path_bounds_with_type_arguments() {
+    let library = compiled("bounded", &fixture("library-bounded"));
+    check("uses-library-bounded", Some(&library), &[]);
+    check("uses-library-bounded-written", Some(&library), &[]);
+    let _ = std::fs::remove_dir_all(&library);
+    let library = compiled("bounded-unsafe", &fixture("library-bounded-unsafe"));
+    check("uses-library-bounded-unsafe", Some(&library), &["u/V.java", "u/W.java"]);
+    let _ = std::fs::remove_dir_all(&library);
+}

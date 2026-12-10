@@ -83,5 +83,8 @@
 ["uses-library-interface/u/Dollar.java", 2, 45, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
 ["uses-library-interface/u/OnDemand.java", 6, 21, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
 ["uses-library-interface/u/Qualified.java", 7, 31, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
-["uses-library-interface/u/StaticImport.java", 6, 21, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"]
+["uses-library-interface/u/StaticImport.java", 6, 21, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-bounded-unsafe/u/V.java", 8, 11, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"],
+["uses-library-bounded-unsafe/u/V.java", 9, 11, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"],
+["uses-library-bounded-unsafe/u/W.java", 10, 24, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"]
 ]
