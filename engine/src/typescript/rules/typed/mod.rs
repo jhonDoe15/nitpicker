@@ -59,6 +59,7 @@ use super::time_zones;
 use super::record_scope;
 use super::rendering;
 use super::resolvers;
+use super::service_locator;
 use super::truthiness;
 use super::union_members;
 use super::unknown_types;
@@ -94,6 +95,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
     ("no-query-per-parent", resolvers::no_query_per_parent::check),
+    ("no-service-locator", service_locator::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
     ("no-io-in-loop", io_loops::no_io_in_loop::no_io_in_loop),

@@ -65,6 +65,7 @@ describe('facts the engine rules get from the project', () => {
       ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
       'no-multiple-collection-joins.joins-by-default=true',
       ...[
+        'no-query-per-parent',
         'no-remote-call-in-transaction',
         'no-remote-call-under-lock',
         'no-retry-without-idempotency',
@@ -77,6 +78,7 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=',
       'no-process-access-outside-composition-root.allow-bundler-env=',
+      'no-service-locator.root-file=false',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
       'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
@@ -212,6 +214,7 @@ describe('facts the engine rules get from the project', () => {
         'error',
         { allowImportMetaEnv: true, allowBundlerEnv: false },
       ],
+      'nitpicker/no-service-locator': ['error', { entryPoints: ['src/a.ts'] }],
     };
 
     expect(settingsOf(rules)).toEqual([
@@ -219,12 +222,17 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-service-locator.root-file=true',
     ]);
+    expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toContain(
+      'no-service-locator.root-file=false',
+    );
     expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
       'no-branch-in-composition-root.composition-root=true',
       'no-process-access-outside-composition-root.composition-root=true',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-service-locator.root-file=true',
     ]);
   });
 

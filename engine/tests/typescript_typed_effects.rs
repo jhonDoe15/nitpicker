@@ -18,6 +18,7 @@ const JOINS: [&str; 1] = ["no-multiple-collection-joins"];
 const KEYS: [&str; 1] = ["no-ambiguous-lookup-key"];
 const WIDENING: [&str; 1] = ["no-known-value-widening"];
 const RESOLVERS: [&str; 1] = ["no-query-per-parent"];
+const LOCATOR: [&str; 1] = ["no-service-locator"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -174,6 +175,11 @@ fn known_value_widening_rule_matches_the_plugin_on_the_fixture_project() {
 #[test]
 fn resolver_rule_matches_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-resolvers", &RESOLVERS);
+}
+
+#[test]
+fn service_locator_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-locator", &LOCATOR);
 }
 
 #[test]

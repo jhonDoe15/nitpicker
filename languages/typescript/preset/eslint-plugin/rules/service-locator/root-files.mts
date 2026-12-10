@@ -61,3 +61,17 @@ export function rootFileMatcher(
     );
   };
 }
+
+export function isRootFile(fileName: string, options: readonly unknown[]): boolean {
+  const [first] = options;
+  const read = (key: string): unknown =>
+    typeof first === 'object' && first !== null ? Reflect.get(first, key) : undefined;
+  const pattern = read('compositionRootPattern');
+  const entryPoints = read('entryPoints');
+  return rootFileMatcher({
+    ...(typeof pattern === 'string' ? { compositionRootPattern: pattern } : {}),
+    ...(Array.isArray(entryPoints)
+      ? { entryPoints: entryPoints.filter((entry) => typeof entry === 'string') }
+      : {}),
+  })(fileName);
+}
