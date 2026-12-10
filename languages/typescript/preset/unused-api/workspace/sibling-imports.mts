@@ -73,7 +73,6 @@ function targetsOf(resolution: Resolution, file: string, specifier: string): rea
   return candidates.map((candidate) => owner(candidate)).filter((dir) => dir !== undefined);
 }
 
-/** `targetsOf`, worked out once per specifier, and per folder for relative specifiers. */
 function rememberedTargets(
   resolution: Resolution,
 ): (file: string, specifier: string) => readonly string[] {

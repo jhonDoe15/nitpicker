@@ -162,7 +162,6 @@ function slashed(file: string): string {
   return file.split(path.sep).join('/');
 }
 
-/** The engine's findings of the checks it ran, outside generated roots, with the annotations of their classes. */
 function rowsOf(
   report: unknown,
   checks: readonly string[],
