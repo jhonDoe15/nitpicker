@@ -63,6 +63,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-constant-lookup-in-loop',
   'nitpicker/no-package-lookup-per-item',
   'nitpicker/no-subtree-search-per-ancestor',
+  'nitpicker/no-recursive-walk-per-visited-node',
   'nitpicker/no-repeated-call',
   'nitpicker/no-work-before-early-exit',
   'nitpicker/no-read-all-before-pass',

@@ -1,12 +1,14 @@
 //! `no-falsy-default`: a parameter or a member read that may be left out is replaced by a default through `||`
 //! or a ternary, so `0`, `''` and `false` count as not given.
 use super::member_defaults::{MemberDefault, is_intentional_member_default};
+use super::nullish_fix::nullish_default;
 use super::operands::{
     BIGINT_CLASS, BOOLEAN_CLASS, NUMBER_CLASS, STRING_CLASS, is_absent_value, is_condition, is_logical, is_member_read, is_outer_chain,
     literal_class, or_operands,
 };
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::is_function;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -15,6 +17,7 @@ use crate::typescript::types::tables::type_flags;
 use std::collections::BTreeSet;
 
 const RULE: &str = "no-falsy-default";
+const SUGGESTION: &str = "useNullishCoalescing";
 const NULLISH: u32 = type_flags::UNDEFINED | type_flags::NULL | type_flags::VOID;
 const WIDE_CLASSES: &[(u32, &str)] = &[(type_flags::STRING, STRING_CLASS), (type_flags::NUMBER, NUMBER_CLASS), (type_flags::BIG_INT, BIGINT_CLASS)];
 
@@ -119,8 +122,9 @@ pub fn check(context: &mut Context) {
             return;
         }
     }
-    for identifier in found {
+    let offered: Vec<Fixes> = found.iter().map(|identifier| Fixes::suggestion(SUGGESTION, nullish_default(context, *identifier))).collect();
+    for (identifier, fixes) in found.into_iter().zip(offered) {
         let name = &scope.text[identifier.start() as usize..identifier.end() as usize];
-        context.report_range(RULE, identifier.start(), Some(identifier.end()), message(name));
+        context.report_fixing(RULE, (identifier.start(), Some(identifier.end())), message(name), &fixes);
     }
 }

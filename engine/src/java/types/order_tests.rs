@@ -1,5 +1,6 @@
 //! A cached type must not depend on which expression was asked about first: an answer computed while a guard refused
-//! part of the work (a call already being resolved, an argument already being looked at) is not stored.
+//! part of the work (a call already being resolved, an argument already being looked at) is only given again while the
+//! guards that were up when it was asked and refused are up again.
 use super::project::build;
 use super::scope::{FileScope, Resolver};
 use crate::engine::source::SourceFile;
@@ -32,21 +33,90 @@ fn expressions<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
     }
 }
 
-#[test]
-fn types_do_not_depend_on_the_order_of_the_questions() {
-    let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
-    let names = crate::java::grammar::names::escaped(SOURCE, &tree);
-    let file = SourceFile { path: "Shop.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };
-    let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
-    let scope = FileScope::of(&file);
+fn source_file(source: &str) -> SourceFile {
+    let tree = crate::engine::runner::parse_text(source, &crate::java::Java).expect("parses");
+    let names = crate::java::grammar::names::escaped(source, &tree);
+    SourceFile { path: "Shop.java".to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new() }
+}
+
+/// A `Map.ofEntries` table of `count` entries whose values are lambdas with parameters written without types.
+fn table(count: usize) -> String {
+    let entry = |at: usize| format!("    entry({at}, (out, s) -> {{ out.append(s.length()); out.append({at}); }})");
+    let entries: Vec<String> = (0..count).map(entry).collect();
+    let head = "import java.util.Map;\nimport java.util.function.BiConsumer;\nimport static java.util.Map.entry;\n";
+    let field = "class Shop {\n  static final Map<Integer, BiConsumer<StringBuilder, String>> OUT = Map.ofEntries(\n";
+    format!("{head}{field}{});\n}}\n", entries.join(",\n"))
+}
+
+/// The type of an expression, and for a lambda the type it is checked against.
+fn ask(resolver: &Resolver, node: Node) -> String {
+    let target = if node.kind() == "lambda_expression" { resolver.lambda_target(node) } else { None };
+    format!("{:?} {target:?}", resolver.type_of(node))
+}
+
+/// The expressions of the file in a shuffled order, the same for the same seed.
+fn shuffled<'a>(all: &[Node<'a>], seed: u64) -> Vec<(usize, Node<'a>)> {
+    let mut order: Vec<(usize, Node<'a>)> = all.iter().copied().enumerate().collect();
+    let mut state = seed;
+    for at in (1..order.len()).rev() {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        order.swap(at, (state >> 33) as usize % (at + 1));
+    }
+    order
+}
+
+/// Every expression of the file asked first to last, last to first and in shuffled orders, each order of a fresh
+/// resolver: all give the same answers. Returns how long the first two orders took.
+fn same_in_any_order(file: &SourceFile) -> std::time::Duration {
+    let project = build(std::slice::from_ref(file), &crate::engine::Options::default());
+    let scope = FileScope::of(file);
     let mut all = vec![];
     expressions(file.tree.root_node(), &mut all);
-    let forward = Resolver::exact(&project.index, &file, &scope);
-    let backward = Resolver::exact(&project.index, &file, &scope);
-    let first: Vec<String> = all.iter().map(|node| format!("{:?}", forward.type_of(*node))).collect();
-    let mut second: Vec<String> = all.iter().rev().map(|node| format!("{:?}", backward.type_of(*node))).collect();
-    second.reverse();
+    let answers = |order: Vec<(usize, Node)>| {
+        let resolver = Resolver::exact(&project.index, file, &scope);
+        let mut found = vec![String::new(); all.len()];
+        for (at, node) in order {
+            found[at] = ask(&resolver, node);
+        }
+        found
+    };
+    let started = std::time::Instant::now();
+    let first = answers(all.iter().copied().enumerate().collect());
+    let second = answers(all.iter().copied().enumerate().rev().collect());
+    let took = started.elapsed();
+    let others: Vec<Vec<String>> = (1..=4).map(|seed| answers(shuffled(&all, seed))).collect();
     for (index, node) in all.iter().enumerate() {
-        assert_eq!(first[index], second[index], "`{}` at row {}", file.text_of(*node), node.start_position().row + 1);
+        let shown = format!("`{}` at row {}", file.text_of(*node), node.start_position().row + 1);
+        assert_eq!(first[index], second[index], "{shown}");
+        for other in &others {
+            assert_eq!(first[index], other[index], "{shown}");
+        }
+    }
+    took
+}
+
+#[test]
+fn types_do_not_depend_on_the_order_of_the_questions() {
+    same_in_any_order(&source_file(SOURCE));
+}
+
+#[test]
+fn a_table_of_lambdas_is_typed_in_time_and_in_any_order() {
+    let file = source_file(&table(30));
+    let took = same_in_any_order(&file);
+    assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+    let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
+    let scope = FileScope::of(&file);
+    let resolver = Resolver::exact(&project.index, &file, &scope);
+    let mut all = vec![];
+    expressions(file.tree.root_node(), &mut all);
+    for node in &all {
+        resolver.type_of(*node);
+    }
+    let lambdas: Vec<Node> = all.into_iter().filter(|node| node.kind() == "lambda_expression").collect();
+    assert_eq!(lambdas.len(), 30);
+    let builder = Some(crate::java::types::model::Type::class("java.lang.StringBuilder"));
+    for lambda in lambdas {
+        assert_eq!(resolver.inferred_parameter(lambda, 0), builder, "row {}", lambda.start_position().row + 1);
     }
 }

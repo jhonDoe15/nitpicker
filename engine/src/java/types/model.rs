@@ -297,10 +297,18 @@ pub struct Detail {
     /// The positions of the type parameters of the method that carry `@ImmutableTypeParameter`; from a source file,
     /// any annotation of that simple name.
     pub immutable_type_parameters: Vec<u8>,
+    /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
+    /// or a parameter type. javac reads those only from JDK 22 on.
+    pub nullness_marks: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
 pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
+
+/// Stand in `ClassInfo::class_annotations` of an annotation type for a JSR-305 `@TypeQualifierDefault` that lists
+/// `PARAMETER` or `METHOD`: the annotation then marks the parameters or the results of what it is put on.
+pub const DEFAULT_PARAMETERS: &str = "javax.annotation.meta.TypeQualifierDefault#PARAMETER";
+pub const DEFAULT_RESULTS: &str = "javax.annotation.meta.TypeQualifierDefault#METHOD";
 
 /// Where an annotation type may be used, as bits of `ClassInfo::targets`, from its `@Target`.
 pub mod target {
@@ -367,6 +375,8 @@ pub struct ClassInfo {
     pub class_annotations: Vec<String>,
     /// The reason a `@DoNotMock` on the class gives: its value, or the annotation's default.
     pub do_not_mock: Option<String>,
+    /// From a class file: a nullness type annotation on a type parameter of the class or a bound of one.
+    pub nullness_bounds: bool,
     /// For a class read from a class file: whether it has an enclosing instance.
     pub outer_instance: Option<bool>,
     /// For a class read from a class file: its private members, which a `@GuardedBy` string may still name.

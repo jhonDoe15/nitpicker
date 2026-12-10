@@ -12,6 +12,7 @@ import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.m
 import {
   argumentSetOf,
   generatedRoots,
+  lombokVersions,
   ownClasses,
   type ArgumentSet,
   withSettings,
@@ -20,7 +21,6 @@ import {
 import {
   engineChecksFor,
   NULL_AWAY,
-  runsLombok,
   sourceSetLevels,
   wholeReason,
   type EngineChecks,
@@ -36,7 +36,6 @@ import { excludedFile, quietInGeneratedCode } from './options/project-options.mt
 import { lombokOff } from './options/runner-levels.mts';
 import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
-  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -44,8 +43,7 @@ import {
   lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
-  rowsOf,
-  withoutCrashed,
+  survivingRows,
 } from './skip/plan-rows.mts';
 import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
@@ -103,10 +101,10 @@ function engineReport(
   const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
-  const lombok = runsLombok(head);
+  const [lombokVersion] = lombokVersions(head);
   const classes = `${file}.engine-classes.txt`;
   const quiet = quietInGeneratedCode(head, checks, levels);
-  if (lombok) {
+  if (lombokVersion !== undefined) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
   const runFile = writeRunFile(file, checks, remaining);
@@ -117,7 +115,7 @@ function engineReport(
     ...auditArguments(head, sources),
     ...['--jdk', javaHome],
   ];
-  const listed = engineArguments({ head, lombok }, { ...inputs, classes }, report);
+  const listed = engineArguments({ head, lombokVersion }, { ...inputs, classes }, report);
   const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
   if (status !== 0) {
     throw new Error(stderr.trim());
@@ -228,11 +226,10 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
   };
-  const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
-  const found = withoutCrashed(
-    rowsOf(report, selected.checks, unreportedRoots(set)),
-    crashes,
-    passes.unsuppressed,
+  const { crashes, found } = survivingRows(
+    report,
+    { selected: selected.checks, remaining, roots: unreportedRoots(set) },
+    passes,
   );
   const plan = sourceSetPlan(set, remaining, {
     mayReport: withoutFiles(mayReportOf(report), unread),

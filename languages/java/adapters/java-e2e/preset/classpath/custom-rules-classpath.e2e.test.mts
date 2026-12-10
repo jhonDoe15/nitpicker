@@ -113,5 +113,5 @@ describe.skipIf(!enabled).each(BUILDS)('java custom rules in a $name build', (bu
         .filter(({ tool }) => tool === CUSTOM_RULES_ANALYZER)
         .map(({ rule, path: file }) => [rule, file]),
     ).toEqual([['custom/test-extension', `${build.tests}/Timing.java`]]);
-  }, 600_000);
+  }, 180_000);
 });

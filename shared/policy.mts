@@ -38,6 +38,7 @@ export const LANGUAGES: readonly string[] = [
   'python',
   'kotlin',
   'go',
+  'rust',
 ];
 
 export const RULE_IDS = {
@@ -249,7 +250,7 @@ const CATALOG: RuleEntry[] = [
     id: RULE_IDS.baselineExpansion,
     check: 'coding-standards',
     limit: 'raising a legacy baseline allowance fails',
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   entryPointRule(RULE_IDS, withGo(withKotlin(TYPESCRIPT_ONLY, false))),
   ...UNUSED_API_RULES,

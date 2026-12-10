@@ -137,7 +137,7 @@ function classRule(id: string, limit: string, enforcedBy: LanguageColumns): Rule
 export function sizeRules({ all, withKotlin, withGo }: SizeColumns): RuleEntry[] {
   const classes = withKotlin(all, true);
   return [
-    ...fileRules(withGo(withKotlin(all, true))),
+    ...fileRules({ ...withGo(withKotlin(all, true)), rust: true }),
     {
       id: SIZE_RULE_IDS.folderDepth,
       check: STRUCTURE_TOOL,

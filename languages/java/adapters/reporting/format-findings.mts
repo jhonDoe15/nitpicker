@@ -5,6 +5,7 @@ import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../share
 import { projectRelative as untypedProjectRelative } from '../../../../shared/ingest/sarif.mts';
 import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../style/java-style.mts';
 
 const containedPath: (
@@ -57,14 +58,17 @@ export function unreadFormatLines(
   const passed = new Set(files);
   const lines = stderr.split(/\r?\n/u).filter((line) => line.trim() !== '' && !JVM_NOTE.test(line));
   const unread: string[] = [];
-  let at = 0;
-  while (at < lines.length) {
-    const line = lines[at] ?? '';
+  let excerpt = 0;
+  for (const [at, line] of lines.entries()) {
+    if (excerpt > 0) {
+      excerpt -= 1;
+      continue;
+    }
     if (!passed.has(FORMATTER_ERROR.exec(line)?.groups?.['file'] ?? '')) {
       return undefined;
     }
     unread.push(line);
-    at += excerptLength(lines, at) + 1;
+    excerpt = excerptLength(lines, at);
   }
   return unread.length > 0 ? unread : undefined;
 }
@@ -81,14 +85,15 @@ function unreadFindings(
     if (found === undefined) {
       return [];
     }
-    const relative = projectRelative(found['file'] ?? '', roots) ?? found['file'] ?? '';
+    const file = textOf(found['file']);
+    const relative = projectRelative(file, roots) ?? file;
     return [
       {
         tool,
         rule: PROCESSING_ERROR,
         path: relative,
         identity: `${PROCESSING_ERROR}:${relative}`,
-        message: `${tool} could not read this file, so its format was not checked: ${found['message'] ?? ''}`,
+        message: `${tool} could not read this file, so its format was not checked: ${textOf(found['message'])}`,
         classification: 'descriptive',
         location: { line: Number(found['line']), column: Number(found['column']) },
       },

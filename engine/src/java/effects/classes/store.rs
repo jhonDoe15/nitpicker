@@ -4,7 +4,7 @@ use super::lines::Lines;
 use crate::java::bytecode::class::{ClassFile, Method, Options};
 use crate::java::effects::frames::{self, Analysis};
 use crate::java::types::jimage;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -69,6 +69,12 @@ impl Jar {
         self.by_name.contains_key(name)
     }
 
+    /// The size of an entry when it is unpacked.
+    pub fn size(&self, name: &str) -> Option<u64> {
+        let mut archive = self.archive.lock().ok()?;
+        Some(archive.by_index(*self.by_name.get(name)?).ok()?.size())
+    }
+
     pub fn read(&self, name: &str) -> Option<Vec<u8>> {
         let mut archive = self.archive.lock().ok()?;
         let mut entry = archive.by_index(*self.by_name.get(name)?).ok()?;
@@ -84,6 +90,14 @@ enum Jdk {
     Image(Arc<jimage::Opened>, HashMap<String, usize>),
 }
 
+/// What a class path entry is: a folder, a jar that can be opened, or nothing a class can come from.
+#[derive(Clone)]
+pub enum Entry {
+    Folder(PathBuf),
+    Archive(Arc<Jar>),
+    Neither,
+}
+
 type Cells<K, V> = Mutex<HashMap<K, Arc<OnceLock<V>>>>;
 
 fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
@@ -93,6 +107,8 @@ fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
 #[derive(Default)]
 pub struct Store {
     jars: Cells<PathBuf, Option<Arc<Jar>>>,
+    entries: Cells<String, Entry>,
+    folders: Cells<PathBuf, Arc<HashSet<String>>>,
     loaded: Cells<String, Option<Arc<Loaded>>>,
     headers: Cells<String, Option<Arc<ClassFile>>>,
     jdk: OnceLock<Jdk>,
@@ -103,6 +119,37 @@ const HEADER: Options = Options { skip_code: true, skip_debug: true, skip_frames
 impl Store {
     pub fn jar(&self, path: &Path) -> Option<Arc<Jar>> {
         cell(&self.jars, path.to_path_buf()).get_or_init(|| Jar::open(path).map(Arc::new)).clone()
+    }
+
+    /// What the entry of a class path is, asked of the file system once per run.
+    pub fn entry(&self, entry: &str) -> Entry {
+        let kind = || {
+            let file = Path::new(if entry.is_empty() { "." } else { entry });
+            if file.is_dir() {
+                Entry::Folder(file.to_path_buf())
+            } else if file.is_file() && entry.ends_with(".jar") {
+                self.jar(file).map_or(Entry::Neither, Entry::Archive)
+            } else {
+                Entry::Neither
+            }
+        };
+        cell(&self.entries, entry.to_string()).get_or_init(kind).clone()
+    }
+
+    /// The class files under a folder, as the resource names a class path asks for (`a/B.class`).
+    pub fn files_in(&self, folder: &Path) -> Arc<HashSet<String>> {
+        let list = || {
+            let walked = walkdir::WalkDir::new(folder).follow_links(true).into_iter().filter_map(Result::ok);
+            let class = |entry: &walkdir::DirEntry| entry.path().extension().is_some_and(|kind| kind == "class");
+            let files = walked.filter(|entry| entry.file_type().is_file() && class(entry));
+            let name = |entry: walkdir::DirEntry| {
+                let inside = entry.path().strip_prefix(folder).ok()?;
+                let parts: Vec<_> = inside.components().map(|part| part.as_os_str().to_string_lossy()).collect();
+                Some(parts.join("/"))
+            };
+            Arc::new(files.filter_map(name).collect())
+        };
+        cell(&self.folders, folder.to_path_buf()).get_or_init(list).clone()
     }
 
     /// The class of a class file with its code, read once per `origin`; `None` when ASM cannot read it.

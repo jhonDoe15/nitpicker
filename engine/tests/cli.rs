@@ -114,7 +114,9 @@ fn list_rules_names_every_rule_with_its_language_group_and_needs() {
     let custom = listed(&["--language", "java", "--custom-rules", "tests/fixtures/custom-rules/java/rules/kind-synchronized.yaml"]);
     assert_eq!(entry(&custom, "custom/kind-synchronized", "custom")["language"], "java");
     let text = String::from_utf8_lossy(&engine(&["list-rules", "--language", "java"]).stdout).into_owned();
-    assert!(text.lines().any(|line| line == "NeedBraces\tjava\tengine\t\t"), "{text}");
+    assert!(text.lines().any(|line| line == "NeedBraces\tjava\tengine\t\tNeed braces."), "{text}");
+    assert_eq!(entry(&all, "ArrayEquals", "_ErrorProne")["description"], "Reference equality used to compare arrays.");
+    assert_eq!(entry(&all, "no-weak-hash", "typescript-lint")["description"], "Disallow MD5 and SHA-1 hashing.");
     assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java, typescript or rust"));
 }
 

@@ -308,6 +308,7 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
             found.entry(simple.clone()).or_default().push((class.clone(), at, Span { start: at.start_byte(), end: at.end_byte(), dot }));
         }
     });
+    let mut reported = Vec::new();
     for simple in order {
         let uses = &found[&simple];
         let class = &uses[0].0;
@@ -331,10 +332,44 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         if uses.iter().any(|(_, at, _)| meaning(context, *at, &simple).is_none()) {
             fix = fix.with_imports();
         }
-        for (_, at, span) in uses {
-            context.report_fixed("UnnecessarilyFullyQualified", *at, span.dot, &message, std::slice::from_ref(&fix));
-        }
+        reported.extend(uses.iter().map(|(_, at, span)| (*at, span.dot, message.clone(), fix.clone())));
     }
+    if let Some((at, ..)) = reported.iter().find(|(at, ..)| copied_by_lombok(context, *at)) {
+        context.hand_back("UnnecessarilyFullyQualified", *at);
+        return;
+    }
+    for (at, dot, message, fix) in reported {
+        context.report_fixed("UnnecessarilyFullyQualified", at, dot, &message, std::slice::from_ref(&fix));
+    }
+}
+
+/// A name inside an annotation that a Lombok sharing its copies may copy onto what it writes: on a field, a record
+/// component, a parameter of a method or constructor that Lombok reads (`@Builder`), or on a `@Jacksonized` class,
+/// and not one of Lombok's own except `@NonNull` (written in full or imported by name: a name under `import lombok.*`
+/// may be any class). Error Prone reads such a name at the position of the last member
+/// written with it, so the file goes to Error Prone.
+fn copied_by_lombok(context: &Context, at: Node) -> bool {
+    use crate::engine::source::{ancestor, parent};
+    if !context.resolver.index.lombok_shares_annotations {
+        return false;
+    }
+    let Some(annotation) = ancestor(at, &["marker_annotation", "annotation"]) else { return false };
+    let written = annotation.child_by_field_name("name").map_or("", |name| context.text(name));
+    let own = written.starts_with("lombok.") || context.resolver.scope.single.get(written).is_some_and(|imported| imported.starts_with("lombok."));
+    if own && !context.resolver.lombok_name(written, "NonNull") {
+        return false;
+    }
+    let declaration = ancestor(annotation, &["field_declaration", "formal_parameter", "spread_parameter", "method_declaration", "constructor_declaration", "class_declaration", "record_declaration", "class_body", "lambda_expression", "block"]);
+    declaration.is_some_and(|declaration| match declaration.kind() {
+        "field_declaration" => true,
+        "formal_parameter" | "spread_parameter" => parent(declaration).and_then(parent).is_some_and(|holder| match holder.kind() {
+            "record_declaration" => true,
+            "method_declaration" | "constructor_declaration" => context.resolver.annotation_names(holder).iter().any(|name| context.resolver.lombok_name(name, "Builder")),
+            _ => false,
+        }),
+        "class_declaration" | "record_declaration" => context.resolver.annotation_names(declaration).iter().any(|name| name == "lombok.extern.jackson.Jacksonized"),
+        _ => false,
+    })
 }
 
 /// How often javac's tree holds this type: declarators of one declaration share their type, and a record with a

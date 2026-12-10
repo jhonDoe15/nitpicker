@@ -19,6 +19,10 @@ import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-confi
 import { KOTLIN_DEPRECATED_RULES } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
 import { DETEKT_RULE } from '../../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
 import { GO_EXCEPTION_RULES, GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
+import {
+  RUST_EXCEPTION_RULES,
+  RUST_LINT_TOOLS,
+} from '../../../languages/rust/catalog/rust-config.mts';
 import { i18nRuleIds } from '../../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 import { NITPICKER_RULES, RENAMED_TYPESCRIPT_RULES } from '../validate.mts';
 import {
@@ -173,6 +177,13 @@ export const goRestriction = ruleIs({
   anyOf: [
     { enum: ruleSpellings(GO_EXCEPTION_RULES) },
     { pattern: `^(?:${GO_LINT_TOOLS.join('|')})/[\\s\\S]` },
+  ],
+});
+
+export const rustRestriction = ruleIs({
+  anyOf: [
+    { enum: ruleSpellings(RUST_EXCEPTION_RULES) },
+    { pattern: `^(?:${RUST_LINT_TOOLS.join('|')})/[\\s\\S]` },
   ],
 });
 

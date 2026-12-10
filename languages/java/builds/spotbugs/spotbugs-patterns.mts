@@ -12,7 +12,11 @@ import {
 } from './spotbugs-dumb-placed.mts';
 import { COOKIE_PATTERNS } from './cookies/spotbugs-cookies-placed.mts';
 import { CRYPTO_PATTERNS } from './crypto/spotbugs-crypto-placed.mts';
-import { COMPARATOR_PATTERNS, HASHCODE_PATTERNS } from './equality/spotbugs-equality-placed.mts';
+import {
+  COMPARATOR_PATTERNS,
+  HASHCODE_PATTERNS,
+  REFERENCE_PATTERNS,
+} from './equality/spotbugs-equality-placed.mts';
 import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
@@ -131,6 +135,8 @@ export const ON_ENGINE: readonly string[] = [
   'RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE',
   'RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE',
   'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
+  'NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION',
+  'NP_METHOD_RETURN_RELAXING_ANNOTATION',
   'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
   'PA_PUBLIC_PRIMITIVE_ATTRIBUTE',
   ...MUTABLE_STATIC_PATTERNS,
@@ -139,6 +145,7 @@ export const ON_ENGINE: readonly string[] = [
   'NN_NAKED_NOTIFY',
   ...DEAD_STORES,
   'RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN',
+  ...REFERENCE_PATTERNS,
   ...SHARED_WRITES,
   SEQUENCE_ON_CONCURRENT,
   UNSYNC_GET,
@@ -228,4 +235,6 @@ export const LOMBOK_WRITES: readonly string[] = [
   'RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE',
   'RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE',
   'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
+  'NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION',
+  'NP_METHOD_RETURN_RELAXING_ANNOTATION',
 ];

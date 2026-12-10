@@ -54,6 +54,25 @@ function engineArguments(plan: CustomRulesPlan, custom: JavaCustomRules): string
   ];
 }
 
+type EngineInputs = { readonly binary: string; readonly custom: JavaCustomRules };
+
+function engineInputsOf(
+  plan: CustomRulesPlan,
+  environment: EngineEnvironment,
+): EngineInputs | undefined {
+  const listed = environment[JAVA_CUSTOM_RULES_VARIABLE];
+  const binary = findEngine(environment);
+  if (listed === undefined || listed === '' || binary === undefined || plan.sources.length === 0) {
+    return undefined;
+  }
+  const custom = javaCustomRulesOf(listed);
+  return custom.rules.length === 0 ? undefined : { binary, custom };
+}
+
+function failureOf({ status, stderr }: EngineRun): { readonly failure?: string } {
+  return status === 0 ? {} : { failure: stderr.trim() || `exit status ${String(status)}` };
+}
+
 /**
  * Runs the project's `java` custom rules on the module's sources with the module's classpath, so `type` and
  * `subtypeOf` see library types; writes what ran next to the engine's report for the Java analyzer to read.
@@ -66,25 +85,14 @@ export function customRulesOnEngine(
   for (const name of [CUSTOM_RULES_RUN, CUSTOM_RULES_REPORT]) {
     rmSync(path.join(plan.reportDir, name), { force: true });
   }
-  const listed = environment[JAVA_CUSTOM_RULES_VARIABLE];
-  const binary = findEngine(environment);
-  if (listed === undefined || listed === '' || binary === undefined || plan.sources.length === 0) {
+  const inputs = engineInputsOf(plan, environment);
+  if (inputs === undefined) {
     return;
   }
-  const custom = javaCustomRulesOf(listed);
-  if (custom.rules.length === 0) {
-    return;
-  }
-  const { status, stderr } = run(engineArguments(plan, custom), {
-    binary,
-    environment,
-    cwd: custom.root,
-  });
+  const { binary, custom } = inputs;
+  const result = run(engineArguments(plan, custom), { binary, environment, cwd: custom.root });
   writeFileSync(
     path.join(plan.reportDir, CUSTOM_RULES_RUN),
-    JSON.stringify({
-      rules: custom.rules,
-      ...(status === 0 ? {} : { failure: stderr.trim() || `exit status ${String(status)}` }),
-    }),
+    JSON.stringify({ rules: custom.rules, ...failureOf(result) }),
   );
 }

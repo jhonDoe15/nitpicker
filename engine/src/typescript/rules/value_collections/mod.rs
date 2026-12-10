@@ -2,7 +2,7 @@
 //! spreads that copy an accumulator on every step. They all read the ESTree-shaped view.
 mod accumulating_spreads;
 mod costly_forms;
-mod fixes;
+pub(crate) mod fixes;
 mod wasted_steps;
 
 use super::Rule;

@@ -1,5 +1,6 @@
 //! TypeScript and JavaScript front end: one oxc parse per file, shared by every check of this language.
 mod depth;
+pub mod import_scan;
 pub mod imports;
 pub mod js_regex;
 pub mod knip;

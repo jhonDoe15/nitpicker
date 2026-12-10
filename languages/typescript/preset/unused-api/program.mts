@@ -2,10 +2,14 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import {
+  projectFilesUnder as untypedProjectFilesUnder,
+  projectFilesUnderEach,
+} from '../../../../shared/project-files/project-files.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { workspacePaths } from './workspace/entries.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import type { PackageEntry, PackagesInfo, ProgramLayout } from './workspace/workspace-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
@@ -88,14 +92,10 @@ export function codeFilesUnder(
   projectRoot: string,
 ): string[] {
   const walked = { layout, projectRoot };
-  return directories
-    .flatMap((dir) => [
-      ...projectFilesUnder(dir, {
-        includeIgnored: true,
-        skipDirectory: (absolute, entry) => isSkippedDirectory(absolute, entry, walked),
-      }),
-    ])
-    .filter((file) => isCodeFile(file));
+  return projectFilesUnderEach(directories, {
+    includeIgnored: true,
+    skipDirectory: (absolute, entry) => isSkippedDirectory(absolute, entry, walked),
+  }).filter((file) => isCodeFile(file));
 }
 
 function isInside(root: string, target: string): boolean {
@@ -165,6 +165,7 @@ export type ProgramRequest = {
   configPath: string;
   packagesInfo: PackagesInfo;
   layout: ProgramLayout;
+  environment?: Environment | undefined;
 };
 
 const reusablePrograms = new Map<string, TypeScript.Program>();
@@ -188,6 +189,7 @@ export function projectProgramInputs({
   configPath,
   packagesInfo,
   layout,
+  environment,
 }: ProgramRequest): ProgramInputs {
   const parsed = parseConfig(configPath, projectRoot);
   const options = compilerOptions({ parsed, packages: packagesInfo.packages, projectRoot, layout });
@@ -207,6 +209,7 @@ export function projectProgramInputs({
       files: siblingFiles,
       packages: packagesInfo.packages,
       options,
+      environment,
     }),
   ]);
   return { parsed, options, rootNames: [...rootNames] };

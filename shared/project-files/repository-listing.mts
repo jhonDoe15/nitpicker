@@ -6,6 +6,7 @@ import { byText } from '../text-order/by-text.mts';
 import type { GitResult, ListedEntry, TreeListing } from './project-files-types.mts';
 
 const SUBMODULES_FILE = '.gitmodules';
+const LIST_FILES = 'ls-files';
 const SUBMODULE_PATHS = String.raw`^submodule\..*\.path$`;
 const NO_MATCH = 1;
 const GIT_PATHS = ['index', 'info/exclude'];
@@ -55,12 +56,12 @@ function ownEntries(
   directory: string,
   pathspecs: readonly string[] = [],
 ): [string, string][] | undefined {
-  const staged = neutralGit(directory, ['ls-files', '-z', '--stage', '--', ...pathspecs]);
+  const staged = neutralGit(directory, [LIST_FILES, '-z', '--stage', '--', ...pathspecs]);
   if (staged === undefined) {
     return undefined;
   }
   const changed = neutralGit(directory, [
-    'ls-files',
+    LIST_FILES,
     '-z',
     '--modified',
     '--others',
@@ -112,6 +113,29 @@ function presentEntries(
       return { file, kind };
     })
     .filter(({ kind }) => LISTED_KINDS.has(kind));
+}
+
+function withoutListedContent(entries: readonly string[]): string[] {
+  const sorted = entries.toSorted(byText);
+  return sorted.filter(
+    (entry, index) => entry.endsWith('/') && sorted[index + 1]?.startsWith(entry) !== true,
+  );
+}
+
+export function ignoredFolders(top: string, folder?: string): string[] | undefined {
+  const listed = neutralGit(top, [
+    LIST_FILES,
+    '-z',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '--',
+    ...(folder === undefined ? [] : [`:(literal)${folder}/`]),
+  ]);
+  return listed === undefined
+    ? undefined
+    : withoutListedContent(nullSeparated(listed.stdout)).map((entry) => entry.slice(0, -1));
 }
 
 export function listFolder(top: string, folder: string): ListedEntry[] | undefined {

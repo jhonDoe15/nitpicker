@@ -55,6 +55,7 @@ import { rule as ruleNoRaisedTestTimeout } from '../rules/test-runtime/assertion
 import { rule as ruleNoRawHttpValue } from '../rules/http-values/no-raw-http-value.mts';
 import { rule as ruleNoReadAllBeforePass } from '../rules/repeated-work/read-all/no-read-all-before-pass.mts';
 import { rule as ruleNoRealTimeRandomOrNetwork } from '../test-isolation/no-real-time-random-or-network.mts';
+import { rule as ruleNoRecursiveWalkPerVisitedNode } from '../rules/repeated-work/visited-walks/no-recursive-walk-per-visited-node.mts';
 import { rule as ruleNoReleaseOutsideFinally } from '../rules/resources/release/no-release-outside-finally.mts';
 import { rule as ruleNoRemoteCallInTransaction } from '../rules/effects/no-remote-call-in-transaction.mts';
 import { rule as ruleNoRemoteCallUnderLock } from '../rules/effects/no-remote-call-under-lock.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoSwappedArguments } from '../rules/arguments/no-swapped-ar
 import { rule as ruleNoSwitchedOffTests } from '../test-assertions/no-switched-off-tests.mts';
 import { rule as ruleNoSyncNodeApiInAsync } from '../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../rules/lifetimes/no-task-outliving-resource.mts';
-import { rule as ruleNoTestHelpersInSource } from '../test-placement/no-test-helpers-in-source.mts';
 
 export const partRules = {
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
@@ -158,6 +158,7 @@ export const partRules = {
   'no-raw-http-value': ruleNoRawHttpValue,
   'no-read-all-before-pass': ruleNoReadAllBeforePass,
   'no-real-time-random-or-network': ruleNoRealTimeRandomOrNetwork,
+  'no-recursive-walk-per-visited-node': ruleNoRecursiveWalkPerVisitedNode,
   'no-release-outside-finally': ruleNoReleaseOutsideFinally,
   'no-remote-call-in-transaction': ruleNoRemoteCallInTransaction,
   'no-remote-call-under-lock': ruleNoRemoteCallUnderLock,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-switched-off-tests': ruleNoSwitchedOffTests,
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
-  'no-test-helpers-in-source': ruleNoTestHelpersInSource,
 };

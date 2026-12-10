@@ -1,6 +1,6 @@
-import { isPlainObject, listOf } from '../../../../../shared/values/readers.mts';
+import { listOf } from '../../../../../shared/values/readers.mts';
 import { compactGraphText, withoutDependencyCycle } from '../shared-graph/compact-graph.mts';
-import { type CliSettings, type Options, present, property } from './cli-steps.mts';
+import { type CliSettings, type Options, fields, present, property } from './cli-steps.mts';
 import { type Cruiser, call } from './cruiser-source.mts';
 
 type CruiseInputs = {
@@ -8,10 +8,6 @@ type CruiseInputs = {
   readonly settings: CliSettings;
   readonly ownSteps: boolean;
 };
-
-function fields(value: unknown): Options {
-  return isPlainObject(value) ? value : {};
-}
 
 async function cruiserCruise({ patterns, settings }: CruiseInputs, cruiser: Cruiser) {
   const cruise = await cruiser.exported('main/cruise.mjs');

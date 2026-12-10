@@ -8,6 +8,7 @@ import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
+import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import { type Finished, type Launch, launchProject, type ProjectJob } from './launch.mts';
@@ -184,6 +185,7 @@ async function runRowsInParallel(
       ...colorEnvironment(context.cli),
       ...broker.environment,
       ...typedServer.environment,
+      ...importScansEnvironment(resultsRoot),
     },
   };
   try {

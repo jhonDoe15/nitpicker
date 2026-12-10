@@ -42,6 +42,7 @@
     "rules:cost": "node --max-old-space-size=8192 scripts/rule-cost/rule-cost.mts",
     "errorprone:skip-compare": "node scripts/errorprone-skip/skip-compare.mts",
     "gen:knip-plugins": "node scripts/knip-plugins/write-plugin-table.mts",
+    "gen:clippy-lints": "node languages/rust/catalog/clippy-lint-snapshot.mts",
     "typecheck": "tsc -p tsconfig.json",
     "prepack": "node scripts/typescript/emit.mjs && node scripts/reference/gen-rules.mjs --data",
     "postpack": "node scripts/typescript/emit.mjs --clean",
@@ -57,7 +58,8 @@
     "test:kotlin": "NITPICKER_KOTLIN_E2E=1 vitest run --config vitest.config.mts",
     "test:affected": "node scripts/ci/affected-tests.mts --run",
     "test:affected:verify": "node scripts/ci/verify-affected-tests.mts",
-    "test:go": "NITPICKER_GO_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000"
+    "test:go": "NITPICKER_GO_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000",
+    "test:rust": "NITPICKER_RUST_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000"
   },
   "prettier": "./languages/typescript/preset/defaults/.prettierrc.json",
   "files": [

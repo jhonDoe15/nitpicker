@@ -64,8 +64,9 @@ describe('withGuardChecks', () => {
   });
 
   it('lets Checkstyle report a file it cannot parse and go on with the rest', () => {
-    expect(withGuardChecks(config, [])).toContain(
-      '<module name="Checker">\n  <property name="haltOnException" value="false"/>',
+    expect(withGuardChecks(config, [])).toBe(
+      '<module name="Checker">\n  <property name="haltOnException" value="false"/>' +
+        '<module name="TreeWalker">\n<module name="A"/></module></module>',
     );
   });
 

@@ -16,6 +16,7 @@ import {
   useGradleFixtures,
   useMavenFixtures,
 } from './test-support/java-cli-harness.mts';
+import { errorProneRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import {
   labelsOf,
@@ -62,9 +63,9 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
 `);
 
 describe.each([
-  ['a Gradle build', useGradleFixtures, true],
-  ['a Maven build', useMavenFixtures, undefined],
-] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, subprocess) => {
+  ['a Gradle build', useGradleFixtures, true, 'none'],
+  ['a Maven build', useMavenFixtures, undefined, 'error-prone'],
+] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, subprocess, runNotes) => {
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
@@ -151,7 +152,7 @@ describe.each([
       "invocations": [
         {
           "executionSuccessful": true,
-          "toolExecutionNotifications": []
+          "toolExecutionNotifications": ${sarifRunNotes(runNotes)}
         }
       ],
       "results": [
@@ -191,7 +192,7 @@ describe.each([
   <testcase classname="quality.diff" name="java" time="${/[0-9]+(?:\.[0-9]+)?/}"></testcase>
   <testcase classname="quality.diff" name="repository-hygiene" time="${/[0-9]+(?:\.[0-9]+)?/}"></testcase>
   <testcase classname="quality.diff.new-findings" name="pmd/UnusedPrivateField src/main/java/demo/A.java:4" time="${/[0-9]+(?:\.[0-9]+)?/}"><failure message="${xmlText(addedField)}" type="pmd/UnusedPrivateField">${xmlText(addedField)}</failure></testcase>
-</testsuite>
+${junitRunNotes(runNotes)}</testsuite>
 `),
     );
   });
@@ -309,7 +310,10 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       {
         write = {},
         remove = [],
-      }: { readonly write?: Readonly<Record<string, string>>; readonly remove?: readonly string[] },
+      }: {
+        readonly write?: Readonly<Record<string, string>>;
+        readonly remove?: readonly string[];
+      },
     ) => {
       if (remove.length > 0) {
         fixtureGit(root, ['rm', '-q', ...remove]);
@@ -327,6 +331,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('tool-errors.json')).toEqual([]);
       expect(result.json('notes.json')).toEqual([
+        ...errorProneRunNotes(runNotes, 1),
         {
           tool: 'java',
           snapshot: 'base',
@@ -370,6 +375,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
         exitCode: 1,
         errors: ['head tests-failed'],
         notes: [
+          ...errorProneRunNotes(runNotes, 2),
           {
             tool: 'java',
             snapshot: 'base',

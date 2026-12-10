@@ -209,7 +209,10 @@ describe.skipIf(findEngine(process.env) === undefined)('custom rule files in a r
     async () => {
       const repository = createRepository({
         'nitpicker.config.json': `${JSON.stringify({ preset: 'typescript' })}\n`,
-        'tsconfig.json': `${JSON.stringify({ compilerOptions: { strict: true }, include: ['src'] })}\n`,
+        'tsconfig.json': `${JSON.stringify({
+          compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
+          include: ['src'],
+        })}\n`,
         '.nitpicker/rules/promise.yaml': PROMISE_RULE,
         'src/load.ts': 'export async function load(): Promise<number> {\n  return 1;\n}\n',
       });

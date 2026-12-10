@@ -18,6 +18,7 @@ import {
   validatePythonConfig,
 } from '../../languages/python/catalog/python-config.mts';
 import { validateGoConfig } from '../../languages/go/catalog/go-config.mts';
+import { validateRustConfig } from '../../languages/rust/catalog/rust-config.mts';
 import { validateAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { validateTools } from './tool-settings.mts';
 import { fieldOf, textOf, textsOf } from '../../shared/values/readers.mts';
@@ -63,7 +64,8 @@ const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   ['extends', validateExtends],
   ['projects', (projects: unknown) => validateProjects(projects, SUPPORTED_PRESETS)],
 ];
-export const SUPPORTED_PRESETS = ['typescript', 'javascript', ...GRADLE_PRESETS, 'python', 'go'];
+const NATIVE_PRESETS = ['python', 'go', 'rust'];
+export const SUPPORTED_PRESETS = ['typescript', 'javascript', ...GRADLE_PRESETS, ...NATIVE_PRESETS];
 
 export const KEYS = [
   'base',
@@ -152,6 +154,7 @@ function validateScalars(config: NitpickerConfig): void {
   validateJavascriptConfig(config);
   validateKotlinOptions(config);
   validateGoConfig(config);
+  validateRustConfig(config);
   validateJavaBuildSetting(config);
   validateSpringOptions(config);
   validatePythonConfig(

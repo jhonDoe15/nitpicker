@@ -84,9 +84,25 @@ type FilePlan = {
   readonly endToEndRoot?: string;
 };
 
-export async function filePlan(
+export function filePlan(
   root: string,
   globs: readonly string[],
+  resolver: () => Promise<ConfigOf>,
+): Promise<FilePlan> {
+  return plannedFiles(root, candidateFiles(root, globs), resolver);
+}
+
+export function listedFilePlan(
+  root: string,
+  files: readonly string[],
+  resolver: () => Promise<ConfigOf>,
+): Promise<FilePlan> {
+  return plannedFiles(root, normalizedFiles(files), resolver);
+}
+
+async function plannedFiles(
+  root: string,
+  files: readonly string[],
   resolver: () => Promise<ConfigOf>,
 ): Promise<FilePlan> {
   let configOf: ConfigOf | undefined;
@@ -98,7 +114,7 @@ export async function filePlan(
     metadataProjects: new Map(),
     derived: new WeakMap(),
   };
-  for (const file of candidateFiles(root, globs)) {
+  for (const file of files) {
     configOf ??= await resolver();
     const config = await configOf(file);
     if (config !== undefined) {
@@ -156,14 +172,18 @@ function keyed(settings: GroupSettings): KeyedSettings {
   return { settings, key: JSON.stringify(settings) };
 }
 
-function candidateFiles(root: string, globs: readonly string[]) {
-  const files =
-    listedFiles(process.env) ??
-    globSync([...globs], {
-      cwd: root,
-      exclude: (entry) => entry === 'node_modules' || entry.endsWith('/node_modules'),
-    });
+function normalizedFiles(files: readonly string[]): string[] {
   return [...new Set(files.map((file) => file.replaceAll('\\', '/')))].sort();
+}
+
+function candidateFiles(root: string, globs: readonly string[]) {
+  return normalizedFiles(
+    listedFiles(process.env) ??
+      globSync([...globs], {
+        cwd: root,
+        exclude: (entry) => entry === 'node_modules' || entry.endsWith('/node_modules'),
+      }),
+  );
 }
 
 function enabledRules(rules: unknown = {}): Settings {
@@ -203,7 +223,7 @@ function addToGroup(groups: Map<string, Group>, file: string, { settings, key }:
   groups.set(key, group);
 }
 
-function ruleDefinition(config: unknown, ruleId: string): unknown {
+export function ruleDefinition(config: unknown, ruleId: string): unknown {
   const separator = ruleId.lastIndexOf('/');
   const plugins = fieldOf(config, 'plugins');
   if (separator === -1) {

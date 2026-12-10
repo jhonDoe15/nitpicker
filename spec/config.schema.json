@@ -17,8 +17,8 @@
       "not": { "enum": ["HEAD", "@"] }
     },
     "preset": {
-      "description": "The preset; typescript when absent. Java, Kotlin, Python and Go are never detected.",
-      "enum": ["typescript", "javascript", "java", "kotlin", "python", "go"]
+      "description": "The preset; typescript when absent. Java, Kotlin, Python, Go and Rust are never detected.",
+      "enum": ["typescript", "javascript", "java", "kotlin", "python", "go", "rust"]
     },
     "disable": {
       "description": "Analyzer names to turn off, without duplicates. Turning one off also turns off the analyzers that depend on it.",
@@ -1384,7 +1384,9 @@
                   { "not": { "pattern": "(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$)" } }
                 ]
               },
-              "preset": { "enum": ["typescript", "javascript", "java", "kotlin", "python", "go"] },
+              "preset": {
+                "enum": ["typescript", "javascript", "java", "kotlin", "python", "go", "rust"]
+              },
               "expand": {
                 "description": "false keeps a folder that declares a workspace one project instead of gating each member.",
                 "type": "boolean"
@@ -3163,6 +3165,236 @@
           "spring": false,
           "java": false
         }
+      }
+    },
+    {
+      "if": { "properties": { "preset": { "const": "rust" } }, "required": ["preset"] },
+      "then": {
+        "properties": {
+          "thresholds": {
+            "properties": {
+              "folderDepth": false,
+              "classMethods": false,
+              "classFields": false,
+              "inheritanceDepth": false
+            }
+          },
+          "layout": {
+            "properties": {
+              "sourceRoots": false,
+              "testRoots": false,
+              "excludedGlobs": false,
+              "entryPoints": false,
+              "sharedRoots": false
+            }
+          },
+          "tools": {
+            "properties": {
+              "prettier": false,
+              "jscpd": false,
+              "stryker": false,
+              "knip": false,
+              "dependency-cruiser": false,
+              "eslint": false,
+              "typescript": false,
+              "tests": false,
+              "pmd": false,
+              "checkstyle": false,
+              "spotbugs": false,
+              "errorprone": false,
+              "pit": false,
+              "ktlint": false,
+              "ktfmt": false,
+              "detekt": false,
+              "ruff": false,
+              "black": false,
+              "pyright": false,
+              "mypy": false,
+              "mutmut": false,
+              "coverage": false,
+              "gofumpt": false,
+              "goimports": false,
+              "staticcheck": false
+            }
+          },
+          "conventions": { "properties": {}, "additionalProperties": false },
+          "exceptions": {
+            "items": {
+              "allOf": [
+                {
+                  "properties": {
+                    "rule": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "function-lines-limit",
+                            "structure/function-lines-limit",
+                            "function-statements-limit",
+                            "structure/function-statements-limit",
+                            "function-control-nesting-limit",
+                            "structure/function-control-nesting-limit",
+                            "function-parameters-limit",
+                            "structure/function-parameters-limit",
+                            "function-complexity-limit",
+                            "structure/function-complexity-limit",
+                            "crap-score-limit",
+                            "crap/crap-score-limit",
+                            "crap-coverage-unknown",
+                            "crap/crap-coverage-unknown",
+                            "changed-branch-coverage",
+                            "coverage/changed-branch-coverage",
+                            "jacoco/changed-branch-coverage",
+                            "coverage-py/changed-branch-coverage",
+                            "mutant-survived",
+                            "mutation/mutant-survived",
+                            "pit/mutant-survived",
+                            "mutmut/mutant-survived",
+                            "mutant-nocoverage",
+                            "mutation/mutant-nocoverage",
+                            "pit/mutant-nocoverage",
+                            "mutmut/mutant-nocoverage",
+                            "file-lines-limit",
+                            "structure/file-lines-limit",
+                            "line-length-limit",
+                            "structure/line-length-limit",
+                            "folder-files-limit",
+                            "structure/folder-files-limit",
+                            "slow-test",
+                            "test-runtime/slow-test",
+                            "committed-env-file",
+                            "repository-hygiene/committed-env-file",
+                            "committed-private-key",
+                            "repository-hygiene/committed-private-key",
+                            "committed-binary",
+                            "repository-hygiene/committed-binary",
+                            "large-file",
+                            "repository-hygiene/large-file",
+                            "committed-build-output",
+                            "repository-hygiene/committed-build-output",
+                            "committed-minified-bundle",
+                            "repository-hygiene/committed-minified-bundle",
+                            "migration-order",
+                            "repository-hygiene/migration-order",
+                            "migration-hardcoded-name",
+                            "repository-hygiene/migration-hardcoded-name",
+                            "start-schema-push",
+                            "repository-hygiene/start-schema-push",
+                            "foreign-key-index",
+                            "repository-hygiene/foreign-key-index",
+                            "field-limit-mismatch",
+                            "repository-hygiene/field-limit-mismatch",
+                            "musl-default-allocator",
+                            "repository-hygiene/musl-default-allocator",
+                            "lint-check-suppressed-everywhere",
+                            "repository-hygiene/lint-check-suppressed-everywhere",
+                            "pmd-xpath-rule-mistake",
+                            "repository-hygiene/pmd-xpath-rule-mistake",
+                            "co-change",
+                            "change-history/co-change",
+                            "duplicate-definition",
+                            "structure/duplicate-definition",
+                            "facts/duplicate-definition",
+                            "exported-name-collision",
+                            "structure/exported-name-collision",
+                            "facts/exported-name-collision",
+                            "sibling-copy-edit",
+                            "structure/sibling-copy-edit",
+                            "facts/sibling-copy-edit",
+                            "near-duplicate",
+                            "structure/near-duplicate",
+                            "facts/near-duplicate",
+                            "decided-condition",
+                            "structure/decided-condition",
+                            "facts/decided-condition",
+                            "duplicate-branch",
+                            "structure/duplicate-branch",
+                            "facts/duplicate-branch",
+                            "result-slip",
+                            "structure/result-slip",
+                            "facts/result-slip",
+                            "integer-slip",
+                            "structure/integer-slip",
+                            "facts/integer-slip",
+                            "shorter-condition",
+                            "structure/shorter-condition",
+                            "facts/shorter-condition",
+                            "shared-used-by-one-feature",
+                            "coupling/shared-used-by-one-feature",
+                            "feature-internal-import",
+                            "coupling/feature-internal-import",
+                            "shared-imports-feature",
+                            "coupling/shared-imports-feature",
+                            "feature-cycle",
+                            "coupling/feature-cycle",
+                            "foreign-feature-persistence",
+                            "coupling/foreign-feature-persistence",
+                            "structure/foreign-feature-persistence",
+                            "public-alternative-bypass",
+                            "entry-points/public-alternative-bypass",
+                            "test-only-export",
+                            "dead-code/test-only-export",
+                            "coupling/test-only-export",
+                            "doc-comment-content",
+                            "facts/doc-comment-content",
+                            "test-console-output",
+                            "mutable-state-escape",
+                            "context-threading",
+                            "caller-protocol",
+                            "protocol-contract",
+                            "forwarding-chain",
+                            "disjoint-consumer-groups",
+                            "data-clump",
+                            "repeated-policy-decision",
+                            "foreign-state-decision"
+                          ]
+                        },
+                        { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "paths": {
+                      "items": {
+                        "allOf": [
+                          { "not": { "pattern": "^\\.\\/" } },
+                          { "not": { "pattern": "\\/$" } },
+                          { "not": { "pattern": "\\(\\?" } }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "react": false,
+          "i18n": false,
+          "python": false,
+          "kotlin": false,
+          "go": false,
+          "spring": false,
+          "java": false,
+          "testConsole": false,
+          "protocols": false
+        },
+        "allOf": [
+          {
+            "if": {
+              "not": {
+                "required": ["history"],
+                "properties": {
+                  "history": {
+                    "required": ["coChange"],
+                    "properties": { "coChange": { "const": true } }
+                  }
+                }
+              }
+            },
+            "then": { "properties": { "layout": { "properties": { "featureRoots": false } } } }
+          }
+        ]
       }
     }
   ],

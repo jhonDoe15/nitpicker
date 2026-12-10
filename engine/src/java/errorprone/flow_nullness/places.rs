@@ -12,6 +12,9 @@ fn primitive(context: &Context, node: Node) -> bool {
 }
 
 pub fn boxed(context: &Context, node: Node) -> bool {
+    if unwrap(node).kind() == "ternary_expression" {
+        return conditional_boxed(context, unwrap(node)) == Some(true);
+    }
     let name = match context.resolver.type_of(node) {
         Some(Type::Class(name, _)) => name,
         _ => return false,
@@ -36,7 +39,89 @@ pub fn textual(context: &Context, node: Node) -> bool {
 /// Whether the place a boxed value is used in unboxes it: numeric and boolean operators, a comparison with a
 /// primitive, an assignment, initializer, index or argument of primitive type, a `switch` selector. A cast or a
 /// `return` unboxes too, but Error Prone reports the value from before.
-pub fn unboxed_place(context: &Context, node: Node) -> bool {
+/// Whether javac types the expression by a type variable or a captured wildcard, which the flow graph never unboxes
+/// (`TypesUtils.isBoxedPrimitive` is false for them). `None` when the engine cannot tell.
+pub fn variable_typed(context: &Context, node: Node) -> Option<bool> {
+    let node = unwrap(node);
+    match context.resolver.wildcards().type_of(node) {
+        Some(Type::Bounded(..) | Type::Wildcard | Type::Variable(_)) => return Some(true),
+        None => return None,
+        Some(_) => {}
+    }
+    let generic = |kind: &Type| matches!(kind, Type::Variable(_));
+    match node.kind() {
+        "identifier" => match super::paths::name(context, node) {
+            super::paths::Name::Local(_) => {
+                let (holder, declarator) = match super::super::vars::named(context, node)? {
+                    super::super::vars::Named::Variable(at) if at.kind() == "variable_declarator" => (parent(at)?, Some(at)),
+                    super::super::vars::Named::Variable(at) | super::super::vars::Named::Other(at) => (at, None),
+                };
+                if holder.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "var") {
+                    return None;
+                }
+                context.resolver.generic_declared_type(holder, declarator).map(|kind| generic(&kind))
+            }
+            super::paths::Name::Field(_, field) => (!generic(&field.generic)).then_some(false),
+            super::paths::Name::Unknown => None,
+        },
+        "field_access" => field_of(context, node).and_then(|(_, field, _)| (!generic(&field.generic)).then_some(false)),
+        "method_invocation" => {
+            let call = context.resolver.resolve_call(node)?;
+            match &call.method.generic_returns {
+                Type::Variable(name) if call.method.type_parameters.contains(name) => None,
+                Type::Variable(_) => node.child_by_field_name("object").is_some_and(|object| concrete(context, object)).then_some(false),
+                _ => Some(false),
+            }
+        }
+        "cast_expression" => node.child_by_field_name("type").and_then(|kind| context.resolver.generic_type_node(kind)).map(|kind| generic(&kind)),
+        "object_creation_expression" | "string_literal" => Some(false),
+        "ternary_expression" => {
+            conditional_primitive(context, node)?;
+            let arms = [node.child_by_field_name("consequence")?, node.child_by_field_name("alternative")?].map(unwrap);
+            let plain = |arm: Node| arm.kind() == "null_literal" || matches!(context.resolver.type_of(arm), Some(Type::Primitive(_))) || variable_typed(context, arm) == Some(false);
+            arms.into_iter().all(plain).then_some(false)
+        }
+        _ => None,
+    }
+}
+
+/// Whether a receiver's type arguments name no type variable or wildcard, so a class type variable of the call's
+/// result stands for a written type. The model keeps a wildcard's bound only, so a field whose type arguments hold a
+/// boxed type (which `? extends` of a final class would also give) does not count; a local's written type shows it.
+fn concrete(context: &Context, receiver: Node) -> bool {
+    let receiver = unwrap(receiver);
+    let (declared, written) = match receiver.kind() {
+        "identifier" => match super::paths::name(context, receiver) {
+            super::paths::Name::Local(_) => {
+                let (holder, declarator) = match super::super::vars::named(context, receiver) {
+                    Some(super::super::vars::Named::Variable(at)) if at.kind() == "variable_declarator" => match parent(at) {
+                        Some(holder) => (holder, Some(at)),
+                        None => return false,
+                    },
+                    Some(super::super::vars::Named::Variable(at) | super::super::vars::Named::Other(at)) => (at, None),
+                    None => return false,
+                };
+                let text = holder.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or("var");
+                (context.resolver.generic_declared_type(holder, declarator), !text.contains('?') && text != "var")
+            }
+            super::paths::Name::Field(_, field) => (Some(field.generic.clone()), false),
+            super::paths::Name::Unknown => (None, false),
+        },
+        "field_access" => (field_of(context, receiver).map(|(_, field, _)| field.generic.clone()), false),
+        _ => (None, false),
+    };
+    fn open(kind: &Type, written: bool) -> bool {
+        match kind {
+            Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => true,
+            Type::Class(_, arguments) => arguments.iter().any(|argument| !written && primitive_kind(argument).is_some() || open(argument, written)),
+            Type::Array(element) => open(element, written),
+            _ => false,
+        }
+    }
+    declared.is_some_and(|kind| matches!(kind, Type::Class(..)) && !open(&kind, written))
+}
+
+fn unboxed_raw(context: &Context, node: Node) -> bool {
     if node.kind() == "parenthesized_expression" {
         let selector = parent(node).filter(|around| matches!(around.kind(), "switch_expression" | "switch_statement") && around.child_by_field_name("condition") == Some(node));
         return selector.is_some_and(|switch| !patterned(switch)) && boxed(context, node);
@@ -57,7 +142,7 @@ pub fn unboxed_place(context: &Context, node: Node) -> bool {
         "binary_expression" if operator == Some("+") => !textual(context, above),
         "binary_expression" => true,
         "unary_expression" | "update_expression" => true,
-        "ternary_expression" => field("condition") != Some(node) && primitive(context, above),
+        "ternary_expression" => field("condition") != Some(node) && arms_unboxed(context, above) == Some(true),
         "assignment_expression" if operator == Some("=") => field("right") == Some(node) && field("left").is_some_and(|left| primitive(context, left)),
         "assignment_expression" => field("left").and_then(|left| context.resolver.type_of(left)).is_none_or(|kind| kind.name() != "java.lang.String"),
         "variable_declarator" => {
@@ -82,11 +167,199 @@ pub fn unboxed_place(context: &Context, node: Node) -> bool {
     used && boxed(context, node)
 }
 
+/// Whether the place unboxes the value.
+pub fn unboxed_place(context: &Context, node: Node) -> bool {
+    unboxed_raw(context, node)
+}
+
+/// Whether the engine cannot tell if the place unboxes the value.
+pub fn unboxed_unsure(context: &Context, node: Node) -> bool {
+    let mut place = node;
+    while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
+        place = around;
+    }
+    let arm = parent(place).filter(|around| around.kind() == "ternary_expression" && around.child_by_field_name("condition") != Some(place));
+    arm.is_some_and(|ternary| arms_unboxed(context, ternary).is_none()) && boxed(context, node)
+}
+
+/// How javac types an arm or a `?:` (`condType` of a standalone conditional): `null`, a primitive, a boxed type, or
+/// another reference.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Null,
+    Primitive(&'static str),
+    Boxed(&'static str),
+    Reference,
+}
+
+fn arm_kind(context: &Context, arm: Node) -> Option<Kind> {
+    let arm = unwrap(arm);
+    if arm.kind() == "null_literal" {
+        return Some(Kind::Null);
+    }
+    if arm.kind() == "ternary_expression" {
+        return conditional_kind(context, arm);
+    }
+    if !numeric_arm(context, arm)? {
+        return Some(Kind::Reference);
+    }
+    Some(match context.resolver.type_of(arm)? {
+        Type::Primitive(name) => Kind::Primitive(primitive_kind(&Type::Primitive(name))?),
+        kind => Kind::Boxed(primitive_kind(&kind)?),
+    })
+}
+
+/// A standalone `?:` (javac's `isBooleanOrNumeric`, where a `null` arm counts) has the type `condType` gives it: the
+/// shared type of two arms of one type, the boxed type of the other arm next to `null`, else the unboxed primitive.
+/// With any other reference arm it is a reference conditional.
+fn conditional_kind(context: &Context, ternary: Node) -> Option<Kind> {
+    let arms = [ternary.child_by_field_name("consequence")?, ternary.child_by_field_name("alternative")?];
+    let kinds = [arm_kind(context, arms[0]), arm_kind(context, arms[1])];
+    let nested_boxed = arms.iter().zip(kinds).any(|(arm, kind)| unwrap(*arm).kind() == "ternary_expression" && matches!(kind, Some(Kind::Boxed(_))));
+    if nested_boxed && kinds.iter().any(|kind| matches!(kind, Some(Kind::Primitive(_) | Kind::Boxed(_)))) && kinds[0] != kinds[1] {
+        return None;
+    }
+    if kinds.contains(&Some(Kind::Reference)) {
+        let hidden = arms.iter().zip(kinds).any(|(arm, kind)| kind == Some(Kind::Reference) && context.resolver.type_of(unwrap(*arm)).as_ref().and_then(primitive_kind).is_some());
+        return if hidden { None } else { Some(Kind::Reference) };
+    }
+    let unboxed = |kind: Kind| match kind {
+        Kind::Primitive(name) | Kind::Boxed(name) => Some(name),
+        _ => None,
+    };
+    Some(match (kinds[0]?, kinds[1]?) {
+        (Kind::Null, Kind::Null) => Kind::Null,
+        (Kind::Null, other) | (other, Kind::Null) => Kind::Boxed(unboxed(other)?),
+        (left, right) if left == right => left,
+        (left, right) => {
+            let (left, right) = (unboxed(left)?, unboxed(right)?);
+            if (left == "boolean") != (right == "boolean") {
+                return None;
+            }
+            Kind::Primitive(if left == "boolean" { "boolean" } else { "numeric" })
+        }
+    })
+}
+
+/// Whether javac types a `?:` as a primitive. `None` when the engine cannot tell.
+pub fn conditional_primitive(context: &Context, ternary: Node) -> Option<bool> {
+    Some(matches!(conditional_kind(context, ternary)?, Kind::Primitive(_)))
+}
+
+/// Whether the flow graph unboxes the arms of a `?:`: a numeric primitive conditional. The Checker Framework leaves
+/// the arms of a `boolean` one as they are.
+fn arms_unboxed(context: &Context, ternary: Node) -> Option<bool> {
+    Some(matches!(conditional_kind(context, ternary)?, Kind::Primitive(name) if name != "boolean"))
+}
+
+/// Whether javac types a `?:` as `boolean`.
+pub fn boolean_conditional(context: &Context, ternary: Node) -> bool {
+    conditional_kind(context, ternary) == Some(Kind::Primitive("boolean"))
+}
+
+/// Whether the place a primitive value goes to boxes it (a reference variable or target), `Some(false)` where it stays
+/// primitive, `None` when the engine cannot tell (in parentheses, which Error Prone answers apart from the boxing).
+pub fn reference_target(context: &Context, node: Node) -> Option<bool> {
+    if parent(node)?.kind() == "parenthesized_expression" {
+        return None;
+    }
+    let mut place = node;
+    while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
+        place = around;
+    }
+    let above = parent(place)?;
+    let field = |name: &str| above.child_by_field_name(name);
+    match above.kind() {
+        "variable_declarator" if field("value") == Some(place) && field("dimensions").is_none() => {
+            let declared = parent(above)?.child_by_field_name("type")?;
+            Some(!(primitive_name(Some(declared)) || context.text(declared) == "var"))
+        }
+        "assignment_expression" if field("right") == Some(place) && field("operator").is_none_or(|operator| operator.kind() == "=") => {
+            match context.resolver.type_of(field("left")?)? {
+                Type::Primitive(_) => Some(false),
+                Type::Class(..) => Some(true),
+                _ => None,
+            }
+        }
+        "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression" if field("condition") == Some(place) => Some(false),
+        "binary_expression" if matches!(field("operator").map(|operator| operator.kind()), Some("&&" | "||")) => Some(false),
+        "unary_expression" => Some(false),
+        _ => None,
+    }
+}
+
+/// Whether a reference `?:` has a boxed type.
+fn conditional_boxed(context: &Context, ternary: Node) -> Option<bool> {
+    Some(matches!(conditional_kind(context, ternary)?, Kind::Boxed(_)))
+}
+
+/// javac's `isBooleanOrNumeric` for an arm of `?:`: a primitive or boxed type that is not a type variable; a call by
+/// the result type as a member of the receiver's type, so a method's own type variable is not one.
+fn numeric_arm(context: &Context, arm: Node) -> Option<bool> {
+    let arm = unwrap(arm);
+    match arm.kind() {
+        "null_literal" => Some(true),
+        "string_literal" | "text_block" | "lambda_expression" | "method_reference" => Some(false),
+        kind if kind.ends_with("_literal") || matches!(kind, "true" | "false") => Some(true),
+        "ternary_expression" => {
+            let both = [numeric_arm(context, arm.child_by_field_name("consequence")?), numeric_arm(context, arm.child_by_field_name("alternative")?)];
+            if both.contains(&Some(false)) { Some(false) } else if both.contains(&None) { None } else { Some(true) }
+        }
+        "switch_expression" => None,
+        "method_invocation" => {
+            let call = context.resolver.resolve_call(arm)?;
+            match &call.method.generic_returns {
+                Type::Variable(name) if call.method.type_parameters.contains(name) => Some(false),
+                Type::Variable(_) => {
+                    if !concrete(context, arm.child_by_field_name("object")?) {
+                        return None;
+                    }
+                    match context.resolver.wildcards().type_of(arm)? {
+                        Type::Class(..) | Type::Primitive(_) => Some(context.resolver.type_of(arm).as_ref().and_then(primitive_kind).is_some()),
+                        _ => Some(false),
+                    }
+                }
+                returned => {
+                    let boxed = matches!(returned, Type::Class(..)) && primitive_kind(returned).is_some();
+                    if boxed && arm.child_by_field_name("object").is_some_and(|object| !concrete(context, object)) {
+                        return None;
+                    }
+                    Some(primitive_kind(returned).is_some())
+                }
+            }
+        }
+        _ => match variable_typed(context, arm) {
+            Some(true) => Some(false),
+            typed => {
+                let kind = context.resolver.type_of(arm)?;
+                let numeric = primitive_kind(&kind).is_some();
+                if typed.is_none() && matches!(kind, Type::Class(..)) && numeric { None } else { Some(numeric) }
+            }
+        },
+    }
+}
+
+/// The primitive a type is or unboxes to.
+fn primitive_kind(kind: &Type) -> Option<&'static str> {
+    match kind {
+        Type::Primitive(name) => Some(name),
+        Type::Class(name, _) => match name.as_str() {
+            "java.lang.Integer" => Some("int"),
+            "java.lang.Long" => Some("long"),
+            "java.lang.Short" => Some("short"),
+            "java.lang.Byte" => Some("byte"),
+            "java.lang.Character" => Some("char"),
+            "java.lang.Boolean" => Some("boolean"),
+            "java.lang.Float" => Some("float"),
+            "java.lang.Double" => Some("double"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// The condition of an `if`, a loop or `?:` itself, not an operand of `&&`, `||` or `!` inside it.
 pub fn condition(node: Node) -> bool {
-    if node.kind() == "ternary_expression" {
-        return false;
-    }
     let mut place = node;
     while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
         place = around;

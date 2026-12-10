@@ -11,5 +11,5 @@ export function upgradeNote(name: string, major: number): string {
 }
 
 export function carriesUpgradeNote(ruleId: string, message: string): boolean {
-  return ruleId in reactMajorFrom && UPGRADE_NOTE.test(message);
+  return Object.hasOwn(reactMajorFrom, ruleId) && UPGRADE_NOTE.test(message);
 }

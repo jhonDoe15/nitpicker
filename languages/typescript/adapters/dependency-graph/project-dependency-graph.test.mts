@@ -138,8 +138,8 @@ describe('loadDependencyGraph', () => {
   });
 
   describe('with two cruises of one root in the same process', () => {
-    let root = '';
-    let graphs: unknown[] = [];
+    let root: string;
+    let graphs: unknown[];
 
     beforeAll(async () => {
       root = project();

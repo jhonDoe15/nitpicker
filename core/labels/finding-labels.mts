@@ -1,6 +1,7 @@
 import { entryForFinding, referenceLinks } from '../../shared/reference/store.mts';
 import type { EntryIndex, RuleEntry } from '../../shared/reference/typed/entry-types.mts';
 import { goLabels } from './go-labels.mts';
+import { rustLabels } from '../../languages/rust/catalog/rust-labels.mts';
 import { LABELS } from './taxonomy.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';
 
@@ -71,6 +72,7 @@ export function findingLabeler({ areaOf, index = referenceIndex }: LabelerSource
   const byRule = perRule(
     (toolName, ruleName) =>
       goLabels(toolName, ruleName) ??
+      rustLabels(toolName, ruleName) ??
       entryLabels(index(), toolName, ruleName) ??
       fallbackLabels(areaOf(toolName)),
   );

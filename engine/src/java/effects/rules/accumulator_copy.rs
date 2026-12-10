@@ -40,7 +40,7 @@ struct Copy {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    for flow in program.all() {
+    for flow in program.summarised() {
         if !flow.analyzed() {
             continue;
         }

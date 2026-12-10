@@ -229,13 +229,13 @@ refreshed from the same logs (the median of the eight per-file times, rounded up
 
 ### Java: 4 shards, 72 files, 233 cases
 
-| Measure | Median | Range |
-| --- | --- | --- |
-| Slowest shard job | 1,365 s | 1,119 to 1,679 s |
-| Median shard job | 1,149 s | 1,081 to 1,425 s |
-| Runner minutes per run | 77.5 | 71.2 to 98.1 |
-| Setup overhead per shard job | 42.5 s | 34 to 50 s |
-| Queue delay per shard job | 971 s | 4.5 to 4,305 s |
+| Measure                      | Median  | Range            |
+| ---------------------------- | ------- | ---------------- |
+| Slowest shard job            | 1,365 s | 1,119 to 1,679 s |
+| Median shard job             | 1,149 s | 1,081 to 1,425 s |
+| Runner minutes per run       | 77.5    | 71.2 to 98.1     |
+| Setup overhead per shard job | 42.5 s  | 34 to 50 s       |
+| Queue delay per shard job    | 971 s   | 4.5 to 4,305 s   |
 
 The sequencer plans 1,102 seconds of test time for each of the four shards, so the plan is even and
 the measured spread between the shards comes from runner speed and from the Gradle and Maven
@@ -254,13 +254,13 @@ shards, which only the queue delay (a median of 16 minutes in this sample) argue
 
 ### Kotlin: 3 shards, 63 files, 261 cases
 
-| Measure | Median | Range |
-| --- | --- | --- |
-| Slowest shard job | 2,365 s | 2,039 to 2,778 s |
-| Median shard job | 2,088 s | 1,806 to 2,631 s |
-| Runner minutes per run | 104.8 | 94.9 to 131.9 |
-| Setup overhead per shard job | 42.5 s | 33 to 47 s |
-| Queue delay per shard job | 923 s | 3 to 4,116 s |
+| Measure                      | Median  | Range            |
+| ---------------------------- | ------- | ---------------- |
+| Slowest shard job            | 2,365 s | 2,039 to 2,778 s |
+| Median shard job             | 2,088 s | 1,806 to 2,631 s |
+| Runner minutes per run       | 104.8   | 94.9 to 131.9    |
+| Setup overhead per shard job | 42.5 s  | 33 to 47 s       |
+| Queue delay per shard job    | 923 s   | 3 to 4,116 s     |
 
 The sequencer plans 2,078 to 2,081 seconds of test time per shard. Six of the 63 weights had
 drifted by more than a quarter and ten seconds (the review rules findings file, 227 to 345
@@ -275,13 +275,13 @@ was 46 minutes). Setup is about 2 percent of a shard job.
 
 ### Python: 2 shards, 136 files, 1,668 cases
 
-| Measure | Median | Range |
-| --- | --- | --- |
-| Slowest shard job | 556 s | 489 to 632 s |
-| Median shard job | 522 s | 468 to 548 s |
-| Runner minutes per run | 17.4 | 15.6 to 18.3 |
-| Setup overhead per shard job | 54 s | 47.5 to 58.5 s |
-| Queue delay per shard job | 182 s | 3 to 271 s |
+| Measure                      | Median | Range          |
+| ---------------------------- | ------ | -------------- |
+| Slowest shard job            | 556 s  | 489 to 632 s   |
+| Median shard job             | 522 s  | 468 to 548 s   |
+| Runner minutes per run       | 17.4   | 15.6 to 18.3   |
+| Setup overhead per shard job | 54 s   | 47.5 to 58.5 s |
+| Queue delay per shard job    | 182 s  | 3 to 271 s     |
 
 Setup is about 10 percent of a shard job: roughly 19 seconds for the three Python versions, 12 for
 the constrained tool install, 3 for Poetry and 15 for `npm ci`. The sequencer plans 903
@@ -307,12 +307,12 @@ cache is not worth carrying. To measure it, run a shard once with `UV_CACHE_DIR`
 
 ### Go: 1 shard, 9 files
 
-| Measure | Median | Range |
-| --- | --- | --- |
-| Shard job | 382 s | 318 to 416 s |
-| Runner minutes per run | 6.4 | 5.3 to 6.9 |
-| Setup overhead per job | 31.5 s | 29 to 40 s |
-| Queue delay | 464 s | 59 to 1,490 s |
+| Measure                | Median | Range         |
+| ---------------------- | ------ | ------------- |
+| Shard job              | 382 s  | 318 to 416 s  |
+| Runner minutes per run | 6.4    | 5.3 to 6.9    |
+| Setup overhead per job | 31.5 s | 29 to 40 s    |
+| Queue delay            | 464 s  | 59 to 1,490 s |
 
 Only two of the nine Go files had a weight (30 and 40 seconds); the profile now holds the measured
 medians of all nine (31 to 293 seconds). It does not change the plan while there is one shard.

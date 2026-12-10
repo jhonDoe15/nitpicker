@@ -245,6 +245,21 @@ describe('facts the engine rules get from the project', () => {
   });
 });
 
+type ProjectFiles = Readonly<Record<string, string>>;
+
+function answerIn(files: ProjectFiles, ask: (text: string, file: string) => boolean): boolean {
+  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-project-')));
+  mkdirSync(path.join(directory, 'src'));
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(directory, name), text);
+  }
+  try {
+    return ask('', path.join(directory, 'src/panel.tsx'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 describe('conditions the engine asks about', () => {
   it('asks whether a test runs an inverse pair on its own output', () => {
     const untested = condition('untested-round-trip', 'untested-pair');
@@ -326,24 +341,28 @@ describe('conditions the engine asks about', () => {
 
   it('tells the use-promise rule whether the project renders on the client', () => {
     const rendersOnClient = condition('react-no-uncached-use-promise', 'renders-on-client');
-    const answerFor = (files: Readonly<Record<string, string>>): boolean => {
-      const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-client-')));
-      mkdirSync(path.join(directory, 'src'));
-      for (const [name, text] of Object.entries(files)) {
-        writeFileSync(path.join(directory, name), text);
-      }
-      try {
-        return rendersOnClient('', path.join(directory, 'src/panel.tsx'));
-      } finally {
-        rmSync(directory, { recursive: true, force: true });
-      }
-    };
+    const answerFor = (files: ProjectFiles): boolean => answerIn(files, rendersOnClient);
 
     expect([
       answerFor({ 'package.json': '{}' }),
       answerFor({ 'package.json': '{"dependencies":{"next":"1.0.0"}}' }),
       answerFor({ 'package.json': '{}', 'src/client.tsx': "'use client';\nexport const a = 1;\n" }),
     ]).toEqual([true, false, false]);
+  });
+
+  it('tells the i18next rule whether the project turns value escaping off', () => {
+    const escapes = condition('react-i18next-escape-value', 'i18next-escapes');
+    const answerFor = (files: ProjectFiles): boolean => answerIn(files, escapes);
+    const withI18next = '{"dependencies":{"react-i18next":"1.0.0"}}';
+
+    expect([
+      answerFor({ 'package.json': '{}' }),
+      answerFor({ 'package.json': withI18next }),
+      answerFor({
+        'package.json': withI18next,
+        'src/i18n.ts': 'export const options = { interpolation: { escapeValue: false } };\n',
+      }),
+    ]).toEqual([false, true, false]);
   });
 
   it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {

@@ -184,4 +184,27 @@ export const SLOTS: readonly FixLoopSlots[] = [
         'aliases, secrets, test honesty): read [rules/own-rules.md](rules/own-rules.md).',
     ],
   },
+  {
+    preset: 'rust',
+    hasFix: true,
+    hasQuick: false,
+    recipes: false,
+    fixers: 'rustfmt',
+    tests: "Run the project's tests: `cargo test --workspace`. The gate does not run them yet.",
+    runDetail:
+      "It first formats the changed `.rs` files with rustfmt and the project's `rustfmt.toml`, and " +
+      'lists the rewritten ones under "Fixed files:". Then it runs `cargo fmt --check`, one ' +
+      "`cargo clippy` build with the preset's lint set and its own file limits on the merge base and " +
+      'on head with the toolchain on the `PATH`.',
+    exit2Cause:
+      'usually `cargo metadata` failing on a broken `Cargo.toml`, or clippy or rustfmt missing ' +
+      '(`rustup component add clippy rustfmt`)',
+    suppress:
+      'no `#[allow(...)]` added to get past a finding (one that is right needs `reason = "..."` and a ' +
+      "human's yes), `#![allow]` on a crate or module, `#[cfg(test)]` around production code, config " +
+      '`exclude`/`exceptions`, legacy entries, or weakened tests (`#[ignore]` added to get past a failure).',
+    tail: [
+      'Before you change code other crates use, or fix a bug, read [beyond-the-gate.md](beyond-the-gate.md).',
+    ],
+  },
 ];

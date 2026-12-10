@@ -143,6 +143,10 @@ pub struct Resolver<'a> {
     bounded: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
     pub(super) loose: RefCell<HashMap<usize, Option<Type>>>,
+    /// For an exact resolver, the outer guards that refused work since the outermost question began.
+    pub(super) refused: RefCell<Vec<super::expr::Guard>>,
+    /// For an exact resolver, answers worked out while outer guards refused work, with those guards.
+    pub(super) guarded: RefCell<HashMap<usize, Vec<super::expr::Kept>>>,
     /// What each type node stands for, asked many times by the rules.
     written: RefCell<HashMap<(usize, bool), Option<Type>>>,
     simples: RefCell<HashMap<(usize, String), Option<String>>>,
@@ -216,7 +220,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -664,7 +668,16 @@ impl<'a> Resolver<'a> {
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
         let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
-        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_annotations = formal
+            .iter()
+            .map(|parameter| {
+                let mut names = self.annotation_names(*parameter);
+                if self.nonnull_maybe(*parameter) {
+                    names.push(super::model::NONNULL_MAYBE.to_string());
+                }
+                names
+            })
+            .collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
         let mut annotations = self.annotation_names(member);
         if self.nonnull_maybe(member) {
@@ -681,6 +694,7 @@ impl<'a> Resolver<'a> {
             parameter_kept,
             result_marks: Vec::new(),
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
+            nullness_marks: false,
         }
     }
 
@@ -880,6 +894,7 @@ impl<'a> Resolver<'a> {
             },
             class_annotations,
             do_not_mock,
+            nullness_bounds: false,
             outer_instance: None,
             hidden: Vec::new(),
             bounded_members: Vec::new(),
@@ -963,7 +978,20 @@ impl<'a> Resolver<'a> {
                 });
                 reason = Some(value.unwrap_or_else(|| "Create a real instance instead".to_string()));
             }
+            if full == "javax.annotation.meta.TypeQualifierDefault" {
+                let listed = mark.child_by_field_name("arguments").map(|list| self.file.text_of(list)).unwrap_or_default();
+                let words: Vec<&str> = listed.split(|character: char| !character.is_alphanumeric() && character != '_').collect();
+                if words.contains(&"PARAMETER") {
+                    names.push(super::model::DEFAULT_PARAMETERS.to_string());
+                }
+                if words.contains(&"METHOD") {
+                    names.push(super::model::DEFAULT_RESULTS.to_string());
+                }
+            }
             names.push(full);
+        }
+        if self.nonnull_maybe(declaration) {
+            names.push(super::model::NONNULL_MAYBE.to_string());
         }
         (names, reason)
     }

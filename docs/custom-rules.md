@@ -37,6 +37,11 @@ examples:
 `typescript` rules run on `.ts`, `.tsx`, `.mts` and `.cts` files, `javascript` rules on the other
 JavaScript files, `rust` rules on `.rs` files. Plain YAML numbers, `true`, `false` and `null` are not text: quote them.
 
+A rule that needs counting, loops or other logic stays a rule file and adds `plugin: ./checks/x.wasm`, a
+WebAssembly plugin offered each node its `match` accepts (the `match` must name kinds). The plugin decides and
+reports; it runs sandboxed, with no files, network or clock and with capped memory and time. The interface and
+limits are in [the rule plugin spec](../spec/rule-plugin.md).
+
 ## Matchers
 
 Every matcher looks at one node. A map with several keys matches a node that all of them match;

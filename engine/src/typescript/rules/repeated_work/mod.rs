@@ -8,6 +8,7 @@ pub mod globs;
 pub mod lookups;
 pub mod per_item;
 pub mod scans;
+pub mod visited_walks;
 
 use crate::typescript::rules::repeated_runs::{member_chain, some_node};
 use crate::typescript::rules::security_values::defs;

@@ -17,6 +17,7 @@ const LOOKUPS: [&str; 1] = ["no-lookup-per-element"];
 const JOINS: [&str; 1] = ["no-multiple-collection-joins"];
 const KEYS: [&str; 1] = ["no-ambiguous-lookup-key"];
 const WIDENING: [&str; 1] = ["no-known-value-widening"];
+const CYCLIC: [&str; 1] = ["no-unguarded-cyclic-recursion"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -168,6 +169,11 @@ fn lookup_key_rule_matches_the_plugin_on_the_fixture_project() {
 #[test]
 fn known_value_widening_rule_matches_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-widening", &WIDENING);
+}
+
+#[test]
+fn cyclic_recursion_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-cyclic-recursion", &CYCLIC);
 }
 
 #[test]

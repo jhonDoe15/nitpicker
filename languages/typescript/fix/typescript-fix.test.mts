@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fieldOf, fieldsOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { fixWorkingTree, type FixOptions } from '../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
 import {
@@ -33,6 +34,14 @@ function topic(committed: Files, changed: Files) {
   return repository;
 }
 
+function wholeFix(repository: Repository, name: string, output: string | undefined) {
+  const file = path.join(repository.root, name);
+  const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  return output === undefined || output === current
+    ? []
+    : [{ ruleId: 'test/whole-file', line: 1, fix: { range: [0, current.length], text: output } }];
+}
+
 function eslintReply(repository: Repository, outputs: Files, fatal: readonly string[] = []) {
   const reported = [...new Set([...Object.keys(outputs), ...fatal])];
   return {
@@ -40,12 +49,30 @@ function eslintReply(repository: Repository, outputs: Files, fatal: readonly str
     stdout: JSON.stringify(
       reported.map((name) => ({
         filePath: path.join(repository.root, name),
-        output: outputs[name],
-        messages: fatal.includes(name) ? [{ fatal: true, message: 'Parsing error' }] : [],
+        messages: fatal.includes(name)
+          ? [{ fatal: true, message: 'Parsing error' }]
+          : wholeFix(repository, name, outputs[name]),
       })),
     ),
     stderr: '',
   };
+}
+
+function onlyGiven(repository: Repository, invocation: FixInvocation, reply: unknown): unknown {
+  const stdout = fieldOf(reply, 'stdout');
+  if (typeof stdout !== 'string' || !stdout.startsWith('[')) {
+    return reply;
+  }
+  const given = new Set(
+    invocation.args
+      .filter((arg) => arg.startsWith('./'))
+      .map((arg) => path.join(repository.root, arg)),
+  );
+  const kept = listOf(parseJson(stdout)).filter((result) => {
+    const filePath = fieldOf(result, 'filePath');
+    return typeof filePath === 'string' && (given.has(filePath) || !existsSync(filePath));
+  });
+  return { ...fieldsOf(reply), stdout: JSON.stringify(kept) };
 }
 
 function fix(
@@ -69,7 +96,7 @@ function fix(
         if (eslint === undefined) {
           throw new TypeError('eslint is not a function');
         }
-        return eslint(invocation);
+        return onlyGiven(repository, invocation, eslint(invocation));
       },
     }),
   );
@@ -119,7 +146,7 @@ describe('fixTypeScript', () => {
         'eslint --fix rewrote src/a.ts',
         'prettier left src/a.ts as is: already unformatted before your change',
       ],
-      operations: ['eslint-fix', 'prettier-fix', 'prettier-base-check'],
+      operations: ['eslint-fix', 'eslint-fix', 'prettier-fix', 'prettier-base-check'],
     });
   });
   it('leaves a file that changed while ESLint ran as it is', () => {
@@ -375,7 +402,7 @@ describe('fixTypeScript', () => {
       }),
     );
 
-    expect(arguments_[0]?.includes('--fix-dry-run')).toBe(true);
+    expect(arguments_[0]?.filter((argument) => argument.startsWith('--fix'))).toEqual([]);
     expect(read(repository, 'src/a.ts')).toBe('export const f = (n?: number) => n || 10;\n');
   });
 });

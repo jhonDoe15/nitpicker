@@ -15,7 +15,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   2,
-  12
+  12,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     79,
+     84,
+     "count !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     79,
+     84,
+     "!Number.isNaN(count)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     79,
+     84,
+     "Boolean(count)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -24,7 +55,38 @@
   19,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   101,
-  32
+  32,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2091,
+     2104,
+     "((count - other) !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2091,
+     2104,
+     "(!Number.isNaN((count - other)))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2091,
+     2104,
+     "(Boolean((count - other)))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -33,7 +95,38 @@
   36,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   101,
-  60
+  60,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2108,
+     2132,
+     "(compareThem(left, right) !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2108,
+     2132,
+     "(!Number.isNaN(compareThem(left, right)))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2108,
+     2132,
+     "(Boolean(compareThem(left, right)))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -42,7 +135,38 @@
   3,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   113,
-  8
+  8,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2440,
+     2445,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2440,
+     2445,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2440,
+     2445,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -51,7 +175,38 @@
   3,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   114,
-  8
+  8,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     2458,
+     2463,
+     "(maybe != null)"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     2458,
+     2463,
+     "(maybe ?? 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2458,
+     2463,
+     "(Boolean(maybe))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -60,7 +215,38 @@
   16,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   115,
-  21
+  21,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2489,
+     2494,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2489,
+     2494,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2489,
+     2494,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -69,7 +255,38 @@
   19,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   116,
-  24
+  24,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2523,
+     2528,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2523,
+     2528,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2523,
+     2528,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -78,7 +295,38 @@
   28,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   116,
-  33
+  33,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     2532,
+     2537,
+     "(maybe != null)"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     2532,
+     2537,
+     "(maybe ?? 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2532,
+     2537,
+     "(Boolean(maybe))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -87,7 +335,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   118,
-  25
+  25,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     2589,
+     2607,
+     "(defaulted ?? count) !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     2589,
+     2607,
+     "!Number.isNaN((defaulted ?? count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     2589,
+     2607,
+     "Boolean((defaulted ?? count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -96,7 +375,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   13,
-  12
+  12,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     284,
+     289,
+     "count !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     284,
+     289,
+     "!Number.isNaN(count)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     284,
+     289,
+     "Boolean(count)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -105,7 +415,38 @@
   7,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   16,
-  12
+  12,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     319,
+     324,
+     "maybe != null"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     319,
+     324,
+     "maybe ?? 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     319,
+     324,
+     "Boolean(maybe)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -114,7 +455,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   19,
-  10
+  10,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     354,
+     357,
+     "big !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     354,
+     357,
+     "!Number.isNaN(big)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     354,
+     357,
+     "Boolean(big)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -123,7 +495,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   22,
-  14
+  14,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     387,
+     394,
+     "literal !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     387,
+     394,
+     "!Number.isNaN(literal)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     387,
+     394,
+     "Boolean(literal)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -132,7 +535,38 @@
   7,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   25,
-  14
+  14,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     424,
+     431,
+     "zeroish !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     424,
+     431,
+     "!Number.isNaN(zeroish)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     424,
+     431,
+     "Boolean(zeroish)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -141,7 +575,38 @@
   11,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   28,
-  16
+  16,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     464,
+     470,
+     "count === 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     464,
+     470,
+     "Number.isNaN(count)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     464,
+     470,
+     "!Boolean(count)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -150,7 +615,38 @@
   12,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   33,
-  17
+  17,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     523,
+     528,
+     "(maybe != null)"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     523,
+     528,
+     "(maybe ?? 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     523,
+     528,
+     "(Boolean(maybe))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -159,7 +655,38 @@
   21,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   33,
-  26
+  26,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     532,
+     537,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     532,
+     537,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     532,
+     537,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -168,7 +695,38 @@
   23,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   34,
-  28
+  28,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     562,
+     567,
+     "index !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     562,
+     567,
+     "!Number.isNaN(index)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     562,
+     567,
+     "Boolean(index)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -177,7 +735,38 @@
   10,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   37,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     616,
+     621,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     616,
+     621,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     616,
+     621,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -186,7 +775,20 @@
   7,
   "Unexpected nullable enum value in conditional. Please handle the nullish/zero/NaN cases explicitly. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   41,
-  12
+  12,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     743,
+     748,
+     "color != null"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -195,7 +797,20 @@
   7,
   "Unexpected nullable enum value in conditional. Please handle the nullish/zero/NaN cases explicitly. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   44,
-  12
+  12,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     779,
+     784,
+     "named != null"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/conditions.ts",
@@ -222,7 +837,38 @@
   10,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   93,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     1692,
+     1697,
+     "(value != null)"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     1692,
+     1697,
+     "(value ?? 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1692,
+     1697,
+     "(Boolean(value))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/jsx.tsx",
@@ -231,7 +877,38 @@
   10,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   2,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     103,
+     108,
+     "(count !== 0)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     103,
+     108,
+     "(!Number.isNaN(count))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     103,
+     108,
+     "(Boolean(count))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -240,7 +917,38 @@
   10,
   "Unexpected number value in conditional: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   8,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     335,
+     340,
+     "count !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     335,
+     340,
+     "!Number.isNaN(count)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     335,
+     340,
+     "Boolean(count)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -249,7 +957,38 @@
   10,
   "Unexpected nullable number value in conditional: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   9,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     352,
+     357,
+     "maybe != null"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     352,
+     357,
+     "maybe ?? 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     352,
+     357,
+     "Boolean(maybe)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -258,7 +997,47 @@
   33,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   17,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     638,
+     643,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     638,
+     643,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     638,
+     643,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     634,
+     634,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -267,7 +1046,38 @@
   28,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   18,
-  52
+  52,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     692,
+     697,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     692,
+     697,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     692,
+     697,
+     "Boolean(value)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -276,7 +1086,20 @@
   30,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   21,
-  4
+  4,
+  null,
+  null,
+  [
+   [
+    "explicitBooleanReturnType",
+    [
+     745,
+     745,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -294,7 +1117,20 @@
   32,
   "Unexpected value in conditional. A boolean expression is required. Compare the value instead: `value !== undefined`, `count > 0`, `name !== ''`. An exception fits only when every falsy member must take the same path.",
   23,
-  46
+  46,
+  null,
+  null,
+  [
+   [
+    "explicitBooleanReturnType",
+    [
+     868,
+     868,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -303,7 +1139,47 @@
   35,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   24,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     924,
+     933,
+     "(value % 2) !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     924,
+     933,
+     "!Number.isNaN((value % 2))"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     924,
+     933,
+     "Boolean((value % 2))"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     920,
+     920,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -312,7 +1188,47 @@
   35,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   25,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     981,
+     986,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     981,
+     986,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     981,
+     986,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     977,
+     977,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -321,7 +1237,47 @@
   34,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   26,
-  50
+  50,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     1033,
+     1038,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     1033,
+     1038,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1033,
+     1038,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     1029,
+     1029,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -330,7 +1286,47 @@
   41,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   28,
-  57
+  57,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     1150,
+     1155,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     1150,
+     1155,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1150,
+     1155,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     1146,
+     1146,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -339,7 +1335,47 @@
   45,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   29,
-  69
+  69,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     1221,
+     1226,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     1221,
+     1226,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1221,
+     1226,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     1217,
+     1217,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -348,7 +1384,47 @@
   35,
   "Unexpected number value in array predicate return type: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
   33,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareZero",
+    [
+     1453,
+     1458,
+     "value !== 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCompareNaN",
+    [
+     1453,
+     1458,
+     "!Number.isNaN(value)"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1453,
+     1458,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     1449,
+     1449,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/calls.ts",
@@ -357,6 +1433,46 @@
   24,
   "Unexpected nullable number value in array predicate return type: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
   39,
-  40
+  40,
+  null,
+  null,
+  [
+   [
+    "conditionFixCompareNullish",
+    [
+     1838,
+     1843,
+     "value != null"
+    ],
+    null
+   ],
+   [
+    "conditionFixDefaultZero",
+    [
+     1838,
+     1843,
+     "value ?? 0"
+    ],
+    null
+   ],
+   [
+    "conditionFixCastBoolean",
+    [
+     1838,
+     1843,
+     "Boolean(value)"
+    ],
+    null
+   ],
+   [
+    "explicitBooleanReturnType",
+    [
+     1834,
+     1834,
+     ": boolean"
+    ],
+    null
+   ]
+  ]
  ]
 ]

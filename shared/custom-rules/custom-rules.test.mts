@@ -4,12 +4,13 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   customRuleFiles,
+  customRuleInputs,
   customRuleSources,
   customRulesFact,
   missingFromSnapshot,
   RULES_FOLDER,
 } from './rule-files.mts';
-import { ignoredRulesNotes, validateCustomRules } from './settings.mts';
+import { CUSTOM_RULES_ANALYZER, ignoredRulesNotes, validateCustomRules } from './settings.mts';
 
 const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
 
@@ -17,9 +18,12 @@ afterAll(() => {
   rmSync(parent, { recursive: true, force: true });
 });
 
-function project(files: Readonly<Record<string, string>>): string {
+function project(files: Readonly<Record<string, string | undefined>>): string {
   const root = mkdtempSync(path.join(parent, 'project-'));
   for (const [file, text] of Object.entries(files)) {
+    if (text === undefined) {
+      continue;
+    }
     mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   }
@@ -86,7 +90,8 @@ describe('custom rule files of a project', () => {
       customRulesFact(root, undefined, { preset: 'java', disabled: ['java'] }).customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
-      customRulesFact(root, undefined, { preset: 'java', disabled: ['custom-rules'] }).customRules,
+      customRulesFact(root, undefined, { preset: 'java', disabled: [CUSTOM_RULES_ANALYZER] })
+        .customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
       customRulesFact(root, undefined, { preset: 'typescript' }).customRules,
@@ -106,6 +111,32 @@ describe('custom rule files of a project', () => {
       'more/c.yaml',
     ]);
     expect(missingFromSnapshot(live, live, [RULES_FOLDER, 'more'])).toEqual([]);
+  });
+
+  it('counts the plugins rule files name in the digest and the snapshot check', () => {
+    const files = {
+      '.nitpicker/rules/a.yaml': "id: a\n'plugin' : './checks/a.wasm' # comment\n",
+      '.nitpicker/rules/b.json': '{ "id": "b", "plugin": "../plugins\\/b.wasm" }',
+      '.nitpicker/rules/checks/a.wasm': 'a',
+      '.nitpicker/plugins/b.wasm': 'b',
+    };
+    const live = project(files);
+    const before = customRulesFact(live, undefined, { preset: 'typescript' }).customRules?.digest;
+    writeFileSync(path.join(live, '.nitpicker/plugins/b.wasm'), 'changed');
+
+    expect(customRuleInputs(live, [RULES_FOLDER])).toEqual([
+      '.nitpicker/plugins/b.wasm',
+      '.nitpicker/rules/a.yaml',
+      '.nitpicker/rules/b.json',
+      '.nitpicker/rules/checks/a.wasm',
+    ]);
+    expect(customRulesFact(live, undefined, { preset: 'typescript' }).customRules?.digest).not.toBe(
+      before,
+    );
+    const snapshot = project({ ...files, '.nitpicker/plugins/b.wasm': undefined });
+    expect(missingFromSnapshot(live, snapshot, [RULES_FOLDER])).toEqual([
+      '.nitpicker/plugins/b.wasm',
+    ]);
   });
 
   it('says when a preset does not read the rule folder', () => {

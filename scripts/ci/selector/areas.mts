@@ -3,7 +3,7 @@ import path from 'node:path';
 import { listOf, requiredFields, requiredText } from '../../json/fields.mts';
 import type { ComputedImportReview, Reader } from '../graph/import-graph.mts';
 
-export const LANGUAGES = ['java', 'kotlin', 'python', 'go'] as const;
+export const LANGUAGES = ['java', 'kotlin', 'python', 'go', 'rust'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export type Rule = {
@@ -68,7 +68,13 @@ export function readFromDisk(file: string): string {
 
 /** One value per language, so that a new language cannot be forgotten by a caller. */
 export function byLanguage<T>(pick: (language: Language) => T): Record<Language, T> {
-  return { java: pick('java'), kotlin: pick('kotlin'), python: pick('python'), go: pick('go') };
+  return {
+    java: pick('java'),
+    kotlin: pick('kotlin'),
+    python: pick('python'),
+    go: pick('go'),
+    rust: pick('rust'),
+  };
 }
 
 function languageOf(value: unknown): Language {

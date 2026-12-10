@@ -22,6 +22,33 @@ export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-x/no-leaked-conditional-rendering',
 ]);
 
+export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
+  'nitpicker/bounded-container-teardown',
+  'nitpicker/container-pause-requires-finally-unpause',
+  'nitpicker/fake-timers-require-restore',
+  'nitpicker/hermetic-git-in-tests',
+  'nitpicker/no-accumulator-concat',
+  'nitpicker/no-comments',
+  'nitpicker/no-disabled-tls-verification',
+  'nitpicker/no-falsy-default',
+  'nitpicker/no-lazy-relation-in-loop',
+  'nitpicker/no-orm-query-logging',
+  'nitpicker/no-raised-test-timeout',
+  'nitpicker/no-test-retry',
+  'nitpicker/no-unused-dom-environment',
+  'nitpicker/no-whole-rows-for-one-value',
+  'nitpicker/preserve-error-cause',
+  'nitpicker/require-readable-spacing',
+  'nitpicker/require-test-process-timeout',
+  'nitpicker/strict-boolean-expressions',
+  'nitpicker/structured-catch-logging',
+  'nitpicker/test-tsconfig-pins-lib-and-types',
+]);
+
+export function fixesOnEngine(ruleId: string): boolean {
+  return ENGINE_FIX_RULES.has(ruleId);
+}
+
 export function isReactXRuleOnEngine(ruleId: string): boolean {
   return ENGINE_REACT_X_RULES.has(ruleId);
 }

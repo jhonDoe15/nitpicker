@@ -6,8 +6,12 @@
 //! decoded and its frames are computed once, whatever number of modules see it. `effects --input <input.txt>
 //! --output <effects.json> [--dump <file>]` runs one module from an input file of the Java pass.
 //!
-//! Each module is analysed in its own view, as the Java pass does: the classes of a dependency are classified
-//! with the class path of the module that is being analysed.
+//! A run of one module is the Java pass's: the classes of a dependency are classified with the class path of the
+//! module that is being analysed. In a run of a whole build each class is summarised once, in the view of the
+//! module that compiled it, and the modules that depend on it read that (`build`); `--debug effects-view=consumer`
+//! analyses every module on its own as the Java pass does, for comparing the two. A dependency that no module of
+//! the request compiled (a run of some modules of a build, or modules on another JDK, which get a run of their
+//! own) is analysed in the view of the module that uses it, as before.
 //!
 //! Known differences from the Java pass:
 //! - a value with three or more producers lists them in node order, where ASM's hash set follows identity hash
@@ -28,6 +32,7 @@
 //! - case mapping and `\p{Lu}` use the Unicode version of Rust's tables, which can be newer than the JDK's.
 mod auth;
 mod batch;
+mod build;
 pub mod classes;
 mod deleted;
 mod dump;
@@ -42,26 +47,44 @@ pub mod kinds;
 mod memo;
 mod races;
 mod reactive;
-mod rows;
 mod report;
 mod request;
 mod retries;
+mod rows;
 mod rules;
 pub mod scopes;
 mod writes;
 
+use build::Build;
 use classes::index::ClassIndex;
 use classes::path::ClassPath;
 use classes::store::{Loaded, Store};
 use flow::method::Budget;
 use flow::program::Program;
+use kinds::imports::{Exported, Which};
 use rayon::prelude::*;
 use report::Report;
 use request::{Module, Request};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+/// One module's place in the build: what the modules it depends on found out, by position.
+struct View<'a> {
+    build: &'a Build,
+    at: usize,
+    exported: &'a [OnceLock<Arc<Exported>>],
+}
+
+impl View<'_> {
+    /// What the module that compiled a class of a dependency entry found out about it; `origin` is where `load`
+    /// read the class from.
+    fn home(&self, entry: &str, origin: &str) -> Option<Arc<Exported>> {
+        let resource = origin.strip_prefix(entry).unwrap_or(origin).trim_start_matches(['!', '/']);
+        self.exported[self.build.home(self.at, entry, resource)?].get().cloned()
+    }
+}
 
 fn fail(message: &str) -> ! {
     eprintln!("nitpicker-engine effects: {message}");
@@ -99,22 +122,27 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     files.par_iter().map(read).collect()
 }
 
-fn index_of(store: &Arc<Store>, module: &Module, report: &mut Report) -> ClassIndex {
-    let lookup: Vec<String> = module.main.iter().chain(&module.classpath).chain(&module.dependency).cloned().collect();
-    let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup));
+fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut Report) -> ClassIndex {
+    let lookup: Vec<&str> =
+        module.main.iter().chain(&module.classpath).chain(&module.dependency).map(String::as_str).collect();
+    let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
+    let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
     let sources =
         module.main.iter().map(|source| (source, false)).chain(module.dependency.iter().map(|source| (source, true)));
     for (source, external) in sources {
         for (origin, loaded) in load(store, source) {
             match loaded {
-                Some(loaded) if external => index.add_external(loaded),
+                Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
                 Some(loaded) => {
                     index.add_project(loaded);
                     report.classes += 1;
                 }
                 None => {
-                    report.skipped += u32::from(!external);
-                    eprintln!("Effects skipped {origin}: unreadable class file");
+                    if !external {
+                        report.skipped += 1;
+                        report.unread.push(origin.to_string());
+                    }
+                    eprintln!("Effects skipped {origin}: {}", report::UNREAD);
                 }
             }
         }
@@ -123,8 +151,11 @@ fn index_of(store: &Arc<Store>, module: &Module, report: &mut Report) -> ClassIn
 }
 
 /// The frames and lines of every method, worked out on all cores before the single-threaded rules ask for them.
+/// Not those of the classes whose summaries are read from another module: few rules look inside them.
 fn prepare(index: &ClassIndex) {
-    index.project_classes().par_iter().for_each(|loaded| {
+    let analysed = |loaded: &&Arc<Loaded>| index.imported(&loaded.class.name).is_none();
+    let classes: Vec<&Arc<Loaded>> = index.project_classes().iter().filter(analysed).collect();
+    classes.par_iter().for_each(|loaded| {
         for method in 0..loaded.class.methods.len() {
             loaded.analysis(method);
             loaded.method_lines(method);
@@ -132,14 +163,26 @@ fn prepare(index: &ClassIndex) {
     });
 }
 
-/// `Effects.main` for one module: its `effects.json`, and the debug dump when one is asked for.
-fn analyse(store: &Arc<Store>, module: &Module) -> (String, Option<String>) {
+/// What the module found out about its own classes, for the modules that depend on it. The writes a retry repeats
+/// are summarised here when no rule of the module asked for them.
+fn export(program: &Program, sums: rules::Sums) -> Exported {
+    let mut exported = Exported::default();
+    exported.set(Which::Kinds, sums.kinds.export(program));
+    let writes = sums.writes.unwrap_or_else(|| rules::retry_write::writes(program));
+    exported.set(Which::Writes, writes.export(program));
+    exported.set(Which::Events, sums.events.export(program));
+    exported
+}
+
+/// `Effects.main` for one module: its `effects.json`, the debug dump when one is asked for, and what the modules
+/// that depend on it read.
+fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Option<String>, Option<Exported>) {
     let mut report = Report::default();
-    let index = Rc::new(index_of(store, module, &mut report));
+    let index = Rc::new(index_of(store, module, view, &mut report));
     prepare(&index);
     let budget = Rc::new(Budget::begin(module.number("timeBudgetSeconds")));
     let program = Program::new(index.clone(), budget.clone());
-    let summaries = rules::run(&program, &mut report, module);
+    let sums = rules::run(&program, &mut report, module);
     report.unreadable_libraries = index.unreadable();
     let (missing, total) = index.supertype_coverage();
     report.note("unresolved", vec![("supertypes", missing.into()), ("total", total.into())]);
@@ -147,7 +190,8 @@ fn analyse(store: &Arc<Store>, module: &Module) -> (String, Option<String>) {
         vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
     report.note("degraded", degraded);
     let json = report.to_json();
-    (json, module.dump.as_ref().map(|_| dump::text(&program, &summaries)))
+    let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));
+    (json, dump, view.build.used(view.at).then(|| export(&program, sums)))
 }
 
 fn write(path: &str, text: &str) {
@@ -184,11 +228,21 @@ fn request(args: &[String]) -> Request {
 pub fn run(args: &[String]) {
     let request = request(args);
     let store = Arc::new(Store::default());
-    request.modules.par_iter().for_each(|module| {
-        let (json, dump) = analyse(&store, module);
+    let build = match crate::engine::settings::debug_value("effects-view") {
+        None => Build::of(&store, &request.modules),
+        Some("consumer") => Build::apart(request.modules.len()),
+        Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
+    };
+    let exported: Vec<OnceLock<Arc<Exported>>> = request.modules.iter().map(|_| OnceLock::new()).collect();
+    build.each(|at| {
+        let module = &request.modules[at];
+        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, exported: &exported });
         write(&module.output, &json);
         if let (Some(path), Some(text)) = (&module.dump, dump) {
             write(path, &text);
+        }
+        if let Some(found) = found {
+            let _ = exported[at].set(Arc::new(found));
         }
     });
 }

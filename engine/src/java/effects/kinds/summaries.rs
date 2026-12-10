@@ -2,20 +2,23 @@
 //! found. The answer depends on the order of the work, so the order is the Java pass's: methods by class name and
 //! class-file position, call sites in walk order, rounds until nothing changes (at most 40), the first path per
 //! kind wins, paths longer than 6 are dropped, and what a call resolves to is remembered for the round.
-use super::targets::{Target, Targets};
+//!
+//! A dependency class that a module of the same run compiled is not gone over: the summaries of its methods are
+//! the ones that module worked out (`imports`), which are final before this view starts. The rounds find short
+//! paths before long ones, because a path grows by about one call a round; a final summary would hand its
+//! longest path to the first round and so to the first call site that has any. So round `n` reads of such a
+//! summary only the paths of up to `n` calls, as if it were still growing.
+use super::imports::{Table, Which};
+use super::sites::sites;
+use super::targets::{Body, Target, Targets};
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::classes::index::ACC_PUBLIC;
-use crate::java::effects::flow::lambdas::Use;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::memo::Memo;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 const ROUNDS: usize = 40;
 const LONGEST: usize = 6;
 
@@ -76,32 +79,17 @@ struct Seen {
 }
 
 pub struct Summaries {
+    which: Which,
     classifier: Classifier,
     sums: RefCell<HashMap<String, Rc<RefCell<Sum>>>>,
     memo: RefCell<HashMap<String, Known>>,
     trace: RefCell<Option<Vec<Seen>>>,
     targets: Targets,
-}
-
-struct Sites<'a> {
-    once: &'a Memo<'a>,
-    found: Vec<Call>,
-}
-
-impl Visitor for Sites<'_> {
-    fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, ctx: Ctx) {
-        self.reference(flow, index, call, ctx);
-    }
-
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        if !self.once.guarded(flow, index) {
-            self.found.push(Call { flow: flow.clone(), index, target: target.clone() });
-        }
-    }
-
-    fn skips(&mut self, flow: &Rc<MethodFlow>, lambda: &Use) -> bool {
-        self.once.once(flow, lambda)
-    }
+    imports: RefCell<HashMap<String, Rc<Sum>>>,
+    /// While the rounds run: the longest path of another module's summary that this round reads, and whether a
+    /// longer one was left out.
+    depth: Cell<Option<usize>>,
+    held: Cell<bool>,
 }
 
 /// `Summaries.label`: `Type.method()` as paths show a call.
@@ -118,48 +106,22 @@ fn by_kind(program: &Program, _summaries: &Summaries, call: &Call) -> Option<Sum
     Some(Sum(vec![(kind.to_string(), Rc::new(vec![label(&target.owner, &target.name, &target.desc)]))]))
 }
 
-/// A method Spring runs on another thread: its I/O is not its caller's.
-fn detached(flow: &MethodFlow) -> bool {
-    let is_async = |annotations: &[crate::java::bytecode::annotations::Annotation]| {
-        annotations.iter().any(|annotation| &*annotation.desc == ASYNC)
-    };
-    let (method, class) = (flow.def(), &flow.owner.class);
-    let on_method = is_async(&method.visible_annotations) || is_async(&method.invisible_annotations);
-    let on_class = is_async(&class.visible_annotations) || is_async(&class.invisible_annotations);
-    on_method || (method.access & ACC_PUBLIC != 0 && on_class)
-}
-
-/// Each method with code, by key, and its call sites.
-pub type CallSites = Vec<(String, Vec<Call>)>;
-
-/// The call sites of every method with code, in the order the rounds visit them, with the key of the method. They do
-/// not depend on the classifier, so every summary of a view walks the methods once.
-fn sites(program: &Program) -> CallSites {
-    let walker = Walker::new(program, false);
-    let once = Memo::new(program);
-    let mut sites = Vec::new();
-    for flow in program.all() {
-        let mut visitor = Sites { once: &once, found: Vec::new() };
-        if !detached(&flow) {
-            walker.walk(&flow, Ctx::NONE, &mut visitor);
-        }
-        sites.push((program::key(flow.owner_name(), &flow.def().name, &flow.def().desc), visitor.found));
-    }
-    sites
-}
-
 impl Summaries {
     pub fn new() -> Summaries {
-        Summaries::with(Box::new(by_kind))
+        Summaries::with(Which::Kinds, Box::new(by_kind))
     }
 
-    pub fn with(classifier: Classifier) -> Summaries {
+    pub fn with(which: Which, classifier: Classifier) -> Summaries {
         Summaries {
+            which,
             classifier,
             sums: RefCell::default(),
             memo: RefCell::default(),
             trace: RefCell::default(),
             targets: Targets::default(),
+            imports: RefCell::default(),
+            depth: Cell::new(None),
+            held: Cell::new(false),
         }
     }
 
@@ -173,10 +135,12 @@ impl Summaries {
             sites.iter().map(|(_, calls)| calls.iter().map(|_| Vec::new()).collect()).collect();
         let mut changed = true;
         for round in 0..ROUNDS {
-            if !changed {
+            if !changed && !self.held.get() {
                 break;
             }
             changed = false;
+            self.held.set(false);
+            self.depth.set(Some(round + 1));
             self.memo.borrow_mut().clear();
             for ((key, calls), seen) in sites.iter().zip(&mut seen) {
                 for (call, seen) in calls.iter().zip(seen) {
@@ -192,6 +156,7 @@ impl Summaries {
                 }
             }
         }
+        self.depth.set(None);
         self.memo.borrow_mut().clear();
     }
 
@@ -246,14 +211,17 @@ impl Summaries {
     }
 
     fn resolve(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Known {
-        let sum_of = |key: &str| self.sums.borrow().get(key).cloned();
+        let sum_of = |body: &Body| match &body.home {
+            Some(_) => Known::Fixed(self.shown(self.import(body))),
+            None => self.sums.borrow().get(&body.key).cloned().map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
+        };
         match &*self.targets.get(program, key, owner, name, desc) {
             Target::Missing => Known::Fixed(Rc::default()),
-            Target::Body(body) => sum_of(body).map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
+            Target::Body(body) => sum_of(body),
             Target::Implementations(bodies) => {
                 let mut common: Option<Sum> = None;
                 for body in bodies {
-                    let sum = body.as_deref().and_then(sum_of).map(|sum| sum.borrow().clone()).unwrap_or_default();
+                    let sum = body.as_ref().map(|body| sum_of(body).sum()).unwrap_or_default();
                     common = Some(match common {
                         None => sum,
                         Some(mut kept) => {
@@ -265,6 +233,34 @@ impl Summaries {
                 Known::Fixed(Rc::new(common.unwrap_or_default()))
             }
         }
+    }
+
+    /// The summary the module that compiled the body's class worked out.
+    fn import(&self, body: &Body) -> Rc<Sum> {
+        if let Some(known) = self.imports.borrow().get(&body.key) {
+            return known.clone();
+        }
+        let sum = Rc::new(body.home.as_ref().map(|home| home.sum(self.which, &body.key)).unwrap_or_default());
+        self.imports.borrow_mut().insert(body.key.clone(), sum.clone());
+        sum
+    }
+
+    /// What the current round reads of another module's summary: all of it once the rounds are over.
+    fn shown(&self, sum: Rc<Sum>) -> Rc<Sum> {
+        let Some(depth) = self.depth.get().filter(|depth| sum.0.iter().any(|(_, path)| path.len() > *depth)) else {
+            return sum;
+        };
+        self.held.set(true);
+        Rc::new(Sum(sum.0.iter().filter(|(_, path)| path.len() <= depth).cloned().collect()))
+    }
+
+    /// The summaries of the methods of the module's own classes, for the modules that depend on it.
+    pub fn export(&self, program: &Program) -> Table {
+        let own = |key: &String| program.flow_by_key(key).is_some_and(|flow| !flow.external);
+        let plain = |sum: &Rc<RefCell<Sum>>| -> Vec<(String, Vec<String>)> {
+            sum.borrow().0.iter().map(|(kind, path)| (kind.clone(), (**path).clone())).collect()
+        };
+        self.sums.borrow().iter().filter(|(key, _)| own(key)).map(|(key, sum)| (key.clone(), plain(sum))).collect()
     }
 
     /// The first kind a call reaches: its own, or the first of its target's summary.

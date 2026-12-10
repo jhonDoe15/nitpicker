@@ -607,6 +607,12 @@
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],
       "reason": "Source of a worker thread held in a string; it loads the module under test by the URL the test hands it."
+    },
+    {
+      "file": "languages/typescript/fix/eslint-loop/fix-loop.mts",
+      "kind": "package",
+      "calls": ["require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'))"],
+      "reason": "Loads the source code fixer of the installed eslint package."
     }
   ],
   "languageGates": [
@@ -639,6 +645,12 @@
       "suites": ["go"],
       "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/go/entry.mts" }],
       "reason": "Core loads the Go entry only when a go project runs (core/languages/language-table.mts)."
+    },
+    {
+      "language": "languages/rust/",
+      "suites": ["rust"],
+      "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/rust/entry.mts" }],
+      "reason": "Core loads the Rust entry only when a rust project runs (core/languages/language-table.mts)."
     }
   ]
 }
