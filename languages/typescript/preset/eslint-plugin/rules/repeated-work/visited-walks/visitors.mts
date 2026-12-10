@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf, isIdentifierNamed } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { isRecursive } from './recursion.mts';
-import { calleeName, functionName, isName, methodName, paramNames } from './walk-sites.mts';
+import { calleeName, functionName, methodName, paramNames } from './walk-sites.mts';
 
 const VISITOR_CALLS = new Set([
   'ancestor',
@@ -52,7 +52,7 @@ function isVisitorObject(object: TSESTree.ObjectExpression): boolean {
     (creator?.type === AST_NODE_TYPES.Property && propertyName(creator) === 'create') ||
     (creator?.type === AST_NODE_TYPES.MethodDefinition &&
       !creator.computed &&
-      isName(creator.key, 'create'))
+      isIdentifierNamed(creator.key, 'create'))
   );
 }
 

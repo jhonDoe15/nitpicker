@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { lastName, logLevel, propertyName, unwrap } from './catch-shapes.mts';
+import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
+import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
+import { lastName, logLevel, propertyName } from './catch-shapes.mts';
 
 const RESPONSE_METHODS = new Set([
   'status',
@@ -11,7 +13,7 @@ const RESPONSE_METHODS = new Set([
   'throw',
   'reject',
 ]);
-const FAILURE_RESULT = /^(?:err|error|fail\w*|failure|left|reject\w*)$/iu;
+const FAILURE_RESULT = /^(?:err|error|fail\w*|left|reject\w*)$/iu;
 const ERROR_CLASS = /Error$/u;
 
 export type Assignment = TSESTree.AssignmentExpression | TSESTree.UpdateExpression;
@@ -37,7 +39,7 @@ export function passesNewError(call: TSESTree.CallExpression): boolean {
   return (
     logLevel(call) === undefined &&
     call.arguments.some((argument) => {
-      const value = unwrap(argument);
+      const value = unwrapOf(argument, TYPE_WRAPPERS);
       return (
         value.type === AST_NODE_TYPES.NewExpression &&
         ERROR_CLASS.test(lastName(value.callee) ?? '')
@@ -47,7 +49,8 @@ export function passesNewError(call: TSESTree.CallExpression): boolean {
 }
 
 export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
-  const value = statement.argument === null ? undefined : unwrap(statement.argument);
+  const value =
+    statement.argument === null ? undefined : unwrapOf(statement.argument, TYPE_WRAPPERS);
   if (value === undefined) {
     return false;
   }
@@ -60,44 +63,58 @@ export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   );
 }
 
-export function patternNames(pattern: TSESTree.Node | null): string[] {
-  const names: string[] = [];
-  const pending: (TSESTree.Node | null)[] = [pattern];
-  for (const node of pending) {
-    if (node?.type === AST_NODE_TYPES.Identifier) {
-      names.push(node.name);
-    } else if (node?.type === AST_NODE_TYPES.ObjectPattern) {
-      pending.push(
-        ...node.properties.map((item) =>
-          item.type === AST_NODE_TYPES.Property ? item.value : item,
-        ),
+function patternParts(node: TSESTree.Node): readonly (TSESTree.Node | null)[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.ObjectPattern:
+      return node.properties.map((item) =>
+        item.type === AST_NODE_TYPES.Property ? item.value : item,
       );
-    } else if (node?.type === AST_NODE_TYPES.ArrayPattern) {
-      pending.push(...node.elements);
-    } else if (node?.type === AST_NODE_TYPES.AssignmentPattern) {
-      pending.push(node.left);
-    } else if (node?.type === AST_NODE_TYPES.RestElement) {
-      pending.push(node.argument);
+    case AST_NODE_TYPES.ArrayPattern:
+      return node.elements;
+    case AST_NODE_TYPES.AssignmentPattern:
+      return [node.left];
+    case AST_NODE_TYPES.RestElement:
+      return [node.argument];
+    default:
+      return [];
+  }
+}
+
+export function patternNames(pattern: TSESTree.Node | undefined): string[] {
+  const names: string[] = [];
+  const pending = pattern === undefined ? [] : [pattern];
+  for (const node of pending) {
+    if (node.type === AST_NODE_TYPES.Identifier) {
+      names.push(node.name);
+    }
+    for (const part of patternParts(node)) {
+      if (part !== null) {
+        pending.push(part);
+      }
     }
   }
   return names;
 }
 
-function assignedRoot(assignment: Assignment): TSESTree.Node | undefined {
-  const target = unwrap(
-    assignment.type === AST_NODE_TYPES.UpdateExpression ? assignment.argument : assignment.left,
+function memberRoot(node: TSESTree.Node): TSESTree.Node {
+  return chainEnd(node, (current) =>
+    current.type === AST_NODE_TYPES.MemberExpression
+      ? unwrapOf(current.object, TYPE_WRAPPERS)
+      : undefined,
   );
+}
+
+function assignedRoot(assignment: Assignment): TSESTree.Node | undefined {
+  const written =
+    assignment.type === AST_NODE_TYPES.UpdateExpression ? assignment.argument : assignment.left;
+  const target = unwrapOf(written, TYPE_WRAPPERS);
   if (
     target.type !== AST_NODE_TYPES.Identifier &&
     target.type !== AST_NODE_TYPES.MemberExpression
   ) {
     return undefined;
   }
-  let root: TSESTree.Node = target;
-  while (root.type === AST_NODE_TYPES.MemberExpression) {
-    root = unwrap(root.object);
-  }
-  return root;
+  return memberRoot(target);
 }
 
 export function recordsOutside(assignment: Assignment, declared: ReadonlySet<string>): boolean {

@@ -82,7 +82,7 @@ ruleTester.run('no-log-and-rethrow', noLogAndRethrow, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { run(); } catch (error) { logger.fatal(`failed ${error}`); throw new Failure(error); }',
+      code: `try { run(); } catch (error) { logger.fatal(\`failed \${error}\`); throw new Failure(error); }`,
       errors: [{ messageId: 'logAndRethrow' }],
     },
     {

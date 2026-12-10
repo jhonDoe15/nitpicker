@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
-import type { Environment } from '../../../../../shared/processes/environment.mts';
+import {
+  requiredSwitchCheck,
+  type Environment,
+} from '../../../../../shared/processes/environment.mts';
 
 export type ListedFile = { readonly path: string; readonly display: string };
 
@@ -18,11 +21,7 @@ export function isListable({ path: file, display }: ListedFile): boolean {
   return !(LIST_BREAKS.test(file) || LIST_BREAKS.test(display));
 }
 
-function checkNotRequired(environment: Environment, reason: string, cause?: unknown): void {
-  if (environment[SWITCH] === 'required') {
-    throw new Error(`${SWITCH}=required, but ${reason}`, { cause });
-  }
-}
+const checkNotRequired = requiredSwitchCheck(SWITCH);
 
 function readOutput<Result>(
   out: string,

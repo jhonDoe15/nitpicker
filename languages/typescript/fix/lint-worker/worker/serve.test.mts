@@ -6,7 +6,7 @@ import { engineFindingsFile } from '../../../../../shared/engine/engine-findings
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { readReply, replyPath, requestPath, writeAtomically } from '../worker-files.mts';
-import { serve, type Worker, workerOf } from './serve.mts';
+import { replayFailureText, serve, type Worker, workerOf } from './serve.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-serve-');
 
@@ -25,8 +25,8 @@ function project() {
   return { root, directory };
 }
 
-function unexpectedWarning(text: string): void {
-  throw new Error(`unexpected warning: ${text}`);
+function unexpectedReplayFailure(error: unknown): void {
+  throw new Error('unexpected replay failure', { cause: error });
 }
 
 function realEslint(root: string): ESLint {
@@ -58,7 +58,7 @@ describe('serve', () => {
       },
       replay: (files, pass) =>
         Promise.resolve(files.length > 1 ? path.join(pass, 'replay.jsonl') : undefined),
-      warn: unexpectedWarning,
+      replayFailed: unexpectedReplayFailure,
     };
     const served = serve(worker);
 
@@ -79,7 +79,7 @@ describe('serve', () => {
 
   it('runs the pass in JavaScript when the replay fails, and reports a lint crash', async () => {
     const { root, directory } = project();
-    const warnings: string[] = [];
+    const replayFailures: unknown[] = [];
     const bare = new Error('bare');
     Reflect.deleteProperty(bare, 'stack');
     const failures: (() => Promise<ESLint.LintResult[]>)[] = [
@@ -102,8 +102,8 @@ describe('serve', () => {
         },
       },
       replay: () => Promise.reject(new Error('engine crashed')),
-      warn: (text) => {
-        warnings.push(text);
+      replayFailed: (error) => {
+        replayFailures.push(error);
       },
     };
     const served = serve(worker);
@@ -128,12 +128,7 @@ describe('serve', () => {
       ['Oops! Something went wrong! :(', '', 'not an error'],
     ]);
     expect([linted.status, ruleIdsOf(linted.stdout)]).toEqual([1, [['no-var']]]);
-    expect(warnings).toEqual(
-      [...crashes, linted].map(
-        () =>
-          'The engine replay failed, so this pass runs every rule in JavaScript: Error: engine crashed\n',
-      ),
-    );
+    expect(replayFailures).toEqual([...crashes, linted].map(() => new Error('engine crashed')));
   });
 
   it('writes no reply when its folder goes while it lints', async () => {
@@ -146,7 +141,7 @@ describe('serve', () => {
         rmSync(directory, { recursive: true });
         return Promise.resolve(undefined);
       },
-      warn: unexpectedWarning,
+      replayFailed: unexpectedReplayFailure,
     };
     writeAtomically(requestPath(directory, 'gone'), { files: ['a.js'] });
 
@@ -155,26 +150,27 @@ describe('serve', () => {
   });
 });
 
+describe('replayFailureText', () => {
+  it('says the pass falls back to JavaScript and why', () => {
+    expect(replayFailureText(new Error('engine crashed'))).toBe(
+      'The engine replay failed, so this pass runs every rule in JavaScript: Error: engine crashed\n',
+    );
+  });
+});
+
 describe('workerOf', () => {
   it('reads the folder, the config and the owner from the command line', () => {
     const root = scratchTree({ 'eslint.config.mjs': NO_VAR_CONFIG });
-    const worker = workerOf(
-      ['folder', 'eslint.config.mjs', '42'],
-      root,
-      { NITPICKER_ENGINE: 'off' },
-      unexpectedWarning,
-    );
+    const worker = workerOf(['folder', 'eslint.config.mjs', '42'], root, {
+      NITPICKER_ENGINE: 'off',
+    });
 
-    expect([worker.directory, worker.owner, worker.warn]).toEqual([
-      'folder',
-      42,
-      unexpectedWarning,
-    ]);
+    expect([worker.directory, worker.owner]).toEqual(['folder', 42]);
   });
   it('refuses an empty command line, which names no config', () => {
     const root = scratchTree({ 'eslint.config.mjs': NO_VAR_CONFIG });
 
-    expect(() => workerOf([], root, { NITPICKER_ENGINE: 'off' }, unexpectedWarning)).toThrow(
+    expect(() => workerOf([], root, { NITPICKER_ENGINE: 'off' })).toThrow(
       "'overrideConfigFile' must be a non-empty string, null, or true.",
     );
   });

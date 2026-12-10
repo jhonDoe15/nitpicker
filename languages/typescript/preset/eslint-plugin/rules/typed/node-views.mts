@@ -117,8 +117,11 @@ export function nodesWithoutNested(
   ];
 }
 
-export function isIdentifierNamed(node: TSESTree.Node, name: string): node is TSESTree.Identifier {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === name;
+export function isIdentifierNamed(
+  node: TSESTree.Node | undefined,
+  name: string,
+): node is TSESTree.Identifier {
+  return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
 }
 
 export function nameOf(node: unknown): string | undefined {

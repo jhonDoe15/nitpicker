@@ -1,8 +1,7 @@
 import { LOG_AND_RETHROW } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { isFailureCall } from '../../../../source/loggers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, splitArguments } from '../kotlin-source.mts';
-import { logCalls } from '../log-calls.mts';
+import { failureLogCalls } from '../log-calls.mts';
 import type { ReportedCall } from '../log-calls.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 
@@ -43,7 +42,7 @@ function isCause(code: string, part: { start: number; end: number }, name: strin
   return value === name;
 }
 
-function throwsCause(code: string, from: number, to: number, name: string): boolean {
+function throwsCause(code: string, [from, to]: readonly [number, number], name: string): boolean {
   const rest = code.slice(from, to);
   if (CALLED.test(rest)) {
     const open = from + rest.indexOf('(');
@@ -60,7 +59,7 @@ function rethrowsAfter(code: string, call: ReportedCall, handler: Handler): bool
     return (
       STATEMENT_START.test(code.slice(0, index)) &&
       enclosingOpen(code, index) === open &&
-      throwsCause(code, index + match[0].length, close, name)
+      throwsCause(code, [index + match[0].length, close], name)
     );
   });
 }
@@ -76,12 +75,7 @@ function handlers(code: string): Handler[] {
 
 export function logAndRethrow(scanned: Scanned): { rule: string; offset: number }[] {
   const { code, source } = scanned;
-  const calls = logCalls(code).filter(({ method, arguments: parts }) =>
-    isFailureCall({
-      level: method,
-      args: parts.map((part) => source.slice(part.start, part.end)),
-    }),
-  );
+  const calls = failureLogCalls(code, source);
   return handlers(code).flatMap((handler) => {
     const logged = calls.find(
       (call) =>

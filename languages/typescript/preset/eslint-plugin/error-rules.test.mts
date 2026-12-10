@@ -93,7 +93,7 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'for (const f of files) { try { run(f); } catch (e) { errors.push(`${f}: ${e}`); continue; } }',
+      code: `for (const f of files) { try { run(f); } catch (e) { errors.push(\`\${f}: \${e}\`); continue; } }`,
     },
     {
       filename: '/repo/src/main/feature.ts',
@@ -105,7 +105,7 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { cb(`${error}`); }',
+      code: `try { execute(); } catch (error) { cb(\`\${error}\`); }`,
     },
     {
       filename: '/repo/src/main/feature.ts',
@@ -256,7 +256,7 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { logger.info(`failed: ${error}`); }',
+      code: `try { execute(); } catch (error) { logger.info(\`failed: \${error}\`); }`,
       errors: [{ messageId: 'silent' }],
     },
     {
@@ -301,7 +301,7 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { log.info(`failed: ${error}`); }',
+      code: `try { execute(); } catch (error) { log.info(\`failed: \${error}\`); }`,
       errors: [{ messageId: 'silent' }],
     },
     {

@@ -19,7 +19,7 @@ describe('logAndRethrow', () => {
     ],
     ['a member in the log', ['log.error("failed: {}", e.message)', 'throw e']],
     ['a template in the log', ['log.error("failed: $e")', 'throw e']],
-    ['an expression template in the log', ['log.error("failed: ${e.message}")', 'throw e']],
+    ['an expression template in the log', [`log.error("failed: \${e.message}")`, 'throw e']],
     ['a kotlin-logging lambda', ['logger.error(e) { "failed" }', 'throw LoadException(e)']],
     ['a named cause', ['log.error("failed", e)', 'throw LoadException("x", cause = e)']],
     ['a cast in the log', ['log.error("failed", e as Throwable)', 'throw e']],
