@@ -1,5 +1,5 @@
 //! Rules about how code reads its configuration: environment variables and tool config files.
-mod env_reads;
+pub(crate) mod env_reads;
 pub mod single_folder;
 pub mod undefined_only_env;
 mod walk_up;

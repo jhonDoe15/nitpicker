@@ -31,6 +31,7 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
   'nitpicker/no-comments',
   'nitpicker/no-disabled-tls-verification',
   'nitpicker/no-falsy-default',
+  'nitpicker/no-io-in-loop',
   'nitpicker/no-lazy-relation-in-loop',
   'nitpicker/no-orm-query-logging',
   'nitpicker/no-raised-test-timeout',

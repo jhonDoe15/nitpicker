@@ -150,6 +150,11 @@ fn loop_rules_match_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
+fn batch_suggestions_match_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-batches", &["no-io-in-loop"]);
+}
+
+#[test]
 fn query_row_rules_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-rows", &ROWS);
 }
