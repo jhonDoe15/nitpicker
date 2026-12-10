@@ -2,7 +2,7 @@
 use super::super::Context;
 use super::paths::{self, Name};
 use super::transfer::{Flow, Store, join};
-use super::{Nullness, Value, Values, calls, places};
+use super::{Nullness, Value, Values, calls, inference, places};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Exit, unwrap};
 use crate::java::types::model::{ClassInfo, Field, Type};
@@ -126,7 +126,7 @@ impl<'t> Flow<'_, 't> {
             return Value::sure(Nullness::NonNull);
         }
         let assumed = if calls::assumed_non_null(context.resolver.index, call) { Nullness::NonNull } else { Nullness::Nullable };
-        let unsure = calls::generic_result(call) && !calls::empty(context, node);
+        let unsure = calls::generic_result(call) && !inference::empty(context, node);
         Value { nullness: assumed, unsure }
     }
 
@@ -143,8 +143,12 @@ impl<'t> Flow<'_, 't> {
             }
         }
         if self.unboxed(node, tested) {
-            self.non_null(store, node, value.unsure);
-            value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
+            let unsure = value.unsure || self.unboxed_unsure(node);
+            self.non_null(store, node, unsure);
+            value = Value { nullness: Nullness::NonNull, unsure };
+        } else if self.unboxed_unsure(node) {
+            self.non_null(store, node, true);
+            value = Value { nullness: value.nullness, unsure: true };
         }
         if self.stringified(node) {
             value = Value { nullness: Nullness::NonNull, unsure: value.unsure || self.context.resolver.type_of(node).is_none() };

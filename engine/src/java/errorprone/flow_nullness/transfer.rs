@@ -267,8 +267,7 @@ impl<'a, 't> Flow<'a, 't> {
             }
             "cast_expression" => {
                 let written = node.child_by_field_name("type");
-                let marks: Vec<&str> = written.map(|kind| named_children(kind).into_iter().filter(|part| part.kind().ends_with("annotation")).filter_map(|part| part.child_by_field_name("name")).map(|name| context.text(name)).collect()).unwrap_or_default();
-                if let Some(declared) = calls::from_names(marks) {
+                if let Some(declared) = calls::from_names(calls::cast_names(context.file, node)) {
                     return Value::sure(declared);
                 }
                 let primitive_type = written.is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
@@ -280,8 +279,15 @@ impl<'a, 't> Flow<'a, 't> {
             "ternary_expression" => {
                 let arms = [node.child_by_field_name("consequence"), node.child_by_field_name("alternative")];
                 let known: Vec<Value> = arms.into_iter().flatten().filter_map(|arm| self.values.get(&(arm.id(), self.copy)).copied()).collect();
-                let mixed = arms.into_iter().flatten().any(|arm| unwrap(arm).kind() == "null_literal") && arms.into_iter().flatten().any(|arm| primitive(context, arm));
-                if known.len() == 2 { known[0].lub(known[1]).tainted(mixed) } else { Value::unsure(Nullness::Nullable) }
+                let mut typed = places::conditional_primitive(context, node).is_some();
+                if places::boolean_conditional(context, node) {
+                    match places::reference_target(context, node) {
+                        Some(true) => return NONNULL,
+                        Some(false) => {}
+                        None => typed = false,
+                    }
+                }
+                if known.len() == 2 { known[0].lub(known[1]).tainted(!typed) } else { Value::unsure(Nullness::Nullable) }
             }
             "switch_expression" => NULLABLE.tainted(primitive(context, node)),
             "array_access" => {
@@ -333,6 +339,11 @@ impl<'a, 't> Flow<'a, 't> {
 
     /// Whether a step's value is unboxed where it is used: it is non-null afterwards, and so is what it reads.
     pub fn unboxed(&self, node: Node, tested: bool) -> bool {
-        places::unboxed_place(self.context, node) || tested && places::condition(node) && matches!(self.context.resolver.type_of(node), Some(Type::Class(..)))
+        places::unboxed_place(self.context, node) || tested && places::condition(node) && places::boxed(self.context, node)
+    }
+
+    /// Whether the engine cannot tell if the step's value is unboxed where it is used.
+    pub fn unboxed_unsure(&self, node: Node) -> bool {
+        places::unboxed_unsure(self.context, node)
     }
 }

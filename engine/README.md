@@ -749,15 +749,19 @@ dereferences, unboxing, `+` on text, `requireNonNull` and the other tables, `equ
 annotations, AutoValue accessors), the graph Error Prone builds (`assert` both on and off, `switch` guards, an exhaustive
 `switch` that never falls out, exceptional edges with the store before the step) and the lub over every node a tree maps
 to. Each answer is sure or unsure; a check that needs an unsure answer (or one the graph has no node for) hands the file
-back. Unsure: the result of a call returning a type variable where Error Prone's inference has constraints (an argument
-or a target that is a literal, `null`, `new`, annotated, or not a plain unannotated name), a type-use annotation on the
-result of a class-file method (javac before 22 does not read those), a `?:` of `null` and a primitive, a method with a
-`try`-with-resources that has `catch` or `finally`, the lock of `synchronized`, and a path the engine cannot name.
+back. A call whose declared result is a type variable is answered the way Error Prone's `NullnessQualifierInference`
+answers it: when its constraint graph stays empty (the callee, its type variable bounds, the arguments tied to the
+result, the receiver and the place the result goes carry no nullness annotation and no literal, `null`, `new` or `this`
+that would add a fact) the assumed nullness stands and the answer is sure. A `?:` is typed the way javac types it
+(primitive when both arms are numeric or boolean, boxed otherwise) before unboxing is decided. Unsure: a generic result
+whose inference may hold a fact, a type-use annotation on the result or a type parameter bound of a class-file method
+(javac reads those from class files depending on the JDK), a `?:` whose type the engine cannot tell, a method with a
+`try`-with-resources that has `catch` or `finally`, and a path the engine cannot name.
 `--debug nullness=<file>` writes the engine's answer for every expression (path, line, start byte, end byte, kind, answer)
-to compare with a javac plugin that prints Error Prone's. On the fixtures and on Error Prone's own `check_api` and
-`core` sources every sure answer matched but four (array dimension annotations in a cast, a capture-typed call that
-unboxes), and 147,000 answers were sure. A unicode escape that changes how javac reads the file, or a syntax error,
-hands `ReferenceEquality` back too.
+to compare with a javac plugin that prints Error Prone's. On Error Prone's own `check_api` and `core` sources,
+commons-lang3, Guava and jackson-databind, 399,224 answers were sure and 10,585 unsure; 76 sure answers differ from
+Error Prone (a type-pattern `switch` selector after the switch, polymorphic-signature calls and a few others, #3487). A
+unicode escape that changes how javac reads the file, or a syntax error, hands `ReferenceEquality` back too.
 
 `IncompatibleArgumentType` infers a type parameter of the called method that `@CompatibleWith` names when the call
 gives it explicitly, or when every parameter that mentions it is the bare type variable and the arguments there have

@@ -786,6 +786,7 @@ fn mark_method(method: &mut Method, marks: &[Mark], (descriptor, written): (&[u8
         }
     }
     method.detail.nullable_types = marks.iter().filter(|mark| typemarks::shown_nullable(mark)).map(|mark| (mark.index, mark.path.clone())).collect();
+    method.detail.nullness_marks = typemarks::marked_parameters(marks, 0x01, 0x12) || typemarks::marked_parameters(marks, typemarks::RESULT, typemarks::PARAMETER);
     if method.name != "<init>" && marks.iter().any(|mark| mark.target == typemarks::PARAMETER) {
         method.detail.marked = typemarks::shown_parameters(written, method.varargs, marks, inner).unwrap_or_default();
     }
@@ -1088,6 +1089,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     parameter_kept: std::mem::take(&mut found.parameter_kept),
                     result_marks: Vec::new(),
                     immutable_type_parameters,
+                    nullness_marks: false,
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
@@ -1166,6 +1168,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     } else {
         generic_supers.extend(superclass.iter().chain(&interfaces).map(|name| Type::class(name)));
     }
+    let nullness_bounds = typemarks::marked_parameters(&found.type_marks, 0x00, 0x11);
     let immutable_parameters = found.strict.iter().filter_map(|at| type_parameters.get(*at as usize)).map(|(name, _)| name.clone()).collect();
     Some(ClassInfo {
         name,
@@ -1194,6 +1197,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         outer_instance: Some(own_inner),
         hidden,
         bounded_members,
+        nullness_bounds,
         do_not_mock: found.do_not_mock.map(|text| text.and_then(utf8).map_or_else(|| "Create a real instance instead".to_string(), |text| String::from_utf8_lossy(text).into_owned())),
     })
 }

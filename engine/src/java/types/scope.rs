@@ -681,6 +681,7 @@ impl<'a> Resolver<'a> {
             parameter_kept,
             result_marks: Vec::new(),
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
+            nullness_marks: false,
         }
     }
 
@@ -880,6 +881,7 @@ impl<'a> Resolver<'a> {
             },
             class_annotations,
             do_not_mock,
+            nullness_bounds: false,
             outer_instance: None,
             hidden: Vec::new(),
             bounded_members: Vec::new(),

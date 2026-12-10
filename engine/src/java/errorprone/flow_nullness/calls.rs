@@ -2,8 +2,8 @@
 //! nullness a result is declared or assumed to have, and the arguments a call proves non-null or null.
 use super::super::Context;
 use super::Nullness;
-use crate::engine::source::{children, named_children, parent};
-use crate::java::types::expr::{Binding, Call};
+use crate::engine::source::{children, named_children};
+use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -42,6 +42,39 @@ pub fn declared_names<'f>(file: &'f crate::engine::source::SourceFile, declarati
             names.extend(found.into_iter().filter_map(|found| found.child_by_field_name("name")).map(|name| file.text_of(name)));
         }
         kind = (written.kind() == "annotated_type").then(|| named_children(written).into_iter().find(|part| !annotation(*part))).flatten();
+    }
+    names
+}
+
+/// The annotations on a cast's own type, as javac places them: a leading annotation of an array type belongs to its
+/// element, the outermost array is the first group of dimensions, and an intersection type carries none.
+pub fn cast_names<'f>(file: &'f crate::engine::source::SourceFile, cast: Node) -> Vec<&'f str> {
+    let mut cursor = cast.walk();
+    let written: Vec<Node> = cast.children_by_field_name("type", &mut cursor).collect();
+    let annotation = |part: &Node| matches!(part.kind(), "marker_annotation" | "annotation");
+    let mut names = Vec::new();
+    let mut at = match written.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    };
+    while let Some(kind) = at {
+        at = None;
+        let parts = children(kind);
+        let own: Vec<Node> = match kind.kind() {
+            "annotated_type" => {
+                let inner = parts.iter().copied().find(|part| !annotation(part));
+                at = inner;
+                if inner.is_some_and(|inner| inner.kind() == "array_type") { Vec::new() } else { parts.into_iter().filter(annotation).collect() }
+            }
+            "array_type" => kind.child_by_field_name("dimensions").map(|dimensions| children(dimensions).into_iter().take_while(|part| part.kind() != "[").filter(annotation).collect()).unwrap_or_default(),
+            "scoped_type_identifier" => parts.into_iter().filter(annotation).collect(),
+            "generic_type" => {
+                at = parts.first().copied();
+                Vec::new()
+            }
+            _ => Vec::new(),
+        };
+        names.extend(own.into_iter().filter_map(|found| found.child_by_field_name("name")).map(|name| file.text_of(name)));
     }
     names
 }
@@ -119,120 +152,4 @@ pub fn conditional(call: &Call) -> (Option<Nullness>, Option<Nullness>) {
 /// Whether a resolved call's name is one the tables above know, so an unresolved call by that name leaves them unsure.
 pub fn tabled_name(name: &str) -> bool {
     matches!(name, "requireNonNull" | "checkNotNull" | "verifyNotNull" | "assertNotNull" | "isNullOrEmpty" | "isEmpty" | "nonNull" | "isNull" | "equals")
-}
-
-/// Where a type variable's bound can carry an annotation the engine sees: the JDK has none, a source class shows them.
-fn bounds_known(context: &Context, class: &str) -> bool {
-    let jdk = ["java.", "javax.", "jdk.", "sun."].iter().any(|prefix| class.starts_with(prefix));
-    jdk || context.resolver.index.get(class).is_some_and(|info| info.flags & crate::java::types::model::flag::SOURCE != 0 && !annotated_bounds(context, class))
-}
-
-/// A source class whose file names a nullness annotation anywhere: its type parameters may carry one.
-fn annotated_bounds(context: &Context, class: &str) -> bool {
-    static SEEN: std::sync::Mutex<Option<std::collections::HashMap<String, bool>>> = std::sync::Mutex::new(None);
-    let Some(path) = context.project.sources.get(class) else { return true };
-    let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let known = seen.get_or_insert_with(Default::default);
-    if let Some(found) = known.get(path) {
-        return *found;
-    }
-    let text = if *path == context.file.path { Some(context.file.text.clone()) } else { std::fs::read_to_string(path).ok() };
-    let names = ["Nullable", "NonNull", "NotNull", "Nonnull", "CheckForNull", "PolyNull", "DefaultNotNull", "Nullness"];
-    let found = text.is_none_or(|text| names.iter().any(|name| text.contains(name)));
-    known.insert(path.clone(), found);
-    found
-}
-
-fn callee_quiet(context: &Context, call: &Call) -> bool {
-    let detail = &call.method.detail;
-    declared(call).is_none()
-        && detail.parameter_annotations.iter().all(|names| from_names(names.iter().map(String::as_str)).is_none())
-        && detail.nullable_types.is_empty()
-        && bounds_known(context, &call.declaring)
-}
-
-/// Whether an expression brings no fact into the graph where a call's argument or receiver takes part.
-fn quiet(context: &Context, expression: Node, depth: usize) -> bool {
-    if matches!(context.resolver.type_of(expression), Some(crate::java::types::model::Type::Primitive(_))) {
-        return false;
-    }
-    match expression.kind() {
-        "null_literal" | "this" | "object_creation_expression" | "array_creation_expression" | "true" | "false" | "string_literal" | "text_block" | "character_literal" => false,
-        kind if kind.ends_with("_literal") && kind != "class_literal" => false,
-        "identifier" => match context.resolver.binding(expression, context.text(expression)) {
-            Some(Binding::Field(_, _, field)) => from_names(field.annotations.iter().map(String::as_str)).is_none() && !matches!(field.generic, crate::java::types::model::Type::Variable(_)),
-            Some(Binding::Local(kind)) => {
-                let plain = !matches!(kind, Some(crate::java::types::model::Type::Variable(_)) | None);
-                plain && local_unannotated(context, expression)
-            }
-            None => false,
-        },
-        "method_invocation" => depth < 8 && call_quiet(context, expression, depth + 1),
-        "parenthesized_expression" => named_children(expression).into_iter().find(|inner| !inner.kind().ends_with("comment")).is_some_and(|inner| quiet(context, inner, depth)),
-        _ => false,
-    }
-}
-
-fn local_unannotated(context: &Context, identifier: Node) -> bool {
-    let Some(found) = super::super::vars::named(context, identifier) else { return false };
-    let (super::super::vars::Named::Variable(at) | super::super::vars::Named::Other(at)) = found;
-    let declaration = if at.kind() == "variable_declarator" { parent(at).unwrap_or(at) } else { at };
-    let text = context.text(declaration.child_by_field_name("type").unwrap_or(declaration));
-    from_names(declared_names(context.file, declaration)).is_none() && !text.contains('@')
-}
-
-/// A call whose own constraints stay empty: an unannotated callee, and quiet arguments and receiver. Error Prone asks
-/// `NullnessQualifierInference` for the result of a call whose declared result is a type variable; its constraint graph
-/// only holds a fact where a literal, `new`, `this` or `null` is passed or written, or where a nullness annotation is in
-/// reach. Otherwise the answer is empty and the assumed nullness stands, and only then does the engine answer.
-fn call_quiet(context: &Context, call: Node, depth: usize) -> bool {
-    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
-    let formals = &resolved.method.generic_parameters;
-    let inferred = |at: usize| formals.get(at.min(formals.len().saturating_sub(1))).is_none_or(mentions_variable);
-    callee_quiet(context, &resolved)
-        && super::places::arguments(call).into_iter().enumerate().all(|(at, argument)| !inferred(at) || quiet(context, argument, depth))
-        && call.child_by_field_name("object").is_none_or(|object| quiet(context, object, depth))
-}
-
-/// Whether a formal parameter type holds a type variable: only such parameters tie an argument to inference.
-fn mentions_variable(kind: &Type) -> bool {
-    match kind {
-        Type::Variable(_) => true,
-        Type::Class(_, arguments) => arguments.iter().any(mentions_variable),
-        Type::Array(element) | Type::Bounded(_, element) => mentions_variable(element),
-        Type::Primitive(_) | Type::Wildcard | Type::Null => false,
-    }
-}
-
-/// Whether the place the call's result goes to adds nothing: a write to an unannotated target that is not a type
-/// variable, or an argument of a quiet call.
-fn context_quiet(context: &Context, call: Node, depth: usize) -> bool {
-    let mut at = call;
-    while let Some(above) = parent(at).filter(|above| above.kind() == "parenthesized_expression") {
-        at = above;
-    }
-    let Some(above) = parent(at) else { return true };
-    match above.kind() {
-        "argument_list" => {
-            let Some(outer) = parent(above).filter(|outer| outer.kind() == "method_invocation") else { return false };
-            depth < 8 && call_quiet(context, outer, depth + 1) && context_quiet(context, outer, depth + 1)
-        }
-        "variable_declarator" => {
-            let Some(declaration) = parent(above) else { return false };
-            let written = declaration.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
-            !written.contains('@') && from_names(declared_names(context.file, declaration)).is_none() && !type_variable(context, above)
-        }
-        "assignment_expression" | "return_statement" | "lambda_expression" => false,
-        _ => true,
-    }
-}
-
-fn type_variable(context: &Context, declarator: Node) -> bool {
-    let Some(name) = declarator.child_by_field_name("name") else { return true };
-    !matches!(context.resolver.binding(name, context.text(name)), Some(Binding::Local(Some(crate::java::types::model::Type::Class(..) | crate::java::types::model::Type::Array(_)))) | Some(Binding::Field(..)))
-}
-
-/// Whether Error Prone's inference has nothing to say about this call's result, so the assumed nullness stands.
-pub fn empty(context: &Context, call: Node) -> bool {
-    call_quiet(context, call, 0) && context_quiet(context, call, 0)
 }
