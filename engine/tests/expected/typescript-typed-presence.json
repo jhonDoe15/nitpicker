@@ -709,5 +709,32 @@
   "`only` may be an empty string or `false`, which this test treats as missing (`\"\"`, `0` or `false` is assigned or passed for it elsewhere in the project or its tests). Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
   6,
   47
+ ],
+ [
+  "p01/src/case-074.ts",
+  "nitpicker/no-presence-truthiness",
+  4,
+  60,
+  "`named.__index` may be an empty string or `false`, which this test treats as missing (`\"\"`, `0` or `false` is assigned or passed for it elsewhere in the project or its tests). Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
+  4,
+  73
+ ],
+ [
+  "p01/src/case-074.ts",
+  "nitpicker/no-presence-truthiness",
+  4,
+  95,
+  "`keyed.value` may be an empty string or `false`, which this test treats as missing (`\"\"`, `0` or `false` is assigned or passed for it elsewhere in the project or its tests). Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
+  4,
+  106
+ ],
+ [
+  "p01/src/case-074.ts",
+  "nitpicker/no-presence-truthiness",
+  5,
+  46,
+  "`__index` may be an empty string or `false`, which this test treats as missing (`\"\"`, `0` or `false` is assigned or passed for it elsewhere in the project or its tests). Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
+  5,
+  53
  ]
 ]

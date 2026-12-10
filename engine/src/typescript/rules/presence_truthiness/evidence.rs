@@ -3,7 +3,8 @@
 use super::falsy_sites::is_set_to_falsy;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::types::server::Type;
+use crate::typescript::types::server::{Symbol, Type};
+use std::rc::Rc;
 use crate::typescript::types::tables::type_flags as f;
 
 const NULLISH: u32 = f::NULL | f::UNDEFINED | f::VOID;
@@ -107,6 +108,12 @@ fn symbol_place(node: Node) -> Node {
     if target.is("MemberExpression") { target.node("property").unwrap_or(target) } else { target }
 }
 
+/// `getSymbolAtLocation`: a read through an index signature has the signature's symbol, as in the plugin.
+fn symbol_at(types: &mut Types, handle: &str) -> Option<Rc<Symbol>> {
+    let found = types.session.symbol_at(handle);
+    types.answered(found)
+}
+
 /// `nodeEvidenceOf`.
 pub fn node_evidence_of(types: &mut Types, node: Node) -> Option<Evidence> {
     let kind = types.type_at(node.start(), node.end())?;
@@ -117,6 +124,6 @@ pub fn node_evidence_of(types: &mut Types, node: Node) -> Option<Evidence> {
         return Some(found);
     }
     let place = symbol_place(node);
-    let symbol = types.handle_at(None, place.start(), place.end()).and_then(|handle| types.symbol_at_handle(&handle));
+    let symbol = types.handle_at(None, place.start(), place.end()).and_then(|handle| symbol_at(types, &handle));
     is_set_to_falsy(types, symbol.as_deref()).then_some(Evidence::Assigned)
 }
