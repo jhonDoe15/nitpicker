@@ -32,6 +32,7 @@ export type PlanGroup = {
   readonly globals?: Readonly<Record<string, string>>;
   readonly settings?: unknown;
   readonly programRules?: readonly string[];
+  readonly replayRules?: readonly string[];
 };
 
 export type ListedRule = {
@@ -78,6 +79,7 @@ export type Translation = {
   readonly ruleNames: ReadonlyMap<string, string>;
   readonly plugins: readonly BridgedPlugin[];
   readonly typeAwareRules: ReadonlySet<string>;
+  readonly replayed: ReadonlyMap<string, readonly string[]>;
 };
 
 export type Naming = {

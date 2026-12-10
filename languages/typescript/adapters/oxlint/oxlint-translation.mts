@@ -1,4 +1,4 @@
-import { fieldsOf, listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import type {
   BridgedPlugin,
   ListedRule,
@@ -138,8 +138,9 @@ function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGrou
       residualRules.push(ruleId);
       continue;
     }
-    rules[translated.name] = oxlintSetting(translated.name, setting);
     context.ruleNames.set(translated.name, ruleId);
+    if ((group.replayRules ?? []).includes(ruleId)) continue;
+    rules[translated.name] = oxlintSetting(translated.name, setting);
     if (translated.plugin !== undefined) addBridgedRule(context.plugins, translated.plugin, ruleId);
     if (translated.typeAware) context.typeAwareRules.add(translated.name);
   }
@@ -181,6 +182,11 @@ export function translatePlan(
     ruleNames: context.ruleNames,
     plugins: [...context.plugins.values()],
     typeAwareRules: context.typeAwareRules,
+    replayed: new Map(
+      plan.groups.flatMap(({ files, replayRules = [] }) =>
+        replayRules.length === 0 ? [] : files.map((file) => [file, replayRules] as const),
+      ),
+    ),
   };
 }
 
@@ -239,4 +245,14 @@ function templatePattern(template: string): RegExp {
     .split(MESSAGE_PLACEHOLDER)
     .map((literal) => literal.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   return new RegExp(`^${literals.join('[\\s\\S]*?')}$`, 'u');
+}
+
+export function bridgeRejectedRules(
+  error: unknown,
+  ruleNames: ReadonlyMap<string, string>,
+  bridgedRules: Set<string>,
+): void {
+  const rejected = rejectedRuleIds(String(fieldOf(error, 'message')), ruleNames);
+  if (rejected.length === 0 || rejected.every((ruleId) => bridgedRules.has(ruleId))) throw error;
+  for (const ruleId of rejected) bridgedRules.add(ruleId);
 }

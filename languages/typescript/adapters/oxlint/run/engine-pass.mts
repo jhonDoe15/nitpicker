@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
-  type EngineFinding,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
@@ -18,7 +17,6 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
-import { writeReplay } from '../../../preset/eslint-plugin/replay/replay-file.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
@@ -27,6 +25,7 @@ import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
+import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -51,9 +50,14 @@ type EngineRequests = {
   readonly isTypedOnEngine: (ruleId: string) => boolean;
   readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
   readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
+  readonly conditionsHold: NodeReplay['conditionsHold'];
 };
 
-type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
+type EngineLint = {
+  readonly environment: Environment;
+  readonly coverage: TypedCoverage;
+  readonly replay?: NodeReplay | undefined;
+};
 
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
 
@@ -67,6 +71,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isTypedOnEngine',
     'isTestingLibraryRuleOnEngine',
     'isReactXRuleOnEngine',
+    'conditionsHold',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
@@ -253,23 +258,13 @@ function engineLint(pass: EnginePass): EngineLint {
   const answered = typedFiles(files, findings, outside);
   const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
-  writeReplay(replay, {
-    file: parsedFiles(files, findings),
-    rule: rules.ids,
-    typedFile: covered,
-    typedRule: typed,
-    finding: findings.map(replayRow),
-  });
+  const file = parsedFiles(files, findings);
+  const sections = { file, rule: rules.ids, typedFile: covered, typedRule: typed };
   return {
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
     coverage: { rules: new Set(typed), files: new Set(covered) },
+    replay: writtenReplay(replay, { findings, sections }, pass.requests.conditionsHold),
   };
-}
-
-function replayRow({ file, rule, line, column, message, end, conditions, offered }: EngineFinding) {
-  const cells: unknown[] = [end?.line, end?.column, conditions, ...(offered ?? [])];
-  const kept = cells.findLastIndex((cell) => (cell ?? undefined) !== undefined) + 1;
-  return [file, rule, line, column, message, ...cells.slice(0, kept)];
 }
 
 type ReplayPass = Omit<EnginePass, 'requests'> & {
