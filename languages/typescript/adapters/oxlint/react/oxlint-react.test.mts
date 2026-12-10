@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
 import type { LintResult } from '../plan/oxlint-shapes.mts';
 import { oxlintOptions, residualRecorder, type ResidualRun } from '../test-support/oxlint-runs.mts';
@@ -123,6 +125,7 @@ async function lintedWithResidualRun() {
 }
 
 const OXLINT_TIMEOUT_MS = 30_000;
+const TYPED_ON_ENGINE = findEngine(process.env) !== undefined && nativeCompilerPath() !== undefined;
 
 describe('the React rules under the oxlint engine', () => {
   let run: { results: LintResult[]; residualRuns: ResidualRun[] };
@@ -139,17 +142,46 @@ describe('the React rules under the oxlint engine', () => {
     );
   }
 
-  it('run the typed rules on the engine without a residual ESLint pass and never crash oxlint', () => {
-    const { results, residualRuns } = run;
-
+  it('never crash oxlint', () => {
     expect(
-      results.flatMap(({ messages }) => messages.filter(({ ruleId }) => ruleId === undefined)),
+      run.results.flatMap(({ messages }) => messages.filter(({ ruleId }) => ruleId === undefined)),
     ).toEqual([]);
-    expect(residualRuns).toEqual([]);
-    expect(findingsOf('react-x/no-leaked-conditional-rendering')).toEqual([
-      `${adapters}/badge.tsx:2`,
-    ]);
   });
+
+  it.runIf(TYPED_ON_ENGINE)(
+    'run the typed rules on the engine without a residual ESLint pass',
+    () => {
+      expect(run.residualRuns).toEqual([]);
+      expect(findingsOf('react-x/no-leaked-conditional-rendering')).toEqual([
+        `${adapters}/badge.tsx:2`,
+      ]);
+    },
+  );
+
+  it.skipIf(TYPED_ON_ENGINE)(
+    'send the typed rules to the residual ESLint pass without the engine',
+    () => {
+      expect(run.residualRuns).toEqual([
+        {
+          files: [
+            `${adapters}/badge.tsx`,
+            `${adapters}/player.tsx`,
+            `${adapters}/profile.tsx`,
+            `${adapters}/signup.tsx`,
+            `${domain}/required.ts`,
+            `${ui}/banner.ts`,
+          ],
+          rules: [
+            'nitpicker/no-known-value-widening',
+            'nitpicker/no-union-order-dependence',
+            'nitpicker/no-unknown-in-domain',
+            'nitpicker/react-no-dropped-effect-handle',
+            'react-x/no-leaked-conditional-rendering',
+          ],
+        },
+      ]);
+    },
+  );
 
   it('keep react out of domain/ through require and import = require', () => {
     expect(findingsOf('nitpicker/no-ui-framework-in-domain')).toEqual([

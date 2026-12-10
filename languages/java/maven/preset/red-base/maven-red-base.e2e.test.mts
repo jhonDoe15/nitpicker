@@ -4,7 +4,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runJavaDiff } from '../../../adapters/java-diff.mts';
 import { commitBranch, runGitIn, summarize } from '../../../adapters/test-support/gradle-e2e.mts';
-import { gateRedBase } from '../../../adapters/red-base/test-support/red-base-cases.mts';
+import {
+  withoutRunNotes,
+  gateRedBase,
+} from '../../../adapters/red-base/test-support/red-base-cases.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { testsFailOnBase } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
@@ -115,7 +118,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
       expect({
         exitCode: result.exitCode,
         toolErrors: result.json('tool-errors.json'),
-        notes: result.json('notes.json'),
+        notes: withoutRunNotes(result.json('notes.json')),
       }).toEqual({
         exitCode: 0,
         toolErrors: [],
