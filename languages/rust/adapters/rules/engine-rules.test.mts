@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
+import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -65,15 +66,24 @@ describe('rustRuleFindings', () => {
     ];
     const rows = rustRuleFindings(given, [LIB, TESTS], reporting(found, calls));
 
-    expect(calls[0]?.slice(0, 2)).toEqual(['rust', '--files']);
-    expect(calls[0]?.[3]).toBe('--rules');
-    expect(calls[0]?.[4]?.split(',')).toContain('no-unchecked-byte-slice');
+    const folder = path.join(given.targetDirectory, 'rust-rules');
+    expect(calls[0]).toEqual([
+      'rust',
+      '--files',
+      path.join(folder, 'files.txt'),
+      '--rules',
+      RUST_RULE_IDS.join(','),
+      '--out',
+      path.join(folder, 'findings.json'),
+    ]);
     expect(calls[1]).toEqual([`${path.join(given.projectRoot, 'src/lib.rs')}\tsrc/lib.rs`]);
     expect(
       rows.map(({ tool, rule, path: file, location }) => [tool, rule, file, location]),
     ).toEqual([['rust-rules', 'no-unchecked-byte-slice', 'src/lib.rs', { line: 2, column: 6 }]]);
-    expect(rows[0]?.message).toMatch(/^Sliced\. If the code is right as it is/u);
-    expect(rows[0]?.identity).toMatch(/:occurrence:1$/u);
+    expect(rows[0]?.message).toBe(
+      'Sliced. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
+    );
+    expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
   });
 
   it('does not run without the engine, and fails the step when the engine fails', () => {

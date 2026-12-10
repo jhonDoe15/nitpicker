@@ -5,7 +5,7 @@ import { isEngineReport } from '../../../../shared/engine/report/engine-report.m
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
 import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
@@ -37,7 +37,7 @@ function readReport(out: string): unknown {
   if (!existsSync(out)) {
     throw failure('the Rust rules did not run: the engine wrote no report');
   }
-  const report: unknown = JSON.parse(readFileSync(out, 'utf8'));
+  const report = parseJson(readFileSync(out, 'utf8'));
   if (!isEngineReport(report)) {
     throw failure('the Rust rules did not run: the engine report has no schemaVersion');
   }
@@ -91,8 +91,54 @@ function rows(
   });
 }
 
-const defaultRun: EngineRun = (argumentList, { binary, cwd, timeoutMs }) =>
-  runEngineSync(argumentList, { binary, cwd, timeoutMs });
+function defaultRun(
+  argumentList: readonly string[],
+  options: { readonly binary: string; readonly cwd: string; readonly timeoutMs: number },
+): ReturnType<EngineRun> {
+  return runEngineSync(argumentList, options);
+}
+
+function writtenFileList(
+  context: RustContext,
+  checked: readonly RustSource[],
+  folder: string,
+): string {
+  const list = path.join(folder, 'files.txt');
+  writeFileSync(
+    list,
+    checked
+      .map((source) => `${path.join(context.projectRoot, source.path)}\t${source.path}\n`)
+      .join(''),
+  );
+  return list;
+}
+
+function ruleReport(
+  context: RustContext,
+  checked: readonly RustSource[],
+  binary: string,
+  run: EngineRun,
+): unknown {
+  const folder = path.join(context.targetDirectory, RULES_FOLDER);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const list = writtenFileList(context, checked, folder);
+  const out = path.join(folder, 'findings.json');
+  rmSync(out, { force: true });
+  const rules = ['--rules', RUST_RULE_IDS.join(',')];
+  const { status, stderr } = run(['rust', '--files', list, ...rules, '--out', out], {
+    binary,
+    cwd: context.projectRoot,
+    timeoutMs: context.timeoutMs,
+  });
+  if (status !== 0) {
+    const why =
+      status === undefined
+        ? 'the engine did not start or timed out'
+        : `exit status ${String(status)}`;
+    throw failure(`the Rust rules did not run: ${stderr.trim() || why}`);
+  }
+  return readReport(out);
+}
 
 /**
  * nitpicker's own Rust rules, run by the engine on the production sources (`rust-rules/<rule>`).
@@ -108,30 +154,8 @@ export function rustRuleFindings(
   if (binary === undefined || checked.length === 0) {
     return [];
   }
-  const folder = path.join(context.targetDirectory, RULES_FOLDER);
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const list = path.join(folder, 'files.txt');
-  const out = path.join(folder, 'findings.json');
-  const lines = checked.map(
-    (source) => `${path.join(context.projectRoot, source.path)}\t${source.path}`,
-  );
-  writeFileSync(list, `${lines.join('\n')}\n`);
-  rmSync(out, { force: true });
-  const rules = ['--rules', RUST_RULE_IDS.join(',')];
-  const { status, stderr } = run(['rust', '--files', list, ...rules, '--out', out], {
-    binary,
-    cwd: context.projectRoot,
-    timeoutMs: context.timeoutMs,
-  });
-  if (status !== 0) {
-    const why =
-      status === undefined
-        ? 'the engine did not start or timed out'
-        : `exit status ${String(status)}`;
-    throw failure(`the Rust rules did not run: ${stderr.trim() || why}`);
-  }
   return rows(
-    engineFindings(readReport(out)),
+    engineFindings(ruleReport(context, checked, binary, run)),
     new Map(sources.map((source) => [source.path, source])),
   );
 }

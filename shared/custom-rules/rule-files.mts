@@ -49,7 +49,6 @@ function inside(root: string, relative: string): string {
   });
 }
 
-/** Dot folders, `node_modules` and cache folders marked by a `CACHEDIR.TAG` file, such as Cargo's `target`. */
 function skipped(name: string, absolute: string): boolean {
   return (
     name.startsWith('.') ||

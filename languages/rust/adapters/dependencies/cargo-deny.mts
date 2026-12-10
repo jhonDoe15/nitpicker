@@ -17,11 +17,6 @@ const PROJECT_CONFIGS = ['deny.toml', '.deny.toml', '.cargo/deny.toml'];
 const DEFAULT_CHECKS = ['advisories', 'bans', 'sources'];
 const DEFAULT_CONFIG_FILE = 'nitpicker-deny.toml';
 
-/**
- * The preset's cargo-deny config for a project without one: known advisories and yanked crates,
- * git and unknown registry sources, and two versions of one crate fail. Licenses are left to the
- * project's own config.
- */
 const DEFAULT_DENY_CONFIG = `[graph]
 all-features = true
 
@@ -38,7 +33,6 @@ unknown-registry = "deny"
 unknown-git = "deny"
 `;
 
-/** The project's own cargo-deny config, in the project folder or at the workspace root. */
 function projectDenyConfig(
   context: Pick<RustContext, 'projectRoot'>,
   workspace: Pick<CargoWorkspace, 'workspaceRoot'>,
