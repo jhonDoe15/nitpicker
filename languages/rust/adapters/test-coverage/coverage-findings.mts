@@ -31,7 +31,8 @@ function snippet(
     .slice(column - 1, end)
     .replaceAll(/\s+/gu, ' ')
     .trim();
-  return shown.length > SNIPPET_LIMIT ? `${shown.slice(0, SNIPPET_LIMIT)}…` : shown;
+  const points = Array.from(shown);
+  return points.length > SNIPPET_LIMIT ? `${points.slice(0, SNIPPET_LIMIT).join('')}…` : shown;
 }
 
 function entry(

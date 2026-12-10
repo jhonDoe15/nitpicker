@@ -265,8 +265,8 @@ describe('runRustCli', () => {
     });
 
     expect(code).toBe(2);
-    expect(errors.join('')).toContain(
-      '--part must be one of: rust, rust-tests, mutation, rust-dependencies',
+    expect(errors.join('')).toBe(
+      'Rust analyzer failed: --part must be one of: rust, rust-tests, mutation, rust-dependencies\n',
     );
   });
 

@@ -45,21 +45,25 @@ function summary(
 }
 
 describe('coverageFindings', () => {
-  it('reports a line with code no test reaches in a function the tests run', () => {
-    expect(summary(coverageFindings([measured(2, 0)], { lineOf, branchCoverage: false }))).toEqual([
+  it.each([
+    [
+      'a line with code no test reaches in a function the tests run',
+      { runs: 2, branchCoverage: false },
       ['changed-branch-coverage', 3, 'Not taken: `0` (line 3)'],
-    ]);
-  });
-
-  it('reports a function no test runs once, at its first line', () => {
-    expect(summary(coverageFindings([measured(0, 0)], { lineOf, branchCoverage: false }))).toEqual([
+    ],
+    [
+      'a function no test runs once, at its first line',
+      { runs: 0, branchCoverage: false },
       ['changed-branch-coverage', 1, 'Not taken: the function never runs in the tests'],
-    ]);
-  });
-
-  it('reports the way a condition never went when the toolchain measured branches', () => {
-    expect(summary(coverageFindings([measured(2, 0)], { lineOf, branchCoverage: true }))).toEqual([
+    ],
+    [
+      'the way a condition never went when the toolchain measured branches',
+      { runs: 2, branchCoverage: true },
       ['changed-branch-coverage', 2, 'Not taken: `percent > 100` is true (line 2)'],
+    ],
+  ])('reports %s', (_name, { runs, branchCoverage }, expected) => {
+    expect(summary(coverageFindings([measured(runs, 0)], { lineOf, branchCoverage }))).toEqual([
+      expected,
     ]);
   });
 

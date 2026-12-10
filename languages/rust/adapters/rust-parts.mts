@@ -41,7 +41,7 @@ function productionCode(sources: readonly RustSource[]) {
   };
 }
 
-const tests: Part = (context, workspace, policy) => {
+function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {
   const testRun = runTests(context, workspace);
   const sources = readRustSources(context.projectRoot);
   const { lineOf, functionText } = lineReader(sources);
@@ -69,9 +69,13 @@ const tests: Part = (context, workspace, policy) => {
       limit: typeof policy['crapLimit'] === 'number' ? policy['crapLimit'] : undefined,
     }),
   ];
-};
+}
 
-const mutation: Part = (context, workspace, policy) => {
+function mutation(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  policy: RustPolicy,
+): FindingRow[] {
   if (context.snapshot === 'base' || policy['mutationOff'] === true) {
     return [];
   }
@@ -82,12 +86,14 @@ const mutation: Part = (context, workspace, policy) => {
     workspaceRoot: workspace.workspaceRoot,
     lineOf,
   });
-};
+}
 
-const dependencies: Part = (context, workspace) => [
-  ...denyFindings(cargoDeny(context, workspace), { snapshot: context, workspace }),
-  ...unusedDependencyFindings(context.projectRoot, cargoMachete(context)),
-];
+function dependencies(context: RustContext, workspace: CargoWorkspace): FindingRow[] {
+  return [
+    ...denyFindings(cargoDeny(context, workspace), { snapshot: context, workspace }),
+    ...unusedDependencyFindings(context.projectRoot, cargoMachete(context)),
+  ];
+}
 
 export const RUST_PARTS: Readonly<Record<string, Part>> = {
   [RUST_TESTS_ANALYZER_NAME]: tests,

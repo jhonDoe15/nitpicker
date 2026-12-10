@@ -70,8 +70,8 @@ function recordOf(projectRoot: string, entry: unknown): Record | undefined {
   const count = fieldOf(entry, 'count');
   return {
     file,
-    start: Math.min(...regions.map(({ line }) => line)),
-    end: Math.max(...regions.map(({ endLine }) => endLine)),
+    start: regions.reduce((least, { line }) => Math.min(least, line), Infinity),
+    end: regions.reduce((most, { endLine }) => Math.max(most, endLine), -Infinity),
     count: typeof count === 'number' ? count : 0,
     regions,
     branches,
@@ -100,10 +100,13 @@ function mergedRecords(records: readonly Record[]): Record[] {
     records,
     ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`,
   );
-  return [...groups.values()].map((group) => {
+  return [...groups.values()].flatMap((group) => {
     const [first] = group;
+    if (first === undefined) {
+      return [];
+    }
     return {
-      ...(first as Record),
+      ...first,
       count: group.reduce((sum, { count }) => sum + count, 0),
       regions: summed(
         group.flatMap(({ regions }) => regions),
@@ -130,6 +133,16 @@ function contains(outer: Record, inner: Record): boolean {
   );
 }
 
+function holderOf(named: readonly Record[], record: Record): Record | undefined {
+  return named.reduce<Record | undefined>(
+    (innermost, fn) =>
+      contains(fn, record) && (innermost === undefined || fn.start >= innermost.start)
+        ? fn
+        : innermost,
+    undefined,
+  );
+}
+
 /**
  * The project's functions in a `cargo llvm-cov report --json` report. Generic functions measured
  * once per type they were built for are merged into one; closures and async blocks, which the
@@ -152,14 +165,9 @@ export function coveredFunctions(
     ]),
   );
   const named = records.filter((record) => names.get(record) !== undefined);
-  const holder = (record: Record) =>
-    named
-      .filter((fn) => contains(fn, record))
-      .toSorted((left, right) => left.start - right.start)
-      .at(-1);
   const folded = records.filter((record) => names.get(record) === undefined);
   return named.map((fn) => {
-    const inner = folded.filter((record) => holder(record) === fn);
+    const inner = folded.filter((record) => holderOf(named, record) === fn);
     return {
       ...fn,
       name: names.get(fn) ?? '',

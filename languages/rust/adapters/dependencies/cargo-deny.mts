@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execute, failure } from '../execution/cargo-process.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { CargoWorkspace, RustContext } from '../rust-types.mts';
 
 export type DenyDiagnostic = {
@@ -78,11 +78,7 @@ function advisoryOf(fields: unknown): string | undefined {
 }
 
 function jsonOf(line: string): unknown {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return undefined;
-  }
+  return line.trimStart().startsWith('{') ? parseJson(line) : undefined;
 }
 
 function diagnosticOf(line: string): DenyDiagnostic | undefined {

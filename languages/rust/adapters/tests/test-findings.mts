@@ -2,6 +2,7 @@ import path from 'node:path';
 import { TESTS_FAILED_RULE, testsFailHeadline } from '../../../../shared/rules/finding-parts.mts';
 import { failingTestEntries } from '../../../../shared/rules/failing-tests/failing-tests.mts';
 import { slowTestFindings } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { projectRelative } from '../execution/project-paths.mts';
 import type { TestRun } from './cargo-tests.mts';
 import type { TestResult } from './test-results.mts';
@@ -82,7 +83,10 @@ function testFunction(sources: readonly RustSource[], { name, binary }: TestResu
     return undefined;
   }
   const hints = [...segments.slice(0, -1), ...(binary ?? '').split(/::|\//u).slice(1)];
-  const declaration = new RegExp(String.raw`^\s*(?:pub\s+)?(?:async\s+)?fn\s+${own}\s*\(`, 'u');
+  const declaration = new RegExp(
+    String.raw`^\s*(?:pub\s+)?(?:async\s+)?fn\s+${escapeRegExp(own)}\s*\(`,
+    'u',
+  );
   const candidates = sources.flatMap((source) => {
     const index = source.text.split(/\r?\n/u).findIndex((line) => declaration.test(line));
     return index === -1 ? [] : [{ path: source.path, line: index + 1 }];

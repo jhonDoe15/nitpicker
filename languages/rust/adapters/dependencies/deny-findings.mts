@@ -44,7 +44,7 @@ function adviceOf(diagnostic: DenyDiagnostic): string {
 
 function lockedVersions(workspace: CargoWorkspace, name: string): number {
   const lock = readLockedPackages(path.join(workspace.workspaceRoot, LOCK_FILE));
-  return [...lock.keys()].filter((key) => key.startsWith(`${name}@`)).length;
+  return lock.get(name)?.size ?? 0;
 }
 
 function manifestPlace(
@@ -73,7 +73,7 @@ function lockPlace(projectRoot: string, workspace: CargoWorkspace, crate: Crate)
   if (relative === undefined) {
     return { path: '.' };
   }
-  return { path: relative, line: readLockedPackages(lock).get(`${crate.name}@${crate.version}`) };
+  return { path: relative, line: readLockedPackages(lock).get(crate.name)?.get(crate.version) };
 }
 
 function placeOf(projectRoot: string, workspace: CargoWorkspace, crate: Crate | undefined): Place {
@@ -96,13 +96,13 @@ function baseLockOf(snapshot: Snapshot, workspace: CargoWorkspace): string | und
 
 function inBase(
   diagnostic: DenyDiagnostic,
-  base: ReadonlyMap<string, number> | undefined,
+  base: ReadonlyMap<string, ReadonlyMap<string, number>> | undefined,
 ): boolean {
   return (
     base !== undefined &&
     isAdvisory(diagnostic) &&
     diagnostic.crates.length > 0 &&
-    diagnostic.crates.every(({ name, version }) => base.has(`${name}@${version}`))
+    diagnostic.crates.every(({ name, version }) => base.get(name)?.has(version) === true)
   );
 }
 
