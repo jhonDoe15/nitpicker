@@ -91,7 +91,7 @@ fn process_script(script: &str, context: &Context, functions: &mut HashSet<Strin
     let mut inputs = Vec::new();
     let mut expansions = Vec::new();
     for command in parsed.commands {
-        let words = command.name.iter().chain(command.prefix.iter().map(|assignment| &assignment.value));
+        let words = command.name.iter().chain(command.prefix.iter().filter_map(|assignment| assignment.value.as_ref()));
         expansions.extend(words.chain(&command.suffix).flat_map(|word| word.scripts.iter().cloned()));
         if command.name.as_ref().is_some_and(|name| functions.contains(&extract_binary(&name.value))) {
             continue;
@@ -175,7 +175,8 @@ fn process_command(command: &Command, context: &Context) -> Option<Inputs> {
 fn node_options(command: &Command) -> Option<Inputs> {
     let mut inputs = Vec::new();
     for assignment in command.prefix.iter().filter(|assignment| assignment.name == "NODE_OPTIONS") {
-        let args: Vec<String> = assignment.value.value.split(' ').map(str::to_string).collect();
+        let Some(value) = assignment.value.as_ref().filter(|value| !value.value.is_empty()) else { continue };
+        let args: Vec<String> = value.value.split(' ').map(str::to_string).collect();
         let require = node_args(&args)?.get("require");
         if require.truthy() {
             for id in require.flat() {

@@ -22,6 +22,28 @@ fn assert_pending(refused: &[&str]) {
 }
 
 #[test]
+fn reads_arrays_brackets_subscripts_and_extended_globs_like_knip() {
+    let script = concat!(
+        "a=(x $(tsc) y) node a.js; NODE_OPTIONS[0]=\"-r dotenv/config\" vitest; arr+=(\"$s\") eslint *.[jt]s; ",
+        "echo @(a|b) $(mocha); [ -f x ] && c8"
+    );
+    let answer = app(script);
+    assert_eq!(answer["pending"], json!([]));
+    let expected = [
+        "binary:\"node\"",
+        "deferResolveEntry:\"a.js\"",
+        "binary:\"vitest\"",
+        "deferResolve:\"dotenv/config\"",
+        "binary:\"eslint\"",
+        "binary:\"echo\"",
+        "binary:\"c8\"",
+        "binary:\"mocha\"",
+    ];
+    assert_eq!(specifiers(&answer), expected);
+    assert_pending(&["a[ 1 ]=x tsc", "\"=\"(x) tsc", "x=(a\\ b) tsc", "x=(# \\\n) tsc", "x=($(echo \\a)) tsc", "a=(`x`) tsc", "a=(x tsc", "a=(x)y tsc"]);
+}
+
+#[test]
 fn reads_yarn_in_another_folder_of_the_same_workspace_like_knip() {
     let script = "yarn --cwd packages/a build x && yarn --cwd=b run vitest && yarn --cwd c exec tsx d.ts";
     let answer = scripts(Path::new("/work/app"), json!({ "a": script, "build": "tsc" }));
