@@ -8,13 +8,18 @@ import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
+import type { ReplayHook } from './replay/replay-pass.mts';
 
 export type LintTiming = {
   readonly environment: Environment;
   readonly timeoutMs: number | undefined;
 };
 
-export type StageRun = LintTiming & { readonly stage: string; readonly naming: Naming };
+export type StageRun = LintTiming & {
+  readonly stage: string;
+  readonly naming: Naming;
+  readonly replay?: ReplayHook | undefined;
+};
 
 export type ReportSpawner = typeof spawnJsonAsync;
 
@@ -83,7 +88,12 @@ async function lintConfig(
       ? [lintInPrograms({ ...run, files: config.files, compiler: nativeCompilerPath() }, lintFiles)]
       : fileSlices(config.files).map(lintFiles),
   );
-  return { typeAware: config.typeAware, results: valuesOrFirstFailure(reports).flat() };
+  const results = valuesOrFirstFailure(reports).flat();
+  const { replay } = run;
+  return {
+    typeAware: config.typeAware,
+    results: config.typeAware || replay === undefined ? results : replay(results, config.files),
+  };
 }
 
 async function lintBeside(

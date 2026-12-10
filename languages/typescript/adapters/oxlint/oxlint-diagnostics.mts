@@ -172,11 +172,11 @@ function configuredMessage(diagnostic: OxlintDiagnostic, ruleId: string): string
   return carriesMessage ? `${diagnostic.message} ${diagnostic.help}` : diagnostic.message;
 }
 
-function withoutSentinelHint(message: string): string {
+export function withoutSentinelHint(message: string): string {
   return message.replace(SENTINEL_HINT, '');
 }
 
-function byteLocator(bytes: Buffer): Locate {
+export function byteLocator(bytes: Buffer): Locate {
   const lineStarts = [hasByteOrderMark(bytes) ? 3 : 0];
   for (const index of bytes.keys()) {
     const breakLength = lineBreakLengthAt(bytes, index);

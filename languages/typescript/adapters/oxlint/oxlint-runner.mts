@@ -2,7 +2,6 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { LintEngineOptions, RunEslintCli } from '../lint-engine/typed/tools.mts';
 import {
   type LintResult,
@@ -12,6 +11,7 @@ import {
   planOf,
 } from './plan/oxlint-shapes.mts';
 import { withEngineLint } from './run/engine-pass.mts';
+import { type NodeReplay, replayHook, withNodeReplay } from './run/replay/replay-pass.mts';
 import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
@@ -28,7 +28,7 @@ import {
   nativeRuleIndex,
   OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
-  rejectedRuleIds,
+  bridgeRejectedRules,
   translatePlan,
 } from './oxlint-translation.mts';
 import {
@@ -59,6 +59,7 @@ type AttemptContext = LintTiming & {
   readonly bridgedRules: Set<string>;
   readonly residualRuns: Map<string, Promise<LintResult[]>>;
   readonly treeFile: string;
+  readonly replay: NodeReplay | undefined;
 };
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
@@ -120,7 +121,8 @@ async function lintStage({
     { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace },
     (engine) =>
       lintUntilAccepted({
-        plan: withTypedCoverage(plan, engine.coverage),
+        plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),
+        replay: engine.replay,
         stage,
         projectRoot,
         runEslintCli,
@@ -198,6 +200,7 @@ async function lintAttempt({
   directiveFiles,
   treeFile,
   environment,
+  replay,
   ...run
 }: AttemptContext): Promise<Outcome> {
   const translation = translatePlan(plan, { ...native, bridgedRules });
@@ -231,6 +234,7 @@ async function lintAttempt({
     configs,
     naming,
     environment: listedEnvironment,
+    replay: replayHook({ stage, translation, naming, replay }),
     ...run,
   });
 }
@@ -286,14 +290,4 @@ function checkNativeConfigs({
       { cwd: stage, env: environment, context: 'oxlint', timeoutMs, acceptedStatuses: [0, 1] },
     );
   }
-}
-
-function bridgeRejectedRules(
-  error: unknown,
-  ruleNames: ReadonlyMap<string, string>,
-  bridgedRules: Set<string>,
-): void {
-  const rejected = rejectedRuleIds(String(fieldOf(error, 'message')), ruleNames);
-  if (rejected.length === 0 || rejected.every((ruleId) => bridgedRules.has(ruleId))) throw error;
-  for (const ruleId of rejected) bridgedRules.add(ruleId);
 }

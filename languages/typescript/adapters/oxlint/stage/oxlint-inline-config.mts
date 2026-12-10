@@ -42,7 +42,7 @@ export function directiveComments(text: string, fileName: string): Directive[] {
     .filter((directive) => directive !== undefined);
 }
 
-function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.CommentRange[] {
+export function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.CommentRange[] {
   const ranges = new Map<number, TypeScript.CommentRange>();
   const text = sourceFile.text;
   const nodes: TypeScript.Node[] = [sourceFile];
