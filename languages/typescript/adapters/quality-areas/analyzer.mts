@@ -9,6 +9,19 @@ const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'quality-areas-runner.mjs'),
 );
 
+const HOSTED_KINDS = new Set([
+  'coding-standards',
+  'coupling',
+  'dead-code',
+  'duplicates',
+  'structure',
+  'test-runtime',
+]);
+
+function launchOf(kind: string | undefined): 'hosted' | 'spawned' {
+  return HOSTED_KINDS.has(kind ?? '') ? 'hosted' : 'spawned';
+}
+
 type TimeoutScale = {
   readonly perThousandFilesMs: number;
   readonly extensions: readonly string[];
@@ -53,6 +66,7 @@ type QualityAreaAnalyzer = {
     command: string;
     args: (string | undefined)[];
     cwd: string;
+    launch: 'hosted' | 'spawned';
   };
   readonly [field: string]: unknown;
 };
@@ -101,7 +115,7 @@ export function createQualityAreaAnalyzer({
         }),
         ...adapterArguments,
       ];
-      return { command: process.execPath, args, cwd: toolRoot };
+      return { command: process.execPath, args, cwd: toolRoot, launch: launchOf(kind) };
     },
   };
 }
