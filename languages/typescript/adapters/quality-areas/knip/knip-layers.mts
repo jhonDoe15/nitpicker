@@ -167,3 +167,29 @@ export function writtenKnipConfig(config: KnipConfig): KnipConfig {
     workspaces: { [ROOT_WORKSPACE]: root, ...fieldsOf(fieldOf(config, 'workspaces')) },
   };
 }
+
+const TEMPORARY_FILES = '!**/.nitpicker-*';
+
+function withoutTemporaryFilesIn(config: KnipConfig): KnipConfig {
+  const lists = ['entry', 'project'].flatMap((key) => {
+    const list = listOf(fieldOf(config, key));
+    return list.length === 0 ? [] : [[key, [...list, TEMPORARY_FILES]]];
+  });
+  return { ...config, ...Object.fromEntries(lists) };
+}
+
+export function withoutTemporaryFiles(config: KnipConfig): KnipConfig {
+  const workspaces = fieldOf(config, 'workspaces');
+  const scoped = withoutTemporaryFilesIn(config);
+  return workspaces === undefined
+    ? scoped
+    : {
+        ...scoped,
+        workspaces: Object.fromEntries(
+          Object.entries(fieldsOf(workspaces)).map(([name, workspace]) => [
+            name,
+            withoutTemporaryFilesIn(fieldsOf(workspace)),
+          ]),
+        ),
+      };
+}
