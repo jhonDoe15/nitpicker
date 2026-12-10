@@ -92,6 +92,7 @@ diagnostics for workspace members.
 | Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                 |
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                        |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`           |
+| nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                        |
 
 ## Format check
 
@@ -240,6 +241,23 @@ record ("Already locked in the base...") but does not fail the change; it is fix
 does not show (a proc-macro dependency named in generated code, say) goes under
 `[package.metadata.cargo-machete] ignored = ["name"]` in that `Cargo.toml`.
 
+## Rules of its own
+
+The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
+(`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. Some are the Rust forms of rules the TypeScript and Java presets have;
+the others come from bugs fixed in nitpicker's own engine.
+
+| Rule                       | Reports                                                                                                                                                                        | Allowed form                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `no-unchecked-byte-slice`  | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character) | `s.get(a..b)`, `char_indices` or `floor_char_boundary`              |
+| `no-skipped-pool-settings` | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings        | Run the work inside `pool.install(..)`; build the global pool first |
+| `no-ignored-global-init`   | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                          | Handle or report the error                                          |
+
+The rules run when the engine binary is there (the published package carries it for the common
+platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
+the engine cannot read fails the step.
+
 ## Exceptions
 
 An exception names a finding as it is printed, with a reason:
@@ -277,7 +295,6 @@ Each is a ticket of the Rust plan (#3384):
 
 - Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
   `language: rust`): #3378.
-- nitpicker's own Rust rules: #3379, #3380 and #3381.
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits
@@ -296,5 +313,9 @@ Each is a ticket of the Rust plan (#3384):
   counted as production code.
 - A print in a module of a binary other than its root file is reported; only the root files of
   binaries, examples and build scripts may print.
-- Rust findings have no entries in the rule reference yet; their labels come from a table by
+- clippy and rustc findings have no entries in the rule reference yet; their labels come from a table by
   clippy group (`clippy::correctness` is `bug`, `clippy::perf` is `performance`, and so on).
+- `no-skipped-pool-settings` reads a pool's settings from one builder chain
+  (`ThreadPoolBuilder::new().stack_size(..).build()`); settings set on a builder in other statements
+  are not seen.
+- `no-unchecked-byte-slice` knows a field holds text by its name in any struct of the file.

@@ -1,0 +1,5 @@
+{
+  "rust-rules/no-ignored-global-init": ["reliability"],
+  "rust-rules/no-skipped-pool-settings": ["reliability"],
+  "rust-rules/no-unchecked-byte-slice": ["bug"]
+}

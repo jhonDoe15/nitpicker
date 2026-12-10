@@ -63,25 +63,29 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
     Given { files, out, rest: left }
 }
 
-/// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules custom/<id>,...] [--duplicates
-/// <tokens>] [--out <file>]`: the findings report with each function's metrics and the token duplicates.
+/// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
+/// <tokens>] [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
+/// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
 pub fn run(rest: &[String]) {
     let started = Instant::now();
     let given = given("rust", rest, &["--custom-rules", "--rules", "--duplicates"]);
     let custom_paths: Vec<PathBuf> = given.rest.iter().filter(|(flag, _)| flag == "--custom-rules").map(|(_, value)| PathBuf::from(value)).collect();
     let named: Vec<String> = given.rest.iter().filter(|(flag, _)| flag == "--rules").flat_map(|(_, value)| value.split(',').filter(|name| !name.is_empty()).map(String::from).collect::<Vec<_>>()).collect();
-    if let Some(unknown) = named.iter().find(|name| !name.starts_with("custom/")) {
-        args::fail(&format!("unknown rules: {unknown} (rust runs custom rules only)"));
+    let built_in = super::rules::ids();
+    if let Some(unknown) = named.iter().find(|name| !name.starts_with("custom/") && !built_in.contains(&name.as_str())) {
+        args::fail(&format!("unknown rules: {unknown} (built-in: {})", built_in.join(", ")));
     }
+    let custom_named: Vec<String> = named.iter().filter(|name| name.starts_with("custom/")).cloned().collect();
     let min_tokens = given.rest.iter().rev().find(|(flag, _)| flag == "--duplicates").map_or(0, |(_, value)| {
         value.parse().unwrap_or_else(|_| args::fail(&format!("rust: --duplicates needs a number, not {value:?}")))
     });
-    if !custom_paths.is_empty() || !named.is_empty() {
-        let only = (!named.is_empty()).then_some(named.as_slice());
+    if named.is_empty() && !custom_paths.is_empty() || !custom_named.is_empty() {
+        let only = (!named.is_empty()).then_some(custom_named.as_slice());
         crate::custom::rust::activate(crate::cli::java::custom_rules(&custom_paths, only, |language| language == crate::custom::language::Language::Rust));
     }
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
-    let result = engine::runner::run(&paths, &Rust, None, min_tokens, &engine::Options::default());
+    let only = (!named.is_empty()).then_some(named.as_slice());
+    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &engine::Options::default());
     let shown = |path: &str| given.files.iter().find(|(read, _)| read == path).map_or(path.to_string(), |(_, shown)| shown.clone());
     let format = report::Format::given();
     if format == report::Format::Legacy {
