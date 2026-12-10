@@ -137,8 +137,10 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
                 continue;
             }
             let Some((at, message)) = eval.report(id as u32) else { continue };
-            let (line, column) = tree.place(&file.text, tree.nodes[at as usize].start);
-            out.push(Finding { file: file.path.clone(), line, column, rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None });
+            let reported = &tree.nodes[at as usize];
+            let (line, column) = tree.place(&file.text, reported.start);
+            let end = Some(tree.place(&file.text, reported.end));
+            out.push(Finding { file: file.path.clone(), line, column, rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
         }
     }
 }
