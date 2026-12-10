@@ -1,0 +1,1 @@
+export function f(n: number, x: number, a: boolean, b: boolean, c: boolean) { return (x >= 0 && x < 10) || (x >= 10 && x < 20); }

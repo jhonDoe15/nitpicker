@@ -339,6 +339,7 @@ require-test-process-timeout	eslint/nitpicker/require-test-process-timeout	Requi
 require-tree-sitter-error-check	eslint/nitpicker/require-tree-sitter-error-check	Require tree-sitter walkers to decide what happens with parser error nodes.
 reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter or an Ajv instance with fixed options on every call.
 settle-pending-on-close	eslint/nitpicker/settle-pending-on-close	Require a close function to settle the pending requests a scope keeps in a map before it clears them.
+shorter-boolean-logic	eslint/nitpicker/shorter-boolean-logic	Disallow a condition that has an exactly equivalent form with fewer operands.
 simpler-boolean-logic	eslint/nitpicker/simpler-boolean-logic	Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect.
 strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow testing a number for truthiness, where 0 reads as false or missing.
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.

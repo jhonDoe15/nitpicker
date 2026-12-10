@@ -1,0 +1,1 @@
+export function f(list: number[], i: number) { return i < list.length && list[i] > 0 && list[i] > 1; }

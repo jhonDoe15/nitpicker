@@ -1,0 +1,1 @@
+export function f(u: { n: number } | null) { return u !== null && u.n > 3 && u.n > 5; }
