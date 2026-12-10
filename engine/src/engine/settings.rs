@@ -28,6 +28,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--jdk", "NITPICKER_JDK", Some("<folder>"), "the JDK whose classes Java types come from (default JAVA_HOME)"),
     setting("--slow-files", "", Some("<ms>"), "name on stderr each pass over a file that took longer"),
     setting("--nullaway-packages", "NP_NULLAWAY_PACKAGES", Some("<a,b>"), "NullAway's annotated packages"),
+    setting("--synthetic-parameter-names", "", None, "name class-file parameters arg0, arg1, ... as javac does without -parameters or annotation processors"),
     setting("--checkreturnvalue-packages", "", Some("<a,b>"), "CheckReturnValue's Packages (default: the packages of the sources)"),
     setting("--errorprone-may-report", "NP_EP_MAY_REPORT", Some("<a,b>"), "Error Prone checks to ask, per file, whether they may report there"),
     setting("--errorprone-quiet-generated", "NP_EP_QUIET_GENERATED", Some("<a,b>"), "-XepDisableWarningsInGeneratedCode; the checks at error level"),

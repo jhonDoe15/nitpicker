@@ -986,6 +986,7 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
 }
 
 pub fn parse(data: &[u8]) -> Option<ClassInfo> {
+    let synthetic_names = crate::engine::settings::on("--synthetic-parameter-names");
     let mut reader = Reader { data, at: 0 };
     if reader.u4()? != 0xCAFE_BABE {
         return None;
@@ -1123,7 +1124,11 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 varargs: flags & ACC_VARARGS != 0,
                 flags: member_flags(flags, &found),
                 throws,
-                names: if found.names.is_empty() { local_names(&found.locals, descriptor, flags & ACC_STATIC != 0, &utf8) } else { found.names.iter().filter_map(|name| utf8(*name)).map(|name| String::from_utf8_lossy(name).into_owned()).collect() },
+                names: if synthetic_names {
+                    (0..parameters_count).map(|at| format!("arg{at}")).collect()
+                } else if found.names.is_empty() {
+                    local_names(&found.locals, descriptor, flags & ACC_STATIC != 0, &utf8)
+                } else { found.names.iter().filter_map(|name| utf8(*name)).map(|name| String::from_utf8_lossy(name).into_owned()).collect() },
                 detail: Detail {
                     access: flags & 0x0d3f,
                     annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
