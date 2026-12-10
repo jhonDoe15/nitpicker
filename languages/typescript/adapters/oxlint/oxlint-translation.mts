@@ -50,6 +50,9 @@ export const PARITY_BRIDGED_RULES = new Set([
   'vitest/no-identical-title',
   'vitest/valid-expect',
 ]);
+export const OXLINT_REJECTED_DEFAULT_RULES: ReadonlySet<string> = new Set([
+  'preserve-caught-error',
+]);
 const NEVER_MATCHING_PATTERN = '[^\\s\\S]';
 const ESLINT_DEFAULTS_FOR_NATIVE_RULES = new Map<string, Readonly<Record<string, string>>>([
   [
