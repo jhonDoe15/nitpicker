@@ -63,9 +63,9 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
 `);
 
 describe.each([
-  ['a Gradle build', useGradleFixtures, true, 'none'],
-  ['a Maven build', useMavenFixtures, undefined, 'error-prone'],
-] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, subprocess, runNotes) => {
+  ['a Gradle build', useGradleFixtures, 'none'],
+  ['a Maven build', useMavenFixtures, 'error-prone'],
+] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, runNotes) => {
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
@@ -88,7 +88,7 @@ describe.each([
     });
     commit(root, 'add violation');
 
-    const result = run(root, [], { subprocess });
+    const result = run(root);
 
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,

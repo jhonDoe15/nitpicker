@@ -57,7 +57,7 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
       writeFiles(root, added);
       commit(root, 'add a forbidden call');
 
-      const result = run(root, [], { subprocess: true });
+      const result = run(root);
 
       expect(result.exitCode, result.text).toBe(0);
     });
@@ -67,7 +67,7 @@ describe('nitpicker with "preset": "kotlin" configuration', () => {
       writeFiles(root, added);
       commit(root, 'add a forbidden call');
 
-      const result = run(root, [], { subprocess: true });
+      const result = run(root);
 
       expect(result.exitCode, result.text).toBe(1);
     });
