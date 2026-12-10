@@ -17,10 +17,6 @@ export const ESLINT_REGISTRY_PARTS = `${PLUGIN}/${PARTS_FOLDER}`;
 
 const RULE_ID = /^[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*$/u;
 
-function identifier(id) {
-  return `rule-${id}`.replaceAll(/-([a-z])/gu, (_, letter) => letter.toUpperCase());
-}
-
 function byId(left, right) {
   return byCodePoint(left.id, right.id);
 }
@@ -59,21 +55,22 @@ async function formatted(repositoryRoot, relativePath, text) {
   return prettier.format(text, { ...options, filepath: target });
 }
 
+const LOADERS_TYPE =
+  'type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;';
+
 function partSource(rules) {
-  const imports = rules.map(
-    ({ id, file }) => `import { rule as ${identifier(id)} } from '.${file}';`,
-  );
-  const entries = rules.map(({ id }) => `  '${id}': ${identifier(id)},`);
-  return `${imports.join('\n')}\n\nexport const partRules = {\n${entries.join('\n')}\n};\n`;
+  const loaders = rules.map(({ id, file }) => `  '${id}': () => import('.${file}'),`);
+  return `${LOADERS_TYPE}\n\nexport const partLoaders: RuleLoaders = {\n${loaders.join('\n')}\n};\n`;
 }
 
 function aggregateSource(count) {
   const numbers = Array.from({ length: count }, (_, index) => index + 1);
   const imports = numbers.map(
-    (n) => `import { partRules as part${n} } from './${PARTS_FOLDER}/${partName(n)}';`,
+    (n) => `import { partLoaders as part${n} } from './${PARTS_FOLDER}/${partName(n)}';`,
   );
   const spreads = numbers.map((n) => `  ...part${n},`);
-  return `${imports.join('\n')}\n\nexport const directoryRules = {\n${spreads.join('\n')}\n};\n`;
+  const merged = `export const ruleLoaders: RuleLoaders = {\n${spreads.join('\n')}\n};\n`;
+  return `${imports.join('\n')}\n\n${LOADERS_TYPE}\n\n${merged}`;
 }
 
 function partName(number) {
@@ -82,8 +79,8 @@ function partName(number) {
 
 /**
  * The sources of the generated rule map, as Prettier formats them, by path from the repository
- * root: parts of at most `PART_SIZE` rules, each an import per rule and a map by id, and the file
- * that merges the parts.
+ * root: parts of at most `PART_SIZE` rules, each a map from id to a function that imports the
+ * rule's module, and the file that merges the parts. A caller imports only the rules it needs.
  *
  * @returns {Promise<Map<string, string>>}
  */

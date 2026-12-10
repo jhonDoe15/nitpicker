@@ -9,8 +9,14 @@ const TYPE_ONLY_STATEMENT = /^\s*(?:import|export)\s+type\b[^;]*;/gmu;
 const PACKAGE_IMPORT = /^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s*['"]([^.'"][^'"]*)['"]/gmu;
 const PLUGIN_PACKAGE =
   /^(?:eslint|typescript-eslint|@typescript-eslint\/.+|(?:@[^/]+\/)?eslint-plugin.*)$/u;
-const POLICY_MODULE =
-  /^languages\/typescript\/preset\/(?:eslint-plugin\/index|eslint-config\/(?:policies\/|logic\/logic-rules)|defaults\/)/u;
+const POLICY_MODULE = new RegExp(
+  [
+    String.raw`^languages/typescript/preset/(?:defaults/`,
+    String.raw`|eslint-config/(?:policies/|logic/logic-rules)`,
+    String.raw`|eslint-plugin/(?:index|plugin-rules|rules\.generated|registry/))`,
+  ].join(''),
+  'u',
+);
 
 function runtimeSource(file: string): string {
   return readFileSync(`${REPOSITORY_ROOT}${file}`, 'utf8').replaceAll(TYPE_ONLY_STATEMENT, '');

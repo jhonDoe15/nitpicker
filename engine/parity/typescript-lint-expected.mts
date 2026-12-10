@@ -37,11 +37,13 @@ const files = readFileSync(list, 'utf8')
   .split('\n')
   .filter((line) => line !== '')
   .map((line) => line.split('\t'));
-const { directoryRules }: { directoryRules: Record<string, unknown> } =
-  own === undefined
-    ? { directoryRules: {} }
-    : await import('../../languages/typescript/preset/eslint-plugin/rules.generated.mts');
 const ownNames = own?.split(',') ?? [];
+const directoryRules: Record<string, unknown> =
+  own === undefined
+    ? {}
+    : await (
+        await import('../../languages/typescript/preset/eslint-plugin/plugin-rules.mts')
+      ).ruleModulesNamed(ownNames);
 const plugins =
   own === undefined
     ? { 'testing-library': testingLibrary }
