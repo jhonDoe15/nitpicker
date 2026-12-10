@@ -50,6 +50,17 @@ describe('custom rule files of a project', () => {
     expect(customRuleSources(project({ 'src/a.ts': '' }))).toEqual([]);
   });
 
+  it('leaves out cache folders marked by CACHEDIR.TAG, as the engine does', () => {
+    const root = project({
+      '.nitpicker/rules/plugin/rule.yaml': 'a',
+      '.nitpicker/rules/plugin/target/CACHEDIR.TAG': 'Signature: 8a477f597d28d172789f06886806bc55',
+      '.nitpicker/rules/plugin/target/.rustc_info.json': '{}',
+      '.nitpicker/rules/plugin/target/release/fingerprint.json': '{}',
+    });
+
+    expect(customRuleFiles(root, [RULES_FOLDER])).toEqual(['.nitpicker/rules/plugin/rule.yaml']);
+  });
+
   it('follows a linked folder, as the engine does', () => {
     const root = project({ 'shared/rules/a.yaml': 'a', '.nitpicker/rules/own.yaml': 'b' });
     symlinkSync(path.join(root, 'shared/rules'), path.join(root, '.nitpicker/rules/linked'));

@@ -2158,8 +2158,12 @@ run; its quick results are cached apart from its full ones.
 ### Custom rules
 
 With the `typescript`, `javascript` and `java` presets, a project can write its own checks as rule
-files, one rule per YAML or JSON file, without writing an analyzer: every `.yaml`, `.yml` and `.json` file
-under `.nitpicker/rules/`, and the files and folders that `customRules` lists, are rules. The
+files, one rule per YAML or JSON file, without writing an analyzer: the `.yaml`, `.yml` and `.json` files
+under `.nitpicker/rules/`, and the files and folders that `customRules` lists, are rules. A file found in a
+folder is read as a rule only when it holds a rule key (such as `id`, `match` or `message`), so a
+`package.json` or CI settings kept next to a plugin's source are left out (`check-rules` names them); a
+file named directly is always read as a rule. Dot folders, `node_modules` and cache folders marked by a
+`CACHEDIR.TAG` file (such as Cargo's `target/`) are not entered. The
 format (patterns with `$NAME` and `$$$NAME`, `kind`, `regex`, `has`, `inside`, `where`, ...) is
 described in [Writing custom rules](custom-rules.md), with the schema in `spec/custom-rule.schema.json` and a
 [cookbook](custom-rules/cookbook/) of rules to copy.
