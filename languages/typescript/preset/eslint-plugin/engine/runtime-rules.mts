@@ -15,6 +15,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-growing-process-arguments', {}],
   ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],
+  ['no-parse-held-across-project-read', {}],
   ['no-per-call-debounce', {}],
   ['no-per-call-registration', {}],
   ['no-release-outside-finally', {}],

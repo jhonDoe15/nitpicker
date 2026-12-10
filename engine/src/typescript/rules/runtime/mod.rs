@@ -18,6 +18,7 @@ mod heavy_steps;
 pub(crate) mod lifecycles;
 pub(crate) mod memo;
 mod lifetimes;
+mod memory_peaks;
 mod native_handles;
 pub(crate) mod processes;
 mod registrations;
@@ -57,6 +58,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-growing-process-arguments", fresh!(processes::arguments::no_growing_process_arguments::check)),
     ("no-head-cut-error-output", fresh!(processes::messages::no_head_cut_error_output::check)),
     ("no-overflowing-backoff", fresh!(backoff::no_overflowing_backoff::check)),
+    ("no-parse-held-across-project-read", fresh!(memory_peaks::no_parse_held_across_project_read::check)),
     ("no-per-call-debounce", fresh!(debounce::per_call::check)),
     ("no-per-call-registration", fresh!(registrations::per_call::check)),
     ("no-release-outside-finally", fresh!(release::outside_finally::check)),
