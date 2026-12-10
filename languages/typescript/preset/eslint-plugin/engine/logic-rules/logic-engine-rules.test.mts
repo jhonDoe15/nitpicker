@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runsOnEngine } from '../engine-requests.mts';
+import { fixesOnEngine, isTypedOnEngine, runsOnEngine } from '../engine-requests.mts';
 import { LOGIC_ENGINE_RULES } from './logic-engine-rules.mts';
 
 const rules = new Map(LOGIC_ENGINE_RULES);
@@ -27,5 +27,11 @@ describe('logic rules on the engine', () => {
     });
     expect(naming).toEqual({ options: '[{"selector":"default"}]' });
     expect(magic).toEqual({ options: '{"ignore":[1]}' });
+  });
+
+  it('runs simpler-boolean-logic on the typed engine pass, fixes included', () => {
+    expect(runsOnEngine(['nitpicker/simpler-boolean-logic', 'error'])).toBe(true);
+    expect(isTypedOnEngine('nitpicker/simpler-boolean-logic')).toBe(true);
+    expect(fixesOnEngine('nitpicker/simpler-boolean-logic')).toBe(true);
   });
 });
