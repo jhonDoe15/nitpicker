@@ -42,7 +42,14 @@ function regionOf([line = 0, column = 0, endLine = 0, endColumn = 0, count = 0]:
   return { line, column, endLine, endColumn, count };
 }
 
-function branchOf([line = 0, column = 0, endLine = 0, endColumn = 0, trueCount = 0, falseCount = 0]: number[]): BranchRegion {
+function branchOf([
+  line = 0,
+  column = 0,
+  endLine = 0,
+  endColumn = 0,
+  trueCount = 0,
+  falseCount = 0,
+]: number[]): BranchRegion {
   return { line, column, endLine, endColumn, trueCount, falseCount };
 }
 
@@ -89,24 +96,38 @@ function summed<Entry extends Omit<Region, 'count'>>(
 }
 
 function mergedRecords(records: readonly Record[]): Record[] {
-  const groups = Map.groupBy(records, ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`);
+  const groups = Map.groupBy(
+    records,
+    ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`,
+  );
   return [...groups.values()].map((group) => {
     const [first] = group;
     return {
       ...(first as Record),
       count: group.reduce((sum, { count }) => sum + count, 0),
-      regions: summed(group.flatMap(({ regions }) => regions), (left, right) => ({ ...left, count: left.count + right.count })),
-      branches: summed(group.flatMap(({ branches }) => branches), (left, right) => ({
-        ...left,
-        trueCount: left.trueCount + right.trueCount,
-        falseCount: left.falseCount + right.falseCount,
-      })),
+      regions: summed(
+        group.flatMap(({ regions }) => regions),
+        (left, right) => ({ ...left, count: left.count + right.count }),
+      ),
+      branches: summed(
+        group.flatMap(({ branches }) => branches),
+        (left, right) => ({
+          ...left,
+          trueCount: left.trueCount + right.trueCount,
+          falseCount: left.falseCount + right.falseCount,
+        }),
+      ),
     };
   });
 }
 
 function contains(outer: Record, inner: Record): boolean {
-  return outer !== inner && outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end;
+  return (
+    outer !== inner &&
+    outer.file === inner.file &&
+    outer.start <= inner.start &&
+    inner.end <= outer.end
+  );
 }
 
 /**

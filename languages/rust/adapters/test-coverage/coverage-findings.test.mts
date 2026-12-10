@@ -28,12 +28,20 @@ function measured(count: number, missed: number): CoveredFunction {
       { line: 3, column: 16, endLine: 3, endColumn: 17, count: missed },
       { line: 5, column: 5, endLine: 5, endColumn: 34, count },
     ],
-    branches: [{ line: 2, column: 8, endLine: 2, endColumn: 21, trueCount: missed, falseCount: count }],
+    branches: [
+      { line: 2, column: 8, endLine: 2, endColumn: 21, trueCount: missed, falseCount: count },
+    ],
   };
 }
 
-function summary(findings: readonly { rule: string; location?: { line: number } | undefined; message: string }[]) {
-  return findings.map(({ rule, location, message }) => [rule, location?.line, message.split('. ')[1]]);
+function summary(
+  findings: readonly { rule: string; location?: { line: number } | undefined; message: string }[],
+) {
+  return findings.map(({ rule, location, message }) => [
+    rule,
+    location?.line,
+    message.split('. ')[1],
+  ]);
 }
 
 describe('coverageFindings', () => {
