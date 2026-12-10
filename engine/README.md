@@ -1343,6 +1343,39 @@ normally. It runs on the engine in real runs, with the parameter name as its mes
 Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
 `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
 
+#### Non-null marks and overrides that change them
+
+`nulls/marks.rs` reads which parameters and results a method marks non-null, the way SpotBugs' null patterns read
+them (fixture `null_nonnull_marks`). `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` counts a possibly null result handed
+to a marked parameter, or returned from a method whose result is marked, as a dereference; the `RCN_*` patterns and
+`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` count a marked parameter as dereferenced. As measured:
+
+- Non-null: JSR-305 `@Nonnull` (not with `when` other than `ALWAYS`), SpotBugs `@NonNull`, JetBrains `@NotNull`,
+  Lombok, AndroidX, Android support, Checker Framework, Eclipse and Spring `@NonNull`, and an annotation that carries
+  `@Nonnull` and `@TypeQualifierNickname`. Not Jakarta `@Nonnull` or JSpecify `@NonNull`. A parameter or method that
+  also carries a possibly-null mark is not marked.
+- Defaults: `@ParametersAreNonnullByDefault`, SpotBugs `@ReturnValuesAreNonnullByDefault`, Spring `@NonNullApi`, and
+  an annotation carrying `@Nonnull` and `@TypeQualifierDefault` (Guava's included), on the class, an outer class or
+  `package-info.java`. A possibly-null mark on the element wins over a default.
+- A method without a mark of its own takes the one of a method it overrides, in a class or an interface, also
+  where the overridden parameter is a type variable the subclass fills in. Varargs methods take none.
+- A local or anonymous class takes the defaults of its package but not those of the classes around it.
+- A certainly null value handed to a marked parameter is `NP_NONNULL_PARAM_VIOLATION`, which is not rebuilt yet, so
+  the engine reports nothing there; a possibly null one stays `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
+
+The `RCN_*` messages now name the callee as SpotBugs does: `java.lang` classes without their package, others in
+full with their parameter types (`p.K.k8(boolean)`).
+
+`NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION` and `NP_METHOD_RETURN_RELAXING_ANNOTATION` (`methods/relaxing.rs`, fixture
+`checkrelaxingnullnessannotation`) report an override that marks a parameter stricter, or its result looser, than a
+method it overrides. They run on the engine in real runs (SpotBugs' `CheckRelaxingNullnessAnnotation` is no longer
+run), except in Lombok modules. The module comment of `relaxing.rs` lists what SpotBugs does, as measured: marks read
+by simple name with the last one winning, no nicknames or defaults, declaration marks only on the overriding side,
+bridge methods reported on the class line, and the parameter named by its local variable slot. Known gaps: a
+parameter marked with only a type-use annotation in a class file of the class path is not seen on the overridden
+side. For a call handing a possibly null result to a parameter that carries both a non-null and a possibly-null
+mark, SpotBugs reports a finding in some runs and not in others; the engine reports none, as most XML runs do.
+
 #### Parameters handed null
 
 `NP_NULL_PARAM_DEREF`, `NP_NULL_PARAM_DEREF_NONVIRTUAL` and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` report a
