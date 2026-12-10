@@ -1,4 +1,4 @@
-import { ingestCrapRows } from '../../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows, spanCrapRow } from '../../../../shared/ingest/lizard-crap.mts';
 import type { CoveredFunction } from './llvm-cov-report.mts';
 import type { FindingRow } from '../rust-types.mts';
 
@@ -53,16 +53,7 @@ export function rustCrapFindings(
     limit,
   }: { functionText: FunctionText; branchCoverage: boolean; limit?: number | undefined },
 ): FindingRow[] {
-  const rows = functions.map((fn) => ({
-    ccn: rustComplexity(functionText(fn)),
-    file: fn.file,
-    name: fn.name,
-    longName: fn.name,
-    start: fn.start,
-    end: fn.end,
-    numberedAmongSameSource: true,
-    fn,
-  }));
+  const rows = functions.map((fn) => spanCrapRow(fn, rustComplexity(functionText(fn))));
   return ingestCrapRows(rows, { limit, sourceText: functionText }, (row) => ({
     name: row.name,
     coverage: coverageOf(row.fn, branchCoverage),
