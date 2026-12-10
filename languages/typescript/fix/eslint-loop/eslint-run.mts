@@ -15,6 +15,8 @@ import type { Reported } from '../selection/write-planned.mts';
 import { reportedFilesOf, type ReportedFile } from '../typed/eslint-report.mts';
 import { containedPath, runFixCommand } from '../../../../core/fix/typed/views/fix-views.mts';
 import type { Layout } from '../typed/fix-views.mts';
+import { selectedEslintRules } from '../selection/selected-fixes.mts';
+import { SELECTED_RULES_VARIABLE, selectedRulesValue } from '../lint-worker/fix-selection.mts';
 
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
@@ -53,6 +55,7 @@ function eslintEnvironment(settings: EslintSettings, linked: LinkedPolicyFile): 
     [EXTRA_POLICY_VARIABLE]: checkoutModulePath(
       path.join(PACKAGE_ROOT, loggingPolicy.configRelativePath),
     ),
+    [SELECTED_RULES_VARIABLE]: selectedRulesValue(selectedEslintRules(settings.selectedRules)),
     [PROJECT_LAYER_VARIABLE]: projectLayerValue(settings.eslintSettings, {
       liveProjectRoot: projectRoot,
       addsRules: true,

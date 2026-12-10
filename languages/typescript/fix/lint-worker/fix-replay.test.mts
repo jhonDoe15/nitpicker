@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import { fixReplay, type ReplayTools } from './fix-replay.mts';
+import { fixesInJavaScript, fixReplay, type ReplayTools } from './fix-replay.mts';
+import { SELECTED_RULES_VARIABLE, selectedRulesOf, selectedRulesValue } from './fix-selection.mts';
 
 const scratchTree = scratchTrees('nitpicker-fix-replay-');
 
@@ -63,6 +64,50 @@ describe('fixReplay', () => {
     ).toEqual([
       [[[['src/a.ts'], ['no-debugger']]], 'project.json', 'always', '/pass'],
       [[[['src/a.ts'], ['no-debugger']]], undefined, 'off', '/pass'],
+    ]);
+  });
+});
+
+describe('which fixable rules a fix run keeps in JavaScript', () => {
+  it('keeps code fixes the engine lacks and replays rules that only suggest', () => {
+    const inJavaScript = fixesInJavaScript([]);
+
+    expect([
+      inJavaScript('nitpicker/no-wasted-collection-step', 'code'),
+      inJavaScript('nitpicker/no-comments', 'code'),
+      inJavaScript('nitpicker/unbounded-fan-out', 'suggestions'),
+      inJavaScript('nitpicker/require-http-timeout', 'suggestions'),
+    ]).toEqual([true, false, false, false]);
+  });
+
+  it('keeps the suggestions a plain fix run applies on its own', () => {
+    expect(fixesInJavaScript([])('no-useless-escape', 'suggestions')).toBe(true);
+  });
+
+  it('keeps only the selected rules when the run fixes chosen rules', () => {
+    const inJavaScript = fixesInJavaScript(['nitpicker/unbounded-fan-out']);
+
+    expect([
+      inJavaScript('nitpicker/unbounded-fan-out', 'suggestions'),
+      inJavaScript('nitpicker/no-wasted-collection-step', 'code'),
+      inJavaScript('no-useless-escape', 'suggestions'),
+    ]).toEqual([true, false, false]);
+  });
+
+  it('replays a selected rule whose fixes are on the engine', () => {
+    expect(fixesInJavaScript(['nitpicker/no-comments'])('nitpicker/no-comments', 'code')).toBe(
+      false,
+    );
+  });
+});
+
+describe('the selected rules handed to the fix worker', () => {
+  it('reads back the rules it wrote and none when unset', () => {
+    const value = selectedRulesValue(['nitpicker/no-io-in-loop']);
+
+    expect([selectedRulesOf({ [SELECTED_RULES_VARIABLE]: value }), selectedRulesOf({})]).toEqual([
+      ['nitpicker/no-io-in-loop'],
+      [],
     ]);
   });
 });

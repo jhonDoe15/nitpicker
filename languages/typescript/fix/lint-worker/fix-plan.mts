@@ -5,20 +5,28 @@ import { type OxlintPlan, planOf } from '../../adapters/oxlint/plan/oxlint-shape
 
 type ConfigOf = (file: string) => Promise<unknown>;
 
-function offersFixes(config: unknown, ruleId: string): boolean {
+export type FixOffer = 'code' | 'suggestions';
+
+type Fixing = Map<string, FixOffer>;
+
+function offeredFixes(config: unknown, ruleId: string): FixOffer | undefined {
   const meta = fieldOf(ruleDefinition(config, ruleId), 'meta');
-  return typeof fieldOf(meta, 'fixable') === 'string' || fieldOf(meta, 'hasSuggestions') === true;
+  if (typeof fieldOf(meta, 'fixable') === 'string') {
+    return 'code';
+  }
+  return fieldOf(meta, 'hasSuggestions') === true ? 'suggestions' : undefined;
 }
 
-function noteFixing(config: unknown, fixing: Set<string>): void {
+function noteFixing(config: unknown, fixing: Fixing): void {
   for (const ruleId of Object.keys(fieldsOf(fieldOf(config, 'rules')))) {
-    if (offersFixes(config, ruleId)) {
-      fixing.add(ruleId);
+    const offer = offeredFixes(config, ruleId);
+    if (offer !== undefined && fixing.get(ruleId) !== 'code') {
+      fixing.set(ruleId, offer);
     }
   }
 }
 
-function noting(configOf: ConfigOf, fixing: Set<string>): ConfigOf {
+function noting(configOf: ConfigOf, fixing: Fixing): ConfigOf {
   const seen = new WeakSet<object>();
   return async (file) => {
     const config = await configOf(file);
@@ -33,7 +41,7 @@ function noting(configOf: ConfigOf, fixing: Set<string>): ConfigOf {
 async function notingResolver(
   projectRoot: string,
   configPath: string,
-  fixing: Set<string>,
+  fixing: Fixing,
 ): Promise<ConfigOf> {
   return noting(await configResolver(projectRoot, configPath), fixing);
 }
@@ -41,18 +49,19 @@ async function notingResolver(
 export type FixPlanSource = {
   readonly projectRoot: string;
   readonly configPath: string;
-  readonly onEngine: (ruleId: string) => boolean;
+  readonly inJavaScript: (ruleId: string, offer: FixOffer) => boolean;
 };
 
 export function fixPlanner({
   projectRoot,
   configPath,
-  onEngine,
+  inJavaScript,
 }: FixPlanSource): (files: readonly string[]) => Promise<OxlintPlan> {
-  const fixing = new Set<string>();
+  const fixing: Fixing = new Map();
   const resolver = notingResolver(projectRoot, configPath, fixing);
   function kept(ruleId: string): boolean {
-    return !fixing.has(ruleId) || onEngine(ruleId);
+    const offer = fixing.get(ruleId);
+    return offer === undefined || !inJavaScript(ruleId, offer);
   }
   return async (files) => {
     const planned = await listedFilePlan(projectRoot, files, () => resolver);

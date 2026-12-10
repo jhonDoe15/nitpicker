@@ -28,7 +28,7 @@ describe('fixPlanner', () => {
     const plan = fixPlanner({
       projectRoot,
       configPath: path.join(projectRoot, 'eslint.config.mjs'),
-      onEngine: (ruleId) => ruleId === 'no-console',
+      inJavaScript: (ruleId) => ruleId !== 'no-console',
     });
 
     const planned = await plan(['a.js', 'b.js', 'notes.txt']);
@@ -40,5 +40,20 @@ describe('fixPlanner', () => {
       ],
     ]);
     expect(planned.nativeRules).toEqual([]);
+  });
+
+  it('tells rules that fix code from rules that only suggest', async () => {
+    const projectRoot = fixPlanProject();
+    const plan = fixPlanner({
+      projectRoot,
+      configPath: path.join(projectRoot, 'eslint.config.mjs'),
+      inJavaScript: (_ruleId, offer) => offer === 'code',
+    });
+
+    const planned = await plan(['a.js']);
+
+    expect(planned.groups.map((group) => Object.keys(group.rules).sort())).toEqual([
+      ['no-console', 'no-debugger', 'no-unused-vars'],
+    ]);
   });
 });
