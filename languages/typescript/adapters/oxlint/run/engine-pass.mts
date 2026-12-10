@@ -270,23 +270,29 @@ function engineLint(pass: EnginePass): EngineLint {
 function replayRow({ file, rule, line, column, message, end, conditions, offered }: EngineFinding) {
   const cells: unknown[] = [end?.line, end?.column, conditions, ...(offered ?? [])];
   const kept = cells.findLastIndex((cell) => (cell ?? undefined) !== undefined) + 1;
-
   return [file, rule, line, column, message, ...cells.slice(0, kept)];
 }
 
+type ReplayPass = Omit<EnginePass, 'requests'> & {
+  readonly loadRequests?: (() => Promise<unknown>) | undefined;
+};
+
+export async function engineReplay({
+  loadRequests = importEngineRequests,
+  ...engine
+}: ReplayPass): Promise<EngineLint> {
+  return engineLint({ ...engine, requests: await engineRequests(loadRequests) });
+}
+
 export async function withEngineLint<Result>(
-  pass: Omit<EnginePass, 'directory' | 'requests'> & {
-    readonly loadRequests?: () => Promise<unknown>;
-  },
+  pass: Omit<ReplayPass, 'directory'>,
   lint: (engine: EngineLint) => Promise<Result>,
 ): Promise<Result> {
-  const { loadRequests = importEngineRequests, ...engine } = pass;
-  const requests = await engineRequests(loadRequests);
   const directory = trackTemporaryPath(
     await mkdtemp(path.join(tmpdir(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(engineLint({ ...engine, directory, requests }));
+    return await lint(await engineReplay({ ...pass, directory }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);
