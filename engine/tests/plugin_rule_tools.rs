@@ -96,19 +96,19 @@ fn a_plugin_that_traps_fails_each_example_with_its_message() {
 fn check_rules_names_each_plugin_and_its_interface_version() {
     let root = project("listing", "", &[("guards.yaml", guard_rule(&["function f() {}"], &[GUARDS]))]);
     let output = engine(&["check-rules", "rules"], &root);
-    let shown = "rules/guards.yaml: max-guard-clauses: plugin plugins/max-guard-clauses.wasm, interface 1.0.0\n";
+    let shown = "rules/guards.yaml: max-guard-clauses: plugin plugins/max-guard-clauses.wasm, interface 1.1.0\n";
     assert_eq!(text(&output.stderr), format!("{shown}1 rules in 1 files, no problems\n"));
     let output = engine(&["check-rules", "--json", "rules"], &root);
     let rules: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
     assert_eq!(rules[0]["plugin"], "plugins/max-guard-clauses.wasm");
-    assert_eq!(rules[0]["interface"], "1.0.0");
+    assert_eq!(rules[0]["interface"], "1.1.0");
 }
 
 #[test]
 fn check_rules_reports_a_plugin_without_a_check_export() {
     let root = project("no-check", NO_CHECK, &[("none.yaml", extra_rule("none", 1))]);
     let output = engine(&["check-rules", "rules"], &root);
-    let expected = "rules/none.yaml:6:9: the plugin rules/../plugins/extra.wasm cannot run: it does not export nitpicker:rule/rule@1.0.0#check\n";
+    let expected = "rules/none.yaml:6:9: the plugin rules/../plugins/extra.wasm cannot run: it does not export nitpicker:rule/rule@1.1.0#check\n";
     assert_eq!(text(&output.stdout), expected);
     assert_eq!(output.status.code(), Some(2));
 }
@@ -122,4 +122,42 @@ fn the_plugin_view_prints_handles_spans_fields_and_attributes() {
         assert_eq!(text(&output.stdout), expected);
         assert_eq!(output.status.code(), Some(0));
     }
+}
+
+/// Writes a file under `root`, making its folders.
+fn put(root: &Path, file: &str, body: &str) {
+    let path = root.join(file);
+    std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
+    std::fs::write(path, body).expect("write");
+}
+
+#[test]
+fn a_rules_folder_holding_a_built_plugin_crate_reads_only_its_rule_files() {
+    let root = project("crate", "", &[("guards.yaml", guard_rule(&["function f() {}"], &[GUARDS]))]);
+    put(&root, "rules/crate/Cargo.toml", "[package]\nname = \"guards\"\n");
+    put(&root, "rules/crate/target/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55\n");
+    put(&root, "rules/crate/target/.rustc_info.json", "{\"rustc_fingerprint\":1,\"outputs\":{}}");
+    put(&root, "rules/crate/target/release/.fingerprint/guards/lib-guards.json", "{\"rustc\":1}");
+    put(&root, "rules/crate/target/release/out.yaml", "id: inside-a-cache\n");
+    put(&root, "rules/package.json", "{\"name\": \"rules\", \"files\": [\"*.yaml\"], \"version\": \"1.0.0\"}");
+    put(&root, "rules/tsconfig.json", "{\"compilerOptions\": {\"strict\": true}, \"files\": []}");
+    put(&root, "rules/ci/build.yml", "name: build\non: [push]\njobs: {}\n");
+    let output = engine(&["check-rules", "rules"], &root);
+    let left_out = "left out 3 files with no rule key such as `id` or `match`: rules/ci/build.yml, rules/package.json, rules/tsconfig.json\n";
+    let shown = "rules/guards.yaml: max-guard-clauses: plugin plugins/max-guard-clauses.wasm, interface 1.1.0\n";
+    assert_eq!((text(&output.stdout), text(&output.stderr)), (String::new(), format!("{shown}{left_out}1 rules in 1 files, no problems\n")));
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn a_file_in_a_rules_folder_with_a_rule_key_is_still_checked_as_a_rule() {
+    let root = project("half-rule", "", &[("guards.yaml", guard_rule(&["function f() {}"], &[GUARDS]))]);
+    put(&root, "rules/draft.yaml", "message: a draft\n");
+    let output = engine(&["check-rules", "rules"], &root);
+    assert!(text(&output.stdout).starts_with("rules/draft.yaml:1:1: "), "{}", text(&output.stdout));
+    assert_eq!(output.status.code(), Some(2));
+    put(&root, "package.json", "{\"name\": \"rules\"}");
+    let named = engine(&["check-rules", "package.json"], &root);
+    assert!(text(&named.stdout).contains("package.json:1:2: the rule needs `id`\n"), "{}", text(&named.stdout));
+    assert_eq!(named.status.code(), Some(2), "a file named on its own is read as a rule");
 }

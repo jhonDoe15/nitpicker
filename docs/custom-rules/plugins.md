@@ -19,8 +19,12 @@ building; a rule file is a few lines anyone on the team can read.
 | [`max-use-state`](plugins/max-use-state)         | a React component calls `useState` at most four times, by any import of React | Go (via TinyGo) |
 
 To try one, copy its folder into `.nitpicker/rules/` and run nitpicker: the rule file is the
-`.yaml`, and it names the `.wasm` next to it. The source can stay in the folder; nitpicker reads only
-the YAML and JSON files there (Rust builds go to a `.target` folder, which it skips).
+`.yaml`, and it names the `.wasm` next to it. The source can stay in the folder: in a rules folder,
+nitpicker reads as rules only the YAML and JSON files with a rule key (such as `id`, `match` or
+`plugin`), so a `package.json` or CI settings next to the source are left out (`check-rules` names
+them; a file that is not valid YAML or JSON is still a problem), and it
+does not enter dot folders, `node_modules` or cache folders marked by a `CACHEDIR.TAG` file, such as
+Cargo's `target/`.
 
 ## The rule file
 
@@ -56,7 +60,8 @@ accept, and returns the nodes to report, each with captures such as `NAME` and `
 
 A plugin reads the file through node handles, the same tree a rule file matches against:
 
-- the tree: a node's `kind`, `place` (lines and columns), `text`, `parent`, `children`, siblings,
+- the tree: a node's `kind`, `place` (lines and columns), `text`, `parent`, `children`, the nodes
+  of some kinds under it in one call (`descendants`, which can leave out nested functions), siblings,
   the nodes in a field (`child`, `field`, `fields`, `field-of`) and scalar fields or Java attributes
   (`attribute`);
 - the file: its `path`, `language` and lines, and the nodes the rule's `match` captured as `$NAME`;
@@ -85,7 +90,7 @@ struct Plugin;
 
 impl Guest for Plugin {
     fn check(function: Node) -> Result<Vec<Report>, String> {
-        // walk the function with tree::children, tree::kind, ...
+        // walk the function with tree::descendants, tree::children, tree::kind, ...
         Ok(vec![Report { node: function, captures: vec![("COUNT".into(), "5".into())] }])
     }
 }
@@ -163,13 +168,17 @@ nitpicker runs both every time it loads the rules.
 
 Loading a plugin takes well under a millisecond. Running it costs a fresh instance per file and
 rule, plus the time in the plugin and its host calls. On 3,000 TypeScript files (release build, 4
-cores), one rule that reports every `===` cost about 100 ms of CPU as a plugin against 11 ms as a
-rule file; ten copies cost about 1.8 s against 63 ms. The early-returns example cost about 1.1 s,
-against about 80 ms for the same rule written into the engine, because walking every function
-takes about 780 host calls per file. The measurements and the follow-up work are in
-[#3370](https://github.com/jhonDoe15/nitpicker/issues/3370). So:
+cores), one rule that reports every `===` cost about 80 ms of CPU as a plugin against 7 ms as a
+rule file; ten copies cost about 1.6 s against 50 ms. The early-returns example costs about 170
+ms, against about 70 ms for the same rule written into the engine, because `descendants` finds a
+function's `return` statements in one host call (walking the tree node by node took about 780
+host calls per file and 1.1 s). The measurements are in
+[#3370](https://github.com/jhonDoe15/nitpicker/issues/3370) and
+[#3577](https://github.com/jhonDoe15/nitpicker/issues/3577). So:
 
 - keep the `match` narrow, so the plugin is offered only the nodes it needs;
+- let the host walk for you: `descendants` with the kinds you want instead of `children` and `kind`
+  on every node;
 - keep the plugin's memory small: each instance starts with fresh memory, so a Rust plugin sets a
   64 KiB stack (`-C link-arg=-zstack-size=65536`, as the Rust example's `.cargo/config.toml` does)
   instead of Rust's 1 MiB, which made it two to ten times cheaper per file there;

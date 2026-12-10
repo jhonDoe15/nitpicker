@@ -120,11 +120,16 @@ fn attach(rule_file: &Path, rule: &mut Rule, compiled: &mut Vec<(PathBuf, std::s
 pub struct Loaded {
     pub rules: Vec<(String, Rule)>,
     pub problems: Vec<Problem>,
+    /// Files found in rules folders that are not rules, left out.
+    pub skipped: Vec<String>,
 }
 
-fn collect(path: &Path, found: &mut Vec<PathBuf>, problems: &mut Vec<Problem>) {
+/// Collects the rule files named and those found under the folders named, each with whether it was found by
+/// walking a folder. Dot folders, `node_modules` and cache folders marked by a `CACHEDIR.TAG` file, such as Cargo's
+/// `target`, are not walked.
+fn collect(path: &Path, found: &mut Vec<(PathBuf, bool)>, problems: &mut Vec<Problem>) {
     if path.is_file() {
-        found.push(path.to_path_buf());
+        found.push((path.to_path_buf(), false));
         return;
     }
     if !path.is_dir() {
@@ -134,7 +139,8 @@ fn collect(path: &Path, found: &mut Vec<PathBuf>, problems: &mut Vec<Problem>) {
     }
     let skipped = |entry: &walkdir::DirEntry| {
         let name = entry.file_name().to_string_lossy();
-        entry.depth() > 0 && entry.file_type().is_dir() && (name.starts_with('.') || name == "node_modules")
+        let folder = entry.depth() > 0 && entry.file_type().is_dir();
+        folder && (name.starts_with('.') || name == "node_modules" || entry.path().join("CACHEDIR.TAG").is_file())
     };
     let mut listed: Vec<PathBuf> = walkdir::WalkDir::new(path)
         .follow_links(true)
@@ -146,8 +152,17 @@ fn collect(path: &Path, found: &mut Vec<PathBuf>, problems: &mut Vec<Problem>) {
         .filter(|file| rule_file(file))
         .collect();
     listed.sort();
-    found.extend(listed);
+    found.extend(listed.into_iter().map(|file| (file, true)));
 }
+
+/// Whether a file found in a rules folder reads as a rule rather than another JSON or YAML file kept there, such as
+/// a `package.json` or CI settings: a map with a rule key other than the ones common elsewhere.
+fn looks_like_rule(document: &tree::Item) -> bool {
+    matches!(&document.value, tree::Value::Map(entries) if entries.iter().any(|(key, _, _)| RULE_ONLY_KEYS.contains(&key.as_str())))
+}
+
+/// The keys that tell a rule file from other JSON and YAML: every rule key but `files`, `labels` and `$schema`.
+const RULE_ONLY_KEYS: &[&str] = &["id", "language", "message", "severity", "match", "define", "where", "report", "examples", "plugin"];
 
 fn rule_file(path: &Path) -> bool {
     let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default().to_ascii_lowercase();
@@ -161,10 +176,9 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
         collect(path, &mut files, &mut problems);
     }
     let mut seen = std::collections::HashSet::new();
-    files.retain(|file| seen.insert(file.canonicalize().unwrap_or_else(|_| file.clone())));
-    let mut rules: Vec<(String, Rule)> = Vec::new();
-    let mut plugins = Vec::new();
-    for path in files {
+    files.retain(|(file, _)| seen.insert(file.canonicalize().unwrap_or_else(|_| file.clone())));
+    let (mut rules, mut plugins, mut skipped): (Vec<(String, Rule)>, _, _) = (Vec::new(), Vec::new(), Vec::new());
+    for (path, walked) in files {
         let file = path.display().to_string();
         let mut problem = |at: At, message: String| problems.push(Problem { file: file.clone(), at, message });
         let text = match std::fs::read_to_string(&path) {
@@ -175,7 +189,12 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
             }
         };
         let json = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
-        let read = tree::read(&text, json).map_err(|problem| vec![problem]).and_then(|(document, mut found)| match rule::read(&document) {
+        let read = tree::read(&text, json);
+        if walked && read.as_ref().is_ok_and(|(document, _)| !looks_like_rule(document)) {
+            skipped.push(file);
+            continue;
+        }
+        let read = read.map_err(|problem| vec![problem]).and_then(|(document, mut found)| match rule::read(&document) {
             Ok(rule) if found.is_empty() => Ok(rule),
             Ok(_) => Err(found),
             Err(more) => {
@@ -193,7 +212,7 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
         }
     }
     problems.sort();
-    Loaded { rules, problems }
+    Loaded { rules, problems, skipped }
 }
 
 /// What a caller needs to know of a rule to run it and report its findings.
@@ -261,6 +280,10 @@ pub fn check_rules(args: &[String]) {
                 eprintln!("{file}: {}: plugin {shown}, interface {}", rule.id, plugin.interface());
             }
         }
+    }
+    if !loaded.skipped.is_empty() {
+        let count = loaded.skipped.len();
+        eprintln!("left out {count} {} with no rule key such as `id` or `match`: {}", if count == 1 { "file" } else { "files" }, loaded.skipped.join(", "));
     }
     let files = loaded.rules.iter().map(|(file, _)| file).collect::<std::collections::BTreeSet<_>>().len();
     eprintln!("{} rules in {files} files, no problems", loaded.rules.len());

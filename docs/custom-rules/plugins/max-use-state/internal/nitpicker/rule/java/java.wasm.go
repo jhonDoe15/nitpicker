@@ -2,16 +2,16 @@
 
 package java
 
-// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.0.0".
+// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.1.0".
 
-//go:wasmimport nitpicker:rule/java@1.0.0 type-is
+//go:wasmimport nitpicker:rule/java@1.1.0 type-is
 //go:noescape
 func wasmimport_TypeIs(n0 uint32, name0 *uint8, name1 uint32) (result0 uint32)
 
-//go:wasmimport nitpicker:rule/java@1.0.0 subtype-of
+//go:wasmimport nitpicker:rule/java@1.1.0 subtype-of
 //go:noescape
 func wasmimport_SubtypeOf(n0 uint32, name0 *uint8, name1 uint32) (result0 uint32)
 
-//go:wasmimport nitpicker:rule/java@1.0.0 annotated
+//go:wasmimport nitpicker:rule/java@1.1.0 annotated
 //go:noescape
 func wasmimport_Annotated(n0 uint32, name0 *uint8, name1 uint32) (result0 uint32)

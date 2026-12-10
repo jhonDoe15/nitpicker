@@ -49,8 +49,13 @@ function inside(root: string, relative: string): string {
   });
 }
 
-function skipped(name: string): boolean {
-  return name.startsWith('.') || name === 'node_modules';
+/** Dot folders, `node_modules` and cache folders marked by a `CACHEDIR.TAG` file, such as Cargo's `target`. */
+function skipped(name: string, absolute: string): boolean {
+  return (
+    name.startsWith('.') ||
+    name === 'node_modules' ||
+    existsSync(path.join(absolute, 'CACHEDIR.TAG'))
+  );
 }
 
 type Listing = { readonly folders: string[]; readonly files: string[] };
@@ -59,8 +64,9 @@ function listed(root: string, folder: string): Listing {
   const listing: Listing = { folders: [], files: [] };
   for (const entry of readdirSync(inside(root, folder), { withFileTypes: true })) {
     const child = `${folder}/${entry.name}`;
-    if (statSync(inside(root, child)).isDirectory()) {
-      listing.folders.push(...(skipped(entry.name) ? [] : [child]));
+    const absolute = inside(root, child);
+    if (statSync(absolute).isDirectory()) {
+      listing.folders.push(...(skipped(entry.name, absolute) ? [] : [child]));
     } else if (EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       listing.files.push(child);
     }
@@ -82,7 +88,10 @@ function filesUnder(root: string, relative: string): string[] {
   return files;
 }
 
-/** Every rule file the sources hold, as the engine reads them, sorted; a source that does not exist is kept as is. */
+/**
+ * Every rule file the sources hold, as the engine finds them, sorted; a source that does not exist is kept as is.
+ * The engine then leaves out the ones without a rule key, which the digest still counts.
+ */
 export function customRuleFiles(projectRoot: string, sources: readonly string[]): string[] {
   const files = sources.flatMap((source) =>
     existsSync(inside(projectRoot, source)) ? filesUnder(projectRoot, source) : [source],

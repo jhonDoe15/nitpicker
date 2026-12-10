@@ -191,7 +191,7 @@ fn check_rules_names_plugin_problems_at_the_plugin_key() {
       (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) (i32.const 1024))
       (func (export "nitpicker:rule/rule@2.0.0#check") (param i32) (result i32) (i32.const 0)))"#);
     let version = problems("version", &format!("{HEAD}match:\n  kind: IfStatement\nplugin: p.wasm\n"), Some(&newer));
-    assert_eq!(version, "rules/rule.yaml:6:9: the plugin rules/p.wasm cannot run: it is built for interface 2.0, and this engine has interface 1.0\n");
+    assert_eq!(version, "rules/rule.yaml:6:9: the plugin rules/p.wasm cannot run: it is built for interface 2.0, and this engine has interface 1.1\n");
     let text = problems("text", &format!("{HEAD}match:\n  kind: IfStatement\nplugin: p.wasm\n"), Some(b"not wasm"));
     assert!(text.starts_with("rules/rule.yaml:6:9: the plugin rules/p.wasm cannot run: not a WebAssembly module"), "{text}");
 }
@@ -251,4 +251,59 @@ fn empty_captures_still_count_against_the_capture_limit() {
 fn an_absolute_plugin_path_is_a_problem() {
     let problem = problems("absolute", &format!("{HEAD}match:\n  kind: IfStatement\nplugin: /tmp/p.wasm\n"), None);
     assert_eq!(problem, "rules/rule.yaml:6:9: the plugin path `/tmp/p.wasm` is absolute; write it relative to the rule file\n");
+}
+
+/// Fails the check unless the instance looks new: its global, memory, table and name numbers as a new instance
+/// has them, and its memory as large. Then changes all of them, as a plugin keeping state would.
+const LOOKS_NEW: &str = r#"(module
+  (import "nitpicker:rule/tree@1.0.0" "name-of" (func $name_of (param i32 i32) (result i32)))
+  (import "nitpicker:rule/source@1.0.0" "path" (func $path (param i32)))
+  (memory (export "memory") 1)
+  (global $calls (mut i32) (i32.const 0))
+  (table $table 1 funcref)
+  (elem (i32.const 0) $kept)
+  (func $kept)
+  (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) (i32.const 1024))
+  (func (export "nitpicker:rule/rule@1.0.0#check") (param $node i32) (result i32)
+    (if (i32.or (global.get $calls) (i32.load (i32.const 512))) (then unreachable))
+    (if (ref.is_null (table.get $table (i32.const 0))) (then unreachable))
+    (if (i32.ne (memory.size) (i32.const 1)) (then unreachable))
+    (call $path (i32.const 32))
+    (if (call $name_of (i32.load (i32.const 32)) (i32.load (i32.const 36))) (then unreachable))
+    (global.set $calls (i32.const 1))
+    (i32.store (i32.const 512) (i32.const 1))
+    (table.set $table (i32.const 0) (ref.null func))
+    (drop (memory.grow (i32.const 1)))
+    (i32.store (i32.const 0) (i32.const 0))
+    (i32.store (i32.const 4) (i32.const 16))
+    (i32.store (i32.const 8) (i32.const 1))
+    (i32.store (i32.const 16) (local.get $node))
+    (i32.store (i32.const 20) (i32.const 4))
+    (i32.store (i32.const 24) (i32.const 0))
+    (i32.const 0)))"#;
+
+/// Runs a plugin that fails unless it looks new over six files, on one thread and on four.
+fn looks_new_on_every_file(id: &str, plugin: &str) {
+    let names: Vec<String> = (0..6).map(|index| format!("src/f{index}.ts")).collect();
+    let mut files: Vec<(String, Vec<u8>)> = vec![(format!("rules/{id}.yaml"), rule(id, "typescript", "IfStatement", "found").into_bytes()), (format!("plugins/{id}.wasm"), wasm(plugin))];
+    files.extend(names.iter().map(|name| (name.clone(), b"if (a) {}\n".to_vec())));
+    let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(path, bytes)| (path.as_str(), bytes.as_slice())).collect();
+    let root = project(id, &borrowed);
+    let list: String = names.iter().map(|file| format!("{}\t{file}\n", root.join(file).display())).collect();
+    std::fs::write(root.join("files.tsv"), list).expect("list");
+    let expected: Vec<String> = names.iter().map(|name| format!("{name}:1:1 custom/{id} found")).collect();
+    for threads in ["1", "4"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+            .args(["typescript-lint", "--format", "legacy", "--rules", &format!("custom/{id}"), "--custom-rules", "rules", "--files", "files.tsv"])
+            .env("RAYON_NUM_THREADS", threads)
+            .current_dir(&root)
+            .output()
+            .expect("engine");
+        assert_eq!(rows(&output, ""), expected, "{threads} threads");
+    }
+}
+
+#[test]
+fn every_file_gets_the_plugin_as_a_new_instance_has_it() {
+    looks_new_on_every_file("new", LOOKS_NEW);
 }

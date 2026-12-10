@@ -36,6 +36,32 @@ fn semantics(node: Node) -> String {
     format!("{imported} {declared}")
 }
 
+/// The nodes under `node` by `children`, not entering the `stop` kinds: what `descendants` must agree with.
+fn walked(node: Node, stop: &[tree::Name], found: &mut Vec<(Node, tree::Name)>) {
+    for child in tree::children(node) {
+        let kind = tree::kind(child);
+        found.push((child, kind));
+        if !stop.contains(&kind) {
+            walked(child, stop, found);
+        }
+    }
+}
+
+fn descendants(node: Node) -> String {
+    let Some(parent) = tree::parent(node) else { return "-".into() };
+    let stop = [tree::name_of("BlockStatement"), tree::name_of("Block")];
+    let (listed, mut expected) = (tree::descendants(parent, &[], &stop), Vec::new());
+    walked(parent, &stop, &mut expected);
+    let all = tree::descendants(parent, &[], &[]);
+    let mut everything = Vec::new();
+    walked(parent, &[], &mut everything);
+    let asked = [tree::kind(node), tree::name_of("BlockStatement")];
+    let only: Vec<_> = expected.iter().copied().filter(|(_, kind)| asked.contains(kind)).collect();
+    let kinds: Vec<String> = listed.iter().map(|(_, kind)| tree::name_text(*kind)).collect();
+    let agrees = listed == expected && all == everything && tree::descendants(parent, &asked, &stop) == only;
+    format!("{} agrees={agrees}", kinds.join(","))
+}
+
 struct Probe;
 
 impl Guest for Probe {
@@ -57,6 +83,7 @@ impl Guest for Probe {
             ("line".into(), source::line(place.line).unwrap_or_default()),
             ("self".into(), (source::capture("SELF") == vec![node]).to_string()),
             ("semantics".into(), semantics(node)),
+            ("descendants".into(), descendants(node)),
         ];
         if source::line(0).is_some() || source::line(u32::MAX).is_some() {
             captures.push(("lines".into(), "outside".into()));
