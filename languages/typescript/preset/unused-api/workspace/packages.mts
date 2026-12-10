@@ -10,6 +10,7 @@ import {
 } from '../../../../../shared/values/readers.mts';
 import { globMatcher as untypedGlobMatcher } from '../../layout.mts';
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
+import { sharedWithin } from '../inputs/shared-inputs.mts';
 import type { PackagesInfo, ProgramLayout, PublishableEntry } from './workspace-types.mts';
 
 type PackageLayout = Pick<ProgramLayout, 'excludedGlobs'>;
@@ -22,7 +23,10 @@ type Manifest = {
 
 const projectFilePaths: (
   root: string,
-  options: { readonly skipDirectory: (absolute: string) => boolean },
+  options: {
+    readonly skipDirectory: (absolute: string) => boolean;
+    readonly keepFile: (relative: string) => boolean;
+  },
 ) => string[] = untypedProjectFilePaths;
 const globMatcher: (glob: string) => { test(value: string): boolean } = untypedGlobMatcher;
 
@@ -76,7 +80,8 @@ function directoriesUnder(root: string, layout: PackageLayout): string[] {
   const manifests = projectFilePaths(root, {
     skipDirectory: (absolute) =>
       isSkippedDirectory(path.relative(root, absolute).split(path.sep).join('/'), layout),
-  }).filter((file) => path.posix.basename(file) === MANIFEST);
+    keepFile: (file) => path.posix.basename(file) === MANIFEST,
+  });
   return [...new Set(manifests.map((file) => path.posix.dirname(file)))].filter(
     (directory) => directory !== '.' && directory.split('/').length <= MAX_WORKSPACE_DEPTH,
   );
@@ -117,7 +122,7 @@ function packageLookup(
   };
 }
 
-export function loadPackages(projectRoot: string, layout: PackageLayout): PackagesInfo {
+function workspacePackages(projectRoot: string, layout: PackageLayout): PackagesInfo {
   const root = workspaceRootOf(projectRoot);
   const members = root === undefined ? [] : memberDirectories(root, layout);
   const directories = [
@@ -129,3 +134,6 @@ export function loadPackages(projectRoot: string, layout: PackageLayout): Packag
   const longestFirst = packages.toSorted((left, right) => right.dir.length - left.dir.length);
   return { packages, packageOf: packageLookup(longestFirst) };
 }
+
+export const loadPackages: (projectRoot: string, layout: PackageLayout) => PackagesInfo =
+  sharedWithin(workspacePackages, (projectRoot, layout) => [projectRoot, layout]);

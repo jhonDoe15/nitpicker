@@ -42,7 +42,11 @@ function batchRepositoryLookup(): RepositoryLookup {
 function listedPaths(
   { top, tree }: Repository,
   directory: string,
-  { skipDirectory, includeLinks }: { skipDirectory: SkipDirectory; includeLinks: boolean },
+  {
+    skipDirectory,
+    keepFile,
+    includeLinks,
+  }: { skipDirectory: SkipDirectory; keepFile: (file: string) => boolean; includeLinks: boolean },
 ): string[] {
   const prefix = posixRelative(top, directory);
   const kept = tree.files.filter((file) => includeLinks || !tree.links.has(file));
@@ -58,7 +62,7 @@ function listedPaths(
       isDirectory: () => true,
     }),
   );
-  return inside.filter((file) => !isSkipped(path.posix.dirname(file)));
+  return inside.filter((file) => keepFile(file) && !isSkipped(path.posix.dirname(file)));
 }
 
 export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
@@ -71,7 +75,12 @@ function filePathsIn(
   options: ListingOptions,
   lookup: RepositoryLookup,
 ): string[] {
-  const { skipDirectory = () => false, includeIgnored = false, includeLinks = false } = options;
+  const {
+    skipDirectory = () => false,
+    keepFile = () => true,
+    includeIgnored = false,
+    includeLinks = false,
+  } = options;
   if (statSync(directory, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return [];
   }
@@ -81,9 +90,11 @@ function filePathsIn(
       skipDirectory,
       includeLinks,
       registered: repository?.tree.submodules,
-    }).toSorted();
+    })
+      .filter((file) => keepFile(file))
+      .toSorted();
   }
-  return listedPaths(repository, directory, { skipDirectory, includeLinks });
+  return listedPaths(repository, directory, { skipDirectory, keepFile, includeLinks });
 }
 
 export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {

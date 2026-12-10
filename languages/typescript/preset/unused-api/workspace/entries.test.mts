@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../layout.mts';
-import { publicEntryGlobs, workspacePaths } from './entries.mts';
+import { publicEntryGlobs, publicEntryGlobsUnder, workspacePaths } from './entries.mts';
 
 const layout = resolveLayoutFor({ layout: { sourceRoots: ['src/main'] } });
 let directory: string;
@@ -76,5 +76,26 @@ describe('public entry globs', () => {
 
     expect(publicEntryGlobs(built, layout)).toEqual([path.join(built.dir, 'src/main/index.tsx')]);
     expect(publicEntryGlobs(bare, layout)).toEqual([]);
+  });
+
+  it('gives the entry globs of a package only when one of them can name a file under the root', () => {
+    directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-entries-'));
+    const own = packageAt('own', { main: 'src/index.ts' }, ['src/index.ts']);
+    const other = packageAt('other', { main: 'src/index.ts' }, ['src/index.ts']);
+    const pointing = packageAt('pointing', { exports: { './x': '../own/src/*.ts' } }, []);
+    const wide = packageAt('wide', { exports: { './x': '../*/src/index.ts' } }, []);
+    const inner = packageAt('inner', { exports: { './x': '*/src/index.ts' } }, []);
+    const root = path.join(own.dir, 'src');
+
+    expect(publicEntryGlobsUnder(own, layout, own.dir)).toEqual(publicEntryGlobs(own, layout));
+    expect(publicEntryGlobsUnder(own, layout, root)).toEqual(publicEntryGlobs(own, layout));
+    expect(publicEntryGlobsUnder(other, layout, own.dir)).toEqual([]);
+    expect(publicEntryGlobsUnder(pointing, layout, own.dir)).toEqual([
+      path.join(own.dir, 'src/*.ts'),
+    ]);
+    expect(publicEntryGlobsUnder(wide, layout, own.dir)).toEqual([
+      path.join(directory, '*/src/index.ts'),
+    ]);
+    expect(publicEntryGlobsUnder(inner, layout, own.dir)).toEqual([]);
   });
 });

@@ -4,9 +4,10 @@ export type SkipDirectory = (absolute: string, entry: DirectoryEntry) => boolean
 
 type OptionFlags<Name extends string> = Partial<Readonly<Record<Name, boolean | undefined>>>;
 
-export type ListingOptions = { readonly skipDirectory?: SkipDirectory } & OptionFlags<
-  'includeIgnored' | 'includeLinks'
->;
+export type ListingOptions = {
+  readonly skipDirectory?: SkipDirectory;
+  readonly keepFile?: (relative: string) => boolean;
+} & OptionFlags<'includeIgnored' | 'includeLinks'>;
 
 export type WalkOptions = {
   readonly skipDirectory: SkipDirectory;

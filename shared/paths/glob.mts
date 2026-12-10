@@ -274,6 +274,13 @@ export const globMatcher: (glob: string) => { test: (value: string) => boolean }
   (glob: string) => ({ test: compileGlob(glob) }),
 );
 
+const GLOB_SYNTAX = /[\\*?{},]/u;
+
+export function literalPrefix(glob: string): string {
+  const special = glob.search(GLOB_SYNTAX);
+  return special === -1 ? glob : glob.slice(0, special);
+}
+
 export function globsMatcher(globs: readonly string[] = []): (file: string) => boolean {
   const matchers = globs.map((glob) => globMatcher(glob));
   return (file: string) => matchers.some((matcher) => matcher.test(file));
