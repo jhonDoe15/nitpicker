@@ -1366,6 +1366,16 @@ to a marked parameter, or returned from a method whose result is marked, as a de
 The `RCN_*` messages now name the callee as SpotBugs does: `java.lang` classes without their package, others in
 full with their parameter types (`p.K.k8(boolean)`).
 
+`NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION` and `NP_METHOD_RETURN_RELAXING_ANNOTATION` (`methods/relaxing.rs`, fixture
+`checkrelaxingnullnessannotation`) report an override that marks a parameter stricter, or its result looser, than a
+method it overrides. They run on the engine in real runs (SpotBugs' `CheckRelaxingNullnessAnnotation` is no longer
+run), except in Lombok modules. The module comment of `relaxing.rs` lists what SpotBugs does, as measured: marks read
+by simple name with the last one winning, no nicknames or defaults, declaration marks only on the overriding side,
+bridge methods reported on the class line, and the parameter named by its local variable slot. Known gaps: a
+parameter marked with only a type-use annotation in a class file of the class path is not seen on the overridden
+side. For a call handing a possibly null result to a parameter that carries both a non-null and a possibly-null
+mark, SpotBugs reports a finding in some runs and not in others; the engine reports none, as most XML runs do.
+
 #### Parameters handed null
 
 `NP_NULL_PARAM_DEREF`, `NP_NULL_PARAM_DEREF_NONVIRTUAL` and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` report a

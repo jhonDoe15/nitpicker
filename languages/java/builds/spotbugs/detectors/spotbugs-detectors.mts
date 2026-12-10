@@ -115,6 +115,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
     'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
   ],
+  CheckRelaxingNullnessAnnotation: [
+    'NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION',
+    'NP_METHOD_RETURN_RELAXING_ANNOTATION',
+  ],
   ...DROPPED_DETECTORS,
 };
 

@@ -44,6 +44,14 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Parameter must be non-null but is marked as nullable',
     levels: { 1: WARNING, 2: NOTE },
   },
+  NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION: {
+    text: 'Method tightens nullness annotation on parameter',
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  NP_METHOD_RETURN_RELAXING_ANNOTATION: {
+    text: 'Method relaxes nullness annotation on return value',
+    levels: { 1: NOTE },
+  },
   RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE: {
     text: 'Redundant nullcheck of value known to be non-null',
     levels: { 1: NOTE, 2: NOTE },

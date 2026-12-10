@@ -69,7 +69,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 252);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 254);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -153,6 +153,8 @@ const ARGUED: &[&str] = &[
     "NP_NULL_ON_SOME_PATH",
     "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
     "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    "NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION",
+    "NP_METHOD_RETURN_RELAXING_ANNOTATION",
 ];
 
 fn argued(rule: &str) -> bool {
