@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateConfig } from '../../../core/configuration/validate.mts';
-import { RUST_PRESET, isRustFindingRule } from './rust-config.mts';
+import { RUST_PRESET, isRustFindingRule, validateRustConfig } from './rust-config.mts';
 
 const preset = RUST_PRESET;
 
@@ -43,5 +43,14 @@ describe('the rust preset config', () => {
     expect(isRustFindingRule('clippy/todo')).toBe(true);
     expect(isRustFindingRule('clippy/')).toBe(false);
     expect(isRustFindingRule('rustfmt/format')).toBe(false);
+  });
+});
+
+describe('validateRustConfig', () => {
+  it('leaves the configs of other presets and a config without exceptions alone', () => {
+    expect(() => {
+      validateRustConfig({ preset: 'typescript', react: { enabled: true } });
+      validateRustConfig({ preset });
+    }).not.toThrow();
   });
 });

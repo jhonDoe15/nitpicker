@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
 import type { Environment } from '../../processes/environment.mts';
+import { valueOr } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 
 type Job = { readonly socket: Socket; readonly line: string };
@@ -29,9 +30,7 @@ function answerLine(status: number, stderr: string): string {
 }
 
 function reply(socket: Socket, line: string): void {
-  if (!socket.destroyed) {
-    socket.end(`${line}\n`);
-  }
+  socket.end(`${line}\n`);
 }
 
 function definedEntries(environment: Environment): Record<string, string> {
@@ -67,20 +66,14 @@ function stopEngine(served: Served, line: string | undefined): void {
 }
 
 function isAnswer(line: string): boolean {
-  try {
-    return typeof fieldOf(parseJson(line), 'status') === 'number';
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return false;
-    }
-    throw error;
-  }
+  const answer = valueOr(() => parseJson(line), undefined);
+  return typeof fieldOf(answer, 'status') === 'number';
 }
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
   return (chunk) => {
     const lines = `${engine.pending}${chunk}`.split('\n');
-    engine.pending = lines.pop() ?? '';
+    engine.pending = lines.splice(-1).join('');
     for (const line of lines) {
       if (served.state.engine !== engine) {
         return;

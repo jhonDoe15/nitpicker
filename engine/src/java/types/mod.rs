@@ -21,3 +21,5 @@ pub mod typemarks;
 mod order_tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod wildcard_lock_tests;

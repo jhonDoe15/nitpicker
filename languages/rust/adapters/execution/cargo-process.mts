@@ -54,10 +54,31 @@ function outputTail({ stdout, stderr }: ProcessResult): string {
 }
 
 function missingComponent(command: readonly string[], result: ProcessResult): string | undefined {
-  const hint = COMPONENT_HINTS[command[1] ?? ''];
+  const [, subcommand = ''] = command;
+  const hint = COMPONENT_HINTS[subcommand];
   return hint !== undefined && MISSING_COMPONENT.test(result.stderr)
-    ? `cargo ${command[1] ?? ''} is not installed for this toolchain: run \`${hint}\``
+    ? `cargo ${subcommand} is not installed for this toolchain: run \`${hint}\``
     : undefined;
+}
+
+function labelOf([program = '', subcommand = '']: readonly string[]): string {
+  return subcommand === '' || subcommand.startsWith('-') ? program : `${program} ${subcommand}`;
+}
+
+function spawnErrorMessage(
+  context: RustContext,
+  command: readonly string[],
+  error: NonNullable<ProcessResult['error']>,
+): string {
+  const [program = ''] = command;
+  if (error.code === 'ENOENT') {
+    return program === 'cargo' ? CARGO_NOT_FOUND : `${program} was not found`;
+  }
+  if (error.code === 'ETIMEDOUT') {
+    const minutes = String(context.timeoutMs / MILLISECONDS_PER_MINUTE);
+    return `${labelOf(command)} timed out after ${minutes} minutes`;
+  }
+  return [`${labelOf(command)} could not run:`, error.message].join(' ');
 }
 
 function describeFailure(
@@ -65,22 +86,12 @@ function describeFailure(
   command: readonly string[],
   result: ProcessResult,
 ): string {
-  const [program = '', subcommand = ''] = command;
-  const label =
-    subcommand === '' || subcommand.startsWith('-') ? program : `${program} ${subcommand}`;
-  if (result.error !== undefined && 'code' in result.error && result.error.code === 'ENOENT') {
-    return program === 'cargo' ? CARGO_NOT_FOUND : `${program} was not found`;
-  }
-  if (result.error !== undefined && 'code' in result.error && result.error.code === 'ETIMEDOUT') {
-    const minutes = String(context.timeoutMs / MILLISECONDS_PER_MINUTE);
-    return `${label} timed out after ${minutes} minutes`;
-  }
   if (result.error !== undefined) {
-    return `${label} could not run: ${result.error.message}`;
+    return spawnErrorMessage(context, command, result.error);
   }
   return (
     missingComponent(command, result) ??
-    `${label} exited ${String(result.status)}:\n${outputTail(result)}`
+    `${labelOf(command)} exited ${String(result.status)}:\n${outputTail(result)}`
   );
 }
 

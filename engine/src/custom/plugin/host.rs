@@ -58,14 +58,16 @@ pub trait Tree {
     }
 }
 
-/// How many different names one instance may ask for.
+/// How many different names one instance may ask for, and how many bytes they may take together.
 const MOST_NAMES: usize = 65_536;
+const MOST_NAME_BYTES: usize = 1 << 20;
 
 /// Kind, field and attribute names as small numbers, so a plugin compares numbers instead of strings.
 #[derive(Default)]
 pub struct Names {
     ids: HashMap<String, u32>,
     texts: Vec<String>,
+    bytes: usize,
 }
 
 impl Names {
@@ -74,9 +76,10 @@ impl Names {
         if let Some(id) = self.ids.get(text) {
             return Some(*id);
         }
-        if self.texts.len() >= MOST_NAMES {
+        if self.texts.len() >= MOST_NAMES || self.bytes + text.len() > MOST_NAME_BYTES {
             return None;
         }
+        self.bytes += text.len();
         let id = self.texts.len() as u32;
         self.ids.insert(text.to_string(), id);
         self.texts.push(text.to_string());
@@ -131,12 +134,23 @@ impl<'f> Offered<'f> {
         Some(self.tree.source().get(start as usize..end as usize).unwrap_or_default())
     }
 
-    /// The child of the node's parent `step` places after it (or before it, when negative), in source order.
-    pub fn sibling(&self, node: u32, step: isize) -> Option<Option<u32>> {
-        let Some(parent) = self.tree.parent(node)? else { return Some(None) };
+    /// The child of the node's parent `step` places after it (or before it, when negative), in source order, and
+    /// how many children the parent has: the work it took.
+    pub fn sibling(&self, node: u32, step: isize) -> Option<(Option<u32>, usize)> {
+        let Some(parent) = self.tree.parent(node)? else { return Some((None, 0)) };
         let children = self.tree.children(parent)?;
         let at = children.iter().position(|child| *child == node)?;
-        Some(at.checked_add_signed(step).and_then(|other| children.get(other).copied()))
+        Some((at.checked_add_signed(step).and_then(|other| children.get(other).copied()), children.len()))
+    }
+
+    /// The field of its parent the node sits in, and how many children the parent has: the work it took.
+    pub fn field_of(&self, node: u32) -> Option<(Option<String>, usize)> {
+        let field = self.tree.field_of(node)?;
+        let siblings = match self.tree.parent(node)? {
+            Some(parent) => self.tree.children(parent)?.len(),
+            None => 0,
+        };
+        Some((field, siblings))
     }
 
     pub fn capture(&self, name: &str) -> Vec<u32> {

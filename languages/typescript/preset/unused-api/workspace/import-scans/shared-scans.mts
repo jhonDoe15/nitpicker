@@ -1,13 +1,4 @@
-import {
-  closeSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  writeSync,
-} from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   fieldOf,
@@ -15,6 +6,7 @@ import {
   parseJson,
   textsOf,
 } from '../../../../../../shared/values/readers.mts';
+import { writeLines } from '../../../../../../shared/filesystem.mts';
 import type { Scanned } from './scanned-text.mts';
 
 export { IMPORT_SCANS_VARIABLE } from '../../../../../../shared/engine/import-scans/import-scans-folder.mts';
@@ -23,7 +15,9 @@ export type Stamp = { readonly size: string; readonly mtime: string | undefined 
 export type ScanEntry = Stamp & Scanned & { readonly file: string };
 
 export type RecordResult =
-  { readonly kind: 'recorded' } | { readonly kind: 'unwritable-folder'; readonly reason: unknown };
+  | { readonly kind: 'recorded' }
+  | { readonly kind: 'unwritable-folder'; readonly reason: unknown }
+  | { readonly kind: 'outside-folder' };
 
 type PartRead =
   | { readonly kind: 'read'; readonly entries: readonly ScanEntry[] }
@@ -119,6 +113,20 @@ export function knownScans(
   return cache.known;
 }
 
+function partFiles(
+  folder: string,
+  name: string,
+): { base: string; part: string; recorded: string } | undefined {
+  const base = path.resolve(folder);
+  const part = path.resolve(base, `${name}.part`);
+  const recorded = path.resolve(base, `${name}${PART}`);
+  const inside = base + path.sep;
+  if (!(part.startsWith(inside) && recorded.startsWith(inside))) {
+    return undefined;
+  }
+  return { base, part, recorded };
+}
+
 /** Records new scans for this process and, through the run's folder, for the other projects of the run. */
 export function recordScans(
   cache: ScanCache,
@@ -132,24 +140,19 @@ export function recordScans(
     return RECORDED;
   }
   const name = `${String(process.pid)}-${String(cache.readParts.size)}`;
+  const files = partFiles(folder, name);
+  if (files === undefined) {
+    return { kind: 'outside-folder' };
+  }
   try {
-    mkdirSync(folder, { recursive: true });
-    writePart(path.join(folder, `${name}.part`), entries);
-    renameSync(path.join(folder, `${name}.part`), path.join(folder, `${name}${PART}`));
+    mkdirSync(files.base, { recursive: true });
+    writeLines(files.part, entries, (entry) =>
+      JSON.stringify({ ...entry, size: Number(entry.size) }),
+    );
+    renameSync(files.part, files.recorded);
     cache.readParts.add(`${name}${PART}`);
     return RECORDED;
   } catch (error) {
     return { kind: 'unwritable-folder', reason: error };
-  }
-}
-
-function writePart(file: string, entries: readonly ScanEntry[]): void {
-  const descriptor = openSync(file, 'w');
-  try {
-    for (const entry of entries) {
-      writeSync(descriptor, `${JSON.stringify({ ...entry, size: Number(entry.size) })}\n`);
-    }
-  } finally {
-    closeSync(descriptor);
   }
 }

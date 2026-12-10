@@ -31,6 +31,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-filtered-positional-pairing', {}],
   ['no-stat-per-listed-entry', {}],
   ['no-subtree-search-per-ancestor', {}],
+  ['no-recursive-walk-per-visited-node', {}],
   ['no-read-all-before-pass', {}],
   ['no-work-before-early-exit', {}],
   ['no-incomplete-cache-key', {}],

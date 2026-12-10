@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
-import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, textOf as groupText } from '../../../../../../shared/values/readers.mts';
 
 export type Scanned = {
   readonly imports: readonly string[];
@@ -26,7 +26,7 @@ export function textOf(file: string): string | undefined {
 /** The module names a file's text loads and whether it re-exports; the engine's `typescript-import-scan` ports it. */
 export function scannedText(text: string): Scanned {
   const { importedFiles } = ts.preProcessFile(text, true, true);
-  const templates = [...text.matchAll(TEMPLATE_LOAD)].map(([, prefix]) => prefix ?? '');
+  const templates = [...text.matchAll(TEMPLATE_LOAD)].map((match) => groupText(match[1]));
   return {
     imports: [...importedFiles.map(({ fileName }) => fileName), ...templates],
     reexports: REEXPORTING.test(text),

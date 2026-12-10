@@ -11,6 +11,8 @@ use crate::java::pmd::tree::{PmdTree, Value, ROOT};
 use crate::engine::source::SourceFile;
 use crate::java::pmd::xpath::eval::Machine;
 use crate::java::pmd::xpath::parse::{Expr, Parser};
+use crate::custom::plugin::host::{Lines, Tree};
+use crate::custom::plugin::rules::Session;
 use pattern::Pat;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -52,6 +54,7 @@ pub struct Compiled {
     include: Vec<regex::Regex>,
     exclude: Vec<regex::Regex>,
     visit: Visit,
+    plugin: Option<std::sync::Arc<crate::custom::plugin::Plugin>>,
 }
 
 /// The rules as read, shared by every thread; each thread compiles its own copy, since parsed queries and
@@ -147,6 +150,7 @@ fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
         include: rule.include.iter().map(|pattern| super::glob(pattern)).collect(),
         exclude: rule.exclude.iter().map(|pattern| super::glob(pattern)).collect(),
         visit,
+        plugin: rule.loaded.clone(),
     }
 }
 
@@ -195,13 +199,25 @@ fn node_end(tree: &PmdTree, file: &SourceFile, id: u32) -> (usize, usize) {
     tree.place(file, node.end)
 }
 
-/// Runs every Java custom rule that applies to the file on its PMD-shaped tree.
+/// The nodes a plugin rule's plugin reports on a node its match accepts, with their messages, or none once the
+/// plugin has stopped on this file.
+fn plugin_reports(eval: &eval::Eval, session: &mut Session, (tree, lines): (&dyn Tree, &Lines), node: u32) -> Vec<(u32, String)> {
+    let Some(env) = eval.matched(node) else { return Vec::new() };
+    let captures: Vec<(String, Vec<u32>)> = env.iter().map(|(name, taken)| (name.to_string(), taken.nodes.clone())).collect();
+    let Some(reports) = session.check(tree, lines, &captures, node) else { return Vec::new() };
+    reports.iter().map(|report| (report.node, eval.message(&env, &report.captures))).collect()
+}
+
+/// Runs every Java custom rule that applies to the file on its PMD-shaped tree. A rule whose query cannot be
+/// answered, or whose plugin stops, takes back its findings on the file and leaves one `!custom/<id>` row.
 pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
     let Some(active) = ACTIVE.get().filter(|active| !active.rules.is_empty()) else { return };
     let compiled = compiled(active);
     let (tree, file) = (machine.tree, machine.file);
     let path = shown(&file.path);
     let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> = compiled.queries.iter().map(|_| Default::default()).collect();
+    let lines = std::cell::OnceCell::new();
+    let pmd = crate::custom::plugin::java::Pmd { machine };
     for (index, rule) in compiled.rules.iter().enumerate().filter(|(_, rule)| applies(rule, &path)) {
         let started = active.stats.as_ref().map(|_| std::time::Instant::now());
         let eval = eval::Eval { rule, machine, queries: &compiled.queries, selected: &selected, trouble: Default::default() };
@@ -214,17 +230,23 @@ pub fn run(machine: &Machine, out: &mut Vec<Finding>) {
             Visit::Query(query) => eval.selected(*query).unwrap_or_default(),
             Visit::Anywhere => (0..tree.nodes.len() as u32).collect(),
         };
+        let mut session = rule.plugin.as_deref().map(Session::begin);
         let before = out.len();
         for node in nodes {
-            let Some((at, message)) = eval.report(node) else { continue };
-            let place = |key: &str| match tree.attribute(file, at, key) {
-                Some(Value::Whole(whole)) => whole as usize,
-                _ => 0,
+            let reports = match &mut session {
+                Some(session) => plugin_reports(&eval, session, (&pmd, lines.get_or_init(|| Lines::of(&file.text))), node),
+                None => eval.report(node).into_iter().collect(),
             };
-            let end = Some(node_end(tree, file, at));
-            out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
+            for (at, message) in reports {
+                let place = |key: &str| match tree.attribute(file, at, key) {
+                    Some(Value::Whole(whole)) => whole as usize,
+                    _ => 0,
+                };
+                let end = Some(node_end(tree, file, at));
+                out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
+            }
         }
-        if let Some(trouble) = eval.trouble.take() {
+        if let Some(trouble) = eval.trouble.take().or_else(|| session.and_then(|mut session| session.stopped.take())) {
             out.truncate(before);
             out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.id), message: trouble, symbol: None, priority: None, arguments: None, end: None });
         }

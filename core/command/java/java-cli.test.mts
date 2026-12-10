@@ -63,9 +63,9 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
 `);
 
 describe.each([
-  ['a Gradle build', useGradleFixtures, false],
-  ['a Maven build', useMavenFixtures, true],
-] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, plansErrorProne) => {
+  ['a Gradle build', useGradleFixtures, 'none'],
+  ['a Maven build', useMavenFixtures, 'error-prone'],
+] as const)('nitpicker with "preset": "java" on %s', (_name, useFixtures, runNotes) => {
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
@@ -152,7 +152,7 @@ describe.each([
       "invocations": [
         {
           "executionSuccessful": true,
-          "toolExecutionNotifications": ${sarifRunNotes(plansErrorProne)}
+          "toolExecutionNotifications": ${sarifRunNotes(runNotes)}
         }
       ],
       "results": [
@@ -192,7 +192,7 @@ describe.each([
   <testcase classname="quality.diff" name="java" time="${/[0-9]+(?:\.[0-9]+)?/}"></testcase>
   <testcase classname="quality.diff" name="repository-hygiene" time="${/[0-9]+(?:\.[0-9]+)?/}"></testcase>
   <testcase classname="quality.diff.new-findings" name="pmd/UnusedPrivateField src/main/java/demo/A.java:4" time="${/[0-9]+(?:\.[0-9]+)?/}"><failure message="${xmlText(addedField)}" type="pmd/UnusedPrivateField">${xmlText(addedField)}</failure></testcase>
-${junitRunNotes(plansErrorProne)}</testsuite>
+${junitRunNotes(runNotes)}</testsuite>
 `),
     );
   });
@@ -331,7 +331,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('tool-errors.json')).toEqual([]);
       expect(result.json('notes.json')).toEqual([
-        ...errorProneRunNotes(plansErrorProne, 1),
+        ...errorProneRunNotes(runNotes, 1),
         {
           tool: 'java',
           snapshot: 'base',
@@ -375,7 +375,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
         exitCode: 1,
         errors: ['head tests-failed'],
         notes: [
-          ...errorProneRunNotes(plansErrorProne, 2),
+          ...errorProneRunNotes(runNotes, 2),
           {
             tool: 'java',
             snapshot: 'base',

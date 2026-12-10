@@ -94,6 +94,14 @@ export function resolveHeadPolicy(config: HeadConfig = {}, projectRoot?: string)
   return projectRoot === undefined ? policy : withProjectFacts(policy, config, projectRoot);
 }
 
+function withJscpdPolicy(
+  tools: HeadPolicyFile['tools'],
+  projectRoot: string,
+): HeadPolicyFile['tools'] {
+  const jscpd = jscpdPolicy(tools?.jscpd, projectRoot);
+  return jscpd === undefined ? tools : { ...tools, jscpd };
+}
+
 function withProjectFacts(
   policy: HeadPolicyFile,
   config: HeadConfig,
@@ -102,13 +110,8 @@ function withProjectFacts(
   const preset = optionalText(config['preset']);
   const scoped = SCOPED_PRESETS.includes(preset);
   const disabled = config['disable'];
-  const jscpd = jscpdPolicy(policy.tools?.jscpd, projectRoot);
   const tools = withProjectToolConfigs(
-    headToolConfigs(
-      jscpd === undefined ? policy.tools : { ...policy.tools, jscpd },
-      { policy, config },
-      projectRoot,
-    ),
+    headToolConfigs(withJscpdPolicy(policy.tools, projectRoot), { policy, config }, projectRoot),
     projectRoot,
     Array.isArray(disabled) ? { disabled: textsOf(disabled) } : {},
   );

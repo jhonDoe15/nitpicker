@@ -25,6 +25,7 @@ export type TreeListing = {
 export type TreeSources = {
   readonly load: (top: string) => TreeListing | undefined;
   readonly relist: (top: string, folder: string) => ListedEntry[] | undefined;
+  readonly ignored?: (top: string, folder?: string) => string[] | undefined;
 };
 
 export type GitResult = { readonly status: number; readonly stdout: string };

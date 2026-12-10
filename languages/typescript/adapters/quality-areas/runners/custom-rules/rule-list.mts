@@ -54,7 +54,7 @@ export function listRules({
   readonly root: string;
   readonly sources: readonly string[];
   readonly languages: readonly string[];
-  readonly compiler?: string;
+  readonly compiler?: string | undefined;
 }): RuleHeader[] {
   const rules = ruleHeaders({ binary, root, sources });
   const problems = rules

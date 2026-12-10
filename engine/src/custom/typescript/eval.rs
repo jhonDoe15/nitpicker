@@ -38,8 +38,8 @@ impl<'r> Eval<'r, '_> {
         self.text.get(start as usize..end as usize).unwrap_or_default()
     }
 
-    /// Where the finding of the rule on this node starts and ends, and its message, if the node matches.
-    pub fn report(&self, node: Node) -> Option<(u32, u32, String)> {
+    /// What the rule's match captured on this node, if the node matches it and its `where`.
+    pub fn matched(&self, node: Node) -> Option<Env<'r>> {
         let mut env = Env::new();
         if !self.matches(&self.rule.matcher, node, &mut env) {
             return None;
@@ -50,29 +50,45 @@ impl<'r> Eval<'r, '_> {
                 return None;
             }
         }
+        Some(env)
+    }
+
+    /// Where the finding of the rule on this node starts and ends, and its message, if the node matches.
+    pub fn report(&self, node: Node) -> Option<(u32, u32, String)> {
+        let env = self.matched(node)?;
         let nodes = |name: &str| env.iter().find(|(seen, _)| *seen == name).map(|(_, nodes)| nodes.as_slice());
         let (start, end) = match self.rule.report.as_deref().and_then(nodes) {
             Some([first, .., last]) => (node.view.at(*first).start(), node.view.at(*last).end()),
             Some([only]) => (node.view.at(*only).start(), node.view.at(*only).end()),
             _ => (node.start(), node.end()),
         };
-        Some((start, end, self.message(node.view, &env)))
+        Some((start, end, self.message(node.view, &env, &[])))
     }
 
-    fn message(&self, view: &View, env: &Env) -> String {
+    /// The rule's message with each `$NAME` filled in: from `given` first, then from what the match captured.
+    pub fn message(&self, view: &View, env: &Env, given: &[(String, String)]) -> String {
         let named = crate::custom::matcher::metavariables::pattern();
         named
             .replace_all(&self.rule.message, |found: &regex::Captures| {
-                let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else { return found[0].to_string() };
-                let text = match nodes.as_slice() {
-                    [] => String::new(),
-                    [first, .., last] => self.source(view.at(*first).start(), view.at(*last).end()).to_string(),
-                    [only] => self.source(view.at(*only).start(), view.at(*only).end()).to_string(),
+                let text = match given.iter().find(|(name, _)| *name == found[1]) {
+                    Some((_, text)) => text.clone(),
+                    None => {
+                        let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else { return found[0].to_string() };
+                        self.taken(view, nodes)
+                    }
                 };
                 let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line }
             })
             .into_owned()
+    }
+
+    fn taken(&self, view: &View, nodes: &[u32]) -> String {
+        match nodes {
+            [] => String::new(),
+            [first, .., last] => self.source(view.at(*first).start(), view.at(*last).end()).to_string(),
+            [only] => self.source(view.at(*only).start(), view.at(*only).end()).to_string(),
+        }
     }
 
     fn matches<'p>(&self, matcher: &'p M, node: Node, env: &mut Env<'p>) -> bool

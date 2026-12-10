@@ -189,8 +189,8 @@ describe('errorProneOnEngine', () => {
     const argumentList = started[0]?.argumentList ?? [];
     const classes = `${argumentFile}.engine-classes.txt`;
     expect(
-      argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
-    ).toStrictEqual(['--lombok', '--classes', classes]);
+      argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 5),
+    ).toStrictEqual(['--lombok', '--classes', classes, '--lombok-version', '1.18.46']);
     expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
     expect(argumentList).not.toContain('--errorprone-audit-classes');
     expect(runSetting(argumentList, 'errorprone-only')).toBe(ON_ENGINE.join(','));

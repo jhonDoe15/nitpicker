@@ -8,7 +8,13 @@ import { javaReportRows } from '../../../../shared/custom-rules/java-rows.mts';
 import { ruleHeaderOf } from '../../../../shared/custom-rules/rule-headers.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
 import type { EngineFinding } from '../../../../shared/engine/engine-rows.mts';
-import { fieldOf, listOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  messageOf,
+  optionalText,
+  parseJson,
+} from '../../../../shared/values/readers.mts';
 import {
   CUSTOM_RULES_REPORT,
   CUSTOM_RULES_RUN,
@@ -59,7 +65,7 @@ export function readCustomRuleFindings({
   try {
     reported = javaReportRows(path.join(reportRoot, CUSTOM_RULES_REPORT));
   } catch (error) {
-    return [failed(error instanceof Error ? error.message : String(error))];
+    return [failed(messageOf(error))];
   }
   const rows = reported.flatMap((row) => withProjectPath(row, roots));
   const rules = listOf(fieldOf(run, 'rules')).map(ruleHeaderOf);

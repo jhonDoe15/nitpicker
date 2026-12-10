@@ -86,7 +86,11 @@ Exit statuses, for every command:
 `nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
 language, the group it runs in (`engine`, `_ErrorProne`, `_SpotBugs`, `_XPath`, `typescript-lint`,
 `typescript-typed`, `custom`, `development`), what it needs besides the source (`classpath`, `types`) and a
-description where the engine has one. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
+one-line description. The descriptions of built-in rules live in one table per kind of rule
+(`src/cli/rules/descriptions/*.tsv`: name, source, text); the text comes from nitpicker's rule reference, or from
+`core/reference/engine/own-descriptions.json` for a rule the reference does not list. A new rule needs a line there
+(the `list-rules` tests fail without one), and `node core/reference/engine/engine-descriptions.mts --write` refreshes
+the texts; a test fails when they drift from the reference. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
 <file>` the rules of that file. `--rules` on a Java run takes these names: an Error Prone check, a SpotBugs pattern or
 an XPath rule runs its group narrowed to the names given, a group named whole runs whole, and a name that is no rule
 exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
@@ -109,7 +113,23 @@ or `not-answered` (the tool the engine replaces runs these rules on this file).
 notifications, lines and columns at least 1, absolute paths as `file://` URIs). `--format legacy` writes the output
 from before `schemaVersion` 1 (the Java report object with `syntaxErrorFiles` and `_HandBack` rows, the positional
 rows of `typescript-lint` with `!parse` and `!types` markers) for one release. nitpicker reads the report through
-`shared/engine/report/engine-report.mts`. The other commands write facts, not findings, and keep their formats.
+`shared/engine/report/engine-report.mts`.
+
+### Fact outputs
+
+The commands that write facts rather than findings start their JSON with the same header (`schemaVersion`, `engine`,
+`command`; `report::header`) and hand files back in one form, `{file, reason, detail}` with the reasons above
+(schema `../spec/engine-facts.schema.json`, one definition per command, checked against each command's output by
+`tests/fact_schemas.rs`):
+
+- one JSON document (`typescript-structure`, `typescript-typed`, both files of `java-structure`, `effects`,
+  `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
+  entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
+  back the project class files it cannot read.
+- JSON lines (`typescript-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the first line;
+  a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+
+`cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 
 ## Custom rules
 
@@ -646,7 +666,7 @@ interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-du
 The TypeScript structure analyzer asks the engine for the function and class metrics (`typescript-structure`) and
 for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
 names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
-cannot read the way the TypeScript compiler does is marked `unparsed`, and nitpicker reads that file, and any file
+cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
 
@@ -986,9 +1006,7 @@ Error Prone sit on a class annotation at the start of a file without a package s
 `NonCanonicalType` that does not depend on Lombok; the one finding only from the engine is a `NonCanonicalType` on
 `a.new B(s) {}`, also not Lombok's (#2724); the other sentences are Error Prone fixes printed from
 positions Lombok moved. Modelling doc comments, `@NonNull` checks and `@Builder.Default` moved 28 files from Error
-Prone to the engine in each version (85 to 57 left). Lombok 1.18.36 shares the annotations it copies from a field to
-the accessors and constructors it writes, so Error Prone reports a `UnnecessarilyFullyQualified` on a written
-`@lombok.NonNull` at the generated position; the range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
+Prone to the engine in each version (85 to 57 left).
 
 | Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings | Inside generated code |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
@@ -1000,6 +1018,33 @@ the accessors and constructors it writes, so Error Prone reports a `Unnecessaril
 Measured on 2026-12-08 with NullAway on (`NULLAWAY=1`, Lombok 1.18.46): 322 files compared, 49 left to Error Prone
 (57 before `val` and the other `@NonNull` forms were modelled), 301 identical; NullAway has no difference, its 15
 findings at constructors Lombok wrote included.
+
+Lombok before 1.18.38 differs in two ways, both handled since 2026-12-10 (#2933), so the range compared
+(`TESTED_LOMBOK`) starts at 1.18.30. Java runs pass the version to the engine (`--lombok-version`, from the
+`Lombok-Version` line of the jar's manifest):
+
+- It copies an annotation onto the members it writes (accessors, constructor, `with` and builder parameters) with
+  the annotation's own name and arguments, and gives them the written member's position, so Error Prone reads a
+  qualified name there at the position of the last member written with it: inside generated code, or on a written
+  name that shares it. A file with a qualified name in an annotation Lombok may copy (on a field, a record component,
+  a parameter of a `@Builder` method or constructor, or on a `@Jacksonized` class; Lombok's own annotations other than
+  `@NonNull` are not copied) goes back to Error Prone for `UnnecessarilyFullyQualified`.
+- It makes a member `@UtilityClass` static by its modifier only: the class keeps its outer instance, which the
+  constructor Lombok wrote takes in the class file. `ClassCanBeStatic` reports it, without a fix, as Error Prone does.
+
+`tests/fixtures/errorprone-lombok-shared` (class files written with Lombok 1.18.36) holds both. Measured on 2026-12-10
+with NullAway on (`NULLAWAY=1`; below 1.18.34 the corpus adds `lombok.addLombokGeneratedAnnotation = true`, as Java
+runs need it there):
+
+| Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1.18.30 | 305 | 35 | 56 | 294 | 1587 / 0 / 0 / 14 |
+| 1.18.32 | 315 | 35 | 60 | 304 | 1640 / 0 / 0 / 14 |
+| 1.18.34 | 319 | 36 | 60 | 308 | 1649 / 0 / 0 / 14 |
+| 1.18.36 | 320 | 36 | 61 | 309 | 1651 / 0 / 0 / 14 |
+
+The other sentences are the fix texts of #3293, as with 1.18.46. Error Prone's rows are the same for 1.18.30 and
+1.18.32.
 
 Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
 and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes
@@ -2130,7 +2175,7 @@ SpotBugs reports nothing inside the members Lombok writes when Lombok marks them
 Lombok does by default from 1.18.34 on (earlier versions only with `lombok.addLombokGeneratedAnnotation = true` in
 a `lombok.config`). Real runs read the version from the `Lombok-Version` line of the jar's manifest, or from the
 declared processor coordinates, and leave a module whose Lombok does not mark them to SpotBugs alone (#2595).
-The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
+The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.30 to
 1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
 folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
 Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only

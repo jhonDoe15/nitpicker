@@ -42,6 +42,7 @@
       "core/diff/sharding/aggregate-shards.mts",
       "core/diff/execution/analyzer-scheduler.mts",
       "core/reference/generate.mts",
+      "core/reference/engine/engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
       "languages/java/adapters/java-runner.mts",
@@ -49,6 +50,8 @@
       "languages/java/builds/rulesets/write-rules.mts",
       "languages/typescript/adapters/eslint-runner.mts",
       "languages/typescript/adapters/quality-areas-runner.mts",
+      "languages/typescript/fix/lint-worker/lint-worker.mts",
+      "languages/typescript/fix/lint-worker/worker-client.mts",
       "languages/typescript/adapters/static-checks-runner.mts",
       "languages/typescript/preset/test-environment/read-environment.mts",
       "languages/typescript/preset/architecture/public-contract-usage.mts",
@@ -281,6 +284,19 @@
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
       "reason": "Entry point inside the knip process: it captures what knip's own JSON reporter writes to stdout, so the report reaches the adapter through a file the project's code cannot write to."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["shared/project-files/listing-cache.mts"],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/run-listings/run-listings.mts",
+        "shared/project-files/listing-cache.mts"
+      ],
+      "reason": "The repository listing of a run is shared through the environment: the command line sets the variable once so every child process inherits it, and the listing cache of each process reads it because file listing is called from every analyzer with no run settings to pass along."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importScans } from './import-scans.mts';
-import { scannedText } from './scanned-text.mts';
+import { scannedText, textOf } from './scanned-text.mts';
 import { IMPORT_SCANS_VARIABLE, stampOf } from './shared-scans.mts';
 import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 
@@ -28,6 +28,30 @@ const lines = readFileSync(list, 'utf8').split('\\n').filter(Boolean).map((line)
   return JSON.stringify({ file, size: Number(stat.size), mtime: String(stat.mtimeNs),
     imports: ['from-engine'], reexports: true });
 });
+writeFileSync(out, lines.map((line) => line + '\\n').join(''));
+`;
+
+const MIXED_ENGINE = `#!/usr/bin/env node
+const { readFileSync, statSync, unlinkSync, writeFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+const list = args[args.indexOf('--files') + 1];
+const out = args[args.indexOf('--out') + 1];
+const lines = [JSON.stringify({ unrelated: true })];
+for (const line of readFileSync(list, 'utf8').split('\\n').filter(Boolean)) {
+  const file = line.split('\\t')[0];
+  const name = file.slice(file.lastIndexOf('/') + 1);
+  if (name.startsWith('gone')) {
+    lines.push(JSON.stringify({ file, missing: true }));
+  } else if (name.startsWith('odd')) {
+    lines.push(JSON.stringify({ file }));
+  } else if (name.startsWith('vanish')) {
+    unlinkSync(file);
+  } else {
+    const stat = statSync(file, { bigint: true });
+    lines.push(JSON.stringify({ file, size: Number(stat.size), mtime: String(stat.mtimeNs),
+      imports: ['from-engine'], reexports: false }));
+  }
+}
 writeFileSync(out, lines.map((line) => line + '\\n').join(''));
 `;
 
@@ -116,5 +140,34 @@ describe('import scans', () => {
       imports: ['from-engine'],
       reexports: true,
     });
+  });
+
+  it('keeps the engine answers apart from files it reports missing, vanished or cannot describe', () => {
+    const engine = written('mixed-engine.cjs', MIXED_ENGINE);
+    chmodSync(engine, 0o755);
+    const answered = written('answered.ts', "import 'node';\n");
+    const gone = written('gone.ts', "import 'node';\n");
+    const odd = written('odd.ts', "import 'odd-import';\n");
+    const vanish = written('vanish.ts', "import 'node';\n");
+    const scans = importScans([answered, gone, odd, vanish], { NITPICKER_ENGINE: engine });
+    expect([...scans.keys()]).toEqual([answered, odd]);
+    expect(scans.get(answered)?.imports).toEqual(['from-engine']);
+    expect(scans.get(odd)?.imports).toEqual(['odd-import']);
+  });
+
+  it('skips recorded lines that are blank or do not describe a scan', () => {
+    const folder = path.join(root, 'shared');
+    const file = written('described.ts', "import 'real';\n");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'odd.jsonl'), `\n${JSON.stringify({ file })}\n`);
+    const scans = importScans([file], { ...ENGINE_OFF, [IMPORT_SCANS_VARIABLE]: folder });
+    expect(scans.get(file)?.imports).toEqual(['real']);
+  });
+
+  it('reads a file as text and reports a missing one as nothing', () => {
+    const file = written('plain.ts', 'text');
+    expect(textOf(file)).toBe('text');
+    expect(textOf(path.join(root, 'absent.ts'))).toBeUndefined();
+    expect(() => textOf(root)).toThrow('EISDIR: illegal operation on a directory, read');
   });
 });

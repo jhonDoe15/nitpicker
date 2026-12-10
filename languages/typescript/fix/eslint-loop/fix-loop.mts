@@ -7,13 +7,13 @@ type Fixed = { readonly fixed: boolean; readonly output: string };
 type ApplyFixes = (text: string, messages: readonly LintMessage[], shouldFix: boolean) => Fixed;
 
 export type FixLoop = {
-  passes: number;
-  previous: string | undefined;
-  secondPrevious: string | undefined;
-  fixing: boolean;
+  readonly passes: number;
+  readonly previous: string | undefined;
+  readonly fixing: boolean;
 };
 
 export type LoopStep = {
+  readonly loop: FixLoop;
   readonly output: string | undefined;
   readonly messages: readonly LintMessage[];
   readonly again: boolean;
@@ -39,10 +39,12 @@ function eslintFixer(): ApplyFixes {
   };
 }
 
-const applyFixes = eslintFixer();
+function applyFixes(...args: Parameters<ApplyFixes>): Fixed {
+  return eslintFixer()(...args);
+}
 
 export function newFixLoop(): FixLoop {
-  return { passes: 0, previous: undefined, secondPrevious: undefined, fixing: true };
+  return { passes: 0, previous: undefined, fixing: true };
 }
 
 export function loopStep(
@@ -50,7 +52,7 @@ export function loopStep(
   text: string,
   { messages, fatal }: { readonly messages: readonly LintMessage[]; readonly fatal: boolean },
 ): LoopStep {
-  const settled = { output: undefined, messages, again: false };
+  const settled = { loop, output: undefined, messages, again: false };
   if (fatal || !loop.fixing) {
     return settled;
   }
@@ -58,10 +60,12 @@ export function loopStep(
   if (!fixed) {
     return settled;
   }
-  loop.passes += 1;
-  loop.secondPrevious = loop.previous;
-  loop.previous = text;
-  const circular = loop.passes > 1 && output === loop.secondPrevious;
-  loop.fixing = !circular && loop.passes < MAX_AUTOFIX_PASSES;
-  return { output, messages: [], again: true };
+  const passes = loop.passes + 1;
+  const circular = passes > 1 && output === loop.previous;
+  const next = {
+    passes,
+    previous: text,
+    fixing: !circular && passes < MAX_AUTOFIX_PASSES,
+  };
+  return { loop: next, output, messages: [], again: true };
 }

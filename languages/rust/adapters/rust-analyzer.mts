@@ -51,19 +51,17 @@ function configurationFiles(): string[] {
   return [...new Set([...rustResourceFiles(), ...imported])].toSorted();
 }
 
-function probe(liveProjectRoot: string, args: readonly string[]): string {
-  const result = spawnSync('cargo', args, {
+function probe(liveProjectRoot: string, tool: readonly string[]): string {
+  const result = spawnSync('cargo', [...tool, '--version'], {
     cwd: liveProjectRoot,
     encoding: 'utf8',
     timeout: PROBE_TIMEOUT_MS,
   });
-  return result.status === 0 ? result.stdout.trim() : `cargo ${args[0] ?? ''} missing`;
+  return result.status === 0 ? result.stdout.trim() : ['cargo', ...tool, 'missing'].join(' ');
 }
 
 function resolveRustVersion(liveProjectRoot: string): string {
-  return [[], ['clippy'], ['fmt']]
-    .map((tool) => probe(liveProjectRoot, [...tool, '--version']))
-    .join(' ');
+  return [[], ['clippy'], ['fmt']].map((tool) => probe(liveProjectRoot, tool)).join(' ');
 }
 
 export function createRustAnalyzers(): RustAnalyzer[] {

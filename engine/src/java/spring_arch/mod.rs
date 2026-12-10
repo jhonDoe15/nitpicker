@@ -194,6 +194,7 @@ pub fn run(args: &[String]) {
     found.dedup_by(|later, earlier| later.key() == earlier.key());
     let rows: Vec<String> = found.iter().map(Found::json).collect();
     let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
-    let json = format!("{{\"root\":{root},\"violations\":[{}]}}\n", rows.join(","));
+    let header = crate::engine::report::facts("spring-arch", Vec::new(), serde_json::Value::Null).to_string();
+    let json = format!("{},\"root\":{root},\"violations\":[{}]}}\n", &header[..header.len() - 1], rows.join(","));
     crate::cli::args::write(&positional[0], &json);
 }

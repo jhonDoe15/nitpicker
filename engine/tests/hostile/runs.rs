@@ -124,10 +124,10 @@ pub fn problem(subcommand: &Subcommand, ran: &Ran) -> Option<String> {
 /// Whether the ordinary file kept its results: it is named in the output and not handed back.
 pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
-        "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !ran.output.contains("\"file\":\"ok.ts\",\"reason\""),
+        "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !handed_back_file(ran, "ok.ts"),
         "typescript-lint" => !handed_back_file(ran, "ok.ts"),
         "typescript-reuse" | "typescript-import-extract" | "typescript-imports" => {
-            ran.output.lines().any(|line| (line.contains("\"ok.ts\"")) && !line.contains("unparsed") && !line.contains("unread"))
+            lines(ran).any(|line| line["handBack"].is_null() && (line["file"] == "ok.ts" || line["path"] == "ok.ts")) && !handed_back_line(ran, "ok.ts")
         }
         "java" => ran.output.contains("Ok.java") && !unparsed_java(ran, "Ok.java"),
         _ => true,
@@ -135,19 +135,27 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
 }
 
 /// Whether the hostile file was handed back to the caller, in the form the subcommand uses for that. `cpd` reads
-/// tokens, not trees, so nesting does not stop it; `typescript-imports`, a helper for tests, has no hand-back form
-/// beyond a panic and only has to list the file.
+/// tokens, not trees, so nesting does not stop it; `typescript-imports`, a helper for tests, hands a file back only
+/// on a panic and only has to list the file.
 pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
-        "typescript-lint" => handed_back_file(ran, "d.ts"),
-        "typescript-structure" => ran.output.contains("{\"file\":\"d.ts\",\"reason\""),
-        "typescript-reuse" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unparsed\"")),
-        "typescript-import-extract" => ran.output.lines().any(|line| line.contains("\"d.ts\"") && line.contains("\"unread\"")),
+        "typescript-lint" | "typescript-structure" => handed_back_file(ran, "d.ts"),
+        "typescript-reuse" | "typescript-import-extract" => handed_back_line(ran, "d.ts"),
         "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
         "java-structure" => ran.status == Some(LEAVE_TO_JVM),
         _ => true,
     }
+}
+
+/// The JSON lines after the header line.
+fn lines(ran: &Ran) -> impl Iterator<Item = serde_json::Value> + '_ {
+    ran.output.lines().skip(1).map(|line| serde_json::from_str(line).unwrap_or_default())
+}
+
+/// Whether a JSON line hands the file back as one the engine could not read.
+fn handed_back_line(ran: &Ran, name: &str) -> bool {
+    lines(ran).any(|line| line["handBack"]["reason"] == "unparsed" && line["handBack"]["file"].as_str().is_some_and(|file| file.ends_with(name)))
 }
 
 fn unparsed_java(ran: &Ran, name: &str) -> bool {

@@ -1,7 +1,8 @@
 //! The findings report of `java` and `typescript-lint` (`spec/engine-report.schema.json`): `schemaVersion`, the
 //! engine, the command, the findings as objects with the same keys in every language and one list of the files and
 //! rules handed back to the caller. `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` keeps
-//! each command's earlier output for one release.
+//! each command's earlier output for one release. The commands that write facts rather than findings start their
+//! output with the same `header` and hand files back in one form, `fact_hand_back` (`spec/engine-facts/`).
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 
@@ -111,15 +112,48 @@ fn hand_back_value(hand_back: &HandBack) -> Value {
     value
 }
 
-/// The report: the fields every command writes, then the command's own (`extra`).
-pub fn report(command: &str, findings: Vec<Value>, hand_backs: &[HandBack], extra: Map<String, Value>) -> Value {
-    let mut value = json!({
+/// The fields every JSON output of the engine starts with: the schema version, the engine and the command. A command
+/// that writes JSON lines writes them as its first line.
+pub fn header(command: &str) -> Value {
+    json!({
         "schemaVersion": SCHEMA_VERSION,
         "engine": { "name": "nitpicker-engine", "version": env!("CARGO_PKG_VERSION") },
         "command": command,
-        "findings": findings,
-        "handBacks": hand_backs.iter().map(hand_back_value).collect::<Vec<_>>(),
-    });
+    })
+}
+
+/// A file a fact command could not read, in the form every fact command writes.
+pub fn fact_hand_back(file: &str, reason: Reason, detail: Option<&str>) -> Value {
+    let mut value = json!({ "file": file, "reason": reason.code() });
+    if let Some(detail) = detail {
+        value["detail"] = json!(detail);
+    }
+    value
+}
+
+/// The JSON line of a fact command for a file it hands back.
+pub fn fact_hand_back_line(file: &str, reason: Reason, detail: Option<&str>) -> Value {
+    json!({ "handBack": fact_hand_back(file, reason, detail) })
+}
+
+/// The output of a fact command that writes one JSON document: the header, the files it hands back, then the
+/// command's own fields (`body`, an object).
+pub fn facts(command: &str, hand_backs: Vec<Value>, body: Value) -> Value {
+    let mut value = header(command);
+    value["handBacks"] = Value::Array(hand_backs);
+    if let Value::Object(fields) = body {
+        for (key, field) in fields {
+            value[key] = field;
+        }
+    }
+    value
+}
+
+/// The report: the fields every command writes, then the command's own (`extra`).
+pub fn report(command: &str, findings: Vec<Value>, hand_backs: &[HandBack], extra: Map<String, Value>) -> Value {
+    let mut value = header(command);
+    value["findings"] = Value::Array(findings);
+    value["handBacks"] = Value::Array(hand_backs.iter().map(hand_back_value).collect());
     for (key, field) in extra {
         value[key] = field;
     }

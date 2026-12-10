@@ -6,7 +6,7 @@ type DispatchState = { next: number; answered: number; results: unknown[] };
 type Dispatcher = {
   readonly state: DispatchState;
   readonly send: (member: Member) => void;
-  readonly collect: (member: Member) => number;
+  readonly collect: (member: Member) => void;
 };
 
 const SAFETY_NET_MS = 120_000;
@@ -34,7 +34,7 @@ function dispatcher(requests: readonly DecisionQuestion[]): Dispatcher {
       state.next += 1;
     }
   }
-  function collect(member: Member): number {
+  function collect(member: Member): void {
     const replies = repliesOf(member).filter(
       ({ id }) => id > 0 && id <= state.next && state.results[id - 1] === undefined,
     );
@@ -43,7 +43,6 @@ function dispatcher(requests: readonly DecisionQuestion[]): Dispatcher {
       state.answered += 1;
       send(member);
     }
-    return replies.length;
   }
   return { state, send, collect };
 }
@@ -58,15 +57,15 @@ function waitsWhile(isWaiting: () => boolean): Iterable<number> {
 }
 
 function awaitReplies(signal: Int32Array, pool: Member[], { state, collect }: Dispatcher): void {
-  const quiet = { since: Date.now() };
+  const wake = { result: 'ok' };
   function isWaiting() {
-    return state.answered < state.next && Date.now() - quiet.since < SAFETY_NET_MS;
+    return state.answered < state.next && wake.result !== 'timed-out';
   }
   for (const limit of waitsWhile(isWaiting)) {
-    Atomics.wait(signal, 0, 0, limit);
+    wake.result = Atomics.wait(signal, 0, 0, limit);
     Atomics.store(signal, 0, 0);
-    if (pool.reduce((sum, member) => sum + collect(member), 0) > 0) {
-      quiet.since = Date.now();
+    for (const member of pool) {
+      collect(member);
     }
   }
 }

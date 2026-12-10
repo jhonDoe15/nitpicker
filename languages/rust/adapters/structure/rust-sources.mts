@@ -20,9 +20,12 @@ const CLOSING_BRACE = /^\}\s*(?:\/\/.*)?$/u;
 
 function isTestPath(file: string): boolean {
   const parts = file.split('/');
-  return (
-    parts.slice(0, -1).some((part) => TEST_FOLDERS.has(part)) || TEST_FILE.test(parts.at(-1) ?? '')
-  );
+  const name = file.slice(file.lastIndexOf('/') + 1);
+  return parts.slice(0, -1).some((part) => TEST_FOLDERS.has(part)) || TEST_FILE.test(name);
+}
+
+function indentOf(line: string): string {
+  return line.slice(0, line.length - line.trimStart().length);
 }
 
 function closingLine(lines: readonly string[], from: number, indent: string): number | undefined {
@@ -38,24 +41,32 @@ function closingLine(lines: readonly string[], from: number, indent: string): nu
   return undefined;
 }
 
-function itemAfter(lines: readonly string[], attribute: number): { index: number; line: string } {
-  const same = (lines[attribute] ?? '').replace(LEADING_ATTRIBUTE, '');
+type Attribute = { readonly index: number; readonly line: string };
+
+function itemAfter(lines: readonly string[], attribute: Attribute): Attribute {
+  const same = attribute.line.replace(LEADING_ATTRIBUTE, '');
   if (same.trim() !== '') {
-    return { index: attribute, line: `${/^\s*/u.exec(lines[attribute] ?? '')?.[0] ?? ''}${same}` };
+    return { index: attribute.index, line: `${indentOf(attribute.line)}${same}` };
   }
-  const skipped = lines.slice(attribute + 1).findIndex((line) => !ATTRIBUTE_OR_COMMENT.test(line));
-  const index = skipped === -1 ? lines.length : attribute + 1 + skipped;
-  return { index, line: lines[index] ?? '' };
+  for (const [offset, line] of lines.slice(attribute.index + 1).entries()) {
+    if (!ATTRIBUTE_OR_COMMENT.test(line)) {
+      return { index: attribute.index + 1 + offset, line };
+    }
+  }
+  return { index: lines.length, line: '' };
 }
 
-function spanAfter(lines: readonly string[], attribute: number, opener: RegExp): Span | undefined {
+function spanAfter(
+  lines: readonly string[],
+  attribute: Attribute,
+  opener: RegExp,
+): Span | undefined {
   const { index: item, line } = itemAfter(lines, attribute);
-  const indent = /^\s*/u.exec(line)?.[0] ?? '';
   if (!opener.test(line)) {
     return undefined;
   }
-  const end = closingLine(lines, item, indent);
-  return end === undefined ? undefined : [attribute + 1, end + 1];
+  const end = closingLine(lines, item, indentOf(line));
+  return end === undefined ? undefined : [attribute.index + 1, end + 1];
 }
 
 function inside(spans: readonly Span[], line: number): boolean {
@@ -78,7 +89,7 @@ export function testSpans(text: string): Span[] {
       continue;
     }
     const opener = openerAfter(line);
-    const span = opener === undefined ? undefined : spanAfter(lines, index, opener);
+    const span = opener === undefined ? undefined : spanAfter(lines, { index, line }, opener);
     if (span !== undefined) {
       spans.push(span);
     }

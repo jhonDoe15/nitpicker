@@ -35,8 +35,13 @@ fn structure_matches_the_jvm_program() {
     let (structure, classes) = (out.join("structure.json"), out.join("classes.json"));
     let run = engine(&tests.join("fixtures/java-structure"), &structure, &classes);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(json(&structure), json(&tests.join("expected/java-structure.json")));
-    assert_eq!(json(&classes), json(&tests.join("expected/java-structure-classes.json")));
+    let (structure, classes) = (json(&structure), json(&classes));
+    for output in [&structure, &classes] {
+        assert_eq!((&output["schemaVersion"], &output["command"], &output["handBacks"]), (&Value::from(1), &Value::from("java-structure"), &Value::Array(Vec::new())));
+    }
+    assert_eq!(structure["functions"], json(&tests.join("expected/java-structure.json")));
+    let expected_classes = json(&tests.join("expected/java-structure-classes.json"));
+    assert_eq!((&classes["files"], &classes["classes"]), (&expected_classes["files"], &expected_classes["classes"]));
     let _ = std::fs::remove_dir_all(out);
 }
 

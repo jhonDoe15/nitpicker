@@ -49,7 +49,7 @@ public class Lookups {
     return uris.parallelStream()
         .map(uri -> {
           try {
-            return http.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString()).body(); // violation: IoCallInLoop, ParallelStreamBlockingIo, HttpWithoutTimeout
+            return http.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString()).body(); // violation: ParallelStreamBlockingIo, HttpWithoutTimeout
           } catch (IOException | InterruptedException e) {
             throw new IllegalStateException(e);
           }
@@ -58,7 +58,7 @@ public class Lookups {
   }
 
   public List<String> quoted(List<String> ids) {
-    return ids.stream().parallel().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(); // violation: IoCallInLoop, ParallelStreamBlockingIo
+    return ids.stream().parallel().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(); // violation: ParallelStreamBlockingIo
   }
 
   public void counted(List<String> names) {
@@ -99,7 +99,7 @@ public class Lookups {
   }
 
   public List<String> madeSequential(List<String> ids) {
-    return ids.parallelStream().sequential().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(); // violation: IoCallInLoop
+    return ids.parallelStream().sequential().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList();
   }
 
   public List<String> afterCollect(List<String> ids) {
@@ -108,7 +108,7 @@ public class Lookups {
   }
 
   public List<String> onOwnPool(List<String> ids) throws Exception {
-    return pool.submit(() -> ids.parallelStream().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList()).get(); // violation: UnboundedWait, IoCallInLoop
+    return pool.submit(() -> ids.parallelStream().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList()).get(); // violation: UnboundedWait
   }
 
   public List<Integer> computed(List<String> ids) {
@@ -123,12 +123,12 @@ public class Lookups {
 
   public List<CompletableFuture<String>> handedOff(List<String> ids, ExecutorService io) {
     return ids.parallelStream()
-        .map(id -> CompletableFuture.supplyAsync(() -> rest.getForObject("/quotes/" + id, String.class), io)) // violation: IoCallInLoop
+        .map(id -> CompletableFuture.supplyAsync(() -> rest.getForObject("/quotes/" + id, String.class), io))
         .toList();
   }
 
   public void submitted(List<String> ids, ExecutorService io) {
-    ids.parallelStream().forEach(id -> io.submit(() -> jdbc.update("update marks set done = 1 where id = ?", id))); // violation: IoCallInLoop
+    ids.parallelStream().forEach(id -> io.submit(() -> jdbc.update("update marks set done = 1 where id = ?", id)));
     ids.parallelStream().forEach(id -> io.execute(new Runnable() {
       @Override
       public void run() {
@@ -143,7 +143,7 @@ public class Lookups {
 
   public CompletableFuture<List<String>> onOwnPoolAsync(List<String> ids) {
     return CompletableFuture.supplyAsync(
-        () -> ids.parallelStream().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(), pool); // violation: IoCallInLoop
+        () -> ids.parallelStream().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(), pool);
   }
 
   public List<Integer> resources(List<String> names, ClassLoader loader) {
