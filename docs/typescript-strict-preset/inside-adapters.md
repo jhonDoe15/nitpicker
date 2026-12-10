@@ -9,12 +9,24 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   an array, as in `new AggregateError([error, closeError], message)`, or through a
   `const cause = error`), whether or not it mentions the caught value (`throw new AppError('range')` and
   `new AppError(String(error))` are both reported).
-- `nitpicker/no-silent-catch`: a `catch` must hand the failure on. It passes when it uses the
-  caught value (rethrow an `Error` subclass with `{ cause: error }`, log it, or return it in a
-  result) or when it returns a failure result object (`catch { return { kind: 'malformed-json' } }`).
-  Carry the caught value only where something reads it; a field added just so the binding is read
-  is slop. A `catch` that falls through, or returns a non-object such as `undefined` or `[]`, is
-  reported. A deliberately dropped error needs an exception in the config file.
+- `nitpicker/no-silent-catch`: a `catch` must handle the failure, and logging it is not handling it.
+  A log call is `console.*` or `.trace|debug|info|warn|error|fatal|log(...)` on a receiver whose last
+  name contains `log` (`logger`, `this.logger`, `req.log`, `appLogger`); `subscriber.error(error)` and
+  `controller.error(error)` are not logs. It passes when its body (nested functions and classes aside)
+  throws; returns a non-empty object (`catch { return { kind: 'malformed-json' } }`), a `new` value
+  (`new Response('x', { status: 500 })`) or a call named `err`, `error`, `fail*`, `failure`, `left` or
+  `reject*` (`return err('bad')`); records the failure by assigning or updating a variable or member
+  declared outside the `catch` (`ok = false`, `failed++`, `process.exitCode = 1`); passes a
+  `new <Something>Error(...)` to a call that is not a log (`cb(new Error('x'))`); uses the caught value
+  somewhere other than a log call or a `void error` statement, such as returning it, storing it,
+  testing `error.code` or passing it to `next(error)`, or using its text where it is stored, pushed,
+  passed on, returned or sent (`String(error)`, a template literal, `error.message`; only a formatted
+  value that ends in a log call or is dropped is not a use); or answers with an error response
+  (`.status(`, `.sendStatus(`, `.setFailed(`, `.setStatus(`, `.setStatusCode(`, `.serverError(`,
+  `ctx.throw(`, `reply.code(<number>)`, `process.exit(`, `reject(`). A `catch` that is empty, only
+  logs, only voids or formats the value for a log, or falls through or returns `undefined`, `[]` or
+  `{}` is reported. Carry the caught value only where something reads it; a field added just so the
+  binding is read is slop. A deliberately dropped error needs an exception in the config file.
 - `nitpicker/no-dev-dependency-in-production` (all production code): a value import (`import`,
   `export ... from`, `import()`, `require`) of a package that package.json lists only under
   `devDependencies` is reported. Move the package to `dependencies` (zod included). Type-only imports

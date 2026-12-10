@@ -1,0 +1,94 @@
+use super::shapes::{in_catch_scope, last_name, log_level, property_name, unwrap};
+use crate::typescript::rules::support::view::{Node, Value};
+use regex::Regex;
+use std::sync::LazyLock;
+
+const RESPONSE_METHODS: [&str; 8] = ["status", "sendStatus", "setFailed", "setStatus", "setStatusCode", "serverError", "throw", "reject"];
+static FAILURE_RESULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:err|error|fail\w*|failure|left|reject\w*)$").unwrap());
+
+pub fn is_error_response(call: Node) -> bool {
+    let Some(callee) = call.node("callee") else { return false };
+    if callee.is("Identifier") {
+        return callee.name().as_deref() == Some("reject");
+    }
+    if !callee.is("MemberExpression") {
+        return false;
+    }
+    let name = property_name(callee).unwrap_or_default();
+    let numeric_first = call.nodes("arguments").first().is_some_and(|first| first.is("Literal") && matches!(first.get("value"), Value::Number(_)));
+    RESPONSE_METHODS.contains(&name.as_str()) || (callee.node("object").and_then(last_name).as_deref() == Some("process") && name == "exit") || (name == "code" && numeric_first)
+}
+
+pub fn passes_new_error(call: Node) -> bool {
+    log_level(call).is_none()
+        && call.nodes("arguments").into_iter().any(|argument| {
+            let value = unwrap(argument);
+            value.is("NewExpression") && value.node("callee").and_then(last_name).is_some_and(|name| name.ends_with("Error"))
+        })
+}
+
+pub fn is_failure_return(statement: Node) -> bool {
+    let Some(value) = statement.node("argument").map(unwrap) else { return false };
+    match value.kind() {
+        "CallExpression" => value.node("callee").and_then(last_name).is_some_and(|name| FAILURE_RESULT.is_match(&name)),
+        "NewExpression" => true,
+        "ObjectExpression" => !value.nodes("properties").is_empty(),
+        _ => false,
+    }
+}
+
+pub fn pattern_names(pattern: Option<Node>) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut pending: Vec<Node> = pattern.into_iter().collect();
+    while let Some(node) = pending.pop() {
+        match node.kind() {
+            "Identifier" => names.extend(node.name().map(|name| name.to_string())),
+            "ObjectPattern" => pending.extend(node.nodes("properties").into_iter().map(|item| if item.is("Property") { item.node("value").unwrap_or(item) } else { item })),
+            "ArrayPattern" => pending.extend(node.list("elements").into_iter().flatten()),
+            "AssignmentPattern" => pending.extend(node.node("left")),
+            "RestElement" => pending.extend(node.node("argument")),
+            _ => {}
+        }
+    }
+    names
+}
+
+fn assigned_root(assignment: Node) -> Option<Node> {
+    let target = unwrap(assignment.node(if assignment.is("UpdateExpression") { "argument" } else { "left" })?);
+    if !(target.is("Identifier") || target.is("MemberExpression")) {
+        return None;
+    }
+    let mut root = target;
+    while root.is("MemberExpression") {
+        root = unwrap(root.node("object")?);
+    }
+    Some(root)
+}
+
+fn records_outside(assignment: Node, declared: &[String]) -> bool {
+    assigned_root(assignment).is_some_and(|root| !(root.is("Identifier") && root.name().is_some_and(|name| declared.iter().any(|known| known.as_str() == name))))
+}
+
+fn declared_names(handler: Node) -> Vec<String> {
+    let mut names = pattern_names(handler.node("param"));
+    for node in handler.descendants() {
+        match node.kind() {
+            "VariableDeclarator" => names.extend(pattern_names(node.node("id"))),
+            "FunctionDeclaration" | "ClassDeclaration" => names.extend(pattern_names(node.node("id"))),
+            _ => {}
+        }
+    }
+    names
+}
+
+pub fn handles_in_body(handler: Node) -> bool {
+    let scoped: Vec<Node> = handler.subtree().filter(|node| in_catch_scope(*node, handler)).collect();
+    let declared = declared_names(handler);
+    scoped.into_iter().any(|node| match node.kind() {
+        "ThrowStatement" => true,
+        "ReturnStatement" => is_failure_return(node),
+        "CallExpression" => is_error_response(node) || passes_new_error(node),
+        "AssignmentExpression" | "UpdateExpression" => records_outside(node, &declared),
+        _ => false,
+    })
+}

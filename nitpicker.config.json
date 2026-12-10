@@ -82,6 +82,20 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "languages/java/adapters/kotlin/detekt/detekt-lists.mts",
+        "languages/java/maven/security/spotbugs-engine-plan.mts",
+        "languages/typescript/adapters/dependency-graph/local-packages.mts",
+        "languages/typescript/adapters/quality-areas/knip/package-entries.mts",
+        "languages/typescript/preset/dependency-versions/detected-version.mts",
+        "languages/typescript/preset/dependency-versions/lockfile-versions.mts",
+        "languages/typescript/preset/eslint-config/scope-support.mts",
+        "languages/typescript/preset/unused-api/workspace/packages.mts"
+      ],
+      "reason": "Each catch reads a file of the analysed project (a manifest, a lockfile, a source file or a tool config) that may be absent or malformed, and a file that cannot be read is the same as no file: the read returns its empty default and the tool that owns the file reports the real problem."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."

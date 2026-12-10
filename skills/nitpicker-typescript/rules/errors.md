@@ -9,6 +9,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   rethrows an `Error` subclass with `{ cause: error }`, which a test asserts. Keep the `try` around
   the call that throws:
   `try { return schema.safeParse(JSON.parse(text)); } catch { return { kind: 'malformed-json' }; }`.
+- Logging a caught error is not handling it: a `catch` that only logs, voids or formats the error, or returns a default, is
+  reported (`nitpicker/no-silent-catch`). Throw, return a failure result, answer with an error response, or record the failure (`ok = false`,
+  `failed++`, `String(error)` stored, sent or returned). Only `console` and `logger`-style receivers (`logger`, `req.log`) count as logs.
 - With no caught error, throw `new XError(message)` without `cause`.
 - A NestJS exception a handler can throw maps to a status: extend `HttpException` or a subclass
   (`class OrderNotFound extends NotFoundException {}`), or catch it in a filter registered through

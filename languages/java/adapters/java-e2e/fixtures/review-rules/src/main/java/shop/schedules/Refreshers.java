@@ -51,14 +51,14 @@ public class Refreshers {
         scheduler.scheduleAtFixedRate(() -> {
             try {
                 jdbc.update("delete from sessions");
-            } catch (RuntimeException e) {
+            } catch (RuntimeException e) { // violation: CatchOnlyLogsOrReturnsDefault
                 ticks.set(-1);
             }
         }, 0, 30, TimeUnit.SECONDS);
         scheduler.scheduleWithFixedDelay(() -> {
             try {
                 repository.deleteAll();
-            } catch (Exception e) {
+            } catch (Exception e) { // violation: CatchOnlyLogsOrReturnsDefault
                 ticks.set(-1);
             }
         }, 0, 1, TimeUnit.MINUTES);
@@ -95,7 +95,7 @@ public class Refreshers {
     private void purgeGuarded() {
         try {
             repository.deleteAll();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException e) { // violation: CatchOnlyLogsOrReturnsDefault
             ticks.set(-1);
         }
     }
@@ -112,7 +112,7 @@ public class Refreshers {
             public void run() {
                 try {
                     entityManager.flush();
-                } catch (RuntimeException e) {
+                } catch (RuntimeException e) { // violation: CatchOnlyLogsOrReturnsDefault
                     ticks.set(-1);
                 }
             }

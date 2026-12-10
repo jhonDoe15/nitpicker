@@ -149,6 +149,7 @@ export const PLUGIN_RULE_FILES = [
   ...CONVENTION_POLICY_FILES,
   'languages/typescript/conventions/measures/typescript-syntax.mjs',
   'languages/typescript/preset/eslint-plugin/rules/errors/no-silent-catch.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/catch-handling/catch-shapes.mjs',
   'languages/typescript/preset/eslint-plugin/rules/modules/report-module-load-effects.mjs',
   'languages/typescript/preset/eslint-plugin/rules/modules/entry/main-guard.mjs',
   'languages/typescript/preset/eslint-plugin/rules/errors/structured-catch-logging.mjs',
