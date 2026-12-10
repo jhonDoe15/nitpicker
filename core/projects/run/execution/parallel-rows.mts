@@ -11,7 +11,8 @@ import { startTypedServer } from '../../../../shared/engine/typed-server/typed-s
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
-import { type Finished, type Launch, launchProject, type ProjectJob } from './launch.mts';
+import type { Finished, Launch, ProjectJob } from './launch.mts';
+import { startWorkerPool, type WorkerPool } from './workers/worker-pool.mts';
 import {
   clearReports,
   failedOutcome,
@@ -128,14 +129,14 @@ type Pool = {
   readonly acquire: (row: ProjectRow) => Promise<() => void>;
   readonly ordered: InOrder;
   readonly resultsRoot: string;
-  readonly environment: NodeJS.ProcessEnv;
+  readonly workers: WorkerPool;
 };
 
 async function launchPooled(pool: Pool, row: ProjectRow, launch: Launch): Promise<Finished> {
   const release = await pool.acquire(row);
   try {
-    launch.progress.write(`nitpicker: [${launch.label}] started\n`);
-    return await launchProject(launch);
+    pool.context.cli.progress.write(`nitpicker: [${launch.label}] started\n`);
+    return await pool.workers.run(launch);
   } finally {
     release();
   }
@@ -156,9 +157,6 @@ async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<Pr
   const finished = await launchPooled(pool, row, {
     label: row.project.path,
     job: jobOf(context, run, path.join(pool.resultsRoot, `${String(index)}.json`)),
-    workerScript: context.cli.projectWorker ?? WORKER_SCRIPT,
-    environment: pool.environment,
-    progress: context.cli.progress,
   });
   const outcome = outcomeOfFinished(row, run, finished);
   ordered(index, () => {
@@ -181,12 +179,16 @@ async function runRowsInParallel(
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
-    environment: {
-      ...colorEnvironment(context.cli),
-      ...broker.environment,
-      ...typedServer.environment,
-      ...importScansEnvironment(resultsRoot),
-    },
+    workers: startWorkerPool({
+      workerScript: context.cli.projectWorker ?? WORKER_SCRIPT,
+      environment: {
+        ...colorEnvironment(context.cli),
+        ...broker.environment,
+        ...typedServer.environment,
+        ...importScansEnvironment(resultsRoot),
+      },
+      progress: context.cli.progress,
+    }),
   };
   try {
     const settled = await Promise.allSettled(rows.map((row, index) => runInPool(row, index, pool)));
@@ -196,6 +198,7 @@ async function runRowsInParallel(
     }
     return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   } finally {
+    await pool.workers.close();
     await typedServer.close();
     await broker.close();
     await rm(resultsRoot, { recursive: true, force: true });

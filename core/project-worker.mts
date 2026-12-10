@@ -1,3 +1,3 @@
-import { workOnJob } from './project-job.mts';
+import { workOnJobs } from './project-job.mts';
 
-await workOnJob();
+await workOnJobs({ input: process.stdin, stdout: process.stdout, stderr: process.stderr });

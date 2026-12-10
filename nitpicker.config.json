@@ -46,6 +46,7 @@
       "core/reference/engine/engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
+      "core/projects/run/execution/workers/test-support/echo-worker.mts",
       "languages/typescript/preset/head-policy/test-support/import-modules.mts",
       "languages/typescript/preset/head-policy/test-support/policy-fingerprint.mts",
       "languages/java/adapters/java-runner.mts",
