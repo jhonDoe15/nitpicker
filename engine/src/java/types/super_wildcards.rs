@@ -326,7 +326,7 @@ fn lower_keeps_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
 /// 4. Otherwise the parameter needs exactly one bound B, a class type.
 /// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a class
 ///    around it). When B has type arguments, a bound of B's own class must hold no wildcard and no other variable, and
-///    belong to a variable of a named class, not of the method.
+///    belong to a variable of a named class, not of the method, and not be the raw class.
 /// 6. L a class type: safe when it is not B's class and inherits it.
 /// 7. Anything else is unsafe.
 pub(super) fn site_is_safe(site: &Site, classes: &impl Classes) -> bool {
@@ -364,7 +364,8 @@ fn local_owner(owner: &str) -> bool {
 /// L with the bound as G declares it, G's own type variables unreplaced, and no type a source file can write or infer
 /// holds those variables. So a type that a class's variable bounded by `bound`'s class takes is a supertype of that
 /// bound only through a wildcard argument of its own bound. A method's variable can also take the raw class, through a
-/// raw argument of an unchecked call (`take(null, rawEnum)` for `<E extends Enum<E>>`). A type below a subclass of
+/// raw argument of an unchecked call (`take(null, rawEnum)` for `<E extends Enum<E>>`), and a variable bounded by the
+/// raw class takes it as written (`K<Enum>` for `K<C extends Enum>`). A type below a subclass of
 /// `bound`'s class, raw or not, or a class type below it, is never one.
 fn lower_keeps_generic_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
     if let Some(variable) = site.lower.strip_prefix('T').and_then(|rest| rest.strip_suffix(';')) {
@@ -372,7 +373,8 @@ fn lower_keeps_generic_bound(site: &Site, bound: &str, classes: &impl Classes) -
         let Some(erased) = single_class_bound(&own) else { return false };
         if erased == bound {
             let of_method = site.method.iter().any(|parameter| parameter.name == variable);
-            return !of_method && !local_owner(&site.owner) && only_names(&own.bounds[0], variable);
+            let raw = !own.bounds[0].contains('<');
+            return !of_method && !raw && !local_owner(&site.owner) && only_names(&own.bounds[0], variable);
         }
         return classes.inherits(&erased, bound);
     }
@@ -740,6 +742,7 @@ mod tests {
             site_is_safe(&of_class("p/Owner"), &world)
         };
         assert!(class_bound("Lp/Base<Ljava/lang/String;>;"), "same class, plain argument");
+        assert!(!class_bound("Lp/Base;"), "the raw class");
         assert!(!class_bound("Lp/Base<*>;"), "same class with a wildcard");
         assert!(!class_bound("Lp/Base<+TC;>;"), "same class with a bounded wildcard");
         assert!(!class_bound("Lp/Base<TS;>;"), "same class naming another variable");
