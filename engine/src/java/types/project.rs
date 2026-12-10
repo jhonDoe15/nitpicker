@@ -136,6 +136,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let started = std::time::Instant::now();
     let mut index = TypeIndex::default();
     index.lombok = options.lombok;
+    index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
     index.android_compatible = options.android_compatible;
     index.test_only = options.test_only;
     index.source_level = release.or(options.source).unwrap_or_else(jdk_major);

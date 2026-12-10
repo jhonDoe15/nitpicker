@@ -287,12 +287,12 @@ describe('spotbugsOnEngine', () => {
   });
 
   const KEPT = 'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ';
-  const OUTSIDE = ' outside the versions compared with Error Prone (1.18.38 to 1.18.48)\n';
+  const OUTSIDE = ' outside the versions compared with Error Prone (1.18.30 to 1.18.48)\n';
   const ON_PROCESSORS = 'it runs annotation processors and the';
 
   it.each([
-    ['1.18.36', {}, `it runs Lombok 1.18.36,${OUTSIDE}`],
-    ['1.18.32', {}, `it runs Lombok 1.18.32,${OUTSIDE}`],
+    ['1.18.28', {}, `it runs Lombok 1.18.28,${OUTSIDE}`],
+    ['1.18.32', {}, 'it runs Lombok under a lombok.config that does not mark what Lombok writes\n'],
     ['1.18.50', {}, `it runs Lombok 1.18.50,${OUTSIDE}`],
     [undefined, {}, 'it runs annotation processors that may rewrite classes\n'],
     [
