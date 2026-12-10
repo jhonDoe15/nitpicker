@@ -5,10 +5,12 @@
 // With `options`, a JSON object from rule name to its options array, those rules run with those options.
 // With NITPICKER_PARITY_FIXES=1, each row also carries the fix and suggestions ESLint gives, in the cells the engine
 // writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`.
+// With NITPICKER_PARITY_GLOBALS, a comma-separated list of `globals` package sets, those globals are configured.
 // Each line of the list is the path to read, a tab, and the path to report.
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
+import globals from 'globals';
 import testingLibrary from 'eslint-plugin-testing-library';
 
 const ruleNames = [
@@ -52,6 +54,12 @@ const enabled =
   own === undefined
     ? ruleNames.map((name) => `testing-library/${name}`)
     : ownNames.map((name) => `nitpicker/${name}`);
+const configuredGlobals = Object.assign(
+  {},
+  ...(process.env['NITPICKER_PARITY_GLOBALS']?.split(',') ?? []).map(
+    (name) => globals[name as keyof typeof globals],
+  ),
+);
 const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
 const editCell = (edit: Linter.LintMessage['fix']) =>
   edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];
@@ -85,6 +93,7 @@ for (const [file = '', display = file] of files) {
         languageOptions: {
           parser,
           sourceType: 'module',
+          globals: configuredGlobals,
           parserOptions: { ecmaFeatures: { jsx: true } },
         },
         linterOptions: { noInlineConfig: true },
