@@ -2997,6 +2997,20 @@ labs (`no_side_effect` and the lab notes):
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
+### Format strings
+
+One pattern, labs in `tests/fixtures/spotbugs/format_newline`.
+
+VA_FORMAT_STRING_USES_NEWLINE (`src/java/spotbugs/formats/`), level `note`, priority 2: a call of
+`String.format`, `String.formatted`, `printf` or `format` of `PrintStream`, `PrintWriter` or `Formatter`, made on
+that class (not a subclass, not `Console`), whose format string has a `\n`. The format string must be known: a
+constant, `intern()` or `toString()` of one, a local with the same value on every path, or a field every store of
+the run gives the same constant (not public or volatile; an instance field without an initializer needs every
+constructor to set it). The arguments must be made in the call (varargs, `new Object[]{…}` or `new Object[n]` with
+a constant `n`). A format call inside the arguments hides the outer one. One finding per method, called method,
+format string and line; the line is that of the call's `(`. SpotBugs reports no other FormatStringChecker pattern:
+its release leaves out the library that checks format strings, so FormatStringChecker no longer runs on SpotBugs.
+
 ### URLs in maps and sets
 
 URLProblems' two patterns of #2532 (`src/java/spotbugs/dumb/urls.rs`), labs in
