@@ -253,6 +253,17 @@ impl<'a, 's> Scopes<'a, 's> {
         self.variable_named(identifier).or_else(|| self.variable_by_name(&identifier.name()?, identifier.start()))
     }
 
+    /// Whether the binding comes from an import, `import type` included.
+    pub fn is_import(&self, symbol: SymbolId) -> bool {
+        self.semantic.scoping().symbol_flags(symbol).is_import()
+    }
+
+    /// Whether the binding is declared at the top level of the file.
+    pub fn is_top_level(&self, symbol: SymbolId) -> bool {
+        let scoping = self.semantic.scoping();
+        scoping.symbol_scope_id(symbol) == scoping.root_scope_id()
+    }
+
     pub fn name(&self, symbol: SymbolId) -> &str {
         self.semantic.scoping().symbol_name(symbol)
     }

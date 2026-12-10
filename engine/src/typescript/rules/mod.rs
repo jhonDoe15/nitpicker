@@ -29,6 +29,8 @@ mod entity_versions;
 mod errors;
 mod falsy_errors;
 mod escaping;
+mod eslint_core;
+mod esquery;
 mod events;
 mod existence;
 mod fan_out;
@@ -169,6 +171,8 @@ pub struct Context<'a, 's> {
     display: &'s str,
     scope: std::cell::OnceCell<testing_library::scope::Scope>,
     pub(crate) findings: Vec<Reported>,
+    /// Why a rule left the whole file to ESLint, which then lints it with every rule.
+    refused: Option<String>,
 }
 
 /// A finding, where its range ends when the rule reports a range and not a point, and the policy questions the
@@ -197,6 +201,11 @@ impl<'a> Context<'a, '_> {
 
     pub fn display(&self) -> &str {
         self.display
+    }
+
+    /// Leaves the file to ESLint, as a file the engine does not parse is, when a rule cannot answer for it.
+    pub fn leave_to_javascript(&mut self, reason: &str) {
+        self.refused.get_or_insert_with(|| reason.to_string());
     }
 
     /// Whether the preset counts this file as a React test, and the module it takes its testing utilities from.
@@ -232,7 +241,7 @@ impl<'a> Context<'a, '_> {
 
     /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
     pub fn report_before_first_line(&mut self, rule: &str, message: String) {
-        let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
+        let rule = reported_name(rule);
         let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None };
         self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
@@ -261,10 +270,19 @@ impl<'a> Context<'a, '_> {
 
     fn report_offering(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, conditions: Vec<(String, String)>, fixes: &support::fixes::Fixes) {
         let (line, column) = self.place(start);
-        let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
+        let rule = reported_name(rule);
         let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
         let offered = support::fixes::offer(self.file.text, &self.file.lines, fixes);
         self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
+    }
+}
+
+/// The rule name a finding carries: ESLint's own rules by their ESLint names, plugin rules with their prefix.
+fn reported_name(rule: &str) -> String {
+    match rule.strip_prefix("eslint/") {
+        Some(core) => core.to_string(),
+        None if rule.contains('/') => rule.to_string(),
+        None => format!("nitpicker/{rule}"),
     }
 }
 
@@ -465,7 +483,7 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied())
 }
 
 pub struct Selection {
@@ -489,7 +507,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/") || name.starts_with("eslint/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 
@@ -555,12 +573,15 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
-    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };
+    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new(), refused: None };
     for rule in rules {
         rule(&mut context);
     }
     if custom {
         crate::custom::typescript::run(&mut context);
+    }
+    if let Some(reason) = context.refused.take() {
+        return Some(unparsed(display, "!parse", &reason));
     }
     if let Some(unread) = crate::typescript::resolve::take_unread() {
         return Some(unparsed(display, "!parse", &format!("an imported file does not parse: {unread}")));

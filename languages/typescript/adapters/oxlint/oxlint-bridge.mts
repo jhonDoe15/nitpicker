@@ -1,7 +1,9 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ESLint } from 'eslint';
+import { ESLint, type Rule } from 'eslint';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { ENGINE_CORE_RULES } from '../../preset/eslint-plugin/engine/engine-requests.mts';
+import { replayedByEngine } from '../../preset/eslint-plugin/replay/engine-replay.mts';
 
 type BridgeRequest = {
   readonly namespace: string;
@@ -34,8 +36,16 @@ function coreRules(ruleNames: readonly string[]): Record<string, unknown> {
     '@',
   );
   return Object.fromEntries(
-    ruleNames.map((name) => [name, fieldOf(fieldOf(rules, 'rules'), name)]),
+    ruleNames.map((name) => [name, replayedCore(name, fieldOf(fieldOf(rules, 'rules'), name))]),
   );
+}
+
+function replayedCore(name: string, rule: unknown): unknown {
+  return ENGINE_CORE_RULES.has(name) && isRuleModule(rule) ? replayedByEngine(name, rule) : rule;
+}
+
+function isRuleModule(rule: unknown): rule is Rule.RuleModule {
+  return typeof fieldOf(rule, 'create') === 'function';
 }
 
 async function pluginRules(namespace: string): Promise<unknown> {
