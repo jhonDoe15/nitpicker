@@ -278,6 +278,28 @@ el.parentElement`, `parentNode`, `parent`, `parentPath`, `getParent()`), when th
   `Map` by the level (`cache.get(el)`), a search on another value and a search in a function the loop
   only creates are not reported. Allowed forms: `el.closest(selector)` for elements, a test of the
   level's kind before the search, or an answer kept per level.
+- `nitpicker/no-recursive-walk-per-visited-node`: work a tree walk repeats at every node, in all
+  production code (not in tests). A function runs for every node when it recurses into a child of its
+  first parameter (it calls itself with `node.left`, `node.children[0]`, an element of a `for...of`
+  over the node or a callback parameter of a call on it, or passes itself to `forEach`,
+  `forEachChild`, `visitEachChild`, `visitNodes`, `map`, `walk` or `traverse` on the node), when it is
+  a node handler of an ESLint `create(context)` visitor or of the object given to `traverse`, `walk`,
+  `simple`, `ancestor`, `full`, `fullAncestor` or `recursive`, or when it is a `visit`, `enter`,
+  `exit`, `preVisit`, `postVisit`, `endVisit` or `leave` method (alone or followed by a capital
+  letter, not a getter or setter) of a class that extends or implements a `*Visitor`, `*Scanner`,
+  `*Walker`, `*BaseListener` or `*TreeListener`. The rule reports the call that passes the node (or
+  `path.node`, also under `as` or `!`) to a function of the file that recurses into its children the
+  same way (or through `this` to such a method of the same class), unless the function reads its
+  node's parent (it acts only at the outermost node) or the function or the helper calls a `get` or
+  `has` member with an argument (it keeps answers). It also reports a `while` or `for` loop that
+  climbs from the node to the root (`at = at.parent`, `parentNode`, `parentElement`, `parentPath`,
+  `getParent()`), tested only with the climbing name (`while (at)`, `at !== undefined`,
+  `at !== null`, `at != null`), with no `break`, `return` or `throw` under its body. Neither is
+  reported in a function that returns `false` or calls `skip()` (it does not descend), or when the
+  helper's name is declared twice in the file. Every level then repeats the work of the levels below
+  or above it, and the cost grows with the square of the depth: one long `a + b + c + ...` chain can
+  take minutes. Allowed forms: act only at the outermost node, keep the answer per node, or pass what
+  the walk already knows (the depth, the enclosing node) down to the children.
 - `nitpicker/no-repeated-call`: the same call made twice where one result would do, in all
   production code (not in tests). It reports a call whose result is tested and then made again to
   use it: the last operand of the left side of `&&`, `||` or `??`, the test of `?:` or of an `if`,
