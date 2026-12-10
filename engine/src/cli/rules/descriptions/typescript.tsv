@@ -50,6 +50,7 @@ no-copied-constant	eslint/nitpicker/no-copied-constant	Disallow a literal in a t
 no-copy-pasted-tests	eslint/nitpicker/no-copy-pasted-tests	Require one table of cases instead of copies of a test.
 no-costly-collection-form	eslint/nitpicker/no-costly-collection-form	Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, and a sort to take one end.
 no-dataloader-batch-mismatch	eslint/nitpicker/no-dataloader-batch-mismatch	Require a DataLoader batch function to return one entry per key, in key order.
+no-decided-condition	eslint/nitpicker/no-decided-condition	Disallow conditions that earlier guards in the same function already decide.
 no-default-export	eslint/nitpicker/no-default-export	Disallow default exports outside config files.
 no-depth-only-worklist	eslint/nitpicker/no-depth-only-worklist	Disallow a worklist loop bounded only by a depth limit, with no set of visited items.
 no-dev-dependency-in-production	eslint/nitpicker/no-dev-dependency-in-production	Production code imports only packages listed in dependencies.

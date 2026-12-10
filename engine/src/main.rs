@@ -4,7 +4,6 @@ mod engine;
 mod java;
 mod near;
 mod rust;
-#[cfg_attr(not(test), allow(dead_code))]
 mod solver;
 mod typescript;
 
