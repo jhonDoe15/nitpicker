@@ -3,6 +3,7 @@
 //! serialized). How likely a field's type is to be serializable depends on the classes the whole run knows, so
 //! SE_BAD_FIELD findings wait for `settle`.
 use crate::engine::source::Up;
+pub mod deserialization;
 mod settle;
 
 use super::classes::Shape;

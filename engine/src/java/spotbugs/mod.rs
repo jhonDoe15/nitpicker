@@ -319,6 +319,9 @@ impl FileRule for SpotBugs {
         values::values(&context, &declared);
         nulls::null_dereference(&context, &declared);
         taint::injections(&context, &declared, &self.taint);
+        serial::deserialization::deserialization(&context, &declared);
+        taint::redos(&context);
+        xml::saml::saml(&context);
         taint::hashes(&context, &declared);
         floats::floats(&context, &declared, &self.floats);
         crypto::crypto(&context, &declared, &self.crypto);

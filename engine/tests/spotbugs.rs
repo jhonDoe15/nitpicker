@@ -69,7 +69,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 259);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 264);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -163,7 +163,7 @@ fn argued(rule: &str) -> bool {
 
 /// FindSecBugs reports a sink at priority 1 for a tainted value and 2 for an unknown one:
 /// `tests/expected/spotbugs-taint.json` holds file, line and priority of each path, SQL, command and LDAP injection,
-/// redirect and outgoing-request finding it made on the compiled `taint_*` fixtures.
+/// redirect, outgoing-request, servlet XSS and response-splitting finding it made on the compiled `taint_*` fixtures.
 const INJECTIONS: &[&str] = &[
     "PATH_TRAVERSAL_IN",
     "PATH_TRAVERSAL_OUT",
@@ -176,6 +176,8 @@ const INJECTIONS: &[&str] = &[
     "SCALA_COMMAND_INJECTION",
     "UNVALIDATED_REDIRECT",
     "URLCONNECTION_SSRF_FD",
+    "XSS_SERVLET",
+    "HTTP_RESPONSE_SPLITTING",
 ];
 
 #[test]

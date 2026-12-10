@@ -82,9 +82,9 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             let Some(name) = name else { continue };
             let marked = crate::java::helpers::annotation_names(context.file, parameter).iter().any(|name| SOURCES.contains(&name.rsplit('.').next().unwrap_or(name)));
             let level = if marked { Level::Tainted } else { start };
-            listed.push((context.text(name).to_string(), Value { level, params: 1 << listed.len().min(62) }));
+            listed.push((context.text(name).to_string(), Value { level, params: 1 << listed.len().min(62), tags: 0 }));
         }
-        let this = Value { level: if mode == Mode::Summary { Level::Safe } else { Level::Unknown }, params: THIS };
+        let this = Value { level: if mode == Mode::Summary { Level::Safe } else { Level::Unknown }, params: THIS, tags: 0 };
         Flow { shared, own, mode, cfg, values: HashMap::new(), this, parameters: listed, returned: Value::SAFE, mutated: Vec::new(), stores: Vec::new(), sites: Vec::new() }
     }
 

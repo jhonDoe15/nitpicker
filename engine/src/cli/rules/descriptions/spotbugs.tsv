@@ -100,6 +100,7 @@ HE_EQUALS_USE_HASHCODE	spotbugs/HE_EQUALS_USE_HASHCODE	Class defines equals and 
 HE_INHERITS_EQUALS_USE_HASHCODE	spotbugs/HE_INHERITS_EQUALS_USE_HASHCODE	Class inherits equals and uses object hashcode
 HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
 HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
+HTTP_RESPONSE_SPLITTING	own	A response header or cookie set from a value the code does not control, which can carry line breaks.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
 ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
 ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	spotbugs/ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	Integral value cast to double and then passed to math ceil
@@ -165,6 +166,7 @@ NP_SYNC_AND_NULL_CHECK_FIELD	spotbugs/NP_SYNC_AND_NULL_CHECK_FIELD	Synchronize a
 NS_DANGEROUS_NON_SHORT_CIRCUIT	spotbugs/NS_DANGEROUS_NON_SHORT_CIRCUIT	Potentially dangerous use of non short circuit logic
 NS_NON_SHORT_CIRCUIT	spotbugs/NS_NON_SHORT_CIRCUIT	Questionable use of non short circuit logic
 NULL_CIPHER	own	javax.crypto.NullCipher, which leaves the data unencrypted.
+OBJECT_DESERIALIZATION	own	Objects read back with Java deserialization, which can run code chosen by whoever wrote the stream.
 ODR_OPEN_DATABASE_RESOURCE	spotbugs/ODR_OPEN_DATABASE_RESOURCE	Method may fail to close database resource
 ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	spotbugs/ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	Method may fail to close database resource on exception
 OS_OPEN_STREAM	spotbugs/OS_OPEN_STREAM	Method may fail to close stream
@@ -184,6 +186,7 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_W
 RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
+REDOS	own	A regular expression with nested repetition that can take exponential time on some inputs.
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
@@ -195,6 +198,7 @@ RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed ra
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
 RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
 RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
+SAML_IGNORE_COMMENTS	own	A SAML parser pool told to keep XML comments, which can let a signed assertion be read differently.
 SA_FIELD_DOUBLE_ASSIGNMENT	spotbugs/SA_FIELD_DOUBLE_ASSIGNMENT	Double assignment of field
 SA_FIELD_SELF_ASSIGNMENT	spotbugs/SA_FIELD_SELF_ASSIGNMENT	Self assignment of field
 SA_FIELD_SELF_COMPARISON	spotbugs/SA_FIELD_SELF_COMPARISON	Self comparison of field with itself
@@ -264,6 +268,7 @@ WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
 WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
+XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.
 XXE_SAXPARSER	own	A SAXParser that resolves external entities.
