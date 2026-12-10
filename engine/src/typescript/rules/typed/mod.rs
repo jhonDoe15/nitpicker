@@ -38,6 +38,7 @@ use super::forwarding;
 use super::handlers;
 use super::io_loops;
 use super::jobs;
+use super::json_values;
 use super::lazy_relations;
 use super::collection_joins;
 use super::lookup_keys;
@@ -57,6 +58,9 @@ use super::test_assertions;
 use super::time_zones;
 use super::record_scope;
 use super::rendering;
+use super::presence_truthiness;
+use super::resolvers;
+use super::service_locator;
 use super::truthiness;
 use super::union_members;
 use super::unknown_types;
@@ -92,9 +96,13 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-lookup-as-presence", presence_rules::no_lookup_as_presence::check),
     ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
+    ("no-query-per-parent", resolvers::no_query_per_parent::check),
+    ("no-service-locator", service_locator::check),
+    ("no-presence-truthiness", presence_truthiness::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
     ("no-io-in-loop", io_loops::no_io_in_loop::no_io_in_loop),
+    ("no-lossy-json-stringify", json_values::no_lossy_json_stringify::check),
     ("no-lookup-per-element", lookup_rules::no_lookup_per_element::no_lookup_per_element),
     ("no-lazy-relation-in-loop", lazy_relations::no_lazy_relation_in_loop::no_lazy_relation_in_loop),
     ("no-retry-without-idempotency", writes::no_retry_without_idempotency::no_retry_without_idempotency),
