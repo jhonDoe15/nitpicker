@@ -6,7 +6,9 @@ import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { engineReplay } from '../../adapters/oxlint/run/engine-pass.mts';
 import { fixesOnEngine } from '../../preset/eslint-plugin/engine/engine-requests.mts';
-import { fixPlanner } from './fix-plan.mts';
+import { type FixOffer, fixPlanner } from './fix-plan.mts';
+import { selectedRulesOf } from './fix-selection.mts';
+import { isRuleSelected } from '../suggestions/typed/suggestion-views.mts';
 
 export type FixReplay = (
   files: readonly string[],
@@ -28,6 +30,19 @@ const WRAPPER_CONFIG_PATH = fileURLToPath(
 
 const ENGINE_TOOLS: ReplayTools = { configPath: WRAPPER_CONFIG_PATH, replay: engineReplay };
 
+export function fixesInJavaScript(
+  selected: readonly string[],
+): (ruleId: string, offer: FixOffer) => boolean {
+  return (ruleId, offer) => {
+    if (fixesOnEngine(ruleId)) {
+      return false;
+    }
+    return selected.length === 0
+      ? offer === 'code' || isRuleSelected(ruleId, [])
+      : selected.includes(ruleId);
+  };
+}
+
 export function fixReplay(
   projectRoot: string,
   environment: Environment,
@@ -36,7 +51,11 @@ export function fixReplay(
   if (findEngine(environment) === undefined) {
     return () => Promise.resolve(undefined);
   }
-  const plan = fixPlanner({ projectRoot, configPath, onEngine: fixesOnEngine });
+  const plan = fixPlanner({
+    projectRoot,
+    configPath,
+    inJavaScript: fixesInJavaScript(selectedRulesOf(environment)),
+  });
   return async (files, directory) => {
     const engine = await replay({
       plan: await plan(files.map((file) => path.posix.normalize(file))),
