@@ -55,7 +55,12 @@
     "XXE_XMLREADER": "An XMLReader that resolves external entities.",
     "XXE_XMLSTREAMREADER": "An XMLStreamReader that resolves external entities.",
     "XXE_XPATH": "An XPath evaluation over a document parsed with external entities on.",
-    "XXE_XSLT_TRANSFORM_FACTORY": "A TransformerFactory that loads external stylesheets."
+    "XXE_XSLT_TRANSFORM_FACTORY": "A TransformerFactory that loads external stylesheets.",
+    "HTTP_RESPONSE_SPLITTING": "A response header or cookie set from a value the code does not control, which can carry line breaks.",
+    "OBJECT_DESERIALIZATION": "Objects read back with Java deserialization, which can run code chosen by whoever wrote the stream.",
+    "REDOS": "A regular expression with nested repetition that can take exponential time on some inputs.",
+    "SAML_IGNORE_COMMENTS": "A SAML parser pool told to keep XML comments, which can let a signed assertion be read differently.",
+    "XSS_SERVLET": "Servlet output (a response writer, stream or error message) written from a value the code does not control."
   },
   "typescript": {
     "public-contracts": "Methods of exported interfaces that classes implement and no caller reaches through the interface or the class from outside it (needs the compiler's types).",
