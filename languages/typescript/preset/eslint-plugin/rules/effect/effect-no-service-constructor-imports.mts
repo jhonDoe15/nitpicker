@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { EFFECT_DOCS, projectLibraries, whenEffect, type EffectRule } from './effect-project.mts';
+import { EFFECT_DOCS, whenEffect, type EffectRule } from './effect-project.mts';
+import { perPolicyRule } from '../typed/policy-views.mts';
 import { moduleText, providesLayerFor } from './service-modules.mts';
 import type { LibraryChoices } from '../typed/policy-views.mts';
 
@@ -72,4 +73,6 @@ export function effectNoServiceConstructorImportsRule(
   };
 }
 
-export const rule = effectNoServiceConstructorImportsRule(projectLibraries());
+export const rule = perPolicyRule(effectNoServiceConstructorImportsRule(undefined), (policy) =>
+  effectNoServiceConstructorImportsRule(policy.libraries),
+);

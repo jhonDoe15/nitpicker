@@ -22,6 +22,7 @@ import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
+import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
@@ -266,11 +267,30 @@ function testingLibraryRule(name: string, hint: string): Rule.RuleModule {
   };
 }
 
-export const testingLibraryPlugin = {
-  rules: Object.fromEntries(
+const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
+  Object.fromEntries(
     Object.entries(testingLibraryHintsFor(projectRunnerVocabulary())).map(([name, hint]) => [
       name,
       testingLibraryRule(name, hint),
     ]),
+  ),
+);
+
+function currentTestingLibraryRule(name: string): Rule.RuleModule {
+  return {
+    get meta() {
+      return ruleNamed(testingLibraryRules(), name).meta ?? {};
+    },
+    create: (context) => ruleNamed(testingLibraryRules(), name).create(context),
+  };
+}
+
+const TESTING_LIBRARY_RULE_NAMES = Object.keys(
+  testingLibraryHintsFor({ assertVisible: '', assertFocus: '' }),
+);
+
+export const testingLibraryPlugin = {
+  rules: Object.fromEntries(
+    TESTING_LIBRARY_RULE_NAMES.map((name) => [name, currentTestingLibraryRule(name)]),
   ),
 };

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { EFFECT_DOCS, projectLibraries, whenEffect, type EffectRule } from './effect-project.mts';
+import { EFFECT_DOCS, whenEffect, type EffectRule } from './effect-project.mts';
+import { perPolicyRule } from '../typed/policy-views.mts';
 import type { LibraryChoices } from '../typed/policy-views.mts';
 
 type MessageId = 'preferMatch';
@@ -65,4 +66,6 @@ export function effectPreferMatchRule(libraries: LibraryChoices): EffectRule<Mes
   };
 }
 
-export const rule = effectPreferMatchRule(projectLibraries());
+export const rule = perPolicyRule(effectPreferMatchRule(undefined), (policy) =>
+  effectPreferMatchRule(policy.libraries),
+);

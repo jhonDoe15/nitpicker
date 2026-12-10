@@ -8,7 +8,7 @@ const thenChain = 'export function run(task) { return task.then(use); }';
 const defaultExport = 'export default function run() {}';
 
 function messages(code: string, filename: string) {
-  return failureMessagesFor({ config: strictSyntaxConfig, filename, code });
+  return failureMessagesFor({ config: strictSyntaxConfig(), filename, code });
 }
 
 describe('no-restricted-syntax lists are unified across scopes', () => {

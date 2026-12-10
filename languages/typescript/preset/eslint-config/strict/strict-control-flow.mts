@@ -12,12 +12,10 @@ export const loopSelectors = [
   { selector: 'DoWhileStatement', message: loopMessage },
 ];
 
-const testLoopMessage = `for...of is the only loop; iterate the items with for...of, or ${projectRunnerVocabulary().eachCase}.`;
-
-const testLoopSelectors = loopSelectors.map(({ selector }) => ({
-  selector,
-  message: testLoopMessage,
-}));
+function testLoopSelectors(): { selector: string; message: string }[] {
+  const message = `for...of is the only loop; iterate the items with for...of, or ${projectRunnerVocabulary().eachCase}.`;
+  return loopSelectors.map(({ selector }) => ({ selector, message }));
+}
 
 export const forEachSelectors = [
   {
@@ -53,7 +51,9 @@ export const controlFlowSelectors = [
   ...promiseMisuseSelectors,
 ];
 
-export const testControlFlowSelectors = [...testLoopSelectors, ...forEachSelectors];
+export function testControlFlowSelectors(): { selector: string; message: string }[] {
+  return [...testLoopSelectors(), ...forEachSelectors];
+}
 
 export const promiseChainRule: Linter.RulesRecord = {
   'nitpicker/no-promise-chain': ['error', ...promiseChainSelectors],

@@ -77,7 +77,7 @@ export const publicAlternativeBypassRecipe: ProjectRecipe = {
 };
 
 function featureEntry(project: Project, target: string): string | undefined {
-  const feature = new RegExp(`${layoutFeatures.feature}/`, 'u').exec(target);
+  const feature = new RegExp(`${layoutFeatures().feature}/`, 'u').exec(target);
   const directory =
     feature === null ? undefined : target.slice(0, feature.index + feature[0].length);
   if (directory === undefined) {
@@ -91,8 +91,9 @@ function featureEntry(project: Project, target: string): string | undefined {
 function internalItems(context: FixContext, project: Project): Item[] {
   const layout = layoutOf(context.inputs);
   const root = new RegExp(`(?:^|/)(?:${layout.sourceRoots.map(escapeRegExp).join('|')})/`, 'u');
-  const featureRoot = new RegExp(layoutFeatures.featureRoot, 'u');
-  const internal = new RegExp(`${layoutFeatures.featureRoot}/[^/]+/(?!index${CODE_FILE})`, 'u');
+  const features = layoutFeatures();
+  const featureRoot = new RegExp(features.featureRoot, 'u');
+  const internal = new RegExp(`${features.featureRoot}/[^/]+/(?!index${CODE_FILE})`, 'u');
   return context.files.flatMap(({ path: from }) => {
     const isImporter = root.test(from) && !featureRoot.test(from);
     if (!isImporter || context.inputs?.isExcepted?.(INDEX_ONLY, from)) {

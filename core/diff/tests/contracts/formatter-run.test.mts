@@ -89,7 +89,7 @@ function lint(root: string, files: Files) {
       value: [
         {
           filePath: path.join(root, file),
-          messages: lintFixture({ config: strictSyntaxConfig, filename: file, code }),
+          messages: lintFixture({ config: strictSyntaxConfig(), filename: file, code }),
         },
       ],
       projectRoot: root,

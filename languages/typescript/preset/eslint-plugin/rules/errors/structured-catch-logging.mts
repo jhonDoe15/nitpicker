@@ -4,7 +4,7 @@ import { fixable } from '../../fixes/support/descriptors.mts';
 import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
 import { loggerShapes as untypedLoggerShapes } from '../../../libraries/project-libraries.mts';
 import { contains, type Ranged, type SourceCode } from '../typed/node-views.mts';
-import { readHeadPolicy, type LibraryChoices } from '../typed/policy-views.mts';
+import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'caughtErrorShape' | 'caughtValueShape' | 'caughtEitherShape';
@@ -233,4 +233,6 @@ export function structuredCatchLoggingRule(
   };
 }
 
-export const rule = structuredCatchLoggingRule(readHeadPolicy().libraries);
+export const rule = perPolicyRule(structuredCatchLoggingRule(undefined), (policy) =>
+  structuredCatchLoggingRule(policy.libraries),
+);

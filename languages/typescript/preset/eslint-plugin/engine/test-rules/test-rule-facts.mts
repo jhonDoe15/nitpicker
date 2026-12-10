@@ -10,8 +10,6 @@ import { isOutsideTests } from '../../test-assertions/dropped-callback/declarati
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
 
-const layout = readLayout();
-
 export function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
   return (_filename, options) => {
     const vocabulary = vocabularyOf({ options });
@@ -25,11 +23,11 @@ function optionJson(options: readonly unknown[], name: string): string {
 
 function isIntegrationTest(filename: string): boolean {
   const normalized = filename.replaceAll('\\', '/');
-  return layout.testRoots.some((root) => normalized.includes(`/${root}/integration/`));
+  return readLayout().testRoots.some((root) => normalized.includes(`/${root}/integration/`));
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {
-  return { fixture: String(layout.isTestFixture(filename, 'container-teardown.ts')) };
+  return { fixture: String(readLayout().isTestFixture(filename, 'container-teardown.ts')) };
 }
 
 export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
@@ -67,7 +65,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     {
       facts: (filename, options, project) => ({
         ...runnerWords('waitOnCondition', 'advanceFakeTime')(filename, options, project),
-        fixture: String(layout.isTestFixture(filename)),
+        fixture: String(readLayout().isTestFixture(filename)),
       }),
     },
   ],

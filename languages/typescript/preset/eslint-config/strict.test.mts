@@ -3,7 +3,7 @@ import { failureMessagesFor } from './typed/lint-fixture.mts';
 import { restrictedSyntaxFor, strictSyntaxConfig } from './strict.mts';
 
 function messages(code: string, filename: string = 'src/fixture.ts') {
-  return failureMessagesFor({ config: strictSyntaxConfig, filename, code });
+  return failureMessagesFor({ config: strictSyntaxConfig(), filename, code });
 }
 
 describe('strict escape-hatch rules', () => {

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
-import { readHeadPolicy, type LibraryChoices } from '../typed/policy-views.mts';
+import type { LibraryChoices } from '../typed/policy-views.mts';
 
 type FileContext = { readonly filename: string; readonly cwd: string };
 type Docs = { readonly requiresTypeChecking: boolean };
@@ -14,10 +14,6 @@ const librariesForFile: (
 ) => LibraryChoices | undefined = untypedLibrariesForFile;
 
 const EFFECT = 'effect';
-
-export function projectLibraries(): LibraryChoices | undefined {
-  return readHeadPolicy().libraries;
-}
 
 export function whenEffect(
   context: FileContext,

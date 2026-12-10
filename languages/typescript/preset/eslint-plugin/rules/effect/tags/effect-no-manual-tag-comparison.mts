@@ -1,4 +1,5 @@
-import { EFFECT_DOCS, projectLibraries, whenEffect, type EffectRule } from '../effect-project.mts';
+import { EFFECT_DOCS, whenEffect, type EffectRule } from '../effect-project.mts';
+import { perPolicyRule } from '../../typed/policy-views.mts';
 import type { LibraryChoices } from '../../typed/policy-views.mts';
 import { catchHandlerOf, onTagChecks } from './tag-checks.mts';
 
@@ -29,4 +30,6 @@ export function effectNoManualTagComparisonRule(libraries: LibraryChoices): Effe
   };
 }
 
-export const rule = effectNoManualTagComparisonRule(projectLibraries());
+export const rule = perPolicyRule(effectNoManualTagComparisonRule(undefined), (policy) =>
+  effectNoManualTagComparisonRule(policy.libraries),
+);

@@ -9,8 +9,6 @@ import {
 } from '../../rules/test-runtime/environment/no-unused-dom-environment.mts';
 import type { FactProject } from '../typed/rule-facts.mts';
 
-const layout = readLayout();
-
 type Asked = EnvironmentOptions & {
   readonly cwd?: string;
   readonly specifiers?: readonly string[];
@@ -42,7 +40,7 @@ export function domEnvironmentFacts(
   project: FactProject,
 ): Record<string, string> {
   const config = optionsOf(options);
-  if (!layout.isRunnableTestFile(projectRelative(filename, project.root))) {
+  if (!readLayout().isRunnableTestFile(projectRelative(filename, project.root))) {
     return { runnable: 'false' };
   }
   return {

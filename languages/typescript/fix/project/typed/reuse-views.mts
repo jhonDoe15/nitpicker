@@ -75,7 +75,7 @@ const analyzeEntryPoints: (
   }[];
 } = untypedAnalyzeEntryPoints;
 
-const layoutFeatures: {
+const layoutFeatures: () => {
   readonly featureRoot: string;
   readonly feature: string;
 } = untypedLayoutFeatures;
