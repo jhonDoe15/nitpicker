@@ -166,6 +166,8 @@ describe('facts the engine rules get from the project', () => {
       'cognitive-complexity.max=15',
       'no-magic-numbers.options={}',
       'naming-convention.options=[]',
+      'require-atomic-updates.allowProperties=false',
+      'require-atomic-updates.globals=',
     ]);
   });
 

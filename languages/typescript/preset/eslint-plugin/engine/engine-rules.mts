@@ -26,6 +26,7 @@ import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts
 import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';
 import { LOGIC_ENGINE_RULES } from './logic-rules/logic-engine-rules.mts';
+import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
@@ -288,6 +289,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ...REACT_ENGINE_RULES,
   ...IDIOM_ENGINE_RULES,
   ...LOGIC_ENGINE_RULES,
+  ['require-atomic-updates', ATOMIC_UPDATES],
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';

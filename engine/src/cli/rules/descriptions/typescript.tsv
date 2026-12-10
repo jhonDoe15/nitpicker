@@ -297,6 +297,7 @@ react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-ren
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.
+require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can race with an await or yield because they are based on an outdated value.
 require-client-timeout	eslint/nitpicker/require-client-timeout	Require a timeout on database and AWS SDK clients.
 require-compiler-file-name	eslint/nitpicker/require-compiler-file-name	Require the TypeScript compiler API to be given the real file name of its input.
 require-error-listener	eslint/nitpicker/require-error-listener	Require an 'error' listener on streams, sockets, child processes and clients.

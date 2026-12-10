@@ -1,6 +1,10 @@
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 
-export type FactProject = { readonly root: string; readonly environment: Environment };
+export type FactProject = {
+  readonly root: string;
+  readonly environment: Environment;
+  readonly globals?: Readonly<Record<string, string>>;
+};
 
 export type FileFacts = (
   filename: string,

@@ -104,7 +104,7 @@ function listedLine(
   { group, file, chosen }: { group: PlanGroup; file: string; chosen: ReadonlySet<string> },
 ) {
   const filename = path.join(projectRoot, file);
-  const project = { root: projectRoot, environment };
+  const project = { root: projectRoot, environment, globals: group.globals ?? {} };
   const value = utilsModuleOf(group);
   const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
     ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]

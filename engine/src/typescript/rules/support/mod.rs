@@ -1,4 +1,5 @@
 //! Views that make the oxc tree answer the questions the ESLint rules ask of an ESTree.
+pub mod code_path;
 pub mod composition_root;
 pub mod early_errors;
 pub mod estree;
