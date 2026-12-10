@@ -347,6 +347,15 @@ fn annotation<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u8]>, 
     Some(kind)
 }
 
+/// Stands in the annotations of a class file for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`: read back as
+/// `model::NONNULL_MAYBE`.
+const NONNULL_MAYBE_DESCRIPTOR: &[u8] = b"Ljavax/annotation/Nonnull#maybe;";
+
+/// Stand in for the element types a JSR-305 `@TypeQualifierDefault` lists, read back as `model::DEFAULT_PARAMETERS`
+/// and `model::DEFAULT_RESULTS`.
+const DEFAULT_PARAMETERS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#PARAMETER;";
+const DEFAULT_RESULTS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#METHOD;";
+
 fn annotation_name(descriptor: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(descriptor).ok()?.strip_prefix('L')?.strip_suffix(';')?;
     Some(text.replace(['/', '$'], "."))
@@ -505,6 +514,42 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
                         if key == Some(b"optional") && reader.data.get(reader.at) == Some(&b'Z') {
                             reader.skip(1)?;
                             found.optional = Some(reader.u2()?);
+                        } else {
+                            skip_element(reader)?;
+                        }
+                    }
+                }
+                if kind == b"Ljavax/annotation/Nonnull;" {
+                    reader.at = begin + 2;
+                    let mut maybe = false;
+                    for _ in 0..reader.u2()? {
+                        if utf8(reader.u2()?) == Some(b"when") && reader.data.get(reader.at) == Some(&b'e') {
+                            reader.skip(3)?;
+                            maybe = !matches!(utf8(reader.u2()?), Some(b"ALWAYS"));
+                        } else {
+                            skip_element(reader)?;
+                        }
+                    }
+                    if maybe {
+                        found.annotations.push(NONNULL_MAYBE_DESCRIPTOR);
+                    }
+                }
+                if kind == b"Ljavax/annotation/meta/TypeQualifierDefault;" {
+                    reader.at = begin + 2;
+                    for _ in 0..reader.u2()? {
+                        if utf8(reader.u2()?) == Some(b"value") && reader.data.get(reader.at) == Some(&b'[') {
+                            reader.skip(1)?;
+                            for _ in 0..reader.u2()? {
+                                if reader.u1()? != b'e' {
+                                    return None;
+                                }
+                                reader.skip(2)?;
+                                match utf8(reader.u2()?) {
+                                    Some(b"PARAMETER") => found.annotations.push(DEFAULT_PARAMETERS_DESCRIPTOR),
+                                    Some(b"METHOD") => found.annotations.push(DEFAULT_RESULTS_DESCRIPTOR),
+                                    _ => {}
+                                }
+                            }
                         } else {
                             skip_element(reader)?;
                         }

@@ -138,11 +138,25 @@ fn locks_list_the_arguments_spotbugs_sarif_lists() {
     let mut found = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_") || row.1 == "NP_LOAD_OF_KNOWN_NULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE" || row.1 == "NP_NULL_ON_SOME_PATH" || row.1 == "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE" || row.1 == "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE");
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| argued(&row.1));
         found.extend(listed.map(|((file, rule, line, _), listed)| (file, rule, line, listed)));
     }
     found.sort();
     assert_eq!(found, expected);
+}
+
+const ARGUED: &[&str] = &[
+    "NP_LOAD_OF_KNOWN_NULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE",
+    "NP_NULL_ON_SOME_PATH",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+];
+
+fn argued(rule: &str) -> bool {
+    rule.starts_with("JLM_JSR166_") || ARGUED.contains(&rule)
 }
 
 /// FindSecBugs reports a sink at priority 1 for a tainted value and 2 for an unknown one:

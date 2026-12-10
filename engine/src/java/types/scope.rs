@@ -664,7 +664,16 @@ impl<'a> Resolver<'a> {
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
         let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
-        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_annotations = formal
+            .iter()
+            .map(|parameter| {
+                let mut names = self.annotation_names(*parameter);
+                if self.nonnull_maybe(*parameter) {
+                    names.push(super::model::NONNULL_MAYBE.to_string());
+                }
+                names
+            })
+            .collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
         let mut annotations = self.annotation_names(member);
         if self.nonnull_maybe(member) {
@@ -965,7 +974,20 @@ impl<'a> Resolver<'a> {
                 });
                 reason = Some(value.unwrap_or_else(|| "Create a real instance instead".to_string()));
             }
+            if full == "javax.annotation.meta.TypeQualifierDefault" {
+                let listed = mark.child_by_field_name("arguments").map(|list| self.file.text_of(list)).unwrap_or_default();
+                let words: Vec<&str> = listed.split(|character: char| !character.is_alphanumeric() && character != '_').collect();
+                if words.contains(&"PARAMETER") {
+                    names.push(super::model::DEFAULT_PARAMETERS.to_string());
+                }
+                if words.contains(&"METHOD") {
+                    names.push(super::model::DEFAULT_RESULTS.to_string());
+                }
+            }
             names.push(full);
+        }
+        if self.nonnull_maybe(declaration) {
+            names.push(super::model::NONNULL_MAYBE.to_string());
         }
         (names, reason)
     }

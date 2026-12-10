@@ -227,7 +227,7 @@ impl<'a> Labels<'_, 'a> {
 fn line(context: &Context, site: &Site) -> usize {
     let of = strip(site.of);
     match site.how {
-        How::Call | How::Parameter => context.line(site.at),
+        How::Call | How::Parameter | How::Return => context.line(site.at),
         How::Other if of.kind() == "method_invocation" => {
             context.line(of.child_by_field_name("name").unwrap_or(of))
         }
@@ -244,6 +244,14 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
     let mut dereferenced = std::collections::HashSet::new();
     for (origin, mut sites) in grouped {
         let origin = &flow.origins[origin as usize];
+        // Only a result marked as possibly null is reported where a method marked never null returns it; any other
+        // value returned there is NP_NONNULL_RETURN_VIOLATION.
+        if origin.kind != Kind::Returned {
+            sites.retain(|site| site.how != How::Return);
+            if sites.is_empty() {
+                continue;
+            }
+        }
         sites.sort_by_key(|site| site.at.start_byte());
         sites.dedup_by_key(|site| site.at.id());
         let first = sites[0];
@@ -279,6 +287,10 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             continue;
         }
         if first.how == How::Parameter {
+            // A value certainly null handed to a parameter marked never null is NP_NONNULL_PARAM_VIOLATION.
+            if first.tag == NULL && unit.marked_arguments.contains(&first.of.id()) {
+                continue;
+            }
             if let Some((certain, callee)) = unit.parameter_calls.get(&first.at.id()) {
                 let (pattern, message) = if first.tag != NULL {
                     (PARAMETER, format!("Null passed for non-null parameter of {callee} in {label}"))
