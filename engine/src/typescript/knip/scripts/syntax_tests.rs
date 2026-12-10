@@ -11,6 +11,32 @@ fn scripts(dir: &Path, scripts: Value) -> Value {
     workspace_scripts(dir, &json!({ "name": "app", "scripts": scripts }), false)
 }
 
+fn app(script: &str) -> Value {
+    scripts(Path::new("/work/app"), json!({ "a": script }))
+}
+
+fn assert_pending(refused: &[&str]) {
+    for script in refused {
+        assert_eq!(app(script)["pending"], json!(["a"]), "{script}");
+    }
+}
+
+#[test]
+fn reads_yarn_in_another_folder_of_the_same_workspace_like_knip() {
+    let script = "yarn --cwd packages/a build x && yarn --cwd=b run vitest && yarn --cwd c exec tsx d.ts";
+    let answer = scripts(Path::new("/work/app"), json!({ "a": script, "build": "tsc" }));
+    assert_eq!(answer["pending"], json!([]));
+    let binaries = ["binary:\"tsc\"", "binary:\"vitest\"", "binary:\"tsx\""];
+    let expected = [&binaries[..], &["deferResolveEntry:\"d.ts\"", "binary:\"tsc\""]].concat();
+    assert_eq!(specifiers(&answer), expected);
+    let dirs: Vec<&Value> = answer["inputs"].as_array().expect("inputs").iter().map(|input| &input["dir"]).collect();
+    let (packages, b, c) = (json!("/work/app/packages/a"), json!("/work/app/b"), json!("/work/app/c"));
+    assert_eq!(dirs, [&packages, &b, &c, &Value::Null, &Value::Null]);
+    assert_pending(&["yarn --top-level build", "yarn --cwd a --cwd b build"]);
+    let monorepo = json!({ "workspaces": ["packages/*"], "scripts": { "a": "yarn --cwd packages/a build" } });
+    assert_eq!(workspace_scripts(Path::new("/work/app"), &monorepo, false)["pending"], json!(["a"]));
+}
+
 #[test]
 fn reads_bun_files_resolved_on_disk_like_knip() {
     let dir = std::env::temp_dir().join(format!("knip-bun-{}", std::process::id()));

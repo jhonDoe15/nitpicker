@@ -23,6 +23,8 @@ pub struct Context<'a> {
     pub manifest: &'a Value,
     pub known_bins_only: bool,
     pub expanded: Option<Rc<RefCell<Vec<String>>>>,
+    /// Whether knip may see more workspaces than this one, so `getManifest` of another folder is not known here.
+    pub monorepo: bool,
 }
 
 /// What `fromArgs` callers pass as `opts`.

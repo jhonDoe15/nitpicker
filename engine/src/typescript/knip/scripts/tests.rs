@@ -71,7 +71,7 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
             "d": "((x)) && y",
             "e": "a\\\nb",
             "f": 5,
-            "g": "yarn --cwd packages/a build",
+            "g": "yarn --top-level build",
             "h": "eslint . > report.txt",
             "i": "\"unclosed"
         }),

@@ -84,7 +84,8 @@ fn is_word_char(c: char) -> bool {
 fn context<'a>(dir: &Path, manifest: &'a Value) -> Context<'a> {
     let cwd = absolute(dir);
     let containing_file = text::js::join(&cwd, "package.json");
-    Context { cwd, containing_file, manifest, known_bins_only: false, expanded: None }
+    let monorepo = manifest.get("workspaces").is_some() || dir.join("pnpm-workspace.yaml").exists();
+    Context { cwd, containing_file, manifest, known_bins_only: false, expanded: None, monorepo }
 }
 
 /// The workspace directory as knip holds it: absolute, normalized, without a trailing slash.

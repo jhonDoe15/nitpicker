@@ -53,8 +53,13 @@ pub fn is_script(context: &Context, name: &Js) -> bool {
 /// `expandScript` of knip: the script `name` read again with the forwarded arguments; `Some(None)` where knip
 /// answers `undefined`.
 pub fn expand_script(name: &Js, forwarded: Vec<Arg>, context: &Context) -> Option<Option<Inputs>> {
+    expand_script_in(name, forwarded, context, None)
+}
+
+/// `expandScript` with `opts.cwd`: the script read again as if it ran in `cwd`.
+pub fn expand_script_in(name: &Js, args: Vec<Arg>, context: &Context, cwd: Option<String>) -> Option<Option<Inputs>> {
     let Js::Text(name) = name else { return Some(None) };
-    if forwarded.is_empty() {
+    if args.is_empty() {
         return Some(None);
     }
     let source = context.manifest.get("scripts").and_then(|scripts| scripts.get(name));
@@ -69,8 +74,8 @@ pub fn expand_script(name: &Js, forwarded: Vec<Arg>, context: &Context) -> Optio
         return Some(None);
     }
     expanded.borrow_mut().push(name.clone());
-    let args = [vec![Arg::Text(source)], forwarded].concat();
-    from_args(&args, context, Overrides { expanded: Some(expanded), ..Overrides::default() }).map(Some)
+    let args = [vec![Arg::Text(source)], args].concat();
+    from_args(&args, context, Overrides { expanded: Some(expanded), cwd, ..Overrides::default() }).map(Some)
 }
 
 /// `stripVersionFromSpecifier` of a parsed value, which knip calls only on texts.
