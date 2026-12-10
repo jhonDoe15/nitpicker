@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { parseDocument } from 'yaml';
 import { appendAll } from '../lists/lists.mts';
-import { fieldOf } from '../values/readers.mts';
+import { fieldOf, listOf } from '../values/readers.mts';
+import { callModule, parseWithModule } from '../values/parse-module.mts';
 import { containedPath } from '../paths/contained-path.mts';
 
 export const RULES_FOLDER = '.nitpicker/rules';
@@ -90,13 +90,15 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
+function parsedRuleFile(text: string): unknown {
+  const document = callModule('yaml', 'parseDocument', [text]);
+  return listOf(fieldOf(document, 'errors')).length === 0
+    ? parseWithModule('yaml', text)
+    : undefined;
+}
+
 function writtenPlugin(text: string): string {
-  const document = parseDocument(text);
-  if (document.errors.length > 0) {
-    return '';
-  }
-  const value: unknown = document.toJS();
-  const plugin = fieldOf(value, 'plugin');
+  const plugin = fieldOf(parsedRuleFile(text), 'plugin');
   return typeof plugin === 'string' ? plugin.trim() : '';
 }
 
