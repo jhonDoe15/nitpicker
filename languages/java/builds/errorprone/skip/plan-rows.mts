@@ -163,7 +163,7 @@ function slashed(file: string): string {
 }
 
 /** The engine's findings of the checks it ran, outside generated roots, with the annotations of their classes. */
-export function rowsOf(
+function rowsOf(
   report: unknown,
   checks: readonly string[],
   generated: readonly string[],
