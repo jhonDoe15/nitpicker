@@ -1,5 +1,5 @@
 //! How unbash groups the words of `shell` into commands, and the order knip's `walkCommands` visits them in: lists
-//! joined by `&&`, `||`, `|`, `;` and line breaks, pipelines negated with `!`, `if`/`elif`/`else`, `for`, `while`
+//! joined by `&&`, `||`, `|`, `;`, `&` and line breaks, pipelines negated with `!`, `if`/`elif`/`else`, `for`, `while`
 //! and `until` blocks (condition, then body; a `for` word list is not walked), `[[ … ]]` tests and `case` blocks (no
 //! commands walked), each block with trailing file redirections, nested at most 64 deep, and `( … )` subshells and
 //! `{ …; }` groups (body in order). Every other compound command, function definition, empty block, or reserved word out of place is
@@ -68,10 +68,10 @@ impl Parser<'_> {
             count += 1;
             match self.peek_operator() {
                 Some(";;" | ";&" | ";;&") if terminators.contains(&"esac") => break,
-                Some(";") => {
+                Some(";" | "&") => {
                     self.at += 1;
-                    if self.peek_operator().is_some_and(|operator| operator != "\n") && !self.at_terminator(terminators)
-                    {
+                    let next = self.peek_operator().filter(|operator| !matches!(*operator, "\n" | "("));
+                    if next.is_some() && !self.at_terminator(terminators) {
                         return None;
                     }
                 }

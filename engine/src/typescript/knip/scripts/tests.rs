@@ -66,7 +66,7 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
     let answer = scripts(
         json!({
             "a": "echo ${HOME:-$(x)}",
-            "b": "vite & tsc",
+            "b": "vite |& tsc",
             "c": "select x in a; do y; done",
             "d": "((x)) && y",
             "e": "a\\\nb",
@@ -412,6 +412,18 @@ fn reads_multi_line_and_nested_command_substitutions_like_knip() {
     expected.insert(1, "deferResolveEntry:\"a.ts\"".to_string());
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["echo $(a <<E\nE\n)", "echo $((1))", "echo $(a <(b))", "echo $(a # b)", "echo $(a ((b)))"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_background_jobs_like_knip() {
+    let answer = scripts(json!({ "a": "vite & tsc && (mocha &); eslint . &\nc8 & (rimraf dist)" }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["vite", "tsc", "mocha", "eslint", "c8", "rimraf"];
+    let expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["a |& b", "a & && b", "a &; b", "& a"] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }
