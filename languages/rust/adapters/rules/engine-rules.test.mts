@@ -1,21 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
-const folders: string[] = [];
-
-afterEach(() => {
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+const tree = scratchTrees('nitpicker-rust-rules-');
 
 function context(engine: string): RustContext {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-rust-rules-'));
-  folders.push(root);
+  const root = tree({});
   return {
     projectRoot: root,
     environment: { NITPICKER_ENGINE: engine },
