@@ -91,18 +91,25 @@ function occurrences(): (row: EngineFinding, identity: string) => string {
   };
 }
 
+function unreadWhat(rowRule: string, rule: string | undefined): string {
+  if (rule !== undefined) {
+    return `${rule} did not run on this file`;
+  }
+  if (rowRule === '!types') {
+    return (
+      'The custom rules that ask for types did not run on this file, which needs the ' +
+      "TypeScript 7 compiler and a tsconfig.json at the project's root that includes the file"
+    );
+  }
+  return 'The custom rules did not run on this file';
+}
+
 function unreadNote(analyzerName: string, row: EngineFinding): CustomRuleFinding | undefined {
   const rule = row.rule.startsWith(`!${CUSTOM_PREFIX}`) ? row.rule.slice(1) : undefined;
   if (rule === undefined && !UNREAD_RULES.has(row.rule)) {
     return undefined;
   }
-  const what =
-    rule !== undefined
-      ? `${rule} did not run on this file`
-      : row.rule === '!types'
-        ? 'The custom rules that ask for types did not run on this file, which needs the ' +
-          "TypeScript 7 compiler and a tsconfig.json at the project's root that includes the file"
-        : 'The custom rules did not run on this file';
+  const what = unreadWhat(row.rule, rule);
   return {
     tool: analyzerName,
     rule: FILE_NOT_READ_RULE,

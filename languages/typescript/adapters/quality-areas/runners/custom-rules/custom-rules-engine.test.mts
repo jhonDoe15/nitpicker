@@ -238,7 +238,14 @@ describe('the engine passes', () => {
     expect(calls()[0]).not.toContain('--compiler');
     engine({ typescript: { out: [] } });
     typescriptRows({ ...passFor([{ ...RULE, types: true }]), types }, () => ['src/a.ts']);
-    expect(calls()[0]).toContain(`--compiler /tsc --project ${types.project}`);
+    expect(calls()[0]).toBe(
+      [
+        `typescript-lint --files ${path.join(stubDirectory, 'files.tsv')}`,
+        `--custom-rules ${path.join(project, 'rules')} --rules custom/no-eval`,
+        `--compiler /tsc --project ${types.project}`,
+        `--out ${path.join(stubDirectory, 'findings.json')}`,
+      ].join(' '),
+    );
   });
 
   it('skips the typescript pass without files', () => {

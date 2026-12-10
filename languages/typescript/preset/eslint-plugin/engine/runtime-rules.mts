@@ -1,15 +1,17 @@
 import { jsonFacts, optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
+const TYPED = { needs: 'types' } as const;
+
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-all-or-nothing-batch', {}],
   ['no-buffered-growing-output', {}],
-  ['no-cached-rejection', { needs: 'types' }],
+  ['no-cached-rejection', TYPED],
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
   ['no-cleanup-skipped-on-failure', {}],
-  ['no-dropped-subscription-handle', { needs: 'types' }],
-  ['no-early-wait-on-started-work', { needs: 'types' }],
+  ['no-dropped-subscription-handle', TYPED],
+  ['no-early-wait-on-started-work', TYPED],
   ['no-growing-process-arguments', {}],
   ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],

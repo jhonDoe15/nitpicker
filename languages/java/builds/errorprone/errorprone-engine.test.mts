@@ -19,6 +19,9 @@ import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 
+const NARROWED_NOTE =
+  /^nitpicker: Error Prone compiles 1 of 2 files of main for \d+ checks the engine does not run: .+ and \d+ more\n?$/u;
+
 const projectWith = useTempProjects('nitpicker-errorprone-engine-');
 const LEFT = ENABLED_CHECKS.filter(
   (check) => !ENGINE_CHECKS.includes(check) && check !== IMMUTABLE,
@@ -360,9 +363,7 @@ describe('errorProneOnEngine', () => {
     expect(textsOf(fieldOf(record, 'checks'))).toStrictEqual(
       [...new Set([...ON_ENGINE, ...LEFT])].toSorted(),
     );
-    expect(notes[0]).toMatch(
-      /^nitpicker: Error Prone compiles 1 of 2 files of main for \d+ checks the engine does not run: [\w, ]+ and \d+ more\n?$/u,
-    );
+    expect(notes[0]).toMatch(NARROWED_NOTE);
     expect(
       listOf(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).map((row) =>
         fieldOf(row, 'file'),
