@@ -1,6 +1,7 @@
 //! What each step of a body does to the values it works with: dereferences, stores, tests, and calls that can
 //! change the fields of the object the method runs on.
 use super::super::Context;
+use super::forget::{self, Forget};
 use super::paths::{Finder, strip};
 use super::{jdk, marks};
 use crate::engine::source::{children, named_children, parent};
@@ -50,8 +51,8 @@ pub enum Effect<'a> {
         from: Option<Node<'a>>,
         sources: Vec<usize>,
     },
-    /// A call that can change the fields of `this`.
-    Invalidate,
+    /// A step that makes SpotBugs forget fields, see `forget`.
+    Invalidate(Forget),
     /// The path is not null afterwards, or the step did not finish: `Objects.requireNonNull`, an assertion.
     Checked(usize, Check),
     /// An `assert` was passed: SpotBugs reports nothing later for a value that only may be null here.
@@ -1088,6 +1089,18 @@ impl<'c, 'a> Unit<'c, 'a> {
                 .any(|argument| strip(*argument).kind() == "this")
         };
         match step.kind() {
+            "lambda_expression" | "method_reference" => {
+                for forget in forget::captured(self.finder.context, step, self.finder.class) {
+                    let effect = match forget {
+                        forget::Captured::Own => Forget::Own,
+                        forget::Captured::Value(node) => match self.finder.of(node) {
+                            Some(path) => Forget::Value(path),
+                            None => continue,
+                        },
+                    };
+                    found.push(Effect::Invalidate(effect));
+                }
+            }
             "method_invocation" => {
                 let call = resolver.resolve_call(step);
                 let name = step.child_by_field_name("name").unwrap_or(step);
@@ -1129,8 +1142,29 @@ impl<'c, 'a> Unit<'c, 'a> {
                     Some(object) => matches!(strip(object).kind(), "this" | "super"),
                     None => !fixed,
                 };
-                if on_this || hands_this(&listed) {
-                    found.push(Effect::Invalidate);
+                let context = self.finder.context;
+                let keeps = forget::keeps(context, call.as_ref());
+                let own = on_this || object.is_some_and(|object| forget::outer_this(context, object, self.finder.class));
+                if !keeps {
+                    if own {
+                        found.push(Effect::Invalidate(Forget::Own));
+                    } else if let Some(path) = object.filter(|_| !fixed).and_then(|object| self.finder.of(object)) {
+                        found.push(Effect::Invalidate(Forget::Value(path)));
+                    }
+                    for argument in &listed {
+                        if hands_this(&[*argument]) {
+                            found.push(Effect::Invalidate(Forget::Own));
+                        } else if let Some(path) = self.finder.of(*argument) {
+                            found.push(Effect::Invalidate(Forget::Value(path)));
+                        }
+                    }
+                }
+                if fixed || call.as_ref().is_some_and(|call| forget::boxes(context, call, &listed)) {
+                    found.push(Effect::Invalidate(Forget::Statics));
+                }
+                let stored = call.as_ref().map(|call| forget::stores(context, call)).unwrap_or_default();
+                if !stored.is_empty() {
+                    found.push(Effect::Invalidate(Forget::Stores(stored)));
                 }
             }
             "object_creation_expression" => {
@@ -1141,15 +1175,13 @@ impl<'c, 'a> Unit<'c, 'a> {
                         self.producers.insert(step.id(), label);
                     }
                 }
-                if hands_this(&arguments(step)) {
-                    found.push(Effect::Invalidate);
-                }
+
             }
             "explicit_constructor_invocation" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
                     self.passed(&call, step, step, &found, waiting);
                 }
-                found.push(Effect::Invalidate);
+                found.push(Effect::Invalidate(Forget::Own));
             }
             "field_access" => {
                 if let Some(object) = step
@@ -1306,7 +1338,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         if self.consumed(step) {
             found.push(self.deref(step, step, How::Other));
             if parent(step).is_some_and(|above| above.kind() == "synchronized_statement") {
-                found.push(Effect::Invalidate);
+                found.push(Effect::Invalidate(Forget::Everything));
             }
         }
         found

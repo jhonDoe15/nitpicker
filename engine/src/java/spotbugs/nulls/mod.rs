@@ -17,19 +17,23 @@
 //! - The test of an `assert` is run: a dereference in it is reported. Past any `assert`, nothing is reported for
 //!   a value that only may be null before it, and what the assertion compares with `null` is not null after it.
 //! - Results of one method dereferenced on one line make one finding.
-//! - What is known about a field of `this` ends at a call on `this` (written with or without `this.`, or with
-//!   `super.`), a call or constructor handed `this`, `this(...)` or `super(...)`, and a `synchronized` block. A `volatile` field is read anew each time. Static fields and fields of other objects are kept.
+//! - What is known about a field that some code stores into after construction ends at the calls and blocks
+//!   `forget` lists; the field then holds a value nothing is known about. A `volatile` field is read anew each time.
 //! - In a lambda body only the redundant tests and reads of known nulls are reported; an anonymous class inside one
 //!   is looked at as any class.
 //! - A `switch` statement of the old form without `default`: the way past every case counts as not taken.
 mod copies;
 mod effects;
 mod elsewhere;
+mod ends;
+mod forget;
 mod forward;
 mod jdk;
 mod marks;
 mod must;
 mod paths;
+mod priority;
+mod ways;
 pub(super) mod redundant;
 
 use super::{Context, names};
@@ -44,6 +48,7 @@ use tree_sitter::Node;
 
 const FROM_RETURN: &str = "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE";
 const SOME_PATH: &str = "NP_NULL_ON_SOME_PATH";
+const EXCEPTION_PATH: &str = "NP_NULL_ON_SOME_PATH_EXCEPTION";
 const ALWAYS: &str = "NP_ALWAYS_NULL";
 const PARAMETER: &str = "NP_NULL_PARAM_DEREF";
 const NONVIRTUAL: &str = "NP_NULL_PARAM_DEREF_NONVIRTUAL";
@@ -255,8 +260,17 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
         sites.sort_by_key(|site| site.at.start_byte());
         sites.dedup_by_key(|site| site.at.id());
         let first = sites[0];
+        // SpotBugs reports nothing for a dereference a `catch` of `NullPointerException` itself would see.
+        if priority::swallowed(unit, first.at) {
+            continue;
+        }
         let at = line(context, first);
+        // Nor for one past which the method can neither return nor throw.
+        let never = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
         if origin.kind == Kind::Returned {
+            if never {
+                continue;
+            }
             // One finding for each called method and line, however many of its results are dereferenced there.
             if !returned.insert((at, origin.name.clone())) {
                 continue;
@@ -277,7 +291,9 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 }
             };
             let message = format!("Possible null pointer dereference in {label} due to return value of called method");
-            context.report_listed(FROM_RETURN, first.at, at, message, place, 2, vec![label.to_string()]);
+            // SpotBugs gives a result dereferenced whichever way the flow goes the high priority.
+            let level = if sites.len() > 1 { 1 } else { 2 };
+            context.report_listed(FROM_RETURN, first.at, at, message, place, level, vec![label.to_string()]);
             continue;
         }
         // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
@@ -303,14 +319,7 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             }
             continue;
         }
-        let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
-        let certain = first.tag == NULL && origin.kind == Kind::Unnamed;
-        let name = origin
-            .name
-            .clone()
-            .filter(|_| !certain)
-            .or(variable)
-            .unwrap_or_else(|| "null".to_string());
+        let name = shown(unit, origin, first);
         if first.tag == NULL {
             let place = place_of(unit, label, &name);
             // SpotBugs keeps one of the findings that name the same place on the same line.
@@ -337,7 +346,17 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
                 Some(_) => super::place::variable(label, &name),
                 None => crate::java::spotbugs::place::function(label),
             };
-            context.report_listed(SOME_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
+            if first.exception {
+                // A null that came only by the way a `switch` takes when no case matches.
+                let message = format!("{message} on exception path");
+                context.report_listed(EXCEPTION_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
+                continue;
+            }
+            if never {
+                continue;
+            }
+            let level = priority::of(unit, flow, first);
+            context.report_listed(SOME_PATH, first.at, at, message, place, level, vec![name, label.to_string()]);
         }
     }
 }
@@ -491,6 +510,7 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
     if !context.wants(&[
         FROM_RETURN,
         SOME_PATH,
+        EXCEPTION_PATH,
         ALWAYS,
         PARAMETER,
         NONVIRTUAL,
@@ -576,4 +596,25 @@ pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> boo
             .find(|method| method.name == name && method.parameters == parameters)
     });
     found.is_some_and(|method| marks::method(index, own, method) || marks::on_purpose(index, own, method))
+}
+
+/// The name SpotBugs' message gives a value null on some path, "null" when it gives none.
+pub(super) fn shown(unit: &Unit, origin: &forward::Origin, first: &Site) -> String {
+    let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
+    let certain = first.tag == NULL && origin.kind == Kind::Unnamed;
+    // A `null` stored in a variable and met by other values: SpotBugs names it by how its way ended.
+    let stored = first.tag != NULL && (origin.kind == Kind::Unnamed || origin.kind == Kind::Constant && origin.name.is_none());
+    match stored {
+        true if first.tail => Some("null".to_string()),
+        true => variable.clone(),
+        // A field whose value a local variable holds too is named after that variable.
+        false if origin.kind == Kind::Field && first.path.is_some_and(|path| unit.finder.all[path].field) => first
+            .named
+            .map(|path| &unit.finder.all[path])
+            .filter(|path| !path.field)
+            .map(|path| path.shown.clone())
+            .or(origin.name.clone()),
+        false => origin.name.clone().filter(|_| !certain).or(variable),
+    }
+    .unwrap_or_else(|| "null".to_string())
 }

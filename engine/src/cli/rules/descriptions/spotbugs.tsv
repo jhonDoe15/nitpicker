@@ -157,6 +157,7 @@ NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION	spotbugs/NP_METHOD_PARAMETER_TIGHTENS_AN
 NP_METHOD_RETURN_RELAXING_ANNOTATION	spotbugs/NP_METHOD_RETURN_RELAXING_ANNOTATION	Method relaxes nullness annotation on return value
 NP_NULL_INSTANCEOF	spotbugs/NP_NULL_INSTANCEOF	A known null value is checked to see if it is an instance of a type
 NP_NULL_ON_SOME_PATH	spotbugs/NP_NULL_ON_SOME_PATH	Possible null pointer dereference
+NP_NULL_ON_SOME_PATH_EXCEPTION	spotbugs/NP_NULL_ON_SOME_PATH_EXCEPTION	Possible null pointer dereference in method on exception path
 NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	spotbugs/NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	Possible null pointer dereference due to return value of called method
 NP_NULL_PARAM_DEREF	spotbugs/NP_NULL_PARAM_DEREF	Method call passes null for non null parameter
 NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS	spotbugs/NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS	Method call passes null for non null parameter

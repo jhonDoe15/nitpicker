@@ -1396,9 +1396,21 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings 
   this file, another file or the JDK) makes the null side of a test of its result impossible, so nothing on that
   side is reported. Other files are worked out in two rounds: the first knows nothing of calls into further
   files, the second uses the first; a third round changes nothing on the code bases above.
-- What is known of a `final` field stays known across calls. What is known of another field of `this` ends at a
-  call on `this` (also `super.` and `this(...)`), a call or constructor handed `this` and a `synchronized` block;
-  the field then counts as read again at that point. A `volatile` field is read anew each time.
+- What is known of a field ends only for fields some code of the run stores into outside constructors and
+  initializers, and then at: a call that returns nothing, `getClass`, `clone`, an instance call of a library method
+  that returns a value (not `toString`, `hashCode`, `equals`) and a call that does not resolve, for the fields of
+  the value it is made on (`this` for an unqualified call, `super.`, `Outer.this`) and of each value handed to it; a
+  static call, also the one boxing an argument makes, for static fields; `this(...)` and `super(...)`; a lambda or
+  method reference, for the fields of what it captures; a `synchronized` block, for every field; a call to a method
+  of the same file that stores into the field itself, for that field on every value. The field then holds a value
+  nothing is known about, so a null that reaches the same place by another way is still a null on some path. A
+  `volatile` field is read anew each time.
+- A `catch` of `NullPointerException` itself around a dereference ends every report of it. Priority 2 instead of 1
+  inside a `try` with resources, inside a `finally` block, and when the innermost `try` has only a `finally` that
+  calls something; also when the method can only throw past the dereference. Past which it can neither return nor
+  throw, nothing is reported.
+- A test `== null` whose null way only throws a new `NullPointerException` is reported as a dereference of the
+  value tested when that value may already be null on some path.
 - The test of an `assert` is run (where it fails, its message is made and the method ends as at a `throw`), and
   past any `assert` a value that only may be null is no longer reported.
 - Lambda bodies are not reported by these three patterns; anonymous classes, constructors, initializers and field
@@ -1416,11 +1428,8 @@ Differences on Elasticsearch `server`, 100:
   rule tried so far fits both the experiments and this code base, so none is built in.
 - A helper that always throws, 2 extra: SpotBugs knows the call does not return.
 - `switch` with `case null`, 1 extra.
-- Not looked at one by one yet: 31 missed and 13 extra. One known cause among them is which calls end what is
-  known of a field that is not `final`: lab code shows a call handed `this` keeps it when the method returns a
-  value and writes no field, and ends it when the method returns nothing, is abstract or inherited, or is one of
-  a few JDK methods (`getClass`, `notifyAll`, a collection's `add` or `put`, `StringBuilder.append`). Not built
-  in yet.
+- Not looked at one by one yet: 31 missed and 13 extra (counted before the rule above for which calls end what is
+  known of a field).
 
 #### Redundant tests, known nulls, `Boolean` and `equals`
 
@@ -1499,8 +1508,9 @@ normally. It runs on the engine in real runs, with the parameter name as its mes
   constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
   (an explicitly typed marked lambda parameter gets nothing).
 
-Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
-`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+Not rebuilt yet: `NP_GUARANTEED_DEREF` and `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+`NP_NULL_ON_SOME_PATH_EXCEPTION` is rebuilt only for the `default` way of a `switch` (priority 2); the way through a
+`catch` handler is not, so the pattern stays with SpotBugs in real runs.
 
 #### Non-null marks and overrides that change them
 

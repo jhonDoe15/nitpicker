@@ -26,7 +26,7 @@ pub const WOULD_THROW: &str = "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE";
 pub const KNOWN_NULL: &str = "NP_LOAD_OF_KNOWN_NULL_VALUE";
 
 #[derive(PartialEq)]
-enum Way {
+pub enum Way {
     Own,
     Empty,
     Throw,
@@ -59,7 +59,7 @@ pub fn first_doing(cfg: &Cfg, mut block: usize) -> usize {
 }
 
 /// Whether more than one way leads into the block: a place where ways meet.
-fn joins(cfg: &Cfg, target: usize) -> bool {
+pub fn joins(cfg: &Cfg, target: usize) -> bool {
     let mut from = HashSet::new();
     for block in (0..cfg.blocks.len()).filter(|block| !passes_on(cfg, *block)) {
         if successors(cfg, block)
@@ -88,7 +88,7 @@ fn throws(cfg: &Cfg, mut block: usize) -> bool {
     false
 }
 
-fn way(cfg: &Cfg, dead: usize) -> Way {
+pub fn way(cfg: &Cfg, dead: usize) -> Way {
     let target = first_doing(cfg, dead);
     if joins(cfg, target) {
         Way::Empty
