@@ -1,7 +1,12 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { receiverOfChain } from '../../typed/node-views.mts';
-import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
-import { calledName, calleeName, isName, nodesUnder, stripped } from './walk-sites.mts';
+import { isIdentifierNamed, receiverOfChain } from '../../typed/node-views.mts';
+import {
+  isFunction,
+  TYPE_WRAPPERS,
+  unwrapOf,
+  type FunctionNode,
+} from '../../typed/syntax-views.mts';
+import { calledName, calleeName, nodesUnder } from './walk-sites.mts';
 
 const WALK_CALLS = new Set([
   'forEach',
@@ -14,23 +19,23 @@ const WALK_CALLS = new Set([
 ]);
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  const chain: TSESTree.Node[] = [stripped(node)];
+  const chain: TSESTree.Node[] = [unwrapOf(node, TYPE_WRAPPERS)];
   for (const link of chain) {
     const inner = receiverOfChain(link);
     if (inner !== undefined) {
-      chain.push(stripped(inner));
+      chain.push(unwrapOf(inner, TYPE_WRAPPERS));
     }
   }
   return chain.at(-1) ?? node;
 }
 
 function isPart(node: TSESTree.Node, first: string): boolean {
-  const plain = stripped(node);
-  return plain.type !== AST_NODE_TYPES.Identifier && isName(rootOf(plain), first);
+  const plain = unwrapOf(node, TYPE_WRAPPERS);
+  return plain.type !== AST_NODE_TYPES.Identifier && isIdentifierNamed(rootOf(plain), first);
 }
 
 function isPartOrWhole(node: TSESTree.Node, first: string): boolean {
-  return isName(stripped(node), first) || isPart(node, first);
+  return isIdentifierNamed(unwrapOf(node, TYPE_WRAPPERS), first) || isPart(node, first);
 }
 
 function declaredName(node: TSESTree.Node): string | undefined {
@@ -88,8 +93,8 @@ function passesItself(call: TSESTree.CallExpression, name: string, first: string
   const { callee } = call;
   return (
     WALK_CALLS.has(calleeName(call) ?? '') &&
-    call.arguments.some((argument) => isName(argument, name)) &&
-    ((head !== undefined && isName(stripped(head), first)) ||
+    call.arguments.some((argument) => isIdentifierNamed(argument, name)) &&
+    ((head !== undefined && isIdentifierNamed(unwrapOf(head, TYPE_WRAPPERS), first)) ||
       (callee.type === AST_NODE_TYPES.MemberExpression && isPartOrWhole(callee.object, first)))
   );
 }
@@ -106,7 +111,7 @@ export function isRecursive(fn: FunctionNode, name: string, params: readonly str
       return false;
     }
     const [head] = node.arguments;
-    const plain = head === undefined ? undefined : stripped(head);
+    const plain = head === undefined ? undefined : unwrapOf(head, TYPE_WRAPPERS);
     const intoChild =
       plain !== undefined &&
       (isPart(plain, first) ||

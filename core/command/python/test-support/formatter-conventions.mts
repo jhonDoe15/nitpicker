@@ -15,7 +15,7 @@ export const FOLLOWED_CHECKS: readonly (readonly string[])[] = [FOLLOWED_CHECK, 
 
 export function conventionsChange(pythonRepository: PythonRepository): string {
   const wide = WIDE_LINES.map(
-    (width) => `${ASSIGNMENT_PREFIX}${'a'.repeat(width - ASSIGNMENT_PREFIX.length)}\n`,
+    (width) => `${ASSIGNMENT_PREFIX}${'a'.repeat(Math.max(0, width - ASSIGNMENT_PREFIX.length))}\n`,
   ).join('');
   const root = pythonRepository({
     'pyproject.toml': '[project]\nname = "demo"\nversion = "0.1.0"\n\n[tool.black]\n',

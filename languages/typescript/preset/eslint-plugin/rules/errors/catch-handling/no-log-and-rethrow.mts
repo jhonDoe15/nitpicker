@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { caughtReferences, logLevel, unwrap } from './catch-shapes.mts';
+import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
+import { caughtReferences, logLevel } from './catch-shapes.mts';
 
 const FAILURE_LEVELS = new Set(['warn', 'error', 'fatal']);
 
@@ -7,9 +8,11 @@ function loggedCall(statement: TSESTree.Statement): TSESTree.CallExpression | un
   if (statement.type !== AST_NODE_TYPES.ExpressionStatement) {
     return undefined;
   }
-  const expression = unwrap(statement.expression);
+  const expression = unwrapOf(statement.expression, TYPE_WRAPPERS);
   const call =
-    expression.type === AST_NODE_TYPES.AwaitExpression ? unwrap(expression.argument) : expression;
+    expression.type === AST_NODE_TYPES.AwaitExpression
+      ? unwrapOf(expression.argument, TYPE_WRAPPERS)
+      : expression;
   const level = call.type === AST_NODE_TYPES.CallExpression ? logLevel(call) : undefined;
   return call.type === AST_NODE_TYPES.CallExpression &&
     level !== undefined &&
@@ -19,7 +22,7 @@ function loggedCall(statement: TSESTree.Statement): TSESTree.CallExpression | un
 }
 
 function isCaught(node: TSESTree.Node, references: ReadonlySet<TSESTree.Node>): boolean {
-  return references.has(unwrap(node));
+  return references.has(unwrapOf(node, TYPE_WRAPPERS));
 }
 
 function carriesCause(
@@ -39,7 +42,7 @@ function wrapsCaught(
   argument: TSESTree.CallExpressionArgument,
   references: ReadonlySet<TSESTree.Node>,
 ): boolean {
-  const value = unwrap(argument);
+  const value = unwrapOf(argument, TYPE_WRAPPERS);
   return (
     references.has(value) ||
     (value.type === AST_NODE_TYPES.ObjectExpression &&
@@ -51,7 +54,7 @@ function rethrows(statement: TSESTree.Statement, references: ReadonlySet<TSESTre
   if (statement.type !== AST_NODE_TYPES.ThrowStatement) {
     return false;
   }
-  const thrown = unwrap(statement.argument);
+  const thrown = unwrapOf(statement.argument, TYPE_WRAPPERS);
   if (
     thrown.type === AST_NODE_TYPES.NewExpression ||
     thrown.type === AST_NODE_TYPES.CallExpression

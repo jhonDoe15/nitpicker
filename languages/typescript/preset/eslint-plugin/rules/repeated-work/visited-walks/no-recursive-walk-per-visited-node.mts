@@ -1,5 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
+import { isIdentifierNamed } from '../../typed/node-views.mts';
+import {
+  isFunction,
+  TYPE_WRAPPERS,
+  unwrapOf,
+  type FunctionNode,
+} from '../../typed/syntax-views.mts';
 import { climbingName } from '../ancestors/parent-steps.mts';
 import { isRecursive } from './recursion.mts';
 import { visitedFunctions, type Visited } from './visitors.mts';
@@ -7,12 +13,10 @@ import {
   calledName,
   calleeName,
   functionName,
-  isName,
   nodesOutsideFunctions,
   nodesUnder,
   paramNames,
   shownName,
-  stripped,
 } from './walk-sites.mts';
 
 const PARENT_LINKS = new Set(['parent', 'parentElement', 'parentNode', 'parentPath']);
@@ -32,7 +36,7 @@ function memberOf(node: TSESTree.Node, param: string, names: ReadonlySet<string>
     !node.computed &&
     node.property.type === AST_NODE_TYPES.Identifier &&
     names.has(node.property.name) &&
-    isName(node.object, param)
+    isIdentifierNamed(node.object, param)
   );
 }
 
@@ -66,30 +70,22 @@ function readsMemo(nodes: readonly TSESTree.Node[]): boolean {
 
 function passesNode(call: TSESTree.CallExpression, param: string): boolean {
   return call.arguments.some((argument) => {
-    const plain = stripped(argument);
+    const plain = unwrapOf(argument, TYPE_WRAPPERS);
     return (
-      isName(plain, param) ||
+      isIdentifierNamed(plain, param) ||
       (plain.type === AST_NODE_TYPES.MemberExpression &&
         !plain.computed &&
-        isName(plain.property, 'node') &&
-        isName(plain.object, param))
+        isIdentifierNamed(plain.property, 'node') &&
+        isIdentifierNamed(plain.object, param))
     );
   });
 }
 
 function recursiveHelpers(functions: readonly FunctionNode[]): Map<string, FunctionNode> {
-  const byName = new Map<string, FunctionNode[]>();
-  for (const fn of functions) {
-    const name = functionName(fn);
-    if (name !== undefined) {
-      const named = byName.get(name);
-      if (named === undefined) {
-        byName.set(name, [fn]);
-      } else {
-        named.push(fn);
-      }
-    }
-  }
+  const byName = Map.groupBy(
+    functions.filter((fn) => functionName(fn) !== undefined),
+    (fn) => functionName(fn) ?? '',
+  );
   const helpers = new Map<string, FunctionNode>();
   for (const [name, [only, ...others]] of byName) {
     const params = only === undefined ? undefined : paramNames(only);
@@ -137,15 +133,15 @@ function climbTest(loop: Loop, name: string): boolean {
   if (test === null) {
     return false;
   }
-  if (isName(test, name)) {
+  if (isIdentifierNamed(test, name)) {
     return true;
   }
   return (
     test.type === AST_NODE_TYPES.BinaryExpression &&
     (test.operator === '!==' || test.operator === '!=') &&
-    isName(test.left, name) &&
+    isIdentifierNamed(test.left, name) &&
     ((test.right.type === AST_NODE_TYPES.Literal && test.right.raw === 'null') ||
-      isName(test.right, 'undefined'))
+      isIdentifierNamed(test.right, 'undefined'))
   );
 }
 
@@ -155,9 +151,9 @@ function startsAtNode(own: readonly TSESTree.Node[], name: string, param: string
     own.some(
       (node) =>
         node.type === AST_NODE_TYPES.VariableDeclarator &&
-        isName(node.id, name) &&
+        isIdentifierNamed(node.id, name) &&
         node.init !== null &&
-        nodesUnder(node.init).some((inner) => isName(inner, param)),
+        nodesUnder(node.init).some((inner) => isIdentifierNamed(inner, param)),
     )
   );
 }

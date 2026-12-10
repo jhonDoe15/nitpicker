@@ -16,6 +16,116 @@ type Handling = {
   handled: boolean;
 };
 
+const BOUNDARY = 'boundary';
+
+type Entry = Handling | typeof BOUNDARY;
+
+function enclosingHandlings(open: readonly Entry[], node: TSESTree.Node): Handling[] {
+  const inside: Handling[] = [];
+  for (const entry of open.toReversed()) {
+    if (entry === BOUNDARY) {
+      return inside;
+    }
+    if (inCatchScope(node, entry.handler)) {
+      inside.push(entry);
+    }
+  }
+  return inside;
+}
+
+function markHandled(open: readonly Entry[], node: TSESTree.Node): void {
+  for (const entry of enclosingHandlings(open, node)) {
+    entry.handled = true;
+  }
+}
+
+function recordAssignment(open: readonly Entry[], node: Assignment): void {
+  for (const entry of enclosingHandlings(open, node)) {
+    entry.assignments.push(node);
+  }
+}
+
+function declare(open: readonly Entry[], names: readonly string[]): void {
+  const handlings = open.filter((entry): entry is Handling => entry !== BOUNDARY);
+  for (const name of names) {
+    for (const entry of handlings) {
+      entry.declared.add(name);
+    }
+  }
+}
+
+function isSilent(entry: Entry | undefined, used: boolean): boolean {
+  return (
+    entry !== undefined &&
+    entry !== BOUNDARY &&
+    !entry.handled &&
+    !used &&
+    !entry.assignments.some((assignment) => recordsOutside(assignment, entry.declared))
+  );
+}
+
+function scopeVisitors(open: Entry[]): TSESLint.RuleListener {
+  function enterBoundary(): void {
+    open.push(BOUNDARY);
+  }
+  function exitBoundary(): void {
+    open.pop();
+  }
+  return {
+    FunctionDeclaration(node) {
+      declare(open, patternNames(node.id ?? undefined));
+      enterBoundary();
+    },
+    FunctionExpression: enterBoundary,
+    ArrowFunctionExpression: enterBoundary,
+    ClassDeclaration(node) {
+      declare(open, patternNames(node.id ?? undefined));
+      enterBoundary();
+    },
+    ClassExpression: enterBoundary,
+    'FunctionDeclaration:exit': exitBoundary,
+    'FunctionExpression:exit': exitBoundary,
+    'ArrowFunctionExpression:exit': exitBoundary,
+    'ClassDeclaration:exit': exitBoundary,
+    'ClassExpression:exit': exitBoundary,
+    VariableDeclarator(node) {
+      declare(open, patternNames(node.id ?? undefined));
+    },
+  };
+}
+
+function handlingVisitors(open: Entry[]): TSESLint.RuleListener {
+  return {
+    CatchClause(node) {
+      open.push({
+        handler: node,
+        declared: new Set(patternNames(node.param ?? undefined)),
+        assignments: [],
+        handled: false,
+      });
+    },
+    ThrowStatement(node) {
+      markHandled(open, node);
+    },
+    ReturnStatement(node) {
+      if (isFailureReturn(node)) {
+        markHandled(open, node);
+      }
+    },
+    CallExpression(node) {
+      if (isErrorResponse(node) || passesNewError(node)) {
+        markHandled(open, node);
+      }
+    },
+    AssignmentExpression(node) {
+      recordAssignment(open, node);
+    },
+    UpdateExpression(node) {
+      recordAssignment(open, node);
+    },
+  };
+}
+
 export const rule: TSESLint.RuleModule<'silent'> = {
   meta: {
     type: 'problem',
@@ -31,90 +141,14 @@ export const rule: TSESLint.RuleModule<'silent'> = {
   },
   create(context) {
     const sourceCode = context.sourceCode;
-    const open: (Handling | 'boundary')[] = [];
-    const markHandled = (node: TSESTree.Node): void => {
-      for (const entry of open.toReversed()) {
-        if (entry === 'boundary') {
-          return;
-        }
-        if (inCatchScope(node, entry.handler)) {
-          entry.handled = true;
-        }
-      }
-    };
-    const recordAssignment = (node: Assignment): void => {
-      for (const entry of open.toReversed()) {
-        if (entry === 'boundary') {
-          return;
-        }
-        if (inCatchScope(node, entry.handler)) {
-          entry.assignments.push(node);
-        }
-      }
-    };
-    const declare = (names: string[]): void => {
-      for (const entry of open) {
-        if (entry !== 'boundary') {
-          names.forEach((name) => entry.declared.add(name));
-        }
-      }
-    };
-    const enterBoundary = (): void => {
-      open.push('boundary');
-    };
-    const exitBoundary = (): void => {
-      open.pop();
-    };
-
+    const open: Entry[] = [];
     return {
-      FunctionDeclaration(node) {
-        declare(patternNames(node.id));
-        enterBoundary();
-      },
-      FunctionExpression: enterBoundary,
-      ArrowFunctionExpression: enterBoundary,
-      ClassDeclaration(node) {
-        declare(patternNames(node.id));
-        enterBoundary();
-      },
-      ClassExpression: enterBoundary,
-      'FunctionDeclaration:exit': exitBoundary,
-      'FunctionExpression:exit': exitBoundary,
-      'ArrowFunctionExpression:exit': exitBoundary,
-      'ClassDeclaration:exit': exitBoundary,
-      'ClassExpression:exit': exitBoundary,
-      CatchClause(node) {
-        open.push({
-          handler: node,
-          declared: new Set(patternNames(node.param)),
-          assignments: [],
-          handled: false,
-        });
-      },
-      VariableDeclarator(node) {
-        declare(patternNames(node.id));
-      },
-      ThrowStatement: markHandled,
-      ReturnStatement(node) {
-        if (isFailureReturn(node)) {
-          markHandled(node);
-        }
-      },
-      CallExpression(node) {
-        if (isErrorResponse(node) || passesNewError(node)) {
-          markHandled(node);
-        }
-      },
-      AssignmentExpression: recordAssignment,
-      UpdateExpression: recordAssignment,
+      ...scopeVisitors(open),
+      ...handlingVisitors(open),
       'CatchClause:exit'(node) {
         const entry = open.pop();
         const used = caughtReferences(sourceCode, node).some((reference) => isUse(reference, node));
-        const recorded =
-          entry !== undefined &&
-          entry !== 'boundary' &&
-          entry.assignments.some((assignment) => recordsOutside(assignment, entry.declared));
-        if (entry !== undefined && entry !== 'boundary' && !(entry.handled || recorded || used)) {
+        if (isSilent(entry, used)) {
           context.report({ node, messageId: 'silent' });
         }
       },

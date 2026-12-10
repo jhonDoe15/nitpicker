@@ -26,16 +26,18 @@ export type Worker = {
   readonly owner: number;
   readonly eslint: Pick<ESLint, 'calculateConfigForFile' | 'lintFiles'>;
   readonly replay: FixReplay;
-  readonly warn: (text: string) => void;
+  readonly replayFailed: (error: unknown) => void;
 };
+
+export function replayFailureText(error: unknown): string {
+  return `The engine replay failed, so this pass runs every rule in JavaScript: ${String(error)}\n`;
+}
 
 async function replayed(worker: Worker, files: readonly string[], directory: string) {
   try {
     return await worker.replay(files, directory);
   } catch (error) {
-    worker.warn(
-      `The engine replay failed, so this pass runs every rule in JavaScript: ${String(error)}\n`,
-    );
+    worker.replayFailed(error);
     return undefined;
   }
 }
@@ -108,8 +110,7 @@ export function workerOf(
   argv: readonly string[],
   cwd: string,
   environment: Environment,
-  warn: (text: string) => void,
-): Worker {
+): Omit<Worker, 'replayFailed'> {
   const [directory = '', configPath = '', owner = ''] = argv;
   return {
     directory,
@@ -121,6 +122,5 @@ export function workerOf(
       warnIgnored: false,
     }),
     replay: fixReplay(cwd, environment),
-    warn,
   };
 }

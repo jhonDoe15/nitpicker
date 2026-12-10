@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, childrenExcept } from '../../typed/node-views.mts';
+import { ancestorsOf, childrenExcept, isIdentifierNamed } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 function isNameSlot(node: TSESTree.Node, key: string): boolean {
@@ -27,39 +27,6 @@ export function nodesUnder(root: TSESTree.Node): TSESTree.Node[] {
 
 export function nodesOutsideFunctions(root: TSESTree.Node): TSESTree.Node[] {
   return walked(root, (node) => !isFunction(node));
-}
-
-const WRAPPERS: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.ChainExpression,
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
-]);
-
-type Wrapper =
-  | TSESTree.ChainExpression
-  | TSESTree.TSAsExpression
-  | TSESTree.TSNonNullExpression
-  | TSESTree.TSSatisfiesExpression
-  | TSESTree.TSTypeAssertion;
-
-function isWrapper(node: TSESTree.Node): node is Wrapper {
-  return WRAPPERS.has(node.type);
-}
-
-export function stripped(node: TSESTree.Node): TSESTree.Node {
-  const layers: TSESTree.Node[] = [node];
-  for (const layer of layers) {
-    if (isWrapper(layer)) {
-      layers.push(layer.expression);
-    }
-  }
-  return layers.at(-1) ?? node;
-}
-
-export function isName(node: TSESTree.Node | undefined, name: string): boolean {
-  return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
 }
 
 function namedCallee(
