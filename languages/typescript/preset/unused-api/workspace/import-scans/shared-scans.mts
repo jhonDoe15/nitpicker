@@ -113,6 +113,20 @@ export function knownScans(
   return cache.known;
 }
 
+function partFiles(
+  folder: string,
+  name: string,
+): { base: string; part: string; recorded: string } | undefined {
+  const base = path.resolve(folder);
+  const part = path.resolve(base, `${name}.part`);
+  const recorded = path.resolve(base, `${name}${PART}`);
+  const inside = base + path.sep;
+  if (!(part.startsWith(inside) && recorded.startsWith(inside))) {
+    return undefined;
+  }
+  return { base, part, recorded };
+}
+
 /** Records new scans for this process and, through the run's folder, for the other projects of the run. */
 export function recordScans(
   cache: ScanCache,
@@ -126,16 +140,16 @@ export function recordScans(
     return RECORDED;
   }
   const name = `${String(process.pid)}-${String(cache.readParts.size)}`;
-  const base = path.resolve(folder);
-  const part = path.resolve(base, `${name}.part`);
-  const recorded = path.resolve(base, `${name}${PART}`);
-  if (!part.startsWith(base + path.sep) || !recorded.startsWith(base + path.sep)) {
+  const files = partFiles(folder, name);
+  if (files === undefined) {
     return { kind: 'outside-folder' };
   }
   try {
-    mkdirSync(base, { recursive: true });
-    writeLines(part, entries, (entry) => JSON.stringify({ ...entry, size: Number(entry.size) }));
-    renameSync(part, recorded);
+    mkdirSync(files.base, { recursive: true });
+    writeLines(files.part, entries, (entry) =>
+      JSON.stringify({ ...entry, size: Number(entry.size) }),
+    );
+    renameSync(files.part, files.recorded);
     cache.readParts.add(`${name}${PART}`);
     return RECORDED;
   } catch (error) {
