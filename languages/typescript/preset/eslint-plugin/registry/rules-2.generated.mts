@@ -98,7 +98,6 @@ import { rule as ruleNoSurrogateSplittingCut } from '../rules/text-truncation/no
 import { rule as ruleNoSwappedArguments } from '../rules/arguments/no-swapped-arguments.mts';
 import { rule as ruleNoSwitchedOffTests } from '../test-assertions/no-switched-off-tests.mts';
 import { rule as ruleNoSyncNodeApiInAsync } from '../rules/async/no-sync-node-api-in-async.mts';
-import { rule as ruleNoTaskOutlivingResource } from '../rules/lifetimes/no-task-outliving-resource.mts';
 
 export const partRules = {
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
@@ -202,5 +201,4 @@ export const partRules = {
   'no-swapped-arguments': ruleNoSwappedArguments,
   'no-switched-off-tests': ruleNoSwitchedOffTests,
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
-  'no-task-outliving-resource': ruleNoTaskOutlivingResource,
 };
