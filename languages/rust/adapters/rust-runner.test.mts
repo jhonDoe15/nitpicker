@@ -1,11 +1,16 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
 import { analyzeRustSnapshot, runRustCli } from './rust-runner.mts';
 import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
+import { fieldOf } from '../../../shared/values/readers.mts';
 import type { ProcessResult, Spawn } from './rust-types.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-runner-');
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function project(): string {
   const root = temporaryRoot();
@@ -147,7 +152,7 @@ describe('analyzeRustSnapshot', () => {
     const { findings } = analyzeRustSnapshot({
       projectRoot: root,
       spawn: missing,
-      environment: {},
+      environment: { XDG_CACHE_HOME: path.join(root, '.cache') },
     });
 
     expect(findings.map(({ rule, message }) => `${rule}: ${message.slice(0, 31)}`)).toEqual([
@@ -160,7 +165,8 @@ describe('the Rust steps', () => {
   it('reports a step that threw something other than an Error as a rust-failed tool error', () => {
     const root = project();
     const throwing: Spawn = () => {
-      throw 'cargo vanished';
+      const value: unknown = 'cargo vanished';
+      throw value;
     };
 
     const { findings } = analyzeRustSnapshot({
@@ -172,6 +178,18 @@ describe('the Rust steps', () => {
     expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
       ['rust-failed', 'cargo vanished'],
     ]);
+  });
+
+  it('builds in the cache folder of the home directory when the project sets no cache folder', () => {
+    const root = project();
+    vi.stubEnv('HOME', root);
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    analyzeRustSnapshot({ projectRoot: root, spawn: cargo.spawn, environment: {} });
+
+    expect(fieldOf(cargo.calls[0]?.env, 'CARGO_TARGET_DIR')).toMatch(
+      new RegExp(`^${root}/\\.cache/nitpicker/cargo-target/[0-9a-f]{16}/head$`, 'u'),
+    );
   });
 
   it('refuses a snapshot name that is not lower-case letters', () => {

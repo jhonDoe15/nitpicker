@@ -1,10 +1,14 @@
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
 import { createRustAnalyzers } from './rust-analyzer.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-analyzer-');
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const FAKE_CARGO = [
   `#!${process.execPath}`,
@@ -37,7 +41,6 @@ describe('createRustAnalyzers', () => {
     const [analyzer] = createRustAnalyzers();
 
     const version = analyzer?.resolveVersion(temporaryRoot());
-    vi.unstubAllEnvs();
 
     expect(version).toBe('cargo 1.90.0 clippy 0.1.90 cargo fmt missing');
   });

@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { formatFindings, unformattedFiles } from './rustfmt-check.mts';
-import type { ProcessResult, RustContext } from '../rust-types.mts';
+import { replyingContext } from '../test-support/cargo-messages.mts';
+import type { ProcessResult } from '../rust-types.mts';
 
 function checked(projectRoot: string, result: ProcessResult) {
-  const calls: (readonly string[])[] = [];
-  const context: RustContext = {
-    projectRoot,
-    environment: {},
-    spawn: (_program, args) => {
-      calls.push(args);
-      return result;
-    },
-    timeoutMs: 1000,
-    targetDirectory: '/cache/head',
-  };
+  const { context, calls } = replyingContext(projectRoot, result);
   const files = unformattedFiles(context, { workspaceRoot: '/work', packages: [] });
   return { files, calls };
 }

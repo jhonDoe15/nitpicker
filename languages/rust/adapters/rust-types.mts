@@ -8,7 +8,7 @@ export type ProcessResult = Pick<SpawnSyncReturns<string>, 'status' | 'stdout' |
   readonly error?: { readonly code?: string; readonly message?: string } | undefined;
 };
 
-export type SpawnOptions = {
+type SpawnOptions = {
   readonly cwd?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly encoding: 'utf8';

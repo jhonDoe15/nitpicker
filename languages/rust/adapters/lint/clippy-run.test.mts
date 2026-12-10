@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { clippy } from './clippy-run.mts';
-import { compilerMessage } from '../test-support/cargo-messages.mts';
-import type { ProcessResult, RustContext } from '../rust-types.mts';
+import { compilerMessage, replyingContext } from '../test-support/cargo-messages.mts';
+import type { ProcessResult } from '../rust-types.mts';
 
 function built(projectRoot: string, result: ProcessResult) {
-  const calls: (readonly string[])[] = [];
-  const context: RustContext = {
-    projectRoot,
-    environment: {},
-    spawn: (_program, args) => {
-      calls.push(args);
-      return result;
-    },
-    timeoutMs: 1000,
-    targetDirectory: '/cache/head',
-  };
+  const { context, calls } = replyingContext(projectRoot, result);
   const diagnostics = clippy(context, { workspaceRoot: '/work', packages: [] });
   return { diagnostics, command: calls.map((args) => args.slice(0, 4)) };
 }
