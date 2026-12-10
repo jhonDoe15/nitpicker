@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { answerOf, commandLinePass, lintThroughWorker } from './client.mts';
 import { isAlive, replyPath, workerPid, writeAtomically } from '../worker-files.mts';
 
@@ -29,18 +29,10 @@ function lint(
   });
 }
 
-function ruleIdsOf(stdout: string): readonly (readonly unknown[])[] {
-  return listOf(parseJson(stdout)).map((result) =>
-    listOf(fieldOf(result, 'messages')).map((message) => fieldOf(message, 'ruleId')),
-  );
-}
-
-const CONFIG = "export default [{ files: ['**/*.js'], rules: { 'no-var': 'error' } }];\n";
-
 describe('the ESLint fix worker', () => {
   it('answers each pass from one long-lived process and stops when its directory goes', async () => {
     const worker = project({
-      'eslint.config.mjs': CONFIG,
+      'eslint.config.mjs': NO_VAR_CONFIG,
       'a.js': 'var a = 1;\nexport { a };\n',
       'b.js': 'export const b = 1;\n',
     });
