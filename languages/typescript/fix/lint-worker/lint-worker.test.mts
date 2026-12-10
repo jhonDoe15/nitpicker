@@ -1,28 +1,18 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { isAlive, pause, workerPid } from './worker-files.mts';
 
 const client = fileURLToPath(checkoutModuleUrl(new URL('./worker-client.mjs', import.meta.url)));
 
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const tree = scratchTrees('nitpicker-lint-worker-');
 
 function project(files: Readonly<Record<string, string>>) {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-lint-worker-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    writeFileSync(path.join(root, name), text);
-  }
+  const root = tree(files);
   const workerDirectory = path.join(root, 'worker');
   mkdirSync(workerDirectory);
   return { root, workerDirectory };
