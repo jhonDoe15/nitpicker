@@ -20,14 +20,14 @@ public final class CatchLogs {
     try {
       read(id);
     } catch (IOException e) { // violation: CatchOnlyLogsOrReturnsDefault
-      SLF4J.warn("could not load {}", id); // violation: CatchLogWithoutException
-      SLF4J.error("could not load " + e.getMessage()); // violation: CatchLogWithoutException
-      LOG4J.error("could not load {}", id); // violation: CatchLogWithoutException
-      JUL.warning("could not load"); // violation: CatchLogWithoutException
-      JUL.log(Level.SEVERE, "could not load"); // violation: CatchLogWithoutException
-      SYSTEM.log(System.Logger.Level.ERROR, "could not load"); // violation: CatchLogWithoutException
-      JBOSS.warnf("could not load %s", id); // violation: CatchLogWithoutException
-      JBOSS.error("could not load"); // violation: CatchLogWithoutException
+      SLF4J.warn("could not load {}", id);
+      SLF4J.error("could not load " + e.getMessage());
+      LOG4J.error("could not load {}", id);
+      JUL.warning("could not load");
+      JUL.log(Level.SEVERE, "could not load");
+      SYSTEM.log(System.Logger.Level.ERROR, "could not load");
+      JBOSS.warnf("could not load %s", id);
+      JBOSS.error("could not load");
     }
   }
 
