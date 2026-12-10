@@ -31,7 +31,7 @@ pub(super) struct Site {
     pub lower: String,
     /// The internal name of the class that holds the signature.
     pub owner: String,
-    /// The type parameters of the method, when the signature is a method's and L is a type variable.
+    /// The type parameters of the method, when the signature is a method's.
     pub method: Vec<TypeParameter>,
 }
 
@@ -199,10 +199,7 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
         walker
             .sites
             .into_iter()
-            .map(|(generic, position, lower)| {
-                let method = if lower.starts_with('T') { method.clone() } else { Vec::new() };
-                Site { generic, position, lower, owner: owner.to_string(), method }
-            })
+            .map(|(generic, position, lower)| Site { generic, position, lower, owner: owner.to_string(), method: method.clone() })
             .collect(),
     )
 }
@@ -328,7 +325,8 @@ fn lower_keeps_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
 /// 3. G's parameter at the position is bounded by `Object` only: safe.
 /// 4. Otherwise the parameter needs exactly one bound B, a class type.
 /// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a class
-///    around it). When B has type arguments, a bound of B's own class must hold no wildcard.
+///    around it). When B has type arguments, a bound of B's own class must hold no wildcard and no other variable, and
+///    belong to a variable of a named class, not of the method.
 /// 6. L a class type: safe when it is not B's class and inherits it.
 /// 7. Anything else is unsafe.
 pub(super) fn site_is_safe(site: &Site, classes: &impl Classes) -> bool {
@@ -357,17 +355,24 @@ fn only_names(reference: &str, variable: &str) -> bool {
     walker.reference().is_some() && walker.at_end() && !reference.contains(['*', '+', '-']) && walker.variables.iter().all(|name| *name == variable)
 }
 
+/// Whether a class is local or anonymous: its variables may be those of the method around it.
+fn local_owner(owner: &str) -> bool {
+    owner.split('$').skip(1).any(|part| part.starts_with(|first: char| first.is_ascii_digit()))
+}
+
 /// Whether a `? super L` argument keeps within a bound with type arguments whose class is `bound`. Error Prone compares
 /// L with the bound as G declares it, G's own type variables unreplaced, and no type a source file can write or infer
-/// holds those variables. So a type that a variable bounded by `bound`'s class takes is a supertype of that bound only
-/// through a wildcard argument of its own bound; a type below a subclass of `bound`'s class, or a class type below it,
-/// is never one.
+/// holds those variables. So a type that a class's variable bounded by `bound`'s class takes is a supertype of that
+/// bound only through a wildcard argument of its own bound. A method's variable can also take the raw class, through a
+/// raw argument of an unchecked call (`take(null, rawEnum)` for `<E extends Enum<E>>`). A type below a subclass of
+/// `bound`'s class, raw or not, or a class type below it, is never one.
 fn lower_keeps_generic_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
     if let Some(variable) = site.lower.strip_prefix('T').and_then(|rest| rest.strip_suffix(';')) {
         let Some(own) = variable_parameter(site, variable, classes) else { return false };
         let Some(erased) = single_class_bound(&own) else { return false };
         if erased == bound {
-            return only_names(&own.bounds[0], variable);
+            let of_method = site.method.iter().any(|parameter| parameter.name == variable);
+            return !of_method && !local_owner(&site.owner) && only_names(&own.bounds[0], variable);
         }
         return classes.inherits(&erased, bound);
     }
@@ -433,9 +438,11 @@ impl Classes for Indexed<'_> {
 /// The simple names through which an unsafe `? super` argument of a class file, the JDK's included, reaches a source
 /// file: the field or method whose signature holds it (a default method of an interface too), or the class for a
 /// constructor. A private member reaches no source file. A static method of an interface is not inherited, so a call
-/// to it spells the interface or imports it, and its name counts only in files that spell the interface. `None` when a
-/// site cannot be read, or sits where no name leads to it: in a class signature (its members inherit it) or in an
-/// abstract method of an interface (a lambda implements it unnamed). Empty: every site is safe or private.
+/// to it spells the interface or imports it, and its name counts only in files that spell the interface. A generic
+/// abstract method of an interface is reached by its name too: no lambda implements a generic method, and Error Prone
+/// does not look at method references. `None` when a site cannot be read, or sits where no name leads to it: in a class
+/// signature (its members inherit it) or in another abstract method of an interface (a lambda implements it unnamed).
+/// Empty: every site is safe or private.
 pub(super) fn class_file_names(index: &TypeIndex) -> Option<ClassFileNames> {
     let placed = index.scan_class_files(class_file_placed);
     let classes = Indexed::new(index);
@@ -453,7 +460,7 @@ pub(super) fn class_file_names(index: &TypeIndex) -> Option<ClassFileNames> {
             Member::Method if found.interface && found.access & classfile::ACC_STATIC != 0 => {
                 names.qualified.entry(binary.to_string()).or_default().insert(found.member);
             }
-            Member::Method if found.interface && found.access & classfile::ACC_ABSTRACT != 0 => return None,
+            Member::Method if found.interface && found.access & classfile::ACC_ABSTRACT != 0 && found.site.method.is_empty() => return None,
             Member::Method if found.member == "<init>" => {
                 names.names.insert(simple);
             }
@@ -718,13 +725,25 @@ mod tests {
             .with("p.Derived", Declared::ClassFile, vec![parameter("T", &[OBJECT_BOUND])], &["p.Derived", "p.Base"])
             .with("p.Leaf", Declared::ClassFile, Vec::new(), &["p.Leaf", "p.Derived", "p.Base"]);
         let with_method = |bounds: &[&str]| Site { method: vec![parameter("X", bounds), parameter("S", &[OBJECT_BOUND])], ..site("p/Gen", 0, "TX;") };
-        assert!(site_is_safe(&with_method(&["Lp/Base<TX;>;"]), &world), "F-bound of the same class");
-        assert!(site_is_safe(&with_method(&["Lp/Base<Ljava/lang/String;>;"]), &world), "same class, plain argument");
+        let of_class = |owner: &str| Site { owner: owner.to_string(), ..site("p/Gen", 0, "TC;") };
+        let world = world.with("p.Owner", Declared::ClassFile, vec![parameter("C", &["Lp/Base<TC;>;"])], &[]);
+        assert!(site_is_safe(&of_class("p/Owner"), &world), "F-bound of the same class, a class's variable");
+        assert!(site_is_safe(&of_class("p/Owner$Inner"), &world), "a variable of the class around");
+        assert!(!site_is_safe(&of_class("p/Owner$1"), &world), "an anonymous class may see a method's variable");
+        assert!(!site_is_safe(&of_class("p/Owner$1Local"), &world), "a local class may see a method's variable");
+        assert!(!site_is_safe(&with_method(&["Lp/Base<TX;>;"]), &world), "a method's variable can be inferred raw");
+        assert!(!site_is_safe(&with_method(&["Lp/Base<Ljava/lang/String;>;"]), &world), "raw for a method's variable too");
         assert!(site_is_safe(&with_method(&["Lp/Derived<TS;>;"]), &world), "a subclass may name any variable");
-        assert!(!site_is_safe(&with_method(&["Lp/Base<*>;"]), &world), "same class with a wildcard");
-        assert!(!site_is_safe(&with_method(&["Lp/Base<+TX;>;"]), &world), "same class with a bounded wildcard");
-        assert!(!site_is_safe(&with_method(&["Lp/Base<TS;>;"]), &world), "same class naming another variable");
-        assert!(!site_is_safe(&with_method(&["Lp/Base<Lp/Base<TS;>;>;"]), &world), "another variable nested");
+        let class_bound = |bound: &str| {
+            let world = World::default().with("p.Gen", Declared::ClassFile, vec![parameter("T", &["Lp/Base<TT;>;"])], &[]);
+            let world = world.with("p.Owner", Declared::ClassFile, vec![parameter("C", &[bound]), parameter("S", &[OBJECT_BOUND])], &[]);
+            site_is_safe(&of_class("p/Owner"), &world)
+        };
+        assert!(class_bound("Lp/Base<Ljava/lang/String;>;"), "same class, plain argument");
+        assert!(!class_bound("Lp/Base<*>;"), "same class with a wildcard");
+        assert!(!class_bound("Lp/Base<+TC;>;"), "same class with a bounded wildcard");
+        assert!(!class_bound("Lp/Base<TS;>;"), "same class naming another variable");
+        assert!(!class_bound("Lp/Base<Lp/Base<TS;>;>;"), "another variable nested");
         assert!(!site_is_safe(&with_method(&[OBJECT_BOUND]), &world), "Object-bounded variable");
         assert!(!site_is_safe(&with_method(&["Lp/Other;"]), &world), "unrelated bound");
         assert!(!site_is_safe(&with_method(&["Lp/Base<TX;>;", "Ljava/io/Serializable;"]), &world), "two bounds");
