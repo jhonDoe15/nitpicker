@@ -11,6 +11,7 @@ import {
 } from './reuse-ahead.mts';
 import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
 import { reuseRequest } from './reuse-request.mts';
+import { hasManySources } from './reuse-start.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -117,5 +118,29 @@ describe('reuse facts computed ahead in a child process', () => {
     expect(
       takeReuseAhead(reuseRequest(root, { projects: SINGLE_PROJECT, kotlin: true, policy: {} })),
     ).toBeUndefined();
+  });
+});
+
+describe('whether a run starts the reuse child', () => {
+  const projects = [
+    { sourceRoots: [JAVA_ROOT, 'src/missing'], kotlinSourceRoots: ['src/main/kotlin'] },
+  ];
+
+  it('counts the Java and Kotlin sources of every root up to the limit', () => {
+    const root = project({
+      [RULES_FILE]: RULES,
+      'src/main/kotlin/shop/Copy.kt': 'class Copy\n',
+      'src/main/kotlin/shop/notes.txt': 'not a source\n',
+    });
+
+    expect([1, 2, 3].map((enough) => hasManySources(root, projects, enough))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('leaves a small project to the in-process computation', () => {
+    expect(hasManySources(reuseProject(), SINGLE_PROJECT)).toBe(false);
   });
 });
