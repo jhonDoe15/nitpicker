@@ -4,13 +4,11 @@ import { ESLint } from 'eslint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engineFindingsFile } from '../../../../../shared/engine/engine-findings-file.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { readReply, replyPath, requestPath, writeAtomically } from '../worker-files.mts';
 import { serve, type Worker, workerOf } from './serve.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-serve-');
-
-const CONFIG = "export default [{ files: ['**/*.js'], rules: { 'no-var': 'error' } }];\n";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,7 +16,7 @@ afterEach(() => {
 
 function project() {
   const root = scratchTree({
-    'eslint.config.mjs': CONFIG,
+    'eslint.config.mjs': NO_VAR_CONFIG,
     'a.js': 'var a = 1;\nexport { a };\n',
     'b.js': 'export const b = 1;\n',
   });
@@ -41,12 +39,6 @@ async function answer(worker: Worker, id: string, files: readonly string[]) {
     expect(existsSync(replyPath(worker.directory, id))).toBe(true);
   });
   return readReply(replyPath(worker.directory, id));
-}
-
-function ruleIdsOf(stdout: string): readonly (readonly unknown[])[] {
-  return listOf(parseJson(stdout)).map((result) =>
-    listOf(fieldOf(result, 'messages')).map((message) => fieldOf(message, 'ruleId')),
-  );
 }
 
 describe('serve', () => {
@@ -165,7 +157,7 @@ describe('serve', () => {
 
 describe('workerOf', () => {
   it('reads the folder, the config and the owner from the command line', () => {
-    const root = scratchTree({ 'eslint.config.mjs': CONFIG });
+    const root = scratchTree({ 'eslint.config.mjs': NO_VAR_CONFIG });
     const worker = workerOf(
       ['folder', 'eslint.config.mjs', '42'],
       root,
@@ -180,7 +172,7 @@ describe('workerOf', () => {
     ]);
   });
   it('refuses an empty command line, which names no config', () => {
-    const root = scratchTree({ 'eslint.config.mjs': CONFIG });
+    const root = scratchTree({ 'eslint.config.mjs': NO_VAR_CONFIG });
 
     expect(() => workerOf([], root, { NITPICKER_ENGINE: 'off' }, unexpectedWarning)).toThrow(
       "'overrideConfigFile' must be a non-empty string, null, or true.",
