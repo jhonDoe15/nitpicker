@@ -6,7 +6,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "no-repeated-call,no-repeated-keyed-scan,no-repeated-parse-per-item,no-constant-lookup-in-loop,no-pattern-compiled-in-loop,no-filtered-positional-pairing,no-stat-per-listed-entry,no-subtree-search-per-ancestor,no-read-all-before-pass,no-work-before-early-exit,no-recursive-walk-per-visited-node";
+const RULES: &str = "no-repeated-call,no-repeated-keyed-scan,no-repeated-parse-per-item,no-constant-lookup-in-loop,no-pattern-compiled-in-loop,no-filtered-positional-pairing,no-package-lookup-per-item,no-stat-per-listed-entry,no-subtree-search-per-ancestor,no-read-all-before-pass,no-work-before-early-exit,no-recursive-walk-per-visited-node";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));

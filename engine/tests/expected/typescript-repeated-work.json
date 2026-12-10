@@ -108,6 +108,60 @@
   152
  ],
  [
+  "no-package-lookup-per-item/11.ts",
+  "nitpicker/no-package-lookup-per-item",
+  2,
+  32,
+  "`createRequire` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  2,
+  62
+ ],
+ [
+  "no-package-lookup-per-item/12.ts",
+  "nitpicker/no-package-lookup-per-item",
+  2,
+  105,
+  "`createRequire(import.meta.url).resolve` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  2,
+  170
+ ],
+ [
+  "no-package-lookup-per-item/13.ts",
+  "nitpicker/no-package-lookup-per-item",
+  1,
+  69,
+  "`require.resolve` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  1,
+  111
+ ],
+ [
+  "no-package-lookup-per-item/14.ts",
+  "nitpicker/no-package-lookup-per-item",
+  2,
+  69,
+  "`import.meta.resolve` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  2,
+  97
+ ],
+ [
+  "no-package-lookup-per-item/15.ts",
+  "nitpicker/no-package-lookup-per-item",
+  2,
+  30,
+  "`findPackageJSON` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  2,
+  76
+ ],
+ [
+  "no-package-lookup-per-item/16.ts",
+  "nitpicker/no-package-lookup-per-item",
+  3,
+  37,
+  "`createRequire` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  3,
+  67
+ ],
+ [
   "no-pattern-compiled-in-loop/22.ts",
   "nitpicker/no-pattern-compiled-in-loop",
   2,

@@ -27,6 +27,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-repeated-keyed-scan', {}],
   ['no-repeated-parse-per-item', {}],
   ['no-constant-lookup-in-loop', {}],
+  ['no-package-lookup-per-item', {}],
   ['no-pattern-compiled-in-loop', {}],
   ['no-filtered-positional-pairing', {}],
   ['no-stat-per-listed-entry', {}],

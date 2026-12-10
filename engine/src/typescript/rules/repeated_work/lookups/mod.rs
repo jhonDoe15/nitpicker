@@ -1,6 +1,8 @@
 //! `no-constant-lookup-in-loop` and `constant-arguments.mts`: arguments that are constants all the way down.
 pub mod constant_lookup;
 pub mod dom;
+pub mod package_lookup_per_item;
+pub mod package_lookups;
 pub mod urls;
 
 use crate::typescript::rules::repeated_work::is_global;

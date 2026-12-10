@@ -132,6 +132,7 @@ no-orm-query-logging	eslint/nitpicker/no-orm-query-logging	Disallow ORM options 
 no-orm-schema-sync	eslint/nitpicker/no-orm-schema-sync	Disallow the ORM creating or changing the database schema when the application starts.
 no-overflowing-backoff	eslint/nitpicker/no-overflowing-backoff	Do not compute an exponential backoff delay that overflows for large attempt counts.
 no-overlapping-typescript-programs	eslint/nitpicker/no-overlapping-typescript-programs	Disallow building a second TypeScript program while the first is still referenced.
+no-package-lookup-per-item	eslint/nitpicker/no-package-lookup-per-item	Disallow looking up an installed package or module file again for every item with inputs that do not change.
 no-parameter-mutation	eslint/nitpicker/no-parameter-mutation	Disallow changing an array, Set, Map, indexed object or project object that a parameter holds in place.
 no-parse-held-across-project-read	eslint/nitpicker/no-parse-held-across-project-read	Disallow a whole-project list of per-file parses kept alive during a second whole-project read.
 no-partial-output-assertion	eslint/nitpicker/no-partial-output-assertion	Require tests to assert the whole output instead of a fragment of it.
