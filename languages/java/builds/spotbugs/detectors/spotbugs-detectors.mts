@@ -112,6 +112,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   LdapInjectionDetector: ['LDAP_INJECTION'],
   XssServletDetector: ['XSS_SERVLET'],
   HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
+  ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',

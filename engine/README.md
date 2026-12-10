@@ -2072,6 +2072,16 @@ Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (rele
 same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
 (#3614).
 
+### Untrusted input patterns (FindSecBugs)
+
+`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), measured on lab code and left to
+the engine; fixture `objectdeserializationdetector_deserializ`. Real code (the projects above) gives the same rows.
+
+- OBJECT_DESERIALIZATION (priority 1): each `readObject()` or `readUnshared()` call on an `ObjectInput`, once per
+  line and method, except in a method named `readObject` of a serializable class. Method references and other
+  readers (`XMLDecoder`) are no finding.
+- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
+
 ### Crypto patterns (FindSecBugs)
 
 Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in

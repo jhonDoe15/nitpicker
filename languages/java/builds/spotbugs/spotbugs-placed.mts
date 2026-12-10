@@ -12,6 +12,7 @@ import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
+import { UNTRUSTED_INPUT_PLACED } from './untrusted/spotbugs-untrusted-placed.mts';
 
 const RELATIVE = 'relative';
 const SHOWN = 'shown';
@@ -269,4 +270,5 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...EQUALITY_PLACED,
   ...THREADS_PLACED,
   ...TAINT_PLACED,
+  ...UNTRUSTED_INPUT_PLACED,
 };

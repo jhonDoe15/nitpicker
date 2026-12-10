@@ -84,7 +84,6 @@
   "SpelViewDetector",
   "CrlfLogInjectionDetector",
   "ExternalConfigurationControlDetector",
-  "ObjectDeserializationDetector",
   "UnsafeJacksonDeserializationDetector",
   "DeserializationGadgetDetector",
   "TrustBoundaryViolationAttributeDetector",
