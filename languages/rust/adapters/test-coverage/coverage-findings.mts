@@ -20,14 +20,25 @@ const SNIPPET_LIMIT = 40;
 const FULL = 100;
 const NEVER_RUNS = 'the function never runs in the tests';
 
-function snippet(lineOf: LineOf, file: string, { line, column, endLine, endColumn }: Omit<Region, 'count'>) {
+function snippet(
+  lineOf: LineOf,
+  file: string,
+  { line, column, endLine, endColumn }: Omit<Region, 'count'>,
+) {
   const text = lineOf(file, line);
   const end = endLine === line ? endColumn - 1 : text.length;
-  const shown = text.slice(column - 1, end).replaceAll(/\s+/gu, ' ').trim();
+  const shown = text
+    .slice(column - 1, end)
+    .replaceAll(/\s+/gu, ' ')
+    .trim();
   return shown.length > SNIPPET_LIMIT ? `${shown.slice(0, SNIPPET_LIMIT)}…` : shown;
 }
 
-function entry(fn: CoveredFunction, lineOf: LineOf, { line, percent, arms }: Pick<Measured, 'line' | 'percent' | 'arms'>): Measured {
+function entry(
+  fn: CoveredFunction,
+  lineOf: LineOf,
+  { line, percent, arms }: Pick<Measured, 'line' | 'percent' | 'arms'>,
+): Measured {
   const source = formatAgnosticText(lineOf(fn.file, line), fn.file);
   return {
     path: fn.file,
@@ -47,7 +58,9 @@ function regionEntries(fn: CoveredFunction, lineOf: LineOf): Measured[] {
     if (missed.length === 0) {
       return [];
     }
-    const arms = missed.map((region) => `\`${snippet(lineOf, fn.file, region)}\` (line ${String(line)})`);
+    const arms = missed.map(
+      (region) => `\`${snippet(lineOf, fn.file, region)}\` (line ${String(line)})`,
+    );
     const percent = ((regions.length - missed.length) / regions.length) * FULL;
     return [entry(fn, lineOf, { line, percent, arms })];
   });

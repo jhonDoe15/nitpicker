@@ -14,7 +14,12 @@ function report(functions: readonly object[]): string {
   return JSON.stringify({ data: [{ files: [], functions }], type: 'llvm.coverage.json.export' });
 }
 
-function fn(name: string, count: number, regions: readonly number[][], file = '/work/src/price.rs') {
+function fn(
+  name: string,
+  count: number,
+  regions: readonly number[][],
+  file = '/work/src/price.rs',
+) {
   return { name, count, filenames: [file], regions, branches: [] };
 }
 
