@@ -1,6 +1,6 @@
-import { fieldsOf } from '../../../../../shared/values/readers.mts';
-import { isReactProject } from '../scope-support.mts';
-import { detectedVersion } from '../../dependency-versions/detected-version.mts';
+import { fieldsOf } from '../../../../../../shared/values/readers.mts';
+import { isReactProject } from '../../scope-support.mts';
+import { detectedVersion } from '../../../dependency-versions/detected-version.mts';
 
 export function dependencyVersionNotices({
   config,

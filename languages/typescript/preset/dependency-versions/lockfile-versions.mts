@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   ancestorDirectories,
+  firstFileIn,
   readTextIfExists as untypedReadTextIfExists,
 } from '../../../../shared/filesystem.mts';
 import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
@@ -159,10 +160,12 @@ const READERS: readonly Reader[] = [
   { file: 'yarn.lock', read: yarnLockVersion },
 ];
 
+const LOCKFILES = READERS.map((reader) => reader.file);
+
 function isLockRoot(directory: string): boolean {
   return (
     existsSync(path.join(directory, 'package.json')) &&
-    READERS.some((reader) => existsSync(path.join(directory, reader.file)))
+    firstFileIn(directory, LOCKFILES) !== undefined
   );
 }
 

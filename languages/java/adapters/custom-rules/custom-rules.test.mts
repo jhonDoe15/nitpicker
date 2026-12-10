@@ -74,7 +74,7 @@ describe('the java custom rule findings of a module', () => {
         location: { line: 2, column: 14, endLine: 2 },
       },
     ]);
-    expect(findings[0]?.identity).toMatch(/^code:/u);
+    expect(findings[0]?.identity).toMatch(/^code:[\da-f]+$/u);
   });
 
   it('notes a file the grammar could not read', () => {

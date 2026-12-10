@@ -54,7 +54,6 @@ export function listRules({
   readonly root: string;
   readonly sources: readonly string[];
   readonly languages: readonly string[];
-  /** The TypeScript 7 compiler, which the examples of rules that ask for types need. */
   readonly compiler?: string;
 }): RuleHeader[] {
   const rules = ruleHeaders({ binary, root, sources });

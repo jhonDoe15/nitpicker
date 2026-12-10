@@ -8,6 +8,7 @@ import {
 import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
 import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
+import { messageOf } from '../../../../../shared/values/readers.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -41,8 +42,8 @@ export function logFallback(
   log?.write(line);
   try {
     writeFileSync(path.join(reportDir, ENGINE_FALLBACK), line);
-  } catch {
-    return;
+  } catch (error) {
+    log?.write(`nitpicker: could not record the PMD engine fallback: ${messageOf(error)}\n`);
   }
 }
 
