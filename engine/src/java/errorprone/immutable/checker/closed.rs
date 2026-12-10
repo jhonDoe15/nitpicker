@@ -26,7 +26,7 @@ enum Closed<'t> {
 struct Scan<'c, 't> {
     context: &'c Context<'c>,
     tree: Node<'t>,
-    scopes: Scopes<'t>,
+    scopes: &'c Scopes<'t>,
     closed: Vec<Closed<'t>>,
     methods: Vec<(String, Vec<String>)>,
     unsure: bool,
@@ -70,7 +70,7 @@ impl<'t> Scan<'_, 't> {
             return;
         }
         let name = self.context.text(node).to_string();
-        match declaration(self.context.resolver, &self.scopes, node, &name) {
+        match declaration(self.context.resolver, self.scopes, node, &name) {
             Some(Found::Local(declared)) => {
                 if !(inside(self.tree, declared) && declared.start_byte() < node.start_byte()) {
                     self.add(Closed::Local(declared, name, node));
@@ -162,8 +162,8 @@ pub fn variable_type(context: &Context, usage: Node) -> Option<Written> {
     if usage.kind() != "identifier" {
         return None;
     }
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
-    let Some(Found::Local(declared)) = declaration(context.resolver, &scopes, usage, context.text(usage)) else { return None };
+    let scopes = context.scopes();
+    let Some(Found::Local(declared)) = declaration(context.resolver, scopes, usage, context.text(usage)) else { return None };
     local_type(context, declared, usage)
 }
 
@@ -209,7 +209,7 @@ pub fn closed_types(context: &Context, tree: Node, function: &str, _unused: &[St
     let lambda = tree.kind() == "lambda_expression";
     let own = if lambda { None } else { super::super::classes::declaration_name(context, tree) };
     let containers = own.as_deref().map(|class| container_parameters(context, class)).unwrap_or_default();
-    let mut scan = Scan { context, tree, scopes: Scopes::of(context.file, context.file.tree.root_node()), closed: Vec::new(), methods: Vec::new(), unsure: false };
+    let mut scan = Scan { context, tree, scopes: context.scopes(), closed: Vec::new(), methods: Vec::new(), unsure: false };
     let root = if lambda { tree } else { super::super::classes::scan_root(tree) };
     let own_name = if lambda { Some(function.to_string()) } else { own.clone() };
     scan.scan(root, own_name.as_deref());
