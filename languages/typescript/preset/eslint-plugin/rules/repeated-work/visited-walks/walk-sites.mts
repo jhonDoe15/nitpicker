@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, childrenExcept, isIdentifierNamed } from '../../typed/node-views.mts';
+import { ancestorsOf, childrenExcept } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 function isNameSlot(node: TSESTree.Node, key: string): boolean {
