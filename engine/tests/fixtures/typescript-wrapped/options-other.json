@@ -1,0 +1,378 @@
+{
+ "no-magic-numbers": [
+  {
+   "detectObjects": true,
+   "enforceConst": true,
+   "ignore": [
+    "27n",
+    "-5n",
+    16,
+    "+0n"
+   ],
+   "ignoreClassFieldInitialValues": true,
+   "ignoreArrayIndexes": true
+  }
+ ],
+ "naming-convention": [
+  {
+   "selector": "default",
+   "format": [
+    "strictCamelCase"
+   ],
+   "leadingUnderscore": "forbid",
+   "trailingUnderscore": "forbid"
+  },
+  {
+   "selector": "variable",
+   "modifiers": [
+    "const",
+    "global"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ],
+   "prefix": [
+    "K_",
+    "C_"
+   ]
+  },
+  {
+   "selector": "variable",
+   "modifiers": [
+    "exported"
+   ],
+   "format": [
+    "StrictPascalCase"
+   ],
+   "suffix": [
+    "Api",
+    "Config"
+   ]
+  },
+  {
+   "selector": "variable",
+   "modifiers": [
+    "async"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "suffix": [
+    "Async"
+   ]
+  },
+  {
+   "selector": "variable",
+   "modifiers": [
+    "destructured"
+   ],
+   "format": null
+  },
+  {
+   "selector": "variable",
+   "format": [
+    "camelCase"
+   ],
+   "leadingUnderscore": "require",
+   "trailingUnderscore": "allowDouble"
+  },
+  {
+   "selector": "function",
+   "modifiers": [
+    "global"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "custom": {
+    "regex": "^(get|set|is|has|make|create|to|on|use)",
+    "match": true
+   }
+  },
+  {
+   "selector": "function",
+   "modifiers": [
+    "exported",
+    "async"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "suffix": [
+    "Async"
+   ]
+  },
+  {
+   "selector": "parameter",
+   "format": [
+    "snake_case"
+   ],
+   "leadingUnderscore": "requireDouble"
+  },
+  {
+   "selector": "parameterProperty",
+   "modifiers": [
+    "readonly"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ]
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "private"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "leadingUnderscore": "require"
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "#private"
+   ],
+   "format": [
+    "PascalCase"
+   ]
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "static",
+    "readonly"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ]
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "abstract"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "prefix": [
+    "abstract"
+   ]
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "override"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "suffix": [
+    "Override"
+   ]
+  },
+  {
+   "selector": "memberLike",
+   "modifiers": [
+    "protected"
+   ],
+   "format": [
+    "snake_case"
+   ]
+  },
+  {
+   "selector": "method",
+   "modifiers": [
+    "async"
+   ],
+   "format": [
+    "camelCase"
+   ],
+   "suffix": [
+    "Async"
+   ]
+  },
+  {
+   "selector": "property",
+   "modifiers": [
+    "requiresQuotes"
+   ],
+   "format": null
+  },
+  {
+   "selector": "objectLiteralProperty",
+   "format": [
+    "camelCase",
+    "UPPER_CASE"
+   ],
+   "filter": {
+    "regex": "^[a-z]",
+    "match": true
+   }
+  },
+  {
+   "selector": "objectLiteralProperty",
+   "format": [
+    "snake_case"
+   ]
+  },
+  {
+   "selector": "typeProperty",
+   "modifiers": [
+    "readonly"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ]
+  },
+  {
+   "selector": "typeProperty",
+   "format": [
+    "camelCase"
+   ],
+   "filter": "^data"
+  },
+  {
+   "selector": "accessor",
+   "format": [
+    "PascalCase"
+   ]
+  },
+  {
+   "selector": "autoAccessor",
+   "format": [
+    "snake_case"
+   ]
+  },
+  {
+   "selector": "enumMember",
+   "format": [
+    "StrictPascalCase"
+   ]
+  },
+  {
+   "selector": "enumMember",
+   "modifiers": [
+    "requiresQuotes"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ]
+  },
+  {
+   "selector": "typeLike",
+   "format": [
+    "PascalCase"
+   ]
+  },
+  {
+   "selector": "interface",
+   "format": [
+    "PascalCase"
+   ],
+   "custom": {
+    "regex": "^I[A-Z]",
+    "match": false
+   }
+  },
+  {
+   "selector": "class",
+   "modifiers": [
+    "abstract"
+   ],
+   "format": [
+    "PascalCase"
+   ],
+   "prefix": [
+    "Abstract",
+    "Base"
+   ]
+  },
+  {
+   "selector": "class",
+   "modifiers": [
+    "exported"
+   ],
+   "format": [
+    "StrictPascalCase"
+   ]
+  },
+  {
+   "selector": "typeParameter",
+   "format": [
+    "PascalCase"
+   ],
+   "prefix": [
+    "T"
+   ]
+  },
+  {
+   "selector": "typeAlias",
+   "modifiers": [
+    "exported"
+   ],
+   "format": [
+    "PascalCase"
+   ],
+   "suffix": [
+    "Type",
+    "Props"
+   ]
+  },
+  {
+   "selector": "enum",
+   "modifiers": [
+    "exported"
+   ],
+   "format": [
+    "UPPER_CASE"
+   ]
+  },
+  {
+   "selector": "import",
+   "modifiers": [
+    "default"
+   ],
+   "format": [
+    "camelCase"
+   ]
+  },
+  {
+   "selector": "import",
+   "modifiers": [
+    "namespace"
+   ],
+   "format": [
+    "PascalCase"
+   ],
+   "custom": {
+    "regex": "/a/b",
+    "match": false
+   }
+  },
+  {
+   "selector": "classMethod",
+   "format": [
+    "camelCase"
+   ],
+   "filter": {
+    "regex": "^(?:render|componentDidMount)$",
+    "match": false
+   }
+  },
+  {
+   "selector": "typeMethod",
+   "format": [
+    "camelCase"
+   ],
+   "trailingUnderscore": "require"
+  },
+  {
+   "selector": "objectLiteralMethod",
+   "format": [
+    "camelCase"
+   ],
+   "trailingUnderscore": "requireDouble"
+  }
+ ]
+}

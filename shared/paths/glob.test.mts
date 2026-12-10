@@ -125,11 +125,13 @@ describe('literal glob prefixes', () => {
       'lib/x',
       '/r/plain.ts',
     ];
-    for (const glob of globs) {
-      for (const value of values.filter((candidate) => globMatcher(glob).test(candidate))) {
-        expect(value.startsWith(literalPrefix(glob))).toBe(true);
-      }
-    }
+    const misses = globs.flatMap((glob) =>
+      values
+        .filter((value) => globMatcher(glob).test(value) && !value.startsWith(literalPrefix(glob)))
+        .map((value) => [glob, value]),
+    );
+
+    expect(misses).toEqual([]);
     expect(values.every((value) => globs.some((glob) => globMatcher(glob).test(value)))).toBe(true);
   });
 });

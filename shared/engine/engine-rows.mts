@@ -27,6 +27,7 @@ export type EngineFinding = {
 export const HAND_BACK_RULE = '_HandBack';
 const PARSE_FAILURE_RULE = '!parse';
 const NO_TYPES_RULE = '!types';
+export const OUTSIDE_PROJECT = 'the file is not in the TypeScript project';
 
 function endOf(line: unknown, column: unknown): Pick<EngineFinding, 'end'> {
   return typeof line === 'number' && typeof column === 'number' ? { end: { line, column } } : {};
@@ -127,13 +128,24 @@ export function traceLines(trace: Trace | undefined, lines: readonly string[]): 
   }
 }
 
-export function fallbackLines(findings: readonly EngineFinding[]): string[] {
+export function isOutsideProject({ rule, message }: EngineFinding): boolean {
+  return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
+}
+
+function fallbackLine(finding: EngineFinding, outsideAnswered: (file: string) => boolean): string {
+  const { file, rule, message } = finding;
+  return isOutsideProject(finding) && outsideAnswered(file)
+    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that needs types runs on it\n`
+    : `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`;
+}
+
+export function fallbackLines(
+  findings: readonly EngineFinding[],
+  outsideAnswered: (file: string) => boolean = () => false,
+): string[] {
   return findings
     .filter(({ rule }) => rule === PARSE_FAILURE_RULE || rule === NO_TYPES_RULE)
-    .map(
-      ({ file, rule, message }) =>
-        `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`,
-    );
+    .map((finding) => fallbackLine(finding, outsideAnswered));
 }
 
 function filesWithout(
@@ -157,8 +169,15 @@ export function parsedFiles(
   return filesWithout(files, findings, [PARSE_FAILURE_RULE]);
 }
 
-export function typedFiles(files: readonly string[], findings: readonly EngineFinding[]): string[] {
-  return filesWithout(files, findings, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
+export function typedFiles(
+  files: readonly string[],
+  findings: readonly EngineFinding[],
+  outsideAnswered: (file: string) => boolean,
+): string[] {
+  const handedBack = findings.filter(
+    (finding) => !(isOutsideProject(finding) && outsideAnswered(finding.file)),
+  );
+  return filesWithout(files, handedBack, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
 }
 
 export async function* readEngineLines(file: string): AsyncGenerator<unknown, void> {

@@ -66,12 +66,12 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
     let answer = scripts(
         json!({
             "a": "echo ${HOME:-$(x)}",
-            "b": "vite & tsc",
+            "b": "vite |& tsc",
             "c": "select x in a; do y; done",
-            "d": "((x)) && y",
+            "d": "((x) ) && y",
             "e": "a\\\nb",
             "f": 5,
-            "g": "yarn --cwd packages/a build",
+            "g": "yarn --top-level build",
             "h": "eslint . > report.txt",
             "i": "\"unclosed"
         }),
@@ -211,10 +211,10 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     );
     for refused in [
         "a\n;b",
-        "echo \"$(a \"$(b)\")\"",
-        "echo $(a $(b))",
+        "echo \"$(a \"${X}\")\"",
+        "echo $(a $((b)))",
         "echo ${X:-$(a)}",
-        "echo $((1))",
+        "echo $((\"1\"))",
         "x\\\ny",
         "eslint $( #)$(tsx a)",
         "node ${{ a ' }} b",
@@ -262,7 +262,7 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
         "while a; do b; done fi",
         "a | ! b",
         "[[ a b ]] && c",
-        "[[ $x =~ ^v ]] && c",
+        "[[ $x =~ <(v) ]] && c",
         "[[ -f ]]",
         "[[ ! ]]",
         "[[ a ]]x",
@@ -308,7 +308,7 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         "(a) b",
         "i\\\nf a; then b; fi",
         "echo ${X:-`a`}",
-        "echo $'a'",
+        "echo $'a",
     ] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
@@ -395,6 +395,66 @@ fn reads_case_blocks_without_walking_them_like_knip() {
         "case x in ) a;; esac",
         "case x in a) if b; then c;; fi;; esac",
     ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_multi_line_and_nested_command_substitutions_like_knip() {
+    let script = concat!(
+        "X=$(dirname $(which node)) tsx a.ts; echo \"$(\n  # a comment )\n  eslint \"(x)\" && ",
+        "(cd y && c8) )\" $(\nmocha\n)",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["tsx", "echo", "dirname", "which", "eslint", "cd", "c8", "mocha"];
+    let mut expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    expected.insert(1, "deferResolveEntry:\"a.ts\"".to_string());
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["echo $(a <<E\nE\n)", "echo $(echo $((1)))", "echo $(a <(b))", "echo $(a # b)", "echo $(a ((b)))"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_background_jobs_like_knip() {
+    let answer = scripts(json!({ "a": "vite & tsc && (mocha &); eslint . &\nc8 & (rimraf dist)" }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["vite", "tsc", "mocha", "eslint", "c8", "rimraf"];
+    let expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["a |& b", "a & && b", "a &; b", "& a"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_ansi_c_and_locale_quotes_like_knip() {
+    let answer = scripts(json!({ "a": "node $'b\\x2ejs' && tsx $\"c.ts\" $\"$(eslint)\"" }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let expected = [
+        "binary:\"node\"",
+        "deferResolveEntry:\"b.js\"",
+        "binary:\"tsx\"",
+        "deferResolveEntry:\"c.ts\"",
+        "binary:\"eslint\"",
+    ];
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["echo $'\\uD800'", "echo $'a", "echo $'\\c\u{1F600}'"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn skips_calls_to_functions_defined_by_a_whole_statement_like_knip() {
+    let script =
+        "f() { tsc; }; f && function g { eslint; }; g; f; h() ( mocha ) > o\nh && echo $(function k { c8; }; k) && k";
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["tsc", "eslint", "g", "mocha", "echo", "k", "c8"];
+    let expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["f!() { a; }", "A=1 f() { a; }", "f() ;", "f (x) { a; }", "echo a(b)"] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }

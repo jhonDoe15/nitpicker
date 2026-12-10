@@ -104,8 +104,10 @@ function patternStep(
 }
 
 function patternKeys(identifier: TSESTree.Identifier | TSESTree.JSXIdentifier): readonly string[] {
-  const nodes = chainOf<TSESTree.Node>(identifier, ({ parent }) =>
-    parent?.type !== undefined && parent.type !== AST_NODE_TYPES.VariableDeclarator ? parent : undefined,
+  const nodes = chainOf<TSESTree.Node>(identifier, (node) =>
+    isNode(node.parent) && node.parent.type !== AST_NODE_TYPES.VariableDeclarator
+      ? node.parent
+      : undefined,
   );
   let keys: readonly string[] | undefined = [];
   for (const [index, parent] of nodes.slice(1).entries()) {

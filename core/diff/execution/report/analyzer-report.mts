@@ -77,7 +77,8 @@ function crashMessage(
   if (isOutOfMemory(stderrText)) {
     return `${name} ran out of memory. ${MEMORY_ADVICE}`;
   }
-  const exit = status === null ? `signal ${textOf(signal ?? 'unknown')}` : `exit ${textOf(status)}`;
+  const exit =
+    typeof status === 'number' ? `exit ${textOf(status)}` : `signal ${textOf(signal ?? 'unknown')}`;
   const detail = stderrText.trim() || stdoutText.trim() || 'no diagnostic output';
   const killed = signal === 'SIGKILL' ? KILL_SENTENCE : '';
   return `${name} crashed with ${exit}: ${detail}${killed}`;

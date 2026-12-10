@@ -16,10 +16,12 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
   EXPOSE_PATTERNS,
+  INCONSISTENT_SYNC_PATTERNS,
   LOCK_MONITORENTER,
   MISMATCHED_MONITOR,
   SELF_ASSIGNMENTS,
@@ -62,6 +64,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindTwoLockWait: [TWO_LOCK_WAIT],
   FindMismatchedWaitOrNotify: MISMATCHED_MONITOR,
   SynchronizeAndNullCheckField: [SYNC_AND_NULL_CHECK],
+  FindInconsistentSync2: INCONSISTENT_SYNC_PATTERNS,
   ResourceInMultipleThreadsDetector: [UNSAFE_RESOURCE_IN_THREAD],
   ReadReturnShouldBeChecked: UNCHECKED_READS,
   FindUninitializedGet: [UNINITIALIZED_READ],
@@ -88,6 +91,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
   ...VALUE_DETECTORS,
+  ...RETURN_DETECTORS,
   StringConcatenation: [STRING_CONCATENATION],
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
@@ -110,6 +114,11 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
+  XssServletDetector: ['XSS_SERVLET'],
+  HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
+  ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
+  ReDosDetector: ['REDOS'],
+  SamlIgnoreCommentsDetector: ['SAML_IGNORE_COMMENTS'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',

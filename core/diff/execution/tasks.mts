@@ -11,6 +11,7 @@ type Invocation = {
   readonly args: readonly string[];
   readonly cwd?: string | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
+  readonly launch?: 'hosted' | 'spawned' | undefined;
 };
 
 export type TaskCheckpoint = { readonly key: string; readonly file: string };

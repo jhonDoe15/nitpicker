@@ -22,9 +22,11 @@ mod fields;
 mod handlers;
 mod held;
 mod idioms;
+mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
+mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -278,6 +280,7 @@ pub struct SpotBugs {
     effects: returns::Effects,
     floats: floats::Floats,
     crypto: crypto::summary::Fields,
+    sync: inconsistent::Sync,
 }
 
 impl FileRule for SpotBugs {
@@ -313,18 +316,23 @@ impl FileRule for SpotBugs {
         }
         compare::ref_comparisons(&context);
         returns::returns(&context, &self.effects);
+        formats::formats(&context);
         assign::comparisons(&context, &declared, &self.effects);
         catches::catches(&context);
         resources::resources(&context);
         values::values(&context, &declared);
         nulls::null_dereference(&context, &declared);
         taint::injections(&context, &declared, &self.taint);
+        serial::deserialization::deserialization(&context, &declared);
+        taint::redos(&context);
+        xml::saml::saml(&context);
         taint::hashes(&context, &declared);
         floats::floats(&context, &declared, &self.floats);
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
+        inconsistent::gather(&context, &self.sync);
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
@@ -345,6 +353,7 @@ impl FileRule for SpotBugs {
             self.effects.settle(project, out);
             self.floats.settle(out);
             self.crypto.settle(out);
+            self.sync.settle(&self.known.visits(&project.index), out);
         }
     }
 }

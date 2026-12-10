@@ -10,6 +10,7 @@ use crate::typescript::knip::table::plugins;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -22,6 +23,8 @@ pub struct Context<'a> {
     pub manifest: &'a Value,
     pub known_bins_only: bool,
     pub expanded: Option<Rc<RefCell<Vec<String>>>>,
+    /// Whether knip may see more workspaces than this one, so `getManifest` of another folder is not known here.
+    pub monorepo: bool,
 }
 
 /// What `fromArgs` callers pass as `opts`.
@@ -77,15 +80,26 @@ pub fn dependencies_from_script(script: &str, context: &Context) -> Option<Input
     if script.is_empty() {
         return Some(Vec::new());
     }
+    process_script(script, context, &mut HashSet::new())
+}
+
+/// knip's `processScript`: the commands, then the command substitutions in order; `functions` holds the names of the
+/// functions defined so far by this script and the substitutions read before, whose calls add nothing.
+fn process_script(script: &str, context: &Context, functions: &mut HashSet<String>) -> Option<Inputs> {
+    let parsed = parse(script)?;
+    functions.extend(parsed.functions);
     let mut inputs = Vec::new();
     let mut expansions = Vec::new();
-    for command in parse(script)? {
-        let words = command.name.iter().chain(command.prefix.iter().map(|assignment| &assignment.value));
+    for command in parsed.commands {
+        let words = command.name.iter().chain(command.prefix.iter().filter_map(|assignment| assignment.value.as_ref()));
         expansions.extend(words.chain(&command.suffix).flat_map(|word| word.scripts.iter().cloned()));
+        if command.name.as_ref().is_some_and(|name| functions.contains(&extract_binary(&name.value))) {
+            continue;
+        }
         inputs.extend(process_command(&command, context)?);
     }
     for inner in expansions {
-        inputs.extend(dependencies_from_script(&inner, context)?);
+        inputs.extend(process_script(&inner, context, functions)?);
     }
     Some(inputs)
 }
@@ -161,7 +175,8 @@ fn process_command(command: &Command, context: &Context) -> Option<Inputs> {
 fn node_options(command: &Command) -> Option<Inputs> {
     let mut inputs = Vec::new();
     for assignment in command.prefix.iter().filter(|assignment| assignment.name == "NODE_OPTIONS") {
-        let args: Vec<String> = assignment.value.value.split(' ').map(str::to_string).collect();
+        let Some(value) = assignment.value.as_ref().filter(|value| !value.value.is_empty()) else { continue };
+        let args: Vec<String> = value.value.split(' ').map(str::to_string).collect();
         let require = node_args(&args)?.get("require");
         if require.truthy() {
             for id in require.flat() {

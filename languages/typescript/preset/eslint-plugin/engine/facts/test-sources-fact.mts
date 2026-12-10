@@ -6,6 +6,7 @@ import { hasRepositoryMarker } from '../../../../../../shared/project-files/tree
 import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
 import { isTestSourceIn } from '../../rules/support/io/implementations.mts';
+import type { EngineRule } from '../typed/rule-facts.mts';
 
 const CODE = /\.[cm]?[jt]sx?$/u;
 
@@ -52,3 +53,8 @@ const listingFor = memoized((key: string): string => {
 export function testSourcesFact(root: string): Record<string, string> {
   return { 'test-sources': listingFor(`${process.cwd()}\0${listingTop(root)}`) };
 }
+
+export const TEST_SOURCES: EngineRule = {
+  facts: (_filename, _options, { root }) => testSourcesFact(root),
+  sharedFacts: true,
+};

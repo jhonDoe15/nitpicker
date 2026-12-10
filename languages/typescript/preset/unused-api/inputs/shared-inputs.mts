@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 type Scope = { readonly ids: WeakMap<object, number>; count: number };
 
-let scope: Scope | undefined;
+const scopes = new AsyncLocalStorage<Scope>();
 
 function idOf(current: Scope, part: object): number {
   const known = current.ids.get(part);
@@ -21,13 +23,7 @@ function keyOf(current: Scope, parts: readonly unknown[]): string {
 }
 
 export function withSharedInputs<T>(run: () => T): T {
-  const outer = scope;
-  scope = { ids: new WeakMap(), count: 0 };
-  try {
-    return run();
-  } finally {
-    scope = outer;
-  }
+  return scopes.run({ ids: new WeakMap(), count: 0 }, run);
 }
 
 export function sharedWithin<Args extends readonly unknown[], Result>(
@@ -36,7 +32,7 @@ export function sharedWithin<Args extends readonly unknown[], Result>(
 ): (...args: Args) => Result {
   const builtIn = new WeakMap<Scope, Map<string, NonNullable<Result>>>();
   return (...args) => {
-    const current = scope;
+    const current = scopes.getStore();
     if (current === undefined) {
       return build(...args);
     }

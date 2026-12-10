@@ -125,7 +125,7 @@ describe('errorProneOnEngine', () => {
       ...['--files', `${argumentFile}.engine-sources.txt`, '--rules', '_ErrorProne'],
       ...['--classpath', `${argumentFile}.engine-classpath.txt`, '--release', '17'],
       ...['--run', `${argumentFile}.engine-run.json`, '--nullaway-packages', 'demo'],
-      ...['--checkreturnvalue-packages', 'demo'],
+      ...['--checkreturnvalue-packages', 'demo', '--synthetic-parameter-names'],
       ...['--jdk', plan.javaHome],
       ...['--out', `${argumentFile}.engine-report.json`],
     ]);
@@ -194,6 +194,7 @@ describe('errorProneOnEngine', () => {
     ).toStrictEqual(['--lombok', '--classes', classes, '--lombok-version', '1.18.46']);
     expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
     expect(argumentList).not.toContain('--errorprone-audit-classes');
+    expect(argumentList).not.toContain('--synthetic-parameter-names');
     expect(runSetting(argumentList, 'errorprone-only')).toBe(ON_ENGINE.join(','));
     expect(written[0]).toBe(
       'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (ExtensionMethod)\n',

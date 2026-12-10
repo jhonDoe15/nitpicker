@@ -2,6 +2,7 @@
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::support::view::Node;
+use oxc_semantic::SymbolId;
 
 const FAN_OUTS: [&str; 11] =
     ["map", "forEach", "flatMap", "all", "allSettled", "pMap", "mapLimit", "eachLimit", "mapConcurrent", "parallel", "limit"];
@@ -48,11 +49,21 @@ fn repeats_through(identifier: Node) -> bool {
     (called && repeated_in_function(call).0) || (passed && is_fan_out_callback(identifier))
 }
 
+/// The variable `findVariable` finds for the binding: ESLint starts a function declaration's name lookup in the
+/// function's own scope, so a parameter or body declaration of the same name shadows the function itself.
+fn binding_symbol<'v>(env: Env<'_, '_, 'v>, function: Node<'v>, binding: Node<'v>) -> Option<SymbolId> {
+    let inner = function.is("FunctionDeclaration").then(|| function.node("body")).flatten();
+    match inner.zip(binding.name()) {
+        Some((body, name)) => env.scopes.variable_by_name(&name, body.start()),
+        None => declared_symbol(env.scopes, binding),
+    }
+}
+
 /// `startsRepeatedly`.
 pub fn starts_repeatedly<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
     let (repeated, function) = repeated_in_function(node);
     let Some(function) = function.filter(|_| !repeated) else { return repeated };
     let Some(binding) = function_binding(function) else { return false };
-    let Some(symbol) = declared_symbol(env.scopes, binding) else { return false };
+    let Some(symbol) = binding_symbol(env, function, binding) else { return false };
     keep_references(env.scopes, symbol, env.scopes.references_with_types(symbol)).into_iter().any(|reference| repeats_through(reference.identifier))
 }

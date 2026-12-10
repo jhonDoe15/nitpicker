@@ -95,13 +95,20 @@ fn subproject_settings(root: &Path, file: &str, settings: &[String]) -> Vec<Stri
     settings.iter().cloned().chain(own.lines().map(str::to_string)).collect()
 }
 
-fn lint(rules: &[&str], root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
+/// Lints the fixture's cases; the first `bare` of them are listed without the test sources, as files of a group
+/// that does not turn the rules on are.
+fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path, usize)) -> Vec<Row> {
     let list = root.join("list.tsv");
     let out = root.join("rows.json");
     let sources = test_sources(root, files);
     let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.test-sources={}", sources.display())).collect();
-    let linted = files.iter().filter(|file| file.contains("/case-"));
-    let lines: Vec<String> = linted.map(|file| format!("{}\t{file}\t{}", root.join(file).display(), subproject_settings(root, file, &settings).join("\t"))).collect();
+    let linted = files.iter().filter(|file| file.contains("/case-")).enumerate();
+    let lines: Vec<String> = linted
+        .map(|(place, file)| {
+            let given = if place < bare { &[][..] } else { &settings[..] };
+            format!("{}\t{file}\t{}", root.join(file).display(), subproject_settings(root, file, given).join("\t"))
+        })
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
@@ -130,7 +137,7 @@ fn compare(name: &str, rules: &[&str]) {
     let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     expected.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     let (root, files) = project(name, "compiler");
-    let rows = lint(rules, &root, &files, &compiler);
+    let rows = lint(rules, &root, &files, (&compiler, 0));
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(rows, expected);
 }
@@ -200,6 +207,32 @@ fn cyclic_recursion_rule_matches_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-cyclic-recursion", &CYCLIC);
 }
 
+/// The first cases are listed without the test sources, the last of them a call of an interface member that
+/// builds the implementation index; the cases after them still read the listing, so none is handed back and
+/// their findings are the plugin's.
+#[test]
+fn files_after_some_without_test_sources_still_read_them() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; test sources not checked");
+        return;
+    };
+    let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-effects.json");
+    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
+    let (root, files) = project("typescript-typed-effects", "bare");
+    let cases: Vec<&String> = files.iter().filter(|file| file.contains("/case-")).collect();
+    let bare = cases.iter().position(|file| file.ends_with("p02/src/case-0060.ts")).expect("case") + 1;
+    let later: Vec<&str> = cases[bare..].iter().map(|file| file.as_str()).collect();
+    let rows = lint(&REMOTE_CALLS, &root, &files, (&compiler, bare));
+    let _ = std::fs::remove_dir_all(&root);
+    let after = |rows: &[Row]| -> Vec<String> {
+        let mut kept: Vec<String> = rows.iter().filter(|row| later.iter().any(|file| row[0] == *file)).map(|row| serde_json::to_string(row).expect("text")).collect();
+        kept.sort();
+        kept
+    };
+    assert!(!after(&expected).is_empty());
+    assert_eq!(after(&rows), after(&expected));
+}
+
 #[test]
 fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-decided", &DECIDED);
@@ -209,7 +242,7 @@ fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
 fn every_file_stays_with_the_plugin_without_the_compiler() {
     let (root, files) = project("typescript-typed-effects", "missing");
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
-    let rows = lint(&REMOTE_CALLS, &root, &files, &missing);
+    let rows = lint(&REMOTE_CALLS, &root, &files, (&missing, 0));
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(rows.len(), files.iter().filter(|file| file.contains("/case-")).count());
     assert!(rows.iter().all(|row| row[1] == "!types"));

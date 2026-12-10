@@ -24,7 +24,7 @@ fn is_test_case_descendant(context: &Context, class: Node) -> bool {
 }
 
 /// `ASTHelpers.hasAnnotation` on a class: the class itself, or a superclass when the annotation is `@Inherited`.
-fn has_class_annotation(context: &Context, class: Node, wanted: &str) -> bool {
+pub(super) fn has_class_annotation(context: &Context, class: Node, wanted: &str) -> bool {
     if annotations(context, class).iter().any(|(_, name)| name == wanted) {
         return true;
     }

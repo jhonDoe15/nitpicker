@@ -5,6 +5,7 @@ import { CRYPTO_PLACED } from './crypto/spotbugs-crypto-placed.mts';
 import { EQUALITY_PLACED } from './equality/spotbugs-equality-placed.mts';
 import { DUMB_PLACED } from './spotbugs-dumb-placed.mts';
 import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
+import { RETURNS_PLACED } from './returns/spotbugs-returns-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
@@ -12,6 +13,7 @@ import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
+import { UNTRUSTED_INPUT_PLACED } from './untrusted/spotbugs-untrusted-placed.mts';
 
 const RELATIVE = 'relative';
 const SHOWN = 'shown';
@@ -261,6 +263,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...CAST_PLACED,
   ...TAIL_PLACED,
   ...VALUES_PLACED,
+  ...RETURNS_PLACED,
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
   ...COOKIE_PLACED,
@@ -269,4 +272,5 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...EQUALITY_PLACED,
   ...THREADS_PLACED,
   ...TAINT_PLACED,
+  ...UNTRUSTED_INPUT_PLACED,
 };

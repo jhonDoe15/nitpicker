@@ -1,0 +1,1 @@
+export async function f(z3, qs) { for (const q of qs) { const solver = new z3.Solver(); solver.add(q); await solver.check(); } }

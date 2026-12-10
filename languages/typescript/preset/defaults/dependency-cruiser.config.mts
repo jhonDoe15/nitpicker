@@ -6,9 +6,10 @@ import { strictBoundaryRules } from '../architecture/strict-boundary-rules.mts';
 import { testFilePaths } from '../architecture/strict-layout.mts';
 
 const { sourceRoots, testRoots, excludePattern, generatedFilePattern } = readLayout();
+const testFiles = testFilePaths();
 const productionSource = {
   path: `(?:^|/)${rootPattern(sourceRoots)}`,
-  pathNot: testFilePaths,
+  pathNot: testFiles,
 };
 export default {
   forbidden: [
@@ -16,7 +17,7 @@ export default {
       name: 'no-production-to-test',
       severity: 'error',
       from: productionSource,
-      to: { path: testFilePaths },
+      to: { path: testFiles },
     },
     {
       name: 'no-production-cycles',
@@ -30,7 +31,7 @@ export default {
       excludePattern,
       generatedFilePattern,
     }),
-    ...strictBoundaryRules,
+    ...strictBoundaryRules(),
   ],
   required: [],
   options: {

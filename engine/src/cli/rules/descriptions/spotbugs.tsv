@@ -100,6 +100,7 @@ HE_EQUALS_USE_HASHCODE	spotbugs/HE_EQUALS_USE_HASHCODE	Class defines equals and 
 HE_INHERITS_EQUALS_USE_HASHCODE	spotbugs/HE_INHERITS_EQUALS_USE_HASHCODE	Class inherits equals and uses object hashcode
 HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
 HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
+HTTP_RESPONSE_SPLITTING	own	A response header or cookie set from a value the code does not control, which can carry line breaks.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
 ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
 ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	spotbugs/ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	Integral value cast to double and then passed to math ceil
@@ -114,6 +115,7 @@ INT_BAD_REM_BY_1	spotbugs/INT_BAD_REM_BY_1	Integer remainder modulo 1
 INT_VACUOUS_BIT_OPERATION	spotbugs/INT_VACUOUS_BIT_OPERATION	Vacuous bit mask operation on integer value
 INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of integer value
 IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
+IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	A field is mostly read and written with the object's lock held, and sometimes without it
 IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
 JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
@@ -165,6 +167,7 @@ NP_SYNC_AND_NULL_CHECK_FIELD	spotbugs/NP_SYNC_AND_NULL_CHECK_FIELD	Synchronize a
 NS_DANGEROUS_NON_SHORT_CIRCUIT	spotbugs/NS_DANGEROUS_NON_SHORT_CIRCUIT	Potentially dangerous use of non short circuit logic
 NS_NON_SHORT_CIRCUIT	spotbugs/NS_NON_SHORT_CIRCUIT	Questionable use of non short circuit logic
 NULL_CIPHER	own	javax.crypto.NullCipher, which leaves the data unencrypted.
+OBJECT_DESERIALIZATION	own	Objects read back with Java deserialization, which can run code chosen by whoever wrote the stream.
 ODR_OPEN_DATABASE_RESOURCE	spotbugs/ODR_OPEN_DATABASE_RESOURCE	Method may fail to close database resource
 ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	spotbugs/ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	Method may fail to close database resource on exception
 OS_OPEN_STREAM	spotbugs/OS_OPEN_STREAM	Method may fail to close stream
@@ -184,17 +187,21 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_W
 RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
+REDOS	own	A regular expression with nested repetition that can take exponential time on some inputs.
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
 RV_01_TO_INT	spotbugs/RV_01_TO_INT	Random value from 0 to 1 is coerced to the integer 0
 RV_ABSOLUTE_VALUE_OF_HASHCODE	spotbugs/RV_ABSOLUTE_VALUE_OF_HASHCODE	Bad attempt to compute absolute value of signed 32 bit hashcode
 RV_ABSOLUTE_VALUE_OF_RANDOM_INT	spotbugs/RV_ABSOLUTE_VALUE_OF_RANDOM_INT	Bad attempt to compute absolute value of signed random integer
+RV_EXCEPTION_NOT_THROWN	spotbugs/RV_EXCEPTION_NOT_THROWN	Exception created and dropped rather than thrown
 RV_REM_OF_HASHCODE	spotbugs/RV_REM_OF_HASHCODE	Remainder of hashcode could be negative
 RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed random integer
+RV_RETURN_VALUE_IGNORED	spotbugs/RV_RETURN_VALUE_IGNORED	Method ignores return value
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
 RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
 RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
+SAML_IGNORE_COMMENTS	own	A SAML parser pool told to keep XML comments, which can let a signed assertion be read differently.
 SA_FIELD_DOUBLE_ASSIGNMENT	spotbugs/SA_FIELD_DOUBLE_ASSIGNMENT	Double assignment of field
 SA_FIELD_SELF_ASSIGNMENT	spotbugs/SA_FIELD_SELF_ASSIGNMENT	Self assignment of field
 SA_FIELD_SELF_COMPARISON	spotbugs/SA_FIELD_SELF_COMPARISON	Self comparison of field with itself
@@ -254,6 +261,7 @@ URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIE
 URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a value the code does not control, which can reach internal hosts or local files.
 URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
 UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
+VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use %n rather than \n
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
@@ -264,6 +272,7 @@ WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
 WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
+XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.
 XXE_SAXPARSER	own	A SAXParser that resolves external entities.

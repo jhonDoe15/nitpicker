@@ -17,7 +17,12 @@ import type { KnipReport } from '../../../preset/unused-api/test-only/typed/knip
 import type { ToolSettings } from '../../../preset/typed/head-policy-types.mts';
 import { readHeadPolicy } from '../../typed/head-policy.mts';
 import { runNodeTool } from '../typed/tooling.mts';
-import { type KnipLayer, layeredKnipConfig, writtenKnipConfig } from './knip-layers.mts';
+import {
+  type KnipLayer,
+  layeredKnipConfig,
+  withoutTemporaryFiles,
+  writtenKnipConfig,
+} from './knip-layers.mts';
 import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from './knip-reporter.mts';
 
 const hasEncodedRegExp: (value: KnipConfig) => boolean = untypedHasEncodedRegExp;
@@ -70,7 +75,7 @@ export function knipConfigFile(
   projectRoot: string,
   config: KnipConfig,
 ): { path: string; text: string } {
-  const written = writtenKnipConfig(config);
+  const written = withoutTemporaryFiles(writtenKnipConfig(config));
   return hasEncodedRegExp(written)
     ? {
         path: path.join(projectRoot, `${CONFIG_BASENAME}.mjs`),

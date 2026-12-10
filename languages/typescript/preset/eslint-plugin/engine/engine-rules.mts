@@ -17,7 +17,7 @@ import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../rules/typed/policy-views.mts';
 import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
-import { testSourcesFact } from './facts/test-sources-fact.mts';
+import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import { joinsFact } from './facts/joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
@@ -25,15 +25,13 @@ import { centralHandler } from '../rules/react/mutations/react-mutation-drops-fa
 import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';
+import { LOGIC_ENGINE_RULES } from './logic-rules/logic-engine-rules.mts';
+import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
 
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const TYPED = { needs: 'types' } as const;
-const DEFAULT_COMPLEXITY_LIMIT = 15;
-const EFFECTS: EngineRule = {
-  ...TYPED,
-  facts: (_filename, _options, { root }) => testSourcesFact(root),
-};
+const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };
 
 const layout = readLayout();
 
@@ -47,14 +45,6 @@ function isProductionSource(relative: string): boolean {
 }
 
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
-  [
-    'cognitive-complexity',
-    {
-      facts: (_filename, [limit]) => ({
-        max: String(typeof limit === 'number' ? limit : DEFAULT_COMPLEXITY_LIMIT),
-      }),
-    },
-  ],
   [
     'contract-infrastructure-type',
     { ...TYPED, facts: (filename) => ({ feature: featureOf(filename) }) },
@@ -295,6 +285,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ...RUNTIME_ENGINE_RULES,
   ...REACT_ENGINE_RULES,
   ...IDIOM_ENGINE_RULES,
+  ...LOGIC_ENGINE_RULES,
+  ['require-atomic-updates', ATOMIC_UPDATES],
 ]);
 
 export const PLUGIN_RULE_PREFIX = 'nitpicker/';

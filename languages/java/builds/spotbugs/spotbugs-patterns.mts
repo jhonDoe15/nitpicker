@@ -35,8 +35,10 @@ import {
   FLOAT_PATTERNS,
   SELF_COMPARISON_PATTERNS,
 } from './tail/spotbugs-tail-logic-placed.mts';
+import { CHECKED_RETURNS, FORMAT_NEWLINE } from './returns/spotbugs-returns-placed.mts';
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
 import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
+import { UNTRUSTED_INPUT_PATTERNS } from './untrusted/spotbugs-untrusted-placed.mts';
 
 export const WRONG_MAP_ITERATOR = 'WMI_WRONG_MAP_ITERATOR';
 export const LOCK_MONITORENTER = 'JLM_JSR166_LOCK_MONITORENTER';
@@ -70,6 +72,12 @@ export const SLEEP_WITH_LOCK = 'SWL_SLEEP_WITH_LOCK_HELD';
 export const TWO_LOCK_WAIT = 'TLW_TWO_LOCK_WAIT';
 export const SYNC_AND_NULL_CHECK = 'NP_SYNC_AND_NULL_CHECK_FIELD';
 export const UNSAFE_RESOURCE_IN_THREAD = 'AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD';
+export const INCONSISTENT_SYNC = 'IS2_INCONSISTENT_SYNC';
+export const INCONSISTENT_SYNC_PATTERNS: readonly string[] = [
+  INCONSISTENT_SYNC,
+  'IS_FIELD_NOT_GUARDED',
+  'MSF_MUTABLE_SERVLET_FIELD',
+];
 export const MISMATCHED_MONITOR: readonly string[] = [
   'MWN_MISMATCHED_WAIT',
   'MWN_MISMATCHED_NOTIFY',
@@ -154,6 +162,7 @@ export const ON_ENGINE: readonly string[] = [
   ...MISMATCHED_MONITOR,
   SYNC_AND_NULL_CHECK,
   UNSAFE_RESOURCE_IN_THREAD,
+  INCONSISTENT_SYNC,
   'IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD',
   'IT_NO_SUCH_ELEMENT',
   'DM_DEFAULT_ENCODING',
@@ -173,6 +182,8 @@ export const ON_ENGINE: readonly string[] = [
   'RV_RETURN_VALUE_IGNORED_BAD_PRACTICE',
   'RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT',
   'BX_UNBOXING_IMMEDIATELY_REBOXED',
+  ...CHECKED_RETURNS,
+  FORMAT_NEWLINE,
   'REC_CATCH_EXCEPTION',
   ...URL_PATTERNS,
   ...BOXING_PATTERNS,
@@ -198,6 +209,7 @@ export const ON_ENGINE: readonly string[] = [
   ...TLS_PATTERNS,
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
+  ...UNTRUSTED_INPUT_PATTERNS,
   ...ASSIGNMENT_PATTERNS,
   ...SELF_COMPARISON_PATTERNS,
   ...RESOURCE_PATTERNS,
@@ -219,6 +231,7 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
 ];
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',
+  'IS2_',
   'SWL_',
   'TLW_',
   'MWN_',

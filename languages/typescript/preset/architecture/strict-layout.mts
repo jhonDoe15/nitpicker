@@ -1,4 +1,5 @@
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 import {
   FEATURES_FOLDER,
   SHARED_FOLDER,
@@ -40,6 +41,12 @@ export function testFilePathPatterns(resolved: TestPathLayout, projectRoot: stri
   ];
 }
 
-export const testFilePaths = testFilePathPatterns(resolvedLayout, '.');
+const testFilePathsUnder = memoized((projectRoot: string) =>
+  testFilePathPatterns(resolvedLayout, projectRoot),
+);
+
+export function testFilePaths(): string[] {
+  return testFilePathsUnder('.');
+}
 
 export const featureLayout = typescriptFeatureLayout(layout, sourceRoots);

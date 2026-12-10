@@ -1762,7 +1762,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 | Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
 | Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
 | Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
-| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | engine, see "Inconsistent synchronization" |
 | Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
 
 ### Unchecked reads and uninitialized reads
@@ -2106,6 +2106,50 @@ the build makes, and finds most sinks by name). Known differences (#2632 for the
   calls other code; the engine takes the element from the value of the iterable. In the other direction, in a lab
   only, a `for` over some JDK collections made in the method (`HashSet`, `ArrayDeque`, `LinkedList`, a `keySet()`)
   is safe for FindSecBugs and unknown for the engine.
+
+#### Servlet XSS and response splitting (#2986)
+
+`XSS_SERVLET` and `HTTP_RESPONSE_SPLITTING` use the same layer and waiting rules (fixture `taint_xss_splitting`,
+labs on servlet stubs, the OWASP encoder, ESAPI, Commons Text and Lang, Spring and Guava escapers). What was
+measured:
+
+- XSS sinks: `PrintWriter`'s `print`, `println`, `write`, `append`, `printf` and `format` with text, `char` or
+  `Object` values, `ServletOutputStream.print` and `println(String)`, and the message of `sendError(int, String)`
+  and `setStatus(int, String)`, for `javax` only. `PrintStream`, `Writer`, `JspWriter` and primitive values are no
+  sinks. Priority 1 for a tainted value, 2 for an unknown one.
+- XSS is checked only in classes that declare a field, a parameter or a local variable (a lambda's, a pattern's or
+  a `for` loop's too) of a servlet response type, `javax` or `jakarta`: `ServletResponse`, `HttpServletResponse`
+  and their wrappers, by name. A cast, a class literal, a returned type, an array, a type argument, a subclass, an
+  abstract method's parameter and a nested class's variables do not count. A value that comes from a parameter is
+  raised to priority 1 only by calls made in such classes.
+- Splitting sinks: the name and the value of `setHeader` and `addHeader`, the `Cookie` constructor and
+  `Cookie.setValue`. Only tainted values are reported, at priority 2, in any class.
+- Encoders tag the value they return: an XSS encoder makes no XSS finding, a URL encoder neither XSS nor splitting
+  (rows in `taint/jdk-taint.tsv`), and `replace` of a line break (`"\r"`, `"\n"` or the `char`) or a `replaceAll`
+  pattern holding one makes no splitting finding. A tagged value handed to a parameter counts as safe for the
+  waiting rule.
+
+Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (release jars, sources jars) give the
+same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
+(#3614).
+
+### Untrusted input patterns (FindSecBugs)
+
+`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
+`src/java/spotbugs/taint/redos.rs`) and `SAML_IGNORE_COMMENTS` (#2991, `src/java/spotbugs/xml/saml.rs`), measured
+on lab code and left to the engine; fixtures `objectdeserializationdetector_deserializ` and
+`redosdetector_samlignorecommentsdetector`. Real code (the projects above) gives the same rows.
+
+- OBJECT_DESERIALIZATION (priority 1): each `readObject()` or `readUnshared()` call on an `ObjectInput`, once per
+  line and method, except in a method named `readObject` of a serializable class. Method references and other
+  readers (`XMLDecoder`) are no finding.
+- REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
+  check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
+  character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
+  braces after a bracket (#3613).
+- SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
+  `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
+- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
 
 ### Crypto patterns (FindSecBugs)
 
@@ -2841,7 +2885,56 @@ The five were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 of #2522 still runs in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 is in "Inconsistent synchronization".
+
+### Inconsistent synchronization
+
+IS2_INCONSISTENT_SYNC (FindInconsistentSync2, #2997 #2998, `src/java/spotbugs/inconsistent/`, labs in
+`tests/fixtures/spotbugs/inconsistent_sync`), priority 2, level `note`, place: the field, arguments the field and
+the locked share. Measured on SpotBugs 4.9.8 with lab grids of up to 60 accesses per field and random method names;
+the documented "one third, writes weighed twice" rule is not what it does.
+
+- Fields: instance fields that are not `final`, `volatile` or `public`, declared in a class of the run. A field with
+  an annotation named `GuardedBy` gets IS_FIELD_NOT_GUARDED instead, and a class annotated `NotThreadSafe` is left
+  alone.
+- Accesses: every read and write of the field in the run's methods, nested and other classes included. `f++` and `f
+  += x` are a read and a write. An access in a `finally` block counts once per copy javac writes of the block: one
+  where the `try` block or a `catch` block can end normally, one per `return`, `break` or `continue` leaving them,
+  and one for the exception path; SpotBugs skips the copies no path reaches (the `catch` blocks and the exception
+  path when the `try` block cannot throw), but the priority below counts every copy. Constructors, initializers,
+  private methods only constructors (or such methods) call, the code of anonymous classes (their lambdas too) and
+  methods named `init`, `initialize`, `close`, `dispose`, `finalize`, `readObject`, `writeObject`, `clone` or
+  `toString` (any parameters) do not count. A lambda is a method of its own.
+- Locked: the monitor of the very object whose field is accessed is held there. A `synchronized` instance method
+  holds `this`; a `synchronized (x)` block holds `x`, where `this`, `Outer.this` and a local variable set once are
+  told apart. A lock object, a field, a `java.util.concurrent` lock or a `static synchronized` method locks nothing
+  here, and `other.f` is not locked by holding `this`. A private instance method is locked when every call of it in
+  its class's own methods (constructors left out) is made on `this` with `this` held, directly or from a locked
+  private method; a call from a lambda, another class or on another object is not locked, and a private method no
+  one calls is not locked.
+- Rule, with `lr`, `lw` the locked reads and writes and `ur`, `uw` the unlocked ones: reported when the field is
+  both read and written outside construction, some method of the field's own class (its lambdas too, not nested
+  classes) holds the lock right where it makes an access (a private method locked only through its callers does not
+  count here), `lr + lw >= ur + uw`, and, when `ur > 0`, `5 * (lr + 2 * lw) >= 8 * (ur + 2 * uw) - 12`. The
+  threshold is exact on 11,000 lab classes.
+- Priority: 2 when `uw > 0`, or when some method that reads the field without the lock makes two heap accesses or
+  more in its class file (`getfield`, `putfield`, array loads and stores; not static fields, not `length`). Javac
+  adds such accesses for array initializers, arguments gathered into a varargs array, `for` over an array, a
+  `switch` over an enum and the field of an outer object. Otherwise 3, which a Java run does not show.
+- SpotBugs gives up on a field when the first eight accesses it meets are all unlocked. It meets the classes in its
+  visiting order (`order.rs`), the methods of a class in the order of a Java hash table of the class file's methods
+  keyed by name and descriptor (hash `31 * (31 + descriptor.hashCode()) + name.hashCode()`, 16 slots doubled while
+  more than three quarters full, counting constructors, javac's default constructor, the static initializer (when a
+  static field is set to something other than a constant expression of a primitive or `String` type), an enum's
+  `$values` and lambda methods; one slot in class-file order, where javac writes the members, then the lambda
+  methods last-numbered first, then the static initializer), and the accesses of a method in code order.
+- Line: the first unlocked access met in that order (exact on 3,400 lab classes), with the line javac gives the load
+  or store. Message `Inconsistent synchronization of pkg.C.f; locked N% of time`, N the locked share of all
+  accesses, rounded down.
+- IS_FIELD_NOT_GUARDED and MSF_MUTABLE_SERVLET_FIELD come from the same detector and are not on the engine yet, so
+  FindInconsistentSync2 keeps running in Java runs (#3633); its IS2 rows are taken from the engine. In modules built
+  with Lombok SpotBugs keeps IS2: the getters, setters and `@Synchronized` locks Lombok writes are accesses the
+  source does not show.
 
 ### Naming, unread fields, random and initialization
 
@@ -2952,6 +3045,41 @@ labs (`no_side_effect` and the lab notes):
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
+
+### Checked return values and format strings
+
+Three patterns, labs in `tests/fixtures/spotbugs/return_checked` and `format_newline`.
+
+RV_RETURN_VALUE_IGNORED and RV_EXCEPTION_NOT_THROWN (`src/java/spotbugs/returns/checked.rs`), level `error`, take
+the dropped calls of "Ignored results, reboxing and caught exceptions":
+- RV_RETURN_VALUE_IGNORED: a JDK method of `jdk-checked.tsv`, at the priority there (1 or 2). The table was
+  measured by calling every public method and constructor of the JDK's `java.*` modules on a value typed as the
+  class the call is made on. A method of the run or of a library marked with an annotation named
+  `CheckReturnValue`, from any package, is priority 2; a mark on its class or package, or on a method it overrides,
+  makes it priority 3 (not reported); `@CanIgnoreReturnValue` on the method wins.
+- RV_EXCEPTION_NOT_THROWN: a dropped `new` of a `Throwable`, priority 1.
+- A handler that covers code all on the call's line adds one, and one more when the code right after the covered
+  range is on that line too (the next statement, the jump past a `try`'s handlers, the copy of a `finally`). In a
+  `try`-with-resources or `synchronized` body the lines on the line of the resources or the lock do not count, and
+  the closing of the resources or the monitor exit is on the line of the body's `}`. A `finally` holding only
+  comments is no handler.
+- The table rows of `ReentrantLock` and the `ReentrantReadWriteLock` locks count only when the code of the run names
+  `Lock`; a call on a class of the run that inherits a JDK method is looked up on the JDK class.
+- A call either pattern takes at any priority is not RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT.
+- One finding per method, called method and priority, on the first call's line. The SARIF place is the called
+  method; the message arguments are the called method and the method around.
+- RV_RETURN_VALUE_IGNORED_INFERRED (a method whose result SpotBugs infers must be used) is not rebuilt yet
+  (#3620), so MethodReturnCheck still runs on SpotBugs.
+
+VA_FORMAT_STRING_USES_NEWLINE (`src/java/spotbugs/formats/`), level `note`, priority 2: a call of
+`String.format`, `String.formatted`, `printf` or `format` of `PrintStream`, `PrintWriter` or `Formatter`, made on
+that class (not a subclass, not `Console`), whose format string has a `\n`. The format string must be known: a
+constant, `intern()` or `toString()` of one, a local with the same value on every path, or a field every store of
+the run gives the same constant (not public or volatile; an instance field without an initializer needs every
+constructor to set it). The arguments must be made in the call (varargs, `new Object[]{…}` or `new Object[n]` with
+a constant `n`). A format call inside the arguments hides the outer one. One finding per method, called method,
+format string and line; the line is that of the call's `(`. SpotBugs reports no other FormatStringChecker pattern:
+its release leaves out the library that checks format strings, so FormatStringChecker no longer runs on SpotBugs.
 
 ### URLs in maps and sets
 

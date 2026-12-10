@@ -1,5 +1,6 @@
-//! Runs the composition-root rules (no-branch-in-composition-root, no-process-access-outside-composition-root) on fixtures
-//! laid out under `src/main.ts`, `main/composition-root/` and `feature/`, and compares the findings with what the ESLint-plugin
+//! Runs the composition-root rules (no-branch-in-composition-root, no-process-access-outside-composition-root,
+//! no-managed-resource-construction-outside-composition-roots) on fixtures
+//! laid out under `src/main.ts`, `main/composition-root/`, `feature/` and `resources/`, and compares the findings with what the ESLint-plugin
 //! rules reported for the same files. The expected file comes from
 //! `parity/typescript-lint-expected.mts <list> <out> <the rules>`, with each file's path relative to the fixture directory.
 use std::path::{Path, PathBuf};
@@ -7,7 +8,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "no-branch-in-composition-root,no-process-access-outside-composition-root";
+const RULES: &str = "no-branch-in-composition-root,no-process-access-outside-composition-root,no-managed-resource-construction-outside-composition-roots";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));

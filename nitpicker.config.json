@@ -41,6 +41,7 @@
       "core/cli.mts",
       "core/diff/sharding/aggregate-shards.mts",
       "core/diff/execution/analyzer-scheduler.mts",
+      "core/diff/execution/processes/analyzer-host.mts",
       "core/reference/generate.mts",
       "core/reference/engine/engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
@@ -298,6 +299,24 @@
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
       "reason": "Entry point inside the knip process: it captures what knip's own JSON reporter writes to stdout, so the report reaches the adapter through a file the project's code cannot write to."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/execution/process.mts"],
+      "reason": "Process boundary of the analyzer scheduler: an analyzer task that names no environment of its own runs with the scheduler's, whether it is spawned or sent to a reused analyzer host, and the environment is read once per task where the task starts."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": [
+        "core/diff/execution/processes/children.mts",
+        "core/diff/execution/processes/host-pool.mts"
+      ],
+      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which the SIGINT and SIGTERM handlers must reach to stop them, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse. Both live exactly as long as the scheduler process."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/diff/execution/processes/host-pool.mts"],
+      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
