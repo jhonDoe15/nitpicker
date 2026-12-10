@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule, Scope } from 'eslint';
+import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { chainOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
 
 type Node = TSESTree.Node;
@@ -114,15 +115,19 @@ function memberType(
     : undefined;
 }
 
+function assertedType(parent: Node | undefined): TypeNode | undefined {
+  return parent?.type === AST_NODE_TYPES.TSAsExpression ||
+    parent?.type === AST_NODE_TYPES.TSSatisfiesExpression
+    ? parent.typeAnnotation
+    : undefined;
+}
+
 function declaredType(node: Node): TypeNode | undefined {
   const { parent } = node;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === node) {
     return parent.id.typeAnnotation?.typeAnnotation;
   }
-  return parent?.type === AST_NODE_TYPES.TSAsExpression ||
-    parent?.type === AST_NODE_TYPES.TSSatisfiesExpression
-    ? parent.typeAnnotation
-    : undefined;
+  return assertedType(parent);
 }
 
 function fieldOf(node: Node, holder: AST_NODE_TYPES): TSESTree.Property | undefined {
@@ -151,7 +156,7 @@ function expectedType(program: Program, value: Node): TypeNode | undefined {
       ? fieldOf(node, AST_NODE_TYPES.ObjectExpression)?.parent
       : undefined,
   );
-  const outermost = holders.at(-1) ?? value;
+  const outermost = lastOf(holders, value);
   const fields = holders.flatMap((node) => fieldOf(node, AST_NODE_TYPES.ObjectExpression) ?? []);
   return typeThroughFields(program, fields.slice(0, holders.length - 1), declaredType(outermost));
 }
@@ -174,7 +179,7 @@ function bindingType(program: Program, binding: Node): TypeNode | undefined {
   const steps = chainOf<Node>(binding, (node) =>
     annotationOf(node) === undefined ? enclosingPattern(node) : undefined,
   );
-  const outermost = steps.at(-1) ?? binding;
+  const outermost = lastOf(steps, binding);
   const fields = steps
     .slice(0, -1)
     .flatMap((node) => fieldOf(node, AST_NODE_TYPES.ObjectPattern) ?? []);
@@ -200,7 +205,7 @@ function literalHolder(node: Node): Node | undefined {
 }
 
 function isConstAssertedItem(array: TSESTree.ArrayExpression): boolean {
-  const outermost = chainOf<Node>(array, literalHolder).at(-1) ?? array;
+  const outermost = lastOf(chainOf<Node>(array, literalHolder), array);
   return array.parent.type === AST_NODE_TYPES.ArrayExpression && isConstAssertion(outermost.parent);
 }
 
@@ -221,14 +226,22 @@ export function callbackOf(array: TSESTree.ArrayExpression): Node | undefined {
   return body?.type === AST_NODE_TYPES.BlockStatement ? body.parent : undefined;
 }
 
+function isCallbackArgument(
+  callback: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+): boolean {
+  return (
+    callback.parent.type === AST_NODE_TYPES.CallExpression &&
+    callback.parent.arguments.includes(callback) &&
+    !isJsxChild(callback.parent)
+  );
+}
+
 function returnsTuples(program: Program, array: TSESTree.ArrayExpression): boolean {
   const callback = callbackOf(array);
   return (
     (callback?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
       callback?.type === AST_NODE_TYPES.FunctionExpression) &&
-    callback.parent.type === AST_NODE_TYPES.CallExpression &&
-    callback.parent.arguments.includes(callback) &&
-    !isJsxChild(callback.parent) &&
+    isCallbackArgument(callback) &&
     isTupleType(program, callback.returnType?.typeAnnotation)
   );
 }

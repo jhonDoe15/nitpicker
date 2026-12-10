@@ -133,13 +133,21 @@ it('reports a failed engine run for every check that asked it', () => {
   expect(outcome).toEqual({ 'unused-api': failure, 'design-signals': failure });
 });
 
-it.runIf(process.platform !== 'win32')('reads the design facts the engine answers', () => {
-  const root = createProject({
-    files: {
-      'src/shown.ts': 'export function shown(options: string): string {\n  return options;\n}\n',
-    },
-  });
+it('answers a check that asked nothing of the engine when the engine run fails for the other', () => {
+  const root = createProject({ files: { 'src/value.ts': 'export const value = 1;\n' } });
   folders.push(root);
+  const outcome = typedStructureOf(root, {
+    NITPICKER_ENGINE: 'off',
+    NITPICKER_TYPED_ENGINE: 'required',
+  });
+
+  expect(outcome).toEqual({
+    'unused-api': [],
+    'design-signals': { error: 'NITPICKER_TYPED_ENGINE=required, but there is no engine binary' },
+  });
+});
+
+function stubEngine(root: string, design: string): string {
   const stub = path.join(root, 'engine.mjs');
   writeFileSync(
     stub,
@@ -148,12 +156,42 @@ it.runIf(process.platform !== 'win32')('reads the design facts the engine answer
       "import { writeFileSync } from 'node:fs';",
       'const args = process.argv.slice(2);',
       "const out = args[args.indexOf('--out') + 1];",
-      "writeFileSync(out, JSON.stringify({ checks: { design: { types: [], callables: [] }, 'unused-api': {} } }));",
+      `writeFileSync(out, JSON.stringify({ checks: { design: ${design}, 'unused-api': {} } }));`,
     ].join('\n'),
   );
   chmodSync(stub, 0o755);
+  return stub;
+}
+
+function shownProject(): string {
+  const root = createProject({
+    files: {
+      'src/shown.ts': 'export function shown(options: string): string {\n  return options;\n}\n',
+    },
+  });
+  folders.push(root);
+  return root;
+}
+
+it.runIf(process.platform !== 'win32')('reads the design facts the engine answers', () => {
+  const root = shownProject();
+  const stub = stubEngine(root, '{ types: [], callables: [] }');
 
   const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
 
   expect(outcome['design-signals']).toEqual([]);
 });
+
+it.runIf(process.platform !== 'win32')(
+  'falls back to Node when the engine hands the design facts back',
+  () => {
+    const root = shownProject();
+    const stub = stubEngine(root, '{ handedBack: true }');
+
+    const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
+
+    expect(outcome['design-signals']).toEqual(
+      typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' })['design-signals'],
+    );
+  },
+);

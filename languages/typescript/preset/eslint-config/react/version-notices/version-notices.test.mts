@@ -41,4 +41,12 @@ describe('the dependency version notices', () => {
       }),
     ).toEqual([]);
   });
+
+  it('says nothing when the React rules are forced on but no version is known', () => {
+    const projectRoot = project({ 'package.json': manifest({}) });
+
+    expect(dependencyVersionNotices({ config: { react: { enabled: true } }, projectRoot })).toEqual(
+      [],
+    );
+  });
 });

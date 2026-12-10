@@ -346,6 +346,32 @@ describe('conditions the engine asks about', () => {
     ]).toEqual([true, false, false]);
   });
 
+  it('tells the i18next rule whether the project turns value escaping off', () => {
+    const escapes = condition('react-i18next-escape-value', 'i18next-escapes');
+    const answerFor = (files: Readonly<Record<string, string>>): boolean => {
+      const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-i18n-')));
+      mkdirSync(path.join(directory, 'src'));
+      for (const [name, text] of Object.entries(files)) {
+        writeFileSync(path.join(directory, name), text);
+      }
+      try {
+        return escapes('', path.join(directory, 'src/panel.tsx'));
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+    const withI18next = '{"dependencies":{"react-i18next":"1.0.0"}}';
+
+    expect([
+      answerFor({ 'package.json': '{}' }),
+      answerFor({ 'package.json': withI18next }),
+      answerFor({
+        'package.json': withI18next,
+        'src/i18n.ts': 'export const options = { interpolation: { escapeValue: false } };\n',
+      }),
+    ]).toEqual([false, true, false]);
+  });
+
   it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {
     const supports = ENGINE_PLUGIN_RULES.get('no-boolean-flag-parameter')?.supports;
 

@@ -1,5 +1,5 @@
 import type { Rule } from 'eslint';
-import { fieldOf } from '../../../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf } from '../../../../../../../shared/values/readers.mts';
 import { majorOf } from '../../../../dependency-versions/detected-version.mts';
 import { upgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
 import { withHintText, withReportFilter } from '../../../typed/rule-views.mts';
@@ -25,11 +25,10 @@ function raisedSettings(cache: WeakMap<Settings, Settings>, settings: Settings, 
   if (cached !== undefined) {
     return cached;
   }
-  const reactSettings: unknown = settings['react-x'];
   const raised = {
     ...settings,
     'react-x': {
-      ...(typeof reactSettings === 'object' ? reactSettings : {}),
+      ...fieldsOf(settings['react-x']),
       version: `${String(from)}.0.0`,
     },
   };
