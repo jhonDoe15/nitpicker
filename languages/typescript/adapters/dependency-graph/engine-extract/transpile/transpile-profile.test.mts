@@ -98,7 +98,11 @@ const PROFILES: readonly Readonly<Record<string, unknown>>[] = [
   { module: 'ESNext', target: 'ES2021' },
   { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022' },
   { module: 'ESNext', target: 'ESNext' },
+  { module: 'ES2020', experimentalDecorators: false, emitDecoratorMetadata: false },
+  { module: 'ES2022', jsx: 'react-jsx', target: 'ES2024', preserveValueImports: false },
 ];
+
+const FIELD_TARGETS: ReadonlySet<unknown> = new Set(['ES2022', 'ES2024', 'ESNext']);
 
 const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-transpile-profile-'));
 
@@ -152,6 +156,8 @@ describe('transpile profiles', () => {
     expect(profile({ module: 99, jsx: 5, jsxImportSource: 'preact', target: 1 })).toBe(
       'tsx,runtime=preact/jsx-dev-runtime,source=preact',
     );
+    expect(profile({ module: 6, experimentalDecorators: false, target: 11 })).toBe('fields');
+    expect(profile({ module: 7, preserveValueImports: false, target: 2 })).toBe('');
   });
 
   it('refuses setups whose transpile the engine does not reproduce', () => {
@@ -161,7 +167,10 @@ describe('transpile profiles', () => {
       { module: 99, jsx: 2, jsxImportSource: 'preact' },
       { module: 99, jsx: 4, jsxImportSource: 'a,b' },
       { module: 99, jsxFactory: 'h' },
-      { module: 99, experimentalDecorators: false },
+      { module: 5 },
+      { module: 99, experimentalDecorators: true },
+      { module: 99, emitDecoratorMetadata: true },
+      { module: 99, jsxFactory: '' },
       { module: 99, rewriteRelativeImportExtensions: true },
       { module: 99, verbatimModuleSyntax: 'yes' },
       { module: 99, jsx: 6 },
@@ -205,7 +214,7 @@ describe('transpile profiles', () => {
       expect(fromEngine).toEqual(fromCruiser);
       expect(typeof transpile).toBe('string');
       expect(extraction.has('casts.ts')).toBe(compilerOptions['jsx'] === undefined);
-      expect(extraction.has('fields.ts')).toBe(target !== 'ES2022' && target !== 'ESNext');
+      expect(extraction.has('fields.ts')).toBe(!FIELD_TARGETS.has(target));
       expect(extraction.has('tags.tsx')).toBe(compilerOptions['verbatimModuleSyntax'] === true);
     },
   );

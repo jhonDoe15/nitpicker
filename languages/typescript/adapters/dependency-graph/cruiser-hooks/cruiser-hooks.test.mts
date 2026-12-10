@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
@@ -16,7 +18,7 @@ import {
 import { failureReason, isolatedExtract } from './extract-dependencies.mts';
 import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
-import { resolve } from './register.mts';
+import { requiredTypeScript, resolve } from './register.mts';
 import { inputFileName, withInputFileName } from './typescript-wrap.mts';
 
 const CRUISER = path.join(
@@ -289,6 +291,29 @@ describe('the resolve hook', () => {
       url: shimUrl('extract-dependencies', `${SOURCE}extract/extract-dependencies.mjs`),
       shortCircuit: true,
     });
+  });
+
+  it('loads typescript for try-import through require, which skips the ESM format checks', async () => {
+    const typeScript = pathToFileURL(createRequire(import.meta.url).resolve('typescript')).href;
+    const context = contextOf(`${SOURCE}utl/try-import.mjs`);
+    const result = resolve('typescript', context, () => ({ url: typeScript }));
+    const loaded: unknown = await import(result.url);
+
+    expect(result.url.startsWith('data:text/javascript,')).toBe(true);
+    expect(fieldOf(loaded, 'default')).toBe(createRequire(import.meta.url)('typescript'));
+    expect(resolve('typescript', contextOf(`${SOURCE}main/cruise.mjs`), passThrough)).toEqual({
+      url: 'next:typescript',
+    });
+  });
+
+  it('leaves typescript alone when it does not resolve to a CommonJS file', () => {
+    const outcomes = [
+      { url: 'node:typescript' },
+      { url: 'file:///project/node_modules/typescript/lib/typescript.mjs' },
+      { url: 'file:///project/node_modules/typescript/lib/typescript.js', format: 'module' },
+    ];
+
+    expect(outcomes.map(requiredTypeScript)).toEqual(outcomes);
   });
 
   it('replaces a package-internal import with a shim', () => {
