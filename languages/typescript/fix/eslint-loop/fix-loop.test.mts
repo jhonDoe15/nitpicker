@@ -1,6 +1,6 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { loopStep, newFixLoop } from './fix-loop.mts';
+import { type FixLoop, loopStep, newFixLoop } from './fix-loop.mts';
 
 function replacing(from: RegExp, to: (found: string) => string): Rule.RuleModule {
   return {
@@ -43,33 +43,36 @@ function config(rules: readonly string[]): Linter.Config[] {
   ];
 }
 
-function looped(text: string, rules: readonly string[]) {
-  const loop = newFixLoop();
-  let current = text;
-  let lints = 0;
-  for (;;) {
-    const messages = linter
-      .verify(current, config(rules), 'file.js')
-      .map(({ ruleId, line, fatal, fix }) => ({
-        ruleId: ruleId ?? undefined,
-        line,
-        fatal: fatal,
-        fix,
-      }));
-    lints += 1;
-    const step = loopStep(loop, current, {
-      messages,
-      fatal: messages.some(({ fatal }) => fatal === true),
-    });
-    if (!step.again || step.output === undefined) {
-      return {
-        output: current,
-        messages: step.messages.map(({ ruleId, line }) => ({ ruleId, line })),
-        lints,
-      };
-    }
-    current = step.output;
+type Looped = {
+  readonly output: string;
+  readonly messages: readonly unknown[];
+  readonly lints: number;
+};
+
+function lintOnce(text: string, rules: readonly string[]) {
+  return linter
+    .verify(text, config(rules), 'file.js')
+    .map(({ ruleId, line, fatal, fix }) => ({ ruleId: ruleId ?? undefined, line, fatal, fix }));
+}
+
+function loopedFrom(text: string, rules: readonly string[], loop: FixLoop, lints: number): Looped {
+  const messages = lintOnce(text, rules);
+  const step = loopStep(loop, text, {
+    messages,
+    fatal: messages.some(({ fatal }) => fatal === true),
+  });
+  if (!step.again || step.output === undefined) {
+    return {
+      output: text,
+      messages: step.messages.map(({ ruleId, line }) => ({ ruleId, line })),
+      lints: lints + 1,
+    };
   }
+  return loopedFrom(step.output, rules, step.loop, lints + 1);
+}
+
+function looped(text: string, rules: readonly string[]): Looped {
+  return loopedFrom(text, rules, newFixLoop(), 0);
 }
 
 function eslintLoop(text: string, rules: readonly string[]) {
