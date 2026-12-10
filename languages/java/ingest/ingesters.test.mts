@@ -167,6 +167,29 @@ describe('checkstyle', () => {
       message: `Checkstyle could not process this file, so it has no Checkstyle findings: 4:2: mismatched input '/' expecting '}'`,
     });
   });
+
+  it('says no message for a bare exception and cuts a long one at 240 characters', () => {
+    const checker = 'source="com.puppycrawl.tools.checkstyle.Checker"';
+    const xml = [
+      `<checkstyle><file name="/work/app/E.java"><error severity="error" ${checker}/></file>`,
+      `<file name="/work/app/F.java"><error severity="error" message="${'x'.repeat(250)}" ${checker}/></file>`,
+      '</checkstyle>',
+    ].join('');
+    const prefix = 'Checkstyle could not process this file, so it has no Checkstyle findings: ';
+
+    expect(
+      ingestCheckstyle(xml, { root: '/work/app' }).findings.map(
+        ({ path: file, message, location }) => ({
+          file,
+          message,
+          location,
+        }),
+      ),
+    ).toEqual([
+      { file: 'E.java', message: `${prefix}no message`, location: undefined },
+      { file: 'F.java', message: `${prefix}${'x'.repeat(240)}...`, location: undefined },
+    ]);
+  });
 });
 
 describe('archunit', () => {

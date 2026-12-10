@@ -27,12 +27,28 @@ function readEach(files: readonly string[]): unknown[] {
   return files.map((file) => parseJson(readFileSync(file, 'utf8')));
 }
 
-function rowOf(finding: {
-  rule?: unknown;
-  path?: unknown;
-  location?: unknown;
-  message?: unknown;
-}): string {
+type ReportedFinding = {
+  readonly tool: string;
+  readonly rule?: unknown;
+  readonly path?: unknown;
+  readonly location?: unknown;
+  readonly message?: unknown;
+};
+
+/** The part of a Java run's report a start run reads. */
+export type StartReport = {
+  readonly findings: readonly ReportedFinding[];
+  readonly runNotes?: readonly { readonly message: string }[] | undefined;
+};
+
+/** Where a start run copied the fixture and wrote its reports. */
+export type StartFolders = {
+  readonly build: BuildCommand;
+  readonly project: string;
+  readonly reportDirectory: string;
+};
+
+function rowOf(finding: ReportedFinding): string {
   const line = textOf(fieldOf(finding.location, 'line'));
   return `${textOf(finding.rule)} ${textOf(finding.path)}:${line} ${textOf(finding.message)}`;
 }
@@ -40,6 +56,27 @@ function rowOf(finding: {
 /** The plan of each source set the run's Error Prone step wrote: `none`, `narrowed` or `whole`. */
 export function planKinds(run: StartRun): unknown[] {
   return run.plans.map((plan) => fieldOf(plan, 'plan'));
+}
+
+/**
+ * Reads the Error Prone plans and reports a run wrote (Maven writes them in the project, Gradle in the report
+ * folder), and the Error Prone rows and run notes of its report.
+ */
+export function startRunOf(
+  report: StartReport,
+  { build, project, reportDirectory }: StartFolders,
+): StartRun {
+  const reports = 'maven' in build ? project : reportDirectory;
+  return {
+    plans: readEach(filesNamed(reports, 'errorprone-plan.json')).flatMap((plan) => listOf(plan)),
+    reports: readEach(filesNamed(reports, 'errorprone.json')),
+    rows: report.findings
+      .filter(({ tool }) => tool === 'errorprone')
+      .map(rowOf)
+      .toSorted(),
+    notes: (report.runNotes ?? []).map(({ message }) => message),
+    folders: [project, reportDirectory],
+  };
 }
 
 /**
@@ -55,17 +92,7 @@ export function errorProneRun(
   const reportDirectory = mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-start-reports-'));
   cpSync(fixture, project, { recursive: true });
   const report = collectJavaReport(project, { ...build, policy: {}, reportDirectory, environment });
-  const reports = 'maven' in build ? project : reportDirectory;
-  return {
-    plans: readEach(filesNamed(reports, 'errorprone-plan.json')).flatMap((plan) => listOf(plan)),
-    reports: readEach(filesNamed(reports, 'errorprone.json')),
-    rows: report.findings
-      .filter(({ tool }) => tool === 'errorprone')
-      .map(rowOf)
-      .toSorted(),
-    notes: (report.runNotes ?? []).map(({ message }) => message),
-    folders: [project, reportDirectory],
-  };
+  return startRunOf(report, { build, project, reportDirectory });
 }
 
 export function removeFolders(runs: readonly StartRun[]): void {

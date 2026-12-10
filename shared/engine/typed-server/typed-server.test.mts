@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
@@ -19,6 +22,12 @@ const FAKE_ENGINE = [
   '    return;',
   '  }',
   "  if (args[0] === 'noise') { process.stdout.write('noise\\n'); return; }",
+  '  if (args[0] === \'noisy\') { process.stdout.write(\'noise\\n{"status":0,"stderr":"late"}\\n\'); return; }',
+  "  if (args[0] === 'argv') { process.stdout.write(JSON.stringify({ status: 0, stderr: process.argv.slice(2).join(' ') }) + '\\n'); return; }",
+  "  if (args[0] === 'quit') {",
+  "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'bye' }) + '\\n', () => process.exit(0));",
+  '    return;',
+  '  }',
   '  const overlapping = busy;',
   '  busy = true;',
   '  setTimeout(() => {',
@@ -81,7 +90,13 @@ function pidOf(answer: Answer): string {
   return answer.stderr.split(' pid ')[1] ?? '';
 }
 
+const folders: string[] = [];
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const folder of folders.splice(0)) {
+    rmSync(folder, { recursive: true, force: true });
+  }
   const closed = await Promise.allSettled(servers.splice(0).map((server) => server.close()));
   const failure = closed.find((result) => result.status === 'rejected');
   if (failure !== undefined) {
@@ -168,4 +183,68 @@ describe('typed server', () => {
     expect(off.environment).toEqual({});
     expect(missing.environment).toEqual({});
   });
+
+  it('answers a call whose line arrives in pieces', async () => {
+    const address = await started();
+    const answer = new Promise<Answer>((resolve) => {
+      const socket = connect(address);
+      let text = '';
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => {
+        text += chunk;
+      });
+      socket.on('close', () => {
+        resolve(answerOf(parseJson(text)));
+      });
+      socket.write('{"args":');
+      setTimeout(() => socket.write('["a"]}\n'), 50);
+    });
+    expect((await answer).stderr.split(' ')[0]).toBe('a');
+  });
+
+  it('reads nothing more from an engine it stopped for a line that is not an answer', async () => {
+    const address = await started();
+    expect(await call(address, 'noisy')).toEqual(NO_ANSWER);
+    expect((await call(address, 'b')).status).toBe(0);
+  });
+
+  it('starts a new engine for the next call when the engine exits between calls', async () => {
+    const address = await started();
+    const before = await call(address, 'quit');
+    await settle();
+    const after = await call(address, 'b');
+    expect([before.stderr, after.status]).toEqual(['bye', 0]);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'runs the engine with the typed serve command by default',
+    async () => {
+      const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-typed-engine-'));
+      folders.push(folder);
+      const binary = path.join(folder, 'engine');
+      writeFileSync(binary, `#!${process.execPath}\n${FAKE_ENGINE}\n`, { mode: 0o755 });
+      const server = await startTypedServer({}, { binary });
+      servers.push(server);
+      expect(await call(textOf(server.environment[TYPED_SERVER_VARIABLE]), 'argv')).toEqual({
+        status: 0,
+        stderr: 'typescript-typed-serve',
+      });
+    },
+  );
+
+  it('closes a server that never started an engine, and says so when it cannot close', async () => {
+    await started();
+    const server = servers.splice(0).at(0);
+    await server?.close();
+    await expect(server?.close()).rejects.toThrow('The typed engine server did not close');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'says why it could not make a socket folder',
+    async () => {
+      vi.stubEnv('TMPDIR', path.join(tmpdir(), 'nitpicker-missing-folder', 'inside'));
+      const server = await startTypedServer({}, { binary: process.execPath });
+      expect([server.environment, server.failure?.split(':')[0]]).toEqual([{}, 'Error']);
+    },
+  );
 });
