@@ -6,6 +6,7 @@ const LOADERS: Readonly<Record<string, Loader>> = {
   java: () => import('../../languages/java/entry.mts'),
   python: () => import('../../languages/python/entry.mts'),
   go: () => import('../../languages/go/entry.mts'),
+  rust: () => import('../../languages/rust/entry.mts'),
 };
 
 const LANGUAGE_OF_PRESET: Readonly<Record<string, string>> = {
@@ -13,6 +14,7 @@ const LANGUAGE_OF_PRESET: Readonly<Record<string, string>> = {
   kotlin: 'java',
   python: 'python',
   go: 'go',
+  rust: 'rust',
 };
 
 const loaded = new Map<string, LanguageEntry>();

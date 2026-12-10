@@ -8,7 +8,16 @@ import { fieldOf, fieldsOf, parseJson, textOf } from '../../../../shared/values/
 
 const SCHEMA_PATH = path.join(PACKAGE_ROOT, 'spec', 'config.schema.json');
 
-export const PRESETS = [undefined, 'typescript', 'javascript', 'java', 'kotlin', 'python', 'go'];
+export const PRESETS = [
+  undefined,
+  'typescript',
+  'javascript',
+  'java',
+  'kotlin',
+  'python',
+  'go',
+  'rust',
+];
 
 export function committedSchema(): Readonly<Record<string, unknown>> {
   return fieldsOf(parseJson(readFileSync(SCHEMA_PATH, 'utf8')));

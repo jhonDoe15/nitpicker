@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { lintFindings } from './lint-findings.mts';
+import { RESTRICTION_ON } from '../../catalog/clippy-lints.mts';
+import type { Diagnostic, RustSource } from '../rust-types.mts';
+
+const LIBRARY = [
+  'pub fn first(values: &[i32]) -> i32 {',
+  '    *values.first().unwrap()',
+  '}',
+  '',
+  '#[cfg(test)]',
+  'mod tests {',
+  '    #[test]',
+  '    fn first_value() {',
+  '        assert_eq!(super::first(&[1]), "1".parse::<i32>().unwrap());',
+  '    }',
+  '}',
+].join('\n');
+
+const CLIPPY_DOCS = 'https://rust-lang.github.io/rust-clippy/stable/index.html';
+
+const sources = new Map<string, RustSource>([
+  ['src/lib.rs', { path: 'src/lib.rs', text: LIBRARY, test: false, testLines: [[5, 11]] }],
+  ['tests/api.rs', { path: 'tests/api.rs', text: 'x.unwrap();\n', test: true, testLines: [] }],
+  ['src/main.rs', { path: 'src/main.rs', text: 'println!("hi");\n', test: false, testLines: [] }],
+  [
+    'src/report.rs',
+    { path: 'src/report.rs', text: 'println!("hi");\n', test: false, testLines: [] },
+  ],
+]);
+const scope = { projectRoot: '/work', sources };
+const binary = { kinds: ['bin'], srcPath: '/work/src/main.rs' };
+
+function lint(
+  rule: string,
+  file: string,
+  line: number,
+  extra: Partial<Diagnostic> = {},
+): Diagnostic {
+  return { tool: 'clippy', rule, file, line, message: `lint ${rule}`, error: false, ...extra };
+}
+
+function kept(diagnostics: readonly Diagnostic[]): string[] {
+  return lintFindings(diagnostics, scope).map(
+    ({ rule, path, location }) => `${rule} ${path}:${String(location?.line)}`,
+  );
+}
+
+describe('lintFindings', () => {
+  it('reports unwrap and expect outside tests only', () => {
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 2),
+        lint('unwrap_used', 'src/lib.rs', 9),
+        lint('expect_used', 'tests/api.rs', 1),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
+  it("reports printing outside a binary's root file only", () => {
+    expect(
+      kept([
+        lint('print_stdout', 'src/main.rs', 1, { target: binary }),
+        lint('print_stdout', 'src/report.rs', 1, { target: binary }),
+      ]),
+    ).toEqual(['print_stdout src/report.rs:1']);
+  });
+
+  it('keeps other lints in tests, and rustc lints everywhere', () => {
+    expect(
+      kept([
+        lint('dbg_macro', 'src/lib.rs', 9),
+        lint('unused_variables', 'tests/api.rs', 1, { tool: 'rustc' }),
+      ]),
+    ).toEqual(['dbg_macro src/lib.rs:9', 'unused_variables tests/api.rs:1']);
+  });
+
+  it('reports a diagnostic two targets repeat once, and numbers equal lines apart', () => {
+    const findings = lintFindings(
+      [
+        lint('todo', 'src/report.rs', 1),
+        lint('todo', 'src/report.rs', 1),
+        lint('todo', 'src/report.rs', 1, { column: 9 }),
+      ],
+      scope,
+    );
+
+    expect(findings.map(({ identity }) => identity.split(':').slice(1).join(':'))).toEqual([
+      'occurrence:1',
+      'occurrence:2',
+    ]);
+  });
+
+  it('says why the preset turned a restriction lint on, and links any other lint', () => {
+    const [restriction, other] = lintFindings(
+      [lint('mem_forget', 'src/report.rs', 1), lint('needless_return', 'src/report.rs', 1)],
+      scope,
+    );
+
+    const hint =
+      'If the code is right as it is, add an exception with a reason to nitpicker.config.json.';
+    expect([restriction?.message, other?.message]).toEqual([
+      `lint mem_forget (clippy::mem_forget). The preset turns this on: ${RESTRICTION_ON['mem_forget'] ?? ''}. ${hint}`,
+      `lint needless_return (clippy::needless_return). See ${CLIPPY_DOCS}#needless_return ${hint}`,
+    ]);
+  });
+});

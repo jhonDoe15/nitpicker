@@ -21,7 +21,7 @@ const AREAS: Areas = {
   ],
 };
 
-const NO_E2E = { java: [], kotlin: [], python: [], go: [] };
+const NO_E2E = { java: [], kotlin: [], python: [], go: [], rust: [] };
 
 function selectedOf(unit: readonly string[], why: Readonly<Record<string, string>>): Selection {
   return {
@@ -127,6 +127,7 @@ describe('select on a small repository', () => {
       kotlin: [],
       python: [],
       go: [],
+      rust: [],
     });
   });
 

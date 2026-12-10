@@ -13,7 +13,7 @@ export type SuiteListings = {
   readonly listed: Readonly<Record<string, readonly ListedCase[]>>;
 };
 
-export const SUITES = ['java', 'kotlin', 'python', 'go'];
+export const SUITES = ['java', 'kotlin', 'python', 'go', 'rust'];
 const E2E_NAME = '.e2e.test.';
 export const TEST_FILES = [
   '{core,shared,languages,scripts}/**/*.test.{mjs,mts}',
