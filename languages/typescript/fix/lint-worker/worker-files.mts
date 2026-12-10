@@ -11,7 +11,7 @@ export type LintReply = {
   readonly stderr: string;
 };
 
-export const POLL_MS = 25;
+const POLL_MS = 25;
 const REQUEST = '.request.json';
 const REPLY = '.reply.json';
 const WORKER = 'worker.json';
