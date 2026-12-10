@@ -90,8 +90,8 @@ type PassRun = LintPass & { readonly totals: Totals };
 
 function looped(loops: Map<string, FixLoop>, before: Bytes, file: Reported) {
   const loop = loops.get(file.name) ?? newFixLoop();
-  loops.set(file.name, loop);
   const step = loopStep(loop, before.get(file.name)?.toString('utf8') ?? '', file);
+  loops.set(file.name, step.loop);
   return { reported: { ...file, output: step.output, messages: step.messages }, step };
 }
 
@@ -107,34 +107,46 @@ function nextFiles(settings: EslintSettings, run: PassFiles): readonly FixFile[]
   });
 }
 
+type PassState = {
+  readonly run: PassRun;
+  readonly selected: boolean;
+  readonly budget: ReturnType<typeof newPassBudget>;
+  readonly loops: Map<string, FixLoop>;
+};
+
+function lintedPass(
+  settings: EslintSettings,
+  state: PassState,
+  files: readonly FixFile[],
+): readonly FixFile[] {
+  const before = readBytes(settings.projectRoot, files);
+  const linted = lintPass(settings, { ...state.run, files });
+  const results = linted.map((file) =>
+    state.selected ? { reported: file } : looped(state.loops, before, file),
+  );
+  const reported = results.map((result) => result.reported);
+  const outcome = writeOutputs(settings, { before, reported, budget: state.budget });
+  addPass(state.run.totals, {
+    ...outcome,
+    unformattable: reported.filter(({ fatal }) => fatal).map(({ name }) => name),
+  });
+  const steps = new Map(
+    results.flatMap((result) => ('step' in result ? [[result.reported.name, result.step]] : [])),
+  );
+  return nextFiles(settings, { files, before, outcome, steps });
+}
+
 function runPasses(settings: EslintSettings, run: PassRun) {
-  const { files: firstFiles, totals } = run;
-  const { projectRoot } = settings;
+  const { totals } = run;
   const selected = settings.selectedRules.length > 0;
   const passes = selected ? MAX_PASSES : LOOP_PASSES;
-  const budget = newPassBudget();
-  const loops = new Map<string, FixLoop>();
-  let files = firstFiles;
-  const numbers = Array.from({ length: passes }, (_, index) => index + 1);
-  for (const pass of numbers) {
+  const state = { run, selected, budget: newPassBudget(), loops: new Map<string, FixLoop>() };
+  let files = run.files;
+  for (const pass of Array.from({ length: passes }, (_, index) => index + 1)) {
     if (files.length === 0) {
       return;
     }
-    const before = readBytes(projectRoot, files);
-    const linted = lintPass(settings, { ...run, files });
-    const results = linted.map((file) =>
-      selected ? { reported: file } : looped(loops, before, file),
-    );
-    const reported = results.map((result) => result.reported);
-    const outcome = writeOutputs(settings, { before, reported, budget });
-    addPass(totals, {
-      ...outcome,
-      unformattable: reported.filter(({ fatal }) => fatal).map(({ name }) => name),
-    });
-    const steps = new Map(
-      results.flatMap((result) => ('step' in result ? [[result.reported.name, result.step]] : [])),
-    );
-    files = nextFiles(settings, { files, before, outcome, steps });
+    files = lintedPass(settings, state, files);
     totals.capped = selected && pass === passes && files.length > 0;
   }
 }

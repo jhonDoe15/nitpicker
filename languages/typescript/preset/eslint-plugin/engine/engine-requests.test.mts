@@ -50,16 +50,24 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
   });
 
-  it('fixes on the engine only engine rules whose JavaScript module offers fixes', () => {
-    for (const ruleId of ENGINE_FIX_RULES) {
+  it.each([...ENGINE_FIX_RULES])(
+    'fixes %s on the engine, a rule whose module offers fixes',
+    (ruleId) => {
       const meta = nitpickerRules.rules[ruleId.replace('nitpicker/', '')]?.meta;
 
-      expect(runsOnEngine([ruleId, 'error']), ruleId).toBe(true);
-      expect(meta?.fixable !== undefined || meta?.hasSuggestions === true, ruleId).toBe(true);
-    }
-    expect(fixesOnEngine('nitpicker/no-comments')).toBe(true);
-    expect(fixesOnEngine('nitpicker/no-wasted-collection-step')).toBe(false);
-    expect(fixesOnEngine('nitpicker/require-http-timeout')).toBe(false);
+      expect([
+        runsOnEngine([ruleId, 'error']),
+        meta?.fixable !== undefined || meta?.hasSuggestions === true,
+      ]).toEqual([true, true]);
+    },
+  );
+
+  it('keeps fixes in JavaScript for rules not listed', () => {
+    expect([
+      fixesOnEngine('nitpicker/no-comments'),
+      fixesOnEngine('nitpicker/no-wasted-collection-step'),
+      fixesOnEngine('nitpicker/require-http-timeout'),
+    ]).toEqual([true, false, false]);
   });
 
   it('knows which engine rules need types', () => {

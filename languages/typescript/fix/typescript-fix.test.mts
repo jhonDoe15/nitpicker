@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fieldOf, fieldsOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { fixWorkingTree, type FixOptions } from '../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
 import {
@@ -58,8 +59,7 @@ function eslintReply(repository: Repository, outputs: Files, fatal: readonly str
 }
 
 function onlyGiven(repository: Repository, invocation: FixInvocation, reply: unknown): unknown {
-  const stdout: unknown =
-    typeof reply === 'object' && reply !== null ? Reflect.get(reply, 'stdout') : '';
+  const stdout = fieldOf(reply, 'stdout');
   if (typeof stdout !== 'string' || !stdout.startsWith('[')) {
     return reply;
   }
@@ -68,13 +68,11 @@ function onlyGiven(repository: Repository, invocation: FixInvocation, reply: unk
       .filter((arg) => arg.startsWith('./'))
       .map((arg) => path.join(repository.root, arg)),
   );
-  const results: { readonly filePath: string }[] = JSON.parse(stdout);
-  return {
-    ...(reply as object),
-    stdout: JSON.stringify(
-      results.filter(({ filePath }) => given.has(filePath) || !existsSync(filePath)),
-    ),
-  };
+  const kept = listOf(parseJson(stdout)).filter((result) => {
+    const filePath = fieldOf(result, 'filePath');
+    return typeof filePath === 'string' && (given.has(filePath) || !existsSync(filePath));
+  });
+  return { ...fieldsOf(reply), stdout: JSON.stringify(kept) };
 }
 
 function fix(

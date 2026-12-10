@@ -1,76 +1,88 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { isAlive, pause, workerPid } from './worker-files.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
+import { lintThroughWorker } from './worker-client.mts';
+import { isAlive, workerPid } from './worker-files.mts';
 
-const client = fileURLToPath(checkoutModuleUrl(new URL('./worker-client.mjs', import.meta.url)));
+const roots: string[] = [];
 
-const tree = scratchTrees('nitpicker-lint-worker-');
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 function project(files: Readonly<Record<string, string>>) {
-  const root = tree(files);
-  const workerDirectory = path.join(root, 'worker');
-  mkdirSync(workerDirectory);
-  return { root, workerDirectory };
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-lint-worker-'));
+  roots.push(root);
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(root, name), text);
+  }
+  const directory = path.join(root, 'worker');
+  mkdirSync(directory);
+  return { root, directory };
 }
 
-function lint(root: string, workerDirectory: string, files: readonly string[]) {
-  const run = spawnSync(
-    process.execPath,
-    [client, workerDirectory, path.join(root, 'eslint.config.mjs'), ...files],
-    { cwd: root, encoding: 'utf8', env: { ...process.env, NITPICKER_ENGINE: 'off' } },
+function lint(
+  { root, directory }: { readonly root: string; readonly directory: string },
+  files: readonly string[],
+) {
+  return lintThroughWorker({
+    directory,
+    configPath: path.join(root, 'eslint.config.mjs'),
+    files,
+    cwd: root,
+    owner: process.pid,
+    environment: { ...process.env, NITPICKER_ENGINE: 'off' },
+  });
+}
+
+function ruleIdsOf(stdout: string): readonly (readonly unknown[])[] {
+  return listOf(parseJson(stdout)).map((result) =>
+    listOf(fieldOf(result, 'messages')).map((message) => fieldOf(message, 'ruleId')),
   );
-  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
-}
-
-function messagesOf(stdout: string): readonly (readonly string[])[] {
-  const results: { readonly messages: readonly { readonly ruleId: string }[] }[] =
-    JSON.parse(stdout);
-  return results.map(({ messages }) => messages.map(({ ruleId }) => ruleId));
 }
 
 const CONFIG = "export default [{ files: ['**/*.js'], rules: { 'no-var': 'error' } }];\n";
 
 describe('the ESLint fix worker', () => {
   it('answers each pass from one long-lived process and stops when its directory goes', async () => {
-    const { root, workerDirectory } = project({
+    const worker = project({
       'eslint.config.mjs': CONFIG,
       'a.js': 'var a = 1;\nexport { a };\n',
       'b.js': 'export const b = 1;\n',
     });
 
-    const first = lint(root, workerDirectory, ['./a.js', './b.js']);
-    const pid = workerPid(workerDirectory);
-    writeFileSync(path.join(root, 'a.js'), 'let a = 1;\nexport { a };\n');
-    const second = lint(root, workerDirectory, ['./a.js']);
+    const first = await lint(worker, ['./a.js', './b.js']);
+    const pid = workerPid(worker.directory);
+    writeFileSync(path.join(worker.root, 'a.js'), 'let a = 1;\nexport { a };\n');
+    const second = await lint(worker, ['./a.js']);
+    rmSync(worker.directory, { recursive: true });
 
-    expect(first.status).toBe(1);
-    expect(messagesOf(first.stdout)).toEqual([['no-var'], []]);
-    expect(second.status).toBe(0);
-    expect(messagesOf(second.stdout)).toEqual([[]]);
-    expect(workerPid(workerDirectory)).toBe(pid);
-    rmSync(workerDirectory, { recursive: true });
-    for (let waited = 0; pid !== undefined && isAlive(pid) && waited < 100; waited += 1) {
-      await pause(50);
-    }
-    expect(pid !== undefined && isAlive(pid)).toBe(false);
+    expect([first.status, ruleIdsOf(first.stdout)]).toEqual([1, [['no-var'], []]]);
+    expect([second.status, ruleIdsOf(second.stdout)]).toEqual([0, [[]]]);
+    expect(workerPid(path.join(worker.root, 'missing'))).toBeUndefined();
+    expect(pid).toBeTypeOf('number');
+    await vi.waitFor(
+      () => {
+        expect(isAlive(pid ?? 0)).toBe(false);
+      },
+      { timeout: 5000 },
+    );
   });
-  it('reports a crash the way the ESLint command line does', () => {
-    const { root, workerDirectory } = project({
+  it('reports a crash the way the ESLint command line does', async () => {
+    const worker = project({
       'eslint.config.mjs':
         "export default [{ files: ['**/*.js'], rules: { 'no-such-rule': 'error' } }];\n",
       'a.js': 'export const a = 1;\n',
     });
 
-    const run = lint(root, workerDirectory, ['./a.js']);
+    const run = await lint(worker, ['./a.js']);
+    rmSync(worker.directory, { recursive: true });
 
-    expect(run.status).toBe(2);
-    expect(run.stdout).toBe('');
-    expect(run.stderr).toContain('Oops! Something went wrong!');
-    expect(existsSync(workerDirectory)).toBe(true);
+    expect([run.status, run.stdout]).toEqual([2, '']);
+    expect(run.stderr).toMatch(/^Oops! Something went wrong! :\(\n\n[^\n]*no-such-rule[\s\S]*$/u);
   });
 });

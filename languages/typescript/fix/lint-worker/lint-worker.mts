@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { ESLint } from 'eslint';
 import {
   ENGINE_FINDINGS_FILE,
@@ -9,11 +10,11 @@ import { isInvokedModule } from '../../adapters/typed/static-checks.mts';
 import { nativeConfigFlags } from '../../adapters/lint-engine/compatibility/native-config.mts';
 import { type FixReplay, fixReplay } from './fix-replay.mts';
 import {
+  exists,
   isAlive,
   type LintReply,
   type LintRequest,
-  pause,
-  POLL_MS,
+  pollUntil,
   readRequest,
   replyPath,
   requestId,
@@ -30,18 +31,26 @@ type Worker = {
 
 function useReplay(file: string | undefined): void {
   if (file === undefined) {
-    delete process.env[ENGINE_FINDINGS_FILE];
+    Reflect.deleteProperty(process.env, ENGINE_FINDINGS_FILE);
   } else {
     process.env[ENGINE_FINDINGS_FILE] = file;
   }
   replayEngineFindingsFrom(file);
 }
 
-function replayFailed(error: unknown): undefined {
+function reportReplayFailure(error: unknown): void {
   process.stderr.write(
     `The engine replay failed, so this pass runs every rule in JavaScript: ${String(error)}\n`,
   );
-  return undefined;
+}
+
+async function replayed(worker: Worker, files: readonly string[], directory: string) {
+  try {
+    return await worker.replay(files, directory);
+  } catch (error) {
+    reportReplayFailure(error);
+    return undefined;
+  }
 }
 
 function failure(error: unknown): LintReply {
@@ -50,10 +59,10 @@ function failure(error: unknown): LintReply {
 }
 
 async function linted(worker: Worker, { files }: LintRequest, id: string): Promise<LintReply> {
-  const directory = path.join(worker.directory, `pass-${id}`);
+  const directory = containedPath(worker.directory, `pass-${id}`);
   try {
-    mkdirSync(directory);
-    useReplay(await worker.replay(files, directory).catch(replayFailed));
+    await mkdir(directory);
+    useReplay(await replayed(worker, files, directory));
     const results = await worker.eslint.lintFiles([...files]);
     const errors = results.some((result) => result.errorCount + result.fatalErrorCount > 0);
     return { status: errors ? 1 : 0, stdout: JSON.stringify(results), stderr: '' };
@@ -61,7 +70,7 @@ async function linted(worker: Worker, { files }: LintRequest, id: string): Promi
     return failure(error);
   } finally {
     useReplay(undefined);
-    rmSync(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -74,28 +83,37 @@ function nextRequest(directory: string): string | undefined {
 async function answered(worker: Worker, file: string, id: string): Promise<LintReply> {
   try {
     const request = readRequest(file);
-    rmSync(file);
+    await rm(file);
     return await linted(worker, request, id);
   } catch (error) {
-    rmSync(file, { force: true });
+    await rm(file, { force: true });
     return failure(error);
   }
 }
 
-async function serve(worker: Worker): Promise<void> {
-  const { directory, owner } = worker;
-  while (existsSync(directory) && isAlive(owner)) {
-    const id = nextRequest(directory);
-    if (id === undefined) {
-      await pause(POLL_MS);
-      continue;
-    }
-    const file = requestPath(directory, id);
-    const reply = await answered(worker, file, id);
-    if (existsSync(directory)) {
-      writeAtomically(replyPath(directory, id), reply);
-    }
+function serving({ directory, owner }: Worker): boolean {
+  return existsSync(directory) && isAlive(owner);
+}
+
+async function serveNext(worker: Worker): Promise<void> {
+  const id = nextRequest(worker.directory);
+  if (id === undefined) {
+    return;
   }
+  const reply = await answered(worker, requestPath(worker.directory, id), id);
+  if (await exists(worker.directory)) {
+    writeAtomically(replyPath(worker.directory, id), reply);
+  }
+}
+
+function serve(worker: Worker): Promise<true> {
+  return pollUntil(async () => {
+    if (!serving(worker)) {
+      return true;
+    }
+    await serveNext(worker);
+    return undefined;
+  });
 }
 
 if (isInvokedModule(import.meta.url)) {
