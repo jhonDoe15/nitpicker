@@ -13,8 +13,9 @@ mod substitution;
 const MAX_PARAMETER_DEPTH: usize = 16;
 
 /// The word starting at `chars[start]` and the index after it; it ends before a blank, `&`, `|`, `;`, `)`, `<` or
-/// `>`. A line continuation inside it is refused: unbash still reads the word as a reserved word when the rest spells
-/// one. Quotes may hold line breaks and tabs.
+/// `>`, and before `(` after plain name characters (a function definition). A line continuation inside it is
+/// refused: unbash still reads the word as a reserved word when the rest spells one. Quotes may hold line breaks and
+/// tabs.
 pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
     let mut value = String::new();
     let mut scripts = Vec::new();
@@ -61,6 +62,7 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
                 index = end;
             }
             '`' => index = backquoted(chars, index, false, &mut value, &mut scripts)?,
+            '(' if index > start && chars[start..index].iter().all(|&c| function_name_char(c)) => break,
             '(' | '[' | ']' => return None,
             _ if !plain(c) => return None,
             _ => {
@@ -101,6 +103,11 @@ fn brace_end(chars: &[char], start: usize) -> Option<usize> {
         at += 1;
     }
     Some(start + 1)
+}
+
+/// A character of a plain word that unbash ends before `(`: none that starts an extended glob or an array.
+fn function_name_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ':' | '/')
 }
 
 pub(super) fn plain(c: char) -> bool {

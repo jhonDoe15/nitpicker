@@ -33,7 +33,7 @@ pub(super) enum Token {
     Redirect,
 }
 
-const RESERVED: [&str; 22] = [
+pub(super) const RESERVED: [&str; 22] = [
     "if", "then", "else", "elif", "fi", "do", "done", "case", "esac", "while", "until", "for", "in", "function",
     "select", "time", "coproc", "!", "{", "}", "[[", "]]",
 ];

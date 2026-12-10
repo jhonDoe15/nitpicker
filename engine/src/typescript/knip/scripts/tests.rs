@@ -444,3 +444,17 @@ fn reads_ansi_c_and_locale_quotes_like_knip() {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }
+
+#[test]
+fn skips_calls_to_functions_defined_by_a_whole_statement_like_knip() {
+    let script =
+        "f() { tsc; }; f && function g { eslint; }; g; f; h() ( mocha ) > o\nh && echo $(function k { c8; }; k) && k";
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["tsc", "eslint", "g", "mocha", "echo", "k", "c8"];
+    let expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["f!() { a; }", "A=1 f() { a; }", "f() ;", "f (x) { a; }", "echo a(b)"] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
