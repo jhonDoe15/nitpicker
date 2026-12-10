@@ -193,8 +193,10 @@ RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padd
 RV_01_TO_INT	spotbugs/RV_01_TO_INT	Random value from 0 to 1 is coerced to the integer 0
 RV_ABSOLUTE_VALUE_OF_HASHCODE	spotbugs/RV_ABSOLUTE_VALUE_OF_HASHCODE	Bad attempt to compute absolute value of signed 32 bit hashcode
 RV_ABSOLUTE_VALUE_OF_RANDOM_INT	spotbugs/RV_ABSOLUTE_VALUE_OF_RANDOM_INT	Bad attempt to compute absolute value of signed random integer
+RV_EXCEPTION_NOT_THROWN	spotbugs/RV_EXCEPTION_NOT_THROWN	Exception created and dropped rather than thrown
 RV_REM_OF_HASHCODE	spotbugs/RV_REM_OF_HASHCODE	Remainder of hashcode could be negative
 RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed random integer
+RV_RETURN_VALUE_IGNORED	spotbugs/RV_RETURN_VALUE_IGNORED	Method ignores return value
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
 RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
 RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
