@@ -14,6 +14,7 @@ import {
   generatedRoots,
   lombokVersions,
   ownClasses,
+  ownPackages,
   type ArgumentSet,
   withSettings,
   writeRunFile,
@@ -111,6 +112,7 @@ function engineReport(
   const settings = [
     ...['--run', runFile],
     ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
+    ...['--checkreturnvalue-packages', ownPackages(ownClasses(head)).join(',')],
     ...(quiet === undefined ? [] : ['--errorprone-quiet-generated', quiet]),
     ...auditArguments(head, sources),
     ...['--jdk', javaHome],

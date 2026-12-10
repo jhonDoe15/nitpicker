@@ -45,7 +45,7 @@ type question the resolver gave up on.
 ### Run settings and debug switches
 
 What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
-`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`,
+`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
 `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
@@ -339,7 +339,9 @@ the checks of `ENGINE_CHECKS` (`languages/java/gradle/errorprone/engine-checks.j
 a precondition in `src/java/errorprone/may_report.rs` may report only in a file where it holds, any other check in
 every file. A file the engine cannot answer for exactly gets a `_HandBack` row for the check. NullAway runs on main
 sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
-`AnnotatedPackages`. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+`AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
+its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
+without the flag the engine checks the packages of the sources it reads. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
 same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
 counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
 `package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from
