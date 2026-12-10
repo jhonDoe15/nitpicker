@@ -3002,5 +3002,392 @@
   "`await this.job` waits here for work started earlier, but its result is first used after independent work that starts at `const names = await listNames();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
   32,
   35
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  101,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  101,
+  19
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  102,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  102,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  103,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  103,
+  31
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  104,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  104,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  105,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  105,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  106,
+  1,
+  "JSON.stringify gets a value whose type holds a WeakMap: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  106,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  107,
+  1,
+  "JSON.stringify gets a value whose type holds a WeakSet: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  107,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  108,
+  1,
+  "JSON.stringify gets a value whose type holds a ReadonlyMap: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  108,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  109,
+  1,
+  "JSON.stringify gets a value whose type holds a ReadonlySet: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  109,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  110,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  110,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  111,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  111,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  112,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  112,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  113,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  113,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  114,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  114,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  115,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  115,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  116,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  116,
+  29
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  117,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  117,
+  34
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  120,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  120,
+  39
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  121,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  121,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  122,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  122,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  123,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  123,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  124,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  124,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  125,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  125,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  127,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  127,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  129,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  129,
+  29
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  130,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  130,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  132,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  132,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  134,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  134,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  136,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  136,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  139,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  139,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  141,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  141,
+  26
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  142,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  142,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  146,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  146,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  147,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  147,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  148,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  148,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  150,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  150,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  151,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  151,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  152,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  152,
+  40
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  154,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  154,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  155,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  155,
+  26
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  156,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  156,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  157,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  157,
+  19
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  158,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  158,
+  33
  ]
 ]

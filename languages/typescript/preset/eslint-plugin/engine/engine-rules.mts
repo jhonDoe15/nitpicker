@@ -133,6 +133,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-loaded-rows-saved-back', TYPED],
   ['no-lookup-as-presence', TYPED],
   ['no-lookup-per-element', EFFECTS],
+  ['no-lossy-json-stringify', TYPED],
   ['no-many-to-many-cascade-remove', {}],
   ['no-multiple-collection-joins', { ...TYPED, facts: joinsFact }],
   ['no-mutating-method-in-domain', TYPED],

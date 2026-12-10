@@ -38,6 +38,7 @@ use super::forwarding;
 use super::handlers;
 use super::io_loops;
 use super::jobs;
+use super::json_values;
 use super::lazy_relations;
 use super::collection_joins;
 use super::lookup_keys;
@@ -94,6 +95,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
     ("no-io-in-loop", io_loops::no_io_in_loop::no_io_in_loop),
+    ("no-lossy-json-stringify", json_values::no_lossy_json_stringify::check),
     ("no-lookup-per-element", lookup_rules::no_lookup_per_element::no_lookup_per_element),
     ("no-lazy-relation-in-loop", lazy_relations::no_lazy_relation_in_loop::no_lazy_relation_in_loop),
     ("no-retry-without-idempotency", writes::no_retry_without_idempotency::no_retry_without_idempotency),
