@@ -396,24 +396,6 @@
   17
  ],
  [
-  "p01/src/case-099.js",
-  "nitpicker/no-decided-condition",
-  16,
-  10,
-  "`kind === 'none'` is always false here: line 13 returns when `kind === 'none'` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
-  16,
-  25
- ],
- [
-  "p01/src/case-099.js",
-  "nitpicker/no-decided-condition",
-  6,
-  7,
-  "`count > 20` is always false here: line 3 returns when `count > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
-  6,
-  17
- ],
- [
   "p01/src/case-100.ts",
   "nitpicker/no-decided-condition",
   3,
@@ -1042,6 +1024,69 @@
   "`x === 2` is always false here: it is inside the `if (x === 1)` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
   3,
   67
+ ],
+ [
+  "p01/src/case-150.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  101,
+  "`w==='a'` is always true here: it is inside the `if (w!==undefined && w==='a')` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  108
+ ],
+ [
+  "p01/src/case-151.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  98,
+  "`w==='a'` is always true here: it is inside the `if (globalThis && w==='a')` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  105
+ ],
+ [
+  "p01/src/case-154.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  121,
+  "`w==='a'` is always true here: it is inside the `if (typeof Float16Array!=='undefined' && w==='a')` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  128
+ ],
+ [
+  "p01/src/case-155.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  99,
+  "`x>0` is always true here: it is inside the `if (a(x))` on line 1, and `a` tests `n!==undefined&&n>0`. Remove the check, or fix the condition that was meant.",
+  1,
+  102
+ ],
+ [
+  "p01/src/case-161.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  180,
+  "`w==='b'` is always true here: it is inside the `if (typeof Iterator !== 'string' && w==='b')` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  187
+ ],
+ [
+  "p01/src/case-099.js",
+  "nitpicker/no-decided-condition",
+  16,
+  10,
+  "`kind === 'none'` is always false here: line 13 returns when `kind === 'none'` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  16,
+  25
+ ],
+ [
+  "p01/src/case-099.js",
+  "nitpicker/no-decided-condition",
+  6,
+  7,
+  "`count > 20` is always false here: line 3 returns when `count > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  6,
+  17
  ],
  [
   "p01/src/case-148.js",

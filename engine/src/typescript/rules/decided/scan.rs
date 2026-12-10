@@ -2,6 +2,7 @@
 //! the facts each function captures where it is created.
 use super::effects::Effects;
 use super::facts::Fact;
+use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::typed::types::Types;
@@ -106,8 +107,9 @@ impl<'s, 'a> Scan<'s, 'a> {
         self.file.lines.line(node.start()).to_string()
     }
 
-    /// `mutableNames`: names a call could change. An unresolved name the compiler finds in a default library
-    /// is a library variable of ESLint's scope manager, so not one of them.
+    /// `mutableNames`: names a call could change. ESLint declares the built-in globals of the latest ECMAScript
+    /// version, `arguments` in non-arrow functions, and the scope manager's library names (an unresolved name the
+    /// compiler finds in a default library), so none of those is one of them.
     pub fn is_mutable(&self, name: &str) -> bool {
         if self.reassigned.contains(name) {
             return true;
@@ -124,7 +126,14 @@ impl<'s, 'a> Scan<'s, 'a> {
     }
 
     fn is_library_global(&self, name: &str) -> bool {
-        let Some(identifier) = self.scopes.through(name).into_iter().next() else { return false };
+        let through = self.scopes.through(name);
+        if name == "arguments" {
+            return through.iter().all(|identifier| arguments_owner(*identifier).is_some());
+        }
+        if is_built_in_value(name) {
+            return true;
+        }
+        let Some(identifier) = through.into_iter().next() else { return false };
         let mut types = self.types.borrow_mut();
         let Some(handle) = types.handle_at(None, identifier.start(), identifier.end()) else { return false };
         let found = types.session.symbol_at(&handle);
@@ -153,7 +162,8 @@ impl<'s, 'a> Scan<'s, 'a> {
     }
 
     /// Asks once for the symbol of every property read in the file: a read of a property that is not plain data
-    /// by the type checker may run code or change.
+    /// by the type checker may run code or change. A read through an index signature is not plain: TypeScript 7
+    /// answers it with the signature's `__index` symbol where TypeScript 6 answers none.
     fn ask_plain_properties(&self) {
         let reads: Vec<Node> = self.view.nodes().filter(|node| is_read_of_property(*node)).collect();
         let mut types = self.types.borrow_mut();
@@ -176,7 +186,8 @@ impl<'s, 'a> Scan<'s, 'a> {
         let symbols = types.answered(found);
         let mut plain = self.plain.borrow_mut();
         for (index, symbol) in asked.into_iter().zip(symbols) {
-            let flags = symbol.map_or(0, |symbol| symbol.flags);
+            let named = symbol.filter(|symbol| symbol.name != "__index");
+            let flags = named.map_or(0, |symbol| symbol.flags);
             plain.insert(index, flags & symbol_flags::PROPERTY != 0 && flags & symbol_flags::ACCESSOR == 0);
         }
     }
