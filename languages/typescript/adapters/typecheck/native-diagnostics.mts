@@ -15,6 +15,7 @@ import {
   type NativeRequest,
   type ProgramFiles,
   apiConstructorOf,
+  openedProjects,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
@@ -38,8 +39,8 @@ export function apiEntry(
   versions: Readonly<Record<string, string | undefined>> = process.versions,
 ): string {
   return versions['deno'] === undefined && versions['bun'] === undefined
-    ? 'typescript/unstable/sync'
-    : 'typescript/unstable/async';
+    ? 'typescript/sync'
+    : 'typescript/async';
 }
 
 type Checked = {
@@ -116,7 +117,7 @@ async function startedApi({
   readonly apiRoot: string | undefined;
   readonly entry: string;
 }): Promise<Started> {
-  const apiPath = createRequire(path.join(apiRoot, 'package.json')).resolve(entry);
+  const apiPath = resolvedEntry(apiRoot, entry);
   let api: NativeApi | undefined;
   try {
     const API = apiConstructorOf(await import(pathToFileURL(apiPath).href));
@@ -129,16 +130,28 @@ async function startedApi({
   }
 }
 
+function resolvedEntry(apiRoot: string, entry: string): string {
+  const resolve = createRequire(path.join(apiRoot, 'package.json')).resolve;
+  try {
+    return resolve(entry);
+  } catch (error) {
+    const older = entry.replace(/^typescript\//u, 'typescript/unstable/');
+    if (older === entry) {
+      throw error;
+    }
+    return resolve(older);
+  }
+}
+
 async function programFiles(
   api: NativeApi,
   program: NativeProgram,
   scopedConfigPath: string,
 ): Promise<ProgramFiles | undefined> {
   const complete = await program.getSourceFileNames();
-  const snapshot = await api.updateSnapshot({ openProjects: [scopedConfigPath] });
-  const scoped = snapshot
-    .getProjects()
-    .find(({ configFileName }) => path.resolve(configFileName) === path.resolve(scopedConfigPath));
+  const scoped = (await openedProjects(api, [scopedConfigPath])).find(
+    ({ configFileName }) => path.resolve(configFileName) === path.resolve(scopedConfigPath),
+  );
   return scoped === undefined
     ? undefined
     : { complete, scoped: await scoped.program.getSourceFileNames() };
@@ -149,8 +162,7 @@ async function collectedDiagnostics(
   configPath: string,
   scopedConfigPath: string | undefined,
 ): Promise<Collected> {
-  const snapshot = await api.updateSnapshot({ openProjects: [configPath] });
-  const [project] = snapshot.getProjects();
+  const [project] = await openedProjects(api, [configPath]);
   if (project === undefined) {
     throw new Error(`TypeScript 7 opened no project for ${configPath}`);
   }

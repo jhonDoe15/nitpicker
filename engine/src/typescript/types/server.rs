@@ -2,6 +2,7 @@
 //! and symbols stay valid for the life of the snapshot.
 use super::channel::Channel;
 use super::nodes::NodeTable;
+use super::protocol::References;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -53,6 +54,8 @@ pub struct Type {
     pub intrinsic_name: Option<String>,
     #[serde(default)]
     pub target: Option<u64>,
+    #[serde(default, rename = "isTupleType")]
+    pub is_tuple: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -63,7 +66,8 @@ pub struct Signature {
 }
 
 pub struct Project {
-    pub id: String,
+    /// The server's number for the project, valid while it stays open.
+    pub id: u64,
     pub root_dir: Option<String>,
     pub options: Value,
 }
@@ -77,6 +81,10 @@ pub struct Server {
     read: HashMap<String, Option<Stamp>>,
     /// When the last project began to load: a file written after that may have been read before the write.
     loading_since: std::time::SystemTime,
+    /// The symbols the server sent, for the questions that name them.
+    references: References,
+    /// The project of the questions, for symbols that belong to the snapshot rather than a file.
+    project: u64,
 }
 
 /// When a file was last written and its length.
@@ -91,26 +99,45 @@ impl Server {
     pub fn start(executable: &Path, directory: &Path) -> Result<Server, String> {
         let mut channel = Channel::start(executable, directory).map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
         channel.request("initialize", b"null")?;
-        Ok(Server { channel, snapshot: 0, opened: None, read: HashMap::new(), loading_since: std::time::SystemTime::now() })
+        Ok(Server {
+            channel,
+            snapshot: 0,
+            opened: None,
+            read: HashMap::new(),
+            loading_since: std::time::SystemTime::now(),
+            references: References::default(),
+            project: 0,
+        })
     }
 
-    fn ask(&mut self, method: &str, parameters: Value) -> Result<Value, String> {
+    fn ask(&mut self, method: &str, mut parameters: Value) -> Result<Value, String> {
+        self.references.write(&mut parameters, self.snapshot, self.project)?;
         let body = self.channel.request(method, parameters.to_string().as_bytes())?;
+        self.decoded(method, &body)
+    }
+
+    fn decoded(&mut self, method: &str, body: &[u8]) -> Result<Value, String> {
         if body.is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_slice(&body).map_err(|error| format!("{method}: {error}"))
+        let mut answer = serde_json::from_slice(body).map_err(|error| format!("{method}: {error}"))?;
+        self.references.read(&mut answer);
+        Ok(answer)
     }
 
     fn read<T: for<'de> Deserialize<'de>>(&mut self, method: &str, parameters: Value) -> Result<T, String> {
-        let body = self.channel.request(method, parameters.to_string().as_bytes())?;
-        serde_json::from_slice(if body.is_empty() { b"null" } else { &body }).map_err(|error| format!("{method}: {error}"))
+        serde_json::from_value(self.ask(method, parameters)?).map_err(|error| format!("{method}: {error}"))
     }
 
-    /// A new snapshot of the server's projects. The one before is released: the server keeps a snapshot's
-    /// programs and types until then.
-    fn update(&mut self, parameters: Value) -> Result<Value, String> {
-        let answer = self.ask("updateSnapshot", parameters)?;
+    /// A new snapshot of the server's projects, made from the one before, which is released: the server keeps
+    /// a snapshot's programs and types until then. An update that changes nothing answers with the same
+    /// snapshot, held once more.
+    fn update(&mut self, changes: Value) -> Result<Value, String> {
+        let answer = if self.snapshot == 0 {
+            self.ask("createSnapshot", changes)?
+        } else {
+            self.ask("updateSnapshot", json!({ "snapshot": self.snapshot, "changes": changes }))?
+        };
         let snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
         if self.snapshot != 0 {
             self.ask("release", json!({ "snapshot": self.snapshot }))?;
@@ -138,17 +165,16 @@ impl Server {
         let closed: Vec<String> = self.opened.take().into_iter().collect();
         let (changed, deleted) = self.changed_files();
         let changes = json!({ "changed": changed, "deleted": deleted });
-        let answer = self.update(json!({ "openProjects": [tsconfig], "closeProjects": closed, "fileChanges": changes }))?;
+        let answer = self.update(json!({ "openProjects": [tsconfig], "closeProjects": closed, "fileNotifications": changes }))?;
         self.opened = Some(tsconfig.to_string());
         let project = answer["projects"]
             .as_array()
             .and_then(|projects| projects.iter().find(|project| project["configFileName"] == tsconfig))
             .ok_or_else(|| format!("{tsconfig} is not among the opened projects"))?;
-        Ok(Project {
-            id: project["id"].as_str().unwrap_or_default().to_string(),
-            root_dir: project["compilerOptions"]["rootDir"].as_str().map(String::from),
-            options: project["compilerOptions"].clone(),
-        })
+        let options = &project["parsedCommandLine"]["options"];
+        let id = project["handle"].as_u64().ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
+        self.project = id;
+        Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone() })
     }
 
     /// The files of the program. They and the tsconfig are remembered as read, so that a later project
@@ -248,18 +274,17 @@ impl Server {
 
     /// Many questions of one method in one exchange, answers in the order of the questions.
     pub fn answer_many<T: for<'de> Deserialize<'de>>(&mut self, project: &Project, method: &str, parameters: Vec<Value>) -> Result<Vec<T>, String> {
-        let payloads: Vec<Vec<u8>> = parameters
-            .into_iter()
-            .map(|mut parameters| {
-                parameters["snapshot"] = json!(self.snapshot);
-                parameters["project"] = json!(project.id);
-                parameters.to_string().into_bytes()
-            })
-            .collect();
-        self.channel
-            .request_many(method, &payloads)?
+        let mut payloads = Vec::with_capacity(parameters.len());
+        for mut parameters in parameters {
+            parameters["snapshot"] = json!(self.snapshot);
+            parameters["project"] = json!(project.id);
+            self.references.write(&mut parameters, self.snapshot, project.id)?;
+            payloads.push(parameters.to_string().into_bytes());
+        }
+        let bodies = self.channel.request_many(method, &payloads)?;
+        bodies
             .iter()
-            .map(|body| serde_json::from_slice(if body.is_empty() { b"null" } else { body }).map_err(|error| format!("{method}: {error}")))
+            .map(|body| self.decoded(method, body).and_then(|answer| serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))))
             .collect()
     }
 

@@ -167,7 +167,7 @@ impl Session {
             }
             self.counts.places_not_found += 1;
         }
-        Ok(found.map(|index| format!("{index}.{}.{path}", table.kind(index))))
+        Ok(found.map(|index| table.handle(index, path)))
     }
 
     pub fn symbols_at(&mut self, handles: &[String]) -> Result<Vec<Option<Symbol>>, String> {

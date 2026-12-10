@@ -3,7 +3,7 @@ use crate::typescript::tree::Tree;
 use crate::typescript::{ParsedFile, with_parsed};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, ClassType, Declaration, ExportDefaultDeclarationKind, PropertyKey, Statement};
-use crate::typescript::types::tables::kind::{CLASS_DECLARATION, EXPRESSION_WITH_TYPE_ARGUMENTS, IDENTIFIER, PRIVATE_IDENTIFIER};
+use crate::typescript::types::tables::kind::{CLASS_DECLARATION, IDENTIFIER, PRIVATE_IDENTIFIER, TYPE_REFERENCE};
 use oxc_span::GetSpan;
 
 /// A node the compiler is asked about: its kind there, or `None` for "the expression with this extent".
@@ -107,7 +107,7 @@ pub fn plan_of(path: &str, text: &str) -> FilePlan {
             .into_iter()
             .map(|class| TopClass {
                 place: place(CLASS_DECLARATION, class.span),
-                implements: class.implements.iter().map(|heritage| place(EXPRESSION_WITH_TYPE_ARGUMENTS, heritage.span)).collect(),
+                implements: class.implements.iter().map(|heritage| place(TYPE_REFERENCE, heritage.span)).collect(),
             })
             .collect();
         let mut plan = FilePlan { classes, reads: Vec::new(), picks: Vec::new(), unparsed: file.panicked, wide: wide_of(text) };

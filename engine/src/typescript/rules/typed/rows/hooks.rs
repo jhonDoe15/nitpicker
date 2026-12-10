@@ -79,7 +79,10 @@ fn returned_names(table: &NodeTable, method: u32, names: &mut Vec<String>) {
 fn is_subscriber(table: &NodeTable, class: u32) -> bool {
     let decorated = decorators(table, class).into_iter().any(|decorator| decorator_name(table, decorator).is_some_and(|name| SUBSCRIBERS.contains(&name.as_str())));
     let implemented = table.listed(class, "heritageClauses").into_iter().any(|clause| {
-        table.listed(clause, "types").into_iter().any(|kind| table.child(kind, "expression").is_some_and(|expression| SUBSCRIBERS.contains(&table.node_text(expression))))
+        table.listed(clause, "types").into_iter().any(|kind| {
+            let named = table.child(kind, "expression").or_else(|| table.child(kind, "typeName"));
+            named.is_some_and(|expression| SUBSCRIBERS.contains(&table.node_text(expression)))
+        })
     });
     decorated || implemented
 }

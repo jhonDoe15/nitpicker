@@ -17,7 +17,7 @@ type Typecheck = { readonly clean: boolean; readonly native: boolean };
 
 const ts = typescriptApi();
 
-const SYNC_API_ENTRY = 'typescript/unstable/sync';
+const SYNC_API_ENTRY = 'typescript/sync';
 
 const PROBE_CONFIG = '.nitpicker-diff-tsconfig.stryker-probe.json';
 
