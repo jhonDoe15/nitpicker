@@ -17,7 +17,7 @@ import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../rules/typed/policy-views.mts';
 import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
-import { testSourcesFact } from './facts/test-sources-fact.mts';
+import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import { joinsFact } from './facts/joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
@@ -31,10 +31,7 @@ import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
 const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const TYPED = { needs: 'types' } as const;
-const EFFECTS: EngineRule = {
-  ...TYPED,
-  facts: (_filename, _options, { root }) => testSourcesFact(root),
-};
+const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };
 
 const layout = readLayout();
 

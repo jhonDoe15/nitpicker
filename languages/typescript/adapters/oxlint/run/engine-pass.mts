@@ -26,6 +26,7 @@ import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
+import { answeredOutside } from './outside-project/outside-project.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -105,7 +106,7 @@ function listedLine(
 ) {
   const filename = path.join(projectRoot, file);
   const project = { root: projectRoot, environment, globals: group.globals ?? {} };
-  const value = utilsModuleOf(group);
+  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
   const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
     ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]
     : [];
@@ -118,16 +119,12 @@ function listedLine(
   ].join('\t');
 }
 
-function utilsModuleOf(group: PlanGroup): unknown {
-  return fieldOf(group.settings, UTILS_MODULE_SETTING);
-}
-
 function hasEngineSettings(group: PlanGroup): boolean {
   const settings = group.settings;
   const others = Object.keys(settings ?? {}).filter(
     (key) => key.startsWith(TESTING_LIBRARY_PREFIX) && key !== UTILS_MODULE_SETTING,
   );
-  const value = utilsModuleOf(group);
+  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
   return others.length === 0 && (value === undefined || typeof value === 'string');
 }
 
@@ -250,9 +247,11 @@ function engineLint(pass: EnginePass): EngineLint {
     return unchanged;
   }
   const findings = readEngineFindings(out);
-  traceLines(pass.trace, fallbackLines(findings));
+  const outside = answeredOutside(pass, findings);
+  traceLines(pass.trace, fallbackLines(findings, outside));
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
-  const covered = typedFiles(files, findings).filter((file) => rules.typedFiles.has(file));
+  const answered = typedFiles(files, findings, outside);
+  const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
   writeReplay(replay, {
     file: parsedFiles(files, findings),

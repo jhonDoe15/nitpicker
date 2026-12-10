@@ -102,8 +102,15 @@ type SettingsRequest = {
   readonly project: FactProject;
 };
 
+function sharesFacts(ruleId: string): boolean {
+  return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.sharedFacts === true;
+}
+
 export function engineSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
-  return Object.entries(rules).flatMap(([ruleId, setting]) => {
+  const shared = [...chosen]
+    .filter((ruleId) => !Object.hasOwn(rules, ruleId) && sharesFacts(ruleId))
+    .map((ruleId): [string, unknown] => [ruleId, 'error']);
+  return [...Object.entries(rules), ...shared].flatMap(([ruleId, setting]) => {
     const facts = chosen.has(ruleId) ? factsOf(ruleId) : undefined;
     const name = pluginRuleName(ruleId);
     return facts === undefined || name === undefined

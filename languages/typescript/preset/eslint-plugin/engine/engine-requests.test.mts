@@ -97,6 +97,20 @@ describe('requests for plugin rules on the engine', () => {
     expect(engineSettings({ ...request, chosen: new Set() })).toEqual([]);
   });
 
+  it('gives every file the facts of the project that chosen rules share', () => {
+    const settings = engineSettings({
+      rules: { 'nitpicker/no-production-console': 'error' },
+      filename: 'src/a.test.ts',
+      chosen: new Set(['nitpicker/no-production-console', 'nitpicker/no-io-in-loop']),
+      project: { root: process.cwd(), environment: {} },
+    });
+
+    expect(settings).toEqual([
+      'no-production-console.streams-allowed=false',
+      expect.stringMatching(/^no-io-in-loop\.test-sources=.+test-sources\.tsv$/u),
+    ]);
+  });
+
   it('checks the conditions the engine asked about', () => {
     const rule = 'nitpicker/report-module-load-effects';
 
