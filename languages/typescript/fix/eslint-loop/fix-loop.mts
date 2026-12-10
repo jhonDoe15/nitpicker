@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import type { Reported } from '../selection/write-planned.mts';
 import type { LintMessage } from '../suggestions/typed/suggestion-views.mts';
 
 type Fixed = { readonly fixed: boolean; readonly output: string };
@@ -25,9 +26,7 @@ export const LOOP_PASSES = MAX_AUTOFIX_PASSES + 1;
 
 const require = createRequire(import.meta.url);
 
-function eslintFixer(): ApplyFixes {
-  const root = path.dirname(require.resolve('eslint/package.json'));
-  const loaded: unknown = require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'));
+export function fixerFrom(loaded: unknown): ApplyFixes {
   const applyFixes: unknown =
     typeof loaded === 'function' ? Reflect.get(loaded, 'applyFixes') : undefined;
   if (typeof applyFixes !== 'function') {
@@ -37,6 +36,11 @@ function eslintFixer(): ApplyFixes {
     const fixed: unknown = Reflect.apply(applyFixes, undefined, [text, messages, shouldFix]);
     return { fixed: fieldOf(fixed, 'fixed') === true, output: String(fieldOf(fixed, 'output')) };
   };
+}
+
+function eslintFixer(): ApplyFixes {
+  const root = path.dirname(require.resolve('eslint/package.json'));
+  return fixerFrom(require(path.join(root, 'lib', 'linter', 'source-code-fixer.js')));
 }
 
 function applyFixes(...args: Parameters<ApplyFixes>): Fixed {
@@ -68,4 +72,15 @@ export function loopStep(
     fixing: !circular && passes < MAX_AUTOFIX_PASSES,
   };
   return { loop: next, output, messages: [], again: true };
+}
+
+export type LoopedFile = { readonly reported: Reported; readonly step: LoopStep };
+
+export function loopedFile(
+  loop: FixLoop | undefined,
+  before: Buffer | undefined,
+  file: Reported,
+): LoopedFile {
+  const step = loopStep(loop ?? newFixLoop(), before?.toString('utf8') ?? '', file);
+  return { reported: { ...file, output: step.output, messages: step.messages }, step };
 }

@@ -25,7 +25,9 @@ export function structureEntriesOf(parsed: unknown): unknown {
 
 export function readStructureFunctions(reportRoot: string): StructureEntry[] {
   const report = path.join(reportRoot, STRUCTURE_REPORT);
-  const parsed = structureEntriesOf(existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : []);
+  const parsed = structureEntriesOf(
+    existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : [],
+  );
   return isStructureEntries(parsed) ? parsed : [];
 }
 

@@ -174,6 +174,18 @@ describe('fixTypeScript', () => {
     ]);
     expect(result.notes).toEqual(['prettier rewrote src/a.ts']);
   });
+  it('reports an ESLint report that is not a list of files as a tool error', () => {
+    const repository = topic({}, { 'src/a.ts': 'export const a=1\n' });
+    const result = fix(repository, () => ({ status: 0, stdout: '{"results":[]}', stderr: '' }));
+
+    expect(result.toolErrors).toEqual([
+      {
+        tool: 'eslint-fix',
+        snapshot: 'fix',
+        message: `ESLint returned an unexpected report: {"results":[]}. ${linkSentence('fixersFail')}`,
+      },
+    ]);
+  });
   it('names symbolic links and files that are not UTF-8 once, and hands neither to a fixer', () => {
     const repository = topic({ 'src/target.ts': 'export const t=1\n' }, {});
     symlinkSync('target.ts', path.join(repository.root, 'src/link.ts'));

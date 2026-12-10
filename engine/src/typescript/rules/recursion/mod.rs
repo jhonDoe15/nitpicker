@@ -3,3 +3,4 @@ pub mod no_self_recursion;
 mod file_calls;
 pub mod operand_depth;
 pub mod guards;
+pub mod cyclic;

@@ -7,7 +7,8 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::{self, Origins};
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Sum, Summaries};
+use crate::java::effects::kinds::imports::Which;
+use crate::java::effects::kinds::summaries::{Call, Classifier, Sum, Summaries};
 use crate::java::effects::kinds::table::DATABASE;
 use crate::java::effects::report::Report;
 use crate::java::effects::writes::events::{DEFERRED, Events, MESSAGE, WRITE};
@@ -61,11 +62,12 @@ impl Visitor for Found<'_, '_> {
     }
 }
 
-pub fn run(program: &Program, report: &mut Report) {
+/// Gives back the summaries of the rows written and the messages sent.
+pub fn run(program: &Program, report: &mut Report) -> Summaries {
     let events = Rc::new(Events::new(program));
     let classifier = events.clone();
-    let effects =
-        Summaries::with(Box::new(move |program, summaries, call| classifier.direct(program, summaries, call)));
+    let direct: Classifier = Box::new(move |program, summaries, call| classifier.direct(program, summaries, call));
+    let effects = Summaries::with(Which::Events, direct);
     let rule = DualWrite { program, events, effects, walker: Walker::new(program, false), outers: OnceCell::new() };
     rule.effects.compute(program);
     for entry in program.entries() {
@@ -73,6 +75,7 @@ pub fn run(program: &Program, report: &mut Report) {
         rule.walker.walk(&entry, Ctx::NONE, &mut visitor);
         rule.check(&entry, &visitor.found, report);
     }
+    rule.effects
 }
 
 impl DualWrite<'_> {

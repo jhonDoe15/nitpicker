@@ -5,6 +5,11 @@ import { runCli } from '../../cli.mts';
 import { maskedDiagnostics } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
+import {
+  FOLLOWED_CHECKS,
+  conventionsChange,
+  formatterChecks,
+} from './test-support/formatter-conventions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { enforceableFindings, linkSentence, pickFields } from '../test-support/report-readers.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
@@ -95,33 +100,15 @@ describe('nitpicker with "preset": "python" running the project', () => {
     );
     expect(testRuns.map(({ cwd }) => cwd)).not.toContain(root);
   });
-  it.each<[string, true | undefined]>([
-    ['in the test process', undefined],
-    ['as a child process', true],
-  ])(
-    'passes the followed conventions to the formatter when the runner runs %s',
-    (_where, subprocess) => {
-      const calls = callsLog();
-      const wide = [110, 115].map((width) => `x = ${'a'.repeat(width - 4)}\n`).join('');
-      const root = pythonRepository({
-        'pyproject.toml': '[project]\nname = "demo"\nversion = "0.1.0"\n\n[tool.black]\n',
-        'src/demo/wide.py': wide,
-      });
-      writeFiles(root, { 'src/demo/b.py': 'x = 1\n' });
-      commit(root, 'change');
+  it('passes the followed conventions to the formatter when the runner runs in the test process', () => {
+    const calls = callsLog();
+    const root = conventionsChange(pythonRepository);
 
-      const result = run(root, [], { subprocess });
+    const result = run(root);
 
-      expect(result.exitCode, result.text).toBe(0);
-      const checks = calls()
-        .filter(({ tool, args }) => tool === 'black' && args[0] === '--check')
-        .map(({ args }) => [...args.slice(0, 1), ...args.slice(3)]);
-      expect(checks).toEqual([
-        ['--check', '--line-length', '120', '--target-version', 'py38', '.'],
-        ['--check', '--line-length', '120', '--target-version', 'py38', '.'],
-      ]);
-    },
-  );
+    expect(result.exitCode, result.text).toBe(0);
+    expect(formatterChecks(calls())).toEqual(FOLLOWED_CHECKS);
+  });
   it('rejects the TypeScript-only config keys', () => {
     const root = pythonRepository({
       'nitpicker.config.json': '{ "preset": "python", "layout": { "sourceRoots": ["src"] } }\n',

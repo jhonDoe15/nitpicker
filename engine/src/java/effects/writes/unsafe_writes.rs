@@ -6,7 +6,7 @@ use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::{Identity, Origins};
-use crate::java::effects::flow::program::{self, Program};
+use crate::java::effects::flow::program::Program;
 use crate::java::effects::kinds::summaries::{self, Call, Sum, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE as MESSAGE_KIND};
 use regex::Regex;
@@ -114,8 +114,8 @@ fn carried(program: &Program, identity: &Identity, flow: &MethodFlow, markers: &
 }
 
 fn returns_marked(program: &Program, owner: &str, name: &str, desc: &str, markers: &[&str]) -> bool {
-    let Some((declaring, _)) = program.declaration(owner, name, desc) else { return false };
-    let Some(body) = program.flow_by_key(&program::key(&declaring.class.name, name, desc)) else { return false };
+    let Some((declaring, method)) = program.declaration(owner, name, desc) else { return false };
+    let Some(body) = program.body(&declaring, method) else { return false };
     if !body.analyzed() {
         return false;
     }

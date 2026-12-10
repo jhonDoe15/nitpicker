@@ -1,0 +1,180 @@
+//! `isSetToFalsy`: whether `""`, `0` or `false` is written to a symbol somewhere in the project, as a property of
+//! an object literal, by assignment, or as a call argument. The places that can write are found by syntax once
+//! per run, on the compiler's trees; the compiler resolves only those that write a property of the symbol's
+//! name, and the calls only when the symbol is not a plain member.
+use crate::typescript::rules::effects::views::At;
+use crate::typescript::rules::program_index::nodes::descendants;
+use crate::typescript::rules::program_index::{each_file, project_sources};
+use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::nodes::parse_handle;
+use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::tables::kind as k;
+use regex::Regex;
+use serde_json::json;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
+
+const MEMBER_DECLARATIONS: [u32; 3] = [k::PROPERTY_SIGNATURE, k::PROPERTY_DECLARATION, k::PROPERTY_ASSIGNMENT];
+
+static NO_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^\s\S]").expect("pattern"));
+
+/// A property of an object literal (its name, the literal and its plain key) or the member an assignment writes.
+struct Named {
+    name: String,
+    literal: Option<(String, Option<String>)>,
+}
+
+struct Call {
+    call: String,
+    falsy: Vec<usize>,
+}
+
+#[derive(Default)]
+pub struct FalsySites {
+    built: bool,
+    named: HashMap<String, Vec<Named>>,
+    unnamed: Vec<Named>,
+    calls: Vec<Call>,
+    resolved: HashSet<String>,
+    sites: HashSet<String>,
+}
+
+/// `Number(text) === 0` of a numeric literal's text.
+fn is_zero(text: &str) -> bool {
+    let digits = text.replace('_', "");
+    let lower = digits.to_ascii_lowercase();
+    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            return u128::from_str_radix(rest, radix) == Ok(0);
+        }
+    }
+    lower.parse::<f64>() == Ok(0.0)
+}
+
+fn is_falsy_literal(node: &At) -> bool {
+    match node.kind() {
+        k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL => node.text().is_some_and(|text| text.is_empty()),
+        k::NUMERIC_LITERAL => node.text().is_some_and(|text| is_zero(&text)),
+        kind => kind == k::FALSE_KEYWORD,
+    }
+}
+
+fn property_name(name: &At) -> Option<String> {
+    name.text().filter(|_| matches!(name.kind(), k::IDENTIFIER | k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL))
+}
+
+fn assigned_member(node: &At) -> Option<At> {
+    let writes = node.child("operatorToken").is_some_and(|operator| operator.is(k::EQUALS_TOKEN)) && node.child("right").is_some_and(|right| is_falsy_literal(&right));
+    node.child("left").filter(|left| writes && left.is(k::PROPERTY_ACCESS_EXPRESSION))?.child("name")
+}
+
+impl FalsySites {
+    fn keep(&mut self, key: Option<String>, node: Named) {
+        match key {
+            Some(key) => self.named.entry(key).or_default().push(node),
+            None => self.unnamed.push(node),
+        }
+    }
+
+    /// `collect`.
+    fn collect(&mut self, node: &At) {
+        match node.kind() {
+            k::PROPERTY_ASSIGNMENT => {
+                let (Some(name), Some(literal)) = (node.child("name"), node.parent()) else { return };
+                if node.child("initializer").is_some_and(|initializer| is_falsy_literal(&initializer)) {
+                    let key = property_name(&name);
+                    self.keep(key.clone(), Named { name: name.handle(), literal: Some((literal.handle(), key)) });
+                }
+            }
+            k::BINARY_EXPRESSION => {
+                if let Some(name) = assigned_member(node) {
+                    self.keep(name.text(), Named { name: name.handle(), literal: None });
+                }
+            }
+            k::CALL_EXPRESSION | k::NEW_EXPRESSION => {
+                let arguments = node.listed("arguments");
+                let falsy: Vec<usize> = arguments.iter().enumerate().filter(|(_, argument)| is_falsy_literal(argument)).map(|(index, _)| index).collect();
+                if !falsy.is_empty() {
+                    self.calls.push(Call { call: node.handle(), falsy });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `candidatesIn`.
+    fn build(&mut self, types: &mut Types) {
+        let files = project_sources(types, &NO_FILE);
+        each_file(types, &files, |_, root| {
+            for node in descendants(&root) {
+                self.collect(&node);
+            }
+        });
+        self.built = true;
+    }
+
+    fn record(&mut self, symbol: Option<&Symbol>) {
+        self.sites.extend(symbol.into_iter().flat_map(|symbol| symbol.declarations.iter().cloned()));
+    }
+
+    /// `resolveAll`: the symbols the names stand for, and the properties the literals' contextual types give them.
+    fn resolve_all(&mut self, types: &mut Types, nodes: &[Named]) {
+        let names: Vec<String> = nodes.iter().map(|node| node.name.clone()).collect();
+        let symbols = types.session.symbols_at(&names);
+        for symbol in types.answered(symbols) {
+            self.record(symbol.as_ref());
+        }
+        let keyed: Vec<(&String, &String)> = nodes.iter().filter_map(|node| node.literal.as_ref()).filter_map(|(literal, key)| Some((literal, key.as_ref()?))).collect();
+        let questions = keyed.iter().map(|(literal, _)| json!({ "location": literal })).collect();
+        let contextual: Result<Vec<Option<Type>>, String> = types.session.ask_many("getContextualType", questions);
+        for ((_, key), kind) in keyed.iter().zip(types.answered(contextual)) {
+            let property = kind.and_then(|kind| types.non_nullable(&kind)).and_then(|kind| types.property(&kind, key));
+            self.record(property.as_deref());
+        }
+    }
+
+    /// `resolveNamed`.
+    fn resolve_named(&mut self, types: &mut Types, name: &str) {
+        if self.resolved.insert(name.to_string()) {
+            let nodes = self.named.remove(name).unwrap_or_default();
+            self.resolve_all(types, &nodes);
+        }
+        let unnamed = std::mem::take(&mut self.unnamed);
+        self.resolve_all(types, &unnamed);
+    }
+
+    /// `resolveCalls`: the parameters that the calls give a falsy literal.
+    fn resolve_calls(&mut self, types: &mut Types) {
+        let calls = std::mem::take(&mut self.calls);
+        let questions = calls.iter().map(|call| json!({ "location": call.call })).collect();
+        let signatures: Result<Vec<Option<Signature>>, String> = types.session.ask_many("getResolvedSignature", questions);
+        for (call, signature) in calls.iter().zip(types.answered(signatures)) {
+            let parameters = signature.map(|signature| types.parameters_of(&signature)).unwrap_or_default();
+            for index in &call.falsy {
+                self.record(parameters.get(*index));
+            }
+        }
+    }
+}
+
+fn is_member_declaration(declaration: &str) -> bool {
+    parse_handle(declaration).is_some_and(|(_, kind, _)| MEMBER_DECLARATIONS.contains(&kind))
+}
+
+/// `isSetToFalsy`.
+pub fn is_set_to_falsy(types: &mut Types, symbol: Option<&Symbol>) -> bool {
+    let Some(symbol) = symbol.filter(|symbol| !symbol.declarations.is_empty()) else { return false };
+    let mut index: FalsySites = types.take_store();
+    if !index.built {
+        index.build(types);
+    }
+    index.resolve_named(types, &symbol.name);
+    if !symbol.declarations.iter().all(|declaration| is_member_declaration(declaration)) {
+        index.resolve_calls(types);
+    }
+    let found = symbol.declarations.iter().any(|declaration| index.sites.contains(declaration));
+    if types.refused.is_none() {
+        types.put_store(index);
+    }
+    found
+}

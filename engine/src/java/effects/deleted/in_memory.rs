@@ -81,7 +81,7 @@ pub fn run(
         }
     }
     let mut units: Vec<(String, Vec<Unit>)> = Vec::new();
-    for flow in program.all() {
+    for flow in program.summarised() {
         if !flow.analyzed() || flow.external || program.index.is_external(flow.owner_name()) {
             continue;
         }
@@ -216,9 +216,7 @@ impl InMemory<'_> {
             let Some((declaring, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else {
                 continue;
             };
-            let def = declaring.method(method);
-            let key = program::key(&declaring.class.name, &def.name, &def.desc);
-            let Some(target) = self.program.flow_by_key(&key) else { continue };
+            let Some(target) = self.program.body(&declaring, method) else { continue };
             if Rc::ptr_eq(&target, flow) || !target.analyzed() {
                 continue;
             }

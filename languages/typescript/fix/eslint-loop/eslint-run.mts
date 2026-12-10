@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import type { EslintCheck } from '../../preset/checks/typed/check-types.mts';
 import { eslintChecks } from '../../preset/quality-checks.mts';
 import {
   PROJECT_LAYER_VARIABLE,
@@ -25,7 +26,7 @@ export type EslintSettings = Pick<
   readonly eslintSettings: ToolSettings | undefined;
   readonly layout: Layout;
 };
-function eslintCheck(name: string) {
+export function eslintCheck(name: string): EslintCheck {
   const found = eslintChecks.find((check) => check.name === name);
   if (found === undefined) {
     throw new Error(`The ${name} check is not defined`);
