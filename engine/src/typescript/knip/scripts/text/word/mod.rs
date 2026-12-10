@@ -1,10 +1,12 @@
-//! One word of the shell subset, read as unbash reads it: plain characters, `\` escapes, single and double quotes,
-//! and the expansions `$NAME`, `${…}` (parameter operators included), specials, GitHub Actions `${{ … }}` and command
-//! substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a substitution's script is kept with the
-//! word, as knip reads it after the commands. Anything else is refused, so the caller leaves the script to knip.
+//! One word of the shell subset, read as unbash reads it: plain characters, `\` escapes, single, double, ANSI-C
+//! (`$'…'`) and locale (`$"…"`) quotes, and the expansions `$NAME`, `${…}` (parameter operators included), specials,
+//! GitHub Actions `${{ … }}` and command substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a
+//! substitution's script is kept with the word, as knip reads it after the commands. Anything else is refused, so the
+//! caller leaves the script to knip.
 use super::shell::Word;
 use substitution::substitution_end;
 
+mod ansi_c;
 mod substitution;
 
 /// Far below unbash's nesting limit (256) for `${` inside `${`.
@@ -40,6 +42,14 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
                 index = close + 1;
             }
             '"' => index = double_quoted(chars, index + 1, &mut value, &mut scripts)?,
+            '$' if chars.get(index + 1) == Some(&'\'') => {
+                let (decoded, end) = ansi_c::quoted(chars, index + 2)?;
+                value.push_str(&decoded);
+                index = end;
+            }
+            '$' if chars.get(index + 1) == Some(&'"') => {
+                index = double_quoted(chars, index + 2, &mut value, &mut scripts)?;
+            }
             '$' => {
                 let length = expansion(chars, index, false, &mut scripts)?;
                 value.extend(&chars[index..index + length]);
