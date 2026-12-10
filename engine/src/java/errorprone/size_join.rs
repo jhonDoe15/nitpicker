@@ -6,7 +6,7 @@ use super::parts::{arguments, preferred};
 use super::shape::constant_text;
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::javac::locals::{declaration, Found, Scopes};
+use crate::java::javac::locals::{declaration, Found};
 use crate::java::types::model::Type;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -172,8 +172,8 @@ fn union_alternatives(context: &Context, expression: Node) -> Option<Vec<Type>> 
     if expression.kind() != "identifier" {
         return None;
     }
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
-    let Some(Found::Local(declared)) = declaration(context.resolver, &scopes, expression, context.text(expression)) else { return None };
+    let scopes = context.scopes();
+    let Some(Found::Local(declared)) = declaration(context.resolver, scopes, expression, context.text(expression)) else { return None };
     if declared.kind() != "catch_formal_parameter" {
         return None;
     }

@@ -53,7 +53,7 @@ fn is_parameter(context: &Context, scopes: &Scopes, parameter: Node, node: Node)
 
 fn rethrows(context: &Context, clause: Node, parameter: Node) -> bool {
     let Some(block) = clause.child_by_field_name("body") else { return false };
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
+    let scopes = context.scopes();
     let index = context.resolver.index;
     let mut found = false;
     walk(block, |part| {
@@ -61,14 +61,14 @@ fn rethrows(context: &Context, clause: Node, parameter: Node) -> bool {
             return;
         }
         let Some(thrown) = named_children(part).into_iter().find(|inner| !inner.kind().ends_with("comment")) else { return };
-        if is_parameter(context, &scopes, parameter, thrown) {
+        if is_parameter(context, scopes, parameter, thrown) {
             found = true;
             return;
         }
         let throwable = thrown.kind() == "object_creation_expression"
             && matches!(context.resolver.type_of(thrown), Some(Type::Class(name, _)) if name == "java.lang.Throwable" || index.is_subtype(&name, "java.lang.Throwable"));
         if throwable {
-            found = super::positions::arguments(thrown).into_iter().any(|argument| is_parameter(context, &scopes, parameter, argument));
+            found = super::positions::arguments(thrown).into_iter().any(|argument| is_parameter(context, scopes, parameter, argument));
         }
     });
     found
