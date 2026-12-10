@@ -71,7 +71,9 @@ function onlyGiven(repository: Repository, invocation: FixInvocation, reply: unk
   const results: { readonly filePath: string }[] = JSON.parse(stdout);
   return {
     ...(reply as object),
-    stdout: JSON.stringify(results.filter(({ filePath }) => given.has(filePath) || !existsSync(filePath))),
+    stdout: JSON.stringify(
+      results.filter(({ filePath }) => given.has(filePath) || !existsSync(filePath)),
+    ),
   };
 }
 
