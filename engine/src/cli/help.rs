@@ -51,9 +51,10 @@ nitpicker-engine list-rules [--language java|typescript] [--json] [--custom-rule
     public("check-rules", "check custom rule files", "\
 nitpicker-engine check-rules [--json] <rule file or folder>..."),
     public("test-rules", "run the examples of custom rule files", "\
-nitpicker-engine test-rules <rule file or folder>..."),
+nitpicker-engine test-rules [--compiler <tsc>] <rule file or folder>..."),
     public("tree", "print the tree custom rules match against", "\
-nitpicker-engine tree [--language typescript|javascript|java] <file>"),
+nitpicker-engine tree [--language typescript|javascript|java] [--plugin-view] <file>
+  --plugin-view: the tree as a WebAssembly rule plugin reads it, with node handles"),
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),
     public("typescript-reuse", "definitions, imports and exports per listed file, as JSON lines", "\

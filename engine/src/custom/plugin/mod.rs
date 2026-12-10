@@ -30,6 +30,8 @@ pub const FUEL_PER_FILE: u64 = 1_000_000_000;
 pub struct Plugin {
     /// How many files the plugin stopped on in this run, of every rule that names it.
     stops: std::sync::atomic::AtomicUsize,
+    /// Whether the plugin is started again however often it stopped, as `test-rules` wants for each example.
+    patient: std::sync::atomic::AtomicBool,
     engine: Engine,
     module: Module,
     linker: Linker<Host>,
@@ -129,7 +131,22 @@ impl Plugin {
         versions.sort();
         versions.dedup();
         let linker = abi::linker(&engine, &versions).map_err(|error| error.to_string())?;
-        Ok(Plugin { stops: Default::default(), engine, module, linker, check })
+        Ok(Plugin { stops: Default::default(), patient: Default::default(), engine, module, linker, check })
+    }
+
+    /// The interface version the plugin's `check` export names, such as `1.0.0`.
+    pub fn interface(&self) -> &str {
+        version(self.check.trim_end_matches("#check")).map_or("", |(written, ..)| written)
+    }
+
+    /// Starts the plugin on every file however many it stopped on.
+    pub fn keep_starting(&self) {
+        self.patient.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the plugin stopped on too many files of this run to be started again.
+    pub fn retired(&self, most: usize) -> bool {
+        !self.patient.load(std::sync::atomic::Ordering::Relaxed) && self.stops.load(std::sync::atomic::Ordering::Relaxed) >= most
     }
 
     /// A fresh instance for one thread, its memory and tables capped; its start function, if any, runs on one
