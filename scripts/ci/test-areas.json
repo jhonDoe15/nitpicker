@@ -64,6 +64,13 @@
   ],
   "computedImports": [
     {
+      "file": "core/diff/execution/processes/analyzer-host.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(script).href)"],
+      "loads": ["languages/typescript/adapters/*-runner.mts"],
+      "reason": "Child-process host that loads the analyzer runner script host-pool passes and calls its hostedRun export (the light TypeScript runners)."
+    },
+    {
       "file": "core/diff/tests/analysis/quality-areas/analyzer-catalog.test.mts",
       "kind": "repo-files",
       "calls": ["import(qualityConfigPath)"],
