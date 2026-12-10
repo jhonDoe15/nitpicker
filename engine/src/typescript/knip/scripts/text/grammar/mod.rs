@@ -132,7 +132,7 @@ impl Parser<'_> {
         let function = self.peek_word() == Some("function") || self.function_parens();
         if function
             || matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "case" | "[[" | "{"))
-            || self.peek_operator() == Some("(")
+            || matches!(self.tokens.get(self.at), Some(Token::Operator("(") | Token::Arithmetic))
         {
             if self.depth == MAX_DEPTH {
                 return None;
@@ -159,6 +159,7 @@ impl Parser<'_> {
             Some("case") => self.case_clause()?,
             Some("{") => self.group("}")?,
             Some("[[") => self.test()?,
+            _ if matches!(self.tokens.get(self.at), Some(Token::Arithmetic)) => self.at += 1,
             _ => self.group(")")?,
         }
         while let Some(Token::Redirect) = self.tokens.get(self.at) {
@@ -185,6 +186,9 @@ impl Parser<'_> {
 
     fn for_clause(&mut self) -> Option<()> {
         self.at += 1;
+        if let Some(Token::ForHeader) = self.tokens.get(self.at) {
+            return self.arithmetic_for();
+        }
         self.peek_word().filter(|name| is_name(name))?;
         self.at += 1;
         self.skip_newlines();
@@ -198,6 +202,19 @@ impl Parser<'_> {
         }
         self.skip_newlines();
         self.body()
+    }
+
+    /// `for (( …; …; … )) [;] do list done`: knip walks no command of it, so the body is read and dropped.
+    fn arithmetic_for(&mut self) -> Option<()> {
+        let walked = self.commands.len();
+        self.at += 1;
+        if self.peek_operator() == Some(";") {
+            self.at += 1;
+        }
+        self.skip_newlines();
+        self.body()?;
+        self.commands.truncate(walked);
+        Some(())
     }
 
     fn while_clause(&mut self) -> Option<()> {

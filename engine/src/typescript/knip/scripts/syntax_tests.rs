@@ -44,6 +44,17 @@ fn reads_arrays_brackets_subscripts_and_extended_globs_like_knip() {
 }
 
 #[test]
+fn reads_arithmetic_and_c_style_for_without_walking_them_like_knip() {
+    let script = "X=$((1 + n)) tsx b.ts && ((i++)) && for ((i=0; i<3; i++)); do vite; done; rimraf $(( ${n} * 2 )).js";
+    let answer = app(script);
+    assert_eq!(answer["pending"], json!([]));
+    assert_eq!(specifiers(&answer), ["binary:\"tsx\"", "deferResolveEntry:\"b.ts\"", "binary:\"rimraf\""]);
+    let refused =
+        ["echo $(( <(x) ))", "((a) )", "echo ((x))", "A=1 ((x))", "echo $((\"1\"))", "for ((i;\n)); do a; done"];
+    assert_pending(&refused);
+}
+
+#[test]
 fn reads_yarn_in_another_folder_of_the_same_workspace_like_knip() {
     let script = "yarn --cwd packages/a build x && yarn --cwd=b run vitest && yarn --cwd c exec tsx d.ts";
     let answer = scripts(Path::new("/work/app"), json!({ "a": script, "build": "tsc" }));

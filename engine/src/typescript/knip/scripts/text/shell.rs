@@ -1,9 +1,9 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
 //! the bare words `{` and `}`, redirections with their target (which knip ignores: file and descriptor redirections
 //! with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body lines are skipped at the
-//! next line break) and the operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)`, `&` and line breaks, with
-//! comments and line continuations; and simple commands of those words with leading assignments (`name=`, `name+=`, `name[index]=`,
-//! arrays). Everything else (arithmetic, process substitutions, `{name}` descriptors, `|&`) is refused, so the caller leaves the
+//! next line break), arithmetic commands `(( … ))`, C-style `for` headers, and the operators `&&`, `||`, `|`, `;`,
+//! `;;`, `;&`, `;;&`, `(`, `)`, `&` and line breaks, with comments and line continuations; and simple commands of those words with leading assignments (`name=`, `name+=`, `name[index]=`,
+//! arrays). Everything else (process substitutions, `{name}` descriptors, `|&`) is refused, so the caller leaves the
 //! script to knip.
 use super::word;
 
@@ -33,6 +33,10 @@ pub(super) enum Token {
     Operator(&'static str),
     /// A whole redirection, its target included.
     Redirect,
+    /// An arithmetic command `(( … ))`.
+    Arithmetic,
+    /// The `(( …; …; … ))` header of a C-style `for`.
+    ForHeader,
 }
 
 pub(super) const RESERVED: [&str; 22] = [
@@ -149,7 +153,14 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 index += 1;
             }
             '|' => return None,
-            '(' if next == Some('(') => return None,
+            '(' if after_for(&tokens) => {
+                index = word::span::for_header_end(&chars, index + 1)?;
+                tokens.push(Token::ForHeader);
+            }
+            '(' if next == Some('(') => {
+                index = word::span::arithmetic_end(&chars, index)?;
+                tokens.push(Token::Arithmetic);
+            }
             '(' | ')' => {
                 tokens.push(Token::Operator(if c == '(' { "(" } else { ")" }));
                 index += 1;
@@ -179,6 +190,10 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
         }
     }
     Some(tokens)
+}
+
+fn after_for(tokens: &[Token]) -> bool {
+    matches!(tokens.last(), Some(Token::Word(word)) if word.text == "for")
 }
 
 /// The index after the target word of a redirection whose operator ends before `start`; `None` when no word follows

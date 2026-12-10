@@ -1,7 +1,7 @@
 //! One word of the shell subset, read as unbash reads it: plain characters (brackets included), `\` escapes, single,
 //! double, ANSI-C (`$'…'`) and locale (`$"…"`) quotes, arrays and extended globs `=(…)` `@(…)` (kept as written), and
-//! the expansions `$NAME`, `${…}` (parameter operators included), specials, GitHub Actions `${{ … }}` and command
-//! substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a substitution's
+//! the expansions `$NAME`, `${…}` (parameter operators included), specials, GitHub Actions `${{ … }}`, arithmetic
+//! `$((…))` and command substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a substitution's
 //! script is kept with the word, as knip reads it after the commands. Anything else is refused, so the caller leaves
 //! the script to knip.
 use super::shell::Word;
@@ -190,8 +190,8 @@ fn backquoted(chars: &[char], start: usize, quoted: bool, value: &mut String, ou
 
 /// The length of the expansion at `chars[start]` (a `$`), whose value is its own text: `$NAME`, a special parameter,
 /// a GitHub Actions `${{ expression }}` of plain characters, a parameter expansion `${…}`, a `$` that expands nothing,
-/// or a command substitution `$(…)` without the word `case`, whose script is added to `scripts`. `None` for every other
-/// form (arithmetic, ANSI-C and locale quoting, `${ …; }` and `${| …; }` substitutions).
+/// an arithmetic expansion `$((…))`, or a command substitution `$(…)` without the word `case`, whose script is added to
+/// `scripts`. `None` for every other form (ANSI-C and locale quoting, `${ …; }` and `${| …; }` substitutions).
 fn expansion(chars: &[char], start: usize, quoted: bool, scripts: &mut Vec<String>) -> Option<usize> {
     let rest = &chars[start + 1..];
     match rest.first() {
@@ -206,7 +206,8 @@ fn expansion(chars: &[char], start: usize, quoted: bool, scripts: &mut Vec<Strin
         Some('{') if !matches!(rest.get(1), Some(' ' | '\t' | '\n' | '|' | '}') | None) => {
             parameter_end(&rest[1..]).map(|close| close + 3)
         }
-        Some('(') if rest.get(1) != Some(&'(') => {
+        Some('(') if rest.get(1) == Some(&'(') => Some(span::arithmetic_end(chars, start + 1)? - start),
+        Some('(') => {
             let close = substitution_end(&rest[1..])? + 1;
             let script: String = rest[1..close].iter().collect();
             (!script.contains("case")).then(|| scripts.push(script))?;

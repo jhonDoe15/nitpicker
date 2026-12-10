@@ -1,8 +1,12 @@
 //! Where the spans unbash reads as one piece end: an array or extended glob `(…)` inside a word (its
-//! `findClosingShellDelimiter`) and brace expansions. knip reads no command inside any of them, so only their ends matter; forms whose end this port is not
+//! `findClosingShellDelimiter`), an arithmetic expansion or command `((…))` (`scanArithmeticBody`), a C-style `for`
+//! header (`readCStyleForExprs`) and brace expansions. knip reads no command inside any of them, so only their ends matter; forms whose end this port is not
 //! sure of are refused.
 use super::substitution::substitution_end;
 use super::{plain, quoted_plain};
+
+/// Far below the depth at which unbash's arithmetic parser would run out of stack.
+const MAX_ARITHMETIC_PARENS: usize = 32;
 
 fn metachar(c: char) -> bool {
     matches!(c, '|' | '&' | ';' | '(' | ')' | '<' | '>' | ' ' | '\t' | '\n')
@@ -104,6 +108,99 @@ fn quoted_end(chars: &[char], start: usize) -> Option<usize> {
             _ => at += 1,
         }
     }
+}
+
+/// The index after the `))` closing an arithmetic `((` at `open`. Nested `$((…))`, parentheses, `${…}` of plain
+/// characters and command substitutions without the word `case` are followed (knip reads no script inside); quotes,
+/// escapes, backquotes, line breaks, other `${`, `<(` and `>(` are refused, and so is a `)` that closes the first `(`
+/// alone (unbash then reads no arithmetic there).
+pub(crate) fn arithmetic_end(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 1;
+    let mut parens = 0;
+    let mut parent = 0;
+    let mut outer: Vec<usize> = Vec::new();
+    let mut opened = 0;
+    let mut at = open + 2;
+    while let Some(&c) = chars.get(at) {
+        let next = chars.get(at + 1).copied();
+        match c {
+            '\\' | '\'' | '"' | '`' | '\n' => return None,
+            '$' if next == Some('(') && chars.get(at + 2).is_some_and(|&c| c != '(') => {
+                at = substitution_after(chars, at)?;
+                continue;
+            }
+            '<' | '>' if next == Some('(') => return None,
+            '$' if next == Some('{') => {
+                let close = chars[at + 2..].iter().position(|&c| c == '}')? + at + 2;
+                let simple = |c: &char| plain(*c) && !matches!(c, '$' | '{' | '(' | ')' | '\'' | '"' | '\\' | '`');
+                chars[at + 2..close].iter().all(simple).then_some(())?;
+                at = close + 1;
+                continue;
+            }
+            '(' => {
+                opened += 1;
+                if opened > MAX_ARITHMETIC_PARENS {
+                    return None;
+                }
+                if chars[at - 1] == '$' && next == Some('(') {
+                    if depth == 1 {
+                        parent = parens;
+                    } else {
+                        outer.push(parens);
+                    }
+                    depth += 1;
+                    parens = 0;
+                    at += 2;
+                    continue;
+                }
+                parens += 1;
+            }
+            ')' if parens > 0 => parens -= 1,
+            ')' if next == Some(')') => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at + 2);
+                }
+                parens = if depth == 1 { parent } else { outer.pop()? };
+                at += 2;
+                continue;
+            }
+            ')' if depth == 1 => return None,
+            _ if !plain(c) && c != '\t' => return None,
+            _ => {}
+        }
+        at += 1;
+    }
+    None
+}
+
+/// The index after a C-style `for` header whose first `(` ends before `start`: blanks, an optional second `(`, then
+/// text with balanced parentheses up to the `)` that closes it, blanks and an optional `)`. Quotes, line breaks and
+/// control characters are refused.
+pub(crate) fn for_header_end(chars: &[char], start: usize) -> Option<usize> {
+    let blanks = |at: usize| at + chars[at..].iter().take_while(|&&c| c == ' ' || c == '\t').count();
+    let mut at = blanks(start);
+    if chars.get(at) == Some(&'(') {
+        at += 1;
+    }
+    let mut depth = 1;
+    while let Some(&c) = chars.get(at) {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    let after = blanks(at + 1);
+                    return Some(if chars.get(after) == Some(&')') { after + 1 } else { after });
+                }
+            }
+            '\'' | '"' | '\n' => return None,
+            _ if !plain(c) && c != '\t' => return None,
+            _ => {}
+        }
+        at += 1;
+    }
+    None
 }
 
 /// The index after a `{` in a word: after the whole brace expansion (kept as written) when unbash reads one there,

@@ -108,7 +108,7 @@ fn leaves_steps_knip_would_throw_on_or_cannot_place_to_knip() {
         "      - run: 5\n",
         "      - uses: [actions/checkout@v4]\n",
         "      - working-directory: 3\n",
-        "      - run: echo $((1))\n",
+        "      - run: cat <(x)\n",
         "      - run: select x in a; do node x.js; done\n",
     ];
     for (index, step) in steps.iter().enumerate() {
