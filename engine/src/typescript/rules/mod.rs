@@ -158,7 +158,7 @@ pub struct Context<'a, 's> {
     pub types: Option<&'s std::cell::RefCell<typed::types::Types>>,
     display: &'s str,
     scope: std::cell::OnceCell<testing_library::scope::Scope>,
-    findings: Vec<Reported>,
+    pub(crate) findings: Vec<Reported>,
 }
 
 /// A finding, where its range ends when the rule reports a range and not a point, and the policy questions the

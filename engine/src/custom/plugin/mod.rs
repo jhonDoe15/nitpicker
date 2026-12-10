@@ -5,20 +5,31 @@
 pub mod abi;
 pub mod host;
 pub mod java;
+pub mod rules;
 pub mod run;
 pub mod typescript;
 
 use abi::Host;
 use host::{Lines, Offered, Tree};
-use wasmi::{Engine, Linker, Memory, Module, Store, TypedFunc};
+use wasmi::{Config, EnforcedLimits, Engine, Linker, Memory, Module, Store, StoreLimitsBuilder, TrapCode, TypedFunc};
 
 pub const VERSION: (u32, u32) = (1, 0);
 const RULE: &str = "nitpicker:rule/rule@";
-/// The most reports one call may return, and the most capture text they may carry.
+/// The most reports one call may return, and the most capture text they may carry, each capture counting 16 bytes
+/// more for its two lengths and places.
 const MOST_REPORTS: u32 = 10_000;
 const MOST_CAPTURE_BYTES: usize = 1 << 20;
+/// The most linear memory one instance may grow to, and the most table entries it may hold.
+const MOST_MEMORY: usize = 64 << 20;
+const MOST_TABLE_ENTRIES: usize = 100_000;
+/// The fuel one call may burn, about one unit per WebAssembly instruction; host functions charge for their work.
+pub const FUEL_PER_CALL: u64 = 100_000_000;
+/// The fuel all calls of one rule on one file may burn together.
+pub const FUEL_PER_FILE: u64 = 1_000_000_000;
 
 pub struct Plugin {
+    /// How many files the plugin stopped on in this run, of every rule that names it.
+    stops: std::sync::atomic::AtomicUsize,
     engine: Engine,
     module: Module,
     linker: Linker<Host>,
@@ -94,10 +105,23 @@ fn linking(error: wasmi::Error) -> String {
     }
 }
 
+impl std::fmt::Debug for Plugin {
+    fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(out, "Plugin({})", self.check)
+    }
+}
+
+/// Whether a call stopped because it used up its fuel.
+fn out_of_fuel(error: &wasmi::Error) -> bool {
+    error.as_trap_code() == Some(TrapCode::OutOfFuel)
+}
+
 impl Plugin {
     /// Reads, compiles and checks a plugin.
     pub fn load(bytes: &[u8]) -> Result<Plugin, String> {
-        let engine = Engine::default();
+        let mut config = Config::default();
+        config.consume_fuel(true).enforced_limits(EnforcedLimits::strict());
+        let engine = Engine::new(&config);
         let module = Module::new(&engine, bytes).map_err(|error| format!("not a WebAssembly module: {error}"))?;
         let check = checked(&module)?;
         let mut versions: Vec<String> = module.imports().filter_map(|import| version(import.module()).map(|(written, ..)| written.to_string())).collect();
@@ -105,23 +129,33 @@ impl Plugin {
         versions.sort();
         versions.dedup();
         let linker = abi::linker(&engine, &versions).map_err(|error| error.to_string())?;
-        Ok(Plugin { engine, module, linker, check })
+        Ok(Plugin { stops: Default::default(), engine, module, linker, check })
     }
 
-    /// A fresh instance for one thread.
+    /// A fresh instance for one thread, its memory and tables capped; its start function, if any, runs on one
+    /// call's fuel.
     pub fn instance(&self) -> Result<Instance, String> {
-        let mut store = Store::new(&self.engine, Host::default());
-        let instance = self.linker.instantiate_and_start(&mut store, &self.module).map_err(linking)?;
+        let limits = StoreLimitsBuilder::new().memory_size(MOST_MEMORY).table_elements(MOST_TABLE_ENTRIES).instances(1).memories(1).tables(1).build();
+        let mut store = Store::new(&self.engine, Host { limits, ..Host::default() });
+        store.limiter(|host| &mut host.limits);
+        store.set_fuel(FUEL_PER_CALL).map_err(|error| error.to_string())?;
+        let instance = self.linker.instantiate_and_start(&mut store, &self.module).map_err(|error| match out_of_fuel(&error) {
+            true => format!("its start function ran out of fuel ({FUEL_PER_CALL} units)"),
+            false => linking(error),
+        })?;
         let check = instance.get_typed_func::<i32, i32>(&store, &self.check).map_err(|error| error.to_string())?;
         let post = instance.get_typed_func::<i32, ()>(&store, &format!("cabi_post_{}", self.check)).ok();
         let memory = instance.get_memory(&store, "memory").ok_or("the plugin exports no memory")?;
         let realloc = instance.get_typed_func::<(i32, i32, i32, i32), i32>(&store, "cabi_realloc").map_err(|error| error.to_string())?;
         (store.data_mut().memory, store.data_mut().realloc) = (Some(memory), Some(realloc));
-        Ok(Instance { store, check, post, memory })
+        let started = FUEL_PER_CALL - store.get_fuel().unwrap_or(0).min(FUEL_PER_CALL);
+        Ok(Instance { store, check, post, memory, started })
     }
 }
 
 pub struct Instance {
+    /// The fuel its start function burned.
+    pub started: u64,
     store: Store<Host>,
     check: TypedFunc<i32, i32>,
     post: Option<TypedFunc<i32, ()>>,
@@ -146,22 +180,37 @@ impl Instance {
         self.store.data().host_calls
     }
 
-    /// The reports of the plugin on one node of a file, or why the plugin stopped. After an error the instance is
-    /// not to be used again.
-    pub fn check(&mut self, tree: &dyn Tree, lines: &Lines, captures: &[(String, Vec<u32>)], node: u32) -> Result<Vec<Report>, String> {
+    /// The reports of the plugin on one node of a file, or why the plugin stopped. The call may burn at most
+    /// `FUEL_PER_CALL` of the `fuel` left, which it takes what it burned from. After an error the instance is not
+    /// to be used again.
+    pub fn check(&mut self, offered: (&dyn Tree, &Lines, &[(String, Vec<u32>)]), node: u32, fuel: &mut u64) -> Result<Vec<Report>, String> {
+        let given = (*fuel).min(FUEL_PER_CALL);
+        self.store.set_fuel(given).map_err(|error| error.to_string())?;
+        let result = self.call(offered, node);
+        *fuel -= given - self.store.get_fuel().unwrap_or(0).min(given);
+        result.map_err(|(error, fuelled)| match fuelled {
+            true if given < FUEL_PER_CALL => "it ran out of fuel for this file".to_string(),
+            true => format!("it ran out of fuel on one node ({FUEL_PER_CALL} units)"),
+            false => error,
+        })
+    }
+
+    fn call(&mut self, (tree, lines, captures): (&dyn Tree, &Lines, &[(String, Vec<u32>)]), node: u32) -> Result<Vec<Report>, (String, bool)> {
         let offered = Offered { tree, lines, captures };
         // SAFETY: the store keeps this only until `Cleared` drops at the end of this call, while `tree`, `lines`
         // and `captures` are still borrowed, and nothing the plugin can do reaches it after that.
         let offered = unsafe { std::mem::transmute::<Offered<'_>, Offered<'static>>(offered) };
         self.store.data_mut().offered = Some(offered);
         let store = Cleared(&mut self.store);
-        let at = self.check.call(&mut *store.0, node as i32).map_err(|error| error.to_string())?;
-        let reports = read_result(self.memory.data(&*store.0), at as u32)?;
+        let failed = |error: wasmi::Error| (error.to_string(), out_of_fuel(&error));
+        let plain = |message: String| (message, false);
+        let at = self.check.call(&mut *store.0, node as i32).map_err(failed)?;
+        let reports = read_result(self.memory.data(&*store.0), at as u32).map_err(plain)?;
         if let Some(bad) = reports.iter().find(|report| tree.kind(report.node).is_none()) {
-            return Err(format!("a report on no node {} in this file", bad.node));
+            return Err(plain(format!("a report on no node {} in this file", bad.node)));
         }
         if let Some(post) = &self.post {
-            post.call(&mut *store.0, at).map_err(|error| error.to_string())?;
+            post.call(&mut *store.0, at).map_err(failed)?;
         }
         Ok(reports)
     }
@@ -188,7 +237,7 @@ fn read_result(bytes: &[u8], at: u32) -> Result<Vec<Report>, String> {
         let pairs = slice(word(record, 4), pairs.checked_mul(16).ok_or("too many captures")?)?;
         let mut captures = Vec::new();
         for pair in pairs.chunks(16) {
-            copied += word(pair, 4) as usize + word(pair, 12) as usize;
+            copied += 16 + word(pair, 4) as usize + word(pair, 12) as usize;
             if copied > MOST_CAPTURE_BYTES {
                 return Err(format!("more than {MOST_CAPTURE_BYTES} bytes of captures from one call"));
             }

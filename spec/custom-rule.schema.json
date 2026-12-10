@@ -97,6 +97,11 @@
       "type": "string",
       "pattern": "^\\$(\\$\\$)?([A-Z][A-Z0-9_]*|_[A-Z0-9_]+)$"
     },
+    "plugin": {
+      "description": "A WebAssembly plugin (spec/rule-plugin.md), relative to the rule file, offered each node the match accepts; the match must name kinds, and the rule has no report.",
+      "type": "string",
+      "minLength": 1
+    },
     "examples": {
       "description": "Snippets nitpicker-engine test-rules runs: each invalid one must give a finding, each valid one none.",
       "type": "object",
