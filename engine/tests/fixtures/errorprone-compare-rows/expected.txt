@@ -25,3 +25,5 @@ same-name-local|Uses2.java|11|10|[SameNameButDifferent] The name `Service` refer
 slow-read-runner|Plain.java|8|16|[InputStreamSlowMultibyteRead] Please also override int read(byte[], int, int), otherwise multi-byte reads from this input stream are likely to be slow.
 switch-rule-semicolon|Semi.java|21|5|[UnnecessarySemicolon] Unnecessary semicolons should be omitted. For empty block statements, prefer {}.
 void-diamond-result|H.java|41|11|[CheckReturnValue] The result of `go(...)` must be used
+same-name-local|En.java|8|7|[SameNameButDifferent] The name `Foo` refers to [Foo, p.Other.Foo] within this file. It may be confusing to have the same name refer to multiple types. Consider qualifying them for clarity.
+same-name-local|En.java|16|10|[SameNameButDifferent] The name `Foo` refers to [Foo, p.Other.Foo] within this file. It may be confusing to have the same name refer to multiple types. Consider qualifying them for clarity.

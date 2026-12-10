@@ -423,12 +423,12 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
     Some((written, class))
 }
 
-/// The qualified name javac gives a class: a local class and the classes inside it are named from the local class's
-/// simple name, so two local classes of one name are one name.
+/// The qualified name javac prints for a class: a local class and the classes inside it are named from the local
+/// class's simple name.
 fn javac_qualified_name(class: &str) -> String {
     let parts: Vec<&str> = class.split('.').collect();
     match parts.iter().rposition(|part| part.starts_with(|first: char| first.is_ascii_digit())) {
-        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())).chain(parts[at + 1..].iter().copied()).collect::<Vec<_>>().join("."),
+        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())).chain(parts[at + 1..].iter().copied()).filter(|part| !part.is_empty()).collect::<Vec<_>>().join("."),
         None => class.to_string(),
     }
 }
@@ -446,7 +446,7 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
         if CLASSES.contains(&node.kind()) {
             break node.child_by_field_name("body");
         }
-        if node.kind() == "class_body" && crate::engine::source::parent(node).is_some_and(|above| above.kind() == "object_creation_expression") {
+        if node.kind() == "class_body" && crate::engine::source::parent(node).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) {
             break Some(node);
         }
         holder = crate::engine::source::parent(node);
