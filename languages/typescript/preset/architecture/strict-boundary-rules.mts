@@ -79,7 +79,21 @@ const reachableIoPatterns = [
   resolvedPackagePattern([...networkAndDatabaseClients, ...loggers]),
 ];
 
-const domain = { path: `${feature}/domain/`, pathNot: testFilePaths };
+const domain = { path: `${feature}/domain/` };
+
+export const STRICT_BOUNDARY_RULE_NAMES: readonly string[] = [
+  'feature-internals-only-through-index',
+  'features-do-not-import-other-feature-internals',
+  'shared-does-not-import-features',
+  'features-do-not-import-composition-root',
+  'domain-does-not-import-adapters',
+  'domain-does-not-import-node-io',
+  'domain-does-not-import-network-or-database-clients',
+  'domain-does-not-import-the-logger',
+  'domain-does-not-import-module-state',
+  'domain-does-not-import-id-libraries',
+  'domain-does-not-reach-io-through-shared',
+];
 
 const baseBoundaryRules: readonly BoundaryRule[] = [
   {
@@ -184,6 +198,10 @@ const baseBoundaryRules: readonly BoundaryRule[] = [
   },
 ];
 
+function withTestFilesExcluded(rule: BoundaryRule): BoundaryRule {
+  return rule.from === domain ? { ...rule, from: { ...domain, pathNot: testFilePaths() } } : rule;
+}
+
 function withExceptionRoute(rule: BoundaryRule): BoundaryRule {
   return rule.name.startsWith('domain-')
     ? { ...rule, comment: `${rule.comment}${EXCEPTION_ROUTE}` }
@@ -212,12 +230,15 @@ function boundaryExceptions(exceptions: readonly unknown[]): BoundaryException[]
 }
 
 export function strictBoundaryRulesFor(exceptions: readonly BoundaryException[]): BoundaryRule[] {
-  return baseBoundaryRules.map(withExceptionRoute).map((rule) => withExceptions(rule, exceptions));
+  return baseBoundaryRules
+    .map(withTestFilesExcluded)
+    .map(withExceptionRoute)
+    .map((rule) => withExceptions(rule, exceptions));
 }
 
-export const strictBoundaryRules: BoundaryRule[] = strictBoundaryRulesFor(
-  boundaryExceptions(readHeadPolicy().exceptions),
-);
+export function strictBoundaryRules(): BoundaryRule[] {
+  return strictBoundaryRulesFor(boundaryExceptions(readHeadPolicy().exceptions));
+}
 
 export const REACH_THROUGH_SHARED_RULE = 'domain-does-not-reach-io-through-shared';
 
