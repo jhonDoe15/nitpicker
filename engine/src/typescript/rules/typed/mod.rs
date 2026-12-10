@@ -99,6 +99,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-query-per-parent", resolvers::no_query_per_parent::check),
     ("no-service-locator", service_locator::check),
     ("no-presence-truthiness", presence_truthiness::check),
+    ("no-decided-condition", super::decided::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
     ("no-io-in-loop", io_loops::no_io_in_loop::no_io_in_loop),

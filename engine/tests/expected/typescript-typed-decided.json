@@ -1,0 +1,1064 @@
+[
+ [
+  "p01/src/case-007.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  67,
+  "`Boolean(x)` is always true here: it is only reached when `x` is true. Use the value itself, or fix the test that was meant.",
+  1,
+  77
+ ],
+ [
+  "p01/src/case-008.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  55,
+  "`!!x` is always true here: it is only reached when `x` is true. Use the value itself, or fix the test that was meant.",
+  1,
+  58
+ ],
+ [
+  "p01/src/case-009.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  48,
+  "`Boolean(x)` is always false here: it is only reached when `x` is false. Use `false`, or fix the test that was meant.",
+  1,
+  58
+ ],
+ [
+  "p01/src/case-010.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  61,
+  "`Boolean(x)` is always true here: it is inside the `if (x)` on line 1. Use the value itself, or fix the test that was meant.",
+  1,
+  71
+ ],
+ [
+  "p01/src/case-011.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  134,
+  "`Boolean(mapToProps.dependsOnOwnProps)` is always true here: it is only reached when `mapToProps.dependsOnOwnProps` is true. Use the value itself, or fix the test that was meant.",
+  1,
+  171
+ ],
+ [
+  "p01/src/case-012.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  56,
+  "`Boolean(x)` is always true here: it is only reached when `x` is true. Use the value itself, or fix the test that was meant.",
+  1,
+  66
+ ],
+ [
+  "p01/src/case-019.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  97,
+  "`x.a > 2` is always false here: line 1 returns when `x.a > 1` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  104
+ ],
+ [
+  "p01/src/case-027.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  102,
+  "`n <= 0` is always false here: line 1 returns when `!ok(n)` is true, and `ok` tests `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  108
+ ],
+ [
+  "p01/src/case-028.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  93,
+  "`ok(n)` is always false here: line 1 returns when `ok(n)` is true, and `ok` tests `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  98
+ ],
+ [
+  "p01/src/case-029.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  171,
+  "`n < 0` is always false here: line 1 returns when `!small(n)` is true, and `small` tests `positive(n) && n < 10`, and `positive` tests `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  176
+ ],
+ [
+  "p01/src/case-036.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  45,
+  "`items.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  61
+ ],
+ [
+  "p01/src/case-037.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  52,
+  "`m.size >= 0` is always true here: a size or length is a whole number, never negative. Remove the check, or fix the condition that was meant.",
+  1,
+  63
+ ],
+ [
+  "p01/src/case-038.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  45,
+  "`items.length < 1 && items.length > 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  81
+ ],
+ [
+  "p01/src/case-039.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  39,
+  "`s.indexOf(\"a\") < -1` is always false here: an index search returns -1 or a position, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  58
+ ],
+ [
+  "p01/src/case-040.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  39,
+  "`Math.abs(x) < 0` is always false here: an absolute value is never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  54
+ ],
+ [
+  "p01/src/case-041.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  30,
+  "`Math.random() >= 1` is always false here: a random number is at least 0 and below 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  48
+ ],
+ [
+  "p01/src/case-042.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  79,
+  "`items.length < 1` is always false here: line 1 returns when `items.length === 0` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  95
+ ],
+ [
+  "p01/src/case-043.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  81,
+  "`items.length > 0` is always true here: line 1 returns when `items.length - 1 < 0` is true. Remove the check, or fix the condition that was meant.",
+  1,
+  97
+ ],
+ [
+  "p01/src/case-046.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  88,
+  "`n <= 0` is always false here: line 1 throws unless `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  94
+ ],
+ [
+  "p01/src/case-047.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  91,
+  "`n <= 0` is always false here: line 1 throws unless `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  97
+ ],
+ [
+  "p01/src/case-048.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  99,
+  "`n > 3` is always true here: line 1 throws unless `n === 5`. Remove the check, or fix the condition that was meant.",
+  1,
+  104
+ ],
+ [
+  "p01/src/case-049.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  124,
+  "`n <= 0` is always false here: line 1 throws unless `n > 0`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  130
+ ],
+ [
+  "p01/src/case-056.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  48,
+  "`x > 3` is always true here: it is in the true branch of the conditional `x > 5` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  53
+ ],
+ [
+  "p01/src/case-057.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  52,
+  "`x > 7` is always false here: it is in the false branch of the conditional `x > 5` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  57
+ ],
+ [
+  "p01/src/case-058.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  59,
+  "`n > 3` is always true here: it is inside the `if (n > 5)` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  64
+ ],
+ [
+  "p01/src/case-059.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  106,
+  "`n > 3` is always true here: it is inside the `if (n > 5)` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  111
+ ],
+ [
+  "p01/src/case-062.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  60,
+  "`items.length < min` is always false here: `min` is set to `0` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  78
+ ],
+ [
+  "p01/src/case-063.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  131,
+  "`items.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  147
+ ],
+ [
+  "p01/src/case-063.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  77,
+  "`k === 1 && items.length >= 0` is always true here: it is in the `case 1` arm of the `switch` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  105
+ ],
+ [
+  "p01/src/case-066.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  60,
+  "`n === 1` is always true here: it is in the `case 1` arm of the `switch` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  67
+ ],
+ [
+  "p01/src/case-066.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  93,
+  "`n === 1` is always false here: it is not `case 1` of the `switch` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  100
+ ],
+ [
+  "p01/src/case-067.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  63,
+  "`n === -1` is always false here: it is inside the `if (n > 0)` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  65
+ ],
+ [
+  "p01/src/case-072.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  48,
+  "`limit === 10` is always true here: `limit` is set to `10` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  60
+ ],
+ [
+  "p01/src/case-073.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  67,
+  "`mode === \"a\"` is always false here: `mode` is set to `\"b\"` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  79
+ ],
+ [
+  "p01/src/case-090.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  71,
+  "`count > 20` is always false here: line 1 returns when `count > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  81
+ ],
+ [
+  "p01/src/case-091.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  63,
+  "`i > 0` is always true here: the loop on line 1 only runs while `i > 0`. Remove the check, or fix the condition that was meant.",
+  1,
+  68
+ ],
+ [
+  "p01/src/case-092.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  52,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  57
+ ],
+ [
+  "p01/src/case-093.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  64,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 1. Remove the check, or fix the condition that was meant.",
+  1,
+  69
+ ],
+ [
+  "p01/src/case-094.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  125,
+  "`a > 2` is always false here: it is inside the `else` of the `if (a > 1)` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  130
+ ],
+ [
+  "p01/src/case-095.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  92,
+  "`n > 20` is always false here: line 1 returns when `n > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  98
+ ],
+ [
+  "p01/src/case-096.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  67,
+  "`n > 1` is always false here: line 1 returns when `n > 1` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  72
+ ],
+ [
+  "p01/src/case-097.ts",
+  "nitpicker/no-decided-condition",
+  1,
+  62,
+  "`kind === \"b\"` is always false here: it is inside the `if (kind === \"a\")` on line 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  1,
+  74
+ ],
+ [
+  "p01/src/case-098.ts",
+  "nitpicker/no-decided-condition",
+  14,
+  10,
+  "`kind === 'none'` is always false here: line 11 returns when `kind === 'none'` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  14,
+  25
+ ],
+ [
+  "p01/src/case-098.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  7,
+  "`count > 20` is always false here: line 2 returns when `count > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  5,
+  17
+ ],
+ [
+  "p01/src/case-099.js",
+  "nitpicker/no-decided-condition",
+  16,
+  10,
+  "`kind === 'none'` is always false here: line 13 returns when `kind === 'none'` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  16,
+  25
+ ],
+ [
+  "p01/src/case-099.js",
+  "nitpicker/no-decided-condition",
+  6,
+  7,
+  "`count > 20` is always false here: line 3 returns when `count > 10` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  6,
+  17
+ ],
+ [
+  "p01/src/case-100.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  103,
+  "`s.length >= 0` is always true here: a size or length is a whole number, never negative. Remove the check, or fix the condition that was meant.",
+  3,
+  116
+ ],
+ [
+  "p01/src/case-100.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  132,
+  "`m.size < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  142
+ ],
+ [
+  "p01/src/case-100.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  158,
+  "`xs.indexOf(1) < -1` is always false here: an index search returns -1 or a position, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  176
+ ],
+ [
+  "p01/src/case-100.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  192,
+  "`s.search(\"a\") >= -1` is always true here: an index search returns -1 or a position. Remove the check, or fix the condition that was meant.",
+  3,
+  211
+ ],
+ [
+  "p01/src/case-100.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  74,
+  "`xs.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  87
+ ],
+ [
+  "p01/src/case-101.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  101,
+  "`Math.random() < 0` is always false here: a random number is at least 0 and below 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  118
+ ],
+ [
+  "p01/src/case-101.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  36,
+  "`Math.abs(n) < 0` is always false here: an absolute value is never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  51
+ ],
+ [
+  "p01/src/case-101.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  67,
+  "`Math.random() >= 1` is always false here: a random number is at least 0 and below 1, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  85
+ ],
+ [
+  "p01/src/case-102.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  128,
+  "`xs.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  141
+ ],
+ [
+  "p01/src/case-102.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  157,
+  "`t.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  169
+ ],
+ [
+  "p01/src/case-102.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  185,
+  "`u.length < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  197
+ ],
+ [
+  "p01/src/case-102.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  213,
+  "`set.size < 0` is always false here: a size or length is a whole number, never negative, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  225
+ ],
+ [
+  "p01/src/case-104.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  142,
+  "`o.w > 0` is always true here: it is inside the `if (o.w > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  149
+ ],
+ [
+  "p01/src/case-105.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  117,
+  "`n > 20` is always false here: it is inside the `if (!isBig(n))` on line 5, and `isBig` tests `n > 10`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  5,
+  123
+ ],
+ [
+  "p01/src/case-105.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  53,
+  "`isBig(n)` is always true here: it is inside the `if (isHuge(n))` on line 5, and `isBig` tests `n > 10`, and `isHuge` tests `isBig(n) && n > 100`. Remove the check, or fix the condition that was meant.",
+  5,
+  61
+ ],
+ [
+  "p01/src/case-107.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  106,
+  "`s === \"b\"` is always false here: line 5 throws unless `s === \"a\"`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  5,
+  115
+ ],
+ [
+  "p01/src/case-107.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  158,
+  "`n === 4` is always false here: line 5 throws unless `n === 5`, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  5,
+  165
+ ],
+ [
+  "p01/src/case-107.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  62,
+  "`n > 1` is always true here: line 5 throws unless `n > 3`. Remove the check, or fix the condition that was meant.",
+  5,
+  67
+ ],
+ [
+  "p01/src/case-108.ts",
+  "nitpicker/no-decided-condition",
+  5,
+  62,
+  "`n > 2` is always true here: line 5 throws unless `n > 3`. Remove the check, or fix the condition that was meant.",
+  5,
+  67
+ ],
+ [
+  "p01/src/case-109.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  220,
+  "`n === 1` is always false here: it is not `case 1` of the `switch` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  221
+ ],
+ [
+  "p01/src/case-109.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  246,
+  "`n === 1` is always false here: it is not `case 1` of the `switch` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  253
+ ],
+ [
+  "p01/src/case-109.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  85,
+  "`kind === \"a\"` is always true here: it is in the `case \"a\"` arm of the `switch` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  97
+ ],
+ [
+  "p01/src/case-110.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  106,
+  "`o.kind === \"y\"` is always false here: line 3 returns when `o.kind !== \"x\"` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  109
+ ],
+ [
+  "p01/src/case-110.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  126,
+  "`o.kind === \"x\"` is always true here: line 3 returns when `o.kind !== \"x\"` is true. Remove the check, or fix the condition that was meant.",
+  3,
+  129
+ ],
+ [
+  "p01/src/case-111.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  130,
+  "`!!a` is always false here: it is inside the `if (!a)` on line 3. Use `false`, or fix the test that was meant.",
+  3,
+  133
+ ],
+ [
+  "p01/src/case-111.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  168,
+  "`n > 0` is always true here: it is in the true branch of the conditional `n > 1` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  173
+ ],
+ [
+  "p01/src/case-111.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  88,
+  "`Boolean(a)` is always true here: it is inside the `if (a)` on line 3. Use the value itself, or fix the test that was meant.",
+  3,
+  98
+ ],
+ [
+  "p01/src/case-112.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  74,
+  "`n > 0 && !!a.v` is always true here: it is in the true branch of the conditional `a.v && n > 1` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  88
+ ],
+ [
+  "p01/src/case-112.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  83,
+  "`!!a.v` is always true here: it is only reached when `a.v && n > 1` is true. Use the value itself, or fix the test that was meant.",
+  3,
+  88
+ ],
+ [
+  "p01/src/case-113.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  84,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  89
+ ],
+ [
+  "p01/src/case-115.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  67,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  72
+ ],
+ [
+  "p01/src/case-116.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  128,
+  "`u === t` is always true here: `u` is set to `t` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  135
+ ],
+ [
+  "p01/src/case-116.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  60,
+  "`k === \"b\"` is always false here: `k` is set to `\"a\"` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  69
+ ],
+ [
+  "p01/src/case-117.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  186,
+  "`n > 2` is always true here: the loop on line 3 only runs while `n > 3`. Remove the check, or fix the condition that was meant.",
+  3,
+  191
+ ],
+ [
+  "p01/src/case-117.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  87,
+  "`i < n` is always true here: the loop on line 3 only runs while `i < n`. Remove the check, or fix the condition that was meant.",
+  3,
+  92
+ ],
+ [
+  "p01/src/case-118.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  85,
+  "`n > 4` is always true here: it is inside the `if (n > 5)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  90
+ ],
+ [
+  "p01/src/case-119.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  164,
+  "`n > 3` is always false here: line 3 breaks when `n > 2` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  169
+ ],
+ [
+  "p01/src/case-120.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  57,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  62
+ ],
+ [
+  "p01/src/case-120.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  85,
+  "`n > 2` is always false here: it is inside the `else` of the `if (n > 1)` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  90
+ ],
+ [
+  "p01/src/case-121.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  68,
+  "`m < n` is always false here: line 3 returns when `n > m` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  73
+ ],
+ [
+  "p01/src/case-122.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  87,
+  "`n > 1` is always false here: line 3 leaves when `n > 1` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  92
+ ],
+ [
+  "p01/src/case-123.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  100,
+  "`a < b` is always true here: it is inside the `if (a < b)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  105
+ ],
+ [
+  "p01/src/case-123.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  62,
+  "`a !== b` is always false here: it is inside the `if (a === b)` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  69
+ ],
+ [
+  "p01/src/case-125.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  110,
+  "`n > 5 && n > 5` is always false here: line 3 returns when `n > 0 || n > 5` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  124
+ ],
+ [
+  "p01/src/case-125.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  49,
+  "`n > 0 && n > -1` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  64
+ ],
+ [
+  "p01/src/case-126.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  130,
+  "`y as number > 0` is always true here: it is inside the `if (y > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  145
+ ],
+ [
+  "p01/src/case-126.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  161,
+  "`y! > 0` is always false here: line 3 returns when `y as number > 0` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  167
+ ],
+ [
+  "p01/src/case-126.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  94,
+  "`x > 0` is always true here: it is inside the `if (typeof x === \"number\" && x > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  99
+ ],
+ [
+  "p01/src/case-127.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  101,
+  "`m > 1e1` is always true here: it is inside the `if (m > 0x10)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  108
+ ],
+ [
+  "p01/src/case-127.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  141,
+  "`m > 1` is always true here: it is inside the `if (m > 1.5)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  146
+ ],
+ [
+  "p01/src/case-128.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  42,
+  "`n > 0` is always true here: it is in the true branch of the conditional `n > 1` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  47
+ ],
+ [
+  "p01/src/case-128.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  59,
+  "`n > 1` is always false here: it is in the false branch of the conditional `n > 1` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  64
+ ],
+ [
+  "p01/src/case-128.ts",
+  "nitpicker/no-decided-condition",
+  4,
+  42,
+  "`n > 0` is always true here: `n > 1` comes first in the same `&&`. Remove the check, or fix the condition that was meant.",
+  4,
+  47
+ ],
+ [
+  "p01/src/case-131.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  59,
+  "`n === n` is always true here: line 3 returns when `n !== n` is true. Remove the check, or fix the condition that was meant.",
+  3,
+  66
+ ],
+ [
+  "p01/src/case-132.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  116,
+  "`s === \"b\"` is always false here: it is inside the `if (s !== \"a\" && s !== \"b\")` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  125
+ ],
+ [
+  "p01/src/case-132.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  56,
+  "`s === \"a\" || s === \"b\"` is always true here: it is inside the `if (s === \"a\")` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  78
+ ],
+ [
+  "p01/src/case-132.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  86,
+  "`s !== \"a\"` is always true here: line 3 returns when `s === \"a\"` is true. Remove the check, or fix the condition that was meant.",
+  3,
+  95
+ ],
+ [
+  "p01/src/case-134.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  70,
+  "`xs.length > 0` is always true here: line 3 returns when `xs.length === 0` is true. Remove the check, or fix the condition that was meant.",
+  3,
+  83
+ ],
+ [
+  "p01/src/case-135.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  132,
+  "`s.length > 1` is always true here: it is inside the `if (s.length > 2)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  144
+ ],
+ [
+  "p01/src/case-135.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  76,
+  "`xs.indexOf(s) < -1` is always false here: an index search returns -1 or a position, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  94
+ ],
+ [
+  "p01/src/case-136.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  67,
+  "`a.b.c > 0` is always true here: it is inside the `if (a.b.c > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  76
+ ],
+ [
+  "p01/src/case-137.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  71,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  76
+ ],
+ [
+  "p01/src/case-139.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  70,
+  "`n > 2` is always false here: line 3 returns when `n > 1` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  75
+ ],
+ [
+  "p01/src/case-139.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  99,
+  "`n > 1` is always false here: line 3 returns when `n > 1` is true, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  104
+ ],
+ [
+  "p01/src/case-140.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  84,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  89
+ ],
+ [
+  "p01/src/case-140.ts",
+  "nitpicker/no-decided-condition",
+  4,
+  59,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 4. Remove the check, or fix the condition that was meant.",
+  4,
+  64
+ ],
+ [
+  "p01/src/case-141.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  62,
+  "`n > 0` is always false here: `n` is set to `0` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  67
+ ],
+ [
+  "p01/src/case-141.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  98,
+  "`n > 1` is always true here: it is inside the `if (n > 2)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  103
+ ],
+ [
+  "p01/src/case-142.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  80,
+  "`v.a > 0` is always true here: it is inside the `if (v.a !== undefined && v.a > 1)` on line 3. Remove the check, or fix the condition that was meant.",
+  3,
+  87
+ ],
+ [
+  "p01/src/case-144.ts",
+  "nitpicker/no-decided-condition",
+  3,
+  60,
+  "`x === 2` is always false here: it is inside the `if (x === 1)` on line 3, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  3,
+  67
+ ],
+ [
+  "p01/src/case-148.js",
+  "nitpicker/no-decided-condition",
+  2,
+  44,
+  "`n > 0` is always true here: it is inside the `if (n > 1)` on line 2. Remove the check, or fix the condition that was meant.",
+  2,
+  49
+ ],
+ [
+  "p01/src/case-148.js",
+  "nitpicker/no-decided-condition",
+  2,
+  87,
+  "`s === \"b\"` is always false here: it is inside the `if (s === \"a\")` on line 2, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+  2,
+  96
+ ]
+]

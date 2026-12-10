@@ -39,6 +39,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn name(self) -> &'static str {
         match self {
             Verdict::True => "true",

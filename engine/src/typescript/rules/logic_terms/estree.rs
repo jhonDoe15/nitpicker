@@ -39,7 +39,7 @@ fn is_composite(node: Node) -> bool {
     COMPOSITES.contains(&node.kind()) && is_modeled(node)
 }
 
-fn parts<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+pub fn parts<'v>(node: Node<'v>) -> Vec<Node<'v>> {
     if is_transparent(node) {
         return node.node("expression").into_iter().collect();
     }
@@ -180,6 +180,14 @@ fn composite(node: Node, children: Vec<Term>) -> Term {
 
 pub fn text_of<'s>(source: &'s str, node: Node) -> &'s str {
     source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+}
+
+/// The term of one node without its parts: an operator, or a leaf. A transparent wrapper with no expression is opaque.
+pub fn shape(node: Node, source: &str) -> Term {
+    if is_transparent(node) {
+        return opaque(node, text_of(source, node));
+    }
+    if is_composite(node) { composite(node, Vec::new()) } else { leaf(node, source) }
 }
 
 pub fn to_term(node: Node, source: &str) -> Term {

@@ -21,6 +21,7 @@ const RESOLVERS: [&str; 1] = ["no-query-per-parent"];
 const LOCATOR: [&str; 1] = ["no-service-locator"];
 const PRESENCE: [&str; 1] = ["no-presence-truthiness"];
 const CYCLIC: [&str; 1] = ["no-unguarded-cyclic-recursion"];
+const DECIDED: [&str; 1] = ["no-decided-condition"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -197,6 +198,11 @@ fn presence_truthiness_rule_matches_the_plugin_on_the_fixture_project() {
 #[test]
 fn cyclic_recursion_rule_matches_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-cyclic-recursion", &CYCLIC);
+}
+
+#[test]
+fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-decided", &DECIDED);
 }
 
 #[test]

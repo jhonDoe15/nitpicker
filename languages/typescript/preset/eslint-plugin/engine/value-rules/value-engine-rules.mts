@@ -65,4 +65,5 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-wasted-collection-step', {}],
   ['no-costly-collection-form', {}],
   ['no-accumulating-spread', {}],
+  ['no-decided-condition', { needs: 'types' }],
 ];
