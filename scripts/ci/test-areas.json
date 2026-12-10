@@ -36,6 +36,7 @@
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/rule-cost/**",
+        "scripts/rule-plugins/**",
         "scripts/shard-weights/**",
         "evals/flow-model/census/run.mts"
       ],

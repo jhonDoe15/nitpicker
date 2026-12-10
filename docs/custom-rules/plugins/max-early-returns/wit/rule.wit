@@ -1,0 +1,122 @@
+/// The interface between the nitpicker engine and a WebAssembly rule plugin. See spec/rule-plugin.md.
+package nitpicker:rule@1.0.0;
+
+/// The tree of the file being checked, read through node handles. A handle that names no node of the file, or a
+/// name number `name-of` never gave, stops the plugin on that file.
+interface tree {
+  /// A node of the file being checked. The same node has the same handle during one `check` call, so handles
+  /// compare with `==`; a handle kept from an earlier call means nothing.
+  type node = u32;
+  /// A kind, field or attribute name as a number: the same text gives the same number for the life of an instance.
+  type name = u32;
+
+  /// Byte offsets of the node's text, and its first and last line and column from 1, columns in UTF-16 units.
+  record span {
+    start: u32,
+    end: u32,
+    line: u32,
+    column: u32,
+    end-line: u32,
+    end-column: u32,
+  }
+
+  name-of: func(text: string) -> name;
+  name-text: func(id: name) -> string;
+  /// The node's kind: an ESTree type for TypeScript and JavaScript, a PMD 7 node name for Java.
+  kind: func(n: node) -> name;
+  place: func(n: node) -> span;
+  /// The source text of the node.
+  text: func(n: node) -> string;
+  /// The nearest enclosing node; none for the root.
+  parent: func(n: node) -> option<node>;
+  /// The nodes directly under this one, in source order.
+  children: func(n: node) -> list<node>;
+  /// The next child of the parent in source order.
+  next-sibling: func(n: node) -> option<node>;
+  /// The previous child of the parent in source order.
+  previous-sibling: func(n: node) -> option<node>;
+  /// The node in a field that holds exactly one node: a node field, or a list field with one item.
+  child: func(n: node, field: name) -> option<node>;
+  /// The nodes in a field: the node of a node field, the nodes of a list field in order. Java nodes have no fields.
+  field: func(n: node, field: name) -> list<node>;
+  /// The fields of the node that hold nodes.
+  fields: func(n: node) -> list<name>;
+  /// The field of its parent the node sits in.
+  field-of: func(n: node) -> option<name>;
+  /// A scalar field such as `operator` or `computed` (TypeScript, JavaScript) or an attribute such as `Name` or
+  /// `Static` (Java), as text.
+  attribute: func(n: node, key: name) -> option<string>;
+  /// Whether the node is a named node of the grammar. Every node of the ESTree and PMD trees is.
+  is-named: func(n: node) -> bool;
+}
+
+/// The file being checked, and what the rule's `match` captured.
+interface source {
+  use tree.{node};
+
+  /// The path as findings show it.
+  path: func() -> string;
+  /// `typescript`, `javascript` or `java`.
+  language: func() -> string;
+  /// A line of the file without its line break; none outside the file.
+  line: func(number: u32) -> option<string>;
+  /// The nodes a `$NAME` metavariable of the rule's `match` captured on the node being checked.
+  capture: func(name: string) -> list<node>;
+}
+
+/// TypeScript and JavaScript answers, the ones the `imports:` matcher uses. Java files have none.
+interface typescript {
+  use tree.{node};
+
+  /// The module and the exported name (`default`, `*` for a namespace) a node stands for.
+  record imported {
+    module: string,
+    name: string,
+  }
+
+  /// What an identifier, member, call, `new` or JSX element stands for, through imports and `const` aliases.
+  imported-as: func(n: node) -> option<imported>;
+  /// The first declaration an identifier refers to.
+  declaration: func(n: node) -> option<node>;
+}
+
+/// Java answers, the ones the `type:`, `subtypeOf:` and `annotated:` matchers use. TypeScript and JavaScript files
+/// get `unknown`.
+interface java {
+  use tree.{node};
+
+  enum answer {
+    yes,
+    no,
+    unknown,
+  }
+
+  /// Whether the node's type is exactly the named type.
+  type-is: func(n: node, name: string) -> answer;
+  /// Whether the node's type is the named type or a subtype of it.
+  subtype-of: func(n: node, name: string) -> answer;
+  /// Whether the declaration carries an annotation of the named type.
+  annotated: func(n: node, name: string) -> answer;
+}
+
+/// What a plugin exports.
+interface rule {
+  use tree.{node};
+
+  /// A finding on a node; each capture fills `$NAME` in the rule's message.
+  record report {
+    node: node,
+    captures: list<tuple<string, string>>,
+  }
+
+  /// Called for each node the rule's `match` accepts. An error stops the plugin on this file with its text.
+  check: func(n: node) -> result<list<report>, string>;
+}
+
+world plugin {
+  import tree;
+  import source;
+  import typescript;
+  import java;
+  export rule;
+}

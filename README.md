@@ -139,6 +139,14 @@ the fix is a narrower rule, not a rule that is off. [Mindset](docs/mindset.md) e
 are chosen, and the [rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md) lists every rule with its allowed form, or
 with a link to the tool's own page for the rule where the reference has no allowed form of its own.
 
+## Custom rules
+
+A project can add its own checks without writing an analyzer: one rule per YAML or JSON file in
+`.nitpicker/rules/`, matched against the syntax tree of TypeScript, JavaScript or Java files, with its
+own examples as tests. A rule that needs counting or other logic names a small sandboxed WebAssembly
+plugin, written in Rust or Go. [Writing custom rules](docs/custom-rules.md) has the format, a cookbook
+and the [plugin guide](docs/custom-rules/plugins.md).
+
 ## Documentation
 
 - [Mindset](docs/mindset.md): what nitpicker enforces and why.

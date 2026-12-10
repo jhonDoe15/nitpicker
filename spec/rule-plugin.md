@@ -11,14 +11,19 @@ between the engine and a plugin. The interface itself, with a line on each funct
 
 - A **core WebAssembly module** in the form `wit-bindgen` produces for `rule.wit`'s `plugin` world before any
   component wrapping: host calls and the export use the component model's canonical ABI, lowered to core
-  functions. This is tested with Rust (`wit_bindgen::generate!`, `cargo build --target wasm32-unknown-unknown`);
-  see `engine/tests/fixtures/plugins/`. Components (`wasm-tools component new` output) and toolchains that only
-  emit components or WASI programs are not accepted in 1.0.
+  functions. This is tested with Rust (`wit_bindgen::generate!`, `cargo build --target wasm32-unknown-unknown`)
+  and with Go through TinyGo's `wasm-unknown` target and `wit-bindgen-go`; see
+  [the plugin guide](../docs/custom-rules/plugins.md) and `engine/tests/fixtures/plugins/`. Components
+  (`wasm-tools component new` output) and toolchains that only emit components or WASI programs are not accepted
+  in 1.0.
 - It **imports** only functions of the interface, from modules named `nitpicker:rule/<interface>@<version>`
   (`tree`, `source`, `typescript`, `java`). Any other import, WASI included, is refused at load, so a plugin has
   no files, network, clock, randomness or environment.
 - It **exports** `memory`, `cabi_realloc` and `nitpicker:rule/rule@<version>#check`; `cabi_post_` followed by that
   name, if present, is called after the engine has read the result. `cabi_realloc` may not call the host.
+- If it exports `_initialize` (how reactor modules such as TinyGo's run their initialisers), the engine calls it
+  once after instantiating, after the start function and before the first `check`. It may call `name-of` and
+  `name-text`; functions that read the file stop it, since no file is offered yet.
 
 ## Versions
 
@@ -38,7 +43,8 @@ fill `$NAME` in the rule's message, or an error text, which stops the plugin on 
   of the file, in a host call or in a report, stops the plugin on that file.
 - A **name** is a number for a kind, field or attribute name (`name-of`). The same text gives the same number for
   the life of an instance, so a plugin may look names up once and keep them.
-- Kinds, fields and attributes are those a YAML rule uses and `nitpicker-engine tree <file>` prints: the
+- Kinds, fields and attributes are those a YAML rule uses and `nitpicker-engine tree <file>` prints;
+  `tree --plugin-view <file>` prints each node's handle and the answers these functions give for it: the
   typescript-eslint ESTree shape for TypeScript and JavaScript (`child` and `field` read node fields, `attribute`
   reads scalar fields such as `operator` or `computed`), and PMD 7's Java tree for Java (no fields; `attribute`
   reads PMD attributes such as `Name` or `Static`). `children` and the sibling functions go in source order.
@@ -71,7 +77,8 @@ not a module, or built for another major version.
 Each plugin is compiled once per run, and each rule gets a fresh instance of it for each file it runs on, so
 nothing a plugin keeps from one file reaches another. Every call gets at most 100,000,000 units of fuel (about one
 per WebAssembly instruction; a host call costs 64 units plus one per byte or node it reads, scans or writes), and
-all calls of one rule on one file together, the start function included, get 1,000,000,000. An instance may grow
+all calls of one rule on one file together get 1,000,000,000, of which the start function and `_initialize`
+together may burn one call's fuel. An instance may grow
 its memory to 64 MiB and its tables to 100,000 entries, and modules past wasmi's strict limits (such as more than
 10,000 functions) do not load. A plugin that traps, runs out of fuel or memory, or does not start stops on that
 file: its findings there are taken back and the file gets one `!custom/<id>` row that says why. The other files
