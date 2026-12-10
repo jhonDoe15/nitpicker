@@ -18,6 +18,7 @@ mod heavy_steps;
 pub(crate) mod lifecycles;
 pub(crate) mod memo;
 mod lifetimes;
+mod native_handles;
 pub(crate) mod processes;
 mod registrations;
 mod races;
@@ -71,6 +72,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-unclosed-file-descriptor", fresh!(descriptors::no_unclosed_file_descriptor::check)),
     ("no-unguarded-option-list", fresh!(processes::arguments::no_unguarded_option_list::check)),
     ("no-unguarded-registry-delete", fresh!(registry::unguarded_delete::check)),
+    ("no-unreleased-solver", fresh!(native_handles::no_unreleased_solver::check)),
     ("no-use-after-await-when-disposed", fresh!(disposal::no_use_after_await_when_disposed::check)),
     ("no-utc-date-as-local-date", fresh!(time::no_utc_date_as_local_date::check)),
     ("no-wall-clock-elapsed", fresh!(wall_clock::no_wall_clock_elapsed::check)),

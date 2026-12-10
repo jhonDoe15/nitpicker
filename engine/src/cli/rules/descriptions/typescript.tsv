@@ -244,6 +244,7 @@ no-unordered-query	eslint/nitpicker/no-unordered-query	Disallow a page of rows (
 no-unowned-async-assertion	eslint/nitpicker/no-unowned-async-assertion	Require tests to wait for the callbacks that hold their assertions.
 no-unpaged-listing	eslint/nitpicker/no-unpaged-listing	Follow the page marker of an object-store or search listing.
 no-unpinned-assertion	eslint/nitpicker/no-unpinned-assertion	Require node:assert, Chai and Sinon assertions to pin the value.
+no-unreleased-solver	eslint/nitpicker/no-unreleased-solver	Disallow a z3 Solver, Optimize or Fixedpoint created per check and not released on every path.
 no-unresolved-relative-url	eslint/nitpicker/no-unresolved-relative-url	Require a Location header or a path to be resolved against a base before use.
 no-unsafe-deserialization	eslint/nitpicker/no-unsafe-deserialization	Disallow rebuilding code or objects from untrusted data.
 no-unsafe-path-join	eslint/nitpicker/no-unsafe-path-join	Require a containment check when a file path is built from a parameter.

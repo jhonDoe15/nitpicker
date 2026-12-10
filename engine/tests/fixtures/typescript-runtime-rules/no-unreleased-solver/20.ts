@@ -1,0 +1,1 @@
+export const f = (qs) => Promise.all(qs.map(async (q) => { const fp = new z3.Fixedpoint(); return fp.query(q); }));

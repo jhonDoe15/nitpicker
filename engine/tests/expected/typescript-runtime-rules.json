@@ -3888,6 +3888,78 @@
   79
  ],
  [
+  "no-unreleased-solver/17.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  44,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  59
+ ],
+ [
+  "no-unreleased-solver/18.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  72,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  87
+ ],
+ [
+  "no-unreleased-solver/19.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  56,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  73
+ ],
+ [
+  "no-unreleased-solver/20.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  71,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  90
+ ],
+ [
+  "no-unreleased-solver/21.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  50,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  65
+ ],
+ [
+  "no-unreleased-solver/22.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  69,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  84
+ ],
+ [
+  "no-unreleased-solver/23.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  72,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  87
+ ],
+ [
+  "no-unreleased-solver/24.ts",
+  "nitpicker/no-unreleased-solver",
+  1,
+  44,
+  "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.",
+  1,
+  59
+ ],
+ [
   "no-use-after-await-when-disposed/18.ts",
   "nitpicker/no-use-after-await-when-disposed",
   1,

@@ -30,6 +30,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-unclosed-file-descriptor', {}],
   ['no-unguarded-option-list', {}],
   ['no-unguarded-registry-delete', {}],
+  ['no-unreleased-solver', {}],
   ['no-use-after-await-when-disposed', {}],
   ['no-utc-date-as-local-date', {}],
   ['no-wall-clock-elapsed', {}],
