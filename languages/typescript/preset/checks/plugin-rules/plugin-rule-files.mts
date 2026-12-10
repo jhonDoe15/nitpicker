@@ -5,6 +5,7 @@ import { TEXT_PATH_NUMBER_RULE_FILES } from './text-path-number-rule-files.mts';
 import { REPEATED_WORK_RULE_FILES } from './repeated-work-rule-files.mts';
 import { RECURSION_RULE_FILES } from './recursion-rule-files.mts';
 import { IDIOM_RULE_FILES } from './idioms/idiom-rule-files.mts';
+import { ERROR_RULE_FILES } from './errors/error-rule-files.mts';
 
 export const PLUGIN_RULE_FILES = [
   'languages/typescript/preset/checks/plugin-rules/plugin-rule-files.mjs',
@@ -47,7 +48,6 @@ export const PLUGIN_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/control/no-self-recursion.mjs',
   'languages/typescript/preset/eslint-plugin/rules/streams/no-collected-stream-rows.mjs',
   'languages/typescript/preset/eslint-plugin/rules/streams/stream-sources.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/no-throw.mjs',
   'languages/typescript/preset/eslint-plugin/rules/boundaries/no-unknown-in-domain.mjs',
   'languages/typescript/preset/eslint-plugin/rules/boundaries/no-unvalidated-schema-field.mjs',
   'languages/typescript/preset/eslint-plugin/rules/boundaries/schema-fields/field-walk.mjs',
@@ -68,16 +68,11 @@ export const PLUGIN_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/test-runtime/lifecycle/no-fixed-sleep-synchronization.mjs',
   'languages/typescript/preset/eslint-plugin/rules/test-runtime/lifecycle/no-interval-polling-in-tests.mjs',
   'languages/typescript/preset/eslint-plugin/rules/test-runtime/assertions/no-internal-module-mocks.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/preserve-error-cause.mjs',
   'languages/typescript/preset/syntax/component-names.mjs',
   'languages/typescript/preset/eslint-plugin/rules/analysis/static-shapes.mjs',
   'languages/typescript/preset/eslint-plugin/rules/api-shape/exhaustive-union-predicate.mjs',
   'languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-method-alias.mjs',
   'languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-wrapper.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/exception-filters.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/nest-classes.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/no-unmapped-exception.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/thrown-classes.mjs',
   'languages/typescript/preset/eslint-plugin/rules/service-locator/no-service-locator.mjs',
   'languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mjs',
   'languages/typescript/preset/eslint-plugin/rules/signatures/no-compatibility-shim.mjs',
@@ -148,10 +143,8 @@ export const PLUGIN_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/naming/file-name-casing.mjs',
   ...CONVENTION_POLICY_FILES,
   'languages/typescript/conventions/measures/typescript-syntax.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/no-silent-catch.mjs',
   'languages/typescript/preset/eslint-plugin/rules/modules/report-module-load-effects.mjs',
   'languages/typescript/preset/eslint-plugin/rules/modules/entry/main-guard.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/structured-catch-logging.mjs',
   'languages/typescript/preset/eslint-plugin/rules/processes/events/no-child-exit-event.mjs',
   'languages/typescript/preset/eslint-plugin/rules/processes/events/child-events.mjs',
   'languages/typescript/preset/eslint-plugin/rules/streams/no-pipe-dropping-errors.mjs',
@@ -209,9 +202,6 @@ export const PLUGIN_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/cancellation/disposal/no-use-after-await-when-disposed.mjs',
   'languages/typescript/preset/eslint-plugin/rules/cancellation/disposal/disposal-flags.mjs',
   'languages/typescript/preset/eslint-plugin/rules/cancellation/disposal/after-await-uses.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/no-falsy-error-check.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/error-sources.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/null-guards.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/no-send-without-return.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/response-calls.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/error-status/no-error-response-without-status.mjs',
@@ -297,4 +287,5 @@ export const PLUGIN_RULE_FILES = [
   ...REPEATED_WORK_RULE_FILES,
   ...RECURSION_RULE_FILES,
   ...IDIOM_RULE_FILES,
+  ...ERROR_RULE_FILES,
 ];

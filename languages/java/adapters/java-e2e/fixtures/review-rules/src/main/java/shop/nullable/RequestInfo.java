@@ -79,7 +79,7 @@ public final class RequestInfo {
   public void invalidate(HttpServletRequest request) {
     try {
       request.getSession(false).invalidate();
-    } catch (NullPointerException ex) {
+    } catch (NullPointerException ex) { // violation: CatchOnlyLogsOrReturnsDefault
       return;
     }
   }

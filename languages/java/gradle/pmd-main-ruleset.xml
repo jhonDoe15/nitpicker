@@ -504,6 +504,44 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
       </property>
     </properties>
   </rule>
+  <rule name="CatchOnlyLogsOrReturnsDefault" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This catch only logs the failure or returns a default, and carries on, so the caller never learns that the work failed. Rethrow it with the cause (throw new OrderException(message, e)), return a failure result that carries the exception, or answer with an error response. A catch that has to swallow the failure is the exception: say why in a suppression.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause
+  [Block/*]
+  [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
+  [not(parent::TryStatement
+         [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
+                                  or self::ForeachStatement]]
+         [Block//*[self::ReturnStatement or self::BreakStatement]])]
+  [let $catch := .,
+       $caught := string(CatchParameter/VariableId/@Name),
+       $reports := function($call) as xs:boolean {
+         $call/@MethodName = 'printStackTrace'
+         or exists($call[@MethodName = ('print', 'println', 'printf', 'format')]
+              /*[1][self::FieldAccess][@Name = ('out', 'err')]/*[1][pmd-java:typeIs('java.lang.System')])
+         or exists($call/*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+              or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
+              or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')])
+       }
+   return empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
+                                                    or self::LocalClassStatement][ancestor::CatchClause[1] is $catch])])
+     and empty(Block//MethodCall[@MethodName = ('status', 'internalServerError', 'badRequest', 'notFound',
+                                                'unprocessableEntity', 'sendError', 'serverError', 'setStatus',
+                                                'setStatusCode', 'forStatus', 'forStatusAndDetail', 'fail')
+                                 or starts-with(@MethodName, 'assert')])
+     and empty(Block//MethodCall[pmd-java:matchesSig('java.lang.System#exit(int)')])
+     and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
+     and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
+     and empty(Block//VariableAccess[@Name = $caught]
+       [not(ancestor::MethodCall[$reports(.)][ancestor::CatchClause[1] is $catch])])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ChangeNamedEquality" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="A name that says something changed is computed as plain equality: isModified() or a hasChanged variable holds a.equals(b), so it is true exactly when nothing differs. A settings page then never offers Apply, or listeners fire on every refresh except real changes, and the code still compiles. Negate the comparison (return !current.equals(initial);, boolean hasChanged = !Objects.equals(saved, edited);), or rename the method or variable to say what it tests (isUnchanged). An exception fits a name that says the values match.">
     <priority>3</priority>
@@ -3108,6 +3146,31 @@ return //MethodCall[@MethodName = 'contains'][ArgumentList/@Size = 1][*[1][self:
        $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression or self::Initializer][1]
    return empty($m//MethodCall[@MethodName = 'unlock'][not(*[1][self::ArgumentList])][$key(.) = $k])
      and exists($m//MethodCall[@MethodName = ('lock', 'lockInterruptibly', 'tryLock')][not(*[1][self::ArgumentList])][$key(.) = $k][. << $fin])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="LogAndRethrow" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause/Block/ExpressionStatement/MethodCall
+  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+    or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
+    or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')]]
+  [@MethodName = ('warn', 'error', 'fatal', 'warnf', 'errorf', 'fatalf', 'warnv', 'errorv', 'fatalv',
+                  'warning', 'severe')
+    or (@MethodName = ('log', 'logf', 'logv')
+        and ArgumentList/*[1][self::FieldAccess][@Name = ('WARN', 'WARNING', 'ERROR', 'FATAL', 'SEVERE')])]
+  [let $caught := string(ancestor::CatchClause[1]/CatchParameter/VariableId/@Name),
+       $statement := parent::ExpressionStatement
+   return exists(ArgumentList//VariableAccess[@Name = $caught])
+     and exists($statement/following-sibling::ThrowStatement
+       [*[1][(self::VariableAccess and @Name = $caught)
+         or (self::CastExpression and *[last()][self::VariableAccess and @Name = $caught])
+         or (self::ConstructorCall and ArgumentList/*[self::VariableAccess and @Name = $caught])]])]
 ]]></value>
       </property>
     </properties>

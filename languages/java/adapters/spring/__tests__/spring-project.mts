@@ -183,6 +183,8 @@ const REVIEW_RULES = new Set([
   'ReplaceWithWrongLiteralKind',
   'UnsafeStopFlag',
   'CatchLogWithoutException',
+  'CatchOnlyLogsOrReturnsDefault',
+  'LogAndRethrow',
   'RecursiveMapUpdate',
   'DefaultTimeZone',
   'MixedTimeUnits',

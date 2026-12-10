@@ -53,7 +53,7 @@ public final class Logs {
   void parsed(String token) {
     try {
       Kind.valueOf(token);
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       log.warn("unknown token " + token); // violation: CatchLogWithoutException
     }
   }

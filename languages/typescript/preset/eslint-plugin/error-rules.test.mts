@@ -17,10 +17,6 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: "try { execute(); } catch (error) { logger.error({ err: error }, 'failed'); }",
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
       code: 'try { execute(); } catch (error) { throw error; }',
     },
     {
@@ -34,6 +30,182 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     {
       filename: '/repo/src/main/feature.ts',
       code: "function parse(text) { try { return JSON.parse(text); } catch { return { kind: 'malformed-json' }; } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.error({ err: error }, 'failed'); throw error; }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { failures.push(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { lastError = error; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { if (error.code === 'ENOENT') { create(); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { next(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { console.error(error); res.status(500).json({ ok: false }); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.warn('failed'); res.sendStatus(500); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { console.error(error); process.exit(1); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'new Promise((resolve, reject) => { try { run(); } catch { reject(); } });',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { return report(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { if (retry) { throw error; } }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { const detail = error.message; record(detail); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.warn('x'); const wrapped = new Failure(error); return wrapped; }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch ({ message }) { record(message); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { replies.postMessage({ id, failure: String(error) }); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'for (const f of files) { try { run(f); } catch (e) { errors.push(`${f}: ${e}`); continue; } }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { state.error = String(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'function read() { try { return load(); } catch (error) { return String(error); } }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { cb(`${error}`); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'function read() { try { return load(); } catch (error) { logger.warn(error); return String(error); } }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { notify(error.message); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { audit.warn(error?.message, { error }); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { subscriber.error(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { controller.error(error); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { ok = false; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { failed++; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { failed += 1; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { process.exitCode = 1; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { this.failed = true; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { state.failures.count = 1; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return new Response('x', { status: 500 }); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'function read() { try { return load(); } catch { return new Failure(); } }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { cb(new Error('x')); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { subscriber.error(new Error('x')); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return err('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return Result.fail('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return left('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return rejected('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { core.setFailed('x'); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { ctx.throw(500); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { reply.code(500).send(); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { res.setStatus(500); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { res.setStatusCode(500); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { res.serverError(); }',
     },
   ],
   invalid: [
@@ -55,6 +227,141 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     {
       filename: '/repo/src/main/feature.ts',
       code: "try { execute(); } catch (error) { logger.warn('using fallback'); }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.error({ err: error }, 'failed'); }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { void error; }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { console.error(error); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { console.log(error.message); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { String(error); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { logger.info(`failed: ${error}`); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'function read() { try { return load(); } catch (error) { return {}; } }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { logger.error(error); setTimeout(() => { throw new Error(); }); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.warn('x', error.message); return null; }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch {}',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { class Local { run() { throw new Error(); } } }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { appLogger.warn(error?.message, { error }); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { void String(error); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { logger.warn(String(error)); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { log.info(`failed: ${error}`); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { this.logger.error(error.message); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { LOG.error(error); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { logger.error(new Error('x')); }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { execute(); } catch (error) { req.log.warn('x', new Error('x')); }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { let count = 0; count++; }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { const row = {}; row.failed = true; }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { const [first] = []; first.seen = true; }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { items.forEach(() => { failed = true; }); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return compute('bad'); } }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return format('x'); } }",
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { reply.code(status); }',
+      errors: [{ messageId: 'silent' }],
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { cb(new Date()); }',
       errors: [{ messageId: 'silent' }],
     },
   ],

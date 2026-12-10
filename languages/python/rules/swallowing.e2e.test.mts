@@ -84,7 +84,7 @@ describe.skipIf(!enabled)('swallowed-exception', () => {
   });
 
   it.each([
-    ['logs and re-raises', '            logger.exception("bad")\n            raise'],
+    ['logs at debug level and re-raises', '            logger.debug("bad")\n            raise'],
     [
       'logs and raises another error',
       '            logger.warning("bad")\n            raise Other(item)',

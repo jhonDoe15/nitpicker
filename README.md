@@ -37,7 +37,7 @@ $ npx nitpicker
 Quality gate summary
 ✖ 4 new enforceable violations
   by area: lint 3 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.
+  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
     src/main/features/greeting/adapters/load-names.ts:8:5
     If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   eslint-lint/nitpicker/no-handwritten-boundary-guard: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.

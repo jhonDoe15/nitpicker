@@ -18,9 +18,9 @@ export function isListable({ path: file, display }: ListedFile): boolean {
   return !(LIST_BREAKS.test(file) || LIST_BREAKS.test(display));
 }
 
-function checkNotRequired(environment: Environment, reason: string): void {
+function checkNotRequired(environment: Environment, reason: string, cause?: unknown): void {
   if (environment[SWITCH] === 'required') {
-    throw new Error(`${SWITCH}=required, but ${reason}`);
+    throw new Error(`${SWITCH}=required, but ${reason}`, { cause });
   }
 }
 
@@ -32,7 +32,7 @@ function readOutput<Result>(
   try {
     return read(out);
   } catch (error) {
-    checkNotRequired(environment, `its output could not be read: ${String(error)}`);
+    checkNotRequired(environment, `its output could not be read: ${String(error)}`, error);
     return undefined;
   }
 }

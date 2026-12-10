@@ -327,6 +327,11 @@
     "scope": "catch"
   },
   {
+    "primary": ["pmd/CatchOnlyLogsOrReturnsDefault"],
+    "secondary": ["pmd/CatchLogWithoutException"],
+    "scope": "catch"
+  },
+  {
     "primary": ["errorprone/MultiVariableDeclaration"],
     "secondary": ["pmd/OneDeclarationPerLine", "checkstyle/MultipleVariableDeclarations"],
     "scope": "line"

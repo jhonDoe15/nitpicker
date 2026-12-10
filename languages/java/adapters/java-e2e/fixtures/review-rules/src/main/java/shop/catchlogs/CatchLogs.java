@@ -19,7 +19,7 @@ public final class CatchLogs {
   static void banned(String id) {
     try {
       read(id);
-    } catch (IOException e) {
+    } catch (IOException e) { // violation: CatchOnlyLogsOrReturnsDefault
       SLF4J.warn("could not load {}", id); // violation: CatchLogWithoutException
       SLF4J.error("could not load " + e.getMessage()); // violation: CatchLogWithoutException
       LOG4J.error("could not load {}", id); // violation: CatchLogWithoutException
@@ -34,7 +34,7 @@ public final class CatchLogs {
   static void allowed(String id) {
     try {
       read(id);
-    } catch (IOException e) {
+    } catch (IOException e) { // violation: CatchOnlyLogsOrReturnsDefault
       SLF4J.warn("could not load {}", id, e);
       SLF4J.info("could not load {}", id);
       LOG4J.error("could not load {}", id, e);
@@ -50,7 +50,7 @@ public final class CatchLogs {
   static void expected(String id) {
     try {
       read(id);
-    } catch (IOException ignored) {
+    } catch (IOException ignored) { // violation: CatchOnlyLogsOrReturnsDefault
       SLF4J.warn("could not load {}", id);
     }
   }

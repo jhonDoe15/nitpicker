@@ -93,9 +93,9 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
   return files;
 }
 
-function checkNotRequired(environment: Environment, reason: string): void {
+function checkNotRequired(environment: Environment, reason: string, cause?: unknown): void {
   if (environment[ENGINE_SWITCH] === 'required') {
-    throw new Error(`${ENGINE_SWITCH}=required, but ${reason}`);
+    throw new Error(`${ENGINE_SWITCH}=required, but ${reason}`, { cause });
   }
 }
 
@@ -166,7 +166,7 @@ export function engineExtraction(
   try {
     return readExtraction(runIn(folder, binary, request));
   } catch (error) {
-    checkNotRequired(environment, String(error));
+    checkNotRequired(environment, String(error), error);
     return new Map();
   } finally {
     rmSync(folder, { recursive: true, force: true });

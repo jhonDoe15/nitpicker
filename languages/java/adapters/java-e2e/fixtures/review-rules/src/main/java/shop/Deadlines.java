@@ -18,7 +18,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS); // violation: timeout-abandons-operation
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return "late";
     }
   }
@@ -52,7 +52,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       future.cancel(true);
       return "late";
     }
@@ -63,7 +63,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return "late";
     } finally {
       future.cancel(true);
@@ -89,7 +89,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       pool.shutdownNow();
       return "late";
     }
@@ -100,7 +100,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS); // violation: timeout-abandons-operation
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       pool.shutdown();
       return "late";
     }
@@ -111,7 +111,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS); // violation: timeout-abandons-operation
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       future.cancel(false);
       return "late";
     }
@@ -122,7 +122,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS); // violation: timeout-abandons-operation
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       Thread.currentThread().interrupt();
       return "late";
     }
@@ -133,7 +133,7 @@ public final class Deadlines {
     CompletableFuture<String> future = CompletableFuture.supplyAsync(work);
     try {
       return future.get(1, TimeUnit.SECONDS); // violation: timeout-abandons-operation
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       future.cancel(true);
       return "late";
     }
@@ -145,7 +145,7 @@ public final class Deadlines {
     String result = null;
     try {
       result = future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       result = null;
     }
     if (result == null) {
@@ -159,7 +159,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       stop(future);
       return "late";
     }
@@ -171,7 +171,7 @@ public final class Deadlines {
     worker.start();
     try {
       return task.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
       worker.interrupt();
       return "late";
     }
