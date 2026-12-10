@@ -23,7 +23,7 @@ fn decided_late(file: &SourceFile, argument: Node) -> bool {
     }
 }
 
-fn diamond(file: &SourceFile, creation: Node) -> bool {
+pub(crate) fn diamond(file: &SourceFile, creation: Node) -> bool {
     let written = creation.child_by_field_name("type").filter(|written| written.kind() == "generic_type");
     written.is_some_and(|written| children(written).into_iter().any(|part| part.kind() == "type_arguments" && part.named_child_count() == 0 && file.text_of(part).starts_with('<')))
 }

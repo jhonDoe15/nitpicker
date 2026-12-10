@@ -252,6 +252,9 @@ pub fn unnecessary_semicolon(context: &Context, node: Node) {
     // The grammar folds the `;` after a switch statement into an expression statement; a switch expression
     // cannot stand as a statement, so that `;` is an empty statement.
     if node.kind() == "expression_statement" {
+        if parent(node).is_some_and(|holder| holder.kind() == "switch_rule") {
+            return;
+        }
         let kids = children(node);
         if let [first, semi] = kids.as_slice() {
             if first.kind() == "switch_expression" && semi.kind() == ";" {

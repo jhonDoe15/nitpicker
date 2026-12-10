@@ -3,6 +3,7 @@ use super::fixes::Fix;
 use super::qualify::qualify;
 use super::Context;
 use crate::engine::source::{children, parent, walk};
+use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
@@ -12,18 +13,18 @@ pub(super) struct Member {
     pub(super) class: bool,
 }
 
-fn lookup(context: &Context, class: &str, name: &str, package: &str, out: &mut Vec<Member>) {
+fn lookup(context: &Context, class: &str, name: &str, package: &str, methods_seen: bool, out: &mut Vec<Member>) {
     let index = context.resolver.index;
     let Some(info) = index.get(class) else { return };
     let inherited = out.len();
     if let Some(parent) = &info.superclass {
-        lookup(context, parent, name, package, out);
+        lookup(context, parent, name, package, methods_seen, out);
     }
     for interface in &info.interfaces {
-        lookup(context, interface, name, package, out);
+        lookup(context, interface, name, package, false, out);
     }
     let visible = |public: bool, protected: bool, private: bool| !private && (public || info.package == package || (protected && info.package == package));
-    let methods = info.methods.iter().any(|method| method.name == name && method.is_static && visible(method.flags & flag::PUBLIC != 0, method.flags & flag::PROTECTED != 0, method.is_private));
+    let methods = methods_seen && info.methods.iter().any(|method| method.name == name && method.is_static && visible(method.flags & flag::PUBLIC != 0, method.flags & flag::PROTECTED != 0, method.is_private));
     let fields = info.fields.iter().any(|field| field.name == name && field.flags & flag::STATIC != 0 && visible(field.flags & flag::PUBLIC != 0 || info.is_interface, field.flags & flag::PROTECTED != 0, field.is_private));
     if methods || fields {
         out.push(Member { owner: class.to_string(), class: false });
@@ -62,7 +63,7 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
     let owner = context.resolver.class_name(declaration, owner)?;
     context.resolver.index.get(&owner)?;
     let mut members = Vec::new();
-    lookup(context, &owner, name, &context.resolver.scope.package, &mut members);
+    lookup(context, &owner, name, &context.resolver.scope.package, true, &mut members);
     // A member reached along two paths (an interface both a class and its superclass implement) is one member.
     let mut seen = std::collections::HashSet::new();
     members.retain(|member| seen.insert((member.owner.clone(), member.class)));
@@ -130,16 +131,23 @@ fn member_usage(context: &Context, node: Node, import: &StaticImport) -> bool {
         return false;
     }
     let Some(above) = parent(node) else { return false };
+    let unbound = || match context.resolver.binding(node, &import.name) {
+        None => !context.resolver.is_variable(node, &import.name),
+        Some(Binding::Field(_, declaring, _)) => import.members.iter().any(|member| !member.class && member.owner == declaring.name),
+        Some(_) => false,
+    };
+    let field_of = |field: &str| above.child_by_field_name(field).is_some_and(|part| part.id() == node.id());
     match above.kind() {
+        "method_invocation" | "field_access" if field_of("object") => unbound(),
         "method_invocation" => {
             above.child_by_field_name("name").is_some_and(|name| name.id() == node.id())
                 && above.child_by_field_name("object").is_none()
                 && context.resolver.resolve_call(above).is_some_and(|call| import.members.iter().any(|member| member.owner == call.declaring || context.resolver.index.is_subtype(&call.declaring, &member.owner)))
         }
         "switch_label" => false,
-        "variable_declarator" => above.child_by_field_name("value").is_none_or(|written| written.id() != node.id()) || context.resolver.binding(node, &import.name).is_none() && !context.resolver.is_variable(node, &import.name),
+        "variable_declarator" => field_of("value") && unbound(),
         "field_access" | "scoped_identifier" | "formal_parameter" | "method_declaration" | "annotation" | "marker_annotation" | "method_reference" => false,
-        _ => context.resolver.binding(node, &import.name).is_none() && !context.resolver.is_variable(node, &import.name),
+        _ => unbound(),
     }
 }
 
