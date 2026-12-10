@@ -3,6 +3,7 @@ import {
   androidCompatible,
   encodingOf,
   levelArguments,
+  lombokVersions,
   lookupEntries,
   modulePathEntries,
 } from './engine-arguments.mts';
@@ -35,6 +36,11 @@ export function writeInputs(
   return { listed, lookup, modules, modulePath };
 }
 
+function lombokVersionArguments(head: readonly string[]): string[] {
+  const [version] = lombokVersions(head);
+  return version === undefined ? [] : ['--lombok-version', version];
+}
+
 export function engineArguments(
   { head, lombok }: { readonly head: readonly string[]; readonly lombok: boolean },
   { listed, lookup, modules, modulePath, classes }: Inputs & { readonly classes: string },
@@ -45,7 +51,7 @@ export function engineArguments(
     ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
     ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
     ...levelArguments(head),
-    ...(lombok ? ['--lombok', '--classes', classes] : []),
+    ...(lombok ? ['--lombok', '--classes', classes, ...lombokVersionArguments(head)] : []),
     ...(testOnly(head) ? ['--test-only'] : []),
     ...(androidCompatible(head) ? ['--android-compatible'] : []),
     ...(encoding === undefined ? [] : ['--encoding', encoding]),

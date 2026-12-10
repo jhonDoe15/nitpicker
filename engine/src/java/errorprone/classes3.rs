@@ -336,10 +336,11 @@ pub fn class_can_be_static(context: &Context, node: Node) {
     if outer_decl.kind() == "object_creation_expression" || outer_decl.kind() == "enum_constant" || has_modifier(node, "static") {
         return;
     }
-    if super::compiled::static_class(context, node) || declares_receiver(node) {
+    let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else { return };
+    let made_static = super::compiled::static_class(context, node);
+    if made_static && !super::compiled::class(context, &own).is_some_and(super::compiled::keeps_outer_instance) || declares_receiver(node) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else { return };
     if outer_decl.kind() == "class_declaration" && !matches!(parent(outer_decl).map(|up| up.kind()), Some("program" | "class_body" | "interface_body" | "enum_body" | "annotation_type_body" | "block" | "switch_block_statement_group" | "constructor_body")) {
         return;
     }
@@ -361,6 +362,11 @@ pub fn class_can_be_static(context: &Context, node: Node) {
         return;
     }
     let at = children(node).into_iter().find(|part| part.kind() == "class").map_or(node.start_byte(), |keyword| keyword.start_byte());
+    let message = "Inner class is non-static but does not reference enclosing class";
+    if made_static {
+        context.report("ClassCanBeStatic", node, at, message);
+        return;
+    }
     let fix = add_modifiers(Fix::new(), node, &["static"]);
-    context.report_fixed("ClassCanBeStatic", node, at, "Inner class is non-static but does not reference enclosing class", &[fix]);
+    context.report_fixed("ClassCanBeStatic", node, at, message, &[fix]);
 }

@@ -1,6 +1,7 @@
 import collections
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -30,7 +31,15 @@ def runs_here(found):
     return None
 
 
-def prepare(source_root, work, classpath, package=None):
+MARKED_FROM = (1, 18, 34)
+
+
+def marks_generated(version):
+    parts = re.findall(r'\d+', version)[:3]
+    return bool(parts) and tuple(int(part) for part in parts) >= MARKED_FROM
+
+
+def prepare(source_root, work, classpath, version, package=None):
     before = os.path.join(source_root, 'test/transform/resource/before')
     skipped = {}
     for name in sorted(os.listdir(before)):
@@ -48,7 +57,8 @@ def prepare(source_root, work, classpath, package=None):
             copy.write(packaged(text, package) if package else text)
         conf = [d[5:].strip() for d in found if d.lower().startswith('conf:')]
         with open(os.path.join(folder, 'lombok.config'), 'w') as out:
-            out.write('\n'.join(['config.stopBubbling = true'] + conf) + '\n')
+            mark = [] if marks_generated(version) else ['lombok.addLombokGeneratedAnnotation = true']
+            out.write('\n'.join(['config.stopBubbling = true'] + mark + conf) + '\n')
         with open(os.path.join(folder, 'sources.txt'), 'w') as out:
             out.write(os.path.join(folder, name) + '\n')
         with open(os.path.join(folder, 'cp.txt'), 'w') as out:
@@ -184,7 +194,7 @@ def main():
     if command == 'expected':
         expected(sys.argv[2], sys.argv[3], sys.argv[4])
     elif command == 'prepare':
-        prepare(sys.argv[2], sys.argv[3], [p for p in sys.argv[4].split(':') if p], (sys.argv[5:] or [None])[0])
+        prepare(sys.argv[2], sys.argv[3], [p for p in sys.argv[4].split(':') if p], sys.argv[5], (sys.argv[6:] or [None])[0])
     elif command == 'table':
         checks = set(json.load(open(sys.argv[3]))) - {'NullAway'} | set(sys.argv[4:])
         print(table(sys.argv[2], checks))
