@@ -3,9 +3,9 @@ import { memberName } from '../../analysis/test-code-analysis.mts';
 import {
   ancestorsOf,
   chainOf,
+  childrenExcept,
   contains,
   depthFirst,
-  isNode,
   type Ranged,
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
@@ -175,10 +175,7 @@ function isNameSlot(node: TSESTree.Node, key: string): boolean {
 }
 
 function codeChildren(node: TSESTree.Node): TSESTree.Node[] {
-  return Object.entries(node)
-    .filter(([key]) => key !== 'parent' && !isNameSlot(node, key))
-    .flatMap(([, value]): unknown[] => (Array.isArray(value) ? value : [value]))
-    .filter(isNode);
+  return childrenExcept(node, isNameSlot);
 }
 
 export function someNode(
